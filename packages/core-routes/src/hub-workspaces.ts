@@ -1,0 +1,196 @@
+// A hub's workspaces (0831 R10e, L8; 0047, 0103, 0393, 0415, 0545): its list, adding one (made, joined by a link,
+// a folder opened, from a repository), how a join is going, one found again, moved, deleted or taken off the list, and
+// what goes between them (moves, imports). The host's hub-routes.ts answers them (a server's few of them too), the
+// page's hubApi.ts asks them.
+import { coreRoute, wire } from './route.js';
+import type { ImportStanding } from './outside-links.js';
+
+/**
+ * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to finish adding another workspace; looking
+ * for a computer the workspace is on; connected to one and being let in; copying the workspace from it (`copied`: how
+ * far, as git says it); opening it. A new one: making it; starting to sync; handed to a server of yours (`from`: its
+ * name); a repository made for its backup (`from`: the site). `slowNetwork`: this computer's network makes direct
+ * connections take a few tries.
+ */
+export interface JoinStatus {
+  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
+  slowNetwork: boolean;
+  from?: string;
+  /** Looked for among its servers (0789): their names. */
+  servers?: string;
+  copied?: string;
+}
+
+/** A workspace of a hub (a host holding many; see the host's hub.ts). */
+export interface HubWorkspace {
+  id: string;
+  name: string;
+  /** Its folder, on the hub's computer: told only where this is the hub's owner (0047). */
+  path?: string;
+  /** It syncs with other devices. */
+  peers: boolean;
+  /** Why it is not open, if it is not. */
+  error?: string;
+  /** It is not open as a newer Kuraa wrote what it needs (0644): this one is to be updated. */
+  newer?: true;
+  /** It is not open as its folder is gone (0700 step 3): asked where it went. */
+  gone?: true;
+  /** It is still opening (0103): what is asked of it waits until it has. */
+  opening?: boolean;
+  /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
+  cloud?: string;
+  /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
+  workspace?: string;
+  /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */
+  copy?: JoinStatus;
+}
+
+/** A hub's workspaces, and what people may do with them. */
+export interface HubList {
+  workspaces: HubWorkspace[];
+  /** People may add workspaces, and take them off the list. */
+  canAdd: boolean;
+  /** People may invite others to its workspaces. */
+  canInvite: boolean;
+  /** Any folder on the host's computer may be opened as a workspace. */
+  canOpenFolder?: boolean;
+  /** The Preferences may be changed here. */
+  canChangeSettings?: boolean;
+  /** Why Preferences, opening folders and your identity are not available here, if they are not. */
+  ownerOff?: string;
+  /** Where new workspaces go (and one moved out of a cloud service's folder), where people may add them. */
+  folder?: string;
+  /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
+  newer?: true;
+}
+
+/** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
+export interface BackupOffer {
+  /** What it is asked for by (`sync-git.git@github.com`). */
+  key: string;
+  site: string;
+  /** What the box says (`Back up to GitHub`). */
+  label: string;
+}
+
+/** How a repository asked for went (0466): its address where it was made, why not where it was not. */
+export interface BackupMade {
+  key: string;
+  label: string;
+  url?: string;
+  error?: string;
+}
+
+/** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
+export interface ServerGiven {
+  key: string;
+  name: string;
+  error?: string;
+}
+
+/** The folders in one of the host's computer's folders, to choose one. */
+export interface FolderListing {
+  path: string;
+  parent: string | null;
+  home: string;
+  folders: { name: string; path: string }[];
+}
+
+/** Opening a folder that is not yet a git repository: what to ask before making it one. */
+export interface NotRepository {
+  name: string;
+  path: string;
+  entries: number;
+}
+
+/**
+ * Opening a folder that is a copy of another device's workspace (0696): which kind, for the app to ask how to open it.
+ * `yours`: from another computer of yours, opened as this computer's (`device`); `theirs`, a workspace you are not in,
+ * and `listed`, one already on your list, opened as a workspace of your own (`own`).
+ */
+export type CopiedFolder = { path: string; name: string } & (
+  | { kind: 'listed'; listedAs: string; listedId: string }
+  | { kind: 'yours'; device: string | null }
+  | { kind: 'theirs'; whose: string | null }
+  /** A duplicate of a folder on this computer, on the same history kept beside it (0700): opened as one's own, with a history of its own. */
+  | { kind: 'duplicate'; of: string }
+);
+
+/** Where a workspace's folder went (0545): the system's Trash, kept by Kuraa thirty days (its path), or gone already. */
+export type PutAway = { trash: true } | { kept: string } | { gone: true };
+
+/** Who does something across workspaces (an import), as their workspaces name them. */
+export interface AcrossBy {
+  name: string;
+  email?: string;
+  color?: string;
+}
+
+/**
+ * What a move across workspaces did (0393, 0798): where each went (`path`, or `paths` for several chosen together), the
+ * documents left linking to them, others' own files beside them that stayed, and what the components there did.
+ */
+export type MovedAcross = { left: string[]; stayed: string[]; notes?: string[] } & ({ path: string } | { paths: string[] });
+
+/** A workspace on the hub's list, by its id there. */
+const ID = { id: '[a-z0-9-]+' } as const;
+/** A workspace answered as it is shown. */
+const SHOWN = wire<{ workspace: HubWorkspace }>();
+
+export const HUB_WORKSPACES = {
+  /** The hub's workspaces, and what people may do with them (404: a host started on its own, not a hub). */
+  list: coreRoute({ method: 'GET', path: '/hub/api/workspaces', reply: wire<HubList>() }),
+  /**
+   * A workspace added (201): made (`new`), handed to servers of yours and backed up to repositories made as asked, each
+   * said given or made, or why not; or joined by a link (`join`). `progress`: the id its join or making is followed by.
+   */
+  add: coreRoute({
+    method: 'POST',
+    path: '/hub/api/workspaces',
+    body: wire<
+      | { kind: 'new'; name: string; servers?: string[]; backups?: string[]; progress?: string }
+      | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; replaces?: string }
+    >(),
+    reply: wire<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>(),
+  }),
+  /** How a join is going, by the id given to it (404: none under way by it). */
+  join: coreRoute({ method: 'GET', path: '/hub/api/joins/:id', reply: wire<JoinStatus>() }),
+  /**
+   * A folder of the host's computer opened as a workspace (201): one not yet a repository made one only with `init`, a
+   * copy of another device's workspace (0696) only `as` the person chose; refused (409) otherwise, saying which.
+   */
+  openFolder: coreRoute({ method: 'POST', path: '/hub/api/workspaces/open', body: wire<{ path: string; init: boolean; as?: 'device' | 'own' | 'claim' }>(), reply: SHOWN }),
+  /** A workspace from a git repository by its address (0788, 201): one of your workspaces where it is one of its backups (`yours`), else a copy. */
+  fromRepository: coreRoute({ method: 'POST', path: '/hub/api/workspaces/repository', body: wire<{ url: string; progress?: string }>(), reply: wire<{ workspace: HubWorkspace; yours?: true }>() }),
+  /** The folders in a folder of the host's computer (from home, if none is given). */
+  folders: coreRoute({ method: 'GET', path: '/hub/api/folders', query: wire<{ path?: string; hidden?: '1' }>(), reply: wire<FolderListing>() }),
+  /** What an invite link says before joining by it (0073, step 5): who made it, and how its workspace is read; null where it is no link. */
+  inviteAbout: coreRoute({ method: 'POST', path: '/hub/api/invite-about', body: wire<{ invitation: string }>(), reply: wire<{ by: string; reading: 'open' | 'readers' | 'owner' } | null>() }),
+  /** The repositories that could be made for a new workspace's backups (0466). */
+  backupOffers: coreRoute({ method: 'GET', path: '/hub/api/backup-offers', reply: wire<{ offers: BackupOffer[] }>() }),
+  /** A file or folder of one workspace moved into a folder ('' the top) of another (0393); several chosen together (`paths`), each checked before any goes. */
+  moveAcross: coreRoute({
+    method: 'POST',
+    path: '/hub/api/move',
+    body: wire<{ from: string; path: string; to: string; folder: string } | { from: string; paths: string[]; to: string; folder: string }>(),
+    reply: wire<MovedAcross>(),
+  }),
+  /** A document of one workspace imported into another (0415), for a link to it. */
+  importAcross: coreRoute({ method: 'POST', path: '/hub/api/import', body: wire<{ from: string; path: string; to: string; by: AcrossBy }>(), reply: wire<{ path: string; id: string; already: boolean }>() }),
+  /** How an import stands against the workspace it is from (0415, step 2); null where this device does not hold that. */
+  importStanding: coreRoute({ method: 'GET', path: '/hub/api/import', query: wire<{ workspace: string; path: string }>(), reply: wire<{ standing: ImportStanding | null }>() }),
+  /** An import taken again from the workspace it is from, as the document is committed there now (0415, step 2). */
+  updateImport: coreRoute({ method: 'POST', path: '/hub/api/import/update', body: wire<{ workspace: string; path: string; by: AcrossBy }>(), reply: wire<{ commit: string; changed: boolean }>() }),
+  /** A workspace whose folder is gone, found where the person says it went (0700 step 3): refused (409) where that folder is not its own. */
+  found: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/found', params: ID, body: wire<{ path: string }>(), reply: SHOWN }),
+  /** A workspace's folder moved out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
+  move: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/move', params: ID, reply: SHOWN }),
+  /** Why a workspace may not be deleted (0545), in words for people; null where it may. */
+  whyNotDelete: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/delete', params: ID, reply: wire<{ why: string | null }>() }),
+  /** A workspace you are alone in deleted (0545): on all your computers, each folder put away; refused (409) in words for people. */
+  delete: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/delete', params: ID, reply: wire<{ ok: true; went: PutAway | null }>() }),
+  /** Whether this device holds work of a workspace no other device is known to hold (0545). */
+  onlyHere: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/only-here', params: ID, reply: wire<{ onlyHere: boolean }>() }),
+  /** A workspace taken off the list: its folder stays, or (`folder: away`, 0545) goes to the Trash, else is kept thirty days. */
+  remove: coreRoute({ method: 'DELETE', path: '/hub/api/workspaces/:id', params: ID, query: wire<{ folder?: 'away' }>(), reply: wire<{ ok: true; went?: PutAway }>() }),
+} as const;

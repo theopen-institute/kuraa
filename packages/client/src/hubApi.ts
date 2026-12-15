@@ -1,10 +1,11 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, and each workspace's own API; its other areas each a part of their own (0792 R8): its owner's settings
 // (hubHostSettings.ts), yours (hubYourSettings.ts), this device (hubDevice.ts), the people signed in here
-// (hubPeople.ts), your servers (hubServers.ts).
-import type { ImportStanding } from '@kuraa-writer/core-routes';
+// (hubPeople.ts), your servers (hubServers.ts). Each route asked as its definition says (core-routes' HUB_*: 0831 L8).
+import { HUB_WORKSPACES, type CopiedFolder, type HubList, type HubWorkspace, type ImportStanding, type JoinStatus, type MovedAcross, type NotRepository, type PutAway, type ServerGiven, type BackupMade, type BackupOffer } from '@kuraa-writer/core-routes';
 export type { PairingSource } from './apiTypes.js';
 export type { PairingState, PairingOffer } from '@kuraa-writer/core-routes';
+export type { BackupMade, BackupOffer, CopiedFolder, FolderListing, HubList, HubWorkspace, JoinStatus, NotRepository, PutAway, ServerGiven } from '@kuraa-writer/core-routes';
 import { ApiError, HostApi, type HubAsk } from './hostApi.js';
 import { HubHostSettings } from './hubHostSettings.js';
 export type { HubSettings, SettingsView, ComponentInfo } from './hubHostSettings.js';
@@ -18,125 +19,10 @@ export { personPageAddress } from './hubPeople.js';
 import { HubServers } from './hubServers.js';
 export type { YourServer, ServerWorkspace, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
 
-/** A workspace of a hub (a host holding many; see the host's hub.ts). */
-export interface HubWorkspace {
-  id: string;
-  name: string;
-  /** Its folder, on the hub's computer: told only where this is the hub's owner (0047). */
-  path?: string;
-  /** It syncs with other devices. */
-  peers: boolean;
-  /** Why it is not open, if it is not. */
-  error?: string;
-  /** It is not open as a newer Kuraa wrote what it needs (0644): this one is to be updated. */
-  newer?: true;
-  /** It is not open as its folder is gone (0700 step 3): asked where it went. */
-  gone?: true;
-  /** It is still opening (0103): what is asked of it waits until it has. */
-  opening?: boolean;
-  /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
-  cloud?: string;
-  /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
-  workspace?: string;
-  /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */
-  copy?: JoinStatus;
-}
-
-/** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
-export interface BackupOffer {
-  /** What it is asked for by (`sync-git.git@github.com`). */
-  key: string;
-  site: string;
-  /** What the box says (`Back up to GitHub`). */
-  label: string;
-}
-
-/** How a repository asked for went (0466): its address where it was made, why not where it was not. */
-export interface BackupMade {
-  key: string;
-  label: string;
-  url?: string;
-  error?: string;
-}
-
-/** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
-export interface ServerGiven {
-  key: string;
-  name: string;
-  error?: string;
-}
-
-/**
- * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to
- * finish adding another workspace; looking for a computer the workspace is on;
- * connected to one and being let in; copying the workspace from it (`copied`: how
- * far, as git says it); opening it. A new one: making it; starting to sync; handed
- * to a server of yours (`from`: its name); a repository made for its backup (`from`:
- * the site). `slowNetwork`: this computer's network makes direct connections take a few tries.
- */
-export interface JoinStatus {
-  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
-  slowNetwork: boolean;
-  from?: string;
-  /** Looked for among its servers (0789): their names. */
-  servers?: string;
-  copied?: string;
-}
-
-/** A hub's workspaces, and what people may do with them. */
-export interface HubList {
-  workspaces: HubWorkspace[];
-  /** People may add workspaces, and take them off the list. */
-  canAdd: boolean;
-  /** People may invite others to its workspaces. */
-  canInvite: boolean;
-  /** Any folder on the host's computer may be opened as a workspace. */
-  canOpenFolder?: boolean;
-  /** The Preferences may be changed here. */
-  canChangeSettings?: boolean;
-  /** Why Preferences, opening folders and your identity are not available here, if they are not. */
-  ownerOff?: string;
-  /** Where new workspaces go (and one moved out of a cloud service's folder), where people may add them. */
-  folder?: string;
-  /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
-  newer?: true;
-}
-
-/** The folders in one of the host's computer's folders, to choose one. */
-export interface FolderListing {
-  path: string;
-  parent: string | null;
-  home: string;
-  folders: { name: string; path: string }[];
-}
-
-/** Opening a folder that is not yet a git repository: what to ask before making it one. */
-export interface NotRepository {
-  name: string;
-  path: string;
-  entries: number;
-}
-
-/**
- * Opening a folder that is a copy of another device's workspace (0696): which kind, for the app to ask how to open it.
- * `yours`: from another computer of yours, opened as this computer's (`device`); `theirs`, a workspace you are not in,
- * and `listed`, one already on your list, opened as a workspace of your own (`own`).
- */
-export type CopiedFolder = { path: string; name: string } & (
-  | { kind: 'listed'; listedAs: string; listedId: string }
-  | { kind: 'yours'; device: string | null }
-  | { kind: 'theirs'; whose: string | null }
-  /** A duplicate of a folder on this computer, on the same history kept beside it (0700): opened as one's own, with a history of its own. */
-  | { kind: 'duplicate'; of: string }
-);
-
-/** Where a workspace's folder went (0545): the system's Trash, kept by Kuraa thirty days (its path), or gone already. */
-export type PutAway = { trash: true } | { kept: string } | { gone: true };
-
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 export class HubApi extends HostApi {
   /** What the areas below ask the hub by: this API's own requests. */
-  private readonly ask: HubAsk = { json: <T>(path: string, init?: RequestInit) => this.json<T>(path, init), req: (path, init) => this.req(path, init) };
+  private readonly ask: HubAsk = { json: <T>(path: string, init?: RequestInit) => this.json<T>(path, init), req: (path, init) => this.req(path, init), call: (def, ...input) => this.call(def, ...input) };
   /** Your servers (0442). */
   readonly servers = new HubServers(this.ask);
   /** The people signed in on this device (0402, 0479). */
@@ -154,7 +40,7 @@ export class HubApi extends HostApi {
    */
   async workspaces(): Promise<HubList | null> {
     try {
-      return await this.json<HubList>('/hub/api/workspaces');
+      return await this.call(HUB_WORKSPACES.list);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
@@ -167,34 +53,31 @@ export class HubApi extends HostApi {
    */
   /** `progress`: an id to ask how it is going by (joinStatus), step by step, until it is made. */
   async create(name: string, servers: string[] = [], backups: string[] = [], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
-    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
-      method: 'POST',
-      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}) }),
-    });
+    const r = await this.call(HUB_WORKSPACES.add, { body: { kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}) } });
     return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
   }
 
   /** The repositories that could be made for a new workspace's backups (0466); none where this hub makes none. */
   async backupOffers(): Promise<BackupOffer[]> {
-    return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
+    return (await this.call(HUB_WORKSPACES.backupOffers)).offers;
   }
 
   /** What an invite link says before joining by it (0073, step 5): who made it, and how its workspace is read; null where it is no link. */
   async inviteAbout(invitation: string): Promise<{ by: string; reading: 'open' | 'readers' | 'owner' } | null> {
-    return this.json<{ by: string; reading: 'open' | 'readers' | 'owner' } | null>('/hub/api/invite-about', { method: 'POST', body: JSON.stringify({ invitation }) });
+    return this.call(HUB_WORKSPACES.inviteAbout, { body: { invitation } });
   }
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
   /** `goOn` (0688): a link for a workspace held here, founded again, the copy here going on there (asked first: foundedAgainOf). */
   /** `replaces` (0730): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */
   async join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation, progress, ...(goOn ? { goOn } : {}), ...(replaces ? { replaces } : {}) }) })).workspace;
+    return (await this.call(HUB_WORKSPACES.add, { body: { kind: 'join', invitation, progress, ...(goOn ? { goOn } : {}), ...(replaces ? { replaces } : {}) } })).workspace;
   }
 
   /** How a join is going, by the id given to join; null if it is not under way (yet, or any more). */
   async joinStatus(progress: string): Promise<JoinStatus | null> {
     try {
-      return await this.json<JoinStatus>(`/hub/api/joins/${encodeURIComponent(progress)}`);
+      return await this.call(HUB_WORKSPACES.join, { params: { id: progress } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
@@ -208,7 +91,7 @@ export class HubApi extends HostApi {
    */
   async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
-      return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init, ...(as ? { as } : {}) }) });
+      return await this.call(HUB_WORKSPACES.openFolder, { body: { path, init, ...(as ? { as } : {}) } });
     } catch (e) {
       const body = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository; copied?: CopiedFolder } | undefined) : undefined;
       if (body?.notRepository) return { notRepository: body.notRepository };
@@ -219,7 +102,7 @@ export class HubApi extends HostApi {
 
   /** The folders in a folder of the host's computer (from home, if none is given). */
   folders(path: string | null, hidden = false) {
-    return this.json<FolderListing>(`/hub/api/folders?${new URLSearchParams({ ...(path ? { path } : {}), ...(hidden ? { hidden: '1' } : {}) })}`);
+    return this.call(HUB_WORKSPACES.folders, { query: { ...(path ? { path } : {}), ...(hidden ? { hidden: '1' as const } : {}) } });
   }
 
   /**
@@ -236,51 +119,53 @@ export class HubApi extends HostApi {
    * (`yours`), else a copy of it. `progress`: an id joinStatus is asked by while it copies.
    */
   async fromRepository(url: string, progress?: string): Promise<HubWorkspace & { yours?: boolean }> {
-    const r = await this.json<{ workspace: HubWorkspace; yours?: boolean }>('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url, ...(progress ? { progress } : {}) }) });
+    const r = await this.call(HUB_WORKSPACES.fromRepository, { body: { url, ...(progress ? { progress } : {}) } });
     return r.yours ? { ...r.workspace, yours: true } : r.workspace;
   }
 
   /** Take a workspace off the list: its folder stays, or (`putAway`, 0545) goes to the Trash, else is kept thirty days. Where it went. */
   async remove(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
-    return (await this.json<{ went?: PutAway }>(`/hub/api/workspaces/${encodeURIComponent(id)}${o.putAway ? '?folder=away' : ''}`, { method: 'DELETE' })).went ?? null;
+    return (await this.call(HUB_WORKSPACES.remove, { params: { id }, query: o.putAway ? { folder: 'away' } : {} })).went ?? null;
   }
 
   /** Delete a workspace you are alone in (0545): on all your computers, each folder put away. Refused (409) in words for people. */
   async deleteWorkspace(id: string): Promise<PutAway | null> {
-    return (await this.json<{ went?: PutAway | null }>(`/hub/api/workspaces/${encodeURIComponent(id)}/delete`, { method: 'POST' })).went ?? null;
+    return (await this.call(HUB_WORKSPACES.delete, { params: { id } })).went ?? null;
   }
 
   /** Why a workspace may not be deleted (0545), in words for people; null where it may. */
   async whyNotDelete(id: string): Promise<string | null> {
-    return (await this.json<{ why: string | null }>(`/hub/api/workspaces/${encodeURIComponent(id)}/delete`)).why;
+    return (await this.call(HUB_WORKSPACES.whyNotDelete, { params: { id } })).why;
   }
 
   /** Whether this device holds work of a workspace no other device is known to hold (0545). */
   async onlyHere(id: string): Promise<boolean> {
-    return (await this.json<{ onlyHere: boolean }>(`/hub/api/workspaces/${encodeURIComponent(id)}/only-here`)).onlyHere;
+    return (await this.call(HUB_WORKSPACES.onlyHere, { params: { id } })).onlyHere;
   }
 
   /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
   /** A workspace whose folder is gone, found where the person says it went (0700 step 3): refused (409) where that folder is not its own. */
   async found(id: string, path: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/found`, { method: 'POST', body: JSON.stringify({ path }) })).workspace;
+    return (await this.call(HUB_WORKSPACES.found, { params: { id }, body: { path } })).workspace;
   }
 
   async move(id: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/move`, { method: 'POST' })).workspace;
+    return (await this.call(HUB_WORKSPACES.move, { params: { id } })).workspace;
   }
 
   /**
    * Move a file or folder of one workspace into a folder ('' the top) of another (0393): where it went, the documents
    * left linking to it, others' own files beside it that stayed, and what the components there did as it arrived (0798).
    */
-  moveAcross(from: string, path: string, to: string, folder: string) {
-    return this.json<{ path: string; left: string[]; stayed: string[]; notes?: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
+  async moveAcross(from: string, path: string, to: string, folder: string): Promise<MovedAcross & { path: string }> {
+    // One path sent, where it went answered (MovedAcross's `path`).
+    return (await this.call(HUB_WORKSPACES.moveAcross, { body: { from, path, to, folder } })) as MovedAcross & { path: string };
   }
 
   /** Several files and folders chosen together (0150) moved so, at once: each checked before any goes. */
-  moveAllAcross(from: string, paths: string[], to: string, folder: string) {
-    return this.json<{ paths: string[]; left: string[]; stayed: string[]; notes?: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, paths, to, folder }) });
+  async moveAllAcross(from: string, paths: string[], to: string, folder: string): Promise<MovedAcross & { paths: string[] }> {
+    // Several sent, where each went answered (MovedAcross's `paths`).
+    return (await this.call(HUB_WORKSPACES.moveAcross, { body: { from, paths, to, folder } })) as MovedAcross & { paths: string[] };
   }
 
   /**
@@ -288,18 +173,17 @@ export class HubApi extends HostApi {
    * link names it by, and whether it was imported before.
    */
   importAcross(from: string, path: string, to: string, by: { name: string; email?: string; color?: string }) {
-    return this.json<{ path: string; id: string; already: boolean }>('/hub/api/import', { method: 'POST', body: JSON.stringify({ from, path, to, by }) });
+    return this.call(HUB_WORKSPACES.importAcross, { body: { from, path, to, by } });
   }
 
   /** How an import in a workspace stands against the workspace it is from (0415, step 2); null where this device does not hold that. */
   async importStanding(workspace: string, path: string): Promise<ImportStanding | null> {
-    const q = new URLSearchParams({ workspace, path });
-    return (await this.json<{ standing: ImportStanding | null }>(`/hub/api/import?${q}`)).standing;
+    return (await this.call(HUB_WORKSPACES.importStanding, { query: { workspace, path } })).standing;
   }
 
   /** An import taken again from the workspace it is from, as the document is committed there now (0415, step 2). */
   updateImport(workspace: string, path: string, by: { name: string; email?: string; color?: string }) {
-    return this.json<{ commit: string; changed: boolean }>('/hub/api/import/update', { method: 'POST', body: JSON.stringify({ workspace, path, by }) });
+    return this.call(HUB_WORKSPACES.updateImport, { body: { workspace, path, by } });
   }
 
   /** The API of one of the hub's workspaces. */

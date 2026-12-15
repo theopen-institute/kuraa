@@ -2,20 +2,14 @@
 // its tabs. The active group's tab shown is what is open; each pane's document, as its surface gives it, is
 // documentTabs.ts'.
 import { computed, reactive, shallowReactive, shallowRef, watch } from 'vue';
-import type { FileAccess } from './api.js';
 import * as L from './layout.js';
 import type { RoomStatus } from './types.js';
 import type { Viewing } from './versions.js';
 
-/** Each group's own, beside its tabs: who may change its file, a past version shown in its place, its Source view. */
+/** Each group's own, beside its tabs: a past version shown in its place, its Source view (who may change its file: paneAccess.ts). */
 export interface Pane {
   viewing: Viewing | null;
   showSource: boolean;
-  /** Who may change the file shown (0066), and which file that was said of; null until known. */
-  access: FileAccess | null;
-  accessKnown: boolean;
-  accessOf: string | null;
-  accessAsked: number;
   viewAsked: number;
 }
 
@@ -31,7 +25,7 @@ export function usePanes(ctx: PanesContext) {
    */
   const layout = shallowRef<L.Layout>(L.single());
   const panes = shallowReactive(new Map<string, Pane>());
-  const newPane = (): Pane => reactive({ viewing: null, showSource: false, access: null, accessKnown: false, accessOf: null, accessAsked: 0, viewAsked: 0 }) as Pane;
+  const newPane = (): Pane => reactive({ viewing: null, showSource: false, viewAsked: 0 }) as Pane;
   /** A group's own: made with it, gone with it. */
   watch(() => Object.keys(layout.value.groups).join('\n'), () => {
     const ids = new Set(Object.keys(layout.value.groups));

@@ -255,12 +255,13 @@ export const settingsStrings = {
     recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
   }, 'diskUse'),
 
-  /** Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened. */
+  /** Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened (experimental: 0803). */
   pastVersions: messages('core', {
     legend: 'Past versions of large files',
-    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Kept on this device, it keeps the whole history, and in a sealed workspace carries, sealed, what others read. Fetched when opened, it lets go of those a device that keeps the whole history (a server, or someone’s computer) has shown it holds, fetches one back when you open it, keeps it for 30 days after you last opened it, and carries nothing for others. Your files as they are now, and the history itself, always stay here.',
+    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Kept on this device, it keeps the whole history, and in a sealed workspace carries, sealed, what others read. Fetched when opened, it lets go of those a device that keeps the whole history (a server, or someone’s computer) has shown it holds, fetches one back when you open it, keeps it for 30 days after you last opened it, and carries nothing for others. Your files as they are now, and the history itself, always stay here. Fetched when opened is experimental: changed back to Kept on this device, it fetches every past version back.',
     kept: 'Kept on this device',
-    fetched: 'Fetched when opened',
+    fetched: 'Fetched when opened (experimental)',
+    experimental: 'Experimental: this device relies on another that keeps the whole history for past versions it let go of. Changed back to Kept on this device, it fetches them all back.',
     letGo: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened', 'name', 'count', 'size'),
     comingBack: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) being fetched back', 'name', 'count', 'size'),
     opened: message('{name}: {count, plural, one {# past version} other {# past versions}} you opened lately ({size}) kept here, each for 30 days after you last opened it', 'name', 'count', 'size'),
@@ -293,6 +294,8 @@ export const settingsStrings = {
     pastLacking: message('{count, plural, one {# past version} other {# past versions}} of large files this device let go of could not be fetched back, at {at}: no device reached has {count, plural, one {it} other {them}} now.', 'count', 'at'),
     noWholeCopy: 'Devices let go of past versions of large files, but no device is known to keep the whole history of this workspace now. They fetch those versions back from any device that still has them. A server, or a device whose past versions are kept on it, keeps them all.',
     wholeKept: message('whole history kept on {names}', 'names'),
+    /** Said after each line about past versions let go of (0803): fetching them when opened is experimental. */
+    pastExperimental: 'Past versions fetched when opened are experimental.',
     thisDevice: 'this device',
   }, 'health'),
 

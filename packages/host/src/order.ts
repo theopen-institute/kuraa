@@ -8,12 +8,11 @@
 // moved into one, is named at its start at once (0306), so it stays where it
 // first showed.
 
-import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ORDER_FILE, orderedFolder, orderFileOf, parseOrder } from '@kuraa-writer/feature-kit';
 import { NotAllowed } from './errors.js';
-import { writeAtomic } from './files.js';
+import { exists, writeAtomic } from './files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.
@@ -156,7 +155,7 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
   }
   // Made in a folder fewer read: into their space (0069), as a new file is.
   const spaces = new Map<string, string | null>();
-  for (const f of files) spaces.set(f.path, existsSync(host.resolvePath(f.path)) || !host.peers ? null : await host.peers.spaceForNew(f.path));
+  for (const f of files) spaces.set(f.path, (await exists(host.resolvePath(f.path))) || !host.peers ? null : await host.peers.spaceForNew(f.path));
   return host.serial(async () => {
     await host.requireWritable();
     let commit: string | null = null;

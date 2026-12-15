@@ -92,7 +92,7 @@ export class RoomSessions {
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
   setSession(name: string, session: string): void {
     const rec = this.port.rooms().named(name);
-    if (rec?.session) rec.session = session;
+    if (rec?.session) rec.forked(session);
   }
 
   /**
@@ -106,12 +106,12 @@ export class RoomSessions {
     if (!rec?.session) return;
     if (may) {
       if (rec.leading) return;
-      rec.waitingSince ??= Date.now();
+      rec.waitToLead();
       void this.takeOver(rec).catch((e) => this.host.log(`could not take ${rec.path}'s room over: ${e}`));
       return;
     }
     stopTimers(rec, ['lead']);
-    rec.waitingSince = null;
+    rec.notWaitingToLead();
     if (!rec.leading) return;
     void this.host.serial(async () => {
       if (!rec.leading || this.host.peerRooms?.mayLead(rec.room)) return;

@@ -1,5 +1,5 @@
 // Highlights and comments on a PDF (0202): a passage selected in a PDF of the workspace, highlighted or commented on
-// from the bar above it; each kept in the person's own file beside the PDF as a W3C annotation naming the passage by
+// from its right-click menu (or the ＋ beside the page); each kept in the person's own file beside the PDF as a W3C annotation naming the passage by
 // its page, its quote and its place; drawn over the page in their colour, again once the page is loaded anew; a
 // comment's thread opened from its mark and replied to; a highlight taken away from its own.
 import { expect, test, type Page } from '@playwright/test';
@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { tinyPdf } from './pdfs.js';
+import { menuOnSelection } from './shownMenu.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -60,8 +61,10 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     const shown = page.getByTestId('shown-file');
     await expect(shown.locator('.textLayer')).toContainText('Tidal flats in winter');
 
-    // Highlighted: from the bar above the selection.
+    // Highlighted: from the right-click menu, the view's own Copy first.
     await select(page, 'flats');
+    await menuOnSelection(page);
+    await expect(page.getByTestId('pdf-menu-copy')).toBeVisible();
     await page.getByTestId('pdf-highlight').click();
     await expect.poll(() => kinds(path)).toEqual(['highlighting']);
     const [h] = annotations(path);
@@ -69,11 +72,11 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     expect(selectors.find((s) => s.type === 'FragmentSelector')?.value).toBe('page=1');
     expect(selectors.find((s) => s.type === 'TextQuoteSelector')?.exact).toBe('flats');
     await expect(shown.getByTestId(`pdf-mark:annotations:${h!.id}`).first()).toBeVisible();
-    await expect(page.getByTestId('shown-selection-bar')).toHaveCount(0);
+    await expect(page.getByTestId('context-menu')).toHaveCount(0);
 
-    // Commented on: in a card below the passage.
+    // Commented on: from the ＋ beside the page, in a card below the passage.
     await select(page, 'winter');
-    await page.getByTestId('pdf-comment').click();
+    await page.getByTestId('pdf-comment-new').click();
     await page.getByTestId('pdf-comment-box').fill('Which winter?');
     await page.getByTestId('pdf-comment-box').press('Enter');
     await expect.poll(() => kinds(path)).toEqual(['commenting', 'highlighting']);

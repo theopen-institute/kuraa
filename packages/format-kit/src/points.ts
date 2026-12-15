@@ -33,7 +33,9 @@ export const POINTS = Object.freeze({
   // OpenDocument file's custom properties).
   // kuraa.format 4.10 (0791): the text's right-click menu, the editor's, with the format's own items (`EditorUi.textMenu`,
   // `FormatMenuItem`: a table's rows and columns).
-  'kuraa.format': '4.10', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.11 (0794): a shown file's right-click menu (`FilePlaces.onMenu`, `FilePlaces.menuItems`,
+  // `FileMenuItem`), and the page a passage selected is on (`FileSelection.page`).
+  'kuraa.format': '4.11', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

@@ -8,6 +8,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { pagesPdf, tinyPdf } from './pdfs.js';
+import { menuOnSelection } from './shownMenu.js';
 
 test('a PDF of the workspace opens from the file list and is shown, not edited', async ({ page }) => {
   const path = `sources/smith-${Date.now().toString(36)}.pdf`;
@@ -196,6 +197,7 @@ test('found in a PDF (0359): ⌘F with the focus in it, each match highlighted, 
       sel.addRange(r);
       span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
+    await menuOnSelection(page);
     await page.getByTestId('pdf-highlight').click();
     const quotes = () => {
       const folder = join(E2E.dir, `${path}.annotations`);

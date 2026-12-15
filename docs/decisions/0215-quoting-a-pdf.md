@@ -4,6 +4,10 @@ area: formats
 ---
 # 0215 · Quoting a PDF
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0794](0794-a-shown-files-right-click-menu.md).
+<!-- /made -->
+
 **Status: built.** Select a passage in a PDF of the workspace, and the bar above it has **Quote**, beside Highlight
 and Comment. The words go into the document you last wrote in, at its cursor, with their citation and page: a short
 passage in quotation marks, `“tidal flats in winter” [@smith2020, p. 12]`, a long one a block quote of its own with

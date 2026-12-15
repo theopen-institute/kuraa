@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { pagesPdf } from './pdfs.js';
+import { menuOnSelection } from './shownMenu.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -65,6 +66,7 @@ test('a passage of a PDF named for its key quoted in the document last written i
   await page.getByTestId(`file:${pdf}`).click();
   await expect(page.getByTestId('shown-file').locator('.textLayer').first()).toContainText('Tidal flats in winter');
   await select(page, 'flats in winter');
+  await menuOnSelection(page);
   await expect(page.getByTestId('pdf-quote')).toBeVisible();
   await page.getByTestId('pdf-quote').click();
 
@@ -99,6 +101,7 @@ test('a PDF not named for a key: which reference asked, once, and kept; a long p
   await expect(page.getByTestId('shown-file').locator('.textLayer').first()).toContainText('saltmarsh');
 
   await select(page, 'The saltmarsh', 'under the sky.');
+  await menuOnSelection(page);
   await page.getByTestId('pdf-quote').click();
   // Which reference: chosen from the workspace's bibliography, and kept.
   const dialog = page.getByTestId('choose-reference');
@@ -112,6 +115,7 @@ test('a PDF not named for a key: which reference asked, once, and kept; a long p
 
   // Quoted again: not asked again.
   await select(page, 'The saltmarsh', 'by the tide,');
+  await menuOnSelection(page);
   await page.getByTestId('pdf-quote').click();
   await expect.poll(() => read(doc), { timeout: 15_000 }).toContain(`“The saltmarsh is flooded twice a day by the tide,” [@${key}, p. 1]`);
   await expect(page.getByTestId('choose-reference')).toHaveCount(0);

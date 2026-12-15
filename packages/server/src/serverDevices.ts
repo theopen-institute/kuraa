@@ -5,10 +5,12 @@
 // copies of its own, synced from the server's over the peer protocol, so it holds what any computer
 // of theirs would: the workspace's own files and the spaces they read (Policy.mayRead), never more.
 //
-// A server device is a hub of its own, in the server's process, run while its person uses it: started when
-// they sign in, stopped a while after the last request; its own folder, person and key, never the
-// server's or this computer's (KURAA_PERSON is never read for it). What the browser sees is that
-// hub, through the web side (web.ts), which keeps its access code.
+// A server device is a hub of its own, in a process of its own (0795: serverDeviceProcess.ts), run while its person uses
+// it: started when they sign in, stopped a while after the last request; its own folder, person and key, never the
+// server's or this computer's (KURAA_PERSON is its own person's file there). What the browser sees is that hub, through
+// the web side (web.ts), which keeps its access code. Its vault key, which opens its keys, is handed to that process
+// alone; the server keeps it only while it wraps and unwraps it (a passkey's, a session's), or while a new server device
+// waits for its first passkey.
 //
 //   server-devices/index.json              each server device: its id, its person, their name, how it is theirs
 //   server-devices/<id>/signing.json       its signing key
@@ -22,20 +24,17 @@
 //   server-devices/<id>/vault.json         what tells its vault key, and an account's wrap of it (0709, serverDeviceVault.ts)
 //   server-devices/<id>/keys.json          its secret keys and credentials, each sealed by that key: the files above keep only
 //                                         their public halves, and the hub runs only once its person opens the vault key
+//   server-devices/<id>/process.lock       held by its process while it runs (0795)
 import { createHash, randomBytes } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { standardFeatures, standardManifests } from '@kuraa-writer/features';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
-import { standardLanguages } from '@kuraa-writer/language-en';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
-import { openCopy, sealCopy } from './sealedCopy.js';
+import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
+import { defaultDeviceMemory } from './settings.js';
 import type { RunCode } from './index.js';
 
 export interface ServerDeviceEntry {
@@ -146,6 +145,11 @@ export interface ServerDevicesOptions {
    * engines, sandbox and limits (0073, step 4b), for their devices alone. None: server devices run no code.
    */
   runCode?: RunCode;
+  /**
+   * How much memory each server device's process may take for its JavaScript, in MiB (0795: `--device-memory`; default
+   * defaultDeviceMemory): one person's work never takes all the server's.
+   */
+  deviceMemory?: number;
   /** Tests: how soon a server device's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -161,21 +165,20 @@ type ListFile = (typeof LIST_FILES)[number];
 const SERVER_DEVICE_ID = /^[0-9a-f]{16}$/;
 /** A session's cookie: its server device's id, and its token. */
 const COOKIE = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/;
-/** A server device's signing keys (its own, each workspace's device key): never made anew where its sealed store has lost one. */
-const SERVER_DEVICE_SIGNING = { ...SIGNING, lost: 'refuse' as const };
-const serverDeviceKey = (file: string): Promise<SecretPair> => storedPair(file, SERVER_DEVICE_SIGNING, () => crypto.keyPair());
 
 /** How long a key for a server device not yet made is kept for its person's word (0702). */
 const DEVICE_KEY_MS = 10 * 60_000;
 
 export class ServerDevices {
   private entries: ServerDeviceEntry[] = [];
-  private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
-  private readonly starting = new Map<string, Promise<RunningHub>>();
+  private readonly running = new Map<string, { proc: ServerDeviceProcess; seen: number; sockets: number; looked: number }>();
+  private readonly starting = new Map<string, Promise<ServerDeviceProcess>>();
   /** Server devices' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
   private readonly stopping = new Map<string, Promise<void>>();
   /** Told when a server device's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the server device removed). */
   private readonly ended: ((id: string) => Promise<void>)[] = [];
+  /** Told when a server device's process ended unasked (0795: it ran out of memory, say): the web side closes its WebSockets. */
+  private readonly died: ((id: string) => void)[] = [];
   private sweep: NodeJS.Timeout | null = null;
   private readonly root: string;
   /**
@@ -192,8 +195,6 @@ export class ServerDevices {
   private readonly pendingDevices = new Map<string, { key: SecretPair; box: BoxKeys; xwing: BoxKeys; at: number }>();
   /** New server devices' vault keys (0709), kept a while for the first passkey their person makes, which wraps it. */
   private readonly fresh = new Map<string, { vault: Buffer; at: number }>();
-  /** Running server devices' vault keys, which seal their copy as they stop (0073, step 4b). */
-  private readonly vaults = new Map<string, Buffer>();
 
   constructor(private readonly o: ServerDevicesOptions) {
     this.root = join(o.data, 'server-devices');
@@ -217,6 +218,8 @@ export class ServerDevices {
       }
       this.entries = [];
     }
+    // Processes of server devices a server before this one left running (a crash): stopped, before any is started again (0795).
+    await Promise.all(this.entries.map((e) => stopStale(this.dir(e.id), e.id, (m) => this.log(m)).catch(() => false)));
     this.sweep = setInterval(() => void this.sweepNow().catch((e: Error) => this.log(`could not look over the server devices: ${e.message}`)), 60_000);
     this.sweep.unref();
   }
@@ -282,7 +285,7 @@ export class ServerDevices {
 
   /** Its keys' names in its sealed store, which keep the word of before 0713 (a seat): each is in what seals its key. */
   private prefix(id: string): string {
-    return `seat/${id}/`;
+    return storePrefix(id);
   }
 
   /** The server device's folder given its sealed store, opened by `vault`. */
@@ -305,10 +308,13 @@ export class ServerDevices {
   }
 
   // TRANSITION(0709, until 0.31): a server device from before 0709 sealed; its being made stays (check none is still unsealed first)
-  /** The server device's secrets still in their files moved into its sealed store: as it is made, or as a server device from before 0709 is sealed. */
+  /**
+   * The server device's secrets still in their files moved into its sealed store: as it is made, or as a server device from
+   * before 0709 is sealed (stopped first: its process keeps none of this one's store). Its keys made here, or read, let go
+   * of again at once: this process never runs its hub (0795).
+   */
   private async sealKeys(id: string, vault: Buffer): Promise<void> {
     const dir = this.dir(id);
-    const running = this.running.has(id) || this.starting.has(id);
     this.useStore(id, vault);
     try {
       await serverDeviceKey(join(dir, 'signing.json'));
@@ -317,7 +323,7 @@ export class ServerDevices {
       for (const n of (await readdir(join(dir, 'devices')).catch(() => [] as string[])).filter((x) => x.endsWith('.json'))) await serverDeviceKey(join(dir, 'devices', n));
       await moveCredentialsToStore(join(dir, 'credentials'));
     } finally {
-      if (!running) this.dropStore(id);
+      this.dropStore(id);
     }
   }
 
@@ -346,6 +352,8 @@ export class ServerDevices {
   /** A server device from before 0709 sealed now (`unlock`), by a vault key of its own. */
   private async sealNow(id: string, keep?: string): Promise<Buffer> {
     const token = keep ? COOKIE.exec(keep)?.[2] : undefined;
+    // Its process, running with its keys in their files, stopped first: started again with the vault key (0795).
+    await this.stop(id);
     const { vault, ended } = await this.inTurn(id, async () => {
       const dir = this.dir(id);
       if (await readServerDeviceVault(dir)) throw new ServerDeviceLocked('Your keys on this server were sealed just now, by another sign-in: sign in again');
@@ -667,8 +675,7 @@ export class ServerDevices {
   /** A server device, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
     // Its copy deleted with its folder, not sealed first.
-    this.vaults.delete(id);
-    await this.stop(id);
+    await this.stop(id, { seal: false });
     this.fresh.delete(id);
     // Its passkeys' wraps of its vault key, where they are its person's account's (0713): that vault goes with it.
     await (await this.storeOf(id).catch(() => null))?.wrap(null).catch((e: Error) => this.log(`a server device's passkeys' wraps not taken away: ${e.message}`));
@@ -691,6 +698,11 @@ export class ServerDevices {
    */
   onSessionsEnded(fn: (id: string) => Promise<void>): void {
     this.ended.push(fn);
+  }
+
+  /** Call `fn` whenever a server device's process ends unasked (0795): what it had open closed, to be opened again. */
+  onDied(fn: (id: string) => void): void {
+    this.died.push(fn);
   }
 
   private async sessionsEnded(id: string): Promise<void> {
@@ -902,7 +914,7 @@ export class ServerDevices {
    * A server device's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. `vault`:
    * what opens its keys (0709: a session's cookie, `sessionVault`), asked for only where it is to start.
    */
-  async open(id: string, vault: () => Promise<Buffer | null> = async () => null): Promise<RunningHub> {
+  async open(id: string, vault: () => Promise<Buffer | null> = async () => null): Promise<ServerDeviceProcess> {
     const stopping = this.stopping.get(id);
     if (stopping) {
       await stopping;
@@ -912,30 +924,31 @@ export class ServerDevices {
     if (r) {
       r.seen = Date.now();
       if (Date.now() - r.looked > LOOK_MS) void this.copyIn(id);
-      return r.hub;
+      return r.proc;
     }
     const starting = this.starting.get(id);
     if (starting) return starting;
-    const p = vault().then((v) => this.startHub(id, v)).finally(() => this.starting.delete(id));
+    const p = vault().then((v) => this.startProcess(id, v)).finally(() => this.starting.delete(id));
     this.starting.set(id, p);
     return p;
   }
 
   /**
-   * Its vault key sealed for each box key its person's identity names for a device of theirs in its workspaces (0073,
-   * step 4b), in place of those it was sealed to before: a device removed since is left out. Sealed to the X-Wing key
-   * their identity named for that device where it named one (0755), safe from a quantum computer; else to the box key.
-   * Kept by the box key either way, which the device asks by.
+   * Its vault key as its process sealed it, as it stopped (0795), for each box key its person's identity names for a device
+   * of theirs in its workspaces (0073, step 4b), in place of those it was sealed to before: a device removed since is left
+   * out. Sealed to the X-Wing key their identity named for that device where it named one (0755), safe from a quantum
+   * computer; else to the box key. Kept by the box key either way, which the device asks by. What does not look like
+   * one is left out.
    */
-  private async sealForDevices(id: string, hub: RunningHub, vault: Buffer): Promise<void> {
-    const e = this.get(id);
-    if (!e) return;
-    const seals = [...(await hub.hub.sealsOf(e.person))].filter(([b, s]) => /^[0-9a-f]{64}$/.test(b) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(s));
+  private async keepSeals(id: string, given: unknown): Promise<void> {
+    if (!given || typeof given !== 'object') return;
+    const devices: Record<string, string> = {};
+    for (const [b, sealed] of Object.entries(given as Record<string, unknown>)) {
+      if (/^[0-9a-f]{64}$/.test(b) && typeof sealed === 'string' && sealed.length < 16_384) devices[b] = sealed;
+    }
     await this.inTurn(id, async () => {
-      const file = await readServerDeviceVault(this.dir(id));
+      const file = await readServerDeviceVault(this.dir(id)).catch(() => null);
       if (!file) return;
-      const devices: Record<string, string> = {};
-      for (const [b, s] of seals) devices[b] = sealToKey(s, vault);
       await writeServerDeviceVault(this.dir(id), { ...file, devices });
     });
   }
@@ -971,107 +984,58 @@ export class ServerDevices {
     if (socket) r.sockets = Math.max(0, r.sockets + socket);
   }
 
-  /** Where a server device takes its person's settings' store from (0384): what their computer gave with its approval, checked again. */
-  private async youSource(id: string): Promise<YouSource | null> {
-    try {
-      return forServerDevice(JSON.parse(await readFile(join(this.dir(id), 'you-source.json'), 'utf8')));
-    } catch {
-      return null;
-    }
-  }
-
-  private async startHub(id: string, vault: Buffer | null): Promise<RunningHub> {
+  /**
+   * A server device's process started (0795), its hub in it: given its vault key, where its keys are sealed (0709), once
+   * that key is shown to be its own; this process keeps nothing of it once handed over.
+   */
+  private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
     const e = this.get(id);
     if (!e) throw new Error('No such server device');
     const dir = this.dir(id);
-    // Its keys sealed (0709): opened by what its person brought, for as long as it runs.
     const sealed = await readServerDeviceVault(dir);
-    if (sealed) {
-      if (!isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Your keys on this server are sealed by your passkeys: sign in again with one');
-      this.useStore(id, vault);
-    }
-    try {
-      // Its copy, sealed as it last stopped (0073, step 4b), opened with the same key, before its hub reads it.
-      if (sealed) {
-        const at = Date.now();
-        const opened = await openCopy(dir, id, vault!);
-        if (opened === 'opened') this.log(`${e.name}'s copy on their server device opened, in ${Date.now() - at} ms`);
-        else if (opened === 'plain') this.log(`${e.name}'s server device found its copy plain, as a stop cut short left it: used, and sealed as it next stops`);
-        this.vaults.set(id, vault!);
-      }
-      return await this.startHubOpen(id, e, dir);
-    } catch (err) {
-      if (sealed) {
-        this.vaults.delete(id);
-        this.dropStore(id);
-      }
-      throw err;
-    }
-  }
-
-  private async startHubOpen(id: string, e: ServerDeviceEntry, dir: string): Promise<RunningHub> {
-    const signing = await serverDeviceKey(join(dir, 'signing.json'));
-    const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
-    if (!vouched) throw new Error('This server device’s word from its person cannot be read: make this server one of your devices again');
-    // A device of its person's, by their identity's statement for it (0702), never a key held for them.
-    const who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'> = { vouched, person: null, revokedFile: join(dir, 'revoked.json') };
-    const hub = await startHub({
-      root: join(dir, 'workspaces'),
-      // Its own folder its person's (0781): the box and X-Wing keys its statement names (box.json, xwing.json, beside its
-      // signing key), never those of the server process's own person, which every server device would share.
-      personFile: join(dir, 'person.json'),
-      host: '127.0.0.1',
-      port: 0,
-      owner: false,
-      create: false,
-      // Its person's backups (0382): their tokens in the server device's own folder, beside its keys.
-      ...(this.o.backups ? { deviceBackups: { credentials: join(dir, 'credentials') } } : {}),
-      // Its person's devices (0385): their pairings, and what the Devices feature keeps for them, in the same folder.
-      ...(this.o.credentials ? { deviceCredentials: { folder: join(dir, 'credentials') } } : {}),
-      deviceName: `On ${this.o.name}`,
+    if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Your keys on this server are sealed by your passkeys: sign in again with one');
+    const proc = await ServerDeviceProcess.start({
+      id, dir, person: e.person, name: e.name, server: this.o.name,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
-      deviceKeyFor: (workspace) => {
-        if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
-        return serverDeviceKey(join(dir, 'devices', `${workspace}.json`));
-      },
-      // Formats and features to read with, and what renders (0427 §6: the features that run code, their engines on
-      // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
-      // credentials (0385: a tablet's pairing, 0427 §4). The personal backup where server devices keep one (0382) is the core's
-      // since 0422, on with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
-      hosts: {
-        // Kuraa's formats (0634: the host has none of its own), their services and manifests.
-        types: standardTypes,
-        formatServices: standardFormatServices,
-        features: [...standardFeatures, ...codeFeatures, ...(this.o.credentials ? deviceKinds : [])],
-        manifests: [...standardManifests, ...codeManifests, ...(this.o.credentials ? deviceKindManifests : []), ...standardFormatManifests],
-        languages: standardLanguages,
-        ...(this.o.timings ? { timings: this.o.timings } : {}),
-        // Its person's code, where the server runs code (0073, step 4b): with its engines, sandboxed as it is, for their
-        // devices alone; none where it runs none.
-        run: this.o.runCode ? {
-          engines: this.o.runCode.engines,
-          runFor: 'own',
-          ...(this.o.runCode.environment ? { environment: this.o.runCode.environment } : {}),
-          ...(this.o.runCode.maxRunMinutes !== undefined ? { maxRunMs: this.o.runCode.maxRunMinutes * 60_000 } : {}),
-          ...(this.o.runCode.podman ? { options: { podman: { podman: this.o.runCode.podman } } } : {}),
-          ...(this.o.runCode.components ? { components: this.o.runCode.components } : {}),
-        } : { engines: [] },
-      },
-      peers: { ...this.o.peers, ...who, signing, lan: false, computer: `server-device:${id}` } as PeerOptions,
-      // Its person's settings (0384): taken from the store their identity's word names.
-      you: { dir: join(dir, 'you'), serverDevice: { found: false, source: () => this.youSource(id) } },
-      ...(this.o.here ? { deviceServer: () => this.o.here!(e.person) } : {}),
-      // Your workspaces as last listed for it (0649), kept beside its keys, so its page offers them after it starts again.
-      serverDeviceListed: join(dir, 'yours-listed.json'),
+      peers: this.o.peers,
+      backups: !!this.o.backups,
+      credentials: !!this.o.credentials,
+      ...(this.o.runCode ? { runCode: this.o.runCode } : {}),
+      ...(this.o.timings ? { timings: this.o.timings } : {}),
+      vault: sealed ? vault : null,
+    }, {
+      memoryMb: this.o.deviceMemory ?? defaultDeviceMemory(),
+      here: () => this.o.here?.(e.person) ?? null,
       log: (m) => this.o.log?.(`[server device ${e.name}] ${m}`),
+      said: (m) => this.log(m),
     });
-    this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });
-    this.log(`${e.name}'s server device started`);
+    this.running.set(id, { proc, seen: Date.now(), sockets: 0, looked: 0 });
+    proc.exit((why) => void this.exited(id, proc, why));
     // Its person's workspaces copied in: a moment waited for, so the first list the app asks for has them, here or
     // under way (listed as opening, the app asking again until they are here).
     const copying = this.copyIn(id);
     await Promise.race([copying, new Promise((r) => setTimeout(r, 3000))]);
-    return hub;
+    return proc;
+  }
+
+  /**
+   * A server device's process ended. Unasked (it ran out of memory, or was killed): taken off those running, said, and
+   * what it had open closed (`onDied`), to be started again at its next request; its copy, left plain, is opened as it
+   * is then (sealedCopy.ts). Either way, what it said of its seals as it stopped, kept (`keepSeals`).
+   */
+  private async exited(id: string, proc: ServerDeviceProcess, why: string): Promise<void> {
+    if (this.running.get(id)?.proc === proc) {
+      this.running.delete(id);
+      this.log(`${this.get(id)?.name ?? id}'s server device's process ${why}, unasked: started again at its next request`);
+      for (const fn of this.died) {
+        try {
+          fn(id);
+        } catch (e) {
+          this.log(`could not close what a server device had open: ${(e as Error).message}`);
+        }
+      }
+      if (proc.said?.devices) await this.keepSeals(id, proc.said.devices).catch((e: Error) => this.log(`could not keep a server device's seals for its person's devices: ${e.message}`));
+    }
   }
 
   /**
@@ -1082,7 +1046,7 @@ export class ServerDevices {
   async publishedPage(id: string): Promise<PublishedPage | null> {
     let waiting: PublishedPage | null = null;
     for (const r of [...this.running.values()]) {
-      const page = await r.hub.hub.publishedPage(id).catch(() => null);
+      const page = await r.proc.publishedPage(id).catch(() => null);
       if (page && !('waiting' in page)) return page;
       waiting ??= page;
     }
@@ -1099,15 +1063,14 @@ export class ServerDevices {
     const e = this.get(id);
     if (!r || !e) return;
     r.looked = Date.now();
-    const before = new Set(r.hub.hub.list().map((x) => x.id));
     // All at once: each listed as opening while it is copied, so none waits behind another unseen.
     await Promise.all((await this.o.server.workspacesOf(e.person)).map(async (w) => {
       const src = await this.o.server.source(w.workspace);
-      if (!src || !this.running.has(id)) return;
+      if (!src || this.running.get(id) !== r) return;
       try {
         // One the server device holds already is the one held (copyFrom), copied no more.
-        const got = await r.hub.hub.copyFrom(src);
-        if (!before.has(got.id)) this.log(`${e.name}'s server device has ${w.name} now`);
+        const got = await r.proc.copyFrom(src);
+        if (got.added) this.log(`${e.name}'s server device has ${w.name} now`);
       } catch (err) {
         this.log(`could not copy ${w.name} to ${e.name}'s server device: ${(err as Error).message}`);
       }
@@ -1118,8 +1081,10 @@ export class ServerDevices {
    * Stop a server device's hub, if it runs (or is starting). Known as stopping at once: what asks for the server device meanwhile
    * (`open`) waits for it, then starts it again, so that a caller may answer before it is done, and the next request
    * finds the server device as it is now (a key it was given, taken), never the hub closing nor a second on its folder.
+   * Its process seals its vault key for its person's devices and its copy as it stops (0073, step 4b), but where `seal`
+   * is false (a server device being removed, whose folder goes), then ends (0795).
    */
-  stop(id: string): Promise<void> {
+  stop(id: string, o: { seal?: boolean } = {}): Promise<void> {
     const before = this.stopping.get(id);
     const stopping: Promise<void> = (async () => {
       await before;
@@ -1127,26 +1092,13 @@ export class ServerDevices {
       const r = this.running.get(id);
       if (!r) return;
       this.running.delete(id);
-      // Its vault key sealed to each device of its person's as their workspaces name them now (0073, step 4b), for an ask
-      // from one while it is shut: before its hub closes, as they are read from it.
-      const sealing = this.vaults.get(id);
-      if (sealing) await this.sealForDevices(id, r.hub, sealing).catch((e: Error) => this.log(`could not seal a server device's key for its person's devices: ${e.message}`));
-      await r.hub.close().catch((e: Error) => this.log(`could not stop a server device: ${e.message}`));
-      // Its copy sealed (0073, step 4b): nothing of its person's left plain on the disk. Where that fails, left plain and
-      // said: sealed as it next stops, never deleted unsealed.
-      const vault = this.vaults.get(id);
-      this.vaults.delete(id);
-      if (vault) {
-        const at = Date.now();
-        try {
-          const size = await sealCopy(this.dir(id), id, vault);
-          if (size !== null) this.log(`${this.get(id)?.name ?? id}'s copy on their server device sealed (${Math.round(size / 1024)} KiB, in ${Date.now() - at} ms)`);
-        } catch (e) {
-          this.log(`could not seal ${this.get(id)?.name ?? id}'s copy on their server device, left plain until it next stops: ${(e as Error).message}`);
-        }
-      }
-      // Its keys closed again (0709): nothing of them open in this process once it stops.
-      this.dropStore(id);
+      const said = await r.proc.stop(o.seal !== false).catch((e: Error) => {
+        this.log(`could not stop a server device: ${e.message}`);
+        return null;
+      });
+      // Its vault key sealed to each device of its person's as their workspaces name them now, as its process sealed it,
+      // for an ask from one while it is shut (0073, step 4b).
+      if (said?.devices && o.seal !== false) await this.keepSeals(id, said.devices).catch((e: Error) => this.log(`could not seal a server device's key for its person's devices: ${e.message}`));
     })().finally(() => {
       if (this.stopping.get(id) === stopping) this.stopping.delete(id);
     });
@@ -1165,7 +1117,7 @@ export class ServerDevices {
       if (!r.sockets && now - r.seen > (this.o.idleMs ?? IDLE_MS)) {
         // Work its person started there runs to its end (0710): a run, a render, a copy, with its keys open as they are
         // while it runs, for a day at most after the last request. Stopped once it is done, as one unused.
-        const working = r.hub.hub.workUnderWay();
+        const working = await r.proc.workUnderWay().catch(() => false);
         if (working && now - r.seen <= WORK_MOST_MS) continue;
         await this.stop(id);
         this.log(`${this.get(id)?.name ?? id}'s server device stopped, ${working ? 'its work not done after a day' : 'unused'}`);

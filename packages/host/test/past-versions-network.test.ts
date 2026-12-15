@@ -212,7 +212,8 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect(await fetchBack(a.host.git, copies!)).toEqual({ back: 0, lacking: 0 });
     expect(existsSync(letGoFile(await a.host.git.gitDir()))).toBe(false);
     expect(await copies!.lend!()).toBeGreaterThan(2);
-    expect((await a.host.peers!.node.sealedPacks.held(core))!.held.length).toBe(kept.length);
+    // Each block back here once it has come (two of seven were once still coming as the fetch back was said done).
+    await until(async () => (await a.host.peers!.node.sealedPacks.held(core))!.held.length === kept.length, 15_000, 'her log’s blocks back');
   }, 150_000);
 });
 

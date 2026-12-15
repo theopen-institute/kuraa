@@ -39,7 +39,7 @@ export class NetworkView {
 
   constructor(private readonly ctx: NetworkContext) {}
 
-  /** The relay offered, once it is up (node.ts, start). */
+  /** The relay offered, once it is up (nodeTransport.ts, start). */
   offer(r: { relay: Relay; release(): Promise<void> }): void {
     this.relay = r.relay;
     this.releaseRelay = r.release;

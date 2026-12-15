@@ -167,7 +167,16 @@ pure moves and narrowed types, behaviour unchanged.
   gone. Left in hub.ts: start() with your settings' keeping (YouKeeper, SettingsKeys, YourWorkspaces, YourServers), the
   registry, removing and deleting, suspend and resume, and close.*
 - **R6. PeerNode in three.** `node.ts:227`, constructor 406 lines, 50 imports: transport, membership and policy,
-  history.
+  history. *Done (node-split): node.ts from 1,886 lines to 1,000, 53 imports to 32, its constructor from 399 lines to 20
+  (each part made by a named step, `transportPart()` … `inboxPart()`); three parts, each an object the node owns on a
+  context of its own: how this device reaches the others (`nodeTransport.ts`: the swarm and its keys of the week,
+  rekeying, TCP and the local network, relays, tunnels, dialling and lookups, hints), who is in and may do what
+  (`nodeMembership.ts`: self, access, admission and the base; the devices out, coming back and held back; a copy's wait
+  for records) and the history between devices (`nodeHistory.ts`: git served and fetched, space keys and sealed pack
+  logs, past versions and what is offered of them, the history a link opens, where the branches are told); the options
+  and events in a leaf of types (`nodeTypes.ts`). Left in node.ts: the links (linkUp) and what is said and heard on them
+  (hellos, gossip, welcomes, hearing, inbox), starting, joining (becomeMember) and closing, and its public members,
+  most now delegating to a part; NodeOptions' 34 members not sorted by part.*
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
   in 5 kits); one `DocumentHeader` (two shapes, kernel and page-kit); duplicate `PackageInfo`, `RenderFormat`,
   `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`

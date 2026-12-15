@@ -9,6 +9,10 @@
 // with an admin's grant, is in the policy. A device joining is let in only by
 // the link's maker, or by a device the records it is sent show to be in, under
 // the genesis the link names. See docs/decisions/0028-peers.md and 0072.
+//
+// In three parts (0792 R6), each an object the node owns: how this device reaches the others (nodeTransport.ts), who is
+// in and what each may do (nodeMembership.ts), and the history between devices (nodeHistory.ts). The node itself keeps
+// the links, what is said and heard on them, and starting, joining and closing.
 import type { Capability } from './policy.js';
 import type { Person } from './person.js';
 import type { SecretPair } from './base/keys.js';
@@ -136,8 +140,25 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir, o.keys.file);
     this.identity.log = (m) => this.o.log(m);
-    // How this device reaches the others, and what it reaches of this node.
-    this.transport = new NodeTransport({
+    // Its parts, each made with what it reaches of this node (read as it is when asked): the three that do most, how
+    // this device reaches the others, who is in and may do what, and the history between devices; and between them
+    // what is said and heard on the links. In this order, as each is handed those made before it.
+    this.transport = this.transportPart();
+    this.saying = this.sayingPart();
+    this.membership = this.membershipPart();
+    this.hellos = this.hellosPart();
+    this.gossiping = this.gossipPart();
+    this.history = this.historyPart();
+    this.away = this.awayPart();
+    this.serverWord = this.serverWordPart();
+    this.welcomes = this.welcomesPart();
+    this.hearing = this.hearingPart();
+    this.inbox = this.inboxPart();
+  }
+
+  /** How this device reaches the others, and they it (nodeTransport.ts). */
+  private transportPart(): NodeTransport {
+    return new NodeTransport({
       identity: this.identity,
       options: () => this.o,
       myKey: () => this.myKey,
@@ -157,16 +178,22 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
-    // What this device says of itself as it changes, and what it reaches of this node.
-    this.saying = new Saying({
+  }
+
+  /** What this device says of itself as it changes (saying.ts). */
+  private sayingPart(): Saying {
+    return new Saying({
       links: () => this.links,
       helloFor: (link) => this.helloFor(link),
       hints: () => this.transport.hints,
       saveHints: () => this.transport.hintsStore.save(),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
-    }, o.wake?.() ?? null);
-    // Who is in and what each may do, and what it reaches of this node.
-    this.membership = new NodeMembership({
+    }, this.o.wake?.() ?? null);
+  }
+
+  /** Who is in and what each may do (nodeMembership.ts). */
+  private membershipPart(): NodeMembership {
+    return new NodeMembership({
       identity: this.identity,
       options: () => this.o,
       myKey: () => this.myKey,
@@ -187,8 +214,11 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
-    // What this device says to another, and what saying it reaches of this node.
-    this.hellos = new Hellos({
+  }
+
+  /** What this device says to another (hellos.ts). */
+  private hellosPart(): Hellos {
+    return new Hellos({
       identity: this.identity,
       ws: () => this.ws,
       myKey: () => this.myKey,
@@ -214,8 +244,11 @@ export class PeerNode {
       offers: () => this.saying.offered,
       wake: () => this.saying.wakeAt,
     });
-    // Who is in, passed on between devices, and what it reaches of this node.
-    this.gossiping = new Gossip({
+  }
+
+  /** Who is in, passed on between devices (gossip.ts). */
+  private gossipPart(): Gossip {
+    return new Gossip({
       closing: () => this.closing,
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
@@ -244,8 +277,11 @@ export class PeerNode {
       members: () => this.events.members?.(),
       sameRecords: (link) => this.membership.confirmHeld(link),
     });
-    // The history between devices, and what it reaches of this node.
-    this.history = new NodeHistory({
+  }
+
+  /** The history between devices (nodeHistory.ts). */
+  private historyPart(): NodeHistory {
+    return new NodeHistory({
       identity: this.identity,
       access: this.membership.access,
       options: () => this.o,
@@ -269,8 +305,11 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
-    // Going away and coming back, and a round in the background, and what they reach of this node.
-    this.away = new Away({
+  }
+
+  /** Going away and coming back, and a round in the background (away.ts). */
+  private awayPart(): Away {
+    return new Away({
       closing: () => this.closing,
       myKey: () => this.myKey,
       links: () => this.links,
@@ -284,8 +323,11 @@ export class PeerNode {
       busy: () => this.history.transfer.busy(),
       log: (m) => this.o.log(m),
     });
-    // What the workspace's servers say of themselves, and what it reaches of this node.
-    this.serverWord = new ServerWord({
+  }
+
+  /** What the workspace's servers say of themselves (serverWord.ts). */
+  private serverWordPart(): ServerWord {
+    return new ServerWord({
       git: () => this.o.git,
       identity: this.identity,
       hints: () => this.transport.hints,
@@ -294,8 +336,11 @@ export class PeerNode {
       isServerDevice: (device) => this.isServerDevice(device),
       shown: (link) => this.events.shown?.(link),
     });
-    // Welcoming and being welcomed, and what it reaches of this node (becomeMember replaces options and events).
-    this.welcomes = new Welcomes({
+  }
+
+  /** Welcoming and being welcomed (welcomes.ts; becomeMember replaces options and events). */
+  private welcomesPart(): Welcomes {
+    return new Welcomes({
       identity: this.identity,
       ws: () => this.ws,
       adopted: (ws) => {
@@ -321,8 +366,11 @@ export class PeerNode {
       holdBack: (device) => this.membership.holdBack(device),
       log: (m) => this.o.log(m),
     });
-    // Hearing a device's hello, and what it reaches of this node (becomeMember replaces options and events).
-    this.hearing = new Hearing({
+  }
+
+  /** Hearing a device's hello (hearing.ts; becomeMember replaces options and events). */
+  private hearingPart(): Hearing {
+    return new Hearing({
       identity: this.identity,
       access: this.membership.access,
       admission: this.membership.admission,
@@ -356,8 +404,11 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
-    // Each message another device says, handed to what takes it, and what it reaches of this node.
-    this.inbox = new Inbox({
+  }
+
+  /** Each message another device says, handed to what takes it (inbox.ts). */
+  private inboxPart(): Inbox {
+    return new Inbox({
       spaceKeys: this.history.spaceKeys,
       sealedPacks: this.history.sealedPacks,
       identity: this.identity,

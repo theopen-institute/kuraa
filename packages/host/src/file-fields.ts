@@ -10,9 +10,12 @@ import type { PresenceUser } from '@kuraa-writer/session/server';
 import { isMap, parseDocument, stringify } from 'yaml';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { deleteFile } from './file-moves.js';
+import { deleteFile, type MovesHost } from './file-moves.js';
 import { writeAtomic } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
+
+/** What a file's fields need of the host (0792 R1: its port): a file of them taken away as deleteFile takes it. */
+type FieldsHost = MovesHost & Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'editFile' | 'peers' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
 
 /** Where a file keeps its fields: its header, its own properties, or a file beside it. */
 export type FieldsPlace = { place: 'header' } | { place: 'properties'; properties: ShownProperties } | { place: 'beside'; file: string };
@@ -29,7 +32,7 @@ export interface FileFields {
 }
 
 /** Where a workspace file keeps its fields (0766). */
-export function fieldsPlaceOf(host: Pick<Host, 'typeFor' | 'shown'>, path: string): FieldsPlace {
+export function fieldsPlaceOf(host: Pick<HostPorts, 'typeFor' | 'shown'>, path: string): FieldsPlace {
   const type = host.typeFor(path);
   if (type?.header) return { place: 'header' };
   const properties = type ? undefined : shownTypeFor(host.shown, path)?.properties;
@@ -50,7 +53,7 @@ export function fieldsFromYaml(text: string | null): Record<string, unknown> {
 }
 
 /** A file's fields, wherever it keeps them. Throws 404 where there is no such file. */
-export async function readFileFields(host: Host, path: string): Promise<FileFields> {
+export async function readFileFields(host: FieldsHost, path: string): Promise<FileFields> {
   const abs = host.resolvePath(path);
   if (!(await lstat(abs).catch(() => null))?.isFile()) throw new HttpError(404, 'No such file');
   const at = fieldsPlaceOf(host, path);
@@ -79,7 +82,7 @@ export async function readFileFields(host: Host, path: string): Promise<FileFiel
  * where the YAML is not fields, where they cannot be kept there (a list in an Office file's properties), or where this
  * person may not change the file.
  */
-export async function writeFileFields(host: Host, path: string, text: string | null, by: PresenceUser | null): Promise<boolean> {
+export async function writeFileFields(host: FieldsHost, path: string, text: string | null, by: PresenceUser | null): Promise<boolean> {
   const abs = host.resolvePath(path);
   if (!existsSync(abs)) throw new HttpError(404, 'No such file');
   const at = fieldsPlaceOf(host, path);

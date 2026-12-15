@@ -15,7 +15,7 @@ import { hashing } from './crypto.js';
 import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { isoTime } from './repository.js';
 import type { Context, Route } from './http.js';
 import { z } from 'zod';
@@ -25,6 +25,9 @@ import { given, personOf, query } from './input.js';
 import { MAX_FILE_BYTES, present, unportablePath, writeAtomic } from './files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
+
+/** What adding files and pictures needs of the host (0792 R1: its port). */
+type WritingHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'createFiles' | 'dir' | 'git' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf'>;
 
 export { MAX_IMAGE_BYTES };
 
@@ -45,7 +48,7 @@ const send = (c: Context, status: number, body: unknown) => {
  * link at any step (a link could lead outside the workspace), and here anything
  * but a plain file is refused too.
  */
-export function workspaceFile(host: Host, path: string): { abs: string; rel: string } {
+export function workspaceFile(host: Pick<HostPorts, 'dir' | 'resolvePath'>, path: string): { abs: string; rel: string } {
   const abs = host.resolvePath(path);
   let st;
   try {
@@ -76,7 +79,7 @@ export function cleanBy(shown: readonly ShownType[], path: string, bytes: Uint8A
  * keeps a file of its name (the office format: its system colours made the colours they stand for); as given where
  * none does, nothing changes, or it fails.
  */
-export async function keptBy(host: Pick<Host, 'shown' | 'log'>, name: string, bytes: Buffer): Promise<Buffer> {
+export async function keptBy(host: Pick<HostPorts, 'shown' | 'log'>, name: string, bytes: Buffer): Promise<Buffer> {
   const type = shownTypeFor(host.shown.filter((t) => t.kept), name);
   if (!type?.kept) return bytes;
   try {
@@ -136,7 +139,7 @@ export interface AddedImage {
  * keeps is clean. Only someone who may change the document adds to its files,
  * and they are read by whoever reads it: in its space, where it is in one.
  */
-export async function addImage(host: Host, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
+export async function addImage(host: WritingHost, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
   const { bytes, ext, removed } = cleaned(host, given);
   const docPath = host.relPath(doc);
   if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You may not change ${docPath}, so you cannot add to its files.`);
@@ -177,7 +180,7 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
 }
 
 /** An image checked and cleaned (0108): its bytes as kept and their kind, and what was removed; or refused, with why. */
-function cleaned(host: Pick<Host, 'shown'>, given: Buffer): { bytes: Buffer; ext: string; removed: ImageDetail[] } {
+function cleaned(host: Pick<HostPorts, 'shown'>, given: Buffer): { bytes: Buffer; ext: string; removed: ImageDetail[] } {
   if (!given.length) throw new HttpError(400, 'The image is empty.');
   const kind = sniff(given);
   if (!kind) throw new HttpError(415, 'Only PNG, JPEG, GIF, WebP and SVG images can be added.');
@@ -214,7 +217,7 @@ export function folderImageName(name: string, ext: string): string {
  * already under that name, it is kept once. Made as any new file is (`createFiles`): only where this person may
  * add files, into the space a file made there goes to, the other pages told.
  */
-export async function addImageToFolder(host: Host, folder: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedFile> {
+export async function addImageToFolder(host: WritingHost, folder: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedFile> {
   const { bytes, ext, removed } = cleaned(host, given);
   const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
   const base = folderImageName(name, ext);
@@ -306,7 +309,7 @@ export interface AddedFiles {
  * One too large, not an image though named as one, or named twice is left out and said; the others are added. Made
  * as any new file is (`createFiles`): only where this person may add files, into the space a file made there goes to.
  */
-export async function addFilesToFolder(host: Host, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null, folders: string[] = []): Promise<AddedFiles> {
+export async function addFilesToFolder(host: WritingHost, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null, folders: string[] = []): Promise<AddedFiles> {
   const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
   const under = (p: string) => (dir ? `${dir}/${p}` : p);
   const added: AddedFiles['added'] = [];
@@ -427,7 +430,7 @@ export function filesOfRequest(body: Buffer): { files: FileToAdd[]; folders: str
  * How much the workspace's git objects take on this computer, in bytes: its
  * history (every version of every file, run outputs, spaces), loose and packed.
  */
-export async function historySize(host: Host): Promise<number> {
+export async function historySize(host: WritingHost): Promise<number> {
   return (await host.git.size()) ?? 0;
 }
 

@@ -34,7 +34,7 @@ import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL, syncTree } from '@kuraa-writer/host';
+import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree } from '@kuraa-writer/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -161,7 +161,14 @@ function setCurrent(root: string, version: string): void {
  * which may be none of those, an update put in place twice before it restarted); remove the rest.
  */
 function prune(root: string, keep: string[], running?: string): void {
-  const good = readMark(root, 'good');
+  // The last good one's mark not to be read now (a disk's error): nothing taken away, never the version the launcher
+  // goes back to taken for none (0832). Pruned at the next update.
+  let good: string | null;
+  try {
+    good = readIfThereSync(join(root, 'good'))?.trim() || null;
+  } catch {
+    return;
+  }
   const kept = [...keep, ...(good ? [good] : []), ...(running ? [running] : [])];
   for (const v of readdirSync(join(root, 'versions'))) if (!kept.includes(v)) rmSync(join(root, 'versions', v), { recursive: true, force: true });
 }
@@ -170,6 +177,7 @@ function prune(root: string, keep: string[], running?: string): void {
 function readMark(root: string, name: string): string | null {
   try {
     return readFileSync(join(root, name), 'utf8').trim() || null;
+    // eslint-disable-next-line kuraa/read-not-absent -- update checks only
   } catch {
     return null;
   }
@@ -213,6 +221,7 @@ function nodeNeeded(dir: string): number | null {
     const wants = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { engines?: { node?: string } }).engines?.node;
     const m = wants ? /^>=\s*(\d+)/.exec(wants) : null;
     return m ? Number(m[1]) : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- update checks only
   } catch {
     return null;
   }
@@ -237,6 +246,7 @@ function numberIn(dir: string, file: string): number | null {
   try {
     const n = Number(readFileSync(join(dir, file), 'utf8').trim());
     return Number.isInteger(n) && n > 0 ? n : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- update checks only
   } catch {
     return null;
   }
@@ -293,6 +303,7 @@ export async function installArchive(root: string, archive: Buffer, version: str
     await writeFile(file, archive);
     await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
+    // eslint-disable-next-line kuraa/read-not-absent -- refused
     const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);
     if (!existsSync(join(unpacked, 'kuraa-host.mjs')) || said?.trim() !== version) throw new Error('The archive is not the server it says it is');
     // Another platform's (0492) would not start here: its native parts are not this one's.
@@ -439,6 +450,7 @@ export function linkCommand(root: string, home: string, o: { platform?: NodeJS.P
   try {
     const st = lstatSync(link);
     there = st.isSymbolicLink() ? readlinkSync(link) : link;
+    // eslint-disable-next-line kuraa/read-not-absent -- symlink refuses where something is
   } catch { /* nothing there */ }
   if (there !== null && there !== own) return { run: own, linked: null, said: [`Left ${link} as it is (it is not this one’s): run it as ${own}.`] };
   if (there === null) {

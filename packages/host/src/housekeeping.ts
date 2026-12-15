@@ -48,6 +48,7 @@ const HEX38 = /^[0-9a-f]{38}$/;
 function looseEstimate(objects: string): number {
   try {
     return readdirSync(join(objects, '17')).filter((f) => HEX38.test(f)).length * 256;
+    // eslint-disable-next-line kuraa/read-not-absent -- gathered later
   } catch {
     return 0;
   }
@@ -74,6 +75,7 @@ export function packsIn(objects: string): Pack[] {
     let size: number;
     try {
       size = statSync(join(dir, f)).size;
+      // eslint-disable-next-line kuraa/read-not-absent -- left out, so never taken away
     } catch {
       continue;
     }
@@ -260,6 +262,7 @@ function leftWithoutIndex(packDir: string): void {
     if (!m || files.has(`${m[1]}.idx`)) continue;
     try {
       if (Date.now() - statSync(join(packDir, f)).mtimeMs < LEFT_MS) continue;
+      // eslint-disable-next-line kuraa/read-not-absent -- not taken away
     } catch {
       continue;
     }
@@ -281,6 +284,7 @@ export function durable(path: string): void {
 function safeList(dir: string): string[] {
   try {
     return readdirSync(dir);
+    // eslint-disable-next-line kuraa/read-not-absent -- fewer gathered; only what a pack holds is removed
   } catch {
     return [];
   }

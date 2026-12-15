@@ -385,6 +385,7 @@ export class OutsideFiles {
       const { path, kind } = files[0]!;
       if (kind === 'gone') return `Delete ${name(path)}`;
       const abs = this.host.resolvePath(path, { link: 'self' });
+      // eslint-disable-next-line kuraa/read-not-absent -- commit message only
       const st = await lstat(abs).catch(() => null);
       const bytes = st && st.size <= TREE_READ_MOST ? await readNoFollow(abs).catch(() => null) : null;
       const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;

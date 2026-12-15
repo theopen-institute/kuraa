@@ -5,13 +5,14 @@
 // 0389; its memory, 0401; the app's platform, 0391), each person's hub started with what every device gives it, where
 // it listens kept from one start to the next (0244), what is said on the console kept in the log, and errors nothing
 // caught borne (lastresort.ts). Node's and Bare's alike: only Node's modules Bare's runtime maps.
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
 import { format } from 'node:util';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
 import { randomBytes } from './crypto.js';
+import { readIfThereSync } from './files.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
 import { FIRST } from './devicePeople.js';
 import { startHub, type HubOptions, type RunningHub } from './hub.js';
@@ -35,8 +36,12 @@ interface Kept {
 }
 
 function readKept(file: string): Kept {
+  // None only where none is kept, or what is there is not one (0832): one that cannot be read now is thrown, never a
+  // new code made over it.
+  const text = readIfThereSync(file);
+  if (text === null) return {};
   try {
-    const kept = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    const kept = JSON.parse(text) as unknown;
     return kept && typeof kept === 'object' ? (kept as Kept) : {};
   } catch {
     return {};
@@ -125,6 +130,7 @@ export function keepConsole(o: { file?: string; also?: (line: string, level: Con
       if (existsSync(o.file) && statSync(o.file).size > max) renameSync(o.file, o.file.replace(/(\.log)?$/, '.old.log'));
       out = createWriteStream(o.file, { flags: 'a' });
       out.on('error', () => undefined);
+      // eslint-disable-next-line kuraa/read-not-absent -- the log file only
     } catch {
       out = null;
     }

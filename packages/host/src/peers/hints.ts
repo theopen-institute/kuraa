@@ -71,6 +71,7 @@ export class HintsStore {
     try {
       const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
       return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, synced: h.synced && typeof h.synced === 'object' ? h.synced : {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
+      // eslint-disable-next-line kuraa/read-not-absent -- network hints and last-seen times
     } catch {
       return NONE();
     }

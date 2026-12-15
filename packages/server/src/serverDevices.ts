@@ -30,7 +30,7 @@ import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
@@ -266,6 +266,7 @@ export class ServerDevices {
   async youSourceOf(person: string): Promise<YouSource | null> {
     const e = this.byPerson(person);
     if (!e) return null;
+    // eslint-disable-next-line kuraa/read-not-absent -- no meeting point offered
     return readFile(join(this.dir(e.id), 'you-source.json'), 'utf8').then((t) => JSON.parse(t) as YouSource, () => null);
   }
 
@@ -330,6 +331,7 @@ export class ServerDevices {
       await serverDeviceKey(join(dir, 'signing.json'));
       await boxKeys(join(dir, 'person.json'));
       await xwingKeys(join(dir, 'person.json'));
+      // eslint-disable-next-line kuraa/read-not-absent -- keys stay in their files, sealed later
       for (const n of (await readdir(join(dir, 'devices')).catch(() => [] as string[])).filter((x) => x.endsWith('.json'))) await serverDeviceKey(join(dir, 'devices', n));
       await moveCredentialsToStore(join(dir, 'credentials'));
     } finally {
@@ -515,14 +517,23 @@ export class ServerDevices {
     return join(this.dir(id), 'passkeys-given.json');
   }
 
-  /** The ids of the account's passkeys given back to a server device while accounts were off; none where none were. */
+  /**
+   * The ids of the account's passkeys given back to a server device while accounts were off; none where none were. A
+   * list that cannot be read is thrown, never taken for none (0832): a passkey removed since would be given back, or
+   * left in the account.
+   */
   private async given(id: string): Promise<string[]> {
+    const file = this.givenFile(id);
+    const text = await readIfThere(file);
+    if (text === null) return [];
+    let v: unknown;
     try {
-      const v = JSON.parse(await readFile(this.givenFile(id), 'utf8')) as unknown;
-      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-      return [];
+      v = JSON.parse(text);
+    } catch (e) {
+      throw new Error(`A server device's ${file} could not be read (${(e as Error).message}): nothing was changed`, { cause: e });
     }
+    if (!Array.isArray(v)) throw new Error(`A server device's ${file} is not a list: nothing was changed`);
+    return v.filter((x): x is string => typeof x === 'string');
   }
 
   /** Where the server device's passkeys are kept, where not in its folder: its person's account's (0713). */
@@ -581,7 +592,9 @@ export class ServerDevices {
       const checked = checkVouched(v, key, box);
       if ('why' in checked) throw new Error(checked.why);
       // Never an older word than the server device has (0453, C1): its log goes on from the one kept.
-      const kept = e ? await readFile(join(this.dir(e.id), 'vouch.json'), 'utf8').then((t) => (JSON.parse(t) as Vouched).events, () => null) : null;
+      // Only where none is kept is there nothing to go on from (0832): one that cannot be read refuses the approval.
+      const text = e ? await readIfThere(join(this.dir(e.id), 'vouch.json')) : null;
+      const kept = text === null ? null : (JSON.parse(text) as Vouched).events;
       if (kept && !logGoesOn(checked.vouched.events, kept)) throw new Error('Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now');
       if (!e) {
         e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
@@ -677,6 +690,7 @@ export class ServerDevices {
     if (!this.get(id)) return null;
     try {
       return readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), await this.signingKey(id));
+      // eslint-disable-next-line kuraa/read-not-absent -- re-signed
     } catch {
       return null;
     }
@@ -724,13 +738,19 @@ export class ServerDevices {
     const key = `${id}/${file}`;
     let list = this.lists.get(key);
     if (!list) {
+      // None yet only where there is no file. One that cannot be read (or not as a list) is thrown, and read again next
+      // time, never taken for none (0832): a list read as none and written back with one more lost every other passkey,
+      // and a server device read as having none was removed.
       const read: Promise<readonly unknown[]> = readFile(join(this.dir(id), file), 'utf8').then((text) => {
         const v = JSON.parse(text) as unknown;
-        return Array.isArray(v) ? v : [];
-      }).catch((e: NodeJS.ErrnoException) => {
-        // None yet, where there is no file. Where it could not be read (or not as JSON): none now, read again next time.
-        if (e.code !== 'ENOENT' && this.lists.get(key) === read) this.lists.delete(key);
-        return [];
+        if (!Array.isArray(v)) throw new Error(`${file} is not a list`);
+        return v;
+      }, (e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') return [];
+        throw e;
+      }).catch((e: Error) => {
+        if (this.lists.get(key) === read) this.lists.delete(key);
+        throw new Error(`A server device's ${file} could not be read (${e.message}): nothing was changed`, { cause: e });
       });
       this.lists.set(key, (list = read));
     }

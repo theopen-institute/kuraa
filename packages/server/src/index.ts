@@ -408,9 +408,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
         // Accounts that cannot be read (their key missing: Accounts says why) stop no one else signing in.
+        // Accounts on and not to be read: thrown, never taken for none (0832), which read a server device as one nothing
+        // opens any more (its passkeys its account's) and removed it, keys, sessions and copies.
         passkeysOf: async (person) => (accounts ? accounts.passkeyStore(person).catch((e: Error) => {
           o.log?.(`server devices: the accounts could not be read for a person's passkeys: ${e.message}`);
-          return null;
+          throw e;
         }) : null),
         log: o.log });
       await serverDevices.start();
@@ -576,6 +578,7 @@ export async function readAddress(data = defaultServerData(), o: { waitMs?: numb
     let text: string | null = null;
     try {
       text = await readFile(file, 'utf8');
+      // eslint-disable-next-line kuraa/read-not-absent -- retried
     } catch { /* not running, or starting */ }
     if (text !== null) {
       const a = JSON.parse(text) as Partial<ServerAddress>;
@@ -739,6 +742,7 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
   try {
     // Its key as it is: read, never made (serverKey would make one where there is none).
     const key = existsSync(join(dir, 'signing.json')) ? (await serverKey(dir)).publicKey.toString('hex') : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- refused without --force
     const note = await readFile(join(dir, 'retired-key'), 'utf8').then((t) => JSON.parse(t) as { key?: string; failed?: string[]; unheard?: string[] }, () => null);
     if (!o.force) {
       if (!key || note?.key !== key) throw new Error('This server has not given up its key in its workspaces: start it, run new-key while it runs, then again once it is stopped (or --force, and ask each owner to block it)');
@@ -746,6 +750,7 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
       if (note.unheard?.length) throw new Error(`No member was online to hear its key was given up in ${note.unheard.join(', ')}: start it, wait until one is, and run new-key again while it runs (or --force: its owner then blocks it)`);
     }
     const registry = join(dir, 'workspaces', '.kuraa-workspaces.json');
+    // eslint-disable-next-line kuraa/read-not-absent -- only the names said once removed
     const held = await readFile(registry, 'utf8').then((t) => (JSON.parse(t) as { name?: string }[]).map((w) => String(w.name ?? '')), () => [] as string[]);
     // The copies first, the key last (0121): stopped halfway, the next start is still the old server, which holds less.
     await rm(join(dir, 'workspaces'), { recursive: true, force: true });

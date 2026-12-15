@@ -47,6 +47,7 @@ export async function putAway(dir: string, o: { trash?: TrashService | null; kep
 
 /** What the hub kept itself for longer than KEPT_DAYS, deleted: by the day its name says it was put away. */
 export async function sweepKept(kept: string, o: { now?: Date; log: (m: string) => void }): Promise<void> {
+  // eslint-disable-next-line kuraa/read-not-absent -- nothing deleted
   const names = await readdir(kept).catch(() => [] as string[]);
   const now = (o.now ?? new Date()).getTime();
   for (const name of names) {

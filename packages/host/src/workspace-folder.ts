@@ -14,6 +14,7 @@ export class WorkspaceFolder {
 
   /** Whether it is the workspace's folder now. */
   async here(): Promise<boolean> {
+    // eslint-disable-next-line kuraa/read-not-absent -- taken as away: saving pauses, nothing taken as deleted
     const st = await stat(this.dir).catch(() => null);
     if (!st?.isDirectory()) return false;
     if (this.dev === st.dev) return true;

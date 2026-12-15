@@ -109,8 +109,10 @@ export class SpaceReads {
     }
     const rel = relative(this.host.dir, abs).split(sep).join('/');
     if (!rel || isHiddenPath(this.host.dir, rel, await this.hiddenFrom(path))) return null;
+    // eslint-disable-next-line kuraa/read-not-absent -- null render
     const st = await lstat(abs).catch(() => null);
     if (!st?.isFile() || st.size > 256 * 1024 * 1024) return null;
+    // eslint-disable-next-line kuraa/read-not-absent -- null render
     return readFile(abs).catch(() => null);
   }
 

@@ -286,6 +286,7 @@ export async function serveDownloadFile(downloads: (id: string) => Download | un
   let body: Buffer;
   try {
     body = await readFile(path);
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     return notFound();
   }

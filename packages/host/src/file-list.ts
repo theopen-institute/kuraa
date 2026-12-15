@@ -93,6 +93,7 @@ export class FileList {
     let s;
     try {
       s = await lstat(abs);
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown, read again next time
     } catch {
       return null;
     }
@@ -117,6 +118,7 @@ export class FileList {
         try {
           const bytes = await readFile(abs);
           found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, icon: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
+          // eslint-disable-next-line kuraa/read-not-absent -- only shown, read again next time
         } catch {
           // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
           return entry;

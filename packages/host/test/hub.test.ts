@@ -9,7 +9,6 @@ import { basename, dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { pastVersionsFetched } from '../src/peers/letGo.js';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { DeviceBudget } from '../src/budget.js';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
@@ -647,11 +646,13 @@ describe('a hub', () => {
     const past = async () => (await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean; workspaces: unknown[] };
     // Kept here by default, on every device (the owner, 2026-12-14); nothing let go of, and nothing said of whole copies.
     expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', versions: 0, bytes: 0, opened: { versions: 0, bytes: 0 } }] });
-    expect(pastVersionsFetched()).toBe(false);
+    expect(h.hub.device.pastVersionsSetting.fetched).toBe(false);
     const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
     const put = await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
     expect(((await put.json()) as { fetched: boolean }).fetched).toBe(true);
-    expect(pastVersionsFetched()).toBe(true);
+    expect(h.hub.device.pastVersionsSetting.fetched).toBe(true);
+    // Its workspaces' hosts follow the hub's setting.
+    expect(h.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
     expect(JSON.parse(readFileSync(settings, 'utf8'))).toMatchObject({ pastVersions: 'fetched' });
     // The rest of the settings saved as the page had them: this one not undone.
     await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 30 }) });
@@ -663,7 +664,30 @@ describe('a hub', () => {
     expect(((await cleared.json()) as { workspaces: { opened: unknown }[] }).workspaces[0]!.opened).toEqual({ versions: 0, bytes: 0 });
     expect((await call(h, '/hub/api/past-versions/let-go-opened', { method: 'POST', body: JSON.stringify({ workspace: 'nowhere' }) })).status).toBe(404);
     await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: false }) });
-    expect(pastVersionsFetched()).toBe(false);
+    expect(h.hub.device.pastVersionsSetting.fetched).toBe(false);
+  });
+
+  it('keeps each hub’s past versions setting its own, where one process holds the hubs of several people (0479, 0831 R7)', async () => {
+    const start = async (name: string) => {
+      const h = await startHub({ root: temp(`kuraa-hub-past-${name}-`), settings: new SettingsStore(join(temp(`kuraa-hub-past-${name}-settings-`), 'settings.json')), hosts: { timings: FAST } });
+      running.push(h);
+      await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+      return h;
+    };
+    const fetched = async (h: RunningHub) => ((await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean }).fetched;
+    const ada = await start('ada');
+    await call(ada, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
+    // Another person's hub started in the same process, theirs kept as unset: Ada's workspaces still fetch when opened.
+    const bea = await start('bea');
+    expect([await fetched(ada), await fetched(bea)]).toEqual([true, false]);
+    expect(ada.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
+    expect(bea.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(false);
+    // Each one's change is theirs alone.
+    await call(bea, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
+    await call(ada, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: false }) });
+    expect([await fetched(ada), await fetched(bea)]).toEqual([false, true]);
+    expect(ada.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(false);
+    expect(bea.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
   });
 
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {

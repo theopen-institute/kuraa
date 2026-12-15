@@ -89,6 +89,7 @@ import { RoomDesk } from './room-desk.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
+import { PastVersionsSetting } from './peers/letGo.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
@@ -181,6 +182,11 @@ export interface HostOptions extends PortOptions {
    * the process's (thisDevice).
    */
   device?: Device;
+  /**
+   * The device's setting for past versions (Settings › Host, 0756), as its hub keeps it for its person (each person's
+   * hub its own, 0479): the workspace's node follows it. Default: one of its own, kept, as unset.
+   */
+  pastVersions?: PastVersionsSetting;
   /**
    * What the person may want to hear of while Kuraa is not in front (0391): told to the hub's notices (0628), of this
    * workspace, whose listeners decide what becomes a notification. Default: none told.
@@ -308,6 +314,8 @@ export class Host implements HostPorts, HostServed {
   readonly timings: HostTimings;
   /** The device's own state (device.ts, 0831 R7): its hub's, else the process's. */
   readonly device: Device;
+  /** The device's setting for past versions (0756): its hub's, else one of its own. */
+  readonly pastVersions: PastVersionsSetting;
   /** What the device saves (0389): what the host does on its own is paced by it. */
   readonly budget: DeviceBudget;
   /** Told of the budget's changes (onBudget) until this host closes, through one listener to the hub's budget. */
@@ -491,6 +499,7 @@ export class Host implements HostPorts, HostServed {
     this.workspace = basename(this.dir);
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
     this.device = options.device ?? thisDevice();
+    this.pastVersions = options.pastVersions ?? new PastVersionsSetting();
     this.downloads = new Downloads((m) => this.log(m), this.device.downloads);
     this.budget = options.budget ?? new DeviceBudget();
     this.stopBudget = this.budget.onBudget((b) => {

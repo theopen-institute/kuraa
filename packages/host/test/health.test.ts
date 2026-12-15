@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileKind, filesHealth, historyHealth, recordsHealth, workspaceHealth } from '../src/health.js';
 import { repositoryAt } from '../src/repositoryAt.js';
+import { PastVersionsFacts } from '../src/peers/letGo.js';
 import type { MemberRecord, RecordKind } from '../src/peers/records.js';
 
 const dirs: string[] = [];
@@ -122,7 +123,7 @@ describe('files', () => {
   it('is none where the folder is gone, and a workspace that does not sync has no records', async () => {
     const dir = temp();
     git(dir, 'init', '-q', '-b', 'main');
-    const h = await workspaceHealth({ dir: join(dir, 'gone'), repo: repositoryAt(dir), peers: null, now: NOW });
+    const h = await workspaceHealth({ dir: join(dir, 'gone'), repo: repositoryAt(dir), peers: null, facts: new PastVersionsFacts(), fetched: false, now: NOW });
     expect(h).toMatchObject({ records: null, history: null, files: null, carries: [] });
     // Nothing let go of here (0756): said as nothing, not as unknown.
     expect(h.pastVersions).toMatchObject({ letGo: { versions: 0, bytes: 0 }, checked: null, lacking: null });

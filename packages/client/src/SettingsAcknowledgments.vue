@@ -14,7 +14,7 @@ const props = defineProps<{ hub: HubApi }>();
 
 const fromHub = ref<Acknowledgment[]>([]);
 // Where the hub cannot say (an older one), the core's and the page's alone.
-props.hub.acknowledgments().then((r) => (fromHub.value = acknowledgmentsOf(r.acknowledgments)), () => undefined);
+props.hub.hostSettings.acknowledgments().then((r) => (fromHub.value = acknowledgmentsOf(r.acknowledgments)), () => undefined);
 
 const blocks = ref(blockRenderers().flatMap((r) => acknowledgmentsOf(r.acknowledges)));
 onBeforeUnmount(onBlockRenderers(() => (blocks.value = blockRenderers().flatMap((r) => acknowledgmentsOf(r.acknowledges)))));

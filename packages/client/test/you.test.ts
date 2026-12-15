@@ -26,7 +26,7 @@ function fakeHub(kept: YouSettings | null, readOnly = false) {
       }
     },
   };
-  return { hub: hub as unknown as HubApi, calls, state };
+  return { hub: { yourSettings: hub } as unknown as HubApi, calls, state };
 }
 
 const settle = async () => {
@@ -160,11 +160,11 @@ describe('your settings in the page (0205)', () => {
   it('shows no change of a burst undone by an answer older than it, nor by one given before the hub had it', async () => {
     // A hub that answers each request when told, with what it is told.
     const asked: { change?: YouSettings; answer: (s: YouSettings) => void }[] = [];
-    const hub = {
+    const hub = { yourSettings: {
       you: () => new Promise<YouSettings>((answer) => asked.push({ answer })),
       changeYou: (change: YouSettings) => new Promise<YouSettings>((answer) => asked.push({ change, answer })),
       youAsKept: (fill?: YouSettings) => new Promise((answer) => asked.push({ ...(fill ? { change: fill } : {}), answer: (settings) => answer({ settings, readOnly: false }) })),
-    } as unknown as HubApi;
+    } } as unknown as HubApi;
     let page: YouSettings = {};
     const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => (page = s) });
     await settle();

@@ -206,7 +206,7 @@ export function useYou(o: YouOptions) {
     asking = hub;
     const n = ++sent;
     try {
-      const r = await hub.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
+      const r = await hub.yourSettings.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
       if (asking !== hub) return;
       if (!r) {
         kept.value = false;
@@ -254,7 +254,7 @@ export function useYou(o: YouOptions) {
     unanswered.set(n, send);
     // The hub's answer, all your settings as it keeps them with this change and those before it, taken (and shown,
     // where it differs: another computer's change) only for the newest change: an older one's lacks those after it.
-    void hub.changeYou(send).then((s) => {
+    void hub.yourSettings.changeYou(send).then((s) => {
       unanswered.delete(n);
       if (n === newestChange) take(s);
     }, () => void unanswered.delete(n));

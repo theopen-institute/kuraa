@@ -678,13 +678,16 @@ export function changeSettingsAllSigned(textOf: string, said: { since: number; b
  * - `box:<signing key>`: a computer's box key (X25519, its public half), and that signing key's signature over it, so
  *   that no one but that computer names where the key is sealed to it;
  * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id; since 0655 also
- *   the box it was sealed to and the signing key that sealed it, whose signature it carries (`box`, `by`, `sig`).
+ *   the box it was sealed to and the signing key that sealed it, whose signature it carries (`box`, `by`, `sig`);
+ * - `settings-key-backup`: the settings key sealed to your backup key's X-Wing half (0806, step 1), as one sealed to a
+ *   computer is, so that your recovery key alone opens a copy of your store. A Kuraa from before reads none such.
  * Never given to a page.
  */
 const KEY_NOW = 'settings-key';
 const KEY_FOR_PREFIX = 'settings-key-for:';
 const BOX_PREFIX = 'box:';
 const KEY_ANEW = 'settings-key-anew';
+const KEY_BACKUP = 'settings-key-backup';
 const KEY_ID = /^[0-9a-f]{16}$/;
 /** The most devices one request for a new key names (0660). */
 const ANEW_MOST = 64;
@@ -713,6 +716,8 @@ export interface StoredKeys {
   anew: AnewEntry | null;
   /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
   anewAt: number;
+  /** The key sealed to your backup key's X-Wing half (0806, step 1), signed by the computer that sealed it; null where none. */
+  backup: Required<SealedFor> | null;
 }
 
 /** A computer's box key in your settings, and its X-Wing key where it says one (0755). */
@@ -762,7 +767,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** The settings key's entries your store holds. */
 export function readKeys(textOf: string): StoredKeys {
-  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {}, anew: null, anewAt: 0 };
+  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {}, anew: null, anewAt: 0, backup: null };
   for (const [k, x] of Object.entries(entries(textOf))) {
     const v = x.value;
     if (k === KEY_NOW) {
@@ -776,6 +781,10 @@ export function readKeys(textOf: string): StoredKeys {
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
       if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = boxSaid({ ...v, box: v.box, proof: v.proof });
+    } else if (k === KEY_BACKUP) {
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= MOST_SEALED_KEY && typeof v.box === 'string' && XWING_KEY.test(v.box) && isHexKey(v.by) && isSignature(v.sig)) {
+        out.backup = { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig };
+      }
     } else if (k === KEY_ANEW) {
       out.anewAt = x.at;
       if (isObj(v) && Array.isArray(v.except) && v.except.length <= ANEW_MOST && v.except.every(isHexKey)) {
@@ -794,6 +803,8 @@ export interface KeysChange {
   boxes?: Record<string, BoxSaid | null>;
   /** A new key asked for (0660), dated by `at` as it is signed (or, from a server device, unsigned): kept only where that is after what the file has. */
   anew?: AnewEntry;
+  /** The key sealed to your backup key's X-Wing half (0806), or, as null, taken away. */
+  backup?: Required<SealedFor> | null;
 }
 
 /** The file with the settings key's entries changed, at `at` (the key sealed with now, at its own). */
@@ -810,6 +821,8 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
     if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && sealedToKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
   }
   for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? boxSaid(v) : null);
+  const b = change.backup;
+  if (b !== undefined) set(KEY_BACKUP, b && KEY_ID.test(b.id) && XWING_KEY.test(b.box) && isHexKey(b.by) && isSignature(b.sig) ? { id: b.id, sealed: b.sealed, box: b.box, by: b.by, sig: b.sig } : null);
   const a = change.anew;
   if (a && a.except.length <= ANEW_MOST && a.except.every(isHexKey) && Number.isSafeInteger(a.at) && a.at > (e[KEY_ANEW]?.at ?? 0)) {
     e[KEY_ANEW] = { value: { except: [...a.except].sort(), ...(a.by && a.sig && isHexKey(a.by) && isSignature(a.sig) ? { by: a.by, sig: a.sig } : {}) }, at: a.at };

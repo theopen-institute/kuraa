@@ -53,7 +53,7 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   const workspaceSlots = shallowRef<SlotChoices>({});
   watch(() => o.hub?.() ?? null, (hub) => {
     if (!hub) return;
-    hub.scopedFeatures().then((list) => {
+    hub.thisDevice.scopedFeatures().then((list) => {
       if ((o.hub?.() ?? null) === hub && list && JSON.stringify(list) !== JSON.stringify(scopedStatus.value)) scopedStatus.value = list;
     }, () => undefined);
   }, { immediate: true });

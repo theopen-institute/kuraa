@@ -33,7 +33,7 @@ const recovery = ref<string | null>(null);
 const lastAsk = ref(false);
 
 onMounted(async () => {
-  keys.value = await props.hub.keysHere().catch(() => null);
+  keys.value = await props.hub.peopleHere.keysHere().catch(() => null);
 });
 
 /** Nothing left anywhere to sign in with: no other device known, and the recovery key here only. */
@@ -53,7 +53,7 @@ const warnings = computed(() => {
 async function showRecovery() {
   error.value = null;
   try {
-    recovery.value = await props.hub.recoveryHere();
+    recovery.value = await props.hub.peopleHere.recoveryHere();
   } catch (e) {
     error.value = (e as Error).message;
   }
@@ -62,7 +62,7 @@ async function showRecovery() {
 async function recoverySaved() {
   error.value = null;
   try {
-    keys.value = await props.hub.recoverySavedHere();
+    keys.value = await props.hub.peopleHere.recoverySavedHere();
     recovery.value = null;
   } catch (e) {
     error.value = (e as Error).message;
@@ -73,7 +73,7 @@ async function signOut(o: { remove: boolean; force?: boolean; deleteKeys?: boole
   if (busy.value) return;
   const del = o.deleteKeys ?? deleteKeys.value;
   // What it costs known first, where it was not yet told; then, nothing left to sign in with: asked once more, saying so.
-  if (del && !keys.value) keys.value = await props.hub.keysHere().catch(() => null);
+  if (del && !keys.value) keys.value = await props.hub.peopleHere.keysHere().catch(() => null);
   if (del && lastCopy.value && !o.asked) {
     lastAsk.value = true;
     return;

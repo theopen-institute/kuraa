@@ -22,6 +22,7 @@ import { keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './backupKey.js';
+import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type BackupXwing } from './backupXwing.js';
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
@@ -718,6 +719,8 @@ export async function createPerson(name: string, file = personFile()): Promise<P
     await forget(file);
     throw new Error('The recovery key could not be kept beside the identity, so no identity was made: try again');
   }
+  // Its backup key's X-Wing half named while the recovery key is in hand (0806, step 4).
+  await keepBackupXwing(nameBackupXwing(p.id, recovery), file);
   return p;
 }
 
@@ -877,6 +880,8 @@ export async function recoveryLine(file = personFile()): Promise<string | null> 
   const p = await readPerson(file);
   const k = await recoveryKeyHere(file);
   if (!p || !k) return null;
+  // In hand now (shown to save, or to renew with): its backup key's X-Wing half named, where it is not yet (0806, step 4).
+  await backupXwingFrom(p, k, file).catch(() => null);
   return recoveryKeyLine({ id: p.id, name: p.name, seed: k.secretKey.subarray(0, 32).toString('hex') });
 }
 
@@ -885,6 +890,44 @@ export async function renewDeclined(file = personFile()): Promise<void> {
   const p = await readPerson(file);
   if (!p) throw new Error('No identity is kept on this computer');
   await writePrivate(renewDeclinedFile(file), JSON.stringify({ next: lastNext(p) }));
+}
+
+/**
+ * The backup key's X-Wing half named by a recovery key in hand (0806, step 4), where its backup key is the one the
+ * identity's log names now, and kept beside the identity; null where it is another's, or one the log names no more.
+ */
+async function backupXwingFrom(p: Person, recovery: { secretKey: Buffer }, file: string): Promise<BackupXwing | null> {
+  const backup = backupNamed(p.events);
+  if (!backup || backupOf(recovery) !== backup) return null;
+  const kept = await backupXwingHere(p.id, backup, file);
+  if (kept) return kept;
+  const s = nameBackupXwing(p.id, recovery);
+  await keepBackupXwing(s, file);
+  return s;
+}
+
+/**
+ * The backup key's X-Wing half named with the recovery key pasted (0806, step 4): for an identity made before it was,
+ * once. Nothing rotates, nothing is said but the statement (backupXwing.ts). Refused where the key is not the one the
+ * identity's log commits to now.
+ */
+export async function nameBackupXwingWith(line: string, file = personFile()): Promise<BackupXwing> {
+  const p = await readPerson(file);
+  if (!p) throw new Error('No identity is kept on this computer');
+  const { id, key } = readRecoveryKey(line);
+  if (id !== p.id) throw new Error('This recovery key is for another identity');
+  const s = await backupXwingFrom(p, key, file);
+  if (!s) throw new Error('This recovery key is not the one your identity commits to now: it was used, or replaced by a later one');
+  return s;
+}
+
+/**
+ * Whether Settings › You asks for the recovery key once (0806, step 4): the backup key the identity's log names has no
+ * X-Wing half named yet, kept here or found in a workspace (self.ts keeps it then).
+ */
+async function backupXwingAsked(p: Person, file: string): Promise<boolean> {
+  const backup = backupNamed(p.events);
+  return !!backup && !(await backupXwingHere(p.id, backup, file));
 }
 
 // TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key, with renewDeclined and Settings › You's prompt
@@ -913,11 +956,12 @@ export function readRecoveryLine(line: string): { id: string; name: string } {
 }
 
 /**
- * The backup key a recovery key's line makes again (0702, 0806): what is sealed to the identity's backup, opened with the
- * recovery key alone.
+ * The backup key a recovery key's line makes again (0702, 0806), and its X-Wing half (0806, step 4): what is sealed to the
+ * identity's backup, opened with the recovery key alone.
  */
-export function backupOfLine(line: string): BackupKeys {
-  return backupKeyOf(readRecoveryKey(line).key);
+export function backupsOfLine(line: string): BackupKeys[] {
+  const { key } = readRecoveryKey(line);
+  return [backupKeyOf(key), backupXwingOf(key)];
 }
 
 /** Said where nothing on this device knows the identity a recovery key is for (0761): its log is not in the key. */
@@ -977,6 +1021,8 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   await replace(file, p);
   // A recovery key left here by another identity: kept aside (replace). This identity's was the key just used: let go of.
   await takeNextRecovery(file);
+  // The next recovery key's backup key's X-Wing half named while it is in hand (0806, step 4).
+  await keepBackupXwing(nameBackupXwing(p.id, nextRecovery), file);
   if (oldKey) {
     // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
     await keepRevoked({ key: oldKey, proof: signHex('identity', here, revokeKeyMessage(oldKey)), by: here.publicKey.toString('hex') }, revokedFile(file));
@@ -1134,10 +1180,11 @@ export interface PersonInfo {
    * `nameToSay`: renamed while its key is in the key store, the new name not yet said by it (0578: Say it).
    * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
    * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
+   * `backupXwing`: 'asked' where its backup key's X-Wing half is not yet named (0806, step 4), the recovery key wanted once.
    * `renew`: from before its log named a backup key (0702, 3d), and not declined (0736); `ownedAlone`, with it, the
    * workspaces it owns with no one else in them, which a lost identity's successor founds again (0738).
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; renew?: true; ownedAlone?: string[] } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; renew?: true; ownedAlone?: string[]; backupXwing?: 'asked' } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
@@ -1179,7 +1226,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await renewAsked(p, file)) ? { renew: true as const } : {}) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await renewAsked(p, file)) ? { renew: true as const } : {}), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
     ...(addedBefore ? { addedBefore: true as const } : {}),
@@ -1252,6 +1299,7 @@ export class PersonKeys {
   readonly recoveryLine = () => recoveryLine(this.file);
   readonly recoverySaved = () => recoverySaved(this.file);
   readonly renewDeclined = () => renewDeclined(this.file);
+  readonly nameBackupXwingWith = (line: string) => nameBackupXwingWith(line, this.file);
   readonly recoverPerson = (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, this.file, undo, heard);
   readonly recoveryJudged = (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, this.file);
   readonly signingKey = () => signingKey(signingFile(this.file));

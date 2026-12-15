@@ -16,7 +16,7 @@ const past = shallowRef<PastVersions | null>(null);
 const failed = shallowRef('');
 watch(() => props.hub, (hub) => {
   past.value = null;
-  hub.pastVersions().then((p) => {
+  hub.thisDevice.pastVersions().then((p) => {
     if (hub === props.hub) past.value = p;
   }, () => undefined);
 }, { immediate: true });
@@ -24,7 +24,7 @@ watch(() => props.hub, (hub) => {
 async function choose(fetched: boolean): Promise<void> {
   failed.value = '';
   try {
-    past.value = await props.hub.setPastVersions(fetched);
+    past.value = await props.hub.thisDevice.setPastVersions(fetched);
   } catch (e) {
     failed.value = S.pastVersions.failed((e as Error).message);
   }
@@ -34,7 +34,7 @@ async function choose(fetched: boolean): Promise<void> {
 async function letGoOpened(id: string): Promise<void> {
   failed.value = '';
   try {
-    past.value = await props.hub.letGoOpened(id);
+    past.value = await props.hub.thisDevice.letGoOpened(id);
   } catch (e) {
     failed.value = S.pastVersions.failed((e as Error).message);
   }

@@ -53,7 +53,7 @@ onMounted(async () => {
     offers.value = o;
     backups.value = o.map((x) => x.key);
   });
-  servers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
+  servers.value = (await props.hub.servers.yourServers().catch(() => null)) ?? [];
   ticked.value = servers.value.filter((s) => s.newWorkspaces).map((s) => s.key);
 });
 /** Made, but not every server ticked took it, or a repository ticked was not made: said before it opens. */

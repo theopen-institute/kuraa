@@ -67,10 +67,14 @@ const READS = ['readFile', 'readFileSync', 'readdir', 'readdirSync', 'lstat', 'l
 const kuraaRules = {
   rules: {
     'read-not-absent': {
-      meta: { type: 'problem', schema: [], messages: { absent: 'A read whose failure is taken for nothing there (0832): only "no such file" is none. Read with readIfThere, or catch with absent(e, none) (src/base/files.ts); where nothing is lost by it (a cache, what is only shown), say why: // eslint-disable-next-line kuraa/read-not-absent -- why.' } },
+      meta: { type: 'problem', schema: [], messages: {
+        absent: 'A read whose failure is taken for nothing there (0832): only "no such file" is none. Read with readIfThere, or catch with absent(e, none) (src/base/files.ts); where nothing is lost by it (a cache, what is only shown), say why: // eslint-disable-next-line kuraa/read-not-absent -- why.',
+        exists: 'existsSync takes any failure to look for nothing there (0832): only "no such file" is none. Ask isThereFollowing (or isThere, a link itself) from src/base/files.ts; where nothing is lost by it (a log, a program looked for, what is only shown), say why: // eslint-disable-next-line kuraa/read-not-absent -- why.',
+      } },
       create(context) {
         const named = new Set();
         const spaces = new Set();
+        const looks = new Set();
         const isRead = (node) => {
           if (node?.type !== 'CallExpression') return false;
           const c = node.callee;
@@ -111,11 +115,16 @@ const kuraaRules = {
             for (const s of node.specifiers) {
               if (s.type === 'ImportSpecifier') {
                 if (READS.includes(s.imported.name) && s.importKind !== 'type') named.add(s.local.name);
+                if (s.imported.name === 'existsSync') looks.add(s.local.name);
               } else spaces.add(s.local.name);
             }
           },
           CallExpression(node) {
             const c = node.callee;
+            // existsSync (0832, Later): a failure to look taken for nothing there.
+            if ((c.type === 'Identifier' && looks.has(c.name)) || (c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' && spaces.has(c.object.name) && c.property.name === 'existsSync')) {
+              return void context.report({ node, messageId: 'exists' });
+            }
             if (c.type !== 'MemberExpression' || c.computed || !readChain(c.object)) return;
             // `.catch(() => …)`, or `.then(…, () => …)`.
             const f = c.property.name === 'catch' ? node.arguments[0] : c.property.name === 'then' ? node.arguments[1] : undefined;

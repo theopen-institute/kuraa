@@ -4,6 +4,7 @@
 // device's or a duplicate asked about first (0696); the computer's folders listed for the owner to choose one; and a
 // workspace moved out of a folder a cloud storage service keeps (0103).
 import { existsSync, realpathSync } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
@@ -164,6 +165,7 @@ export class HubFolders {
     const bookmarks = e.bookmark ? this.p.platform.get('bookmarks') : null;
     if (!bookmarks || !e.bookmark) return false;
     const found = await bookmarks.resolve(e.bookmark).catch(() => null);
+    // eslint-disable-next-line kuraa/read-not-absent -- not followed: the folder asked about again
     if (!found || !existsSync(found.path) || this.p.table.entries().some((x) => x !== e && sameFolder(x.dir, found.path))) return false;
     if (!(await this.isItsFolder(e, found.path))) return false;
     const from = e.dir;
@@ -187,9 +189,10 @@ export class HubFolders {
       const e = this.p.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
       const dir = resolve(String(path ?? ''));
+      // eslint-disable-next-line kuraa/read-not-absent -- refused: the person names it again
       if (!isAbsolute(String(path ?? '')) || !existsSync(dir)) throw new HttpError(400, `There is no folder at ${path}`);
       if (sameFolder(dir, e.dir)) return;
-      if (existsSync(e.dir)) throw new HttpError(409, `${e.name}’s folder is where it was: ${e.dir}`);
+      if (isThereFollowing(e.dir)) throw new HttpError(409, `${e.name}’s folder is where it was: ${e.dir}`);
       const other = this.p.table.entries().find((x) => x !== e && sameFolder(x.dir, dir));
       if (other) throw new HttpError(409, `That folder is ${other.name}, on the list already`);
       if (!(await this.isItsFolder(e, dir))) throw new HttpError(409, `That folder is not ${e.name}: its history is not ${e.name}’s`);
@@ -423,7 +426,7 @@ export class HubFolders {
 /** A folder in `parent` called `name`, or `name 2`, `name 3`… if there is one already. */
 function freeFolder(parent: string, name: string): string {
   let to = join(parent, name);
-  for (let i = 2; existsSync(to); i++) to = join(parent, `${name} ${i}`);
+  for (let i = 2; isThereFollowing(to); i++) to = join(parent, `${name} ${i}`);
   return to;
 }
 

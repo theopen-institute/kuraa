@@ -34,7 +34,7 @@ import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree } from '@kuraa-writer/host';
+import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree, isThereFollowing } from '@kuraa-writer/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -127,6 +127,7 @@ export function checkArchive(archive: Buffer, o: { publicKey: string | null; sig
 export function installedRoot(here: string): string | null {
   const versions = dirname(here);
   const root = dirname(versions);
+  // eslint-disable-next-line kuraa/read-not-absent -- taken for one not installed: not updated in place, nothing changed
   return basename(versions) === 'versions' && existsSync(join(root, 'current')) ? root : null;
 }
 
@@ -200,6 +201,7 @@ export function markGood(root: string, version: string, o: { home?: string; node
   writeMark(root, 'tries', '0');
   // TRANSITION(0762, until 0.33): a server installed before 0762 given its commands by their new name, and the link.
   // Not done, it is said, and the rest goes on: it is no reason not to go back to this version.
+  // eslint-disable-next-line kuraa/read-not-absent -- not done this once, said, as the rest goes on
   if (!existsSync(join(root, 'kuraa'))) {
     try {
       writeCommands(root, o.node ?? process.execPath);
@@ -283,8 +285,9 @@ export function uncountStart(here: string): void {
  */
 export function placeVersion(root: string, version: string, running?: string): void {
   // Not one that is not there (0121): named, it would not start, and the launcher would go back from it, marked failed.
+  // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing changed
   if (!existsSync(join(root, 'versions', version, 'kuraa-host.mjs'))) throw new Error(`kuraa ${version} is not in place to run`);
-  const before = existsSync(join(root, 'current')) ? currentVersion(root) : null;
+  const before = isThereFollowing(join(root, 'current')) ? currentVersion(root) : null;
   setCurrent(root, version);
   writeMark(root, 'tries', '0');
   prune(root, [version, ...(before && before !== version ? [before] : [])], running);
@@ -305,10 +308,11 @@ export async function installArchive(root: string, archive: Buffer, version: str
     const unpacked = join(tmp, `kuraa-server-${version}`);
     // eslint-disable-next-line kuraa/read-not-absent -- refused
     const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);
+    // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing changed
     if (!existsSync(join(unpacked, 'kuraa-host.mjs')) || said?.trim() !== version) throw new Error('The archive is not the server it says it is');
     // Another platform's (0492) would not start here: its native parts are not this one's.
     const native = join(unpacked, 'native');
-    if (existsSync(native) && !existsSync(join(native, `${process.platform}-${process.arch}`))) throw new Error(`The archive is not for this platform (${process.platform}-${process.arch})`);
+    if (isThereFollowing(native) && !isThereFollowing(join(native, `${process.platform}-${process.arch}`))) throw new Error(`The archive is not for this platform (${process.platform}-${process.arch})`);
     // One that needs a newer Node than runs it would not start (the service names this Node): not put in place.
     const needs = nodeNeeded(unpacked);
     const have = Number(process.versions.node.split('.')[0]);

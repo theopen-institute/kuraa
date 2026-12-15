@@ -10,7 +10,7 @@
 // data, syncing in the background. Signing one of them out closes theirs alone. Where memory runs short, theirs are
 // closed first (every edit written and committed), they stay signed in, and theirs start again a while later or when
 // asked (wake).
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { DevicePeople, FIRST } from './devicePeople.js';
@@ -18,7 +18,7 @@ import { deleteKeys, personFile, readPerson, severalPeople } from './peers/perso
 import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import { removeWithHistory } from './repositoryHome.js';
-import { readIfThereSync } from './base/files.js';
+import { readIfThereSync, isThereFollowing } from './base/files.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
 import type { Device } from './device.js';
@@ -352,7 +352,7 @@ export class DeviceHub {
       if (!o.force) {
         const only: { id: string; name: string }[] = [];
         for (const e of entries) {
-          if (!existsSync(e.dir)) continue;
+          if (!isThereFollowing(e.dir)) continue;
           const left = await onlyHereAt(e.dir).catch(() => ['?']);
           if (left.length) only.push({ id: e.id, name: e.name || basename(e.dir) });
         }

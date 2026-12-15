@@ -23,6 +23,7 @@ export default carry({
   what: "the helper git fetched from your devices with taken away: they fetch by Kuraa's own packs alone",
   needed: async ({ host }) => {
     const { bin, port } = await left(host.git);
+    // eslint-disable-next-line kuraa/read-not-absent -- not carried this once: asked again at the next start
     return existsSync(bin) || existsSync(port);
   },
   carry: async ({ host }) => {

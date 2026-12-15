@@ -345,6 +345,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
     autoUpdate: updates,
   };
+  // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
   const token = values.token ?? process.env.KURAA_TOKEN;

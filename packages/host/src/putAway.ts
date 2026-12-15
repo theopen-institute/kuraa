@@ -3,7 +3,7 @@
 // anything else; else kept by the hub itself, in a folder beside its list of workspaces (`Deleted workspaces`), for
 // thirty days, then deleted (sweepKept). Never deleted outright: a mistake is undone from the Trash, or from there.
 import { cp, mkdir, readdir, rename, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { basename, dirname, join } from 'node:path';
 import type { TrashService } from '@kuraa-writer/platform-kit';
 
@@ -21,7 +21,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The folder at `dir` put away: to the Trash where one is given and takes it, else into `kept`. */
 export async function putAway(dir: string, o: { trash?: TrashService | null; kept: string; now?: Date; log: (m: string) => void }): Promise<PutAway> {
-  if (!existsSync(dir)) return { gone: true };
+  if (!isThereFollowing(dir)) return { gone: true };
   if (o.trash) {
     try {
       await o.trash.put(dir);
@@ -33,7 +33,7 @@ export async function putAway(dir: string, o: { trash?: TrashService | null; kep
   await mkdir(o.kept, { recursive: true });
   const base = `${basename(dir)} (deleted ${day(o.now ?? new Date())})`;
   let to = join(o.kept, base);
-  for (let i = 2; existsSync(to); i++) to = join(o.kept, `${base} ${i}`);
+  for (let i = 2; isThereFollowing(to); i++) to = join(o.kept, `${base} ${i}`);
   try {
     await rename(dir, to);
   } catch (e) {

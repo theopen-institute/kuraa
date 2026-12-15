@@ -150,4 +150,10 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
 ## Later
 
 - `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses
-  in the host and the server, each looked at as step 2's were.
+  in the host and the server, each looked at as step 2's were. *Done: `kuraa/read-not-absent` holds `existsSync` too;
+  of its uses in the host and the server, 45 places ask `isThereFollowing` (only "no such file" is none, any other failure
+  thrown) where a wrong "not there" wrote, removed or began afresh (settings read as the defaults and saved over them,
+  a device's X-Wing key made anew, a folder put away taken for gone and its links removed, a device that let past
+  versions go taken for a whole copy, a server's accounts key made afresh, a sealed copy taken for none or for plain, a
+  name taken for free, a copy held taken for none and a second made, the version to go back to pruned); the other 32 say
+  why nothing is lost (a log, a program or key looked for, a refusal, what is only shown).*

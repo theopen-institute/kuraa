@@ -1976,8 +1976,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
-    return this.edits.setHeader(path, fields);
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean> {
+    return this.edits.setHeader(turn, path, fields);
   }
 
   /** Set fields of a document's header and commit them, credited to `by`, with those asked for meanwhile (0540): its commit. Not inside serial(). */
@@ -1986,8 +1986,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Change a file that is there, as setHeader changes a header (0177): its room's edits written first, the room told after. */
-  changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    return this.edits.changeText(path, change);
+  changeText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean> {
+    return this.edits.changeText(turn, path, change);
   }
 
   /** A workspace file changed as this host's person may change it (0196, step 10: WorkspaceContext.edit), and committed. */
@@ -2275,7 +2275,7 @@ export class Host implements HostPorts, HostServed {
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
-      setHeader: (path, fields) => this.setHeader(path, fields),
+      setHeader: (turn, path, fields) => this.setHeader(turn, path, fields),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       deleteFile: async (path, o) => (await deleteFile(this, path, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       edit: (path, change, o) => this.editFile(path, change, o),

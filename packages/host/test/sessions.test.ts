@@ -436,7 +436,7 @@ describe('one leader per session (0077)', () => {
     const two = await person(other, BO);
     await until(() => session(other) === session(leader) && (roomText(other) ?? '').includes('Unsaved: '), 20_000, 'Bo’s device in Ada’s session');
     expect(file(other)).not.toContain('Unsaved');
-    expect(await other.host.host.serial(() => other.host.host.setHeader('notes.md', { synopsis: 'A day at the shore.' }))).toBe(true);
+    expect(await other.host.host.serial((turn) => other.host.host.setHeader(turn, 'notes.md', { synopsis: 'A day at the shore.' }))).toBe(true);
     await until(() => (roomText(leader) ?? '').includes('A day at the shore'), 10_000, 'the header in the session');
     await until(() => one.text().includes('A day at the shore') && two.text().includes('A day at the shore'), 10_000, 'the header with both people');
     for (const t of [roomText(leader)!, roomText(other)!, one.text(), two.text()]) expect(count(t, 'Unsaved: The tide')).toBe(1);

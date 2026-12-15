@@ -121,9 +121,9 @@ export async function importDocument(
     // The id the links component gives a new document: a core without it gives none.
     const fields = from.features.newDocumentFields(rel, now.text);
     if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet, and ${o.names.from} gives documents none: turn Links on there`);
-    await from.serial(async () => {
+    await from.serial(async (turn) => {
       await from.requireWritable();
-      if (await from.setHeader(rel, fields)) await from.commitPaths([rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
+      if (await from.setHeader(turn, rel, fields)) await from.commitPaths([rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
     });
     now = await committed(from, rel);
     id = now ? documentIdIn(header.read(now.text)) : null;

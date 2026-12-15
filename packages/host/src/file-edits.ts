@@ -64,7 +64,7 @@ export class FileEdits {
    * not: written to the file, and where it is open, the room takes it
    * (everyone sees it at once). Not committed here.
    */
-  async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
+  async setHeader(_turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean> {
     const header = this.host.typeFor(path)?.header;
     if (!header) throw new HttpError(400, `${path} is not a document with a header`);
     return this.editText(path, (text) => {
@@ -86,9 +86,9 @@ export class FileEdits {
    * inside serial().
    */
   async setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null> {
-    const changed = await this.host.serial(async () => {
+    const changed = await this.host.serial(async (turn) => {
       await this.host.requireWritable();
-      return this.setHeader(path, fields);
+      return this.setHeader(turn, path, fields);
     });
     if (!changed) return null;
     let joined = this.headerCommit;
@@ -114,7 +114,7 @@ export class FileEdits {
    * where it is open, its room's edits written first and the room told after. `change` gets the text and
    * returns the new text, or the same to change nothing. Not committed here.
    */
-  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
+  async changeText(_turn: Turn, path: string, change: (text: string) => string): Promise<boolean> {
     return this.editText(path, change);
   }
 
@@ -135,7 +135,7 @@ export class FileEdits {
         await this.host.requireWritable();
         // Its own files first (a linked notebook's drawings), the text after, one commit for both.
         const files = o.files ? await this.host.replaceOwnFiles(turn, rel, o.files) : [];
-        const changed = await this.host.changeText(rel, (text) => change(text) ?? text);
+        const changed = await this.host.changeText(turn, rel, (text) => change(text) ?? text);
         if (changed || files.length) await this.host.commitPaths([rel, ...files], o.message, coAuthors);
         return changed || files.length > 0;
       });

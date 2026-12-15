@@ -175,9 +175,9 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       if (!port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
       if ((await readPlain(port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
       if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await port.requireWritable();
-        if (!(await port.setHeader(path, fields))) return;
+        if (!(await port.setHeader(turn, path, fields))) return;
         const by = creditFor(o?.by);
         await port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
       });
@@ -237,10 +237,10 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         checked.push({ path, fields: c.fields });
       }
       if (!checked.length) return;
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await port.requireWritable();
         const changed: string[] = [];
-        for (const c of checked) if (await port.setHeader(c.path, c.fields)) changed.push(c.path);
+        for (const c of checked) if (await port.setHeader(turn, c.path, c.fields)) changed.push(c.path);
         if (changed.length) await port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
       });
     },

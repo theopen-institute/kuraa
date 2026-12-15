@@ -34,21 +34,33 @@ export class RoomRecord {
   readonly path: string;
   readonly branch: string;
   readonly type: DocumentType;
+  #room = '';
+  #generation = newId();
+  #session: string | null = null;
+  #leading = true;
   /** Its name in the relay: a new one for each session it is in (0077), so nothing of one is ever opened in another. */
-  room = '';
+  get room(): string {
+    return this.#room;
+  }
   /** What makes the name new: random, for each session. */
-  generation = newId();
+  get generation(): string {
+    return this.#generation;
+  }
   /**
    * The session the room is in (0077): one Yjs document, started on one device
    * from its file and joined by others, never kept or used again once it ends.
    * Null: in none yet (asked for, and not opened).
    */
-  session: string | null = null;
+  get session(): string | null {
+    return this.#session;
+  }
   /**
    * Whether this device leads the session: writes its text to the file, commits
    * it, and brings changes from git into it. Always so of a room in no session.
    */
-  leading = true;
+  get leading(): boolean {
+    return this.#leading;
+  }
   #baseCommit: string | null;
   #bases: string[];
   readonly #basesAt = new Map<string, Uint8Array>();
@@ -137,8 +149,11 @@ export class RoomRecord {
   usedAt = Date.now();
   /** Being let go of: no longer kept open by the relay with no one in it. */
   releasing = false;
+  #waitingSince: number | null = null;
   /** Since when this device waits to lead it (takeOver): for the commit the room holds to come. */
-  waitingSince: number | null = null;
+  get waitingSince(): number | null {
+    return this.#waitingSince;
+  }
   /** Companions written or removed from the room's state since its last commit (0082): committed with it. */
   companions = new Set<string>();
   /** Companions' text kept with edits not written when the host last stopped: the room's features start from these. */
@@ -173,7 +188,7 @@ export class RoomRecord {
     this.#dirty = init.dirty ?? false;
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.openedIn = openedIn;
-    this.room = roomName(workspace, this);
+    this.#room = roomName(workspace, this);
   }
 
   /**
@@ -224,37 +239,37 @@ export class RoomRecord {
 
   /** A session started here, from the room's file (or edits kept from before): this device leads it. */
   startSession(): void {
-    this.session = newId();
-    this.leading = true;
+    this.#session = newId();
+    this.#leading = true;
   }
 
   /** Another device's session joined: led there, on the commit it holds; the room's text no longer known to be the file's. */
   joinSession(session: string, base: string | null): void {
-    this.session = session;
-    this.leading = false;
+    this.#session = session;
+    this.#leading = false;
     this.#flushedSv = null;
     this.noteBase(base);
   }
 
   /** This device leads the room's session now (takeOver): waiting for nothing more. */
   takeLead(): void {
-    this.leading = true;
-    this.waitingSince = null;
+    this.#leading = true;
+    this.#waitingSince = null;
   }
 
   /** The lead of the room's session handed on (0246): nothing more to write or commit here. */
   handOver(): void {
-    this.leading = false;
+    this.#leading = false;
     stopTimers(this, ['flush', 'commit', 'max', 'retry']);
     this.editingSince = null;
   }
 
   /** The room's session left here (the relay let it go): in none, this device leads the room, its text no longer known to be the file's. */
   leaveSession(): void {
-    this.session = null;
-    this.leading = true;
+    this.#session = null;
+    this.#leading = true;
     this.#flushedSv = null;
-    this.waitingSince = null;
+    this.#waitingSince = null;
     stopTimers(this, ['lead']);
   }
 
@@ -263,17 +278,41 @@ export class RoomRecord {
    * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it.
    */
   moveToSession(session: string, state: Uint8Array, base: string | null): void {
-    this.session = session;
+    this.#session = session;
     this.#state = state;
-    this.leading = false;
+    this.#leading = false;
     this.#dirty = false;
     this.#flushedSv = null;
-    this.waitingSince = null;
+    this.#waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
     this.editingSince = null;
     this.#bases = [];
     this.#basesAt.clear();
     this.noteBase(base);
+  }
+
+  /** Its session is now another (a fork: the same document, apart from those this device no longer hears). */
+  forked(session: string): void {
+    this.#session = session;
+  }
+
+  /** Waiting to lead its session (takeOver), since the first time it was asked to. */
+  waitToLead(): void {
+    this.#waitingSince ??= Date.now();
+  }
+
+  /** No longer waiting to lead its session (the lead not this device's to take now). */
+  notWaitingToLead(): void {
+    this.#waitingSince = null;
+  }
+
+  /**
+   * Its next session given a name of its own (0077: a new generation), as a session is left or moved to another
+   * (RoomTable.renew, which keeps the table's names with it).
+   */
+  renamed(workspace: string): void {
+    this.#generation = newId();
+    this.#room = roomName(workspace, this);
   }
 
   /** The room's file as last written or seen is now this text (`parsed`, where it is parsed already): a change on the disk is any other. */
@@ -485,8 +524,7 @@ export class RoomTable {
   /** A room's next session given a name of its own (0077: a new generation), as a session is left or moved to another: its name until now. */
   renew(rec: RoomRecord, workspace: string): string {
     const from = rec.room;
-    rec.generation = newId();
-    rec.room = roomName(workspace, rec);
+    rec.renamed(workspace);
     this.byName.delete(from);
     this.byName.set(rec.room, rec);
     return from;

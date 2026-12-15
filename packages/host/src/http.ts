@@ -552,12 +552,12 @@ const fileRoutes: Route[] = [
     if (host.peers) {
       for (const p of held.paths) if (!(await host.peers.access(p)).canWrite) throw new NotAllowed(`You may not make ${p}`);
     }
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       const clashes = await host.deleted.clashes(undo);
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
       // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
-      return commitRestored(host, undo, held);
+      return commitRestored(turn, host, undo, held);
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);

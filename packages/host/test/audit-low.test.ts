@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { isOwnFileName } from '@kuraa-writer/kernel';
 import { FileMaking } from '../src/file-making.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
+import type { Turn } from '../src/serial.js';
 import { Bringing } from '../src/peers/bringing.js';
 import { Connections, mayDialHint, type ConnectionsContext } from '../src/peers/connections.js';
 
@@ -34,13 +35,13 @@ describe("a document's own files, as a component names them", () => {
       resolvePath: (p: string) => join(dir, p),
       filesOfDocument: async () => [],
     } as unknown as ConstructorParameters<typeof FileMaking>[0]);
-    await expect(making.replaceOwnFiles('notebook.md', [
+    await expect(making.replaceOwnFiles({} as Turn, 'notebook.md', [
       { name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') },
       { name: '../other.md', data: new TextEncoder().encode('taken') },
     ])).rejects.toThrow(/not a name/);
     expect(readFileSync(join(dir, 'other.md'), 'utf8')).toBe('mine');
     expect(existsSync(join(dir, 'notebook.md.files'))).toBe(false);
-    expect(await making.replaceOwnFiles('notebook.md', [{ name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') }])).toEqual(['notebook.md.files/page-1.svg']);
+    expect(await making.replaceOwnFiles({} as Turn, 'notebook.md', [{ name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') }])).toEqual(['notebook.md.files/page-1.svg']);
   });
 });
 

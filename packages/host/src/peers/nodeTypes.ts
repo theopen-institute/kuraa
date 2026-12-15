@@ -8,6 +8,7 @@ import type { DeviceFor } from './personKeys.js';
 import type { WakeAddress } from './wake.js';
 import type { MemberRecord } from './records.js';
 import type { ControlMessage, DataFrame, PeerLink } from './link.js';
+import type { PastVersionsFacts } from './letGo.js';
 
 export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
@@ -74,6 +75,11 @@ export interface NodeOptions extends DeviceFor {
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
    */
   currentContent?: boolean;
+  /**
+   * The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered for what it let go of, and
+   * what could not come back, noted here for the workspace's Health (its host's device's). Default: noted nowhere.
+   */
+  pastVersionsFacts?: PastVersionsFacts;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
@@ -110,7 +116,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'currentContent'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'currentContent' | 'pastVersionsFacts'> & DeviceFor;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

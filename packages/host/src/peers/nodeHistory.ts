@@ -120,7 +120,10 @@ export class NodeHistory {
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(o().dir, () => this.transfer.versionSource());
     const serial = o().serial;
-    this.pastVersions = new PastVersionsKeeping({ repo: () => o().git, copies: () => this.transfer.versionSource(), log: (s) => ctx.log(`peers: ${s}`), ...(serial ? { turn: serial } : {}) });
+    this.pastVersions = new PastVersionsKeeping({
+      repo: () => o().git, copies: () => this.transfer.versionSource(), log: (s) => ctx.log(`peers: ${s}`),
+      facts: () => o().pastVersionsFacts, ...(serial ? { turn: serial } : {}),
+    });
     ctx.sayOffers(this.offersNow());
     this.unsetKeepSaid = onPastVersionsChanged(() => ctx.sayOffers(this.offersNow()));
     void this.hearLetGo();

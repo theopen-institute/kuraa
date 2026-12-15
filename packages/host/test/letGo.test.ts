@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/peers/letGo.js';
+import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, PastVersionsFacts, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/peers/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -367,16 +367,22 @@ describe('a round of letting go', () => {
   it('says to Health how the whole copies last answered, and what could not come back (0744)', async () => {
     const h = history();
     await letGoRound(h.inner, h.copies, { minBytes: 1000 });
-    expect(await pastVersionsHealth(h.inner)).toMatchObject({ letGo: { versions: 2, bytes: 5011 * 2 }, checked: null, lacking: null });
+    // The device's facts (0831 R7): what every workspace's node on it notes, and its Health reads.
+    const facts = new PastVersionsFacts();
+    expect(await pastVersionsHealth(h.inner, facts)).toMatchObject({ letGo: { versions: 2, bytes: 5011 * 2 }, checked: null, lacking: null });
     h.lie();
-    await audit(h.inner, h.copies);
-    expect((await pastVersionsHealth(h.inner)).checked).toMatchObject({ asked: 2, wrong: 2, unanswered: 0 });
+    await audit(h.inner, h.copies, { facts });
+    expect((await pastVersionsHealth(h.inner, facts)).checked).toMatchObject({ asked: 2, wrong: 2, unanswered: 0 });
     // None to be had: said, with how many.
-    await fetchBack(h.inner, { ...h.copies, get: async () => new Map() });
-    expect((await pastVersionsHealth(h.inner)).lacking).toMatchObject({ versions: 2 });
+    await fetchBack(h.inner, { ...h.copies, get: async () => new Map() }, { facts });
+    expect((await pastVersionsHealth(h.inner, facts)).lacking).toMatchObject({ versions: 2 });
     // All back: no longer said.
-    await fetchBack(h.inner, h.copies);
-    expect(await pastVersionsHealth(h.inner)).toMatchObject({ letGo: { versions: 0 }, lacking: null });
+    await fetchBack(h.inner, h.copies, { facts });
+    expect(await pastVersionsHealth(h.inner, facts)).toMatchObject({ letGo: { versions: 0 }, lacking: null });
+    // Another device's facts are its own; the device closing lets go of them.
+    expect((await pastVersionsHealth(h.inner, new PastVersionsFacts())).checked).toBeNull();
+    facts.close();
+    expect((await pastVersionsHealth(h.inner, facts)).checked).toBeNull();
   });
 
   it('fetches back at once what it let go of in a space its person reads no more, and keeps the rest let go of', async () => {

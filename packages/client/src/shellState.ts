@@ -16,6 +16,7 @@ import { computed, getCurrentInstance, hasInjectionContext, inject, provide, ref
 import type { OpenIn } from '@kuraa-writer/page-kit';
 import { HostApi, HubApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from './api.js';
 import * as L from './layout.js';
+import type { FileOps } from './fileOps.js';
 import type { Renaming } from './renames.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
@@ -74,6 +75,8 @@ export interface ShellLate {
   /** The tabs, and where you were in each, follow a file or folder renamed or moved; the panes kept (tabPlaces.ts). */
   followRename: (from: string, to: string, skip?: (t: L.Tab) => boolean) => void;
   keepLayout: () => void;
+  /** What is done to files (0087): new files, renames, moves, deletes, undo, the menus (fileOps.ts, given by App.vue). */
+  fileOps: () => FileOps;
 }
 
 export interface ShellState extends ShellShared, ShellLate {
@@ -81,7 +84,7 @@ export interface ShellState extends ShellShared, ShellLate {
   give(part: Partial<ShellLate>): void;
 }
 
-const LATE: readonly (keyof ShellLate)[] = ['refreshTree', 'layoutRestored', 'select', 'drafts', 'renaming', 'settleCutOff', 'followRename', 'keepLayout'];
+const LATE: readonly (keyof ShellLate)[] = ['refreshTree', 'layoutRestored', 'select', 'drafts', 'renaming', 'settleCutOff', 'followRename', 'keepLayout', 'fileOps'];
 
 /** The window's shared state, from what App.vue made; its late-bound members given later. */
 export function makeShellState(shared: ShellShared): ShellState {
@@ -181,6 +184,10 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
     settleCutOff: () => undefined,
     followRename: () => undefined,
     keepLayout: () => undefined,
+    // None in a test unless given: what is done to files is tried in the window.
+    fileOps: () => {
+      throw new Error('testShellState: no file actions here (give fileOps)');
+    },
   };
   const late: Partial<ShellLate> = {};
   for (const k of LATE) (late as Record<string, unknown>)[k] = over[k] ?? nothing[k];

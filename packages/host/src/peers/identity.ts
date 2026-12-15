@@ -70,6 +70,9 @@ export interface Sealing {
   backupXwing: string | null;
 }
 
+/** The most people whose dropped keys are kept worked out at once (droppedKeys): past it, worked out again. */
+const DROPPED_MEMO_MOST = 1000;
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -275,8 +278,9 @@ export class Identity {
   async devices(list?: MemberRecord[]): Promise<DevicesInOut> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
-    // Worked out once for the same records: asked for at every hello.
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
+    // Worked out once for the same records and base's order (the policy is worked out from both): asked for at every hello.
+    await this.store.order();
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
     this.devicesMemo = { key, value };
@@ -441,9 +445,18 @@ export class Identity {
     return this.store.records();
   }
 
+  /**
+   * What says which records a list holds, for what is worked out of them to be kept to (0831 R3): the store's count for
+   * a list it handed out (records: never changed), at no cost; else its content (who.ts, recordsKey).
+   */
+  private listKey(list: MemberRecord[]): string {
+    const generation = this.store.generationOf(list);
+    return generation === null ? recordsKey(list) : `g${generation}`;
+  }
+
   /** Each identity's log, as the events on record show it (kel.ts), by ID: worked out once for the same records. */
   private identities(list: MemberRecord[]): Map<string, IdentityState> {
-    const key = recordsKey(list);
+    const key = this.listKey(list);
     if (this.identitiesMemo?.key === key) return this.identitiesMemo.value;
     const value = identitiesOf(list);
     this.identitiesMemo = { key, value };
@@ -478,7 +491,7 @@ export class Identity {
   /** Who is who, from the records (who.ts, whoOf); `devices` false: by every vouch, as before 0702 (keysOf). */
   private whoUnder(list: MemberRecord[], devices = true): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
-    const key = `${devices ? 'devices:' : ''}${recordsKey(list)}`;
+    const key = `${devices ? 'devices:' : ''}${this.listKey(list)}`;
     if (this.whoMemo?.key === key) return this.whoMemo.value;
     const value = whoOf(list, this.identities(list), devices);
     this.whoMemo = { key, value };
@@ -747,8 +760,17 @@ export class Identity {
    */
   async cutKeys(): Promise<Map<string, Cut>> {
     const list = await this.records();
-    return cutKeysOf(list, this.identities(list), await this.who(list), await this.policy(list));
+    const ids = this.identities(list);
+    const w = await this.who(list);
+    const policy = await this.policy(list);
+    // Worked out once for the same records and policy (0831 R3: a server asks it of every workspace each minute); a copy
+    // handed out, as each caller had its own.
+    const key = this.listKey(list);
+    if (this.cutMemo?.key !== key || this.cutMemo.policy !== policy) this.cutMemo = { key, policy, value: cutKeysOf(list, ids, w, policy) };
+    return new Map(this.cutMemo.value);
   }
+
+  private cutMemo: { key: string; policy: Policy; value: Map<string, Cut> } | null = null;
 
   /**
    * Signing keys an identity vouched for here whose vouches no longer count (dropped when it was recovered): to revoke,
@@ -759,9 +781,19 @@ export class Identity {
     const list = await this.records();
     if (this.identities(list).get(person)?.disputed) return [];
     const counting = (await this.who(list)).personOf;
-    const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
-    return [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];
+    // Worked out once for each person for the same records (0831 R3: a server asks it of every workspace each minute).
+    const key = this.listKey(list);
+    if (this.droppedMemo?.key !== key || this.droppedMemo.value.size >= DROPPED_MEMO_MOST) this.droppedMemo = { key, value: new Map() };
+    let dropped = this.droppedMemo.value.get(person);
+    if (!dropped) {
+      const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
+      dropped = [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];
+      this.droppedMemo.value.set(person, dropped);
+    }
+    return [...dropped];
   }
+
+  private droppedMemo: { key: string; value: Map<string, string[]> } | null = null;
 
   // The policy (policy.ts, 0066) -----------------------------------------------
 
@@ -781,7 +813,7 @@ export class Identity {
 
   /** Where the policy begins, and the genesis it goes on from where the records say it (null: as kept): worked out once for the same records. */
   private async pinOf(records: MemberRecord[], workspace: string, kept: string): Promise<{ pin: string; genesis: string | null }> {
-    const key = `${kept}\0${recordsKey(records)}`;
+    const key = `${kept}\0${this.listKey(records)}`;
     if (this.pinMemo?.key === key) return this.pinMemo.value;
     const ops = records.filter((r) => r.kind === 'policy' && r.workspace === workspace);
     const at = ops.find((r) => r.subject === kept);
@@ -943,20 +975,32 @@ export class Identity {
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
     // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
     // Where there is none, all of them in the order every device places what its base's order lacks (0616).
-    const ordered = await this.inOrder(records, ws?.id ?? '', pin);
+    const order = await this.store.order();
+    // The same records and order as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
+    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
+    if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
+    const ordered = this.inOrderOf(order, records, ws?.id ?? '', pin);
     const inOrder = !!ordered;
     const from = ordered ?? records;
     const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
-    if (this.policyMemo?.key === key) return this.policyMemo.policy;
+    if (this.policyMemo?.key === key) {
+      this.policyMemo = { ...this.policyMemo, asked };
+      return this.policyMemo.policy;
+    }
     const policy = Promise.resolve().then(() => (ordered ? policyInOrder(ordered, ws?.id ?? '', pin) : this.evaluatePolicy(records, ws?.id ?? '', pin)));
-    this.policyMemo = { key, policy };
+    this.policyMemo = { key, asked, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
     });
     return policy;
   }
 
-  private policyMemo: { key: string; policy: Promise<Policy> } | null = null;
+  /**
+   * The policy last worked out: by the operations it was worked out from (`key`), and by what was asked (`asked`: the
+   * records and the base's order by the store's counts), so that a change that changes none of its operations (an
+   * acknowledgement, a name) keeps it, while the same records asked again cost no hash of them.
+   */
+  private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
   /**
    * The records in the base's order (0504), and after it what has come here that is not in it yet (no device here
@@ -965,7 +1009,11 @@ export class Identity {
    * this workspace's genesis (no base yet, a device still joining).
    */
   private async inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null> {
-    const order = await this.store.order();
+    return this.inOrderOf(await this.store.order(), records, workspace, pin);
+  }
+
+  /** The records in the base's order as read (inOrder). */
+  private inOrderOf(order: BaseOrder | null, records: MemberRecord[], workspace: string, pin: string | null): MemberRecord[] | null {
     if (!pin || !order?.records.some((r) => r.subject === pin)) return null;
     const inIt = new Set(order.records.map(recordKey));
     return [...order.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), workspace)];

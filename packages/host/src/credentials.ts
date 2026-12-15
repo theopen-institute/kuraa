@@ -184,6 +184,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
 
   /** The ids something is kept for here. */
   async ids(): Promise<string[]> {
+    // eslint-disable-next-line kuraa/read-not-absent -- a site not listed, its credential kept
     const names = await readdir(this.dir).catch(() => [] as string[]);
     return names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -'.json'.length));
   }
@@ -234,11 +235,14 @@ const NOT_CREDENTIALS = new Set(['you', 'people', 'cache']);
 /** Every credential kept in a person's folder (`<folder>/<id>.json`, whichever component keeps it), by its file. */
 export async function credentialsIn(dir: string): Promise<CredentialHere[]> {
   const out: CredentialHere[] = [];
+  // eslint-disable-next-line kuraa/read-not-absent -- not listed, so not removed
   const folders = await readdir(dir, { withFileTypes: true }).catch(() => []);
   for (const f of folders) {
     if (!f.isDirectory() || NOT_CREDENTIALS.has(f.name) || f.name.startsWith('.')) continue;
+    // eslint-disable-next-line kuraa/read-not-absent -- not listed, so not removed
     for (const n of (await readdir(join(dir, f.name)).catch(() => [] as string[])).filter((x) => x.endsWith('.json')).sort()) {
       const file = join(dir, f.name, n);
+      // eslint-disable-next-line kuraa/read-not-absent -- an unreadable credential is skipped, never deleted
       const v = (await readFile(file, 'utf8').then((t) => JSON.parse(t) as unknown, () => null)) as { credential?: unknown; inKeyStore?: unknown; account?: { name?: unknown }; fromStore?: unknown } | null;
       if (!v || typeof v !== 'object' || !v.account || typeof v.account !== 'object') continue;
       const inKeyStore = v.inKeyStore === true;
@@ -267,6 +271,7 @@ export async function forgetCredentials(list: CredentialHere[]): Promise<void> {
  */
 export async function moveCredentialsToStore(dir: string): Promise<void> {
   if (!storeFor(join(dir, 'x'))) return;
+  // eslint-disable-next-line kuraa/read-not-absent -- stays in its file
   for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const at = join(dir, e.name);
     if (e.isDirectory()) {
@@ -274,6 +279,7 @@ export async function moveCredentialsToStore(dir: string): Promise<void> {
       continue;
     }
     if (!e.name.endsWith('.json')) continue;
+    // eslint-disable-next-line kuraa/read-not-absent -- it stays in its file
     const v = (await readFile(at, 'utf8').then((t) => JSON.parse(t) as unknown, () => null)) as { credential?: unknown; inKeyStore?: unknown } | null;
     if (!v || typeof v !== 'object' || v.inKeyStore === true || typeof v.credential !== 'string') continue;
     await new PersonCredentials(dir, () => true).read(e.name.slice(0, -'.json'.length));

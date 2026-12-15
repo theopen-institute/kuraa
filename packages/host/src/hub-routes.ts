@@ -15,7 +15,7 @@ import { HttpError } from './errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
+import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, tokenOf, type Asked, type RouteIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
@@ -154,45 +154,27 @@ export interface HubOwn {
   pageFiles(): StaticFiles;
 }
 
-export interface HubContext {
+export interface HubContext extends Asked {
   hub: HubServed;
   own: HubOwn;
-  req: IncomingMessage;
-  res: ServerResponse;
-  url: URL;
-  q: URLSearchParams;
-  /** The groups of a pattern path. */
-  params: string[];
 }
 
-export interface HubRoute {
-  /** `*`: any method (the rest of a group, refused in its words). */
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*';
-  path: string | RegExp;
+/** A route of the hub's (http-core.ts's, 0831 R4), each behind its gates. */
+export interface HubRoute extends RouteIn<HubContext, Gates> {
   gate: Gates;
-  handle(c: HubContext): Promise<void> | void;
 }
 
-const route = (method: HubRoute['method'], path: HubRoute['path'], gate: Gates, handle: HubRoute['handle']): HubRoute => ({ method, path, gate, handle });
+/** A route: its method, its path, its gates, what it takes where more than BODY_MAX (`body`), and its handler. */
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, handle: HubRoute['handle']): HubRoute;
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, o: Pick<HubRoute, 'body'>, handle: HubRoute['handle']): HubRoute;
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, a: Pick<HubRoute, 'body'> | HubRoute['handle'], b?: HubRoute['handle']): HubRoute {
+  return typeof a === 'function' ? { method, path, gate, handle: a } : { method, path, gate, ...a, handle: b! };
+}
 
 /** A route's gates for a request, in the order they are checked. */
-export function gatesOf(r: HubRoute, url: URL): Gate[] {
+export function gatesOf(r: Pick<HubRoute, 'gate'>, url: URL): Gate[] {
   const g = typeof r.gate === 'function' ? r.gate(url) : r.gate;
   return typeof g === 'string' ? [g] : [...g];
-}
-
-/** The route for a request, and the groups of its path. */
-export function findHubRoute(method: string, path: string, routes: readonly HubRoute[]): { route: HubRoute; params: string[] } | null {
-  for (const r of routes) {
-    if (r.method !== '*' && r.method !== method) continue;
-    if (typeof r.path === 'string') {
-      if (r.path === path) return { route: r, params: [] };
-      continue;
-    }
-    const m = r.path.exec(path);
-    if (m) return { route: r, params: m.slice(1) };
-  }
-  return null;
 }
 
 function check(gate: Gate, own: HubOwn): void {
@@ -423,7 +405,7 @@ const ownerRoutes: HubRoute[] = [
   route('GET', '/hub/api/folders', 'owner', async ({ hub, q, res }) => send(res, 200, await hub.folders(q.get('path'), q.get('hidden') === '1'))),
   route('GET', '/hub/api/settings', 'owner', async ({ hub, res }) => send(res, 200, await hub.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
-  route('PUT', '/hub/api/settings', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
+  route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
@@ -468,7 +450,7 @@ const yoursRoutes: HubRoute[] = [
     // Only read here (0582): the page keeps its changes on this device.
     return settings ? send(res, 200, { settings, ...(you?.readOnly ? { readOnly: true } : {}), ...(setBy ? { setBy } : {}) }) : send(res, 404, { error: NOT_KEPT });
   }),
-  route('PATCH', '/hub/api/you', 'yours', async ({ hub, own, req, res }) => {
+  route('PATCH', '/hub/api/you', 'yours', { body: { max: PART_BODY } }, async ({ hub, own, req, res }) => {
     const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
     // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
@@ -492,7 +474,7 @@ const yoursRoutes: HubRoute[] = [
     c.res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
     c.res.end(bytes);
   }),
-  route('PUT', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', async (c) => {
+  route('PUT', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', { body: { max: MAX_BODY } }, async (c) => {
     const you = await youOr404(c);
     if (!you) return;
     const b = await readChecked(c.req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0566; none: Kuraa’s own)' }));
@@ -784,10 +766,13 @@ export const SERVER_ROUTES: readonly HubRoute[] = [
 
 /** A request to the hub's API, its access code checked already: its route found, its gates checked, then answered. */
 async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[], none: string): Promise<void> {
-  const found = findHubRoute(c.req.method ?? 'GET', c.url.pathname, routes);
-  if (!found) throw new HttpError(404, none);
-  for (const g of gatesOf(found.route, c.url)) check(g, c.own);
-  await found.route.handle({ ...c, params: found.params });
+  await dispatch(routes, c, {
+    log: (m) => c.own.log(m),
+    check: (gate, { url, own }) => {
+      for (const g of gatesOf({ gate }, url)) check(g, own);
+    },
+    none,
+  });
 }
 
 /** The app's page, its index.html told whose it is where several people use the device. */
@@ -862,8 +847,6 @@ export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessa
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
     servePage(hub, own, req, res);
   } catch (err) {
-    const status = err instanceof HttpError ? err.status : 500;
-    if (!res.headersSent) send(res, status, errorBody(err));
-    else res.end();
+    sendError(res, err, (m) => own.log(m));
   }
 }

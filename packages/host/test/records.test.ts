@@ -1,14 +1,16 @@
 // Membership as signed records, taken from every member, and commits signed for
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
+import { RecordStore } from '../src/peers/recordStore.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type Standing } from '../src/peers/records.js';
+import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
@@ -441,7 +443,7 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     const bo2 = { id: bo1.id, key: bo1.recovery, recovery: next, events: [...bo1.events, rotate(bo1.events, bo1.recovery, next, [hex(laptop)])] };
     await id.takeRecords(eventRecords(ws.id, bo2));
     expect(await id.droppedKeys(bo1.id)).toEqual([hex(stolen)]);
-    // Until a device of Bo's says a cutoff, its past word is all of it (commits: null), and nothing more (0830).
+    // Left behind and not revoked yet (0830): Bo's past word, all of it, until a device of theirs says its cutoff.
     expect(await id.cutKeys()).toEqual(new Map([[hex(stolen), { person: bo1.id, commits: null, ops: null, why: 'revoked' }]]));
     const heads = ['cd'.repeat(20)];
     await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(stolen), person: bo1.id, personKey: hex(bo2.key), proof: sign(revokeKeyMessage(hex(stolen)), bo2.key, 'identity'), heads }, bo)]);
@@ -915,7 +917,7 @@ describe('a device and its records', () => {
       await first.takeRecords(await a.id.records());
       expect(await secretOf(first)).toBe(made);
       // The removal and the new secret before Bo's (one record at a time, the newest first).
-      for (const r of (await a.id.records()).reverse()) await second.takeRecords([r]);
+      for (const r of [...(await a.id.records())].reverse()) await second.takeRecords([r]);
       await second.takeRecords(await a.id.records());
       expect(await secretOf(second)).toBe(made);
     });
@@ -1063,5 +1065,124 @@ describe('records read while they are written', () => {
     expect(least).toBeGreaterThanOrEqual(before);
     expect(unfounded).toBe(0);
     expect((await id.records()).length).toBeGreaterThan(before);
+  });
+});
+
+describe('the records’ count (0831 R3)', () => {
+  /** Records from as many devices, each saying it signs with a key of its own: none says the same as another. */
+  const pool = Array.from({ length: 12 }, () => {
+    const device = crypto.keyPair();
+    const key = crypto.keyPair();
+    return signRecord({ kind: 'signs', workspace: WS, subject: hex(key), proof: sign(signsMessage(hex(device)), key, 'device') }, device);
+  });
+  type Step = { k: 'keep'; i: number } | { k: 'drop'; i: number } | { k: 'batch'; is: number[] } | { k: 'restore'; is: number[] } | { k: 'elsewhere'; is: number[] } | { k: 'gone' } | { k: 'order'; i: number };
+  const at = fc.nat({ max: pool.length - 1 });
+  const step: fc.Arbitrary<Step> = fc.oneof(
+    fc.record({ k: fc.constant('keep' as const), i: at }),
+    fc.record({ k: fc.constant('drop' as const), i: at }),
+    fc.record({ k: fc.constant('batch' as const), is: fc.array(at, { maxLength: 4 }) }),
+    fc.record({ k: fc.constant('restore' as const), is: fc.array(at, { maxLength: 4 }) }),
+    fc.record({ k: fc.constant('elsewhere' as const), is: fc.array(at, { maxLength: 6 }) }),
+    fc.constant({ k: 'gone' as const }),
+    fc.record({ k: fc.constant('order' as const), i: at }),
+  );
+
+  it('the same count is always the same records, a list handed out never changes, and a change by another process is counted', async () => {
+    let n = 0;
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 25 }), async (steps) => {
+        const dir = mkdtempSync(join(tmpdir(), 'kuraa-count-'));
+        try {
+          const store = new RecordStore(dir);
+          const file = join(dir, 'records.json');
+          const seen = new Map<number, string>();
+          const orders = new Map<number, string>();
+          let held: MemberRecord[] = [];
+          const sigs = (l: readonly MemberRecord[]) => l.map((r) => r.sig).sort().join();
+          const check = async () => {
+            const list = await store.records();
+            expect(Object.isFrozen(list)).toBe(true);
+            expect(store.generationOf(list)).toBe(store.generation);
+            expect(sigs(list)).toBe(sigs(held));
+            const was = seen.get(store.generation);
+            if (was !== undefined) expect(sigs(list)).toBe(was);
+            seen.set(store.generation, sigs(list));
+            const order = JSON.stringify((await store.order())?.records.map((r) => r.sig) ?? null);
+            const o = orders.get(store.orderGeneration);
+            if (o !== undefined) expect(order).toBe(o);
+            orders.set(store.orderGeneration, order);
+          };
+          for (const s of steps) {
+            const before = await store.records();
+            const had = sigs(before);
+            const counted = store.generation;
+            if (s.k === 'keep') {
+              if (await store.keepRecord(pool[s.i]!)) held = [...held, pool[s.i]!];
+            } else if (s.k === 'drop') {
+              await store.drop(new Set(before.filter((r) => r.sig === pool[s.i]!.sig)));
+              held = held.filter((r) => r.sig !== pool[s.i]!.sig);
+            } else if (s.k === 'batch') {
+              await store.batch(async () => {
+                for (const i of s.is) if (await store.keepRecord(pool[i]!)) held = [...held, pool[i]!];
+              });
+            } else if (s.k === 'restore') {
+              // Some taken, then set back (intake.ts, setBack): as before.
+              const taken = await store.batch(async () => {
+                for (const i of s.is) await store.keepRecord(pool[i]!);
+                await store.restore(before);
+                return store.records();
+              });
+              expect(sigs(taken)).toBe(had);
+            } else if (s.k === 'elsewhere') {
+              // Another process (the CLI) writes the file: a time of its own, so its stamp differs whatever its size.
+              held = [...new Map(s.is.map((i) => [i, pool[i]!])).values()];
+              writeFileSync(file, JSON.stringify(held));
+              const t = new Date(Date.UTC(2020, 0, 1) + ++n * 1000);
+              utimesSync(file, t, t);
+            } else if (s.k === 'gone') {
+              // Another process removes the file: none, and the next record kept is kept alone (not the ones it had).
+              rmSync(file, { force: true });
+              held = [];
+            } else {
+              await store.writeOrder({ base: 'b'.repeat(64), settled: 0, records: [pool[s.i]!] });
+            }
+            // A list handed out before stays as it was.
+            expect(sigs(before)).toBe(had);
+            await check();
+            if (sigs(await store.records()) !== had) expect(store.generation).not.toBe(counted);
+          }
+          // Asked again with nothing changed: the same list, the same count.
+          const again = store.generation;
+          expect(await store.records()).toBe(await store.records());
+          expect(store.generation).toBe(again);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }),
+      { seed: Number(process.env.KURAA_FUZZ_SEED ?? 831), numRuns: Number(process.env.KURAA_FUZZ_RUNS ?? 60) },
+    );
+  });
+
+  it('a policy asked again is the one worked out, until something it is worked out from changes', async () => {
+    const { id, dir } = repo();
+    const { myKey } = await founded(id);
+    const first = await id.policy();
+    expect(await id.policy()).toBe(first);
+    // What changes none of its operations (this device's acknowledgement) keeps it.
+    expect(await id.acknowledge()).toBe(true);
+    expect(await id.policy()).toBe(first);
+    // An operation made: worked out again.
+    const b = identity();
+    await id.adminOp({ t: 'grant', group: 'workspace', who: b.id, role: 'member' }, myKey);
+    const second = await id.policy();
+    expect(second).not.toBe(first);
+    expect(second.role(b.id)).toBe('member');
+    // The records written by another process (the CLI) as they were before it: as the file has them.
+    const file = join(dir, '.git', 'kuraa', 'records.json');
+    writeFileSync(file, JSON.stringify((await id.records()).filter((r) => !(r.kind === 'policy' && r.op?.t === 'grant' && r.op.who === b.id))));
+    const t = new Date(Date.UTC(2020, 0, 1));
+    utimesSync(file, t, t);
+    expect((await id.policy()).role(b.id)).toBeNull();
+    expect((await id.policy()).heads).toEqual(first.heads);
   });
 });

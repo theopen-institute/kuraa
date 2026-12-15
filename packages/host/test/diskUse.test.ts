@@ -72,8 +72,9 @@ describe('disk use', () => {
       root: () => a.dir,
       entries: () => [
         { id: 'a', name: 'A', dir: a.dir },
-        { id: 'b', name: 'B', dir: b.dir, removedAt: new Date().toISOString() },
+        { id: 'b', name: 'B', dir: b.dir },
       ],
+      removed: (id) => id === 'b',
     });
     const first = reader.read();
     expect(reader.read()).toBe(first);

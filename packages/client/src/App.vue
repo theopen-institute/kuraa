@@ -5,7 +5,7 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type ConnectionInfo, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -42,19 +42,19 @@ import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
-import { makeShellState, provideShellState } from './shellState.js';
+import { byPath, makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
-import { byPath, useListedFiles } from './listedFiles.js';
+import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
@@ -265,6 +265,12 @@ const docs = useDocumentTabs({
 const activeDoc = computed(() => docs.of(layout.value.active));
 /** Its view, while it is open and ready: followed as it is opened again. */
 const activeView = computed(() => docs.view(layout.value.active));
+// What panels and Settings are given of the open document, made once: read where they are used, so the window is not
+// drawn again at each keystroke (0831 R5), nor the panels given a new function each time it is.
+const activeTick = () => docs.tick(layout.value.active);
+const openActive = () => activeDoc.value;
+const activeDocView = () => activeDoc.value?.view() ?? null;
+const activeDocHeader = () => activeDoc.value?.header() ?? null;
 /** Goes up with every change to the open document's text: Document settings tells by it that its header changed meanwhile. */
 const docVersion = ref(0);
 let versionOf: unknown = null;
@@ -573,7 +579,12 @@ const oneAtATime = ref(false);
 }
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
 // The light beside the workspace's name: how it syncs (0662), and its warning, read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
-const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) }));
+// The same as before kept, where the standing changed but not what is said of it (edits on their way, at each
+// keystroke): navigation is told only of a change (0831 R5).
+const connection = computed<ConnectionInfo>((was) => {
+  const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) });
+  return was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
+});
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
@@ -726,17 +737,9 @@ async function openMatch(p: string, target: MatchTarget) {
 
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
-const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
-  api,
-  savingBattery,
-  ready,
-  layout,
-  paneOf,
-  noPane: NO_PANE,
+const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   pathOf,
   historyKey,
-  person,
-  isDraft: (p) => drafts.value.has(p),
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
   imports: importsElsewhere,
@@ -773,28 +776,19 @@ function leaveWorkspace(o: { carry?: boolean } = {}) {
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
 const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace, sendCopy } = useWorkspaceActions({
-  hubApi,
-  api,
   hub,
   chosen,
-  ready,
   canAdd,
   canOpenFolder,
   ownerOff,
   workspacesFolder,
   loadHub,
   whileUnderWay,
-  workspace: () => workspace.value,
-  settings: () => settings.value,
   shell: () => props.shell,
-  error,
-  notice,
-  fail,
   leaveWorkspace,
   addingWorkspace,
   inviting,
   claiming,
-  refreshTree: () => refreshTree(),
   historyKey,
 });
 
@@ -802,28 +796,17 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
 const { copyLink } = useExternalOpen({
   platform: () => props.shell.platform,
-  hubApi: () => hubApi.value,
-  workspaces: () => hub.value,
-  chosen: () => chosen.value,
-  workspace: () => workspace.value,
-  api: () => api.value,
   switchWorkspace: (id) => switchWorkspace(id),
   openAtText: (p) => openAtText(p),
-  files: () => files.value,
-  fileByPath: () => fileByPath.value,
   registry: () => registry.value,
-  person,
   fh,
   // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
   openSettingsAt: (place) => {
     if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
     else openSettingsAt(place);
   },
-  refreshTree: () => refreshTree(),
-  path: () => path.value,
   document: () => activeDoc.value,
   fileName: () => fileName.value,
-  notify,
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
@@ -1024,11 +1007,12 @@ const appKeys = useAppKeys({
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
-    const c = commandList().find((x) => CORE_BY_LIST.includes(x.id) && x.keys && keyMatches(e, x.keys));
+    const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
     c?.run();
     return !!c;
   },
   commandKey: (e) => fh.commandKey(e),
+  typedKeys: () => typedKeys.value,
 });
 // The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
 let offShortcuts = () => undefined as void;
@@ -1066,7 +1050,7 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ api, folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, savingBattery });
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
@@ -1116,19 +1100,11 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // else, are in Settings › You and the app's People menu, not the header's.
 const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
-  hubApi,
-  savingBattery,
-  api,
-  // As you arranged them (0463).
-  hub: arranged,
-  chosen,
-  ready,
+  arranged,
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
   keyOf: (w) => workspaceKeys.state.keyOf(w),
   coreMenu,
-  notice,
-  refreshTree: () => refreshTree(),
   switchWorkspace: (id, o) => switchWorkspace(id, o),
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
@@ -1252,11 +1228,6 @@ watch(() => api.value.baseUrl, () => {
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
 const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
-  files,
-  fileByPath,
-  path,
-  drafts,
-  workspace,
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
@@ -1279,9 +1250,13 @@ const type = computed(() => typeAt(path.value));
 /** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
 const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
-const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
+const { shownNotice, dismissNotice } = useDocumentNotices({ status: () => status.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
+/** The same, as panels are given it: read in them, as it changes at each keystroke (0831 R5). */
+const openSyncNow = () => openSync.value;
+/** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
+const saving = computed(() => status.value?.saving ?? null);
 
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
@@ -1329,18 +1304,13 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
-  api: () => api.value,
-  activeGroup: () => layout.value.active,
   paneOf,
   noPane: NO_PANE,
   pathOf,
-  path: () => path.value,
   type: () => type.value,
   document: () => activeDoc.value,
   savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
-  notice,
-  fail,
   restoreKeeps: () => fh.restoreKeeps(),
 });
 
@@ -1421,14 +1391,12 @@ shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
-  layout,
-  workspace: () => (ready.value ? panesOf.value : null),
-  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  panesOf: () => panesOf.value,
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
-const { commandList } = useAppCommands({
+const { coreCommands, commandList } = useAppCommands({
   layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
@@ -1467,13 +1435,22 @@ const { commandList } = useAppCommands({
   undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
 });
-// Told by the commands' ids, words and keys.
-watch(
-  () => commandList().map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n'),
-  () => {
-    for (const fn of commandListeners) fn();
-  },
-);
+/** The core's own commands that can be done now, made as what they follow changes. */
+const core = computed(() => coreCommands());
+/**
+ * The app's commands done by their keys where Go to file's list has them (0526), that apply now and have keys: made as
+ * the commands change, not at each key pressed (0831 R5).
+ */
+const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
+/** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
+const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
+/** Commands as their listeners are told of a change: by their ids, words and keys. */
+const commandsSaid = (list: { id: string; label: string; keys?: string | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n');
+// Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
+// one (a title typed changes the core's, by the open document's conflicts) does not make the other again (0831 R5).
+watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.featureCommandList()))], () => {
+  for (const fn of commandListeners) fn();
+});
 
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({
@@ -1489,6 +1466,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   docs,
   api,
   readOnlyIn,
+  accessOf,
   view,
   restoreVersion,
   fh,
@@ -1660,9 +1638,9 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span data-testid="offline-unsent">{{ S.offline.unsent(status?.unsynced ?? 0) }}</span>
       <button type="button" data-testid="offline-retry" @click="path && type ? rooms.reconnect(layout.active) : loadLink()">{{ S.offline.retry }}</button>
     </div>
-    <div v-if="status?.saving" class="banner warn" role="status" data-testid="saving-banner">
-      <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}
-      <template v-if="status.saving.state === 'failing'"> {{ S.saving.retrying }}</template>
+    <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner">
+      <strong>{{ saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ saving.message }}
+      <template v-if="saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
     <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). -->
     <div v-if="link?.heldDeletions?.length" class="banner warn" role="alert" data-testid="held-deletions-banner">
@@ -1866,12 +1844,12 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="sidePanel.active"
         :panel="sidePanel.panel"
         :path="panelPath(sidePanel.panel)"
-        :document-tick="docs.tick(layout.active)"
-        :open="() => activeDoc"
+        :document-tick="activeTick"
+        :open="openActive"
         :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
-        :document="openSync"
+        :document="openSyncNow"
         :asks="sidePanel.asks"
         :narrow="fh.panelNarrow(sidePanel.panel)"
         @close="(how) => fh.closePanel(sidePanel!.active.feature.id, sidePanel!.panel.id, how)"
@@ -1883,12 +1861,12 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="inspectorPanel.active"
         :panel="inspectorPanel.panel"
         :path="panelPath(inspectorPanel.panel)"
-        :document-tick="docs.tick(layout.active)"
-        :open="() => activeDoc"
+        :document-tick="activeTick"
+        :open="openActive"
         :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
-        :document="openSync"
+        :document="openSyncNow"
         :asks="inspectorPanel.asks"
         :narrow="fh.panelNarrow(inspectorPanel.panel)"
         @close="(how) => fh.closePanel(inspectorPanel!.active.feature.id, inspectorPanel!.panel.id, how)"
@@ -2004,8 +1982,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :shared="sharedWithDevices"
       :header="header"
       :opening="!!path && !!type && !drafts.has(path) && !activeView"
-      :document-view="() => activeDoc?.view() ?? null"
-      :document-header="() => activeDoc?.header() ?? null"
+      :document-view="activeDocView"
+      :document-header="activeDocHeader"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
@@ -2053,10 +2031,10 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :active="d.active"
       :panel="d.panel"
       :path="path && type && !viewing ? path : null"
-      :document-tick="docs.tick(layout.active)"
-      :open="() => activeDoc"
+      :document-tick="activeTick"
+      :open="openActive"
       :version-shown="!!viewing"
-      :document="openSync"
+      :document="openSyncNow"
       :asks="d.asks"
       :narrow="fh.panelNarrow(d.panel)"
       @close="(how) => fh.closePanel(d.active.feature.id, d.panel.id, how)"

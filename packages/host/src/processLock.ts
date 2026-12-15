@@ -58,6 +58,7 @@ export async function lockForProcess(file: string, o: { mode?: number } = {}): P
   if (!took) return { heldBy };
   return {
     release: async () => {
+      // eslint-disable-next-line kuraa/read-not-absent -- errs toward not removing
       const text = await readFile(file, 'utf8').catch(() => '');
       if (Number(text.trim().split(/\s+/)[0]) === process.pid) await rm(file, { force: true });
     },
@@ -134,6 +135,7 @@ export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
 export async function takeLock(file: string, me: string, held: (text: string) => boolean, o: { mode?: number } = {}): Promise<boolean> {
   for (let tries = 0; tries < 50; tries++) {
     if (await placeLock(file, me, o.mode)) return true;
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward not removing
     const seen = await readFile(file, 'utf8').catch(() => null);
     // Let go of meanwhile: tried again.
     if (seen === null) continue;
@@ -143,6 +145,7 @@ export async function takeLock(file: string, me: string, held: (text: string) =>
     // meanwhile, and two hold it.
     const takeover = `${file}.takeover`;
     if (!(await placeLock(takeover, me, o.mode))) {
+      // eslint-disable-next-line kuraa/read-not-absent -- errs toward not taking over
       const since = await stat(takeover).then((st) => Date.now() - st.mtimeMs, () => 0);
       // One that took over and is gone itself leaves it: let go of once it is plainly old.
       if (since > TAKEOVER_MS) await rm(takeover, { force: true });
@@ -150,6 +153,7 @@ export async function takeLock(file: string, me: string, held: (text: string) =>
       continue;
     }
     try {
+      // eslint-disable-next-line kuraa/read-not-absent -- errs toward not removing
       if ((await readFile(file, 'utf8').catch(() => null)) === seen) await rm(file, { force: true });
     } finally {
       await rm(takeover, { force: true });

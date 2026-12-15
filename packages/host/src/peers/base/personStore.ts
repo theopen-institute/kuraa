@@ -6,7 +6,8 @@
 // (a server device is a process of its own, 0795), made with it and reached by `personStore()`; person.ts, credentials.ts,
 // storedKeys.ts and folderStores.ts read it, each hub sets it as it starts. In the sync core's leaf (peers/base), so that
 // the identity's module and the key stores' take it without taking each other.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readIfThereSync } from './files.js';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
@@ -30,11 +31,16 @@ export function homePersonFile(): string {
   if (process.env.KURAA_PERSON) return process.env.KURAA_PERSON;
   const home = kuraaHome();
   const before = join(home, 'person.json');
+  // ~/.kuraa's own only where there is no list: one that cannot be read is thrown (0832), never taken for none, where an
+  // identity would be made anew beside theirs, moved into their folder.
+  const list = join(home, 'people.json');
+  const text = readIfThereSync(list);
+  if (text === null) return before;
   let signedIn: unknown;
   try {
-    signedIn = (JSON.parse(readFileSync(join(home, 'people.json'), 'utf8')) as { signedIn?: unknown }).signedIn;
-  } catch {
-    return before;
+    signedIn = (JSON.parse(text) as { signedIn?: unknown } | null)?.signedIn;
+  } catch (e) {
+    throw new Error(`The people on this device (${list}) could not be read (${(e as Error).message}): nothing was changed`, { cause: e });
   }
   if (typeof signedIn !== 'string' || !PERSON_FOLDER.test(signedIn)) return before;
   const theirs = join(home, 'people', signedIn, 'person.json');

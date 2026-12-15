@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/host-kit",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "license": "AGPL-3.0-or-later",
   "description": "The kit a Kuraa component's host half is written against: its context (defineHost, kuraa.host), person parts, credentials, downloads, kept files, the core's host points and the host's services.",
   "private": true,

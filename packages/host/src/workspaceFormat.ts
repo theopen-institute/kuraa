@@ -70,13 +70,14 @@ export function requiredBy(text: string): string[] | null {
   return [...new Set(r as string[])].sort();
 }
 
-/** What the workspace's file requires: [] where there is none, null where it cannot be read. */
+/** What the workspace's file requires: [] where there is none, null where it cannot be read (as text, or as JSON: 0832). */
 export async function readFormat(resolve: (path: string) => string): Promise<string[] | null> {
   let text: string;
   try {
     text = await readFile(resolve(FORMAT_FILE), 'utf8');
-  } catch {
-    return [];
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR' ? [] : null;
   }
   return requiredBy(text);
 }

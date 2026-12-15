@@ -45,6 +45,7 @@ const checkedFile = async (git: HistoryCheckHost['git']) => join(await git.gitDi
 export async function lastChecked(git: HistoryCheckHost['git']): Promise<HistoryChecked | null> {
   try {
     return JSON.parse(await readFile(await checkedFile(git), 'utf8')) as HistoryChecked;
+    // eslint-disable-next-line kuraa/read-not-absent -- runs one check more
   } catch {
     return null;
   }

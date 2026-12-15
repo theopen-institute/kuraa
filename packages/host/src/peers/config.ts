@@ -12,7 +12,7 @@ import { chmod, readFile, rm, stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
-import { makeFolderIn, reservedName, writeAtomic } from './base/files.js';
+import { makeFolderIn, readIfThere, reservedName, writeAtomic } from './base/files.js';
 import type { SecretPair } from './base/keys.js';
 import { deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
@@ -74,6 +74,7 @@ export async function fileStamp(file: string): Promise<string> {
   try {
     const st = await stat(file);
     return `${st.mtimeMs}:${st.size}`;
+    // eslint-disable-next-line kuraa/read-not-absent -- a cache's stamp: read again
   } catch {
     return '';
   }
@@ -128,12 +129,17 @@ export class WorkspaceConfig {
     await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
   }
 
-  /** The workspace's identity, or null if this repository is not yet a peer workspace. */
+  /**
+   * The workspace's identity, or null if this repository is not yet a peer workspace. From one look at the config (asked
+   * at every policy question, 0831 R3: one stat of its file, not one for each setting).
+   */
   async workspace(): Promise<WorkspaceIdentity | null> {
-    const id = await this.get('kuraa.workspace');
-    const secret = await this.get('kuraa.secret');
+    const config = await this.config();
+    const get = (key: string) => config.get(key)?.at(-1) ?? null;
+    const id = get('kuraa.workspace');
+    const secret = get('kuraa.secret');
     if (!id || !secret) return null;
-    return { id, secret, forkedFrom: await this.get('kuraa.forkedfrom') };
+    return { id, secret, forkedFrom: get('kuraa.forkedfrom') };
   }
 
   /** Make this repository a workspace of its own (the first device): a new id and secret. */
@@ -235,6 +241,7 @@ export class WorkspaceConfig {
   async joinedLink(): Promise<string | null> {
     try {
       return (await readFile(join(this.stateDir, 'joined-link'), 'utf8')).trim() || null;
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
     } catch {
       return null;
     }
@@ -250,12 +257,19 @@ export class WorkspaceConfig {
    * own is given them meanwhile. Kept across the join's node and the host's.
    */
   async heldBack(): Promise<string[]> {
+    // None held back only where there is no list: one that cannot be read is thrown (0832), as taking it for none would
+    // give this device's own, and a sealed space's keys, to devices not yet shown to be in.
+    const file = join(this.stateDir, 'held-back.json');
+    const text = await readIfThere(file);
+    if (text === null) return [];
+    let v: unknown;
     try {
-      const v = JSON.parse(await readFile(join(this.stateDir, 'held-back.json'), 'utf8')) as unknown;
-      return Array.isArray(v) ? v.filter((k): k is string => isHexKey(k)) : [];
-    } catch {
-      return [];
+      v = JSON.parse(text);
+    } catch (e) {
+      throw new Error(`The devices held back (${file}) could not be read (${(e as Error).message}): look at it, or move it aside`, { cause: e });
     }
+    if (!Array.isArray(v)) throw new Error(`The devices held back (${file}) are not a list: look at it, or move it aside`);
+    return v.filter((k): k is string => isHexKey(k));
   }
 
   async setHeldBack(keys: string[]): Promise<void> {

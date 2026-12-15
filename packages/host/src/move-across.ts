@@ -9,6 +9,7 @@
 // `kuraa.moved-in`), so that what of a component's own it needs can follow it (coding: the codes its codings name).
 
 import { lstatSync } from 'node:fs';
+import { isThere } from './files.js';
 import { readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
@@ -37,12 +38,8 @@ export interface MovedAcross {
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 function lexists(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  // A failure to look but "no such file" is thrown (0832): never taken for a name free to move or write to.
+  return isThere(abs);
 }
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */
@@ -50,6 +47,7 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(abs, { withFileTypes: true });
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   } catch {
     return;
   }
@@ -180,7 +178,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
   const mayTake = mayTakeFrom(from);
 
   let result: Carried | null = null;
-  await from.serial(async () => {
+  await from.serial(async (turn) => {
     await from.requireWritable();
     // Saved first: what is typed in it is in the file before it is read.
     if (isFolder) await from.dropRoomsUnder(rel);
@@ -200,7 +198,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
     const gone = `.kuraa/moved-away/${rel}`;
     const moving = new Set(paths);
     const inside = (p: string) => p === rel || p.startsWith(`${rel}/`) || moving.has(p);
-    const left = (await from.rewriteReferences([[rel, gone]], async () => false)).left.filter((p) => !inside(p));
+    const left = (await from.rewriteReferences(turn, [[rel, gone]], async () => false)).left.filter((p) => !inside(p));
     // There first: refused there (a name taken meanwhile, a folder this person may not add to), nothing changes here.
     if (files.length) await to.createFiles(files, { message: `Move ${rel} here from ${names.from}`, asIs: true });
     // Then out of here: what went, but others' own files this workspace keeps theirs.

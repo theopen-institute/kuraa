@@ -55,9 +55,11 @@ export function fieldsFromYaml(text: string | null): Record<string, unknown> {
 /** A file's fields, wherever it keeps them. Throws 404 where there is no such file. */
 export async function readFileFields(host: FieldsHost, path: string): Promise<FileFields> {
   const abs = host.resolvePath(path);
+  // eslint-disable-next-line kuraa/read-not-absent -- 404
   if (!(await lstat(abs).catch(() => null))?.isFile()) throw new HttpError(404, 'No such file');
   const at = fieldsPlaceOf(host, path);
   if (at.place === 'header') {
+    // eslint-disable-next-line kuraa/read-not-absent -- only shown
     const text = await readFile(abs, 'utf8').catch(() => null);
     return { place: 'header', where: null, fields: text === null ? null : host.typeFor(path)!.header!.read(text), text: null };
   }
@@ -66,6 +68,7 @@ export async function readFileFields(host: FieldsHost, path: string): Promise<Fi
     return { place: 'properties', where: at.properties.where, fields, text: fields && Object.keys(fields).length ? stringify(fields, { lineWidth: 0 }) : null };
   }
   const file = host.resolvePath(at.file);
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   const text = (await lstat(file).catch(() => null))?.isFile() ? await readFile(file, 'utf8') : null;
   let fields: Record<string, unknown> | null;
   try {

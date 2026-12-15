@@ -2,15 +2,15 @@
 // its routes (`PATCH /api/files`, `DELETE /api/files`) and by a feature's workspace part (`ctx.rename`, `ctx.remove`:
 // kuraa.host 6.1, 0465), so both do it one way.
 import { randomBytes } from './crypto.js';
-import { existsSync, lstatSync } from 'node:fs';
-import { mkdir, readdir, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
-import { renameOver, unportablePath } from './files.js';
+import { exists, isThere, renameOver, unportablePath } from './files.js';
 import type { HostPorts } from './host-ports.js';
+import type { Turn } from './serial.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
 
@@ -19,12 +19,8 @@ export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTit
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  // A failure to look but "no such file" is thrown (0832): never taken for a name free to move or write to.
+  return isThere(abs);
 }
 
 /** Refuse a new name that some computer the workspace goes to could not hold (files.ts). */
@@ -38,6 +34,7 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(abs, { withFileTypes: true });
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   } catch {
     return;
   }
@@ -46,11 +43,12 @@ async function removeEmptyFolders(abs: string): Promise<void> {
 }
 
 /** Whether two paths name one file (or folder): the same one on disk, as on a file system that ignores case. */
-function sameFile(a: string, b: string): boolean {
+async function sameFile(a: string, b: string): Promise<boolean> {
   try {
-    const x = lstatSync(a);
-    const y = lstatSync(b);
+    const x = await lstat(a);
+    const y = await lstat(b);
     return x.ino === y.ino && x.dev === y.dev;
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward a clash, refused
   } catch {
     return false;
   }
@@ -76,9 +74,9 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   }
   if (to === from) {
     if (title === undefined) throw new HttpError(400, 'Nothing to change');
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
-      await host.setTitle(from, title);
+      await host.setTitle(turn, from, title);
       return host.commitPaths([from], o.message ?? `Retitle ${from}: ${title}`, o.by ?? []);
     });
     return { commit, left: [] };
@@ -86,10 +84,10 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   checkPortable(to);
   // Only the case changed (drama to Drama): on a file system that ignores case (macOS, Windows) the new
   // name is there already, as this same file, and is no clash.
-  const caseOnly = from.toLowerCase() === to.toLowerCase() && sameFile(absFrom, absTo);
-  if (existsSync(absTo) && !caseOnly) throw new HttpError(409, `${to} already exists`);
+  const caseOnly = from.toLowerCase() === to.toLowerCase() && (await sameFile(absFrom, absTo));
+  if ((await exists(absTo)) && !caseOnly) throw new HttpError(409, `${to} already exists`);
   // A folder moves with everything in it, but never into itself.
-  const isFolder = lstatSync(absFrom).isDirectory();
+  const isFolder = (await lstat(absFrom)).isDirectory();
   if (isFolder && to.startsWith(`${from}/`)) throw new HttpError(400, 'A folder cannot move into itself');
   // Only the folder changed: a move. Otherwise (the name changed too) a rename.
   const moveOnly = dirname(from) !== dirname(to) && basename(from) === basename(to);
@@ -102,7 +100,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   // Documents whose references to what moved are not this person's to write again (0109): left as they are, and said.
   let left: string[] = [];
   for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
-  const commit = await host.serial(async () => {
+  const commit = await host.serial(async (turn) => {
     await host.requireWritable();
     if (isFolder) await host.dropRoomsUnder(from, to);
     else await host.dropRoom(from, to);
@@ -122,13 +120,13 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
         await renameOver(aside, host.resolvePath(next));
       } else await renameOver(host.resolvePath(c), host.resolvePath(next));
     }
-    if (title !== undefined && !isFolder) await host.setTitle(to, title);
+    if (title !== undefined && !isFolder) await host.setTitle(turn, to, title);
     // Files of spaces stay in their spaces, at their new paths (0069).
-    await host.carrySpaces(from, to, isFolder);
-    for (const [c, next] of companions) await host.carrySpaces(c, next, true);
+    await host.carrySpaces(turn, from, to, isFolder);
+    for (const [c, next] of companions) await host.carrySpaces(turn, c, next, true);
     // References follow (0109): to what moved, in every document that names it, and from the document that moved.
     const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
-    const refs = await host.rewriteReferences([[from, to], ...companions], mayChange);
+    const refs = await host.rewriteReferences(turn, [[from, to], ...companions], mayChange);
     left = refs.left;
     // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
     const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
@@ -152,7 +150,7 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   // A link is deleted itself (never what it points to).
   const abs = host.resolvePath(path, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, 'No such file');
-  const isFolder = lstatSync(abs).isDirectory();
+  const isFolder = (await lstat(abs)).isDirectory();
   // What is kept beside a file: only the deleter's own goes with it; others' stay, theirs (0082).
   const companions = isFolder ? [] : await host.features.ownFilesOf(path);
   // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.
@@ -216,10 +214,10 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
 /**
  * A held delete put back (0397) and committed into the history each file was in (0613 H1): a space's file into its
  * space, as the delete found it, never onto the workspace's own branch, which every member fetches; one new to git
- * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. Call
- * inside serial(), the clashes looked at first (DeletedFiles.clashes).
+ * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. The
+ * clashes looked at first (DeletedFiles.clashes).
  */
-export async function commitRestored(host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+export async function commitRestored(_turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
   const paths = await host.deleted.putBack(undo);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();

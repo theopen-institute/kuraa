@@ -362,6 +362,7 @@ export class OpenedList {
     let kept: Record<string, unknown> = {};
     try {
       kept = (JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; opened?: Record<string, unknown> }).opened ?? {};
+      // eslint-disable-next-line kuraa/read-not-absent -- cache of versions fetched when opened
     } catch {
       // None yet, or not to be read: nothing kept as opened.
     }

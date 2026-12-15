@@ -18,8 +18,10 @@ import { deleteKeys, personFile, readPerson, severalPeople } from './peers/perso
 import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import { removeWithHistory } from './repositoryHome.js';
+import { readIfThereSync } from './files.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
+import type { Device } from './device.js';
 import { personTag } from './person-word.js';
 import type { RunningHub } from './hub.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './hub-types.js';
@@ -62,6 +64,8 @@ export interface DeviceHubOptions {
   registryOf?(data: string): string;
   /** What the device says of its memory (0401): short, the hubs of those beside the window's person close first (0479). */
   memory?: DeviceMemory;
+  /** The device's own state (device.ts, 0831 R7), its hubs': closed once every hub has stopped (stop). */
+  device?: Device;
   /** How long after memory was last short the hubs closed for it start again, in ms (tests). Default ten minutes. */
   wakeMs?: number;
   /**
@@ -87,15 +91,22 @@ export function folderLabel(name: string): string {
   return clean.slice(0, 60).trim();
 }
 
-/** The workspaces a list keeps (a hub's registry), each where it is; none where it cannot be read. */
+/**
+ * The workspaces a list keeps (a hub's registry), each where it is; none where there is no list. One that cannot be read
+ * is thrown, never taken for none (0832): forgetting someone removes each workspace listed only after asking whether it
+ * holds what is only here, and then their whole folder, histories and all.
+ */
 function listed(registry: string): { id: string; name: string; dir: string }[] {
+  const text = readIfThereSync(registry);
+  if (text === null) return [];
+  let list: unknown;
   try {
-    const list = JSON.parse(readFileSync(registry, 'utf8')) as unknown;
-    if (!Array.isArray(list)) return [];
-    return list.flatMap((e: { id?: unknown; name?: unknown; dir?: unknown }) => (e && typeof e.id === 'string' && typeof e.dir === 'string' ? [{ id: e.id, name: typeof e.name === 'string' ? e.name : '', dir: e.dir }] : []));
-  } catch {
-    return [];
+    list = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`The list of workspaces (${registry}) could not be read (${(e as Error).message}): nothing was changed`, { cause: e });
   }
+  if (!Array.isArray(list)) throw new Error(`The list of workspaces (${registry}) is not one: nothing was changed`);
+  return list.flatMap((e: { id?: unknown; name?: unknown; dir?: unknown }) => (e && typeof e.id === 'string' && typeof e.dir === 'string' ? [{ id: e.id, name: typeof e.name === 'string' ? e.name : '', dir: e.dir }] : []));
 }
 
 /** The name in an identity's file as it is now; null where there is none. */
@@ -103,6 +114,7 @@ function nameIn(file: string): string | null {
   try {
     const name = (JSON.parse(readFileSync(file, 'utf8')) as { name?: unknown }).name;
     return typeof name === 'string' && name.trim() ? name : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- label only
   } catch {
     return null;
   }
@@ -194,6 +206,7 @@ export class DeviceHub {
     });
     void Promise.all(saves).then(() => saved?.());
     await Promise.all(stops);
+    await this.o.device?.close();
   }
 
   /**

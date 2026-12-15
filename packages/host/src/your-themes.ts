@@ -4,6 +4,7 @@
 // written and as they are read: a theme as theme-kit checks one, its fonts each a font, within a theme's limits.
 
 import { readdir, readFile } from 'node:fs/promises';
+import { absent } from './files.js';
 import { join } from 'node:path';
 import { FONT_FILE_LIMITS, isFontFile, themeBaseProblem, themeDraftProblem, themeProblem, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft } from '@kuraa-writer/theme-kit';
 import { HttpError } from './errors.js';
@@ -42,7 +43,9 @@ export type YourTheme = NamedTheme & { draft?: ThemeDraft; base?: ThemeBase };
 /** Your themes as the store has them, in their ids' order, each with its draft and base; one that is not a theme now passed over. */
 export async function readThemes(dir: string): Promise<YourTheme[]> {
   const out: YourTheme[] = [];
-  const ids = (await readdir(join(dir, THEMES_DIR), { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory() && THEME_ID.test(e.name)).map((e) => e.name).sort();
+  // None only where there is no folder of them (0832): one that cannot be read now is thrown, never your themes taken
+  // for none and written over by those carried over.
+  const ids = (await readdir(join(dir, THEMES_DIR), { withFileTypes: true }).catch((e) => absent(e, []))).filter((e) => e.isDirectory() && THEME_ID.test(e.name)).map((e) => e.name).sort();
   for (const id of ids) {
     const theme = await readTheme(dir, id);
     if (!theme) continue;
@@ -58,6 +61,7 @@ export async function readThemes(dir: string): Promise<YourTheme[]> {
  * (0566, `base.json`); null where it has none (or it is not one, as `problem` says).
  */
 async function readBeside(dir: string, id: string, file: string, problem: (v: unknown) => string | null): Promise<unknown> {
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   const text = await readFile(join(dir, THEMES_DIR, id, file), 'utf8').catch(() => null);
   if (text === null || text.length > MOST_JSON) return null;
   try {
@@ -71,6 +75,7 @@ async function readBeside(dir: string, id: string, file: string, problem: (v: un
 /** One of your themes, or null where there is none by that id (or it is not one). */
 export async function readTheme(dir: string, id: string): Promise<Theme | null> {
   if (!THEME_ID.test(id)) return null;
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   const text = await readFile(join(dir, THEMES_DIR, id, 'theme.json'), 'utf8').catch(() => null);
   if (text === null || text.length > MOST_JSON) return null;
   try {
@@ -85,6 +90,7 @@ export async function readTheme(dir: string, id: string): Promise<Theme | null> 
 export async function readThemeFont(dir: string, id: string, file: string): Promise<Uint8Array | null> {
   const theme = await readTheme(dir, id);
   if (!theme?.fontFiles?.some((f) => f.file === file)) return null;
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   const bytes = await readFile(join(dir, THEMES_DIR, id, file)).catch(() => null);
   return bytes && isFontFile(bytes) ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
 }
@@ -110,6 +116,7 @@ export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fo
   if (!bytes) {
     bytes = [];
     for (const f of t.fontFiles ?? []) {
+      // eslint-disable-next-line kuraa/read-not-absent -- refused
       const there = await readFile(join(host.dir, folder, f.file)).catch(() => null);
       if (!there) throw new HttpError(400, `Its font ${f.file} is not kept with it: add the theme again with its fonts`);
       bytes.push(new Uint8Array(there.buffer, there.byteOffset, there.byteLength));
@@ -126,6 +133,7 @@ export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fo
 /** One of your themes taken away, with its fonts, in one commit; nothing where there is none. Whether it was there. */
 export async function removeTheme(host: ThemesHost, id: string): Promise<boolean> {
   if (!THEME_ID.test(id)) return false;
+  // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   const there = await readdir(join(host.dir, THEMES_DIR, id)).catch(() => null);
   if (!there) return false;
   await host.replaceFolder(`${THEMES_DIR}/${id}`, [], { message: 'Remove a theme of yours', by: null });

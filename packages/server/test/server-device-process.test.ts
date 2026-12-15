@@ -61,7 +61,7 @@ async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'conditi
 
 /** A server's server devices, its own hub a stand-in that holds no workspaces (none is copied in). */
 async function serverDevices(data = tmp('data')): Promise<ServerDevices & { data: string }> {
-  const server = { workspacesOf: async () => [], source: async () => null, keyDropped: async () => false, keyRevoked: async () => false, keyLeftOut: async () => false };
+  const server = { workspacesOf: async () => [], source: async () => null, keysEnded: async (asked: unknown[]) => asked.map(() => null), keyRevoked: async () => false };
   const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: { bootstrap: testnet.bootstrap as never }, deviceMemory: 700, idleMs: 60_000, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, here: () => ({ name: 'Test server', key: 'ab'.repeat(32), role: null }) });
   await s.start();
   open.push(s);

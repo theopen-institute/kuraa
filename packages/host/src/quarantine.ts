@@ -100,12 +100,15 @@ const LEFT_MS = 3600_000;
  * however long, writes its pack as it comes (its idle limit is minutes), and is never taken for one left.
  */
 async function sweep(objects: string): Promise<void> {
+  // eslint-disable-next-line kuraa/read-not-absent -- nothing swept
   const names = await readdir(objects).catch(() => [] as string[]);
+  // eslint-disable-next-line kuraa/read-not-absent -- an incoming fetch at worst, fetched again
   const mtime = (p: string) => stat(p).then((s) => s.mtimeMs, () => 0);
   for (const name of names.filter((n) => n.startsWith('incoming-'))) {
     const at = join(objects, name);
     const pack = join(at, 'objects', 'pack');
     const times = [await mtime(at), await mtime(pack)];
+    // eslint-disable-next-line kuraa/read-not-absent -- an incoming fetch at worst, fetched again
     for (const f of await readdir(pack).catch(() => [] as string[])) times.push(await mtime(join(pack, f)));
     if (Date.now() - Math.max(...times) > LEFT_MS) await rm(at, { recursive: true, force: true }).catch(() => undefined);
   }

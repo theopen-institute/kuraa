@@ -140,6 +140,18 @@ const props = defineProps<{
   person?: { name: string; color: string } | null;
 }>();
 
+// What its panels are given of its document, made once (0831 R5): its changes read in each panel, not in the pane's
+// drawing, which a keystroke would otherwise draw again, its panels with it.
+const documentTick = () => props.app.documentTick(props.v.id);
+const openDocument = () => props.app.documentOf(props.v.id);
+/** A file shown as it is: no document to follow. */
+const noTick = () => 0;
+const noDocument = () => null;
+/** Its document as panels follow it (when last written, edits not yet at the host): it changes as it is typed in too. */
+const openSync = () => props.app.openSync;
+/** Its document's view is open and ready: what goes over it is drawn then. */
+const viewReady = computed(() => !!props.app.documentView(props.v.id));
+
 /** Its document's menu at its top right (⋯, or the monogram in its place): a document shown, its tabs not in the row. */
 const docMenuHere = computed(() => !props.v.pane.viewing && !props.inRow);
 
@@ -268,9 +280,9 @@ onBeforeUnmount(() => gripDown?.());
             :active="o.active"
             :panel="o.panel"
             :path="app.path"
-            :document-tick="0"
-            :open="() => null"
-            :document="null"
+            :document-tick="noTick"
+            :open="noDocument"
+            :document="noDocument"
             :asks="o.asks"
             @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
           />
@@ -318,16 +330,16 @@ onBeforeUnmount(() => gripDown?.());
           </div>
           <!-- The document, drawn by the surface that opens it (0423 §3), given its tab's frame; over it, features' panels (the Outline: 0089), the active pane's, over the rich view only. -->
           <div class="document-surface">
-            <template v-if="v.active && app.documentView(v.id) && !v.pane.showSource && !v.type.lines">
+            <template v-if="v.active && viewReady && !v.pane.showSource && !v.type.lines">
               <FeaturePanel
                 v-for="o in app.overPanels"
                 :key="`${o.active.feature.id}:${o.panel.id}`"
                 :active="o.active"
                 :panel="o.panel"
                 :path="app.path"
-                :document-tick="app.documentTick(v.id)"
-                :open="() => app.documentOf(v.id)"
-                :document="app.openSync"
+                :document-tick="documentTick"
+                :open="openDocument"
+                :document="openSync"
                 :asks="o.asks"
                 @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
               />
@@ -343,9 +355,9 @@ onBeforeUnmount(() => gripDown?.());
               :active="o.active"
               :panel="o.panel"
               :path="app.path"
-              :document-tick="app.documentTick(v.id)"
-              :open="() => app.documentOf(v.id)"
-              :document="app.openSync"
+              :document-tick="documentTick"
+              :open="openDocument"
+              :document="openSync"
               :asks="o.asks"
               @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
             />

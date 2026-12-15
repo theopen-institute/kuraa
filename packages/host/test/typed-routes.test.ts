@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ASKED_BY, BYTES, defineRoute, failureOf, pathWith, queryString, routeError } from '@kuraa-writer/feature-kit';
 import { callRoute, route, type PartRoute } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, serveTyped } from '../src/feature-routes.js';
-import { sendFeatureFile } from '../src/http-core.js';
+import { MAX_BODY, sendFeatureFile } from '../src/http-core.js';
 
 const SHAPE = defineRoute({ method: 'GET', path: 'shapes/:name', query: z.object({ size: z.coerce.number().int().positive() }), reply: z.object({ name: z.string(), size: z.number() }) });
 const SAVE = defineRoute({ method: 'POST', path: 'save', body: z.object({ text: z.string() }), reply: z.object({ by: z.string().nullable(), length: z.number() }) });
@@ -36,7 +36,7 @@ beforeAll(async () => {
     const url = new URL(req.url!, 'http://x');
     const found = findRoute(routes, req.method as 'GET', url.pathname.slice(1));
     if (!found || !('def' in found.route)) return void res.writeHead(404).end(JSON.stringify({ error: 'no such route' }));
-    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined });
+    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined, maxBody: MAX_BODY });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;

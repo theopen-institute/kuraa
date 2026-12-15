@@ -73,6 +73,7 @@ export class FormatServices {
       await this.host.requireWritable();
       // resolvePath refuses a path that is, or goes through, a link; a file there must be a plain file.
       const abs = this.host.resolvePath(rel);
+      // eslint-disable-next-line kuraa/read-not-absent -- the write was asked for; writeAtomic fails on a folder
       const there = await lstat(abs).catch(() => null);
       if (there && !there.isFile()) throw new Error(`${rel} is not a plain file.`);
       // Whole or not at all, with the permissions the file had (git would commit a change of mode).

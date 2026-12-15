@@ -36,11 +36,12 @@ export function onnxRuntime(): Promise<Ort> {
 }
 
 /**
- * The model's threads: at most four. ONNX Runtime 1.31.1 runs the fp16 model on six or more into NaN for some passages,
- * every sample of them, which were said as silence (on a Mac of 12 cores, by default all of them); on one, two or four
- * it says them. Four take little longer than all.
+ * The model's threads: four, or two where there are fewer cores. ONNX Runtime 1.31.1 runs Kokoro's models into NaN for
+ * some passages, every sample of them, which were said as silence, by the number of threads: q8f16 on one for a fifth
+ * of 300 sentences, on two or four for none (fp16, which a computer ran before 0812, on four for a tenth, on six or more
+ * for more). Four take little longer than all.
  */
-const THREADS = Math.min(4, availableParallelism());
+const THREADS = availableParallelism() >= 4 ? 4 : 2;
 
 /** Whether a run came out as no sound at all: any sample not a number. */
 const unsound = (wave: Float32Array): boolean => wave.some(Number.isNaN);
@@ -68,10 +69,10 @@ const inputs = (ids: number[], style: Float32Array) => ({
   speed: { dims: [1], data: new Float32Array([1]) },
 });
 
-/** ONNX Runtime in the host (onnxruntime-node): fp16 on four threads, a run given as NaN said again on one. */
+/** ONNX Runtime in the host (onnxruntime-node): q8f16 on four threads (see THREADS), a run given as NaN said again on two. */
 export const hostRunner: Runner = {
   threads: THREADS,
-  careful: 1,
+  careful: THREADS === 4 ? 2 : 4,
   async open(path, threads) {
     const ort = await onnxRuntime();
     const session = await ort.InferenceSession.create(path, { intraOpNumThreads: threads });
@@ -91,14 +92,15 @@ export const hostRunner: Runner = {
 };
 
 /**
- * The device's app (0812: `platform.onnx`, an iPhone's ONNX Runtime in its Rust): q8f16 on one thread, paced by the app
- * while the phone is locked (iOS ends an app in the background that takes more than 80% of a core for a minute).
- * A run given as NaN said again on two.
+ * The device's app (0812: `platform.onnx`, an iPhone's ONNX Runtime in its Rust): q8f16 on two threads, paced by the app
+ * while the phone is locked (iOS ends an app in the background that takes more than 80% of a core for a minute). On
+ * one, ONNX Runtime 1.31.1 gave 62 of 300 sentences of the wiki as NaN; on two and on four, none (nan-survey.ts, on a
+ * Mac's cores, as an iPhone's are ARM's too). A run given as NaN said again on four.
  */
 export function deviceRunner(onnx: OnnxService): Runner {
   return {
-    threads: 1,
-    careful: 2,
+    threads: 2,
+    careful: 4,
     async open(path, threads) {
       const model = await onnx.open(path, { threads });
       return {

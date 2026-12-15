@@ -33,6 +33,12 @@ export interface Download {
    * @since kuraa.host.downloads 1.1
    */
   served?(file: string): Promise<string | null>;
+  /**
+   * Whether it is data alone, nothing in it run as code (0812: Kokoro's model, its voices, misaki's dictionaries): fetched
+   * even on a device where code may not be (an iPhone app, which may download no code), where the rest is refused.
+   * @since kuraa.host.downloads 1.2
+   */
+  data?: boolean;
 }
 
 /**

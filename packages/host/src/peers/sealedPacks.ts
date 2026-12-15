@@ -53,6 +53,7 @@ import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
 import { hashing, randomBytes } from './base/crypto.js';
+import { readIfThere, setAsideUnreadable } from './base/files.js';
 import { writePrivate, type KeyPair } from './base/keys.js';
 import type { Repository } from '../repository.js';
 import { serialQueue } from './base/serial.js';
@@ -439,11 +440,17 @@ export class SealedPacks {
   private async load(): Promise<State> {
     if (this.state) return this.state;
     let state: State = { mine: {}, theirs: {} };
-    try {
-      const raw = JSON.parse(await readFile(this.file, 'utf8')) as Partial<State>;
-      state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {}, carried: raw.carried ?? {} };
-    } catch {
-      // None yet.
+    // None only where there is no file: one that cannot be read now is thrown, and read again when next asked, never
+    // taken for none and saved over (0832). One that is not JSON is set aside, and said.
+    const text = await readIfThere(this.file);
+    if (text !== null) {
+      try {
+        const raw = JSON.parse(text) as Partial<State>;
+        state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {}, carried: raw.carried ?? {} };
+      } catch (e) {
+        const aside = await setAsideUnreadable(this.file);
+        this.ctx.log(`peers: what is kept of the sealed packs' logs could not be read (${(e as Error).message}): set aside as ${aside}`);
+      }
     }
     return (this.state ??= state);
   }

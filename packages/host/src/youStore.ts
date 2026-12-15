@@ -20,6 +20,7 @@ import { readIfThere, writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
+import type { Device } from './device.js';
 import { startHost, type KeptHost } from './host-start.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -72,6 +73,8 @@ export interface YouKeeperOptions {
   peers: () => PeerOptions;
   /** The formats the hub's workspaces have: the store's host has them too, and youType. */
   types: FormatType[];
+  /** The device's own state (device.ts, 0831 R7): the hub's, given its host. Default: the process's. */
+  device?: Device;
   timings?: Partial<HostTimings>;
   log: (m: string) => void;
   /** How often to try again for the lock another process holds. Default a minute. */
@@ -289,6 +292,7 @@ export class YouKeeper {
       // Founded sealed, as every workspace is (0830): your servers carry it so, and read none of it.
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
+      ...(this.o.device ? { device: this.o.device } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
@@ -359,6 +363,7 @@ export class YouKeeper {
    * How many settings it had to give.
    */
   async fillFrom(aside: string): Promise<number> {
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing filled; aside or source kept
     const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
     const kept = readYou(before);
     if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));

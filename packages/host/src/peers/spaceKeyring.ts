@@ -22,8 +22,8 @@
 //   epoch changed while it was away takes its new key from any carrier. X25519 lockboxes still go among readers alone.
 // - **Keys opened, never written:** an epoch's key is the signer's (0743); this keyring keeps only the names of those
 //   opened here, in memory.
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readIfThere, setAsideUnreadable } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 import { serialQueue } from './base/serial.js';
 import type { Identity } from './identity.js';
@@ -93,15 +93,22 @@ export class SpaceKeyring {
   private async load(): Promise<Map<string, SpaceKeyRecord>> {
     if (this.held) return this.held;
     const held = new Map<string, SpaceKeyRecord>();
-    try {
-      const raw = JSON.parse(await readFile(this.file, 'utf8')) as { records?: unknown[] };
-      // Read again as any is: checked for its shape and signature.
-      for (const v of raw.records ?? []) {
-        const r = readSpaceKeyRecord(v);
-        if (r && r.workspace === this.ctx.workspace()) held.set(spaceKeyRecordKey(r), r);
+    // None only where there is no file: one that cannot be read now is thrown, and read again when next asked, never
+    // taken for none and written over with what comes after (0832). One that is not JSON is set aside, and said.
+    const text = await readIfThere(this.file);
+    let raw: { records?: unknown[] } | null = null;
+    if (text !== null) {
+      try {
+        raw = JSON.parse(text) as { records?: unknown[] };
+      } catch (e) {
+        const aside = await setAsideUnreadable(this.file);
+        this.ctx.log(`peers: the space keys kept here could not be read (${(e as Error).message}): set aside as ${aside}`);
       }
-    } catch {
-      // None yet, or not readable: none.
+    }
+    // Read again as any is: checked for its shape and signature.
+    for (const v of Array.isArray(raw?.records) ? raw.records : []) {
+      const r = readSpaceKeyRecord(v);
+      if (r && r.workspace === this.ctx.workspace()) held.set(spaceKeyRecordKey(r), r);
     }
     return (this.held ??= held);
   }

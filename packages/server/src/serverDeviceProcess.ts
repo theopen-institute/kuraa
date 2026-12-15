@@ -320,6 +320,7 @@ export class ServerDeviceProcess {
  * Whether one was found.
  */
 export async function stopStale(dir: string, id: string, log: (m: string) => void = () => undefined): Promise<boolean> {
+  // eslint-disable-next-line kuraa/read-not-absent -- the lock still guards
   const text = await readFile(join(dir, PROCESS_LOCK), 'utf8').catch(() => '');
   const pid = text ? lockHolder(text) : 0;
   if (!pid) return false;
@@ -603,6 +604,7 @@ class DeviceSide {
 async function youSource(dir: string): Promise<YouSource | null> {
   try {
     return forServerDevice(JSON.parse(await readFile(join(dir, 'you-source.json'), 'utf8')));
+    // eslint-disable-next-line kuraa/read-not-absent -- no settings source
   } catch {
     return null;
   }

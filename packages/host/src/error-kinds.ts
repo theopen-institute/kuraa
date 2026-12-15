@@ -1,6 +1,7 @@
 // What kind of error an answer carries (0325: the page read git's and libgit2's text): told by the
 // host, which runs git and knows Node's error codes, as a word the page says in plain words (its errors.ts), the
 // message itself kept for its Details. An error of no kind known is said as it is, or as something gone wrong.
+import { HttpError, NotAllowed } from './errors.js';
 
 /** The kinds of error the page has words for. */
 export type ErrorKind =
@@ -68,6 +69,14 @@ export function errorKind(error: unknown): ErrorKind | null {
   const message = error instanceof Error ? error.message : String(error ?? '');
   for (const [pattern, kind] of BY_TEXT) if (pattern.test(message)) return kind;
   return null;
+}
+
+/**
+ * An error's status, the same for every table of routes (0831 B2): an HttpError's own; refused by the policy, wherever
+ * (a server's page, say, asking for a new document: 0099), 403, not an error; anything else 500, which the caller logs.
+ */
+export function errorStatus(error: unknown): number {
+  return error instanceof HttpError ? error.status : error instanceof NotAllowed ? 403 : 500;
 }
 
 /** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */

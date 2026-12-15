@@ -7,6 +7,7 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostOptions } from './host.js';
 import type { DeviceBudget } from './budget.js';
 import type { DeviceMemory } from './memory.js';
+import type { Device } from './device.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './runner.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -35,6 +36,11 @@ export interface HubOptions {
    * host. Default: one of its own.
    */
   memory?: DeviceMemory;
+  /**
+   * The device's own state (device.ts, 0831 R7): the device's app makes one for all its hubs (deviceEntry.ts), and the
+   * hub gives it to every workspace's host. Default: the process's (thisDevice).
+   */
+  device?: Device;
   /**
    * What the device's own app offers its host of the platform (0391: the platform for the host, `appPlatform`): the
    * system's notifications, shown while no page is in front. Default: nothing (a server, a run without an app).
@@ -209,7 +215,7 @@ export interface DeviceSource {
 export interface ServerHub {
   /** The folder its workspaces are in. */
   root(): string;
-  /** The workspaces it holds, as the hub keeps them: a server's own mark (removedAt) kept with each, saved by save(). */
+  /** The workspaces it holds, as the hub keeps them. */
   entries(): Entry[];
   list(): HubWorkspace[];
   /** A workspace's connection to the others, while it is open. */
@@ -222,11 +228,10 @@ export interface ServerHub {
   open(e: Entry): Promise<void>;
   /** Why a workspace of its list could not open, where it could not. */
   error(id: string): string | undefined;
-  /** Put on its list (a join cut short, its copy taken up): saved by save(). */
-  add(e: Entry): void;
+  /** Put on its list, and the list saved (a join cut short, its copy taken up). */
+  add(e: Entry): Promise<void>;
   /** Off the list, its host stopped; its folder left (the server's to take away). */
   remove(id: string): Promise<void>;
-  save(): Promise<void>;
   /** The hub closing: nothing more opened. */
   closing(): boolean;
   log(m: string): void;
@@ -250,6 +255,11 @@ export interface ServerRole {
   api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean>;
   /** The hub closing: what it does while it runs stopped. */
   stop(): void;
+  /**
+   * Whether its owner took this server out of a workspace on its list (0121), its copy kept a while, then deleted: passed
+   * over where the hub's workspaces are asked across (hub-nodes.ts), listed for a person's parts, or measured on disk.
+   */
+  removed(id: string): boolean;
 }
 
 /** A workspace as the hub keeps it. */
@@ -258,8 +268,6 @@ export interface Entry {
   name: string;
   dir: string;
   added: string;
-  /** A server's (0121): when it found its owner had taken it out; its copy kept a while (keepRemovedMs), then deleted. */
-  removedAt?: string;
   /** Its git folder, kept beside its folder (0700), as it last opened: a folder chosen by Find it… is told by it, and a folder gone puts it away. */
   repository?: string;
   /** A bookmark of its folder (0700 step 3: the platform's `bookmarks`, on a Mac), by which a folder moved or renamed on its disk is found again. */

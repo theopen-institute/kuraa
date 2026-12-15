@@ -142,6 +142,7 @@ export class Self {
     try {
       const st = await stat(file);
       stamp = `${st.mtimeMs}:${st.size}`;
+      // eslint-disable-next-line kuraa/read-not-absent -- no identity this round: none made over it (createOnly)
     } catch { /* none */ }
     if (this.personRead?.stamp !== stamp) this.personRead = { stamp, person: stamp ? await readPerson(file) : null };
     return this.personRead.person;
@@ -260,6 +261,7 @@ export class Self {
     try {
       const st = await stat(revoked);
       revokedStamp = `${st.mtimeMs}:${st.size}`;
+      // eslint-disable-next-line kuraa/read-not-absent -- only a stamp for saying again
     } catch { /* none */ }
     // The vouch kept beside its person's file, where this device has not their key: given again (0702: its statement,
     // as their identity's holder made it from your settings), it is said again.

@@ -11,6 +11,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { pastVersionsFetched } from '../src/letGo.js';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
+import { DeviceBudget } from '../src/budget.js';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { isLoopback } from '../src/hub.js';
 import { gateFor, hostAllowed } from '../src/origins.js';
@@ -126,6 +127,25 @@ describe('a hub', () => {
     running.splice(running.indexOf(h), 1);
     await Promise.race([h.close(), new Promise((_, reject) => setTimeout(() => reject(new Error('the hub did not close')), 5000))]);
     c.destroy();
+  });
+
+  it('lets go of a budget it shares with other hubs as it closes (0831 B1)', async () => {
+    // Under a device's app one budget serves every person's hub (deviceEntry.ts), and outlives each.
+    const budget = new DeviceBudget();
+    let listening = 0;
+    const listen = budget.onBudget.bind(budget);
+    budget.onBudget = (fn) => {
+      listening++;
+      const stop = listen(fn);
+      return () => {
+        listening--;
+        stop();
+      };
+    };
+    const h = await startHub({ root: temp('kuraa-hub-'), budget, hosts: { timings: FAST } });
+    expect(listening).toBeGreaterThan(0);
+    await h.close();
+    expect(listening).toBe(0);
   });
 
   it('keeps its list across restarts, and takes a workspace off it without touching its folder', async () => {

@@ -64,11 +64,10 @@ export interface AppCommandsContext {
 export function useAppCommands(ctx: AppCommandsContext) {
   const { layout, showSource } = ctx;
   /**
-   * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, a workspace added, Back and Forward, a
-   * pane beside, navigation, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
-   * every component's.
+   * The core's own commands that can be done now (a new document, a workspace added, Back and Forward, a pane beside,
+   * navigation, Settings, the shortcuts; with a document, how it is seen and what is done with it).
    */
-  function commandList(): PaletteCommand[] {
+  function coreCommands(): PaletteCommand[] {
     const c = S.commands;
     /** One of the app's keys as it is now (0526), if it has any. */
     const app = (name: AppKeyName) => (APP_KEYS[name] ? { keys: APP_KEYS[name] } : {});
@@ -134,7 +133,11 @@ export function useAppCommands(ctx: AppCommandsContext) {
       { id: 'core:undo', label: c.undo, keys: APP_KEYS.undo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(false)) },
       { id: 'core:redo', label: c.redo, keys: APP_KEYS.redo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(true)) },
     );
-    return [...out, ...ctx.featureCommands()];
+    return out;
   }
-  return { commandList };
+  /** What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's. */
+  function commandList(): PaletteCommand[] {
+    return [...coreCommands(), ...ctx.featureCommands()];
+  }
+  return { coreCommands, commandList };
 }

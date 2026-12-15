@@ -24,7 +24,7 @@ async function ask(d: Download | undefined, url: string, method = 'GET') {
     writeHead(status: number, headers: Record<string, string>) { out.status = status; out.headers = headers; return res; },
     end(body?: string | Buffer) { out.body = body ? String(body) : ''; },
   } as unknown as ServerResponse;
-  const answered = await serveDownloadFile((id) => (id === d?.id ? d : undefined), { url, method } as IncomingMessage, res);
+  const answered = await serveDownloadFile((id) => (id === d?.id ? d : undefined), { url, method } as IncomingMessage, res, () => false);
   return { answered, ...out };
 }
 

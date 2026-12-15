@@ -10,7 +10,7 @@ import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuN
 import { contributedTo, ownTo, type SlotContribution } from './pointsInUse.js';
 import type { ActiveFeature } from './features.js';
 import { SURFACE, type usePanels } from './panels.js';
-import { keyMatches } from './keys.js';
+import { keyMatches, specOnlyTypes } from './keys.js';
 import type { ContextItem } from './ContextMenu.vue';
 
 /** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
@@ -99,6 +99,8 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
       console.warn(`[kuraa] the feature ${c.feature}'s command ${c.id} is not bound to ${c.keys}: ${by} has those keys`);
     }
   }, { immediate: true });
+  /** Whether a command has keys that only type (a letter, Enter: 0831 R5), which the page's keys then look at too. */
+  const typedKeys = computed(() => commands.value.some((c) => !!c.keys && specOnlyTypes(c.keys)));
   /** The `editor` commands (0091), each by its feature and id: an editor binds those with keys while it has the focus. */
   const editorCommandList = computed((): EditorCommand[] => commands.value.filter((c) => c.about === 'editor').map((c) => ({ feature: c.feature, id: c.id, label: c.label, ...(c.keys ? { keys: c.keys } : {}) })));
 
@@ -214,5 +216,5 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
     const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id), { keyless: true }), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
-  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help };
+  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help };
 }

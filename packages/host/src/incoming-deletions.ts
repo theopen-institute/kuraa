@@ -7,6 +7,7 @@ import { copyFile, link, lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
 import { manyGone } from './outside-files.js';
+import { absent } from './files.js';
 
 /** Many files deleted on other devices, put away here, told to the person once (0822). */
 export interface DeletedElsewhere {
@@ -68,7 +69,9 @@ export class IncomingDeletions {
     const kept: string[] = [];
     for (const p of paths) {
       const abs = this.o.resolve(p);
-      const st = await lstat(abs).catch(() => null);
+      // Not there only where there is no such file (0832): one that could not be looked at stops the change, never
+      // removed unkept.
+      const st = await lstat(abs).catch((e) => absent(e, null));
       if (!st?.isFile()) continue;
       const to = join(top, ...p.split('/'));
       try {

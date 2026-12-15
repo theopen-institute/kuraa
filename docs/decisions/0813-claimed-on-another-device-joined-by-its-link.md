@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0747]
 ---
-# 0809 · Claimed on another device, joined by its link
+# 0813 · Claimed on another device, joined by its link
 
 The owner claimed ownership of two workspaces left waiting by the break (0747, 0753) on their computer, and their
 phone, holding the same workspaces, went on saying *Kuraa no longer counts you as this workspace’s owner*, with

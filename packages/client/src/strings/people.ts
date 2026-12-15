@@ -141,7 +141,7 @@ export const peopleStrings = {
     /** Beneath it: why, and what Claim ownership… does; doing nothing is the other choice. */
     waitingYoursWhy: 'Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with, listed below.',
     waitingYoursClaim: 'Claim ownership… makes you its owner, from a new beginning: your files and history stay, and you invite the others again by a new link. Until then, it stays as it is.',
-    /** 0809: beneath the claim, the case where it was claimed already, on another device of this person's. */
+    /** 0813: beneath the claim, the case where it was claimed already, on another device of this person's. */
     waitingYoursElsewhere: (rejoin: boolean) => `Claimed it already on another device? Then don’t claim it again here, which would make a second beginning of it. On that device, choose Invite people…, and paste the link here${rejoin ? ' with Join again….' : ' in Add a workspace….'}`,
     waitingStartedBy: (name: string) => `Kuraa no longer counts ${name} as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.`,
     waitingStartedByWhy: (name: string, rejoin: boolean) => `Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with. Once ${name} claims ownership, they send you a new invite link${rejoin ? ': choose Join again and paste it there.' : '.'}`,

@@ -112,7 +112,7 @@ async function acceptProposals(p: { spaces: number; places: number }) {
 /**
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
  * 0433) nor any at all (0138: founded again alone), or waiting for an owner (0712), this person too (0747), whose claim
- * made on another of their devices is joined by its link (0809).
+ * made on another of their devices is joined by its link (0813).
  */
 /** Waiting for its owner (0712), who is you, but not on this device until it signs in again (0433, 0727). */
 const waitingSignIn = (i: Info) => !!i.waiting && !i.waiting.mayBegin && !!i.removed && !!i.mayComeBack && !!i.people?.people.some((p) => p.you && p.role === 'owner');
@@ -167,7 +167,7 @@ const noContact = (i: Info) =>
     </template>
     <!-- Its last fresh start yours, not followed (0747): founded again here. The state first, in a line; then why, and
          what claiming does, plainly; then, as another device of this person's may have claimed it already, the link from
-         there, by Join again below (0809). -->
+         there, by Join again below (0813). -->
     <template v-else-if="info.waiting?.startedBy?.you">
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingYours }}</p>
       <p class="menu-facts">{{ S.devices.waitingYoursWhy }}</p>

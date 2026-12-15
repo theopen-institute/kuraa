@@ -6,6 +6,24 @@
 import { reactive } from 'vue';
 import { CODE_RUN_KEYS } from '@kuraa-writer/page-kit';
 
+/** A function key (F1–F19), a shortcut without a modifier. */
+const FUNCTION_KEY = /^F([1-9]|1[0-9])$/;
+
+/**
+ * Whether a key pressed only types (0831 R5): no ⌘, Ctrl or ⌥ (Shift types too), and no function key nor Escape. None
+ * of the app's keys is one; a component's command may have one, which `specOnlyTypes` tells.
+ */
+export function onlyTypes(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
+  return !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Escape' && !FUNCTION_KEY.test(e.key);
+}
+
+/** Whether keys, as written ('Mod-Shift-b'), are pressed with nothing but a key that only types (`onlyTypes`). */
+export function specOnlyTypes(spec: string): boolean {
+  if (!spec) return false;
+  const p = parse(spec);
+  return !p.mod && !p.ctrl && !p.alt && p.key !== 'Escape' && !FUNCTION_KEY.test(p.key);
+}
+
 /** Whether this is a Mac (⌘ rather than Ctrl). */
 export const isMac = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);

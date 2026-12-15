@@ -12,12 +12,12 @@ import { loadComponents, loadedIds, manifestProblem, withLoaded, type LoadedComp
 import { runProviders, type RunProviders } from './run-providers.js';
 import type { SerialQueue } from './serial.js';
 import type { SettingsView } from './settings.js';
-import type { HubOptions } from './hub.js';
+import type { HubOptions } from './hub-types.js';
 
 /** What a hub's components are given of it. */
 export interface HubComponentsPort {
   /** The hub's options: their `hosts` changed as components are added or loaded again. */
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'hosts' | 'componentsDir' | 'withoutComponents'>;
   /** The hub's turn: adding and removing, one at a time. */
   readonly serial: SerialQueue;
   /** Only the owner (0047), else 403. */

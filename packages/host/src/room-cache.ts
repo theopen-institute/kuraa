@@ -1,12 +1,16 @@
 // The room cache (in git's folder: kuraa/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
-// written to a file (Unsaved), and notes that a room's file was written and not yet committed (markWritten, 0136).
+// written to a file (Unsaved, and as they come: the rooms' journals, 0809), and notes that a room's file was written
+// and not yet committed (markWritten, 0136).
 import { hashing } from './crypto.js';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';
+import { RoomJournal, type JournalHead } from './room-journal.js';
+import { combineStates } from '@kuraa-writer/session/server';
+import { decodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What ends the name of a note, in the room cache, that a room's file was written and is not yet committed (Host.markWritten). */
 const WRITTEN_MARK = '.written';
@@ -37,7 +41,12 @@ const isBlobId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f
 
 /** The room cache of a host: its folder known once the host has started (`dir`). */
 export class RoomCache {
-  constructor(private readonly dir: () => string) {}
+  /** Each room's edits as they come, until its file holds them (0809). */
+  readonly journal: RoomJournal;
+
+  constructor(private readonly dir: () => string, private readonly log: (m: string) => void = () => undefined) {
+    this.journal = new RoomJournal(dir, log);
+  }
 
   /** Files whose edits were kept (saveUnsaved), or may have been by a host before: removed once written. */
   private readonly unsaved = new Set<string>();
@@ -73,11 +82,21 @@ export class RoomCache {
 
   /** Edits to a file kept from when the host last stopped, for this type version; null if none. */
   async readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null> {
+    // What the room's journal kept as its edits came (0809): everything taken in, where the host stopped before its
+    // file held it. Over what was kept as it stopped (which it holds too), but for what features kept beside.
+    const journaled = await this.fromJournal(key, type);
     let raw: Record<string, unknown>;
     try {
       raw = JSON.parse(await readFile(this.unsavedFile(key), 'utf8')) as Record<string, unknown>;
     } catch {
-      return null;
+      return journaled;
+    }
+    const companions = raw.companions && typeof raw.companions === 'object' && !Array.isArray(raw.companions)
+      ? Object.fromEntries(Object.entries(raw.companions as Record<string, unknown>).filter(([k, v]) => typeof k === 'string' && (v === null || typeof v === 'string'))) as Record<string, string | null>
+      : undefined;
+    if (journaled) {
+      this.unsaved.add(key);
+      return { ...journaled, ...(companions ? { companions } : {}) };
     }
     // Removed once written; one of nothing to write (or for another type version), now.
     this.unsaved.add(key);
@@ -85,20 +104,47 @@ export class RoomCache {
       await this.removeUnsaved(key);
       return null;
     };
-    if (raw.typeId !== type.id || raw.typeVersion !== type.version || typeof raw.text !== 'string') return none();
+    // By the type alone, not its version (0809): what is kept is text, read again by the type as it is now; matched by
+    // version too, an update of Kuraa took every edit kept across it away.
+    if (raw.typeId !== type.id || typeof raw.text !== 'string') return none();
     const pending: string | null = typeof raw.pending === 'string' ? raw.pending : null;
-    const companions = raw.companions && typeof raw.companions === 'object' && !Array.isArray(raw.companions)
-      ? Object.fromEntries(Object.entries(raw.companions as Record<string, unknown>).filter(([k, v]) => typeof k === 'string' && (v === null || typeof v === 'string'))) as Record<string, string | null>
-      : undefined;
     if (pending === null || (pending === raw.text && !companions)) return none();
     const lastHash = isBlobId(raw.lastHash) ? raw.lastHash : blobId(raw.text);
     return { key, path: String(raw.path), branch: String(raw.branch), typeId: type.id, typeVersion: type.version, lastHash, text: raw.text, pending, baseCommit: typeof raw.baseCommit === 'string' ? raw.baseCommit : null, ...(companions ? { companions } : {}) };
   }
 
-  async removeUnsaved(key: string): Promise<void> {
+  /**
+   * The room's file holds its edits (written, or the room let go of): nothing kept for it, nor its journal; begun
+   * again where edits came while it was written (`again`, 0809).
+   */
+  async removeUnsaved(key: string, again?: { head: JournalHead; state: () => Uint8Array | null }): Promise<void> {
+    await this.journal.settled(key, again);
     if (!this.unsaved.has(key)) return;
     this.unsaved.delete(key);
     await rm(this.unsavedFile(key), { force: true });
+  }
+
+  /**
+   * A room's journal read as edits kept (Unsaved): its state and updates combined, read by the type, written as its
+   * text. Null where it has none, or nothing that differs from the text it began on. One the type cannot read is set
+   * aside, never removed, and said.
+   */
+  private async fromJournal(key: string, type: DocumentType): Promise<Unsaved | null> {
+    const read = await this.journal.read(key);
+    if (!read || read.head.typeId !== type.id) return null;
+    const { head, updates } = read;
+    let pending: string;
+    try {
+      pending = type.serialize(decodeDoc(combineStates(...updates), type.schema), type.parse(head.text));
+    } catch (e) {
+      const aside = `${this.journal.file(key)}.unread-${Date.now()}`;
+      await rename(this.journal.file(key), aside).catch(() => undefined);
+      this.log(`the edits kept as they came to ${head.path} could not be read (${(e as Error).message}): set aside as ${aside}`);
+      return null;
+    }
+    if (pending === head.text) return null;
+    this.unsaved.add(key);
+    return { key, path: head.path, branch: head.branch, typeId: type.id, typeVersion: type.version, lastHash: head.lastHash, text: head.text, pending, baseCommit: head.baseCommit };
   }
 
   /** Keep a room's edits not yet written (Host.saveUnsaved), for the next time the host starts. */

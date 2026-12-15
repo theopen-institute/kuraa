@@ -2,7 +2,7 @@
 // for the editor, the file list's marks, a file's or folder's permissions and who reads it (its space), the groups and
 // rules as the policy says them, and publishing. Peers' (peers.ts), which answers for it; an admin's operations made
 // as Peers makes them (PathRulesPort).
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import type { SyncHost } from './sync-host.js';
 import { commitSigner } from '../signing.js';
 import { clashWords, type ClashInfo } from './clashes.js';
@@ -11,7 +11,7 @@ import { isoTime } from '../repository.js';
 import type { PeerNode } from './node.js';
 import { WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
 import { isRulePath, isWriter, type PolicyOp } from './policyOps.js';
-import { HttpError, NotAllowed } from '../errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
 

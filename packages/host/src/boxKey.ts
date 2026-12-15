@@ -7,7 +7,7 @@
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './keys.js';
-import { personFile } from './peers/person.js';
+import { personStore } from './peers/base/personStore.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
 import { openSealed, type HeldKey, type OpenedFor, type SigningKey } from './signer.js';
 import { xwingMake, xwingPublicOf, xwingSeal } from './signerCore.js';
@@ -22,7 +22,7 @@ export interface BoxKeys {
 }
 
 /** Where it is kept, beside your identity's. */
-export const boxFile = (person = personFile()) => join(dirname(person), 'box.json');
+export const boxFile = (person = personStore().personFile()) => join(dirname(person), 'box.json');
 
 /** A box key pair from its secret half (hex), its public half made from it; null where it is not one. */
 function boxFromSecret(secret: unknown): SecretPair | null {
@@ -48,12 +48,12 @@ function makeBox(): SecretPair {
 }
 
 /** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. Held by the signer. */
-export async function boxKeys(person = personFile()): Promise<HeldKey> {
+export async function boxKeys(person = personStore().personFile()): Promise<HeldKey> {
   return heldPair(boxFile(person), BOX, 'box', makeBox);
 }
 
 /** Where this computer's X-Wing key is kept (0755), beside its box key. */
-export const xwingFile = (person = personFile()) => join(dirname(person), 'xwing.json');
+export const xwingFile = (person = personStore().personFile()) => join(dirname(person), 'xwing.json');
 
 /** An X-Wing key pair from its secret (a seed of 32 bytes, hex), its public half made from it; null where it is not one. */
 function xwingFromSecret(secret: unknown): SecretPair | null {
@@ -70,7 +70,7 @@ const XWING: StoredPair = { kind: 'xwing', pair: xwingFromSecret, damaged: 'repl
  * first time it is asked for, held by the signer. Kept in the app's key store where it holds X-Wing keys (1.3), by the
  * signer program in its file on a server, else as box keys were before 0743 (its secret read here, given to the signer).
  */
-export async function xwingKeys(person = personFile()): Promise<HeldKey> {
+export async function xwingKeys(person = personStore().personFile()): Promise<HeldKey> {
   return heldPair(xwingFile(person), XWING, 'xwing', xwingMake);
 }
 

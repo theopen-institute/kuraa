@@ -20,7 +20,7 @@
 //   that was this computer, before the workspace was taken off it some other way, is not offered here.
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
-import type { DeviceSource } from './hub.js';
+import type { DeviceSource } from './hub-types.js';
 import type { Person, PersonKeys } from './peers/person.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
@@ -150,7 +150,7 @@ export interface ComputersKnown {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
-function isYourWorkspace(v: unknown): v is YourWorkspace {
+export function isYourWorkspace(v: unknown): v is YourWorkspace {
   if (!v || typeof v !== 'object') return false;
   const { workspace: w, name } = v as { workspace?: Record<string, unknown>; name?: unknown };
   return isString(name) && !!w && isString(w.id) && isString(w.secret) && isString(w.branch) && (w.forkedFrom === null || isString(w.forkedFrom)) && (w.genesis === null || isString(w.genesis)) && Array.isArray(w.records);

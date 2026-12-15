@@ -12,7 +12,7 @@
 // the answering hub's (`YoursAnswerer`).
 import * as z from 'zod';
 import { yoursAskText } from '@kuraa-writer/kernel/signed';
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { hexKey, parsed, signature } from './shapes.js';
 

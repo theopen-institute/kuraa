@@ -13,7 +13,8 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [
-      "node"
+      "node",
+      "bare"
     ],
     "brings": {
       "features": [

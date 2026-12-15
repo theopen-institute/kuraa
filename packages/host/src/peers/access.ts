@@ -4,7 +4,7 @@
 // (update); asked at every edit and fetch. Part of a workspace's node (node.ts), which it reaches through
 // AccessContext.
 import type { Ref, Repository } from '../repository.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Capability, Policy } from './policy.js';
 import type { Identity } from './identity.js';
 import { PEER_SPACES } from './transfer.js';

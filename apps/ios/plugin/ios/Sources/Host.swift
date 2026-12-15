@@ -55,6 +55,15 @@ final class KuraaHost {
    */
   private(set) var pagePorts: Set<Int> = []
   private var suspended = false
+  /** Whether the app is in the background, as the plugin last said. */
+  private var inBackground = false
+  /**
+   * Whether the app's player reads with a voice of the host's, which it asks the host for (0811): while it does, the
+   * host is not suspended in the background, so that it can say the passages; once it stops or pauses, it is.
+   */
+  private var readingHolds = false
+  /** Whether the host was kept running in the background for a reading: looked at as the app comes back. */
+  private var keptForReading = false
   /**
    * Back from the background with the host still answering (0717): for the window to look at its page, which iOS may
    * have ended meanwhile (a host started again loads its page anew, by `onSaid`).
@@ -252,8 +261,23 @@ final class KuraaHost {
     }
   }
 
-  /** Going to the background: the host told (Bare's suspend), and given the time it needs to save. */
+  /**
+   * Going to the background: the host told (Bare's suspend), and given the time it needs to save; but not while the
+   * app's player reads with the host's voice (0811), which keeps the app running (the `audio` background mode) and the
+   * host with it, until it stops or pauses.
+   */
   func toBackground() {
+    inBackground = true
+    guard !readingHolds else {
+      keptForReading = true
+      appLog.info("to the background, reading aloud with the host's voice: the host kept running while it reads")
+      return
+    }
+    suspendHost()
+  }
+
+  /** The host suspended (Bare's suspend): it saves and lets its devices go, then idles once its time is up. */
+  private func suspendHost() {
     guard let worklet, !suspended else { return }
     suspended = true
     background = UIApplication.shared.beginBackgroundTask(withName: "Kuraa saves") { [weak self] in
@@ -327,6 +351,11 @@ final class KuraaHost {
     guard let worklet else { return }
     // In front (the person opened it as the round came): nothing to wake.
     guard UIApplication.shared.applicationState != .active else { return }
+    // Kept running for a reading aloud (0811): it syncs as it would in front, and is not suspended under the reading.
+    guard !(readingHolds && !suspended) else {
+      appLog.info("woken to sync while reading aloud: the host is running already")
+      return
+    }
     if !suspended {
       let was = suspends
       suspended = true
@@ -354,8 +383,37 @@ final class KuraaHost {
     return true
   }
 
+  /**
+   * The app's player reading with the host's voice, or no longer (0811, told by the crate's player.rs). In the
+   * background, the host is suspended once the reading stops or pauses, and resumed where it goes on (from the lock
+   * screen: the system had left the app running for its audio session, or woken it for the command).
+   */
+  func readingNeedsHost(_ needed: Bool) {
+    guard needed != readingHolds else { return }
+    readingHolds = needed
+    guard inBackground, let worklet else { return }
+    if needed, suspended {
+      suspended = false
+      keptForReading = true
+      endBackground()
+      worklet.resume()
+      appLog.info("reading aloud with the host's voice, in the background: the host resumed")
+    } else if !needed, !suspended {
+      appLog.info("reading aloud stopped or paused, in the background: the host suspended")
+      suspendHost()
+    }
+  }
+
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
+    inBackground = false
+    // Kept running for a reading (0811): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
+    if keptForReading, !suspended {
+      keptForReading = false
+      onBack?()
+      return
+    }
+    keptForReading = false
     guard let worklet, suspended else { return }
     suspended = false
     endBackground()

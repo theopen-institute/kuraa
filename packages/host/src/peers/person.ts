@@ -26,7 +26,7 @@ import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNam
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
 import { renameOver, writeAtomic } from './base/files.js';
-import { homePersonFile, kuraaHome, personStore, type IdentityHome } from './base/personStore.js';
+import { homePersonFile, kuraaHome, personStore, type IdentityHome, type KeyStorePlace } from './base/personStore.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError, IdentityNotConfirmed } from './base/errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';
@@ -68,16 +68,24 @@ export { homePersonFile, kuraaHome, type IdentityHome };
  * Where this computer keeps its person's key (homePersonFile). Refused in a process that keeps several people (0479,
  * `severalPeople`), where each hub is given its person's file.
  */
-export const personFile = (): string => personStore().personFile();
+export function personFile(): string {
+  return personStore().personFile();
+}
 
 /** From now on this process keeps several people (0479): personFile() is refused, each hub given its own. `false`: tests, after. */
-export const severalPeople = (on = true): void => personStore().severalPeople(on);
+export function severalPeople(on = true): void {
+  personStore().severalPeople(on);
+}
 
 /** The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix` (PersonStore). */
-export const personHere = (file: string, prefix: string, log?: (m: string) => void): void => personStore().personHere(file, prefix, log);
+export function personHere(file: string, prefix: string, log?: (m: string) => void): void {
+  personStore().personHere(file, prefix, log);
+}
 
 /** What a name in the key store begins with for something kept at `path`, and its path from its person's folder (PersonStore). */
-export const keyStorePlace = (path: string): { prefix: string; rel: string; log?: (m: string) => void } | null => personStore().keyStorePlace(path);
+export function keyStorePlace(path: string): KeyStorePlace | null {
+  return personStore().keyStorePlace(path);
+}
 
 /** Where this computer keeps the identity's recovery key until the person says it is saved elsewhere. */
 export function recoveryFile(person = personFile()): string {
@@ -175,16 +183,22 @@ function checkLog(list: unknown, key: KeyPair | null): { id: string; events: Key
  * Whether this host runs under a device's app (set by the hub, 0454), where the identity's key is never written to a
  * file; `dev`, that it is development all the same (`KURAA_PERSON`, the tests'), which keeps it in its file.
  */
-export const identityUnderApp = (app: boolean, dev?: boolean): void => personStore().identityUnderApp(app, dev);
+export function identityUnderApp(app: boolean, dev?: boolean): void {
+  personStore().identityUnderApp(app, dev);
+}
 
 /** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a server device's) keeps it there. */
-export const identityHome = (file = personFile()): IdentityHome => personStore().identityHome(file);
+export function identityHome(file = personFile()): IdentityHome {
+  return personStore().identityHome(file);
+}
 
 /**
  * Whether this device's own keys kept in `dir` (a person's folder: its signing key, box key and settings keys, 0576)
  * keep their secret halves in the key store: where the identity's would (identityHome), never in memory alone.
  */
-export const deviceKeysInStore = (dir: string): boolean => personStore().deviceKeysInStore(dir);
+export function deviceKeysInStore(dir: string): boolean {
+  return personStore().deviceKeysInStore(dir);
+}
 
 // The person's presence for an act (0578): identityActs.ts, re-exported here for the identity's importers.
 export { declareAct, holdsIdentity, identityAct, identityInHand, identityKeyOf, IdentityKeyNeeded, IdentityNotAsked, whileIdentityHeld };

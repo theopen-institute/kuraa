@@ -56,12 +56,12 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
   await expect.poll(rowsIn(page, folder)).toBe('b.md c.md a.md');
   expect(await glided(page)()).toBe('');
 
-  // A side panel (Export): it comes in, as it opens; where motion is reduced, it is simply there.
+  // A side panel (History): it comes in, as it opens; where motion is reduced, it is simply there.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByTestId(`file:${folder}/b.md`).click();
   await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-export').click();
-  const panel = page.getByTestId('feature-panel-preview-surface:preview');
+  await page.getByTestId('menu-history').click();
+  const panel = page.getByTestId('feature-panel-history-surface:history');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate((el) => getComputedStyle(el).animationName)).toBe('pane-in');
   await page.emulateMedia({ reducedMotion: 'reduce' });

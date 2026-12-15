@@ -287,6 +287,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   const panel = page.getByTestId('preview-panel');
   await expect(panel.getByTestId('save-pdf')).toBeVisible();
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
+  await panel.getByTestId('preview-close').click();
 
   // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
   await openComponents(page);
@@ -312,6 +313,8 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
   // Export now offers it beside the formats: rendered as a PDF, then sent.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
   const send = panel.getByTestId('send-to-tablet');
   await expect(send).toHaveText('Send to Tablet');
   await send.click();

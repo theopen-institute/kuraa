@@ -1,6 +1,6 @@
-// Compile's page part (0093; 0417 §3): Compile… on every folder's menu (`shell.menus`), opening its surface beside the
-// document (`shell.surfaces`) for that folder, where what goes in the book and which folders' names are headings are
-// chosen. Its marks in the file tree (`kuraa.file-marks`): what is left out, faded; a folder with a title or format kept
+// Compile's page part (0093; 0417 §3): Export… on every folder's menu (`shell.menus`), opening its dialog over the page
+// (`shell.surfaces`, the dialog layer: not a panel kept open while writing, 0816) for that folder, where what goes in the
+// book and which folders' names are headings are chosen. Its marks in the file tree (`kuraa.file-marks`): what is left out, faded; a folder with a title or format kept
 // for it, a book; a folder with no heading, a struck H. What it knows of the workspace is asked as it comes into use,
 // and again whenever its host half says it changed.
 //
@@ -30,11 +30,12 @@ export const compilePage = definePage('compile', (ctx) => {
   ctx.onMessage(() => void load(ctx));
   return {
     contributes: [
-      // Beside the document, about the workspace; opened by Compile… on a folder's menu, or by its command.
+      // A dialog over the page, about the workspace; opened by Export… on a folder's menu, or by its command.
       contribute(SHELL_SURFACES_2, {
         id: SURFACE,
         label: S.label,
-        place: { region: 'beside' },
+        place: { layer: 'dialog' },
+        narrow: 'full',
         opens: {},
         mount(element, surface) {
           const app = createApp(CompilePanel, { ctx, surface });

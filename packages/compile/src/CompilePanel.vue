@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Compile's panel (0093): the folder chosen (Compile… on its menu), the book's
+// Compile's dialog (0093; a dialog over the page since 0816, not a panel kept open while writing): the folder chosen
+// (Export… on its menu), the book's
 // title and format, and its outline: what is in it, in the file tree's order,
 // each row at its heading's level, with whether it is in the book (a folder:
 // all in it) and, for a folder, whether its name is a heading. Compile renders
@@ -169,6 +170,8 @@ const leftOut = computed(() => {
   return excludedPaths(known.value).filter((p) => !f || p.startsWith(`${f}/`));
 });
 const busy = computed(() => state.value?.state === 'rendering');
+// While the book is made, to be saved once done: Escape and a click outside leave the dialog open (its × still closes it).
+watch(busy, (on) => props.surface.hold(on), { immediate: true });
 /** The book's words (0094): its documents' that are in it. */
 const total = computed(() => outline.value.reduce((n, r) => n + (r.kind === 'document' && r.included ? r.words ?? 0 : 0), 0));
 /** The book's target, as kept for the folder; the field as typed, saved when left. */
@@ -354,148 +357,157 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="compile-panel" data-testid="compile-panel">
-    <p v-if="folder === null" class="compile-about">{{ S.nothingChosen }}</p>
+    <header class="compile-head">
+      <h2 class="compile-folder" data-testid="compile-folder">{{ S.compileVerb }} <template v-if="folder !== null"><strong v-if="folder" class="compile-folder-name">“{{ shownName }}”</strong><template v-else>{{ shownName }}</template></template></h2>
+      <button type="button" class="compile-close" :title="S.close" :aria-label="S.close" data-testid="compile-close" @click="surface.close()">×</button>
+    </header>
+    <p v-if="folder === null" class="compile-about compile-nothing">{{ S.nothingChosen }}</p>
     <template v-else>
-      <h3 class="compile-folder" data-testid="compile-folder">{{ S.compileVerb }} <strong v-if="folder" class="compile-folder-name">“{{ shownName }}”</strong><template v-else>{{ shownName }}</template></h3>
-      <label class="compile-field">
-        <span>{{ S.bookTitle }}</span>
-        <input v-model="title" type="text" data-testid="compile-title" :disabled="busy" @input="edited.title = true" />
-      </label>
-      <label class="compile-field">
-        <span>{{ S.subtitle }}</span>
-        <input v-model="subtitle" type="text" data-testid="compile-subtitle" :disabled="busy" @input="edited.subtitle = true" @change="keep({ subtitle })" />
-      </label>
-      <label class="compile-field">
-        <span>{{ S.author }}</span>
-        <input v-model="author" type="text" data-testid="compile-author" :disabled="busy" @input="edited.author = true" @change="keep({ author })" />
-      </label>
-      <fieldset class="compile-formats" :disabled="busy">
-        <legend>{{ S.format }}</legend>
-        <label v-for="f in FORMATS" :key="f"><input v-model="format" type="radio" name="compile-format" :value="f" :data-testid="`compile-format:${f}`" @change="edited.format = true" /> {{ S.formats[f] }}</label>
-      </fieldset>
-      <label class="compile-field" :title="S.styleTitle">
-        <span>{{ S.style }}</span>
-        <select v-model="style" data-testid="compile-style" :disabled="busy" @change="keep({ style: style || null })">
-          <option value="">{{ S.styleDefault }}</option>
-          <option v-for="s in choices.styles" :key="s.id" :value="s.id">{{ s.name }}</option>
-          <option v-if="style && style !== 'none' && !choices.styles.some((s) => s.id === style)" :value="style">{{ style }}</option>
-          <option value="none">{{ S.noStyle }}</option>
-        </select>
-      </label>
-      <label v-if="format === 'docx'" class="compile-field" :title="S.templateTitle">
-        <span>{{ S.template }}</span>
-        <select v-model="referenceDoc" data-testid="compile-template" :disabled="busy" @change="keep({ referenceDoc: referenceDoc || null })">
-          <option value="">{{ choices.templates.length || referenceDoc ? S.none : S.noTemplates }}</option>
-          <option v-for="t in withKept(choices.templates, referenceDoc)" :key="t" :value="t">{{ t }}</option>
-        </select>
-      </label>
-      <label v-if="format === 'epub'" class="compile-field">
-        <span>{{ S.cover }}</span>
-        <select v-model="cover" data-testid="compile-cover" :disabled="busy" @change="keep({ cover: cover || null })">
-          <option value="">{{ choices.images.length || cover ? S.none : S.noImages }}</option>
-          <option v-for="i in withKept(choices.images, cover)" :key="i" :value="i">{{ i }}</option>
-        </select>
-      </label>
-      <div class="compile-contents">
-        <div class="compile-contents-head">
-          <span>{{ S.contents }}</span>
-          <span class="compile-total" data-testid="compile-total">{{ S.total(total, bookTarget) }}</span>
+      <div class="compile-body">
+        <div class="compile-settings">
+          <label class="compile-field">
+            <span>{{ S.bookTitle }}</span>
+            <input v-model="title" type="text" data-testid="compile-title" :disabled="busy" @input="edited.title = true" />
+          </label>
+          <label class="compile-field">
+            <span>{{ S.subtitle }}</span>
+            <input v-model="subtitle" type="text" data-testid="compile-subtitle" :disabled="busy" @input="edited.subtitle = true" @change="keep({ subtitle })" />
+          </label>
+          <label class="compile-field">
+            <span>{{ S.author }}</span>
+            <input v-model="author" type="text" data-testid="compile-author" :disabled="busy" @input="edited.author = true" @change="keep({ author })" />
+          </label>
+          <fieldset class="compile-formats" :disabled="busy">
+            <legend>{{ S.format }}</legend>
+            <label v-for="f in FORMATS" :key="f"><input v-model="format" type="radio" name="compile-format" :value="f" :data-testid="`compile-format:${f}`" @change="edited.format = true" /> {{ S.formats[f] }}</label>
+          </fieldset>
+          <label class="compile-field" :title="S.styleTitle">
+            <span>{{ S.style }}</span>
+            <select v-model="style" data-testid="compile-style" :disabled="busy" @change="keep({ style: style || null })">
+              <option value="">{{ S.styleDefault }}</option>
+              <option v-for="s in choices.styles" :key="s.id" :value="s.id">{{ s.name }}</option>
+              <option v-if="style && style !== 'none' && !choices.styles.some((s) => s.id === style)" :value="style">{{ style }}</option>
+              <option value="none">{{ S.noStyle }}</option>
+            </select>
+          </label>
+          <label v-if="format === 'docx'" class="compile-field" :title="S.templateTitle">
+            <span>{{ S.template }}</span>
+            <select v-model="referenceDoc" data-testid="compile-template" :disabled="busy" @change="keep({ referenceDoc: referenceDoc || null })">
+              <option value="">{{ choices.templates.length || referenceDoc ? S.none : S.noTemplates }}</option>
+              <option v-for="t in withKept(choices.templates, referenceDoc)" :key="t" :value="t">{{ t }}</option>
+            </select>
+          </label>
+          <label v-if="format === 'epub'" class="compile-field">
+            <span>{{ S.cover }}</span>
+            <select v-model="cover" data-testid="compile-cover" :disabled="busy" @change="keep({ cover: cover || null })">
+              <option value="">{{ choices.images.length || cover ? S.none : S.noImages }}</option>
+              <option v-for="i in withKept(choices.images, cover)" :key="i" :value="i">{{ i }}</option>
+            </select>
+          </label>
+          <label class="compile-check">
+            <input v-model="toc" type="checkbox" :disabled="busy" data-testid="compile-toc" @change="keep({ toc })" />
+            {{ S.toc }}
+          </label>
+          <label class="compile-check" :title="S.listsTitle">
+            <input v-model="lof" type="checkbox" :disabled="busy" data-testid="compile-lof" @change="keep({ lof })" />
+            {{ S.lof }}
+          </label>
+          <label class="compile-check" :title="S.listsTitle">
+            <input v-model="lot" type="checkbox" :disabled="busy" data-testid="compile-lot" @change="keep({ lot })" />
+            {{ S.lot }}
+          </label>
+          <label class="compile-field" :title="S.numberingTitle">
+            <span>{{ S.numbering }}</span>
+            <select v-model="numbering" data-testid="compile-numbering" :disabled="busy" @change="keep({ numbering: numbering === 'none' ? null : numbering })">
+              <option v-for="n in NUMBERING_CHOICES" :key="n" :value="n">{{ S.numberings[n] }}</option>
+            </select>
+          </label>
+          <label class="compile-field" :title="S.separatorTitle">
+            <span>{{ S.separator }}</span>
+            <input v-model="separator" type="text" :placeholder="S.separatorPlaceholder" data-testid="compile-separator" :disabled="busy" @input="edited.separator = true" @change="keep({ separator })" />
+          </label>
+          <label class="compile-field compile-target">
+            <span>{{ S.target }}</span>
+            <input v-model="targetField" type="text" inputmode="numeric" :placeholder="S.noTarget" :disabled="busy" data-testid="compile-target" @change="saveTarget" @keydown.enter="saveTarget" />
+          </label>
         </div>
-        <div v-if="bookTarget" class="compile-progress"><span :style="{ width: `${Math.min(100, Math.round((total / bookTarget) * 100))}%` }" /></div>
-        <p v-if="!outline.length" class="compile-about">{{ S.empty }}</p>
-        <ul v-else class="compile-outline" data-testid="compile-outline">
-          <li
-            v-for="r in outline"
-            :key="r.path"
-            :class="['compile-row', `compile-row-${r.kind}`, { 'compile-row-out': !r.included }]"
-            :style="{ paddingLeft: `${(r.depth - 1) * 14}px` }"
-            :data-testid="`compile-row:${r.path}`"
-          >
-            <input
-              type="checkbox"
-              :checked="r.included"
-              :disabled="busy || r.byParent"
-              :title="r.byParent ? S.outWithFolder : S.inBook"
-              :aria-label="`${S.inBook}: ${r.title}`"
-              :data-testid="`compile-include:${r.path}`"
-              @change="setIncluded(r.path, ($event.target as HTMLInputElement).checked)"
-            />
-            <span class="compile-level" :title="r.headed ? S.levelTitle(Math.min(6, r.level)) : S.noHeadingTitle">{{ r.headed ? '#'.repeat(Math.min(6, Math.max(1, r.level))) : '–' }}</span>
-            <span class="compile-name">{{ r.title }}</span>
-            <span v-if="r.words !== undefined" class="compile-words" :data-testid="`compile-words:${r.path}`">{{ r.words.toLocaleString() }}</span>
-            <label v-if="r.kind === 'folder'" class="compile-heading" :title="S.headingTitle">
+        <div class="compile-contents">
+          <div class="compile-contents-head">
+            <span>{{ S.contents }}</span>
+            <span class="compile-total" data-testid="compile-total">{{ S.total(total, bookTarget) }}</span>
+          </div>
+          <div v-if="bookTarget" class="compile-progress"><span :style="{ width: `${Math.min(100, Math.round((total / bookTarget) * 100))}%` }" /></div>
+          <p v-if="!outline.length" class="compile-about">{{ S.empty }}</p>
+          <ul v-else class="compile-outline" data-testid="compile-outline">
+            <li
+              v-for="r in outline"
+              :key="r.path"
+              :class="['compile-row', `compile-row-${r.kind}`, { 'compile-row-out': !r.included }]"
+              :style="{ paddingLeft: `${(r.depth - 1) * 14}px` }"
+              :data-testid="`compile-row:${r.path}`"
+            >
               <input
                 type="checkbox"
-                :checked="r.headed"
-                :disabled="busy || !r.included"
-                :data-testid="`compile-heading:${r.path}`"
-                @change="setHeading(r.path, ($event.target as HTMLInputElement).checked)"
-              />{{ S.heading }}
-            </label>
-            <label v-if="r.kind === 'folder'" class="compile-heading" :title="S.titlesTitle">
-              <input
-                type="checkbox"
-                :checked="r.titles"
-                :disabled="busy || !r.included"
-                :data-testid="`compile-titles:${r.path}`"
-                @change="setTitles(r.path, ($event.target as HTMLInputElement).checked)"
-              />{{ S.titles }}
-            </label>
-          </li>
-        </ul>
+                :checked="r.included"
+                :disabled="busy || r.byParent"
+                :title="r.byParent ? S.outWithFolder : S.inBook"
+                :aria-label="`${S.inBook}: ${r.title}`"
+                :data-testid="`compile-include:${r.path}`"
+                @change="setIncluded(r.path, ($event.target as HTMLInputElement).checked)"
+              />
+              <span class="compile-level" :title="r.headed ? S.levelTitle(Math.min(6, r.level)) : S.noHeadingTitle">{{ r.headed ? '#'.repeat(Math.min(6, Math.max(1, r.level))) : '–' }}</span>
+              <span class="compile-name">{{ r.title }}</span>
+              <span v-if="r.words !== undefined" class="compile-words" :data-testid="`compile-words:${r.path}`">{{ r.words.toLocaleString() }}</span>
+              <label v-if="r.kind === 'folder'" class="compile-heading" :title="S.headingTitle">
+                <input
+                  type="checkbox"
+                  :checked="r.headed"
+                  :disabled="busy || !r.included"
+                  :data-testid="`compile-heading:${r.path}`"
+                  @change="setHeading(r.path, ($event.target as HTMLInputElement).checked)"
+                />{{ S.heading }}
+              </label>
+              <label v-if="r.kind === 'folder'" class="compile-heading" :title="S.titlesTitle">
+                <input
+                  type="checkbox"
+                  :checked="r.titles"
+                  :disabled="busy || !r.included"
+                  :data-testid="`compile-titles:${r.path}`"
+                  @change="setTitles(r.path, ($event.target as HTMLInputElement).checked)"
+                />{{ S.titles }}
+              </label>
+            </li>
+          </ul>
+          <label v-if="outline.some((r) => r.kind === 'document' && r.depth === 1)" class="compile-check" :title="S.titlesTitle">
+            <input type="checkbox" :checked="topTitles" :disabled="busy" data-testid="compile-top-titles" @change="setTitles(folder ?? '', ($event.target as HTMLInputElement).checked)" />
+            {{ S.topTitles }}
+          </label>
+          <p class="compile-about">{{ S.about }}</p>
+        </div>
       </div>
-      <label v-if="outline.some((r) => r.kind === 'document' && r.depth === 1)" class="compile-check" :title="S.titlesTitle">
-        <input type="checkbox" :checked="topTitles" :disabled="busy" data-testid="compile-top-titles" @change="setTitles(folder ?? '', ($event.target as HTMLInputElement).checked)" />
-        {{ S.topTitles }}
-      </label>
-      <label class="compile-check">
-        <input v-model="toc" type="checkbox" :disabled="busy" data-testid="compile-toc" @change="keep({ toc })" />
-        {{ S.toc }}
-      </label>
-      <label class="compile-check" :title="S.listsTitle">
-        <input v-model="lof" type="checkbox" :disabled="busy" data-testid="compile-lof" @change="keep({ lof })" />
-        {{ S.lof }}
-      </label>
-      <label class="compile-check" :title="S.listsTitle">
-        <input v-model="lot" type="checkbox" :disabled="busy" data-testid="compile-lot" @change="keep({ lot })" />
-        {{ S.lot }}
-      </label>
-      <label class="compile-field" :title="S.numberingTitle">
-        <span>{{ S.numbering }}</span>
-        <select v-model="numbering" data-testid="compile-numbering" :disabled="busy" @change="keep({ numbering: numbering === 'none' ? null : numbering })">
-          <option v-for="n in NUMBERING_CHOICES" :key="n" :value="n">{{ S.numberings[n] }}</option>
-        </select>
-      </label>
-      <label class="compile-field" :title="S.separatorTitle">
-        <span>{{ S.separator }}</span>
-        <input v-model="separator" type="text" :placeholder="S.separatorPlaceholder" data-testid="compile-separator" :disabled="busy" @input="edited.separator = true" @change="keep({ separator })" />
-      </label>
-      <label class="compile-field compile-target">
-        <span>{{ S.target }}</span>
-        <input v-model="targetField" type="text" inputmode="numeric" :placeholder="S.noTarget" :disabled="busy" data-testid="compile-target" @change="saveTarget" @keydown.enter="saveTarget" />
-      </label>
-      <p class="compile-about">{{ S.about }}</p>
-      <p v-if="info?.unavailable" class="compile-warn" data-testid="compile-unavailable">{{ info.unavailable }}</p>
-      <div class="compile-actions">
-        <button type="button" class="primary" data-testid="compile-button" :disabled="busy || !!info?.unavailable" @click="compile">{{ busy ? S.compiling : S.compile }}</button>
-        <button v-if="state?.state === 'done' && saved" type="button" data-testid="compile-save-again" @click="saveOutput(state.format as CompileFormat)">{{ S.saveAgain }}</button>
-        <button
-          v-for="d in state?.state === 'done' && state.format === 'pdf' && saved ? devices : []"
-          :key="`device:${d.id}`"
-          type="button"
-          :disabled="sending"
-          :title="S.sendToTitle(d.label)"
-          :data-testid="`compile-send-to-${d.id}`"
-          @click="sendTo(d)"
-        >{{ S.sendTo(d.label) }}</button>
-      </div>
-      <p v-if="busy" class="compile-status" data-testid="compile-status">{{ state?.progress || state?.message }}</p>
-      <p v-else-if="saved" class="compile-status" data-testid="compile-saved">{{ saved }}</p>
-      <template v-else-if="state?.state === 'failed'">
-        <p class="compile-warn" data-testid="compile-failed">{{ state.message }}</p>
-        <details v-if="state.log"><summary>{{ S.details }}</summary><pre class="compile-log">{{ state.log }}</pre></details>
-      </template>
-      <p v-if="error" class="compile-warn">{{ error }}</p>
+      <footer class="compile-foot">
+        <p v-if="info?.unavailable" class="compile-warn" data-testid="compile-unavailable">{{ info.unavailable }}</p>
+        <p v-if="busy" class="compile-status" data-testid="compile-status">{{ state?.progress || state?.message }}</p>
+        <p v-else-if="saved" class="compile-status" data-testid="compile-saved">{{ saved }}</p>
+        <template v-else-if="state?.state === 'failed'">
+          <p class="compile-warn" data-testid="compile-failed">{{ state.message }}</p>
+          <details v-if="state.log"><summary>{{ S.details }}</summary><pre class="compile-log">{{ state.log }}</pre></details>
+        </template>
+        <p v-if="error" class="compile-warn">{{ error }}</p>
+        <div class="compile-actions">
+          <button
+            v-for="d in state?.state === 'done' && state.format === 'pdf' && saved ? devices : []"
+            :key="`device:${d.id}`"
+            type="button"
+            :disabled="sending"
+            :title="S.sendToTitle(d.label)"
+            :data-testid="`compile-send-to-${d.id}`"
+            @click="sendTo(d)"
+          >{{ S.sendTo(d.label) }}</button>
+          <button v-if="state?.state === 'done' && saved" type="button" data-testid="compile-save-again" @click="saveOutput(state.format as CompileFormat)">{{ S.saveAgain }}</button>
+          <button type="button" class="primary" data-testid="compile-button" :disabled="busy || !!info?.unavailable" @click="compile">{{ busy ? S.compiling : S.compile }}</button>
+        </div>
+      </footer>
     </template>
   </div>
 </template>

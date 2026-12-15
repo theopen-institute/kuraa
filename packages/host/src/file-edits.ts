@@ -6,7 +6,7 @@ import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { present, readText, unportablePath, writeAtomic } from './files.js';
+import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
 import { fileSeen, leads, type RoomRecord } from './room-records.js';
 
@@ -21,7 +21,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not
@@ -34,7 +34,7 @@ export class FileEdits {
     const titled = type?.header?.title;
     if (!titled) throw new HttpError(400, `${as} is not a document with a title`);
     try {
-      titled.write(await readText(this.host.resolvePath(path), path), title);
+      titled.write(await this.host.readPathText(path), title);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -163,7 +163,7 @@ export class FileEdits {
     const rec = await this.port.roomHere(path);
     if (rec) await this.host.flushNow(rec);
     const abs = this.host.resolvePath(path);
-    const text = await readText(abs, path);
+    const text = await this.host.readPathText(path);
     const next = change(text);
     if (next === text) return false;
     await writeAtomic(abs, next);
@@ -225,7 +225,7 @@ export class FileEdits {
       let text: string;
       try {
         if (rec) await this.host.flushNow(rec);
-        text = await readText(abs, path);
+        text = await this.host.readPathText(path);
       } catch {
         continue;
       }

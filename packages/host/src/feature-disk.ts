@@ -10,7 +10,11 @@ import { writeAtomic } from './files.js';
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
-  const bytes = await readPlainBytes(abs, maxBytes);
+  return utf8OrNull(await readPlainBytes(abs, maxBytes));
+}
+
+/** Bytes read as text where they are UTF-8; else null. */
+export function utf8OrNull(bytes: Buffer | null): string | null {
   return bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
 }
 

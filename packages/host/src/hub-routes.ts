@@ -3,7 +3,8 @@
 // Its API (/hub/api/…, the access code always asked) is a table of routes, as a host's is (http.ts): a method, a path
 // (exact, or a pattern whose groups the handler reads), the gate it is behind, and a handler. The gate is checked by
 // the table before the handler runs, and before anything sent is read (0613 §2E), so a route never relies on a check
-// inside what it calls; the hub's own methods keep theirs, for the callers that are not routes.
+// inside what it calls; the hub's own methods keep theirs, for the callers that are not routes. The access code itself
+// is asked of every request but the few HUB_OPEN lists (0792 A5), before any route is chosen.
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
+import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
@@ -700,6 +702,43 @@ async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[]
   await found.route.handle({ ...c, params: found.params });
 }
 
+/** The app's page, its index.html told whose it is where several people use the device. */
+function servePage(hub: Hub, req: IncomingMessage, res: ServerResponse): void {
+  // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
+  // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
+  const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
+  serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
+}
+
+/** What an open path of the hub's is given. */
+export interface HubAsked extends OpenAsked {
+  hub: Hub;
+  own: HubOwn;
+}
+
+/**
+ * What the app's hub answers without its access code (0792 A5), and why; everything else asks it, before any route is
+ * chosen. A workspace's requests (/w/<id>/…) are its host's, which asks it by its own list (http.ts, HOST_OPEN).
+ */
+export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
+  preflight(),
+  {
+    why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s): the page is loaded before it has the code, which its address gives it',
+    is: (method, path, { hub }) => READS.has(method) && pageFile(hub.o.staticDir, path),
+    serve: ({ hub, req, res }) => servePage(hub, req, res),
+  },
+  {
+    why: 'Components’ client halves (0196, step 6): their code as published, the same for every workspace, loaded by the page as modules, which send no code',
+    is: (method, path) => READS.has(method) && COMPONENT_FILE.test(path),
+    serve: async ({ hub, req, res }) => void ((await serveComponentFile(hub.o.hosts?.clients, req, res)) || notFound(res)),
+  },
+  {
+    why: 'The programs the render page runs (0300), as published (pandoc, Typst and its fonts): fetched by its worker, which sends no code; the page then connects with it',
+    is: (method, path, { hub }) => READS.has(method) && !!hub.renderPage && path.startsWith(RENDER_TOOLS_PATH),
+    serve: ({ own, req, res }) => serveRenderTool((requestUrl(req)?.pathname ?? '').slice(RENDER_TOOLS_PATH.length), res, own.renderPages()),
+  },
+];
+
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
 export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = requestUrl(req);
@@ -715,49 +754,25 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
       if (await hub.o.server.api(req, res, url)) return;
       return await answer(c, SERVER_ROUTES, HEADLESS);
     }
+    // A workspace's: its host's, which asks the access code of all but what it lists as open (HOST_OPEN).
     if (w) return own.pass(req, res, w[1]!, `${w[2] ?? '/'}${url.search}`);
+    corsHeaders(req, res, own.gate());
+    // What needs no access code (HUB_OPEN), answered by what it names; then the code, of everything else.
+    const open = openPathOf(HUB_OPEN, req.method ?? 'GET', url.pathname, { hub, own, req, res });
+    if (open) return await open.serve({ hub, own, req, res });
+    if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
     // A newer Kuraa wrote this device's data (0644): your identity is not read, nor a workspace added or joined, until
     // this one is updated (an identity read as none would be made anew). Said as what it is (`newer-data`).
     const newer = hub.newerDataHere();
-    if (newer && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair') || (url.pathname === '/hub/api/workspaces' && req.method === 'POST'))) {
-      corsHeaders(req, res, own.gate());
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204);
-        return void res.end();
-      }
-      if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
-      return send(res, 409, errorBody(newer));
-    }
-    if (url.pathname.startsWith('/hub/api/')) {
-      corsHeaders(req, res, own.gate());
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204);
-        return void res.end();
-      }
-      if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
-      return await answer(c, HUB_ROUTES, `No route: ${req.method} ${url.pathname}`);
-    }
+    if (newer && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair') || (url.pathname === '/hub/api/workspaces' && req.method === 'POST'))) return send(res, 409, errorBody(newer));
+    if (url.pathname.startsWith('/hub/api/')) return await answer(c, HUB_ROUTES, `No route: ${req.method} ${url.pathname}`);
     // Your identity, with no workspace asked for (0386: the welcome signs you in from another device; Settings › You):
     // the hub's own, where it keeps its owner's, as each of its workspaces' hosts answers them.
-    if (hub.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair'))) {
-      corsHeaders(req, res, own.gate());
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204);
-        return void res.end();
-      }
-      if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
-      if (await personRequest(own.personHere(), req, res, url)) return;
-    }
+    if (hub.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair')) && (await personRequest(own.personHere(), req, res, url))) return;
     // A client that asks a hub for one workspace's API is told this is a hub.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
-    // The programs the render page runs (0300), as published: no access code, as the page's own files need none.
-    if (hub.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res, own.renderPages());
-    // Components' client halves (0196, step 6), the same for every workspace.
-    if (await serveComponentFile(hub.o.hosts?.clients, req, res)) return;
-    // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
-    // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
-    const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
-    serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
+    // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
+    servePage(hub, req, res);
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500;
     if (!res.headersSent) send(res, status, errorBody(err));

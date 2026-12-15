@@ -177,7 +177,7 @@ export class OutsideChanges {
     const bytes = await readNoFollow(abs);
     if (!isUtf8(bytes)) {
       if (!leads(rec)) return;
-      rec.dirty = true;
+      rec.edited();
       return this.host.flushNow(rec);
     }
     const text = bytes.toString('utf8');
@@ -258,7 +258,7 @@ export class OutsideChanges {
       // The file, changed outside the app, committed as a flush's would be, where this device leads the room (0077):
       // nothing else may come to commit it while no one types (the edit made outside reached the other devices live).
       if (leads(rec)) {
-        rec.uncommitted = true;
+        rec.toCommit();
         this.host.commitSoon(rec.room);
       }
       return;
@@ -286,7 +286,7 @@ export class OutsideChanges {
       } else await this.saveBeside(rec, text);
     }
     // The room now differs from the file: write it back soon.
-    rec.dirty = true;
+    rec.edited();
     await this.host.flushNow(rec);
   }
 

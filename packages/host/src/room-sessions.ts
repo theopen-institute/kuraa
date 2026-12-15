@@ -204,7 +204,7 @@ export class RoomSessions {
       const bytes = existsSync(abs) ? await readNoFollow(abs) : null;
       const disk = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
       this.host.log(`leading ${rec.path}'s session now`);
-      rec.dirty = true;
+      rec.edited();
       rec.committedHash = null;
       if (baseText !== null && disk !== null && disk !== baseText) {
         rec.fileSeen(baseText);

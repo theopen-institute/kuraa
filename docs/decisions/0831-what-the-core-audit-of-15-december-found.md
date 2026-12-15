@@ -46,7 +46,9 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   set in 9 modules, `state` in 6, `uncommitted`, `committedHash` and `flushedSv` in 4. What ties dirty, flushed,
   committed, `lastHash` and `previous` together is said nowhere as one thing. A class whose fields are read-only from
   outside, changed by transitions (an edit taken, written, committed, replaced from the disk, closed), each holding the
-  invariants it keeps; the modules call them. One group of fields a merge.
+  invariants it keeps; the modules call them. One group of fields a merge. *Done (worktree-room-state): `RoomRecord` a
+  class; dirty/uncommitted, the write group, the commit group, its state, its session and the rest read-only from
+  outside it, changed by named transitions; timers, contributors, companions and `mine` left its modules'.*
 - **R2. "Inside the workspace's queue" said by the types.** "Call inside serial()" is a comment in 51 places and
   asserted (`assertInTurn`) in 3; a call to `serial()` from inside a step waits forever. A step is given a `Turn`, and
   what must run inside one takes it as a parameter; `serial()` asked from inside a step throws, naming where. One module

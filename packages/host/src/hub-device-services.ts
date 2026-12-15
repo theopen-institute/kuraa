@@ -2,7 +2,7 @@
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
 // feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
 import type { Notice } from '@kuraa-writer/feature-kit';
-import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
+import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
@@ -125,9 +125,11 @@ export class DeviceServices {
   /**
    * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
    * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
-   * only while it is on for its person); null where the device's app offers none, on a server, or for any other.
+   * only while it is on for its person); models run by the app (0812: Kokoro's on an iPhone), as the app offers them;
+   * null where the device's app offers none, on a server, or for any other.
    */
-  devicePlatform(name: string, feature: string): SearchIndexService | null {
+  devicePlatform(name: string, feature: string): SearchIndexService | OnnxService | null {
+    if (name === 'onnx') return !this.p.o.server && this.p.runsHere(feature) ? this.p.platform.get('onnx') : null;
     const index = name === 'searchIndex' && !this.p.o.server ? this.p.platform.get('searchIndex') : null;
     if (!index || !this.p.runsHere(feature)) return null;
     const person = this.personWord;

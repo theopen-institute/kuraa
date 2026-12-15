@@ -59,6 +59,7 @@ const SERVICES: Record<string, (host: PartsHost, part: ServedPart) => object | n
   [DOCUMENT_TYPES_SERVICE.id]: (host) => (host.coreServices.get(DOCUMENT_TYPES_SERVICE.id)?.() ? formatsService(host) : null),
   [WORKSPACES_SERVICE.id]: (host, { feature, stops }) => host.options.workspacesHere?.serviceFor(mayOf(feature.id, host.features.pointsOf(feature.id).may), stops) ?? null,
   'platform.searchIndex': (host, { feature }) => host.options.devicePlatform?.('searchIndex', feature.id) ?? null,
+  'platform.onnx': (host, { feature }) => host.options.devicePlatform?.('onnx', feature.id) ?? null,
 };
 
 /**

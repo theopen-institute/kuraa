@@ -1,7 +1,7 @@
 // Whether Kokoro's fp16 model, run as the desktop runs it (onnxruntime-node, a session with ONNX Runtime's defaults:
 // packages/voice-kokoro/src/speak.ts), says each fixture passage or gives silence (NaN samples): found by the spike,
 // where ONNX Runtime 1.31.1 on more than one thread gave NaN for some runs.
-//   pnpm exec tsx spikes/read-aloud/kokoro-ios/check-silence.ts <fixture folder> [threads]
+//   pnpm exec tsx spikes/read-aloud/kokoro-ios/check-silence.ts <fixture folder> [threads] [model file]
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,7 +13,8 @@ const threads = Number(process.argv[3] ?? 0);
 const fixture = JSON.parse(readFileSync(join(dir, 'fixture.json'), 'utf8')) as { voice: string; passages: { name: string; runs: number[][] }[] };
 const bytes = readFileSync(join(dir, `${fixture.voice}.bin`));
 const styles = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
-const session = await ort.InferenceSession.create(join(dir, 'model_fp16.onnx'), threads ? { intraOpNumThreads: threads } : {});
+const model = process.argv[4] ?? 'model_fp16.onnx';
+const session = await ort.InferenceSession.create(join(dir, model), threads ? { intraOpNumThreads: threads } : {});
 for (const p of fixture.passages) {
   let nan = 0;
   let all = 0;

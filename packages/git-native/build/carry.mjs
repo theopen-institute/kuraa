@@ -64,7 +64,7 @@ export async function carryGitNative(host, platforms, say = () => {}) {
     say(`libgit2: this computer's own build for ${p} (KURAA_GIT_NATIVE_LOCAL=1: not for a release)`);
     return [p];
   }
-  const why = unpinned(readSources(), builtFrom().patch, platforms);
+  const why = unpinned(readSources(), builtFrom(), platforms);
   if (why) {
     throw new Error(`No libgit2 to carry: ${why}. It is the host's only git (0346), so no host is built without it: ${PIN_HOW}. To try a build here: node packages/git-native/build/build-es-git.mjs, and KURAA_GIT_NATIVE_LOCAL=1`);
   }

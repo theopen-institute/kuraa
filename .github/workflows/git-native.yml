@@ -12,7 +12,7 @@
 # the host's libgit2 tests run against it (the repository through libgit2 against the git program, packs between
 # devices, housekeeping).
 #
-# Run by hand when es-git's commit or es-git.patch changes, with a new release.tag in sources.json: the release is
+# Run by hand when es-git's commit, es-git.patch or libgit2.patch changes, with a new release.tag in sources.json: the release is
 # published once (the repository's releases are immutable, 0136). A pre-release, never the latest: servers and the
 # apps ask GitHub for the latest release to update from.
 #

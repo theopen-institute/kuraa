@@ -110,7 +110,12 @@ pure moves and narrowed types, behaviour unchanged.
 - **R1. The Host class: ports, not the whole object.** `host.ts:392`: 1,930 lines, 219 members, imported by 41;
   34 modules take `import type { Host }`, a 62-file type cycle. Give the split-off modules narrow ports; move live
   rooms and commits (`roomView` … `commitSoon`) into one object the host owns; sort HostOptions' 54 members by who
-  needs them.
+  needs them. *Done in part (host-ports): `host-ports.ts`, the host's members by what they are, picked by each of the
+  36 split-off modules (none imports host.ts now), with the options they read (PortOptions, which HostOptions
+  extends); live rooms and commits in `room-desk.ts` (RoomDesk); `starting()` in its named phases. Left: http.ts and
+  the hub's modules (R4, R5) and peers/rooms.ts (R2) still take Host, so the type cycle (73 files before, 75 now
+  with the two new ones) closes through rooms.ts until it takes a port: then 24, the hub and http.ts's run-time cycle.
+  HostOptions sorted only as far as PortOptions.*
 - **R2. Close the sync core's boundary.** 74 of 98 peers files import host modules (134 run-time imports, 35 modules).
   A leaf inside peers for `SPACES`, `keyStorePlace`, `personFile` and the crypto and signer helpers it uses;
   `hasGitProgram`, `gitPath` and past versions (`letGo.ts`'s process-wide Maps) given through SyncHost; `rooms.ts`

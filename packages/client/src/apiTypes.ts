@@ -429,9 +429,6 @@ export interface CredentialsInfo {
   forUrl?: string[];
 }
 
-/** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
-export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
-
 /** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {
   name: string;
@@ -464,17 +461,6 @@ export interface InviteLinkInfo {
 export interface RoomInfo {
   room: string; path: string; branch: string; type: string; generation: string; baseCommit: string | null;
   lastFlushAt: string | null; lastCommitAt: string | null; lastCommit: string | null; dirty: boolean; uncommitted: boolean;
-}
-export interface CommitInfo {
-  hash: string; author: string; email: string; date: string; subject: string; coAuthors: { name: string; email: string }[];
-  /** The file's path in this commit; differs from the current path before a rename. */
-  path: string;
-  /**
-   * A save the host made on its own, a merge it made, any other commit (a named
-   * version, one made outside), or changes not kept (0072: made by someone who
-   * may not change the file; in its history only).
-   */
-  kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
 /** A format by its id: Kuraa's own, or one a renderer on the host describes (0196, step 9). */

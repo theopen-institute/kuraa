@@ -837,6 +837,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
 
   packages/corkboard:
     dependencies:

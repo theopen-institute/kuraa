@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, StaticFiles, forServerDevice, serverInfoMessage, type Hub } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, StaticFiles, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Hub } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -1138,12 +1138,6 @@ const waitsOf = (p: Passkey | undefined): number | null => {
 /** Whether a session's person showed it was them lately (`FRESH_MS`). */
 const fresh = (s: Session) => typeof s.verified === 'number' && Date.now() - s.verified < FRESH_MS;
 
-function send(res: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) });
-  res.end(text);
-}
-
 /** How often a held answer says it is still there: a proxy (nginx's is 60 seconds) drops a connection silent for longer. */
 const HELD_BEAT_MS = 25_000;
 
@@ -1169,24 +1163,11 @@ async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promis
   }
 }
 
-/** A JSON body, of at most 256 KiB: `{}` for none, refused for anything else. */
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > 256 * 1024) throw new Refused(413, 'Too much');
-    parts.push(chunk);
-  }
-  if (!size) return {};
-  try {
-    const v = JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
-    return v as Record<string, unknown>;
-  } catch {
-    throw new Refused(400, 'Not JSON');
-  }
-}
+/** A JSON body (the host's readJson, 0831 R4), of at most 256 KiB: `{}` for none, refused as this page refuses. */
+const readJson = (req: IncomingMessage): Promise<Record<string, unknown>> =>
+  readJsonOf(req, { max: 256 * 1024 }).catch((e: unknown) => {
+    throw e instanceof HttpError ? new Refused(e.status, e.message) : e;
+  });
 
 function cookieOf(req: IncomingMessage): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {

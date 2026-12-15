@@ -77,10 +77,10 @@ export class FileMaking {
     const checked = Date.now();
     let turn = 0;
     let done = 0;
-    await this.host.serial(async () => {
+    await this.host.serial(async (step) => {
       turn = Date.now();
       await this.host.requireWritable();
-      await this.host.makeFiles(ready, async (committed) => {
+      await this.host.makeFiles(step, ready, async (committed) => {
         for (const [space, paths] of bySpace) {
           const copies = ready.filter((f) => f.copiedFrom && paths.includes(f.path)).map((f) => copiedTrailer(f.copiedFrom!, f.path));
           if (space) await this.host.commitIntoSpace(space, paths, o.message, by, copies);
@@ -181,9 +181,9 @@ export class FileMaking {
    * (writeAtomic), and none where something is already; if one cannot be written, or the commit fails
    * (another program holds git), those written are taken away again, with the folders made for them
    * and what was staged of them. A file left written and uncommitted was nobody's to commit later,
-   * and its name was taken ("File exists") when it was asked for again. Call inside serial().
+   * and its name was taken ("File exists") when it was asked for again.
    */
-  async makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+  async makeFiles<T>(_turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
     let written: string[] = [];
     const folders: string[] = [];
     // Where they go into several commits (a space's each), those in one already made stay.

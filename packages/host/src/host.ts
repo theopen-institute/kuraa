@@ -908,7 +908,7 @@ export class Host implements HostPorts, HostServed {
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
     // found, never left in the room cache for a room no one opens again.
-    await this.serial(() => this.desk.closing.keepOrphaned()).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
+    await this.serial((turn) => this.desk.closing.keepOrphaned(turn)).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
     // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
@@ -2072,9 +2072,9 @@ export class Host implements HostPorts, HostServed {
     await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, all);
   }
 
-  /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */
-  makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
-    return this.making.makeFiles(files, commit);
+  /** New files written and committed (`commit`), or none of them left (0136). */
+  makeFiles<T>(turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+    return this.making.makeFiles(turn, files, commit);
   }
 
   /** This host's person: their identity's ID, read now; null where there is none. */

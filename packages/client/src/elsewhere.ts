@@ -73,7 +73,7 @@ export function useElsewhere(o: ElsewhereOptions) {
  */
 export async function whoFromHub(h: HubApi): Promise<By | null> {
   const asked = <T,>(p: Promise<T>) => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
-  const [yours, here] = await Promise.all([asked(h.you()), asked(h.peopleHere.people())]);
+  const [yours, here] = await Promise.all([asked(h.yourSettings.you()), asked(h.peopleHere.people())]);
   const me = here?.people.find((p) => p.folder === here.signedIn && p.signedIn);
   const name = yours?.name || me?.name;
   return name ? { name, ...(yours?.email ? { email: yours.email } : {}), ...(yours?.color ? { color: yours.color } : {}) } : null;

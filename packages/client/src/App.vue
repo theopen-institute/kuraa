@@ -955,7 +955,7 @@ watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server,
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
-  void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
+  void useThemeKeeper(kept && api ? { list: () => api.yourSettings.yourThemes(), save: (id, theme, fonts, draft, base) => api.yourSettings.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.yourSettings.removeYourTheme(id), font: (id, file) => api.yourSettings.yourThemeFont(id, file) } : null);
 }, { immediate: true });
 /**
  * A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. Your default

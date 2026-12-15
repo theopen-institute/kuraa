@@ -40,6 +40,7 @@ import type { HubJoins } from './hub-joins.js';
 import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
 import type { HubYours } from './hub-yours.js';
+import type { HubSettings } from './hub-settings.js';
 import type { BackupMade, BackupOffer } from './backupMaking.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ShownWorkspace } from './hub-types.js';
 
@@ -88,8 +89,6 @@ export interface HubServed {
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
   onlyHere(): Promise<{ id: string; name: string }[]>;
-  settingsView(): Promise<SettingsView>;
-  saveSettings(v: unknown): Promise<SettingsView>;
   acknowledgments(): Promise<Acknowledgment[]>;
   addComponent(from: unknown): Promise<SettingsView>;
   removeComponent(id: string): Promise<SettingsView>;
@@ -112,6 +111,8 @@ export interface HubParts {
   readonly giving: Pick<HubServers, 'yourServers' | 'deviceServers' | 'giveToServer' | 'workspacesForServer' | 'giveWorkspace' | 'ungiveWorkspace'>;
   /** Your workspaces as this device holds and offers them (hub-yours.ts): listed, asked for by a server device, one copied here. */
   readonly yourWorkspaces: Pick<HubYours, 'yoursNow' | 'serverDeviceAskYours' | 'openYours'>;
+  /** Its settings as Preferences shows and keeps them (hub-settings.ts). */
+  readonly preferences: Pick<HubSettings, 'settingsView' | 'saveSettings'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -394,9 +395,9 @@ const ownerRoutes: HubRoute[] = [
     return send(res, 201, { workspace: own.shown(added), ...(yours ? { yours: true } : {}) });
   }),
   route('GET', '/hub/api/folders', 'owner', async ({ parts, q, res }) => send(res, 200, await parts.places.folders(q.get('path'), q.get('hidden') === '1'))),
-  route('GET', '/hub/api/settings', 'owner', async ({ hub, res }) => send(res, 200, await hub.settingsView())),
+  route('GET', '/hub/api/settings', 'owner', async ({ parts, res }) => send(res, 200, await parts.preferences.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
-  route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
+  route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ parts, req, res }) => send(res, 200, await parts.preferences.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.

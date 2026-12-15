@@ -210,7 +210,8 @@ export type { AccountAct };
 
 /** Your account's passkeys, as the server keeping your identity lists them for a device of yours (0702). */
 export interface AccountPasskeys {
-  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[];
+  /** `waits`: one added by mail that opens nothing until then (0805). */
+  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; waits?: number }[];
   /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
   emailPasskeys: { mine: boolean; server: boolean };
   /** The account's vault key sealed to this device's box key (0709), for it to give with a link it asks for. */

@@ -1506,21 +1506,24 @@ export class Hub implements HubServed {
     return { one, all: () => [...waits.keys()].forEach(one) };
   }
 
-  /** Take a workspace off the list and close it. Its folder stays as it is. */
+  /**
+   * Take a workspace off the list and close it. Its folder stays as it is. Opening, its opening waited for outside the
+   * list's turn (0831 R10d).
+   */
   remove(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
-    return this.serial(() => this.removeNow(id, o));
+    return this.table.inTurnOnceOpen(this.serial, id, () => this.removeNow(id, o));
   }
 
   /**
-   * remove, in the hub's turn. `putAway` (0545): its folder too, once its host has closed (its edits written and
-   * committed): to the system's Trash, else kept by the hub for thirty days; where it went said back.
+   * remove, in the hub's turn, the workspace not opening (inTurnOnceOpen). `putAway` (0545): its folder too, once its
+   * host has closed (its edits written and committed): to the system's Trash, else kept by the hub for thirty days;
+   * where it went said back.
    */
   private async removeNow(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
     {
       this.mayAdd();
       const e = this.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
-      await this.table.waitFor(id);
       // Your other computers told it is no longer here (0376): the workspace's id and this device's key in it.
       const node = this.hosts.get(id)?.host.peers?.node;
       const was = node ? { workspace: node.ws.id, key: node.myKey } : null;
@@ -1593,10 +1596,9 @@ export class Hub implements HubServed {
    */
   async deleteWorkspace(id: string): Promise<PutAway | null> {
     await this.opened();
-    return this.serial(async () => {
+    return this.table.inTurnOnceOpen(this.serial, id, async () => {
       this.mayOwn();
       this.mayAdd();
-      await this.table.waitFor(id);
       const why = await this.whyNotDelete(id);
       if (why) throw new HttpError(409, why);
       const node = this.hosts.get(id)?.host.peers?.node;

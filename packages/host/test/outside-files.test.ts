@@ -114,7 +114,9 @@ describe('files changed outside the app (0373)', () => {
     expect(readFileSync(join(dir, 'chapter-3.md'), 'utf8')).toBe('# 3\n');
     expect(await held()).toEqual([]);
     expect(committed(dir)).toEqual(expect.arrayContaining(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']));
-    // Again, and deleted for everyone.
+    // Again, and deleted for everyone: once the watcher has told of the files put back (one made and deleted in the
+    // same moment it tells of not at all, as nothing changed).
+    await new Promise((r) => setTimeout(r, 1000));
     for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
     await until(async () => (await held()).length === 3, 15_000, 'held again');
     await ask({ method: 'POST', body: JSON.stringify({ answer: 'delete' }) });

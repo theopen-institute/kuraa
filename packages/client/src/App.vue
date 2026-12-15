@@ -1295,6 +1295,15 @@ async function answerHeld(answer: 'delete' | 'restore') {
     fail(e);
   }
 }
+/** A notice of files deleted on another device, put away here (0822), seen. */
+async function seenDeletedElsewhere(id: string) {
+  try {
+    await api.value.seenDeletedElsewhere(id);
+    await loadLink();
+  } catch (e) {
+    fail(e);
+  }
+}
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
@@ -1650,6 +1659,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <strong :title="S.heldDeletions.which(link.heldDeletions)">{{ S.heldDeletions.title(link.heldDeletions.length) }}</strong> {{ S.heldDeletions.body }}
       <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>
       <button type="button" data-testid="held-deletions-restore" @click="answerHeld('restore')">{{ S.heldDeletions.restore }}</button>
+    </div>
+    <!-- Many files deleted on another device, put away on this one (0822): told once. -->
+    <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
+      <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}
+      <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 

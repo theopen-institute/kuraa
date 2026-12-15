@@ -12,7 +12,7 @@ import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, ty
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
 import { writePrivate, type SecretPair } from './base/keys.js';
-import { systemKeyStore } from '../credentials.js';
+import { personStore } from './base/personStore.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, readXwingStatement, xwingWord, xwingWordHolds } from './xwingNamed.js';
@@ -244,7 +244,7 @@ export async function stopMove(keep: string[], file = personFile()): Promise<Per
   const event = await move(p.events, edSigner(from), edSigner(to), keep);
   const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey };
   await own.write(file, q);
-  own.heldHere.delete(p.publicKey.toString('hex'));
+  personStore().held.delete(p.publicKey.toString('hex'));
   // The move made without this device stands beside this one now, a dispute.
   await rm(movedWithoutFile(file), { force: true });
   return q;
@@ -412,8 +412,8 @@ async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Perso
   const before = await own.keptAt(file);
   await own.write(file, q);
   if (!same) {
-    if (typeof before?.keyStore === 'string') await systemKeyStore()?.store.remove(before.keyStore).catch(() => undefined);
-    own.heldHere.delete(was);
+    if (typeof before?.keyStore === 'string') await personStore().systemKeyStore()?.store.remove(before.keyStore).catch(() => undefined);
+    personStore().held.delete(was);
   }
   return q;
 }

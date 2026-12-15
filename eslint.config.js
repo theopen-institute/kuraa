@@ -26,7 +26,7 @@ const SECRET_KEY_USE = [
 // leaf peers/base) and, until each is given through SyncHost or moved into peers, these modules alone; no other.
 const PEERS_TAKE_STILL = [
   // The signer, the host's (0743): signing, opening, and the keys it holds.
-  'signer', 'signerCore', 'signerActs', 'signing', 'xeddsa', 'boxKey', 'storedKeys', 'credentials', 'folderStores',
+  'signer', 'signerCore', 'signerActs', 'signing', 'xeddsa', 'boxKey', 'storedKeys',
   // The rest, each to be given or moved.
   'repository', 'selfWrites', 'merging', 'repositoryAt', 'syncGit', 'json-store', 'slowSteps', 'pack-index', 'run-messages', 'cli-help', 'cli-topics', 'recovery',
 ];

@@ -22,9 +22,12 @@
 //
 // Server devices and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+
+/** What the credentials you share need of the host (0792 R1: its port). */
+type SharingHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
 
 /** What your settings' store holds of credentials. */
 interface Held {
@@ -58,7 +61,7 @@ export interface Sharing {
 export const isTravelled = (v: unknown): v is { credential: string; account: { name: string } } =>
   !!v && typeof v === 'object' && typeof (v as { credential?: unknown }).credential === 'string' && !!(v as { account?: unknown }).account && typeof (v as { account: { name?: unknown } }).account.name === 'string';
 
-const storeOf = (host: Host): CredentialStore | null => host.options.youCredentials?.() ?? null;
+const storeOf = (host: SharingHost): CredentialStore | null => host.options.youCredentials?.() ?? null;
 const travelsOf = (n: Named): boolean | 'if-allowed' => {
   const t = n.asker.declared.travels;
   return t === true || t === 'if-allowed' ? t : false;
@@ -74,20 +77,20 @@ const onAllOf = (n: Named, held: Held): boolean => {
  * your store says none yet); null while this computer waits for it, when nothing is sealed here. A host given no such
  * word (no hub): the key this computer has, none made.
  */
-async function sealKeyFor(host: Host): Promise<Buffer | null> {
+async function sealKeyFor(host: SharingHost): Promise<Buffer | null> {
   const now = host.options.youSealKey;
   return now ? now() : readSealKey(host.keys.file);
 }
 
 /** A credential by its name, refused where no component here asks for it. */
-export function credentialNamed(host: Host, name: string): Named {
+export function credentialNamed(host: SharingHost, name: string): Named {
   const n = named(host, name);
   if (!n) throw new HttpError(404, 'Nothing here asks for that credential.');
   return n;
 }
 
 /** How a credential stands for sharing. */
-export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
+export async function sharingOf(host: SharingHost, n: Named): Promise<Sharing> {
   const travels = travelsOf(n);
   const held = host.options.managePerson ? await storeOf(host)?.sealed() : null;
   if (!held) return { travels, allowed: false, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
@@ -106,7 +109,7 @@ const sealedOf = (key: Buffer, n: Named, local: { credential: string; account: {
  * asks first the allowing). Remembered in your store, so that a key given later, here or on another computer of yours,
  * goes or stays as you said; on, what is kept here is sealed into it now; off, taken out of it.
  */
-export async function setShared(host: Host, n: Named, on: boolean): Promise<void> {
+export async function setShared(host: SharingHost, n: Named, on: boolean): Promise<void> {
   const s = await sharingOf(host, n);
   const store = storeOf(host);
   if (!store || s.why) throw new HttpError(409, s.why ?? 'Your settings are not kept on this computer.');
@@ -118,7 +121,7 @@ export async function setShared(host: Host, n: Named, on: boolean): Promise<void
 }
 
 /** Whether you allow a credential to travel, where its component asks you first (`'if-allowed'`): its one switch (setShared). */
-export async function setAllowed(host: Host, n: Named, on: boolean): Promise<void> {
+export async function setAllowed(host: SharingHost, n: Named, on: boolean): Promise<void> {
   if (!host.options.managePerson || !storeOf(host)) throw new HttpError(409, 'Your settings are not kept on this computer.');
   if (travelsOf(n) !== 'if-allowed') throw new HttpError(400, 'This one asks nothing to be allowed.');
   await setShared(host, n, on);
@@ -128,7 +131,7 @@ export async function setAllowed(host: Host, n: Named, on: boolean): Promise<voi
  * What this computer keeps of a credential changed (a new key given, a key removed): the store's sealed copy follows,
  * where it goes to all your computers (0440) or is there already; removed here, it is taken out of the store too.
  */
-export async function keptChanged(host: Host, n: Named): Promise<void> {
+export async function keptChanged(host: SharingHost, n: Named): Promise<void> {
   const store = host.options.managePerson ? storeOf(host) : null;
   const held = await store?.sealed().catch(() => null);
   if (!store || !held) return;
@@ -152,7 +155,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
  * that this computer can open taken as its own where it differs; each this computer took from there, and that is no
  * longer there, forgotten. One only where it travels, and you allow it where it asks.
  */
-export async function takeShared(host: Host): Promise<void> {
+export async function takeShared(host: SharingHost): Promise<void> {
   if (!host.options.managePerson) return;
   const storeAt = storeOf(host);
   const store = await storeAt?.sealed().catch(() => null);
@@ -204,7 +207,7 @@ export async function takeShared(host: Host): Promise<void> {
  * workspaces open at once, so that each is sealed once. `held` is kept up to date as it goes.
  */
 let sealing: Promise<void> = Promise.resolve();
-function sealGivenHere(host: Host, store: CredentialStore, held: Held): Promise<void> {
+function sealGivenHere(host: SharingHost, store: CredentialStore, held: Held): Promise<void> {
   const run = sealing.then(async () => {
     const out = new Set(held.out ?? []);
     for (const n of await everyNamed(host)) {

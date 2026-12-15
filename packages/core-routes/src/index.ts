@@ -11,6 +11,7 @@ export * from './files.js';
 export * from './history.js';
 export * from './hub-device.js';
 export * from './hub-people.js';
+export * from './hub-settings.js';
 export * from './hub-workspaces.js';
 export * from './looks.js';
 export * from './outside-links.js';

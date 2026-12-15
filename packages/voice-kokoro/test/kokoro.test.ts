@@ -128,4 +128,14 @@ describe.runIf(process.env.KURAA_KOKORO)('the model saying a passage (KURAA_KOKO
     for (let i = 1; i < said.marks.length; i++) expect(said.marks[i]!.at).toBeGreaterThan(said.marks[i - 1]!.at);
     expect(said.marks.at(-1)!.at).toBeLessThan(seconds);
   });
+
+  it('says a passage that the model, on all of a Mac’s cores, gave as silence', async () => {
+    // ONNX Runtime 1.31.1's fp16 on six threads or more: NaN for every sample of this sentence, which was said as
+    // silence (found by the Kokoro-on-an-iPhone spike, 0812).
+    const text = 'It was tucked inside a battered copy of Middlemarch, between pages two hundred and twelve and two hundred and thirteen, as though someone had wanted it to be found only by a patient reader.';
+    const said = passageOf(await kokoroVoices.say('af_heart', text));
+    const sounding = said.pcm.reduce((n, s) => n + (s === 0 ? 0 : 1), 0);
+    expect(said.pcm.length / said.sampleRate).toBeGreaterThan(8);
+    expect(sounding / said.pcm.length).toBeGreaterThan(0.5);
+  });
 });

@@ -796,28 +796,17 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
 const { copyLink } = useExternalOpen({
   platform: () => props.shell.platform,
-  hubApi: () => hubApi.value,
-  workspaces: () => hub.value,
-  chosen: () => chosen.value,
-  workspace: () => workspace.value,
-  api: () => api.value,
   switchWorkspace: (id) => switchWorkspace(id),
   openAtText: (p) => openAtText(p),
-  files: () => files.value,
-  fileByPath: () => fileByPath.value,
   registry: () => registry.value,
-  person,
   fh,
   // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
   openSettingsAt: (place) => {
     if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
     else openSettingsAt(place);
   },
-  refreshTree: () => refreshTree(),
-  path: () => path.value,
   document: () => activeDoc.value,
   fileName: () => fileName.value,
-  notify,
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).

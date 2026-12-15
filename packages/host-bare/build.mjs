@@ -52,13 +52,16 @@ const FILLED = {
 };
 // Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
 // (c: src/child-process.ts, r: src/readdir.ts): starting programs on a computer (0366), promisify keeping execFile's
-// promised form, and a folder's listing read 1,024 names a request (0370 step 3).
+// promised form, a folder's listing read 1,024 names a request (0370 step 3), and statSync and lstatSync told not to
+// throw for a path that is not there (`throwIfNoEntry: false`, which bare-fs's ignore: f, src/fills.ts).
 const REPLACED = {
   child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
   util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
   fs: {
     readdir: 'r.listingWithCallback(r.listing(m.promises.opendir, m.promises.readdir))',
     readdirSync: 'r.listingSync(m.opendirSync, m.readdirSync)',
+    statSync: 'f.statLikeNode(m.statSync)',
+    lstatSync: 'f.statLikeNode(m.lstatSync)',
     promises: '({ ...m.promises, readdir: r.listing(m.promises.opendir, m.promises.readdir) })',
   },
   'fs/promises': { readdir: 'r.listing(m.opendir, m.readdir)' },

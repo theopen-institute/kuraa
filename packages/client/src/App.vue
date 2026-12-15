@@ -1358,7 +1358,6 @@ watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.
 
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({
-  layout,
   groupIds,
   tabOf,
   paneOf,
@@ -1368,17 +1367,14 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   shownAt,
   shownMountOf,
   docs,
-  api,
   readOnlyIn,
   accessOf,
   view,
   restoreVersion,
   fh,
-  workspace,
   fileAt,
   nameOf,
   liveTitles,
-  drafts,
   crumbsOf,
   stillThere,
   folderMountOf,

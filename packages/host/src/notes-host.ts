@@ -341,9 +341,9 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /**
    * Bring a commit into a branch, as every device merges: the checked-out one through the working tree, what the app
-   * changed in its way committed first; others by their ref alone. Call inside serial().
+   * changed in its way committed first; others by their ref alone.
    */
-  async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
+  async bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = needed(await this.git.commitAt(ref), ref);
     if (branch !== (await this.branchName())) return bringByRef(this.git, branch, theirs, (mine, t) => mergeJudged(this.judged(), mine, t), () => this.commits.refsChanged());
     // Not into the middle of someone's git operation, nor into a workspace it may not change (0208).
@@ -352,7 +352,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     // What the app wrote is anyone's work: committed, and merged with what comes (0037: never written over), as Kuraa's
     // host commits it (bring-in.ts); the rest waits to settle, as ever.
     if (head) {
-      await commitInTheWay(this, head, theirs, { told: true });
+      await commitInTheWay(turn, this, head, theirs, { told: true });
       head = await this.git.head();
     }
     const outcome = head ? await mergeJudged(this.judged(), head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };

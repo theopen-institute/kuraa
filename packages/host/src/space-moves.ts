@@ -254,7 +254,7 @@ export class SpaceMoves {
    * over the space's, which it ignores, unasked. Each is kept in its space beside it first (setAsideInSpace), as this
    * device has it (its room's text where this device writes it, else the file here, else as committed there), its
    * room closed and its people sent there: nothing written for a space's readers is lost, nor ever written into the
-   * file everyone reads, nor committed for them (0066). Call inside serial().
+   * file everyone reads, nor committed for them (0066).
    */
   /**
    * The other way round (0066): a path the workspace's own branch gives up (taken out of it, as when someone moves a
@@ -287,7 +287,7 @@ export class SpaceMoves {
     if (shown) this.host.filesChanged(null, { rooms: true });
   }
 
-  async makeWayForOwn(head: string | null, next: string): Promise<void> {
+  async makeWayForOwn(_turn: Turn, head: string | null, next: string): Promise<void> {
     if (!this.host.spaces?.entries().length) return;
     const from = head ? await this.host.git.treeAt(head) : null;
     const to = await this.host.git.treeAt(next);

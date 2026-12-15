@@ -291,7 +291,7 @@ export class Hub implements HubServed, HubParts {
       join: (link) => this.joining.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
     });
     this.components = new HubComponents({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
     });
     this.preferences = new HubSettings({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(),
@@ -1258,18 +1258,8 @@ export class Hub implements HubServed, HubParts {
     return this.nodes.onlyHere();
   }
 
-  /** The hub's settings as Preferences shows and keeps them (hub-settings.ts). */
-  private readonly preferences: HubSettings;
-
-  /** What the Preferences dialog shows: the settings, which flags set, the defaults, and whether code can run. */
-  settingsView(): Promise<SettingsView> {
-    return this.preferences.settingsView();
-  }
-
-  /** Keep new settings (refused, with what is wrong, if a value is), and apply them: every workspace opened again with them. */
-  saveSettings(v: unknown): Promise<SettingsView> {
-    return this.preferences.saveSettings(v);
-  }
+  /** The hub's settings as Preferences shows and keeps them (hub-settings.ts): the routes'. */
+  readonly preferences: HubSettings;
 
   /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
   acknowledgments(): Promise<Acknowledgment[]> {

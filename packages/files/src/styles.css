@@ -79,6 +79,8 @@
 .files-tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }
 /* A file changed here and not synced (0373: larger than 50 MB, say): its tip says why. */
 .files-tree-not-synced { color: var(--warn); }
+/* Kept beside a document that is not there (0800): its comments or pictures left, said in the tip, drawn quieter. */
+.files-tree-dir.files-beside-gone > .files-tree-dir-row .files-tree-name, .files-tree-file.files-beside-gone .files-tree-name { color: var(--muted); font-style: italic; }
 /* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
 @media (pointer: coarse) {
   .files-tree-row, .files-tree-dir-row { min-height: 44px; align-items: center; }

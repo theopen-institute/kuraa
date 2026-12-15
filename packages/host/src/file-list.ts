@@ -32,6 +32,8 @@ export interface TreeEntry {
   of?: string;
   /** Why a file changed on this computer is not committed, so not synced (0373: larger than 50 MB, say), in words. */
   notSynced?: string;
+  /** Kept beside a document that is not there (0800): its path. */
+  besideGone?: string;
   /** The owner's (0687): a file of a space whose readers leave them out, held (0110) but kept from their list. */
   unlisted?: true;
 }

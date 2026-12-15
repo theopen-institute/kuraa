@@ -33,7 +33,9 @@ const DONE = '.kuraa-fetched';
 /** The cache folder for what Kuraa fetches when first needed (render-pandoc's, 0135). */
 function cacheDir(): string {
   if (process.env.KURAA_RENDER_TOOLS) return resolve(process.env.KURAA_RENDER_TOOLS);
-  const base = process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches')
+  // An Apple device's caches; on an iPhone the app's (its container's top is not to be written to: 0812), which iOS may
+  // empty when its storage runs short, and Kokoro is fetched again.
+  const base = process.platform === 'darwin' || (process.platform as string) === 'ios' ? join(homedir(), 'Library', 'Caches')
     : process.platform === 'win32' ? (process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'))
       : (process.env.XDG_CACHE_HOME || join(homedir(), '.cache'));
   return join(base, 'kuraa', 'render-tools');

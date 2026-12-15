@@ -224,6 +224,27 @@ export class RecordStore {
     return true;
   }
 
+  /** Let go of records kept (intake.ts: past their maker's share, 0793): kept as the records being taken, if they are (batch), else written down. */
+  async drop(gone: ReadonlySet<MemberRecord>): Promise<void> {
+    const list = await this.keptList();
+    const held = this.heldIn(list);
+    let at = 0;
+    for (const x of list) if (!gone.has(x)) list[at++] = x;
+    if (at === list.length) return;
+    list.length = at;
+    for (const x of gone) heldDrop(held, x);
+    if (this.pending) this.pending.changed = true;
+    else {
+      try {
+        await this.writeRecords(list);
+      } catch (e) {
+        this.recordsCache = null;
+        this.held = null;
+        throw e;
+      }
+    }
+  }
+
   /**
    * The records as they were (intake.ts, setBack: some taken made the policy too large to work out, or people's
    * records too many): kept as the records being taken, if they are (batch), else written down.

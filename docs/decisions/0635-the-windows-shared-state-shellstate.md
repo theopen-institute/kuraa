@@ -87,7 +87,6 @@ Made after it, to switch over:
 - `useBlockDownloads`: `api`.
 - `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
-- `useVersions`: `api`, `layout`, `path`, `notice`, `fail`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
 - `useBrowserTrail`: `layout`, `hub`, `ready`.
 - `useAppCommands`: `layout`, `path`.

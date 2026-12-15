@@ -84,7 +84,7 @@ test('many deleted on another device are in the Trash here, said once, and put b
     bo('add', '-A');
     bo('commit', '-q', '-m', 'Tidy');
     git('fetch', '-q', clone, '+HEAD:refs/remotes/bo/main');
-    await h.host.serial(() => h.host.bringBranch('main', 'refs/remotes/bo/main'));
+    await h.host.serial((turn) => h.host.bringBranch(turn, 'main', 'refs/remotes/bo/main'));
     expect(existsSync(join(dir, 'chapters', '5.md'))).toBe(false);
     expect(trashed).toHaveLength(1);
     const bar = page.getByTestId('deleted-elsewhere-banner');

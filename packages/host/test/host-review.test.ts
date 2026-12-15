@@ -353,7 +353,7 @@ describe('what the review of the host found', () => {
     git(dir, 'fetch', '-q', clone, '+HEAD:refs/remotes/elsewhere/main');
     return 'refs/remotes/elsewhere/main';
   };
-  const bring = (ref: string) => running.host.serial(() => running.host.bringBranch('main', ref));
+  const bring = (ref: string) => running.host.serial((turn) => running.host.bringBranch(turn, 'main', ref));
 
   it('work from elsewhere comes in though a file it changes was changed on the disk, in no room and no commit', async () => {
     await start();

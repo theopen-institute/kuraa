@@ -30,7 +30,7 @@ import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
-import { serialQueue } from './serial.js';
+import { serialQueue, type Turn } from './serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
@@ -204,7 +204,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     if (this.closed) return;
     this.closed = true;
     await this.watcher?.close();
-    await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
     this.outside.close();
     await this.peers?.close();
     this.peers = null;
@@ -218,7 +218,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   async suspend(): Promise<void> {
     this.away = true;
     const suspending = (async () => {
-      await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+      await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
       // Back meanwhile: its devices kept.
       if (!this.away || this.closed) return;
       await this.peers?.node.suspend().catch((e: Error) => this.log(`could not let its devices go: ${e.message}`));
@@ -341,9 +341,9 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /**
    * Bring a commit into a branch, as every device merges: the checked-out one through the working tree, what the app
-   * changed in its way committed first; others by their ref alone. Call inside serial().
+   * changed in its way committed first; others by their ref alone.
    */
-  async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
+  async bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = needed(await this.git.commitAt(ref), ref);
     if (branch !== (await this.branchName())) return bringByRef(this.git, branch, theirs, (mine, t) => mergeJudged(this.judged(), mine, t), () => this.commits.refsChanged());
     // Not into the middle of someone's git operation, nor into a workspace it may not change (0208).
@@ -352,7 +352,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     // What the app wrote is anyone's work: committed, and merged with what comes (0037: never written over), as Kuraa's
     // host commits it (bring-in.ts); the rest waits to settle, as ever.
     if (head) {
-      await commitInTheWay(this, head, theirs, { told: true });
+      await commitInTheWay(turn, this, head, theirs, { told: true });
       head = await this.git.head();
     }
     const outcome = head ? await mergeJudged(this.judged(), head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
@@ -376,7 +376,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   }
 
   /** A space's history (0066): a notes workspace has none, so it is not brought in, nor tried again until it changes. */
-  bringSpace(id: string): Promise<MergeOutcome> {
+  bringSpace(_turn: Turn, id: string): Promise<MergeOutcome> {
     return Promise.reject(new NotBrought(`the space ${id}: a notes host holds no spaces`));
   }
 

@@ -15,6 +15,7 @@ import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type M
 import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
+import type { Turn } from './serial.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */
@@ -23,7 +24,7 @@ export interface IntegratorPort {
   mergeTypes(): TypeRegistry;
   rooms(): RoomTable;
   checkOutside(rec: RoomRecord): Promise<void>;
-  makeWayForOwn(head: string | null, next: string): Promise<void>;
+  makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
@@ -77,9 +78,9 @@ export class Integrator {
    * every device makes it. Open rooms are committed first. Rooms this device
    * leads take the result as an outside change; rooms another device leads
    * (0077) take nothing: their file is git's, as it comes, and the device that
-   * leads them brings the change in, once, when it has the commit. Call inside serial().
+   * leads them brings the change in, once, when it has the commit.
    */
-  async integrate(ref: string): Promise<MergeOutcome> {
+  async integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
     // Not into the middle of someone's rebase or merge: it comes in once that is done.
     await this.host.requireWritable();
     await this.host.commitAll();
@@ -90,7 +91,7 @@ export class Integrator {
     if (head && head !== theirs) {
       // Rooms are kept by branch, HEAD for none (where no room is: 0243).
       const branch = (await this.host.branchName()) ?? 'HEAD';
-      await commitInTheWay(this.host, head, theirs, {
+      await commitInTheWay(turn, this.host, head, theirs, {
         first: async (path) => {
           const rec = this.port.rooms().at(branch, path);
           if (!rec) return;
@@ -107,7 +108,7 @@ export class Integrator {
     const outcome = head ? await this.host.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit !== head) {
       // A file the workspace's own branch takes the path of, kept for those who read it where it was (0066).
-      await this.port.makeWayForOwn(head, outcome.commit);
+      await this.port.makeWayForOwn(turn, head, outcome.commit);
       const branch = await this.host.branchName();
       const here = [...this.port.rooms().values()].filter((r) => r.branch === branch);
       const members = here.filter((r) => !leads(r));
@@ -166,7 +167,7 @@ export class Integrator {
       }
       // What a Kuraa must know to change it (0208), as it came: saving may pause.
       if (diff?.includes(FORMAT_FILE)) void this.host.checkGit();
-      await this.followRenamedDocuments(changed).catch((e) => this.host.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
+      await this.followRenamedDocuments(turn, changed).catch((e) => this.host.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.host.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
       // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
       this.host.filesChanged(diff?.length ? diff : null, { rooms: true });
@@ -177,10 +178,10 @@ export class Integrator {
   /**
    * Bring a commit into a branch, as every device merges: the checked-out one
    * through the working tree (integrate), others by their ref alone, made here
-   * if this repository lacks them. Call inside serial().
+   * if this repository lacks them.
    */
-  async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
-    if (branch === (await this.host.branchName())) return this.host.integrate(ref);
+  async bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
+    if (branch === (await this.host.branchName())) return this.host.integrate(turn, ref);
     const oid = needed(await this.host.git.commitAt(ref), ref);
     return bringByRef(this.host.git, branch, oid, (mine, theirs) => this.host.merge(mine, theirs), () => this.host.refsChanged());
   }
@@ -193,12 +194,12 @@ export class Integrator {
   async bringInFrom(name: string): Promise<string> {
     const prefix = `refs/remotes/${name}/`;
     const refs = (await this.host.git.refs(prefix)).map((r) => r.name).filter((r) => r !== `${prefix}HEAD`);
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       const current = await this.host.branchName();
       let said = '';
       for (const ref of refs) {
         const branch = ref.slice(prefix.length);
-        const outcome = this.host.peers ? await this.host.peers.asOwnDevice(() => this.host.bringBranch(branch, ref)) : await this.host.bringBranch(branch, ref);
+        const outcome = this.host.peers ? await this.host.peers.asOwnDevice(() => this.host.bringBranch(turn, branch, ref)) : await this.host.bringBranch(turn, branch, ref);
         if (branch === current) said = `/${branch}${describeOutcome(outcome)}`;
       }
       // Its spaces (0757: a backup holds those its person reads, plain): each this device's person reads, brought in as
@@ -210,7 +211,7 @@ export class Integrator {
           const m = /^([0-9a-f]{32})\/heads\/(.+)$/.exec(ref.slice(at.length));
           if (!m || node.spaceAccess(node.myKey, m[1]!) !== 'read') continue;
           try {
-            await this.host.peers!.asOwnDevice(() => this.host.bringSpace(m[1]!, m[2]!, ref));
+            await this.host.peers!.asOwnDevice(() => this.host.bringSpace(turn, m[1]!, m[2]!, ref));
           } catch (e) {
             this.host.log(`backup ${name}: a space's ${m[2]} not brought in: ${(e as Error).message}`);
           }
@@ -251,9 +252,9 @@ export class Integrator {
    * Companions whose documents a merge renamed (0082), made where the feature
    * was not there to move them (another app, an older host): moved to their
    * documents' new names, as a commit of this device's. A companion whose
-   * document was deleted is left, and shows in the file list on its own. Call inside serial().
+   * document was deleted is left, and shows in the file list on its own.
    */
-  private async followRenamedDocuments(changed: string[]): Promise<void> {
+  private async followRenamedDocuments(turn: Turn, changed: string[]): Promise<void> {
     const moves: [string, string][] = [];
     for (const p of changed) {
       if (this.host.features.documentOf(p) || existsSync(this.host.resolvePath(p, { link: 'self' }))) continue;
@@ -272,11 +273,11 @@ export class Integrator {
     for (const [from, to] of moves) {
       await mkdir(dirname(this.host.resolvePath(to)), { recursive: true });
       await renameOver(this.host.resolvePath(from), this.host.resolvePath(to));
-      await this.host.carrySpaces(from, to, false);
+      await this.host.carrySpaces(turn, from, to, false);
     }
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
-    const { changed: rewritten } = await this.host.rewriteReferences(moves);
+    const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);
     await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
 }

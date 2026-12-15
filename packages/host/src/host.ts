@@ -26,7 +26,7 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
 import type { TrashService } from '@kuraa-writer/platform-kit';
-import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
+import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
@@ -326,7 +326,7 @@ export class Host implements HostPorts, HostServed {
     mergeTypes: () => this.mergeTypes,
     rooms: () => this.desk.records,
     checkOutside: (rec) => this.outside.checkOutside(rec),
-    makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
+    makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
@@ -538,7 +538,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Run state-changing work one step at a time; a step that waited for its turn, or held it, a second or more said in the log, with whose it was. */
-  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(`slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
+  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(s.inside ? stuckLine("the workspace's queue", s) : `slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
 
   async start(): Promise<AddressInfo | null> {
     // Its steps timed: one that takes long said in the log, by name (slowSteps.ts).
@@ -813,7 +813,7 @@ export class Host implements HostPorts, HostServed {
     await this.deleted.clear();
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
-    await this.serial(() => this.following.ensureFormat());
+    await this.serial((turn) => this.following.ensureFormat(turn));
     // Pushes from other clones update the working tree, so open rooms see them.
     await this.git.setSetting('receive.denyCurrentBranch', 'updateInstead');
     // A link that comes in a commit (from a push, a device or the online copy) is
@@ -903,12 +903,12 @@ export class Host implements HostPorts, HostServed {
   /** What was left from before committed: files of spaces laid out for another branch, rooms written, changes outside the app. */
   private async commitLeftFromBefore(laidOut: string | undefined): Promise<void> {
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
-    if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
+    if (laidOut !== undefined) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
     // found, never left in the room cache for a room no one opens again.
-    await this.serial(() => this.desk.closing.keepOrphaned()).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
+    await this.serial((turn) => this.desk.closing.keepOrphaned(turn)).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
     // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
@@ -1674,18 +1674,18 @@ export class Host implements HostPorts, HostServed {
 
   /**
    * Bring another device's history of a space in (0066): onto this device's history of it on that branch, and its files
-   * that changed into the working tree where it is the branch checked out (space-moves.ts). Call inside serial().
+   * that changed into the working tree where it is the branch checked out (space-moves.ts).
    */
-  bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome> {
-    return this.spaceMoves.bringSpace(id, branch, ref);
+  bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome> {
+    return this.spaceMoves.bringSpace(turn, id, branch, ref);
   }
 
-  dropSpaces(also: readonly string[] = []): Promise<number> {
-    return this.spaceMoves.dropSpaces(also);
+  dropSpaces(turn: Turn, also: readonly string[] = []): Promise<number> {
+    return this.spaceMoves.dropSpaces(turn, also);
   }
 
-  dropBranches(): Promise<number> {
-    return this.spaceMoves.dropBranches();
+  dropBranches(turn: Turn): Promise<number> {
+    return this.spaceMoves.dropBranches(turn);
   }
 
   /** Move a file to a space (or, null, to the workspace's own files) (0066), with what is kept beside it and its own files. */
@@ -1693,9 +1693,9 @@ export class Host implements HostPorts, HostServed {
     return this.spaceMoves.moveToSpace(path, target);
   }
 
-  /** A rename or move of files in spaces (0069): each stays in its space, at its new path. Call inside serial(). */
-  carrySpaces(from: string, to: string, isFolder: boolean): Promise<void> {
-    return this.spaceMoves.carrySpaces(from, to, isFolder);
+  /** A rename or move of files in spaces (0069): each stays in its space, at its new path. */
+  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
+    return this.spaceMoves.carrySpaces(turn, from, to, isFolder);
   }
 
   /** Where merges keep their temporary index. */
@@ -1713,14 +1713,14 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.remakeMergeTree(a, b);
   }
 
-  /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. Call inside serial(). */
-  integrate(ref: string): Promise<MergeOutcome> {
-    return this.integrator.integrate(ref);
+  /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. */
+  integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
+    return this.integrator.integrate(turn, ref);
   }
 
-  /** Bring a commit into a branch, as every device merges. Call inside serial(). */
-  bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
-    return this.integrator.bringBranch(branch, ref);
+  /** Bring a commit into a branch, as every device merges. */
+  bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
+    return this.integrator.bringBranch(turn, branch, ref);
   }
 
   /** Bring a personal backup's branches in, as fetched (backups.ts, `bringIn`): what the merge into the open branch kept, to say. */
@@ -1878,7 +1878,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
-    return this.serial(() => this.outsideFiles.answerHeld(answer));
+    return this.serial((turn) => this.outsideFiles.answerHeld(turn, answer));
   }
 
   /**
@@ -1950,9 +1950,9 @@ export class Host implements HostPorts, HostServed {
     return this.edits.checkTitle(path, title, as);
   }
 
-  /** Give a document a new title, on disk and in its open room, if it has one. Call inside serial(). */
-  setTitle(path: string, title: string): Promise<void> {
-    return this.edits.setTitle(path, title);
+  /** Give a document a new title, on disk and in its open room, if it has one. */
+  setTitle(turn: Turn, path: string, title: string): Promise<void> {
+    return this.edits.setTitle(turn, path, title);
   }
 
   /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
@@ -1975,9 +1975,9 @@ export class Host implements HostPorts, HostServed {
     return this.edits.editFile(path, change, o);
   }
 
-  /** References written again after files moved (0109). Not committed here. Call inside serial(). */
-  rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
-    return this.edits.rewriteReferences(moves, mayChange);
+  /** References written again after files moved (0109). Not committed here. */
+  rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+    return this.edits.rewriteReferences(turn, moves, mayChange);
   }
 
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
@@ -2030,9 +2030,9 @@ export class Host implements HostPorts, HostServed {
   /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */
   readonly shelves = new DeviceShelves((m) => this.log(m));
 
-  /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). Call inside serial(). */
-  replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
-    return this.making.replaceOwnFiles(doc, files);
+  /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). */
+  replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+    return this.making.replaceOwnFiles(turn, doc, files);
   }
 
   /** A file converted into Markdown (0116: importing) by a renderer that converts its kind, or a refusal in words. */
@@ -2072,9 +2072,9 @@ export class Host implements HostPorts, HostServed {
     await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, all);
   }
 
-  /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */
-  makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
-    return this.making.makeFiles(files, commit);
+  /** New files written and committed (`commit`), or none of them left (0136). */
+  makeFiles<T>(turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+    return this.making.makeFiles(turn, files, commit);
   }
 
   /** This host's person: their identity's ID, read now; null where there is none. */
@@ -2264,7 +2264,7 @@ export class Host implements HostPorts, HostServed {
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
-      ensureFormat: () => this.following.ensureFormat(),
+      ensureFormat: (turn) => this.following.ensureFormat(turn),
       resolvePath: (p) => this.resolvePath(p),
       readPlainPath: (p, maxBytes) => this.readPlainPath(p, maxBytes),
       writeAtomic: async (abs, text) => {

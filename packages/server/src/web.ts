@@ -165,6 +165,8 @@ export class Web {
   private readonly deviceLinks = new Map<string, { serverDevice: string; created: number }>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
+  /** Pages published asked for, counted apart from the tries (0831 R3): reading them never keeps anyone from signing in. */
+  private readonly pageTries = new Map<string, { n: number; since: number }>();
   /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
   private readonly mailAsked = new Map<string, number[]>();
   private mailAskedAll: number[] = [];
@@ -469,7 +471,7 @@ export class Web {
   private forget(): void {
     const now = Date.now();
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
-    for (const [k, t] of this.tries) if (now - t.since > 60_000) this.tries.delete(k);
+    for (const tries of [this.tries, this.pageTries]) for (const [k, t] of tries) if (now - t.since > 60_000) tries.delete(k);
     this.o.accounts?.forget();
   }
 
@@ -495,14 +497,17 @@ export class Web {
     return `${ipaddr.IPv6.networkAddressFromCIDR(`${v6.toString()}/64`).toString()}/64`;
   }
 
-  /** Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up). */
-  private tooOften(req: IncomingMessage): boolean {
+  /**
+   * Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up), by
+   * the count given: the tries, or pages published asked for (pageTries).
+   */
+  private tooOften(req: IncomingMessage, tries = this.tries): boolean {
     const who = Web.countedAs(this.clientOf(req));
     const now = Date.now();
-    const t = this.tries.get(who);
+    const t = tries.get(who);
     if (!t || now - t.since > 60_000) {
       // Never one address's count let go of for another's (0702, low): full of addresses counted this minute, refused.
-      return !keepCounting(this.tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
+      return !keepCounting(tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
     }
     t.n++;
     return t.n > TRIES_A_MINUTE;
@@ -560,10 +565,16 @@ export class Web {
       },
     },
     {
-      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757)',
+      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757); paced as the other open paths are, by a count of its own (0831 R3)',
       anyOrigin: true,
       is: (path, method) => PUBLISHED.test(path) && (method === 'GET' || method === 'HEAD'),
-      answer: (req, res, url) => this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET'),
+      answer: (req, res, url) => {
+        if (this.tooOften(req, this.pageTries)) {
+          res.setHeader('retry-after', '60');
+          return notice(res, 429, 'Too many pages asked for', 'Too many pages were asked for from here this minute: wait a minute, and try again.', req.method ?? 'GET');
+        }
+        return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
+      },
     },
     {
       why: 'What search engines are told: to leave published pages out',

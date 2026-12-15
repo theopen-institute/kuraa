@@ -52,13 +52,22 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - **R2. "Inside the workspace's queue" said by the types.** "Call inside serial()" is a comment in 51 places and
   asserted (`assertInTurn`) in 3; a call to `serial()` from inside a step waits forever. A step is given a `Turn`, and
   what must run inside one takes it as a parameter; `serial()` asked from inside a step throws, naming where. One module
-  a merge.
+  a merge. *Done in part (worktree-serial-turn): each step given a `Turn`; following git, spaces brought in and let go of,
+  integrating and bringing branches in, outside files and moves, titles, references, spaces' files carried, own files,
+  new files made, a delete put back and orphaned edits kept take it, their comments gone. A step asked inside a step of
+  its own queue is said once it has waited ten seconds behind it (where, and where that step was), not refused: most
+  such asks are not waited for by the step (a listener's, a connection it closed, a step of another queue it set going)
+  and run once it ends. Left: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them (saving, room
+  closing, `setAsideInSpace`, the features' header fields and own files), about 80 callers, still asserted by
+  `assertInTurn`.*
 - **R3. Derived identity state kept by a generation, not by hashing every record.** `Identity.policy()` (119 call
   sites) reads the records file's stamp, copies the list and hashes every record's signature about three times a call
   to know its memo is still good (`policy`, `pin`, `identities`). The record store counts its changes; the memos key on
   that count. With it, the hub's questions across workspaces stop rescanning each one: the server's sweep
   (`ServerDevices.endedWhy`: three lookups × devices × workspaces a minute), and `/p/<id>`, answered without a sign-in,
-  which waits for every workspace to open (`HubNodes.publishedPage`) and is not paced.
+  which waits for every workspace to open (`HubNodes.publishedPage`) and is not paced. *Done (worktree-records-generation): the
+  store's count and one frozen list for each; policy, pin, who, identities, devices, cut and dropped keys kept to it
+  (policy() 5.3 ms to 0.15 ms at 2,000 records); one sweep question for all devices; /p/ from the open workspaces, paced.*
 - **R4. One way to answer a request.** Six ways of routing (the host's table, the hub's, the features', and three `if`
   chains in the server), `send` written four times, JSON read with limits of 64 MiB, 256 KiB or none. One `dispatch` in
   `http-core.ts` maps errors once; a route says its body's limit (1 MiB unless it takes files) and its gate; the hub's

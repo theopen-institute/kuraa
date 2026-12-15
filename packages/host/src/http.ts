@@ -465,10 +465,10 @@ const fileRoutes: Route[] = [
     // workspace's own branch (0069). A workspace no one else shares is private as it is.
     const peers = host.peers;
     const space = peers ? (b.private ? await allowed(() => peers.privateSpace()) : await peers.spaceForNew(path)) : null;
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       // Written whole and committed, or not left there (0136).
-      return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
+      return host.makeFiles(turn, [{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
     // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
@@ -484,12 +484,12 @@ const fileRoutes: Route[] = [
     const abs = host.resolvePath(path);
     if (existsSync(abs)) throw new HttpError(409, 'A file or folder with that name exists');
     const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
       const keep = `${path}/.gitkeep`;
       // Made and committed, or not left there (0136).
-      return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
+      return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     await host.placeNew([path]);
     send(res, 201, { path, commit });
@@ -552,12 +552,12 @@ const fileRoutes: Route[] = [
     if (host.peers) {
       for (const p of held.paths) if (!(await host.peers.access(p)).canWrite) throw new NotAllowed(`You may not make ${p}`);
     }
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       const clashes = await host.deleted.clashes(undo);
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
       // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
-      return commitRestored(host, undo, held);
+      return commitRestored(turn, host, undo, held);
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);

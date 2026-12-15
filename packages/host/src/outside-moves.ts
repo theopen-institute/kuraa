@@ -12,6 +12,7 @@ import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './file
 import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, ordersAfterRename } from './order.js';
+import type { Turn } from './serial.js';
 
 /** A file changed outside the app, as the sweep found it (outside-files.ts). */
 export interface Changed {
@@ -69,9 +70,9 @@ export class OutsideMoves {
    * The moves among what changed: each file gone matched to the one new file that is plainly it, by its bytes (any
    * name), else by its name and much of its text; never where two could be. Not one the person could not make in the
    * app (a file with permissions of its own, moved by someone not an admin, 0069), nor to a name another computer
-   * could not keep. Call inside serial().
+   * could not keep.
    */
-  async find(changed: readonly Changed[]): Promise<OutsideMove[]> {
+  async find(_turn: Turn, changed: readonly Changed[]): Promise<OutsideMove[]> {
     const gone = changed.filter((c) => c.kind === 'gone' && !this.beside(c.path)).map((c) => c.path);
     const added = changed.filter((c) => c.kind === 'new' && !this.beside(c.path) && !unportablePath(c.path)).map((c) => c.path);
     if (!gone.length || !added.length) return [];
@@ -149,9 +150,9 @@ export class OutsideMoves {
    * Do the moves, as the app does one (file-moves.ts, renameFile), the file itself already moved: what is kept beside
    * each carried, rooms on it closed first; spaces' files kept in their spaces; references followed where this person
    * may change them; one commit saying each move. What is to follow once this turn is done: permissions, folders'
-   * orders, components told (each takes a turn of its own). Call inside serial().
+   * orders, components told (each takes a turn of its own).
    */
-  async commit(moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
+  async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {
         await this.host.dropRoomsUnder(b.from);
@@ -160,12 +161,12 @@ export class OutsideMoves {
         // The folder it was in, where the document's going left it empty (never the workspace's own).
         if (dirname(b.from) !== '.') await rmdir(dirname(this.host.resolvePath(b.from))).catch(() => undefined);
       }
-      await this.host.carrySpaces(m.from, m.to, false);
-      for (const b of m.beside) await this.host.carrySpaces(b.from, b.to, true);
+      await this.host.carrySpaces(turn, m.from, m.to, false);
+      for (const b of m.beside) await this.host.carrySpaces(turn, b.from, b.to, true);
     }
     const pairs = moves.flatMap((m) => [[m.from, m.to] as const, ...m.beside.map((b) => [b.from, b.to] as const)]);
     const mayChange = async (p: string) => !this.host.peers || (await this.host.peers.access(p)).canWrite;
-    const refs = await this.host.rewriteReferences(pairs, mayChange);
+    const refs = await this.host.rewriteReferences(turn, pairs, mayChange);
     for (const p of refs.left) this.host.log(`${p} still points to where a file moved outside the app was: it is not this person's to change`);
     const paths = [...new Set([...pairs.flat(), ...moves.flatMap((m) => m.files), ...refs.changed])];
     const commit = await this.host.commitPaths(paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));

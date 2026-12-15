@@ -159,12 +159,12 @@ export function isHidden(name: string, hidden: string[]): boolean {
 }
 
 /**
- * Whether git takes this as a ref's name (git check-ref-format's rules): none of its parts empty, `.` or `..`, nor
- * starting with a dot or ending `.lock`; no control character, space, `~^:?*[\`, `@{`, nor a dot at its end. A name
+ * Whether git takes this as a ref's name (git check-ref-format's rules): none of its parts empty, nor starting with a
+ * dot or ending `.lock`; no `..` anywhere; no control character, space, `~^:?*[\`, `@{`, nor a dot at its end. A name
  * it would refuse, left out, not the whole fetch failed when its refs are set.
  */
 export function refNameOk(name: string): boolean {
-  if (!name.startsWith('refs/') || name.length > 1024 || name.endsWith('.') || name.endsWith('/') || name.includes('@{')) return false;
+  if (!name.startsWith('refs/') || name.length > 1024 || name.endsWith('.') || name.endsWith('/') || name.includes('@{') || name.includes('..')) return false;
   if (/[\x00-\x20\x7f~^:?*[\\]/.test(name)) return false;
   return name.split('/').every((part) => part !== '' && !part.startsWith('.') && !part.endsWith('.lock'));
 }

@@ -210,6 +210,30 @@ describe('a round of letting go', () => {
     }
   };
 
+  it('lets go only in the host\'s turn, what a ref holds read again there: a file put back as it was while the whole copies were asked is kept (0804)', async () => {
+    const h = history();
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    const fig1 = h.id(`${h.f1}:figure.png`);
+    const first = execFileSync('git', ['cat-file', 'blob', p1], { cwd: h.dir });
+    let turns = 0;
+    const turn = async <T>(fn: () => Promise<T>): Promise<T> => {
+      // Before the first is taken: the paper put back on main as it first was, as a commit made meanwhile would.
+      if (!turns++) {
+        writeFileSync(join(h.dir, 'paper.pdf'), first);
+        git(h.dir, 'commit', '-q', '-am', 'The first paper again');
+      }
+      return fn();
+    };
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000, turn })).toEqual({ versions: 1, bytes: 5011 });
+    expect(turns).toBeGreaterThan(0);
+    expect(here(h.dir, p1)).toBe(true);
+    expect(here(h.dir, fig1)).toBe(false);
+    // Kept, and not listed as let go of: it was never let go.
+    const list = letGoListFor(join(h.dir, '.git'));
+    expect(await list.get(p1)).toBeUndefined();
+    expect(await list.get(fig1)).toBeDefined();
+  });
+
   it('lets go of past versions of large files a whole copy proves it holds, and keeps those any ref has now', async () => {
     const h = history();
     const [p1, p2, p3, s1] = [h.id(`${h.c1}:paper.pdf`), h.id('refs/remotes/laptop/main:paper.pdf'), h.id('main:paper.pdf'), h.id(`${h.c1}:small.md`)];

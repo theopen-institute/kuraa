@@ -756,7 +756,7 @@ describe('a device closed while it starts', () => {
     const port = await freePort();
     const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, peerPort: port, lan });
     (node as unknown as { key: Key }).key = crypto.keyPair();
-    const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
+    const inner = (node as unknown as { transport: { startTcp(): Promise<void>; tcp: unknown; lan: unknown } }).transport;
     return { node, inner, port };
   };
 
@@ -776,7 +776,7 @@ describe('a device closed while it starts', () => {
     let tcp: unknown = null;
     const started = inner.startTcp();
     // Its TCP and local network (transport.ts, 0360): made as it starts, given its port once it listens.
-    Object.defineProperty((node as unknown as { local: object }).local, 'tcp', {
+    Object.defineProperty((node as unknown as { transport: { local: object } }).transport.local, 'tcp', {
       get: () => tcp,
       set: (v) => {
         tcp = v;

@@ -247,16 +247,15 @@ export class Hub implements HubServed {
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
     this.places = new HubFolders({
-      o, repositories: this.repositories, keys: this.keys, platform: this.platform, hosts: this.table.hostsMap, errors: this.table.errorsMap, nodes: this.nodes, serial: this.serial,
-      entries: () => this.table.entries(), isOpening: (id) => this.table.opening(id), openingOf: (id) => this.table.waitFor(id), closing: () => this.closing,
-      root: () => this.root, list: () => this.list(), save: () => this.table.save(), open: (e) => this.open(e), add: (e) => this.add(e), freeId: (name) => this.freeId(name),
+      o, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
+      root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), freeId: (name) => this.freeId(name),
       mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
-      o, personFile: this.personFile, keys: this.keys, hosts: this.table.hostsMap, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
-      root: () => this.root, entries: () => this.table.entries(), setEntries: (entries) => void this.table.entriesWithoutSaving(entries), you: () => this.you, yours: () => this.yours,
+      o, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
+      root: () => this.root, you: () => this.you, yours: () => this.yours,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
-      add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), save: () => this.table.save(), peerOptions: () => this.peerOptions(),
+      add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
@@ -268,7 +267,7 @@ export class Hub implements HubServed {
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
-      o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.table.errorsMap,
+      o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
       entries: () => this.table.entries(), openingWait: (id) => this.openingWait(id), closing: () => this.closing,
       early: (id) => this.table.earlyOf(id), shown: (id) => this.noteShown(id),
     });

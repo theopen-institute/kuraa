@@ -31,8 +31,8 @@ export interface HubPassPort {
   readonly renderPage: RenderPage | null;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
-  /** Why a workspace on the list is not open, by id. */
-  readonly errors: ReadonlyMap<string, string>;
+  /** Why a workspace on the list is not open. */
+  error(id: string): string | undefined;
   /** The workspaces on its list. */
   entries(): Entry[];
   /** A workspace's host that answers what is read from disk while it opens (EARLY): told the hub so as it opened. */
@@ -106,7 +106,7 @@ export class HubPass {
     // to read the list again, not to keep asking a workspace that is gone.
     if (!h) {
       const listed = this.p.entries().some((e) => e.id === id);
-      return send(res, listed ? 503 : 404, { error: this.p.errors.get(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
+      return send(res, listed ? 503 : 404, { error: this.p.error(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
     }
     // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
     // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.

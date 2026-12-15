@@ -205,7 +205,7 @@ export class RoomSessions {
       const disk = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
       this.host.log(`leading ${rec.path}'s session now`);
       rec.edited();
-      rec.committedHash = null;
+      rec.notKnownCommitted();
       if (baseText !== null && disk !== null && disk !== baseText) {
         rec.fileSeen(baseText);
         await this.port.applyOutside(rec, disk, true);

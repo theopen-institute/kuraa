@@ -156,7 +156,7 @@ export class FollowGit {
       const head = await this.host.git.head();
       for (const rec of [...this.port.rooms().values()]) {
         if (rec.branch !== st.branch) continue;
-        rec.baseCommit = head;
+        rec.basedOn(head);
         try {
           await this.port.checkOutside(rec);
           await this.host.flushNow(rec);

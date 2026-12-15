@@ -126,7 +126,7 @@ describe('a server device no longer its person’s', () => {
     const key = 'ab'.repeat(32);
     writeFileSync(join(data, 'server-devices', ID, 'signing.json'), JSON.stringify({ publicKey: key }));
     const leftOut = new Set<string>();
-    const server = { keyDropped: async () => false, keyRevoked: async () => false, keyLeftOut: async (person: string, k: string) => leftOut.has(`${person} ${k}`) };
+    const server = { keysEnded: async (asked: { person: string; key: string }[]) => asked.map((a) => (leftOut.has(`${a.person} ${a.key}`) ? 'left out' : null)) };
     const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: {} });
     await s.start();
     open.push(s);

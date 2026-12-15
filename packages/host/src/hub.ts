@@ -52,13 +52,11 @@ import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
 import { GONE, WorkspaceTable } from './hub-workspaces.js';
 import { hubProfile, type HubProfile } from './hub-profile.js';
-import type { SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
-import { DeviceSettings, type PastVersions } from './hub-device-settings.js';
-import { DiskUseReader, type DiskUse } from './diskUse.js';
+import { DeviceSettings } from './hub-device-settings.js';
+import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
@@ -106,7 +104,7 @@ import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
 import { heardNewerData } from './peers/versions.js';
-import { hubRequest, type HubOwn, type HubServed } from './hub-routes.js';
+import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { CopiedHere, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
@@ -145,7 +143,7 @@ export function slugOf(name: string): string {
   return !slug ? 'workspace' : reservedName(slug) ? `${slug}-workspace` : slug;
 }
 
-export class Hub implements HubServed {
+export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
     registry: () => (this.profile.oneFolder ? null : this.registry),
@@ -279,7 +277,7 @@ export class Hub implements HubServed {
     });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
-      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
+      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.device.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
       accountServer: () => void this.giving.accountServer.run(),
       keptBy: async (workspace) => {
         const s = await this.servers?.accountServer().catch(() => null);
@@ -291,7 +289,7 @@ export class Hub implements HubServed {
     this.giving = new HubServers({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, budget: this.budget, nodes: this.nodes,
       entries: () => this.table.entries(), servers: () => this.servers, you: () => this.you, closing: () => this.closing, opened: () => this.opened(),
-      join: (link) => this.join(link), joinName: () => this.joinName(), deviceName: () => this.deviceName(), log: (m) => this.log(m),
+      join: (link) => this.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
@@ -313,7 +311,7 @@ export class Hub implements HubServed {
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;
-    this.budget.setChoices(this.saveChoices());
+    this.budget.setChoices(this.device.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it. Let go of as the hub closes: under a
     // device's app the budget is every person's hub's (deviceEntry.ts), and outlives this one (0831 B1).
     this.stopBudgetWatch = this.budget.onBudget((b) => {
@@ -356,8 +354,8 @@ export class Hub implements HubServed {
   /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
   private readonly components: HubComponents;
 
-  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots. */
-  private readonly device: DeviceSettings;
+  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
+  readonly device: DeviceSettings;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
   private readonly services: DeviceServices;
@@ -641,7 +639,7 @@ export class Hub implements HubServed {
             revoke: async (link) => void (await peers.revokeLink(decodeLink(link).id)),
           };
         },
-        by: async () => this.joinName() ?? (await this.deviceName()).name,
+        by: async () => this.joinName() ?? (await this.device.deviceName()).name,
         bootstrap: () => this.peerOptions().bootstrap,
         log: (m) => this.log(m),
       });
@@ -793,81 +791,14 @@ export class Hub implements HubServed {
     return this.o.settings?.current.deviceName ?? this.o.deviceName;
   }
 
-  /** This device's name (0332), and whether its person gave it (hub-device-settings.ts). */
-  deviceName(): Promise<{ name: string; chosen: boolean }> {
-    return this.device.deviceName();
-  }
-
-  /** Name this device (0332), in every workspace open. */
-  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
-    return this.device.setDeviceName(given);
-  }
-
-  /** What this device saves (0389). */
-  saveChoices(): SaveChoices {
-    return this.device.saveChoices();
-  }
-
-  /** Change what this device saves (0389). */
-  setSaveChoices(given: unknown): Promise<SaveChoices> {
-    return this.device.setSaveChoices(given);
-  }
-
-  /** Past versions of large files on this device (0756), and how each workspace open stands. */
-  pastVersions(): Promise<PastVersions> {
-    return this.device.pastVersions();
-  }
-
-  setPastVersions(given: unknown): Promise<PastVersions> {
-    return this.device.setPastVersions(given);
-  }
-
-  /** A workspace's versions fetched when opened let go of now (0769). */
-  letGoOpened(given: unknown): Promise<PastVersions> {
-    return this.device.letGoOpened(given);
-  }
-
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
-  diskUse(): Promise<DiskUse> {
-    return this.diskReader.read();
-  }
-
-  /** How each person's and device's feature stands with no workspace open (0417 §10). */
-  scopedFeatures(): FeatureStatus[] {
-    return this.device.scopedFeatures();
-  }
-
-  /** The device's features as switched on or off here (0417 §10); null where the hub keeps no settings of its own. */
-  deviceFeatures(): Record<string, boolean> | null {
-    return this.device.deviceFeatures();
-  }
-
-  /** What the device chose for its slots here (0417 §7); null where the hub keeps no settings of its own. */
-  deviceSlots(): Record<string, string> | null {
-    return this.device.deviceSlots();
-  }
-
-  /** Choose what one of the device's slots takes here (0417 §7). */
-  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
-    return this.device.setDeviceSlot(slot, chosen);
-  }
-
-  /** Whether one of the device's features is on here. */
-  deviceFeatureOn(id: string): boolean {
-    return this.device.deviceFeatureOn(id);
-  }
-
-  /** Switch one of the device's features on or off here (0417 §10). */
-  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
-    return this.device.setDeviceFeature(id, on);
-  }
+  readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1010,7 +941,7 @@ export class Hub implements HubServed {
         yourSettings: () => this.yoursSet(),
         settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
-        ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
+        ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.device.setDeviceName(name) } : {}),
       });
       steps.done();
       // What your other computers share (0206), taken in as the workspace opens.
@@ -1619,7 +1550,7 @@ export class Hub implements HubServed {
   // HTTP ----------------------------------------------------------------------
 
   private handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    return hubRequest(this, this.forRoutes, req, res);
+    return hubRequest(this, this, this.forRoutes, req, res);
   }
 
   /** The app's page's files, as the hub serves them: made as first asked for. */

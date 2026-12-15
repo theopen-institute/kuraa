@@ -2,7 +2,6 @@
 // folder, with the header fields features give a new document; a document's own files made as they are now; and a
 // file converted into Markdown to import it.
 import { randomBytes } from './crypto.js';
-import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
@@ -12,7 +11,7 @@ import { creditFor } from './committer.js';
 import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
 import { SLOW_MS, type Turn } from './serial.js';
-import { absent, present, readBytesIfThere, unportablePath, writeAtomic } from './files.js';
+import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
 import { cleanBy } from './writing.js';
@@ -46,13 +45,13 @@ export class FileMaking {
       if (seen.has(path.toLowerCase())) throw new HttpError(400, `${path} is named twice`);
       seen.add(path.toLowerCase());
       const abs = this.host.resolvePath(path);
-      if (existsSync(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
+      if (await exists(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
       if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
       // A copy of a file of the workspace (0604): said in the commit, for what counts the words written.
       let copiedFrom: string | undefined;
       if (f.copiedFrom !== undefined) {
         copiedFrom = this.host.relPath(f.copiedFrom);
-        if (unportablePath(copiedFrom) || copiedFrom === path || !existsSync(this.host.resolvePath(copiedFrom))) throw new HttpError(400, `${f.copiedFrom}, which ${path} is said to copy, is not a file of the workspace`);
+        if (unportablePath(copiedFrom) || copiedFrom === path || !(await exists(this.host.resolvePath(copiedFrom)))) throw new HttpError(400, `${f.copiedFrom}, which ${path} is said to copy, is not a file of the workspace`);
       }
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
       // Moved from another workspace (0393): kept byte for byte, as it was there.

@@ -5,7 +5,7 @@
 // styles (step 5) are read the same way from your settings' store, whose `styles/` holds them.
 
 import type { OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
-import { existsSync } from 'node:fs';
+import { exists } from './files.js';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
 import { readPlain } from './feature-disk.js';
@@ -75,7 +75,7 @@ export async function keepYourStyle(host: StylesHost, s: { id: string; files: { 
   if (s.files.length > MOST.files || s.files.reduce((n, f) => n + f.bytes.length, 0) > MOST.bytes) throw new HttpError(413, 'It is larger than a style may be (64 files, 32 MB)');
   for (const f of s.files) if (!/^[A-Za-z0-9_][A-Za-z0-9._ -]{0,120}(?:\/[A-Za-z0-9_][A-Za-z0-9._ -]{0,120}){0,3}$/.test(f.name)) throw new HttpError(400, `${f.name} is not a name for a style's file`);
   let id = s.id;
-  if (!s.replacing) for (let n = 2; existsSync(join(host.dir, YOUR_STYLES, id)); n++) id = `${s.id.slice(0, 60)}-${n}`;
+  if (!s.replacing) for (let n = 2; await exists(join(host.dir, YOUR_STYLES, id)); n++) id = `${s.id.slice(0, 60)}-${n}`;
   const folder = `${YOUR_STYLES}/${id}`;
   await host.replaceFolder(folder, s.files.map((f) => ({ path: `${folder}/${f.name}`, bytes: f.bytes })), { message: `Keep the style ${id} as one of yours`, by: null });
   const key = await workspaceKey(host);
@@ -86,7 +86,7 @@ export async function keepYourStyle(host: StylesHost, s: { id: string; files: { 
 
 /** One of your own styles taken away from your settings' store, in one commit; whether it was there. */
 export async function removeYourStyle(host: StylesHost, id: string): Promise<boolean> {
-  if (!STYLE_ID.test(id) || !existsSync(join(host.dir, YOUR_STYLES, id))) return false;
+  if (!STYLE_ID.test(id) || !(await exists(join(host.dir, YOUR_STYLES, id)))) return false;
   await host.replaceFolder(`${YOUR_STYLES}/${id}`, [], { message: `Remove the style ${id} from yours`, by: null });
   return true;
 }

@@ -44,7 +44,7 @@ import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { BEFORE_LET_IN, CONTROL, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage, type DataFrame } from './link.js';
 import Protomux from 'protomux';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
@@ -273,6 +273,8 @@ export class PeerNode {
   private readonly serverWord: ServerWord;
   /** A device let in by a link welcomed, and this one welcomed as it joins (welcomes.ts). */
   private readonly welcomes: Welcomes;
+  /** What all this node's links may hold at once (0807): waiting to be written to devices, and to be taken from them. */
+  private readonly budget = new LinkBudget();
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
   /**
@@ -1611,9 +1613,11 @@ export class PeerNode {
       this.reaching.tellPresence();
       this.lookAgain();
     }, {
-      // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed).
-      beforeLetIn: this.o.joining ? Infinity : BEFORE_LET_IN,
+      // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
+      // may be, and no more (0807).
+      beforeLetIn: this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN,
       log: (m) => this.o.log(m),
+      budget: this.budget,
       key,
     });
     this.links.set(key, link);

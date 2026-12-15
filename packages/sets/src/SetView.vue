@@ -37,13 +37,18 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, their titles, the folder's order), asked again when it says they changed. It says
 // so for the open file too (another opened, this tab left): the set is asked again only where the files directly in
-// its folder are not those it had, and its documents' own changes are the host's to say (ctx.onMessage).
+// its folder are not those it had, and its documents' own changes are the host's to say (ctx.onMessage). One file edited
+// alone (0834: its title typed): that one taken as told, the files in the folder the same.
 const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
 const prefix = folder ? `${folder}/` : '';
 const inFolder = (list: NavigationFile[]) => list.filter((f) => f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes('/')).map((f) => f.path).sort().join('\n');
 let had = inFolder(files.value);
-const stopChange = nav.onChange(() => {
+const stopChange = nav.onChange((file) => {
+  if (file) {
+    files.value = files.value.map((f) => (f.path === file.path ? file : f));
+    return;
+  }
   files.value = nav.files();
   changes.value++;
   const now = inFolder(files.value);

@@ -27,7 +27,7 @@ import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
-import type { PersonHere } from './person-scope.js';
+import type { HubPerson } from './hub-person.js';
 import type { Across } from './across.js';
 import type { RenderPage } from './render-page.js';
 import type { PutAway } from './putAway.js';
@@ -117,6 +117,11 @@ export interface HubParts {
   readonly nodes: Pick<HubNodes, 'onlyHere'>;
   /** Moves and imports between the workspaces here (across.ts: 0393, 0415). */
   readonly across: Pick<Across, 'moveAcross' | 'moveAllAcross' | 'importAcross' | 'importStandingOf' | 'updateImportOf'>;
+  /**
+   * Your identity on this device (hub-person.ts): your keys here, signing in again with your recovery key, your servers
+   * found by it and recovered from ("I have my recovery key": 0806, step 3), and your identity's routes with no workspace open.
+   */
+  readonly person: Pick<HubPerson, 'keysHere' | 'signInPreview' | 'signInAgain' | 'findByRecoveryKey' | 'recoverFound' | 'personHere'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -134,16 +139,9 @@ export interface HubOwn {
   keys(): PersonKeys;
   readOwnIds(): Promise<void>;
   shown(w: HubWorkspace): ShownWorkspace;
-  keysHere(): Promise<unknown>;
-  signInAgain(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
-  signInPreview(line: string): Promise<unknown>;
-  /** "I have my recovery key" (0806, step 3): your servers found by it, and what they hold of yours; then recovered with it. */
-  findByRecoveryKey(line: string, address?: string): Promise<unknown>;
-  recoverFound(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
   log(m: string): void;
   gate(): RequestGate;
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
-  personHere(): PersonHere;
   renderPages(): readonly RendererPage[];
   /** The app's page's files (its staticDir), served by the hub. */
   pageFiles(): StaticFiles;
@@ -265,7 +263,7 @@ const peopleRoutes: HubRoute[] = [
   // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
   route('GET', '/hub/api/people/keys', 'owner', async (c) => {
     if (!peopleOr404(c)) return;
-    return send(c.res, 200, await c.own.keysHere());
+    return send(c.res, 200, await c.parts.person.keysHere());
   }),
   // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).
   route('GET', '/hub/api/people/recovery', 'owner', async (c) => {
@@ -278,32 +276,32 @@ const peopleRoutes: HubRoute[] = [
     await c.own.keys().recoverySaved().catch((e: Error) => {
       throw new HttpError(400, e.message);
     });
-    return send(c.res, 200, await c.own.keysHere());
+    return send(c.res, 200, await c.parts.person.keysHere());
   }),
   // Signing in again with a recovery key where your keys were deleted (0402, 0753): the keys to keep shown first, as at
   // every door that recovers (preview), then kept as chosen (`keep`, `undo`), else those suggested.
   route('POST', '/hub/api/people/sign-in/preview', 'owner', async (c) => {
     if (!peopleOr404(c)) return;
     const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'Your recovery key (line)' }));
-    return send(c.res, 200, await c.own.signInPreview(line));
+    return send(c.res, 200, await c.parts.person.signInPreview(line));
   }),
   route('POST', '/hub/api/people/sign-in', 'owner', async (c) => {
     if (!peopleOr404(c)) return;
     const key = z.string().regex(/^[0-9a-f]{64}$/);
     const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
-    return send(c.res, 200, await c.own.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
+    return send(c.res, 200, await c.parts.person.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
   }),
   // "I have my recovery key" on the welcome (0806, step 3): your servers found at the meeting point, or the one at the
   // address given, and what they hold of yours, with the keys to keep as every recovery shows them; then recovered with
   // what they gave, your workspaces offered to copy from them.
   route('POST', '/hub/api/recover/find', 'owner', async (c) => {
     const { line, address } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), address: z.string().trim().max(8000).optional() }, { error: 'Your recovery key (line), and where to look, if you know: one of your servers’ address, or a link to one of your workspaces (address)' }));
-    return send(c.res, 200, await c.own.findByRecoveryKey(line, address || undefined));
+    return send(c.res, 200, await c.parts.person.findByRecoveryKey(line, address || undefined));
   }),
   route('POST', '/hub/api/recover', 'owner', async (c) => {
     const key = z.string().regex(/^[0-9a-f]{64}$/);
     const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
-    return send(c.res, 200, await c.own.recoverFound(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
+    return send(c.res, 200, await c.parts.person.recoverFound(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
   }),
   route('POST', '/hub/api/people/forget', 'owner', async (c) => {
     const people = peopleOr404(c);
@@ -837,7 +835,7 @@ export async function hubRequest(hub: HubServed, parts: HubParts, own: HubOwn, r
     if (url.pathname.startsWith('/hub/api/')) return await answer(c, HUB_ROUTES, `No route: ${req.method} ${url.pathname}`);
     // Your identity, with no workspace asked for (0386: the welcome signs you in from another device; Settings › You):
     // the hub's own, where it keeps its owner's, as each of its workspaces' hosts answers them.
-    if (hub.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair')) && (await personRequest(own.personHere(), req, res, url))) return;
+    if (hub.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair')) && (await personRequest(parts.person.personHere(), req, res, url))) return;
     // A client that asks a hub for one workspace's API is told this is a hub.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).

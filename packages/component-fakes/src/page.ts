@@ -128,6 +128,8 @@ export interface FakePageContext extends PageContext, FakeDrags {
   setBudget(budget: Budget): void;
   /** The workspace's files changed. */
   setFiles(files: NavigationFile[]): void;
+  /** One file edited alone (0834: its title typed in an open document): the list has it so, those listening told with it. */
+  editFile(file: NavigationFile): void;
   credentialsChanged(): void;
   contributionsChanged(): void;
   /** Every component's `editor` commands changed (`window.onEditorCommandsChange`). */
@@ -179,7 +181,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     subs.add(once);
     return once;
   };
-  const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>(), editorCommands: listeners<[]>() };
+  const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[file?: NavigationFile]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>(), editorCommands: listeners<[]>() };
   let editorCommands = [...(o.editorCommands ?? [])];
   let modalOpen = o.modalOpen ?? false;
   const check = (entry: string, doing: string) => {
@@ -422,6 +424,10 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     setFiles: (f: NavigationFile[]) => {
       files = [...f];
       told.files.tell();
+    },
+    editFile: (file: NavigationFile) => {
+      files = files.map((f) => (f.path === file.path ? file : f));
+      told.files.tell(file);
     },
     credentialsChanged: () => told.credentials.tell(),
     contributionsChanged: () => told.contributions.tell(),

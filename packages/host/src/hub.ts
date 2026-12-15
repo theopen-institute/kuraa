@@ -106,7 +106,7 @@ import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
-export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
+export type { AppHubOptions, Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubCommonOptions, HubList, HubOptions, HubWorkspace, JoinStatus, ServerDeviceHubOptions, ServerGiven, ServerHub, ServerHubOptions, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -345,8 +345,8 @@ export class Hub implements HubServed, HubParts {
   /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
   private readonly passing: HubPass;
 
-  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
-  private readonly person: HubPerson;
+  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys; your identity's routes'. */
+  readonly person: HubPerson;
 
   /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making; the routes'. */
   readonly components: HubComponents;
@@ -395,7 +395,7 @@ export class Hub implements HubServed, HubParts {
 
   /** Why the owner's features are off, where they are. */
   private get ownerOff(): string {
-    return this.o.owner === false ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
+    return this.profile.kind === 'serverDevice' ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
   }
 
   private mayOwn(): void {
@@ -1408,15 +1408,9 @@ export class Hub implements HubServed, HubParts {
     keys: () => this.keys,
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
-    keysHere: () => this.person.keysHere(),
-    signInAgain: (line, o) => this.person.signInAgain(line, o),
-    signInPreview: (line) => this.person.signInPreview(line),
-    findByRecoveryKey: (line, address) => this.person.findByRecoveryKey(line, address),
-    recoverFound: (line, o) => this.person.recoverFound(line, o),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
-    personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
     pageFiles: () => (this.pageFiles ??= new StaticFiles(this.o.staticDir)),
   };

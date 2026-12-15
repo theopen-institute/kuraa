@@ -651,6 +651,8 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAcce
 const fileOps = useFileOps({
   api: () => filesApi.value,
   files: () => shownFiles.value,
+  listed: () => listed.value,
+  fileOf: (p) => shownFileAt(p),
   shown: () => shownPaths.value,
   registry: () => hostRegistry.value,
   shared: () => sharedWithDevices.value,
@@ -949,7 +951,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
   openFolderTab: (target, how) => openFolderTab(target, how),
   navApp,
   navEvents,
-  files: () => shownFiles.value,
+  files: () => listed.value,
   nameOf: (p) => nameOf(p),
   folderText: (folder, names) => fh.folderText(folder, names),
   openFile: (p) => void openAtText(p),
@@ -1141,10 +1143,12 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
+const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, listed, shownFiles, shownFileAt, treeFiles, treeListed, fileAt, nameOf, fileName } = useListedFiles({
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
+  // A title typed (an icon, conflicts): navigation told of that file alone, not given the list again (0835).
+  edited: (f) => navEvents.files.tell(f),
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
@@ -1492,9 +1496,10 @@ const paneApp = makePaneApp(shellState, {
 });
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
-// one, and of the workspace (its name, its id: 0379).
+// one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
+// told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
-watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
+watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

@@ -12,6 +12,7 @@ import { computed, ref, type InjectionKey, type Ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HubWorkspace } from './api.js';
 import { keyMatches, WORKSPACE_NUMBERS, workspaceKeySpec } from './keys.js';
+import { useShellState } from './shellState.js';
 
 const ORDER_KEY = 'kuraa:workspace-order';
 
@@ -113,22 +114,20 @@ export const WORKSPACE_KEYS: InjectionKey<WorkspaceKeysState> = Symbol('workspac
 export interface WorkspaceKeysOptions {
   /** The page is in a browser (its tabs have ⌘1–⌘9), not an app. */
   inBrowser: boolean;
-  /** The hub's list of workspaces, once known. */
-  workspaces: () => HubWorkspace[] | null;
-  /** The open workspace's id on the list, if one is open. */
-  current: () => string | null;
   /** Open a workspace, by its id on the list. */
   open: (id: string) => void;
   /** The order changed here (0463): to keep in step (0205). */
   orderChanged: (order: WorkspaceOrder) => void;
 }
 
+/** Takes the window's shared state (0635): the hub's list of workspaces, once known, and the one open, if one is. */
 export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
+  const { hub, ready, chosen } = useShellState();
   const order = ref<WorkspaceOrder>(loadWorkspaceOrder());
   const spec = (n: number) => workspaceKeySpec(n, o.inBrowser);
   const available = spec(1) !== null;
   // A host of one workspace (its id on the list '') has nothing to switch to.
-  const workspaces = computed(() => ordered((o.workspaces() ?? []).filter((w) => w.id !== ''), order.value));
+  const workspaces = computed(() => ordered((hub.value ?? []).filter((w) => w.id !== ''), order.value));
 
   /** The order as your settings have it now (another computer's change, or this device's own): kept here too. */
   function applyOrder(next: WorkspaceOrder) {
@@ -162,7 +161,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
       const w = workspaces.value[n - 1];
       if (!w) return false;
       e.preventDefault();
-      if (w.id !== o.current()) o.open(w.id);
+      if (w.id !== (ready.value ? chosen.value : null)) o.open(w.id);
       return true;
     }
     return false;

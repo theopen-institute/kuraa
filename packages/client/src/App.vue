@@ -803,8 +803,6 @@ function openWorkspaceKey(): string | null {
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
-  workspaces: () => hub.value,
-  current: () => (ready.value ? chosen.value : null),
   open: (id) => void openWorkspace(id),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
 });

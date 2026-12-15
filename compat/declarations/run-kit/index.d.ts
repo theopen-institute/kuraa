@@ -20,8 +20,14 @@ interface Acknowledgment {
     group: AcknowledgmentGroup;
 }
 
-/** A point's version, as people and manifests write it: '1.1'. */
+/** A point's version, as people and manifests write it: '4.15'. */
 type PointVersion = `${number}.${number}`;
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+declare function versionParts(version: PointVersion): {
+    major: number;
+    minor: number;
+};
+
 /**
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
@@ -42,11 +48,6 @@ declare const POINTS: Readonly<{
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 declare const SERVED: Readonly<{}>;
-/** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
-declare function versionParts(version: PointVersion): {
-    major: number;
-    minor: number;
-};
 /** `kuraa.run.engines` 1.x, a contribution point: languages, how to run a chunk's code, and report what it produced. */
 declare const ENGINES: ContributionPoint<Engine>;
 /** `kuraa.run.environments` 1.x, a contribution point: places processes run, and what they may touch there. */

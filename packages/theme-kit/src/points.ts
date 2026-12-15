@@ -6,10 +6,12 @@
 // owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
 // contract, and says what passes it on ("passed on by …").
 //
-// Plain data, and nothing imported: a theme's author depends on this kit alone, not on feature-kit (0434 §1).
+// Plain data, and nothing imported but the kernel's version of a point (built in): a theme's author depends on this kit
+// alone, not on feature-kit (0434 §1).
 
-/** A point's version, as people and manifests write it: '1.7'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version, and it as numbers: the kernel's, one for every kit (0792 R7).
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
+export { versionParts, type PointVersion };
 
 /** theme-kit's points, by id. */
 export const POINTS = Object.freeze({
@@ -28,10 +30,3 @@ export const POINTS = Object.freeze({
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
-
-/** A point's version as numbers: '1.7' → { major: 1, minor: 7 }. */
-export function versionParts(version: PointVersion): { major: number; minor: number } {
-  const at = /^(\d+)\.(\d+)$/.exec(version);
-  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
-  return { major: Number(at[1]), minor: Number(at[2]) };
-}

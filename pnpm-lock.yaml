@@ -2247,6 +2247,10 @@ importers:
       intl-messageformat:
         specifier: 12.1.5
         version: 12.1.5
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/library:
     dependencies:
@@ -3181,7 +3185,11 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
-  packages/theme-kit: {}
+  packages/theme-kit:
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/tool-tinytex:
     dependencies:

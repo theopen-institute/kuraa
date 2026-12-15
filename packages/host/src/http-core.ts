@@ -248,6 +248,18 @@ export function serve<H, G, D extends CoreRoute>(def: D, o: { gate?: G; body?: {
   };
 }
 
+/** `serve`, for a table whose routes answer through H, behind gates G: `const served = servedBy<H, G>()`. */
+export interface ServeFor<H, G> {
+  <D extends CoreRoute>(def: D, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G>;
+  <D extends CoreRoute>(def: D, o: { gate?: G; body?: { max: number } }, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G>;
+}
+
+/** What a table serves its core routes by (serve), its host's type and its gates' said once. */
+export function servedBy<H, G = never>(): ServeFor<H, G> {
+  return (<D extends CoreRoute>(def: D, a: { gate?: G; body?: { max: number } } | ((c: Served<H, D>) => Promise<CoreAnswer<D>>), b?: (c: Served<H, D>) => Promise<CoreAnswer<D>>) =>
+    typeof a === 'function' ? serve<H, G, D>(def, {}, a) : serve<H, G, D>(def, a, b!)) as ServeFor<H, G>;
+}
+
 /** The route for a request, and the groups of its path. */
 export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'path'>>(method: string, path: string, routes: readonly R[]): { route: R; params: string[] } | null {
   for (const r of routes) {

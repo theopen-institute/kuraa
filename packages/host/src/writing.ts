@@ -17,11 +17,12 @@ import { access, lstat, mkdir, readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { HostPorts } from './host-ports.js';
 import { isoTime } from './repository.js';
-import { bodyLimit, type Context, type Route } from './http-core.js';
+import { bodyLimit, SENT, servedBy, withStatus, type Context, type Route } from './http-core.js';
+import { WRITING } from '@kuraa-writer/core-routes';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './base/errors.js';
-import { given, personOf, query } from './input.js';
+import { given, personOf } from './input.js';
 import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
@@ -466,60 +467,45 @@ const FolderImageQuery = z.object({ folder: z.string().catch(''), name: z.string
 /** Files added to a folder (0297, 0301): the folder ('' for the top), and who added them, if said. */
 const FolderFilesQuery = z.object({ folder: z.string().catch(''), by: z.string().optional(), email: z.string().optional() });
 
+/** A core route served from its definition (0831 R10e), answering through the host's ports. */
+const served = servedBy<HostPorts>();
+
 export const writingRoutes: Route[] = [
-  {
-    method: 'GET',
-    path: '/api/raw',
-    handle: ({ host, res, q }) => {
-      const { abs, rel } = workspaceFile(host, String(q.get('path') ?? ''));
-      const ext = /\.([A-Za-z0-9]+)$/.exec(rel)?.[1]?.toLowerCase() ?? '';
-      const type = TYPES[ext];
-      res.writeHead(200, {
-        'content-type': type ?? 'application/octet-stream',
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'no-store',
-        // An SVG opened on its own runs nothing; elsewhere, only a download.
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-        ...(type ? {} : { 'content-disposition': 'attachment' }),
-      });
-      createReadStream(abs).pipe(res);
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/images',
-    body: { max: MAX_IMAGE_BYTES },
-    handle: async (c) => {
-      // The image is the body; what it is for, and who added it, the query.
-      const { doc, name, by, email } = query(ImageQuery, c.q);
-      const bytes = await readBytes(c.req, bodyLimit(c.req));
-      send(c, 201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
-    },
-  },
-  {
-    // An image added to a folder as a file of its own (0209): dropped on the file list.
-    method: 'POST',
-    path: '/api/folder-images',
-    body: { max: MAX_IMAGE_BYTES },
-    handle: async (c) => {
-      const { folder, name, by, email } = query(FolderImageQuery, c.q);
-      const bytes = await readBytes(c.req, bodyLimit(c.req));
-      const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
-      send(c, added.existed ? 200 : 201, added);
-    },
-  },
-  {
-    // Files of any kind added to a folder as they are (0297, 0301): dropped on the file list (a folder's too), or chosen by Add files….
-    method: 'POST',
-    path: '/api/folder-files',
-    body: { max: MAX_FILES_REQUEST_BYTES },
-    handle: async (c) => {
-      const { folder, by, email } = query(FolderFilesQuery, c.q);
-      const { files, folders } = filesOfRequest(await readBytes(c.req, bodyLimit(c.req), TOO_LARGE_FILE));
-      const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null, folders);
-      send(c, done.added.some((f) => !f.existed) ? 201 : 200, done);
-    },
-  },
+  served(WRITING.raw, async ({ host, res, q }) => {
+    const { abs, rel } = workspaceFile(host, String(q.get('path') ?? ''));
+    const ext = /\.([A-Za-z0-9]+)$/.exec(rel)?.[1]?.toLowerCase() ?? '';
+    const type = TYPES[ext];
+    res.writeHead(200, {
+      'content-type': type ?? 'application/octet-stream',
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+      // An SVG opened on its own runs nothing; elsewhere, only a download.
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      ...(type ? {} : { 'content-disposition': 'attachment' }),
+    });
+    createReadStream(abs).pipe(res);
+    return SENT;
+  }),
+  served(WRITING.image, { body: { max: MAX_IMAGE_BYTES } }, async (c) => {
+    // The image is the body; what it is for, and who added it, the query.
+    const { doc, name, by, email } = c.query(ImageQuery);
+    const bytes = await readBytes(c.req, bodyLimit(c.req));
+    return withStatus(201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
+  }),
+  // An image added to a folder as a file of its own (0209): dropped on the file list.
+  served(WRITING.folderImage, { body: { max: MAX_IMAGE_BYTES } }, async (c) => {
+    const { folder, name, by, email } = c.query(FolderImageQuery);
+    const bytes = await readBytes(c.req, bodyLimit(c.req));
+    const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
+    return withStatus(added.existed ? 200 : 201, added);
+  }),
+  // Files of any kind added to a folder as they are (0297, 0301): dropped on the file list (a folder's too), or chosen by Add files….
+  served(WRITING.folderFiles, { body: { max: MAX_FILES_REQUEST_BYTES } }, async (c) => {
+    const { folder, by, email } = c.query(FolderFilesQuery);
+    const { files, folders } = filesOfRequest(await readBytes(c.req, bodyLimit(c.req), TOO_LARGE_FILE));
+    const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null, folders);
+    return withStatus(done.added.some((f) => !f.existed) ? 201 : 200, done);
+  }),
   {
     method: 'GET',
     path: '/api/storage',

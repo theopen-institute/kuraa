@@ -27,8 +27,8 @@ import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, serve, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
-import { FILES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
+import { FILES } from '@kuraa-writer/core-routes';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -159,11 +159,7 @@ function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, '
 }
 
 /** A core route served from its definition (0831 R10e), answering through ServedHost; `o`, the most its body may be. */
-function served<D extends CoreRoute>(def: D, handle: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route;
-function served<D extends CoreRoute>(def: D, o: Pick<Route, 'body'>, handle: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route;
-function served<D extends CoreRoute>(def: D, a: Pick<Route, 'body'> | ((c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>), b?: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route {
-  return typeof a === 'function' ? serve<ServedHost, PersonGate, D>(def, {}, a) : serve<ServedHost, PersonGate, D>(def, a, b!);
-}
+const served = servedBy<ServedHost, PersonGate>();
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
 async function isDocument(host: ServedHost, path: string): Promise<boolean> {

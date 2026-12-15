@@ -3,7 +3,7 @@ import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { addressOf, FILES, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
+import { addressOf, FILES, OPENING, WRITING, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
@@ -84,17 +84,20 @@ export class HostApi {
   }
 
   /**
-   * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON; its
-   * reply as JSON, or the response itself where it is bytes. Fails as every request here does (req).
+   * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON (or
+   * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
+   * it says none. Fails as every request here does (req).
    */
   protected async call<D extends CoreRoute>(def: D, ...[input]: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
+    const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
     const res = await this.req(addressOf(def, i), {
       ...(def.method === 'GET' ? {} : { method: def.method }),
-      ...(i.body !== undefined ? { body: JSON.stringify(i.body) } : {}),
+      ...(bytes ? { body: bytes, headers: { 'content-type': (bytes instanceof Blob && bytes.type) || 'application/octet-stream' } } : i.body !== undefined ? { body: JSON.stringify(i.body) } : {}),
       ...(i.signal ? { signal: i.signal } : {}),
     });
     if (isBytes(def.reply)) return res as RouteReply<D>;
+    if (!def.reply) return undefined as RouteReply<D>;
     return (await res.json()) as RouteReply<D>;
   }
 
@@ -139,7 +142,7 @@ export class HostApi {
     return res.text();
   }
   /** A workspace file as it is (an image to show), with its type. */
-  async rawFile(path: string, signal?: AbortSignal) { return (await this.req(`/api/raw?path=${encodeURIComponent(path)}`, signal ? { signal } : {})).blob(); }
+  async rawFile(path: string, signal?: AbortSignal) { return (await this.call(WRITING.raw, { query: { path }, ...(signal ? { signal } : {}) })).blob(); }
   /**
    * A shown type's service's route (0219): /api/formats/<type>/<path>, the body JSON with who asks. The host's answer
    * whatever its status (the view says what went wrong); throws only where the host cannot be reached.
@@ -160,13 +163,11 @@ export class HostApi {
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
-    const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
-    return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+    return this.call(WRITING.image, { query: { doc, name, by: by.name, email: by.email }, body: image });
   }
   /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
   addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
-    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
-    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+    return this.call(WRITING.folderImage, { query: { folder, name, by: by.name, email: by.email }, body: image });
   }
   /**
    * Keep files of any kind in a folder ('' the top) as they are (0297, 0301), in one commit: each at its path under the
@@ -175,27 +176,26 @@ export class HostApi {
    * Each added (or there already), and each left out, with why.
    */
   addFolderFiles(folder: string, files: { path: string; file: Blob }[], by: { name: string; email: string }, folders: string[] = []) {
-    const q = new URLSearchParams({ folder, by: by.name, email: by.email });
     const head = `${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.file.size })), ...(folders.length ? { folders } : {}) })}\n`;
-    return this.json<{ added: { from: string; path: string; size: number; existed: boolean }[]; skipped: { path: string; why: string }[] }>(`/api/folder-files?${q}`, { method: 'POST', body: new Blob([head, ...files.map((f) => f.file)]), headers: { 'content-type': 'application/octet-stream' } });
+    return this.call(WRITING.folderFiles, { query: { folder, by: by.name, email: by.email }, body: new Blob([head, ...files.map((f) => f.file)]) });
   }
   /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */
-  openFileHow(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`); }
+  openFileHow(path: string) { return this.call(OPENING.how, { query: { path } }); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
-  openFile(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  openFile(path: string) { return this.call(OPENING.open, { query: { path } }); }
   /**
    * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
    * where the system shows its own instead (Windows).
    */
-  openWithApps(path: string) { return this.json<{ how: 'app' | 'folder'; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean }>(`/api/open-file?path=${encodeURIComponent(path)}&apps=1`); }
+  openWithApps(path: string) { return this.call(OPENING.how, { query: { path, apps: '1' } }); }
   /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
-  openFileWith(path: string, app: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}&app=${encodeURIComponent(app)}`, { method: 'POST' }); }
+  openFileWith(path: string, app: string) { return this.call(OPENING.open, { query: { path, app } }); }
   /** A text open here written to its file now, before the file is handed to another app (0527). */
-  async writeOpen(path: string) { await this.req(`/api/write-open?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  async writeOpen(path: string) { await this.call(OPENING.writeOpen, { query: { path } }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */
-  dragOut(path: string) { return this.json<{ path: string }>(`/api/drag-out?path=${encodeURIComponent(path)}`, { method: 'POST' }).then((r) => r.path); }
+  dragOut(path: string) { return this.call(OPENING.dragOut, { query: { path } }).then((r) => r.path); }
   /** A file, a folder or the whole workspace ('') shown in this computer's file manager, chosen there (0768); its open texts written first. */
-  async reveal(path: string) { await this.req(`/api/reveal?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  async reveal(path: string) { await this.call(OPENING.reveal, { query: { path } }); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */

@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, forServerDevice, serveStaticFrom, serverInfoMessage, type Hub } from '@kuraa-writer/host';
+import { PUBLISHED_CSP, StaticFiles, forServerDevice, serverInfoMessage, type Hub } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -172,8 +172,11 @@ export class Web {
 
   /** The proxies whose word for a client's address is taken (proxy-addr): those named, or this computer. */
   private readonly trusted: (addr: string, i: number) => boolean;
+  /** The built client's files (its staticDir), as this server serves them. */
+  private readonly pageFiles: StaticFiles;
 
   constructor(private readonly o: WebOptions) {
+    this.pageFiles = new StaticFiles(o.staticDir);
     o.serverDevices.onSessionsEnded((serverDevice) => this.endSockets(serverDevice));
     // A server device's process gone unasked (0795): its rooms' WebSockets closed, so its pages open them again, which starts it again.
     o.serverDevices.onDied((serverDevice) => {
@@ -582,7 +585,7 @@ export class Web {
       is: (path) => path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/') || (path.startsWith('/auth/') && APP_ICONS.has(path.slice('/auth'.length))),
       answer: (req, res) => {
         req.url = (req.url ?? '').slice('/auth'.length);
-        serveStaticFrom(this.o.staticDir, req, res);
+        this.pageFiles.serve(req, res);
       },
     },
     {
@@ -593,7 +596,7 @@ export class Web {
     {
       why: 'The app’s own files and its icons: its code, nothing of anyone’s',
       is: (path) => path.startsWith('/assets/') || APP_ICONS.has(path),
-      answer: (req, res) => void serveStaticFrom(this.o.staticDir, req, res),
+      answer: (req, res) => void this.pageFiles.serve(req, res),
     },
   ];
 
@@ -660,7 +663,7 @@ export class Web {
     res.setHeader('content-security-policy', `default-src 'self'; script-src 'self'${this.scriptsOf(file)}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
     res.setHeader('cache-control', 'no-store');
     req.url = file;
-    serveStaticFrom(this.o.staticDir, req, res);
+    this.pageFiles.serve(req, res);
   }
 
   /** The hashes of inline scripts a built page's own policy names (` 'sha256-…'` each), or none where it cannot be read. */

@@ -180,28 +180,46 @@ export class HubNodes {
 
   /**
    * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
-   * from this device's own copy; null where no workspace here has it published, or it is not to be served.
+   * from this device's own copy; null where no workspace here has it published, or it is not to be served. Asked by
+   * anyone with a link, signed in or not: answered from the workspaces open now (each policy's publications, kept to its
+   * records' count, 0831 R3), and only where none of them has it are those still opening waited for (right after a
+   * start, a page's workspace may not have opened yet).
    */
   async publishedPage(id: string): Promise<PublishedPage | null> {
     if (!/^[0-9a-f]{32}$/.test(id)) return null;
+    const looked = new Set<KeptHost>();
+    const sealed = { found: false };
+    const now = await this.pageIn(id, looked, sealed);
+    if (now !== undefined) return now;
     await this.p.opened();
-    let sealed = false;
+    const then = await this.pageIn(id, looked, sealed);
+    if (then !== undefined) return then;
+    return sealed.found ? { waiting: SEALED_PAGE } : null;
+  }
+
+  /**
+   * The page of a publication in the workspaces open, but those `looked` in already (each added to it); undefined where
+   * none of them has it to make (`sealed.found`: one has it, sealed).
+   */
+  private async pageIn(id: string, looked: Set<KeptHost>, sealed: { found: boolean }): Promise<PublishedPage | null | undefined> {
     for (const e of this.p.entries()) {
-      const host = this.p.hosts.get(e.id)?.host;
+      const kept = this.p.hosts.get(e.id);
+      const host = kept?.host;
       const node = host?.peers?.node;
-      if (!host || !node || e.removedAt) continue;
+      if (!kept || !host || !node || e.removedAt || looked.has(kept)) continue;
+      looked.add(kept);
       const { policy } = await node.policy();
       const pub = policy.publications.get(id);
       if (!pub) continue;
       // A server of a sealed workspace holds nothing of it to make a page from (0757): a server device of someone who
       // reads it makes it, while it runs (the server's web side asks them: ServerDevices.publishedPage).
       if (node.withholdsBranches(node.myKey)) {
-        sealed = true;
+        sealed.found = true;
         continue;
       }
       return publishedPage(host, policy.workspace, pub);
     }
-    return sealed ? { waiting: SEALED_PAGE } : null;
+    return undefined;
   }
 
   /**

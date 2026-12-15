@@ -44,33 +44,6 @@ export interface YouSettings {
   /** The theme you chose (0471, step 5): a host's, one of yours or one that comes with the app (0558), with the theme then; or the app's own. */
   theme?: { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 }
-/** A tool (TeX, say): downloaded on request, kept once per computer (the host's tools.ts). */
-export interface ToolInfo {
-  id: string;
-  label: string;
-  description: string;
-  version: string;
-  downloadBytes: number;
-  state: 'absent' | 'downloading' | 'ready' | 'adding' | 'removing';
-  progress: string | null;
-  error: string | null;
-  size: number | null;
-  installedAt: string | null;
-  /** Why it cannot be downloaded here (no build for this kind of computer). */
-  unavailable: string | null;
-  note: string | null;
-  parts: { label: string; added: number } | null;
-  /** Fetched by the host itself (pandoc, Typst: 0135): downloadable whether or not code runs there. */
-  always?: boolean;
-  /** The feature it comes with, or the format (0427 §6): Settings lists it in that one's row. */
-  component?: string | null;
-}
-export interface ToolsInfo {
-  /** People here may download tools and remove them. */
-  allowInstalls: boolean;
-  arch: string | null;
-  tools: ToolInfo[];
-}
 /** How a document imported from another workspace stands against it (0415, step 2), as the hub says. */
 export interface ImportStanding {
   /** The workspace it is from, by the hub's id, and where the document is in it now. */

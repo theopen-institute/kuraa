@@ -172,6 +172,11 @@ export function isThere(abs: string): boolean {
   }
 }
 
+/** isThere without stopping the host: only "no such file" is nothing, any other failure to look thrown (0832). */
+export async function isThereAsync(abs: string): Promise<boolean> {
+  return lstat(abs).then(() => true, (e) => absent(e, false));
+}
+
 /**
  * For a read's catch: `none` where there is no such file (or a folder on the way is a file), else the error thrown on, as a
  * failure to read is never taken for nothing there (0832): `.catch((e) => absent(e, []))`.

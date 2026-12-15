@@ -3,13 +3,12 @@
 // it settles, so it reaches the other devices; before, only a room's file was, and the rest stayed on this device until
 // someone edited it in the app (or work that came in changed it too: integrate.ts, commitInTheWay).
 import { isUtf8 } from 'node:buffer';
-import { existsSync } from 'node:fs';
 import { lstat, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Stats } from 'node:fs';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { pausedBecause, type GitState } from './git-state.js';
-import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
+import { exists, MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
 import { describeEdit } from './messages.js';
 import type { Peers } from './peers/peers.js';
 import type { OutsideMove } from './outside-moves.js';
@@ -354,7 +353,7 @@ export class OutsideFiles {
     } else {
       for (const p of paths) {
         const abs = this.host.resolvePath(p);
-        if (existsSync(abs)) continue;
+        if (await exists(abs)) continue;
         const ref = this.host.refFor(p);
         const bytes = await this.host.git.fileAt(ref, p);
         if (!bytes) continue;

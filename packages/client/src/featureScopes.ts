@@ -9,7 +9,7 @@
 import { shallowRef, watch } from 'vue';
 import { isDeviceSlot, slotChoicesOf, type SlotChoices } from '@kuraa-writer/feature-kit';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import type { HubApi } from './hubApi.js';
+import { useShellState } from './shellState.js';
 import { exceptionsOf, type PersonExceptions } from './features.js';
 
 const PERSON_KEY = 'kuraa:features-person';
@@ -83,22 +83,25 @@ function loadSlots(): SlotChoices {
 
 /**
  * This device's features (0417 §10): asked of the hub where the page is its owner's (it keeps them, and its notices read
- * them); where it keeps none, or the page is not its owner's, this browser's.
+ * them); where it keeps none, or the page is not its owner's, this browser's. Takes the window's shared state (0635): the
+ * hub.
  */
-export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }): DeviceFeatures {
+export function useDeviceFeatures(o: { owner: () => boolean }): DeviceFeatures {
+  const { hubApi } = useShellState();
+  const hubNow = () => hubApi.value;
   const kept = shallowRef<Record<string, boolean> | null>(null);
   const local = shallowRef(loadSwitches(DEVICE_KEY));
   const keptSlots = shallowRef<SlotChoices | null>(null);
   const localSlots = shallowRef(loadSlots());
-  const stop = watch([o.hub, o.owner], ([hub, owner]) => {
+  const stop = watch([hubNow, o.owner], ([hub, owner]) => {
     kept.value = null;
     keptSlots.value = null;
     if (!owner) return;
     hub.thisDevice.deviceFeatures().then((c) => {
-      if (o.hub() === hub && c) kept.value = c;
+      if (hubNow() === hub && c) kept.value = c;
     }, () => undefined);
     hub.thisDevice.deviceSlots().then((c) => {
-      if (o.hub() === hub && c) keptSlots.value = c;
+      if (hubNow() === hub && c) keptSlots.value = c;
     }, () => undefined);
   }, { immediate: true });
   /** The switches asked for last: a reply that a later one overtook is not taken, so a switch never flips back. */
@@ -113,7 +116,7 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
         const n = ++asked;
         kept.value = { ...before, [id]: on };
         try {
-          const now = await o.hub().thisDevice.setDeviceFeature(id, on);
+          const now = await hubNow().thisDevice.setDeviceFeature(id, on);
           if (n === asked) kept.value = now;
         } catch (e) {
           if (n === asked) kept.value = before;
@@ -127,7 +130,7 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
     slots: () => keptSlots.value ?? localSlots.value,
     setSlot: async (slot, chosen) => {
       if (keptSlots.value) {
-        keptSlots.value = await o.hub().thisDevice.setDeviceSlot(slot, chosen);
+        keptSlots.value = await hubNow().thisDevice.setDeviceSlot(slot, chosen);
         return;
       }
       const next = { ...localSlots.value };

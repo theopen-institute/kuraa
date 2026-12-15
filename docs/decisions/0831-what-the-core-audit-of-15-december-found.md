@@ -111,7 +111,14 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - **R8. Paths and files read without stopping everyone.** Every `resolvePath` makes a synchronous `lstat` for each
   folder on the way and a `realpath`; making an image or adding files reads whole files synchronously
   (`writing.ts`); the hub's `pageFile` makes a `statSync` for every request. Folders found safe kept until the watcher
-  says they changed; reads made asynchronous, sizes compared before hashing.
+  says they changed; reads made asynchronous, sizes compared before hashing. *Done in part (worktree-async-paths): an
+  added image's or file's names tried by an asynchronous `lstat`, its size first, a file read and hashed only where its
+  size matches; the `existsSync`/`lstatSync` of the routes, saving, rooms, syncing and git's state asynchronous where
+  their function already was (`exists`, beside `present`): 168 such calls in the host to 110; the hub's and a host's API
+  paths ask no stat of the page's folder (`pageFile`). Left: `resolvePath`'s folders kept unchecked until the watcher
+  says they changed, not built: it would widen the race a link put in the workspace has (from between the check and the
+  use to until the watcher's event is handled, and for good where the watcher is off, stopped or not yet ready), and
+  take away `open()`'s second look (0792 F6) where there is no /proc; a resolve costs 17–27 µs, realpath 11 of them.*
 - **R9. The window's shell.** App.vue (2,088 lines) wires 38 composables, 79 names used before they are made;
   `ShellState` taken by 6. In steps: the host's answers the page polls for (`loadWorkspaceLink`'s five every five
   seconds, each pane's access every ten, `mayMake`) in one query layer fed by the change feed and still while hidden;

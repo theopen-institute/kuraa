@@ -90,6 +90,7 @@ export interface DeletedElsewhere {
   id: string;
   at: string;
   count: number;
+  paths: string[];
   by: string[];
   where: { trash: true } | { kept: string };
 }

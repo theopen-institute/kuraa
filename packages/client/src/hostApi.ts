@@ -287,6 +287,8 @@ export class HostApi {
   heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
   deletedElsewhere() { return this.json<{ notices: DeletedElsewhere[] }>('/api/deleted-elsewhere'); }
+  /** Them put back for everyone: those this person may change (0824). */
+  putBackDeletedElsewhere(id: string) { return this.json<{ back: string[] }>('/api/deleted-elsewhere/put-back', { method: 'POST', body: JSON.stringify({ id }) }); }
   seenDeletedElsewhere(id: string) { return this.json<{ ok: boolean }>('/api/deleted-elsewhere/seen', { method: 'POST', body: JSON.stringify({ id }) }); }
   /** Your answer to them: they go for everyone, or are put back as last saved. */
   answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }

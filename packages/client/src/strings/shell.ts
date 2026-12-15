@@ -273,6 +273,8 @@ export const shellStrings = {
     trash: 'They are in the Trash on this computer, if you need them back.',
     kept: (days: number) => `Kuraa keeps them on this computer for ${days} days, if you need them back.`,
     ok: 'OK',
+    putBack: 'Put them back for everyone',
+    putBackTitle: 'Bring them back as they were before they were deleted, on every device: those you may change',
   }, 'deleted elsewhere'),
 
   menu: messages('core', {

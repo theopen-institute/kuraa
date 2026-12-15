@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 113 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 114 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 124 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
@@ -600,9 +600,10 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0815](0815-partial-clones-list-kept-whole.md) | Partial clone's list kept whole | done |
 | [0818](0818-files-written-whole-everywhere.md) | Files written whole everywhere, and a folder emptied deletes nothing | done; changed by [0821](0821-deletions-made-outside-asked.md), [0823](0823-what-is-kept-found-again.md) |
 | [0819](0819-a-start-held-whole-by-its-genesis.md) | A fresh start held whole by its genesis | done |
-| [0821](0821-deletions-made-outside-asked.md) | Deletions made outside the app asked, and a folder taken away paused | done; changed by [0822](0822-deletions-from-other-devices-put-away.md) |
-| [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done; changed by [0823](0823-what-is-kept-found-again.md) |
+| [0821](0821-deletions-made-outside-asked.md) | Deletions made outside the app asked, and a folder taken away paused | done; changed by [0822](0822-deletions-from-other-devices-put-away.md), [0824](0824-put-back-for-everyone.md) |
+| [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done; changed by [0823](0823-what-is-kept-found-again.md), [0824](0824-put-back-for-everyone.md) |
 | [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done |
+| [0824](0824-put-back-for-everyone.md) | Put back for everyone, and the bars tried in a browser | done |
 
 ## Identity, keys and permissions
 

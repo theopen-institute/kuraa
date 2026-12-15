@@ -79,7 +79,7 @@ export class SpaceMoves {
         const aside = await this.port.keepAside(deleting);
         for (const p of deleting) await rm(this.host.resolvePath(p), { force: true });
         const by = mine ? await this.host.git.log({ from: [outcome.commit], not: [mine], merges: 'none', max: 20 }).catch(() => []) : [];
-        await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0 })
+        await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0, from: readNow, space: id })
           .catch((e) => this.host.log(`could not put away what another device deleted of a space: ${(e as Error).message}`));
       }
       await this.host.spaces.reread();

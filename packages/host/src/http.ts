@@ -86,6 +86,7 @@ export interface HostServed {
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
   /** Many files deleted on other devices, put away here, told to the person once (0822). */
   readonly deletedElsewhere: Pick<IncomingDeletions, 'notices' | 'dismiss'>;
+  putBackDeletedElsewhere(id: string): Promise<string[]>;
   peersForInvites(): Promise<Peers>;
 }
 
@@ -244,6 +245,11 @@ const workspaceRoutes: Route[] = [
 
   // Many files deleted on other devices, put away here (0822): told once, then seen.
   route('GET', '/api/deleted-elsewhere', async ({ host, res }) => send(res, 200, { notices: host.deletedElsewhere.notices() })),
+  // Put back for everyone, by whoever could have deleted them (0824).
+  route('POST', '/api/deleted-elsewhere/put-back', async ({ host, req, res }) => {
+    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+    send(res, 200, { back: await host.putBackDeletedElsewhere(id) });
+  }),
   route('POST', '/api/deleted-elsewhere/seen', async ({ host, req, res }) => {
     const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
     host.deletedElsewhere.dismiss(id);

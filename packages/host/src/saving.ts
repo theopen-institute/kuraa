@@ -65,19 +65,20 @@ export class Saving {
     assertInTurn(this.host.serial, 'flushNow');
     stopTimers(rec, ['flush']);
     if (!rec.dirty || !leads(rec) || rec.gone) return;
+    // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
+    // room taken for one whose folder was deleted; kept (its journal, or the room cache), tried again, and said. Asked
+    // before git's state, which a folder gone leaves unread or paused, and so unsaid.
+    if (!(await this.host.folder.here())) {
+      const e = new HttpError(503, FOLDER_AWAY);
+      this.saveFailed(rec, e);
+      throw e;
+    }
     const st = at ?? (await this.host.readGitState());
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
       if (!rec.session) await this.saveUnsaved(rec);
       if (st.branch !== this.port.gitState().branch || st.operation !== this.port.gitState().operation || st.format !== this.port.gitState().format) void this.host.checkGit();
       return;
-    }
-    // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
-    // room taken for one whose folder was deleted; kept (its journal, or the room cache), and tried again.
-    if (!(await this.host.folder.here())) {
-      const e = new HttpError(503, FOLDER_AWAY);
-      this.saveFailed(rec, e);
-      throw e;
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
     const space = this.port.widened(rec);

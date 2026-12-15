@@ -230,6 +230,8 @@ export async function workspaceHealth(o: {
   peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
+  /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
+  fetched: boolean;
   now?: number;
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
@@ -238,7 +240,7 @@ export async function workspaceHealth(o: {
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
-    pastVersionsHealth(o.repo, o.facts).catch(() => null),
+    pastVersionsHealth(o.repo, o.facts, o.fetched).catch(() => null),
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
   ]);
   return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies };

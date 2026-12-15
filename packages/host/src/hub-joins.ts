@@ -22,6 +22,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';
 import type { ServersToCopyFrom } from './peers/join.js';
+import type { PastVersionsSetting } from './peers/letGo.js';
 import type { PeerNode } from './peers/node.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { YouKeeper } from './youStore.js';
@@ -90,6 +91,8 @@ export interface HubJoinsPort {
   /** A workspace taken off the list (Hub.remove), in a turn of its own once it is not opening. */
   remove(id: string): Promise<unknown>;
   peerOptions(): PeerOptions;
+  /** The device's setting for past versions (0756), the hub's: a node joining or copying follows it from the first fetch. */
+  pastVersions(): PastVersionsSetting;
   joinName(): string | undefined;
   apartFor(): ((dir: string) => Promise<void>) | undefined;
   opaque(): OpaqueRunner | undefined;
@@ -239,7 +242,7 @@ export class HubJoins {
           const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
-          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor() });
+          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -366,7 +369,7 @@ export class HubJoins {
       signal: this.p.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.p.log(`[${id}] ${m}`), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.p.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),
-      apart: this.p.apartFor(),
+      apart: this.p.apartFor(), pastVersions: this.p.pastVersions(),
     });
     return { node: copied.node, sealedWait: !!copied.sealedWait };
   }

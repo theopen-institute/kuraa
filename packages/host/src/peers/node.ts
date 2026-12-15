@@ -656,6 +656,7 @@ export class PeerNode {
     }
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
+    this.history.followSetting();
     await this.membership.self.syncPerson();
     // The members the join learned of: just paired, so dialled.
     for (const m of await this.identity.members()) this.dial(m.key);

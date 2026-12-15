@@ -369,20 +369,20 @@ describe('a round of letting go', () => {
     await letGoRound(h.inner, h.copies, { minBytes: 1000 });
     // The device's facts (0831 R7): what every workspace's node on it notes, and its Health reads.
     const facts = new PastVersionsFacts();
-    expect(await pastVersionsHealth(h.inner, facts)).toMatchObject({ letGo: { versions: 2, bytes: 5011 * 2 }, checked: null, lacking: null });
+    expect(await pastVersionsHealth(h.inner, facts, true)).toMatchObject({ letGo: { versions: 2, bytes: 5011 * 2 }, checked: null, lacking: null });
     h.lie();
     await audit(h.inner, h.copies, { facts });
-    expect((await pastVersionsHealth(h.inner, facts)).checked).toMatchObject({ asked: 2, wrong: 2, unanswered: 0 });
+    expect((await pastVersionsHealth(h.inner, facts, true)).checked).toMatchObject({ asked: 2, wrong: 2, unanswered: 0 });
     // None to be had: said, with how many.
     await fetchBack(h.inner, { ...h.copies, get: async () => new Map() }, { facts });
-    expect((await pastVersionsHealth(h.inner, facts)).lacking).toMatchObject({ versions: 2 });
+    expect((await pastVersionsHealth(h.inner, facts, true)).lacking).toMatchObject({ versions: 2 });
     // All back: no longer said.
     await fetchBack(h.inner, h.copies, { facts });
-    expect(await pastVersionsHealth(h.inner, facts)).toMatchObject({ letGo: { versions: 0 }, lacking: null });
+    expect(await pastVersionsHealth(h.inner, facts, true)).toMatchObject({ letGo: { versions: 0 }, lacking: null });
     // Another device's facts are its own; the device closing lets go of them.
-    expect((await pastVersionsHealth(h.inner, new PastVersionsFacts())).checked).toBeNull();
+    expect((await pastVersionsHealth(h.inner, new PastVersionsFacts(), true)).checked).toBeNull();
     facts.close();
-    expect((await pastVersionsHealth(h.inner, facts)).checked).toBeNull();
+    expect((await pastVersionsHealth(h.inner, facts, true)).checked).toBeNull();
   });
 
   it('fetches back at once what it let go of in a space its person reads no more, and keeps the rest let go of', async () => {

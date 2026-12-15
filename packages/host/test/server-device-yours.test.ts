@@ -78,7 +78,7 @@ async function serverDevice(ada: Person, source: Parameters<typeof forServerDevi
   const box = newBoxKeys();
   const start = async () => {
     const started = await startHub({
-      defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
+      root: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
       you: { dir: join(home, 'you'), serverDevice: { found: false, source: async () => forServerDevice(source) } }, hosts: { timings: FAST },
       ...(deviceServer ? { deviceServer } : {}),
       serverDeviceListed: join(home, 'yours-listed.json'),

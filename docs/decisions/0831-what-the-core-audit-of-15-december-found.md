@@ -184,7 +184,8 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 ## Later
 
 - R2: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them given a `Turn` (about 80 callers), so that
-  `assertInTurn` can go.
+  `assertInTurn` can go. *Done (worktree-turn-rest): they, saving, room closing, `setAsideInSpace`, the features' header
+  fields and own files, and what calls them take it; `assertInTurn` and the queue's `inTurn` gone.*
 - R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`).
 - R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's
   contract).

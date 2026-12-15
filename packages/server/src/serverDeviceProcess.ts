@@ -444,7 +444,7 @@ class DeviceSide {
     if (m.op === 'publishedPage') return hub.publishedPage(m.args[0]);
     if (m.op === 'copyFrom') {
       const before = new Set(hub.list().map((x) => x.id));
-      const got = await hub.copyFrom(m.args[0]);
+      const got = await hub.joining.copyFrom(m.args[0]);
       return { id: got.id, added: !before.has(got.id) };
     }
     throw new Error('No such call');

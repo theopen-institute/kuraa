@@ -36,12 +36,13 @@ import type { SettingsView } from './settings.js';
 import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
 import type { HubFolders } from './hub-folders.js';
+import type { HubJoins } from './hub-joins.js';
 import type { NewerData } from './base/newerData.js';
 import type { YoursNow } from './yourWorkspaces.js';
 import type { ServerShown } from './yourServers.js';
 import type { ServerGivenShown } from './peers/serverAdd.js';
 import type { BackupMade, BackupOffer } from './backupMaking.js';
-import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
+import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -83,9 +84,6 @@ export interface HubServed {
   listing(): HubList;
   create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
   backupOffers(): Promise<BackupOffer[]>;
-  join(invitation: string, progress?: string, goOn?: boolean, replaces?: string): Promise<HubWorkspace>;
-  joinStatus(progress: string): JoinStatus | null;
-  fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }>;
   remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
   mayDelete(id: string): Promise<string | null>;
   deleteWorkspace(id: string): Promise<PutAway | null>;
@@ -117,6 +115,8 @@ export interface HubParts {
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
   readonly places: Pick<HubFolders, 'openFolder' | 'folders' | 'found' | 'move'>;
+  /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
+  readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -394,9 +394,9 @@ const ownerRoutes: HubRoute[] = [
     }
   }),
   // A workspace from a git repository by its address (0788): one of your backups, that workspace; else a copy of it.
-  route('POST', '/hub/api/workspaces/repository', ['owner', 'add'], async ({ hub, own, req, res }) => {
+  route('POST', '/hub/api/workspaces/repository', ['owner', 'add'], async ({ parts, own, req, res }) => {
     const b = await readChecked(req, body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }));
-    const { added, yours } = await hub.fromRepository(b.url, b.progress);
+    const { added, yours } = await parts.joining.fromRepository(b.url, b.progress);
     return send(res, 201, { workspace: own.shown(added), ...(yours ? { yours: true } : {}) });
   }),
   route('GET', '/hub/api/folders', 'owner', async ({ parts, q, res }) => send(res, 200, await parts.places.folders(q.get('path'), q.get('hidden') === '1'))),
@@ -673,7 +673,7 @@ const workspaceRoutes: HubRoute[] = [
     await own.readOwnIds();
     return send(res, 200, hub.listing());
   }),
-  route('POST', '/hub/api/workspaces', 'add', async ({ hub, own, req, res }) => {
+  route('POST', '/hub/api/workspaces', 'add', async ({ hub, parts, own, req, res }) => {
     const b = await readChecked(req, z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
@@ -686,7 +686,7 @@ const workspaceRoutes: HubRoute[] = [
       const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress);
       return send(res, 201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
-    return send(res, 201, { workspace: own.shown(await hub.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
+    return send(res, 201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
   }),
   route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
@@ -729,8 +729,8 @@ const workspaceRoutes: HubRoute[] = [
 ];
 
 /** How a join is going (JoinStatus), by the id the app gave it. */
-function joinStatus({ hub, res, params }: HubContext): void {
-  const status = JOIN_ID.test(params[0]!) ? hub.joinStatus(params[0]!) : null;
+function joinStatus({ parts, res, params }: HubContext): void {
+  const status = JOIN_ID.test(params[0]!) ? parts.joining.joinStatus(params[0]!) : null;
   return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
 }
 
@@ -744,11 +744,11 @@ export const HUB_ROUTES: readonly HubRoute[] = [...workspaceRoutes, ...peopleRou
  * it holds only by `kuraa-server list`.
  */
 export const SERVER_ROUTES: readonly HubRoute[] = [
-  route('POST', '/hub/api/workspaces', 'add', async ({ hub, req, res }) => {
+  route('POST', '/hub/api/workspaces', 'add', async ({ parts, req, res }) => {
     const b = await readChecked(req, body({ kind: opaque }).loose());
     if (b.kind !== 'join') throw new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own');
     const { invitation, progress } = checked(joinIn('Give an invite link for a server'), b);
-    return send(res, 201, { workspace: await hub.join(invitation, progress) });
+    return send(res, 201, { workspace: await parts.joining.join(invitation, progress) });
   }),
   route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
   // A workspace let go of (kuraa server remove <id>): off the list, and its copy here taken away; the server

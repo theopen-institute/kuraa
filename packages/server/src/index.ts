@@ -367,7 +367,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     // Its DHT node as its workspaces make it (node.ts): the listener may make it first.
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
-    join: (link) => hub.hub.join(link),
+    join: (link) => hub.hub.joining.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {

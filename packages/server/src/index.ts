@@ -50,6 +50,11 @@ import { smtpMailer, type Mailer } from './mail.js';
 
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
 export type { Mail, Mailer } from './mail.js';
+// What the program (apps/kuraa, 0838) asks of the role beside the above: the settings its command line reads and
+// names, a recovery key for the accounts made, and a server device's process, which the released program runs.
+export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
+export { newAccountsRecoveryKey } from './accountsKey.js';
+export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -541,7 +546,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
 /** The folders this process holds (lockFolder). */
 const heldHere = new Set<string>();
 
-/** Another server holds the folder (0121): a refusal, not a version that failed to start (selfupdate.ts counts none). */
+/** Another server holds the folder (0121): a refusal, not a version that failed to start (apps/kuraa's selfupdate.ts counts none). */
 export class LockHeld extends Error {}
 
 /**

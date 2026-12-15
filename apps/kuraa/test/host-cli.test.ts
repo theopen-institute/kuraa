@@ -33,7 +33,7 @@ describe('pnpm host', () => {
     const settings = join(base, 'app', 'settings.json');
     mkdirSync(join(base, 'app'));
     writeFileSync(settings, JSON.stringify({ workspaces: root, runCode: false }));
-    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/server/src/host-cli.ts', '--settings', settings, '--port', '0', '--token', 'cli-token'], {
+    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['apps/kuraa/src/host-cli.ts', '--settings', settings, '--port', '0', '--token', 'cli-token'], {
       cwd: join(import.meta.dirname, '../../..'),
       env: { ...process.env },
     });
@@ -68,7 +68,7 @@ describe('pnpm host', () => {
     writeFileSync(settings, JSON.stringify({ runCode: false }));
     // Run as a release's service runs it (0311: release.ts tells the command line, host-released.ts).
     const asService = 'data:text/javascript,globalThis.kuraaServer={service:true,updateItself(){}}';
-    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['--import', asService, 'packages/server/src/host-cli.ts', '--dir', dir, '--init', '--settings', settings, '--port', '0', '--static', base], {
+    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['--import', asService, 'apps/kuraa/src/host-cli.ts', '--dir', dir, '--init', '--settings', settings, '--port', '0', '--static', base], {
       cwd: join(import.meta.dirname, '../../..'),
       env: { ...process.env, KURAA_TOKEN: 'service-secret-token' },
     });
@@ -91,7 +91,7 @@ describe('pnpm host', () => {
       try {
         // Its own settings, and a time to give up: started, it would run until stopped.
         const settings = join(temp('kuraa-empty-token-'), 'settings.json');
-        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/server/src/host-cli.ts', '--settings', settings, '--port', '0', '--host', '0.0.0.0'], {
+        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['apps/kuraa/src/host-cli.ts', '--settings', settings, '--port', '0', '--host', '0.0.0.0'], {
           cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8', stdio: 'pipe', env: { ...process.env, KURAA_TOKEN: '', KURAA_YOU: 'off' }, timeout: 30_000,
         });
         return { status: 0, stderr: '' };
@@ -106,7 +106,7 @@ describe('pnpm host', () => {
   it('refuses the flags that are gone, saying why', () => {
     const r = (() => {
       try {
-        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/server/src/host-cli.ts', '--manage-person'], { cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8', stdio: 'pipe' });
+        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['apps/kuraa/src/host-cli.ts', '--manage-person'], { cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8', stdio: 'pipe' });
         return '';
       } catch (e) {
         return String((e as { stderr: string }).stderr);

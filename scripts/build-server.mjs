@@ -1,4 +1,4 @@
-// Builds the server as released (decision 0052): kuraa (packages/server/src/
+// Builds the server as released (decision 0052): kuraa (apps/kuraa/src/
 // release.ts: one program, a host or, with `server`, a server, 0099) bundled into
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:
@@ -69,7 +69,7 @@ const nativeAddons = {
 };
 
 await build({
-  entryPoints: [join(ROOT, 'packages/server/src/release.ts')],
+  entryPoints: [join(ROOT, 'apps/kuraa/src/release.ts')],
   // Started by kuraa-host.mjs, which first gives it and components the modules they share (0196: host-shared.mjs).
   outfile: join(dir, 'kuraa-host-main.mjs'),
   bundle: true,

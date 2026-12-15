@@ -253,6 +253,9 @@ export interface ServerGivenShown {
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
+  // Your settings' store handed over to be carried, sealed (0830): by a link for a server to it, as `add`; kept apart
+  // there as yours, never listed among your workspaces, and given back to your recovery key at the meeting point.
+  | { t: 'keep-settings'; link: string; by: string; as?: AsIdentity }
   | { t: 'claim'; claim: string; as?: AsIdentity }
   | { t: 'people'; as?: AsIdentity }
   | { t: 'admin-words'; as?: AsIdentity }
@@ -417,6 +420,7 @@ const as = z.custom<AsIdentity>((v) => !!v && typeof v === 'object');
 /** A request as received, by its kind. */
 const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('add'), link: z.string().max(64 * 1024), by: z.string().catch('').transform((by) => by.slice(0, 200)), as }),
+  z.object({ t: z.literal('keep-settings'), link: z.string().max(64 * 1024), by: z.string().catch('').transform((by) => by.slice(0, 200)), as }),
   z.object({ t: z.literal('claim'), claim: z.string().regex(SECRET), as }),
   z.object({ t: z.enum(['people', 'admin-words']), as }),
   z.object({ t: z.enum(['remove-admin', 'owner']), id: hexKey, as }),

@@ -64,13 +64,13 @@ export interface NodeOptions extends DeviceFor {
   branchesSealedOnly?: boolean;
   /**
    * A workspace made here founded unsealed, as before 0778, and never sealed by the carry (carries/workspace-sealed):
-   * your settings' store's (whether it is sealed is not decided, 0778), and a test's, trying what an unsealed workspace
-   * still does until the unsealed way goes (0073, *Decided* 15).
+   * a test's, trying what an unsealed workspace still does until the unsealed way goes (0073, *Decided* 15). Your
+   * settings' store is sealed too since 0830.
    */
   unsealed?: boolean;
   /**
-   * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
-   * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
+   * Whether this device keeps the current content alone, not the full history: it lets go of past versions of large
+   * files (0756), and still carries for others in a sealed workspace, whole (0829). Default: as the device's setting
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
    */
   currentContent?: boolean;

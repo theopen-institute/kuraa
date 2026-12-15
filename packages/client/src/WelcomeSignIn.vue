@@ -135,7 +135,7 @@ function start() {
           <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="500" data-testid="welcome-recover-address" @input="found = null">
           <p class="menu-facts">{{ S.settings.recoverAddressAbout }}</p>
         </div>
-        <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.workspaces.length) }}</p>
+        <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.members ?? [], found.workspaces.length) }}</p>
         <RecoveryPanel :preview="findYours" :recover="recoverYours" :action="S.settings.recoverAction" tid="welcome-recover" @recovered="arrivedHere" />
       </template>
       <template v-else-if="person.account">

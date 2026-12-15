@@ -319,7 +319,7 @@ const peopleRoutes: HubRoute[] = [
   // address given, and what they hold of yours, with the keys to keep as every recovery shows them; then recovered with
   // what they gave, your workspaces offered to copy from them.
   route('POST', '/hub/api/recover/find', 'owner', async (c) => {
-    const { line, address } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), address: z.string().trim().max(500).optional() }, { error: 'Your recovery key (line), and where one of your servers is, if you know (address)' }));
+    const { line, address } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), address: z.string().trim().max(8000).optional() }, { error: 'Your recovery key (line), and where to look, if you know: one of your servers’ address, or a link to one of your workspaces (address)' }));
     return send(c.res, 200, await c.own.findByRecoveryKey(line, address || undefined));
   }),
   route('POST', '/hub/api/recover', 'owner', async (c) => {

@@ -25,6 +25,13 @@ import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 const LET_GO_MS = 1000;
 /** How long a copy waits for the records of the device it came from before it may make a base (mayMakeBase). */
 const RECORDS_AWAITED_MS = 60_000;
+/**
+ * How long a copy of a sealed workspace from a carrier waits for its history before it passes its revocations on
+ * (awaitHistory), at most; and how long nothing more brought in from the sealed packs says it has come: a log is read as
+ * its blocks arrive, and brought in a part at a time.
+ */
+const HISTORY_AWAITED_MS = 10 * 60_000;
+const HISTORY_QUIET_MS = 20_000;
 
 /** What membership and policy reach of the node they are part of (node.ts builds it): each read when asked. */
 export interface MembershipContext {
@@ -90,6 +97,13 @@ export class NodeMembership {
    * making a base then made a second one, beside the base the workspace already had (seen on CI, yourWorkspaces.test).
    */
   private recordsAwaited: { keys: Set<string>; timer: NodeJS.Timeout } | null = null;
+  /**
+   * A copy of a sealed workspace from a carrier alone, which starts with none of its history (0757, join.ts), waiting
+   * for it (0830): until what it brings in from the sealed packs has gone quiet a while, or long enough has passed, it
+   * holds the workspace no more than a copy still copying does (Self, holdsWorkspace), so that the keys it revokes (a
+   * recovery's, left behind) are cut after what they wrote, as far as the carrier holds it, not before all of it.
+   */
+  private historyAwaited: { came: () => void; most: NodeJS.Timeout; quiet: NodeJS.Timeout | null } | null = null;
 
   constructor(private readonly ctx: MembershipContext) {
     const o = () => ctx.options();
@@ -106,7 +120,7 @@ export class NodeMembership {
       revokedFile: () => o().revokedFile,
       keys: () => o().keys,
       branchTips: () => branchTips(o().git),
-      holdsWorkspace: () => !o().joining && !o().copying,
+      holdsWorkspace: () => !o().joining && !o().copying && !this.historyAwaited,
       unsealed: () => !!o().unsealed,
     });
     // Letting a device in, and what it reaches of this node.
@@ -301,8 +315,36 @@ export class NodeMembership {
     return true;
   }
 
-  /** The node closing: no base made when the wait for a copy's records ends. */
+  /** A copy that starts with none of its history waits for it (historyAwaited); `came`, called when it comes or the wait ends. */
+  awaitHistory(came: () => void): void {
+    this.historyCame();
+    const most = setTimeout(came, HISTORY_AWAITED_MS);
+    most.unref?.();
+    this.historyAwaited = { came, most, quiet: null };
+  }
+
+  /** Some of its history brought in: come once nothing more is, a while. */
+  historyBrought(): void {
+    const w = this.historyAwaited;
+    if (!w) return;
+    if (w.quiet) clearTimeout(w.quiet);
+    w.quiet = setTimeout(w.came, HISTORY_QUIET_MS);
+    w.quiet.unref?.();
+  }
+
+  /** Its history come, or the wait over: whether it was waited for. */
+  historyCame(): boolean {
+    const w = this.historyAwaited;
+    if (!w) return false;
+    clearTimeout(w.most);
+    if (w.quiet) clearTimeout(w.quiet);
+    this.historyAwaited = null;
+    return true;
+  }
+
+  /** The node closing: no base made when the wait for a copy's records ends; no wait for history. */
   close(): void {
     if (this.recordsAwaited) clearTimeout(this.recordsAwaited.timer);
+    this.historyCame();
   }
 }

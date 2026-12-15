@@ -14,6 +14,7 @@ import { personKeys, readInviteLink, startHub, type Person, type RunningHub } fr
 import { listServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
 import { readXwingStatement } from '@kuraa-writer/host';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
+import { carriable, spaceKeyRecordKey } from '../../host/src/peers/spaceKeys.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 let testnet: Testnet;
@@ -49,13 +50,15 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 /** Your settings' workspace, as the hub keeps it (youStore.ts): its source, and joining another's. */
 interface Keeper { host: unknown; source(): Promise<unknown>; join(src: unknown): Promise<void> }
 
-/** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. */
-async function computer(ada: Person, name: string) {
+/** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. Her settings unsealed, unless `sealed` (0830). */
+async function computer(ada: Person, name: string, o: { sealed?: boolean; personFile?: string } = {}) {
   const home = tmp(name);
   const h: RunningHub = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
     hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
-    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name, unsealed: true },
+    // With a person file of its own, its device key the one it signs your settings with, as the app's is; else one of its own.
+    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, ...(o.personFile ? {} : { signing: crypto.keyPair() }), computer: name, ...(o.sealed ? {} : { unsealed: true }) },
+    ...(o.personFile ? { personFile: o.personFile } : {}),
     log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
   });
   running.push(h);
@@ -69,7 +72,7 @@ async function computer(ada: Person, name: string) {
 }
 
 async function server(): Promise<RunningServer> {
-  const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, settings: { fixed: [], applied: {}, released: false } });
+  const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, settings: { fixed: [], applied: {}, released: false }, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server] ${m}`) } : {}) });
   running.push(s);
   return s;
 }
@@ -182,6 +185,8 @@ describe('your servers (0442)', () => {
     const s = await serverWithWeb();
     const offer = await pairServer(s.data);
     expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    // The pairing's wait for it settled, so nothing asks the server once it is closed.
+    expect(await offer.until).toBe('paired');
 
     // Made one of her devices, from Your servers: a one-time link to its page.
     const made = await laptop.call<{ link: string; expires: number }>(`/hub/api/servers/${s.key}/device`, { method: 'POST' });
@@ -233,6 +238,7 @@ describe('your servers (0442)', () => {
     const offer = await pairServer(s.data);
     const paired = await laptop.call<{ server: WithRole }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) });
     expect(paired.status).toBe(201);
+    expect(await offer.until).toBe('paired');
     expect(paired.body.server).toMatchObject({ key: s.key, role: 'owner', newWorkspaces: true });
     const people = await laptop.call<People>(`/hub/api/servers/${s.key}/people`);
     expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
@@ -296,6 +302,7 @@ describe('your servers (0442)', () => {
     const s = await server();
     const offer = await pairServer(s.data);
     expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    expect(await offer.until).toBe('paired');
 
     // Made on the laptop with the server ticked; held by the server.
     const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key] }) });
@@ -373,4 +380,90 @@ describe('your servers (0442)', () => {
     expect(links.find((l) => l.id === theirs)?.state).toBe('active');
     expect(links.find((l) => l.id !== theirs)?.state).toBe('revoked');
   }, 120_000);
+
+  it('carries Ada’s settings sealed once paired, reading none of them, and gives them back to her recovery key alone, every computer of hers lost (0830)', async () => {
+    const keys = await personKeys();
+    const file = join(tmp('person'), 'person.json');
+    const ada = await keys.createPerson('Ada', file);
+    const line = (await keys.recoveryLine(file))!;
+    const laptop = await computer(ada, 'Laptop', { sealed: true, personFile: file });
+    type Store = { people(): Promise<{ servers: { key: string }[]; sealed?: unknown }>; node: { ws: { id: string } } };
+    const storeOf = (k: Keeper) => (k.host as { host: { peers: Store } }).host.peers;
+    // Her settings sealed from their start, as every workspace is; one of them hers alone to know.
+    await until(async () => !!(await storeOf(laptop.you).people()).sealed, 20_000, 'Ada’s settings sealed');
+    expect((await laptop.call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { color: '#a83279' } }) })).status).toBe(200);
+    const s = await server();
+
+    // Paired: her settings handed to it at once, carried as its server.
+    const offer = await pairServer(s.data);
+    expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    expect(await offer.until).toBe('paired');
+    await until(async () => (await storeOf(laptop.you).people()).servers.some((x) => x.key === s.key), 60_000, 'the server carrying Ada’s settings');
+    // Kept there as hers once joined.
+    const keptNow = () => {
+      try {
+        return JSON.parse(readFileSync(join(s.data, 'settings-kept.json'), 'utf8')) as Record<string, { workspace: string }>;
+      } catch {
+        return null;
+      }
+    };
+    await until(() => !!keptNow()?.[ada.id], 30_000, 'the server to keep them as Ada’s');
+    const kept = keptNow()!;
+    expect(kept[ada.id]?.workspace).toBe(storeOf(laptop.you).node.ws.id);
+    // The laptop's sealed pack log of her settings, with her change in it, and its keys, carried whole by the server
+    // before the laptop is lost: what a recovery has to come back to.
+    type Packs = { node: { ws: { id: string }; identity: { policy(): Promise<{ everyone: string }> }; sealedPacks: { held(core: string): Promise<{ length: number; held: number[] } | null>; carriedHeld(core: string): Promise<{ length: number; held: number[] } | null> }; spaceKeys: { records(space: string): Promise<Parameters<typeof spaceKeyRecordKey>[0][]> } } };
+    const onLaptop = storeOf(laptop.you) as unknown as Packs;
+    const onServer = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: { peers?: Packs } }> }).hosts.values()].map((h) => h.host.peers).find((p) => p?.node.ws.id === onLaptop.node.ws.id);
+    const everyone = (await onLaptop.node.identity.policy()).everyone;
+    const storeGit = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
+    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
+    const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
+    await until(() => {
+      try {
+        return Object.values(mine()?.refs ?? {}).includes(head());
+      } catch {
+        return false;
+      }
+    }, 30_000, 'her change in the laptop’s pack log of her settings');
+    await until(async () => {
+      const server = onServer();
+      const core = mine()!.binding.core;
+      const held = await onLaptop.node.sealedPacks.held(core);
+      const carried = server ? await server.node.sealedPacks.carriedHeld(core) : null;
+      if (!server || !held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
+      const keys = new Set((await server.node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
+      return (await onLaptop.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+    }, 60_000, 'the laptop’s pack log of her settings, and its keys, carried whole by the server');
+
+    // Every computer of hers lost: a new one, with her recovery key alone.
+    await laptop.h.close();
+    const base = tmp('new');
+    const fresh = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(base, 'workspaces.json'), you: { dir: join(base, 'you') }, deviceName: 'New', personFile: join(base, 'kuraa', 'person.json'),
+      hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
+      peers: { bootstrap: testnet.bootstrap as never, lan: false },
+      log: process.env.PEER_LOG ? (m) => console.log(`[New] ${m}`) : () => undefined,
+    });
+    running.push(fresh);
+    const call = async <T>(path: string, body?: unknown): Promise<{ status: number; body: T }> => {
+      const r = await fetch(fresh.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${fresh.token}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return { status: r.status, body: (await r.json()) as T };
+    };
+    const found = await call<{ id: string; settings: boolean; workspaces: unknown[] }>('/hub/api/recover/find', { line });
+    expect([found.status, found.body]).toEqual([200, expect.objectContaining({ id: ada.id, settings: true, workspaces: [] })]);
+    expect((await call('/hub/api/recover', { line, keep: [] })).status).toBe(200);
+    // Her settings' store taken from the server: the same store, copied as any computer of hers copies it.
+    const freshYou = (fresh.hub as unknown as { you: Keeper }).you;
+    await until(() => {
+      try {
+        return storeOf(freshYou).node.ws.id === kept[ada.id]!.workspace;
+      } catch {
+        return false;
+      }
+    }, 60_000, 'Ada’s settings’ store copied from the server');
+    // What is in it opened here with her recovery key (0830, step 4), the laptop that wrote it cut by the recovery: taken
+    // from the server as far as it carried it, what the laptop wrote while it was hers.
+    await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer');
+  }, 240_000);
 });

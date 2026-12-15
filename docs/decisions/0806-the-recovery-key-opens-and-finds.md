@@ -5,6 +5,10 @@ changes: [0616, 0702, 0708, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0828](0828-one-recovery-pushed-or-pulled.md) and [0830](0830-your-servers-carry-your-settings-sealed.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-15); all six steps built (0, 4, 1, 5, 2, 3: step 4 before step 1, by the owner's word:
 step 1 seals to the backup key's X-Wing half, as 0755 has everything carriers keep).** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
@@ -157,19 +161,22 @@ door asks for one by address, or for a link from someone in one of your workspac
    `Identity.sealing`'s `onceOfKey`). Safe as it was: carriers still keep only what a reader's key made, so nothing a key
    makes after it is let go of reaches a reader through them; a lockbox gives its epoch's key or none (the signer checks
    it against the epoch's name); and an epoch by a key no one's now is no head to seal under, the next sealing following
-   it with a new one. *Built.*
+   it with a new one. *Built.* Extended to the pack logs such a key signed, its commits, and your settings, by
+   [0830](0830-your-servers-carry-your-settings-sealed.md) (its point 5).
 
 ## Not decided
 
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device
-  for each member, against a link asked of a colleague.
+  for each member, against a link asked of a colleague. *Settled in part by [0828](0828-one-recovery-pushed-or-pulled.md): they wait at
+  their workspaces' meeting places, found by a link; whether at each person's too stays open there.*
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and
   your workspaces as long as it holds them now.
 - A link from someone in one of your workspaces, at the door, where no server of yours is: joining by it brings your
   log in the workspace's records, but the welcome joins only as an identity. Whether the door takes such a link (the
   workspace copied as no one, then your identity recovered from its records), or the person makes a new identity and
-  follows your lost one's place (0738).
+  follows your lost one's place (0738). *Settled by [0828](0828-one-recovery-pushed-or-pulled.md): neither; the link
+  names a workspace whose devices wait at its meeting place, and answer the backup key's holder as your servers do.*
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken
   by, but a server device holds its copy in a process that runs only while it is opened (by a passkey of yours, 0709).
   Whether a server keeps a copy of the store apart, as it is (sealed by your settings key, which step 1 seals to your

@@ -32,6 +32,7 @@ import type { CredentialStore, WorkspacesServed } from './given-here.js';
 import type { ComponentClient, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
 import type { Held } from './selfWrites.js';
 import type { MadeFrom } from './madefrom.js';
+import type { Device } from './device.js';
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -277,6 +278,8 @@ export interface HostFiles {
 
 /** What the host serves its parts beside the files: runs, renders, the device's budget and memory, notices. */
 export interface HostServices {
+  /** The device's own state (device.ts, 0831 R7): what every host on the device shares. */
+  readonly device: Device;
   readonly runner: Runner;
   readonly renders: Renders;
   readonly drawings: Drawings;

@@ -1410,15 +1410,11 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   navDrawn,
   treeViews,
   placed,
-  layout,
   panesArea,
   status,
-  editingSettings,
   docMenu,
   updateWaiting,
-  notice,
   severalSignedIn,
-  settings,
   paneApp: () => paneApp,
 });
 /** The peek's own (0490), for what is within it. */

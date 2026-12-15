@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { recoveryKeyLine } from '../../kernel/src/recoveryKey.js';
 import { nextDigest } from '../../host/src/peers/kel.js';
-import { PersonKeys } from '../../host/src/peers/person.js';
+import { PersonKeys } from '../../host/src/peers/personKeys.js';
 import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';

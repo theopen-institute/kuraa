@@ -8,15 +8,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-273 not decided and 389 left for later, in 304 records.
+278 not decided and 391 left for later, in 307 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 93
+- [Reading and research](#reading-and-research): 99
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 87
+- [Sync, history and backups](#sync-history-and-backups): 88
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -588,6 +588,25 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
 
 - A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
+
+### [0811](0811-cloud-voices-on-an-iphone.md) Cloud voices on an iPhone
+
+*Not decided* ([Not decided](0811-cloud-voices-on-an-iphone.md#not-decided)):
+
+- A reading gone on from the lock screen after a long pause, the app suspended by the system meanwhile: iOS may have taken the host's listening socket (TN2277).
+
+### [0812](0812-kokoro-on-an-iphone.md) Kokoro on an iPhone
+
+*Not decided* ([Not decided](0812-kokoro-on-an-iphone.md#not-decided)):
+
+- Whether to go on after the spike: the owner's, on its figures (speed, memory on a 4 GB phone, battery).
+- Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
+- The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
+
+*Later* ([Later](0812-kokoro-on-an-iphone.md#later)):
+
+- A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
+- The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
 
 ## The window
 
@@ -1478,6 +1497,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
 
 - Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
+
+### [0815](0815-partial-clones-list-kept-whole.md) Partial clone's list kept whole
+
+*Not decided* ([Not decided](0815-partial-clones-list-kept-whole.md#not-decided)):
+
+- When letting past versions go stops being experimental (0803's Not decided).
 
 ## Identity, keys and permissions
 

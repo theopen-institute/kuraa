@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddAnswer } from '../src/peers/serverAdd.js';
-import { PersonKeys, type Person } from '../src/peers/person.js';
+import type { Person } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 const answers: AddAnswer[] = [];
 vi.mock('../src/peers/serverAdd.js', async (original) => ({

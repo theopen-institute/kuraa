@@ -1,12 +1,12 @@
 ---
-status: in progress
+status: done
 area: process
 ---
 # 0792 · What the architecture review of 15 December found
 
 > Follows [0613](0613-what-the-core-review-of-10-december-found.md).
 
-**Status: accepted; a list being worked through.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's
+**Status: done (2026-12-15): every item worked through, each struck below by its branch or record; what an item left is said at it.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's
 architecture. Evaluate the use of encapsulation into core modules and components. Judging by code and complexity, what
 modules/components are most overdue for a thorough code audit? Where do the greatest risks and vulnerabilities lay?
 Where might significant refactoring be needed?"* Then, of the answer: *"Do everything you suggest, in the order you
@@ -133,7 +133,17 @@ pure moves and narrowed types, behaviour unchanged.
   the host's modules still importing the leaf through their old places (a sweep, once other branches have merged).*
 - **R3. person.ts's process-wide state.** 61 exports, 42 importers; `several`, `underApp`, `development`,
   `peopleHere`, `heldHere` at module level, and the run-time cycle credentials/storedKeys/boxKey ↔ person. A
-  `PersonStore` owned per hub.
+  `PersonStore` owned per hub. *Done (person-store): `PersonStore` (peers/base/personStore.ts), the device's people
+  and key stores as one object: `several`, each person's folder and prefix (`peopleHere`), `underApp`, `development`,
+  the system's key store and its log (credentials.ts's), the folders given a store of their own (folderStores.ts's),
+  the secrets held in memory (`heldHere`); one per process, not per hub, as its state is the device's (one key store, a
+  name found among all the device's people by its path; a server device is a process of its own, 0795), each hub
+  setting it as it starts; the old functions kept, reading it. The acts on the identity's key in `IdentityActs`
+  (peers/identityActs.ts: the act in hand, `heldForActs`, `whileHeld`), the signer's. The run-time cycle (7 files:
+  person, credentials, storedKeys, boxKey, holder, revoked, xwingNamed) gone: the key stores take the leaf, not
+  person.ts; revokeKey is person.ts's; `PersonKeys`, `DeviceFor` in peers/personKeys.ts; `statementNumber` records.ts's.
+  Peers no longer takes credentials or folderStores. Left: storedKeys.ts's caches (`held`, `inSigner`, `reading`,
+  `holding`, `ownSigningKeys`), the signer's, to go with it when it is given through SyncHost (R2).*
 - **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
   `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
   the hub owns. *Done (http-core): `http-core.ts`, the framework (answers, bodies, tokens, the route table's types and
@@ -157,7 +167,16 @@ pure moves and narrowed types, behaviour unchanged.
   gone. Left in hub.ts: start() with your settings' keeping (YouKeeper, SettingsKeys, YourWorkspaces, YourServers), the
   registry, removing and deleting, suspend and resume, and close.*
 - **R6. PeerNode in three.** `node.ts:227`, constructor 406 lines, 50 imports: transport, membership and policy,
-  history.
+  history. *Done (node-split): node.ts from 1,886 lines to 1,000, 53 imports to 32, its constructor from 399 lines to 20
+  (each part made by a named step, `transportPart()` … `inboxPart()`); three parts, each an object the node owns on a
+  context of its own: how this device reaches the others (`nodeTransport.ts`: the swarm and its keys of the week,
+  rekeying, TCP and the local network, relays, tunnels, dialling and lookups, hints), who is in and may do what
+  (`nodeMembership.ts`: self, access, admission and the base; the devices out, coming back and held back; a copy's wait
+  for records) and the history between devices (`nodeHistory.ts`: git served and fetched, space keys and sealed pack
+  logs, past versions and what is offered of them, the history a link opens, where the branches are told); the options
+  and events in a leaf of types (`nodeTypes.ts`). Left in node.ts: the links (linkUp) and what is said and heard on them
+  (hellos, gossip, welcomes, hearing, inbox), starting, joining (becomeMember) and closing, and its public members,
+  most now delegating to a part; NodeOptions' 34 members not sorted by part.*
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
   in 5 kits); one `DocumentHeader` (two shapes, kernel and page-kit); duplicate `PackageInfo`, `RenderFormat`,
   `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`

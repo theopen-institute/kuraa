@@ -15,7 +15,8 @@ import type { Node as PMNode } from 'prosemirror-model';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { createPerson, PersonKeys, type Person } from '../src/peers/person.js';
+import { createPerson, type Person } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import type { HostTimings } from '../src/host.js';
 import { first } from '../src/peers/leadership.js';
@@ -129,10 +130,10 @@ class Net {
   mend(a: Device, b: Device): void {
     this.cut_.delete(this.pair(a.key, b.key));
     for (const [x, y] of [[a, b], [b, a]] as const) {
-      const n = x.node as unknown as { unban(k: string): void; dial(k: string): void; dialling: Map<string, NodeJS.Timeout> };
+      const n = x.node as unknown as { unban(k: string): void; dial(k: string): void; transport: { dialling: Map<string, NodeJS.Timeout> } };
       n.unban(y.key);
-      clearTimeout(n.dialling.get(y.key));
-      n.dialling.delete(y.key);
+      clearTimeout(n.transport.dialling.get(y.key));
+      n.transport.dialling.delete(y.key);
       if (x.key < y.key) n.dial(y.key);
     }
   }
@@ -141,10 +142,10 @@ class Net {
     for (const a of this.devices) {
       for (const b of this.devices) {
         if (a === b || a.node.links.get(b.key)?.accepted) continue;
-        const n = a.node as unknown as { unban(k: string): void; dial(k: string): void; dialling: Map<string, NodeJS.Timeout> };
+        const n = a.node as unknown as { unban(k: string): void; dial(k: string): void; transport: { dialling: Map<string, NodeJS.Timeout> } };
         n.unban(b.key);
-        clearTimeout(n.dialling.get(b.key));
-        n.dialling.delete(b.key);
+        clearTimeout(n.transport.dialling.get(b.key));
+        n.transport.dialling.delete(b.key);
         if (a.key < b.key) n.dial(b.key);
       }
     }
@@ -596,7 +597,7 @@ function sessionState(devices: Device[], holder: Device, x: Device): string {
   const short = (k: string | null) => k?.slice(0, 6) ?? null;
   return 'devices: ' + JSON.stringify(devices.map((d) => ({
     me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
-    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
+    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { membership: { held: Set<string> } }).membership.held].map(short),
     ...roomState(d, short),
   })));
 }

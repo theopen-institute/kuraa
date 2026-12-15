@@ -386,12 +386,13 @@ Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings �
 or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
 window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
-([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on this computer,
-nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
+([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer (not yet on an
+iPhone: [0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
-Settings › Components; what is read is sent to the service, so the player asks
+Settings › Components, on a computer and an iPhone alike, and read on there in the background too
+([0811](../decisions/0811-cloud-voices-on-an-iphone.md)); what is read is sent to the service, so the player asks
 first, for each workspace, saying what the service says it does with it. Kokoro and Cloud voices are your features,
 switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). The player lists only some of them: those in your
@@ -855,7 +856,10 @@ for a new file or folder in it, **Rename…** (everything in it goes with it) an
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
-changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)).
+changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)). Once a delete can no longer be
+undone (the workspace opened again, a day, or twenty deletes later), what it took goes to the system's Trash, or, where
+the device has none, is kept by Kuraa for thirty days: a file never committed is not lost with it
+([decision 0814](../decisions/0814-narrower-losses-closed.md)).
 
 ## A document's header
 

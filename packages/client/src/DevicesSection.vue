@@ -111,13 +111,13 @@ async function acceptProposals(p: { spaces: number; places: number }) {
 
 /**
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
- * 0433) nor any at all (0138: founded again alone), or waiting for an owner who is not this person (0712); not where the
- * start waited on is this person's own (0747), which they claim, as no one else's link is coming.
+ * 0433) nor any at all (0138: founded again alone), or waiting for an owner (0712), this person too (0747), whose claim
+ * made on another of their devices is joined by its link (0813).
  */
 /** Waiting for its owner (0712), who is you, but not on this device until it signs in again (0433, 0727). */
 const waitingSignIn = (i: Info) => !!i.waiting && !i.waiting.mayBegin && !!i.removed && !!i.mayComeBack && !!i.people?.people.some((p) => p.you && p.role === 'owner');
 const rejoins = (i: Info) =>
-  !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && !i.waiting?.startedBy?.you && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
+  !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
 
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
@@ -165,13 +165,15 @@ const noContact = (i: Info) =>
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
       <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
-    <!-- Its last fresh start yours, not followed (0747): founded again here, not waited for from anyone. The state first,
-         in a line; then why, and what claiming does, plainly; no Join again, as no one else's link is waited for. -->
+    <!-- Its last fresh start yours, not followed (0747): founded again here. The state first, in a line; then why, and
+         what claiming does, plainly; then, as another device of this person's may have claimed it already, the link from
+         there, by Join again below (0813). -->
     <template v-else-if="info.waiting?.startedBy?.you">
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingYours }}</p>
       <p class="menu-facts">{{ S.devices.waitingYoursWhy }}</p>
       <p class="menu-facts">{{ S.devices.waitingYoursClaim }}</p>
-      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="found-again-yours" @click="claiming = true">{{ S.claim.open }}</button></div>
+      <div class="menu-actions"><button type="button" :class="{ primary: !rejoins(info) }" :disabled="busy" data-testid="found-again-yours" @click="claiming = true">{{ S.claim.open }}</button></div>
+      <p class="menu-facts" data-testid="claimed-elsewhere">{{ S.devices.waitingYoursElsewhere(rejoins(info)) }}</p>
     </template>
     <!-- Someone else's, by name (0747): their new link waited for. -->
     <template v-else-if="info.waiting?.startedBy">

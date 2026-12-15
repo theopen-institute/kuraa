@@ -324,6 +324,17 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(await listed(again)).toEqual([]);
   });
 
+  it('offers the cloud voices from the phone’s hub, as a computer does: each service listed, none ready without its key (0811)', async () => {
+    const home = temp('kuraa-phone-voices-');
+    const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
+    expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Voices' }) })).status).toBe(201);
+    const [ws] = ((await (await api(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string }[] }).workspaces;
+    const w = { url: `${h.url}/w/${ws!.id}`, token: h.token };
+    const voices = (await (await api(w, '/api/features/read-aloud/voices')).json()) as { sources: { id: string; ready: boolean; sendsTo?: string }[]; voices: unknown[] };
+    expect(voices.sources).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'elevenlabs', ready: false, sendsTo: 'ElevenLabs' }), expect.objectContaining({ id: 'speechify', ready: false })]));
+    expect(voices.voices).toEqual([]);
+  });
+
   it('keeps a personal backup from the phone’s hub, by libgit2 alone: pushed to after a save, and fetched from (0383)', async () => {
     const home = temp('kuraa-phone-backup-');
     const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);

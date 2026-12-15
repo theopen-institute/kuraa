@@ -190,7 +190,7 @@ const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhe
  */
 const awayName = ref<string | null>(null);
 watch(hubApi, (h) => {
-  void h.people().then((p) => {
+  void h.peopleHere.people().then((p) => {
     // An answer from the hub asked before another was: not this one's.
     if (h !== hubApi.value) return;
     // The window's person, not another signed in beside them (0479).

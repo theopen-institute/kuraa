@@ -18,12 +18,12 @@ const error = ref<string | null>(null);
 const said = (e: unknown) => (e as Error).message;
 
 async function preview(line: string): Promise<RecoveryChoiceShown | string> {
-  return props.hub.signInPreview(line).catch(said);
+  return props.hub.peopleHere.signInPreview(line).catch(said);
 }
 async function signIn(line: string, keep: string[], undo: string[]): Promise<string | null> {
   busy.value = true;
   try {
-    await props.hub.signInAgain(line, keep, undo);
+    await props.hub.peopleHere.signInAgain(line, keep, undo);
     return null;
   } catch (e) {
     busy.value = false;

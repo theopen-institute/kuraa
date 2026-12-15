@@ -202,7 +202,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
 const people = shallowRef<PeopleHere | null>(null);
 const signingOut = ref(false);
 onMounted(async () => {
-  if (!props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
+  if (!props.shell.signedIn) people.value = await props.hub.peopleHere.people().catch(() => null);
 });
 
 /** The section's heading: its name alone, with no (?) beside it (0772). */

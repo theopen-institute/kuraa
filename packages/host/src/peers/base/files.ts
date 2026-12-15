@@ -3,7 +3,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
+import { access, chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -287,6 +287,11 @@ export function present(abs: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether something is at a path, following a link there as existsSync does (a link to nothing is nothing), without stopping the host. */
+export async function exists(abs: string): Promise<boolean> {
+  return access(abs).then(() => true, () => false);
 }
 
 /**

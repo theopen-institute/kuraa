@@ -133,7 +133,17 @@ pure moves and narrowed types, behaviour unchanged.
   the host's modules still importing the leaf through their old places (a sweep, once other branches have merged).*
 - **R3. person.ts's process-wide state.** 61 exports, 42 importers; `several`, `underApp`, `development`,
   `peopleHere`, `heldHere` at module level, and the run-time cycle credentials/storedKeys/boxKey ↔ person. A
-  `PersonStore` owned per hub.
+  `PersonStore` owned per hub. *Done (person-store): `PersonStore` (peers/base/personStore.ts), the device's people
+  and key stores as one object: `several`, each person's folder and prefix (`peopleHere`), `underApp`, `development`,
+  the system's key store and its log (credentials.ts's), the folders given a store of their own (folderStores.ts's),
+  the secrets held in memory (`heldHere`); one per process, not per hub, as its state is the device's (one key store, a
+  name found among all the device's people by its path; a server device is a process of its own, 0795), each hub
+  setting it as it starts; the old functions kept, reading it. The acts on the identity's key in `IdentityActs`
+  (peers/identityActs.ts: the act in hand, `heldForActs`, `whileHeld`), the signer's. The run-time cycle (7 files:
+  person, credentials, storedKeys, boxKey, holder, revoked, xwingNamed) gone: the key stores take the leaf, not
+  person.ts; revokeKey is person.ts's; `PersonKeys`, `DeviceFor` in peers/personKeys.ts; `statementNumber` records.ts's.
+  Peers no longer takes credentials or folderStores. Left: storedKeys.ts's caches (`held`, `inSigner`, `reading`,
+  `holding`, `ownSigningKeys`), the signer's, to go with it when it is given through SyncHost (R2).*
 - **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
   `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
   the hub owns. *Done (http-core): `http-core.ts`, the framework (answers, bodies, tokens, the route table's types and

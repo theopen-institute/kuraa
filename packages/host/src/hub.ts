@@ -105,7 +105,7 @@ import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './newerData.js';
 import { heardNewerData } from './peers/versions.js';
-import { hubRequest, type HubOwn } from './hub-routes.js';
+import { hubRequest, type HubOwn, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Copied, CopiedHere, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
@@ -170,7 +170,7 @@ export function slugOf(name: string): string {
   return !slug ? 'workspace' : reservedName(slug) ? `${slug}-workspace` : slug;
 }
 
-export class Hub {
+export class Hub implements HubServed {
   private entries: Entry[] = [];
   private readonly hosts = new OpenHosts<KeptHost>().telling((change) => void this.here.tell(change));
   /**

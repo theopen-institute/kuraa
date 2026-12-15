@@ -68,5 +68,7 @@ each workspace as yourself, one of your devices, since you are still in it.
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys),
   so that even pulling needs no link: one topic more on each device for each person it works with.
-- What spaces only you read become where no server of yours carries them: a member's device holds none of them, so
-  they stay shut until one of your servers is found.
+- Spaces only you read, recovered from a member's computer alone: in a sealed workspace a computer of full history
+  carries the sealed packs and X-Wing lockboxes of the spaces its person does not read (0073, step 6; 0755), so they
+  should come back with the backup key as from a server. Not yet tried by a test; not from a phone (which carries
+  none), nor in a workspace still unsealed, nor where a lockbox was sealed to the backup key's X25519 half alone.

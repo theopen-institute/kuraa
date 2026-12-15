@@ -17,7 +17,7 @@ import { mkdir } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { HostPorts } from './host-ports.js';
 import { isoTime } from './repository.js';
-import type { Context, Route } from './http.js';
+import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';

@@ -2,9 +2,9 @@
 // table. Searching is @kuraa-writer/search's (0124), on its own routes.
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { Context, Route } from './http.js';
+import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
-import { readChecked, send } from './http.js';
+import { readChecked, send } from './http-core.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';

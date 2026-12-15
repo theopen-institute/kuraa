@@ -40,6 +40,8 @@ import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
+import { PEOPLE_KINDS } from './peopleQuota.js';
+import { PolicyTooLarge } from './judging.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
@@ -152,6 +154,13 @@ export class Identity {
       },
       forgetPolicy: () => {
         this.policyMemo = null;
+      },
+      inWorkspace: async () => {
+        const policy = await this.policy();
+        const people = policy.groups.get(WORKSPACE);
+        // A workspace with no policy yet (0038): the people of its devices in.
+        const ofDevices = new Set((await this.managers()).persons.values());
+        return (who) => !!people?.has(who) || policy.out.people.has(who) || policy.servers.has(who) || ofDevices.has(who);
       },
     });
     this.making = new PolicyMaking({
@@ -647,8 +656,15 @@ export class Identity {
       await this.store.writeOrder(order);
       const kept = await this.store.batch(async () => {
         const out: MemberRecord[] = [];
-        for (const r of order.records) if (await this.store.keepRecord(r)) out.push(r);
-        return out;
+        // Records of who people are let go of past their maker's share (0793) not kept again, nor any others past it.
+        for (const r of order.records) if (!this.intake.passedOver(r.sig) && (await this.store.keepRecord(r))) out.push(r);
+        if (!out.some((r) => PEOPLE_KINDS.has(r.kind))) return out;
+        const gone = await this.intake.letGoPastShares().catch((e: unknown) => {
+          // A policy too large to work out: the records as the base has them, taken as before (intake.ts).
+          if (e instanceof PolicyTooLarge) return new Set<string>();
+          throw e;
+        });
+        return out.filter((r) => !gone.has(r.sig));
       });
       for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
       // Which secret counts follows the order (0517), which may have changed with nothing new kept: always worked out again.

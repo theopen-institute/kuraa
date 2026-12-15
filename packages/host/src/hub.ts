@@ -36,12 +36,10 @@ import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
-import { knownFeatures } from './feature-shape.js';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
-import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
+import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
+import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
@@ -70,6 +68,7 @@ import { HubNodes } from './hub-nodes.js';
 import { HubServers } from './hub-servers.js';
 import { HubJoins } from './hub-joins.js';
 import { HubFolders } from './hub-folders.js';
+import { HubSettings } from './hub-settings.js';
 
 export { FoundedAgainHere } from './hub-joins.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
@@ -278,6 +277,10 @@ export class Hub implements HubServed {
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
+    });
+    this.preferences = new HubSettings({
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(),
+      defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
@@ -1416,38 +1419,17 @@ export class Hub implements HubServed {
     return this.yourWorkspaces.openYours(workspace);
   }
 
+  /** The hub's settings as Preferences shows and keeps them (hub-settings.ts). */
+  private readonly preferences: HubSettings;
+
   /** What the Preferences dialog shows: the settings, which flags set, the defaults, and whether code can run. */
-  async settingsView(): Promise<SettingsView> {
-    this.mayOwn();
-    const store = this.o.settings;
-    if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-    const run = this.hostOptions().run;
-    const loaded = await this.components.loadComponents();
-    const environments: SettingsView['environments'] = await Promise.all([...(loaded?.environments.values() ?? [])].map(async (e) => {
-      try {
-        return { id: e.id, label: e.label, ...(await e.check(run?.options?.[e.id])) };
-      } catch (err) {
-        return { id: e.id, label: e.label, available: false, message: (err as Error).message };
-      }
-    }));
-    return {
-      settings: store.current,
-      fromFlags: store.fromFlags,
-      defaults: {
-        memory: DEFAULT_POLICY.memory, cpus: DEFAULT_POLICY.cpus, disk: DEFAULT_POLICY.disk,
-        saveSeconds: DEFAULT_TIMINGS.flushMs / 1000, versionSeconds: DEFAULT_TIMINGS.idleCommitMs / 1000,
-      },
-      defaultWorkspaces: resolve(this.defaultRoot()),
-      defaultDataDir: store.defaultDataDir,
-      environments,
-      formats: (this.o.hosts?.types ?? []).map((t) => ({ id: t.id, label: t.label })),
-      features: knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}), ...(f.category ? { category: f.category } : {}), ...(f.listedWith ? { listedWith: f.listedWith } : {}) })),
-      canAdd: this.canAdd,
-      components: this.o.hosts?.components ?? [],
-      componentsFolder: this.o.componentsDir ?? null,
-      withoutComponents: !!this.o.withoutComponents,
-      git: { libgit2: libgitHere(), inUse: gitInUse(store.current.gitProgram) },
-    };
+  settingsView(): Promise<SettingsView> {
+    return this.preferences.settingsView();
+  }
+
+  /** Keep new settings (refused, with what is wrong, if a value is), and apply them: every workspace opened again with them. */
+  saveSettings(v: unknown): Promise<SettingsView> {
+    return this.preferences.saveSettings(v);
   }
 
   /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
@@ -1463,28 +1445,6 @@ export class Hub implements HubServed {
   /** Take a component out of the Components folder (0196, step 8): in use until the app starts again. */
   removeComponent(id: string): Promise<SettingsView> {
     return this.components.removeComponent(id);
-  }
-
-  /**
-   * Keep new settings (refused, with what is wrong, if a value is), and apply
-   * them: every workspace's host is closed, writing and committing its edits,
-   * and opened again with them. The address and access code stay the same.
-   */
-  saveSettings(v: unknown): Promise<SettingsView> {
-    return this.serial(async () => {
-      this.mayOwn();
-      const store = this.o.settings;
-      if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-      // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), and its
-      // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7): a page's settings, loaded before
-      // a change of one, never undo it.
-      const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions })) {
-        // The workspaces opened again: each one's repository made anew, with the program or without (hostOptions).
-        await this.reconfigure();
-      }
-      return this.settingsView();
-    });
   }
 
   /** Close every workspace (each writes and commits first) and open them again with the options as they now are. */

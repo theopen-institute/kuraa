@@ -87,11 +87,14 @@ export class RoomRecord {
   get lastHash(): string {
     return this.#lastHash;
   }
+  #state: Uint8Array | null;
   /**
    * A session's state to open (another device's, joined or moved to); in no
    * session, edits not yet written (their text: a new session starts from it, afresh).
    */
-  state: Uint8Array | null;
+  get state(): Uint8Array | null {
+    return this.#state;
+  }
   #dirty = false;
   #uncommitted = false;
   /** Client edits not yet serialized to the file. */
@@ -166,7 +169,7 @@ export class RoomRecord {
     this.#baseCommit = init.baseCommit;
     this.#previous = init.previous;
     this.#lastHash = init.lastHash;
-    this.state = init.state;
+    this.#state = init.state;
     this.#dirty = init.dirty ?? false;
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.openedIn = openedIn;
@@ -261,7 +264,7 @@ export class RoomRecord {
    */
   moveToSession(session: string, state: Uint8Array, base: string | null): void {
     this.session = session;
-    this.state = state;
+    this.#state = state;
     this.leading = false;
     this.#dirty = false;
     this.#flushedSv = null;
@@ -289,6 +292,28 @@ export class RoomRecord {
   /** The room's text, as of this state vector, is its file's (written, or the file brought into it); null: not known. */
   fileHolds(sv: Uint8Array | null): void {
     this.#flushedSv = sv;
+  }
+
+  // The state it keeps (state): a session's to open, or, in no session, its edits not yet written.
+
+  /** Its state given to the relay, a session opened from it (loadRoom): held there now, not kept here. */
+  stateOpened(): void {
+    this.#state = null;
+  }
+
+  /** Its session's state as the relay let it go (onRoomUnloaded): kept for whatever writes it now. */
+  stateLeft(state: Uint8Array): void {
+    this.#state = state;
+  }
+
+  /** What its state held is in its file now (written, or nothing of it to write): let go of. */
+  stateWritten(): void {
+    this.#state = null;
+  }
+
+  /** In no session, a text to keep as its state, to write and to start its next session from (null: its file's own). */
+  stateKept(state: Uint8Array | null): void {
+    this.#state = state;
   }
 
   // What the room holds that its file does not (dirty), and what its file holds that no commit does (uncommitted).

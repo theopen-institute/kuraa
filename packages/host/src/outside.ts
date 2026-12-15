@@ -310,6 +310,6 @@ export class OutsideChanges {
    */
   applyDoc(rec: RoomRecord, doc: ReturnType<DocumentType['parse']>['doc'], text: string): void {
     if (this.port.relay().isOpen(rec.room) && this.port.relay().apply(rec.room, roomContent(rec.type.schema), doc)) return;
-    rec.state = text === rec.previous.text ? null : encodeDoc(doc);
+    rec.stateKept(text === rec.previous.text ? null : encodeDoc(doc));
   }
 }

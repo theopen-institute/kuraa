@@ -117,7 +117,7 @@ export class Integrator {
       for (const rec of kept) {
         // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
         // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
-        if (!rec.session && !rec.state) rec.state = encodeDoc(rec.previous.doc);
+        if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
         const before = await this.host.textAt('HEAD', rec.path);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });

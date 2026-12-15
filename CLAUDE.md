@@ -66,10 +66,12 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   through the machine's check gate, one at a time (`~/.claude/bin/check-gate pnpm typecheck`, in
   the foreground: it waits at most 100 s for its turn), as a whole-repo typecheck takes ~2.5 GB and
   three at once pushed the Mac into swap; `eslint <changed files>` needs no gate. A branch merges
-  only once both pass. And `pnpm compat`, the kits' compatibility check
-  ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md)): after changing a kit's
-  declarations or points, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there
-  is resolved by running it again), or CI's Check fails.
+  only once both pass. And `pnpm compat`, the compatibility check of every published contract
+  ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md),
+  [0808](docs/decisions/0808-every-published-contract-held-to-the-last-release.md)): after changing the
+  declarations or points of a kit, the type of lines (`text-type`), the editor's `/contract`, `feature-ui` or a
+  component's `/contract`, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there is
+  resolved by running it again), or CI's Check fails.
 - **Tests, only for a real question**, through the machine's test gate (`~/.claude/CLAUDE.md`):
   - **Run a test when there is something it would answer** that reading the change can't: a
     behaviour changed and you are not sure of it, a bug fixed (the test that shows it fixed), a test

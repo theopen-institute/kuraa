@@ -5,6 +5,10 @@ changes: [0504]
 ---
 # 0616 · One evaluator: the policy in one order where there is no base too
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0806](0806-the-recovery-key-opens-and-finds.md).
+<!-- /made -->
+
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2C. Changes how a device with no base's order
 > works the policy out ([0078](0078-restrictive-wins.md)'s rules, kept there by
 > [0504](0504-the-policy-settled.md) step 3: "until a device has the base's order, its policy is worked out as before").

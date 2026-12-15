@@ -506,4 +506,36 @@ describe('the settings key among your computers', () => {
     const forged = { ...after.backup!, by: hex(other), sig: sign(sealedForMessage('backup', after.backup!.box, after.backup!.id, after.backup!.sealed), other) };
     expect(openWithBackup({ ...after, backup: forged }, backup, yours)).toBeNull();
   });
+
+  it('after a recovery on a device that had nothing, takes the key said now with your backup key before making one anew (0806, step 3)', async () => {
+    const s = store();
+    const sa = crypto.keyPair();
+    const recovery = crypto.keyPair();
+    const backup = backupXwingOf(recovery);
+    const a = temp();
+    as(a);
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => new Set([hex(sa)]), stated: statedIn(s), backup: async () => hex(backup), changed: async () => undefined, log: () => undefined });
+    const first = await ensureSealKey();
+    await ka.sync();
+    const sealed = seal(first, { workspace: 'yours' }, 'thing');
+    // Every computer of yours lost: this one recovered with the recovery key alone, and A's key let go of (cut).
+    const sb = crypto.keyPair();
+    const b = temp();
+    as(b);
+    let cut = new Set<string>();
+    const kb = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => new Set([hex(sb)]), stated: statedIn(s), cut: async () => cut, backup: async () => hex(backup), changed: async () => undefined, log: () => undefined });
+    kb.recoveredWith(backup);
+    // Not yet known whose computer sealed it there (your workspaces not here yet): nothing made anew meanwhile.
+    expect(await kb.anew([hex(sa)])).toBeNull();
+    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
+    // Your workspaces arrived, saying A was yours: the key taken with your backup key, then made anew without A.
+    cut = new Set([hex(sa)]);
+    await kb.sync();
+    const now = readKeys(s.text());
+    expect(now.current?.id).not.toBe(keyId(first));
+    expect(now.sealedFor[hex(sa)] ?? null).toBeNull();
+    // What was sealed with the key before opens here still.
+    expect(unsealAny(await sealKeys(), sealed, 'thing')).toEqual({ value: { workspace: 'yours' }, by: 1 });
+    kb.close();
+  });
 });

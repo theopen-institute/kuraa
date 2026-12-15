@@ -2,14 +2,14 @@
 import type { CompileFormat } from './settings.js';
 
 export const S = {
-  /** Its panel's name, as the palette and a screen reader say it: apart from a document's Export (0796). */
+  /** Its dialog's name, as the palette and a screen reader say it: apart from a document's Export (0796). */
   label: 'Export a book',
   compileMenu: 'Export…',
   leftOut: 'Left out of Export',
   noHeadingMark: 'No heading in Export: what is in it goes on at the level it is at',
   compiledAs: (title: string) => `Exported as “${title}”`,
   nothingChosen: 'Right-click a folder and choose Export… to make one book of its documents, in the order the file tree shows them.',
-  /** The panel's heading: Export, then the folder's name (bold, in quotes) or the whole workspace. */
+  /** The dialog's heading: Export, then the folder's name (bold, in quotes) or the whole workspace. */
   compileVerb: 'Export',
   top: 'the whole workspace',
   bookTitle: 'Title',
@@ -21,7 +21,7 @@ export const S = {
   templateTitle: 'A Word document in the workspace whose styles the book takes (its fonts, spacing and headings)',
   cover: 'Cover image',
   style: 'Style',
-  styleTitle: 'How the book looks in every format (0471): one of the workspace’s styles, made and changed in the Export panel',
+  styleTitle: 'How the book looks in every format (0471): one of the workspace’s styles, made and changed in a document’s Export',
   styleDefault: 'The workspace’s default',
   noStyle: 'None: pandoc’s own look',
   none: 'None',
@@ -52,6 +52,7 @@ export const S = {
   levelTitle: (n: number) => `A level-${n} heading`,
   noHeadingTitle: 'No heading',
   compile: 'Export',
+  close: 'Close',
   compiling: 'Exporting…',
   saveAgain: 'Save again',
   /** Devices (0181): the book compiled as a PDF, sent to a device the person has paired. */

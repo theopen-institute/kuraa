@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 279 not decided and 392 left for later, in 308 records.
+279 not decided and 391 left for later, in 307 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Sync, history and backups](#sync-history-and-backups): 88
+- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1744,6 +1747,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
+- A link from someone in one of your workspaces, at the door, where no server of yours is: joining by it brings your log in the workspace's records, but the welcome joins only as an identity.
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
 
 ## Hosts, hubs and servers

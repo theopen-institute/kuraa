@@ -715,6 +715,14 @@ export function readRecoveryLine(line: string): { id: string; name: string } {
 }
 
 /**
+ * Whose a recovery key is, with the key itself and the log a line of the form before carried (none in a short line,
+ * 0761): what finds that identity's servers at the meeting point (0806, step 3), its backup key made again from it.
+ */
+export function recoveryKeyOf(line: string): { id: string; name: string; key: SecretPair; events: KeyEvent[] } {
+  return readRecoveryKey(line);
+}
+
+/**
  * The backup key a recovery key's line makes again (0702, 0806), and its X-Wing half (0806, step 4): what is sealed to the
  * identity's backup, opened with the recovery key alone.
  */
@@ -774,7 +782,9 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   const log = [...rotated, await move(rotated, edSigner(key), edSigner(here), kept)];
   const p: Person = { name, ...here, ...logOf(log, here) };
   // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
-  // is as it was, or its next key is here (recoveryKeyHere takes it up).
+  // is as it was, or its next key is here (recoveryKeyHere takes it up). Its folder made first, where this device had no
+  // identity before (0806, step 3: recovered by the recovery key alone), as createPerson makes it.
+  await mkdir(dirname(file), { recursive: true });
   await writePair(nextRecoveryFile(file), nextRecovery, RECOVERY);
   await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   await replace(file, p);

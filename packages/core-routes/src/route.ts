@@ -4,7 +4,7 @@
 // `:params`, each with the pattern the host takes for it); what its query and its body are, and what it answers, said
 // by their types (`wire<T>()`): the host checks what it is sent by schemas of its own, which the typechecker holds to
 // take what the definition says is sent; or bytes, as they are (`BYTES`), which the page reads from the response.
-import { BYTES, pathWith, type Method, type ParamsOf, type RouteDef, type Shape, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { BYTES, pathWith, type InputOptional, type Method, type ParamsOf, type RouteDef, type RouteInput, type RouteReply, type Shape, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 
 export { BYTES };
 
@@ -20,17 +20,39 @@ export function wire<T>(): Wire<T> {
   return AS_IT_IS as Wire<T>;
 }
 
-/** A core route, defined once: the host serves it, the page asks it. */
+/** What a core route is asked by: a feature's route's methods, and PUT, by which a hub's settings are given whole (0831 L8). */
+export type CoreMethod = Method | 'PUT';
+
+/** A core route, defined once: the host serves it, the page asks it. As a feature's route is (`RouteDef`), its method aside. */
 export interface CoreRoute<
-  M extends Method = Method,
+  M extends CoreMethod = CoreMethod,
   P extends string = string,
   Q extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined,
   B extends Shape | undefined = Shape | undefined,
   R extends Shape | undefined = Shape | undefined,
-> extends RouteDef<M, P, Q, B, R> {
+> {
+  readonly method: M;
+  /** Under /api/ or /hub/api/: words joined by `/`, some of them `:params`. */
+  readonly path: P;
+  /** What its query says, each value text. */
+  readonly query?: Q;
+  /** Its body: JSON of a type (`wire`), or BYTES. None for GET. */
+  readonly body?: B;
+  /** Its reply: JSON of a type, or BYTES. None: it answers with nothing. */
+  readonly reply?: R;
   /** The pattern of one segment each `:param` is, as the host takes it (a regular expression's source); none, any segment. */
   readonly params?: { readonly [K in keyof ParamsOf<P>]?: string };
 }
+
+/** A core route as feature-kit's types read a route's (they read no method): what the page gives it and has back. */
+type AsRoute<D extends CoreRoute> =
+  D extends CoreRoute<CoreMethod, infer P, infer Q extends StandardSchemaV1 | undefined, infer B extends Shape | undefined, infer R extends Shape | undefined> ? RouteDef<Method, P, Q, B, R> : never;
+/** What the page gives a core route: its params, query and body where it has them, and a signal. */
+export type CoreInput<D extends CoreRoute> = RouteInput<AsRoute<D>>;
+/** Whether a core route may be asked with nothing given. */
+export type CoreInputOptional<D extends CoreRoute> = InputOptional<AsRoute<D>>;
+/** What the page has back from a core route. */
+export type CoreReply<D extends CoreRoute> = RouteReply<AsRoute<D>>;
 
 /** Where a core route's path begins: a workspace's host's API, or a hub's own. */
 const ROOT = /^\/(?:hub\/)?api\//;
@@ -40,7 +62,7 @@ const SEGMENT = /^(?::[A-Za-z_][A-Za-z0-9_]*|[A-Za-z0-9][A-Za-z0-9._~-]*)$/;
 
 /** A core route's definition, as it is given: its types go with it to the host and the page. */
 export function coreRoute<
-  const M extends Method,
+  const M extends CoreMethod,
   const P extends string,
   Q extends StandardSchemaV1 | undefined = undefined,
   B extends Shape | undefined = undefined,

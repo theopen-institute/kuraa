@@ -172,7 +172,7 @@ async function fetchNeeds(r: BlockRenderer): Promise<void> {
     const started = await d.download(need.id);
     if (!started.ok) throw new Error(started.message);
   }
-  // Until the host says each is here, or that it failed: read again as it says one changed (useBlockDownloads, on its
+  // Until the host says each is here, or that it failed: read again as it says one changed (installBlockDownloads, on its
   // change feed: 0622); from a host whose feed does not say it, every second and a half besides, while this waits.
   await new Promise<void>((resolve, reject) => {
     const host = d.host();
@@ -197,7 +197,7 @@ async function fetchNeeds(r: BlockRenderer): Promise<void> {
  * The host's downloads, for renderers that need one (0475): the open workspace's, as App gives them; drawn again when one
  * comes or goes.
  */
-export function useBlockDownloads(d: BlockDownloads, cache: QueryClient): () => void {
+export function installBlockDownloads(d: BlockDownloads, cache: QueryClient): () => void {
   hostDownloads = d;
   queries = cache;
   const stop = d.onChanged(() => {

@@ -23,7 +23,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
-import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
+import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { adoptLog, keepMoveInPending, keepVouched, type AskedKey, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
 import { renameOver, writeAtomic } from './base/files.js';
@@ -1006,6 +1006,21 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
   if (!p) return null;
   const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
   return { key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex') };
+}
+
+/**
+ * Revoke one of this person's signing keys (a lost computer's): what it signs
+ * stops counting as theirs on each device as the revocation reaches it; what a
+ * device already has stays theirs. Their identity's signature, kept here; each
+ * workspace says so as it next syncs.
+ */
+export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
+  if (!isHexKey(key)) throw new Error('Not a key');
+  const p = await readPerson(file);
+  if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
+  if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
+  // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
+  await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

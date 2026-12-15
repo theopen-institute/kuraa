@@ -16,7 +16,7 @@ const device = ref<{ name: string; chosen: boolean } | null>(null);
 const value = ref('');
 const error = ref('');
 onMounted(async () => {
-  device.value = await props.hub.device().catch(() => null);
+  device.value = await props.hub.thisDevice.device().catch(() => null);
   if (device.value) {
     value.value = device.value.name;
     emit('named', device.value.name);
@@ -33,7 +33,7 @@ async function save(name = value.value) {
   if (given === device.value.name && device.value.chosen) return;
   error.value = '';
   try {
-    device.value = await props.hub.setDeviceName(given);
+    device.value = await props.hub.thisDevice.setDeviceName(given);
     value.value = device.value.name;
     emit('named', device.value.name);
   } catch (e) {

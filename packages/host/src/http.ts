@@ -765,7 +765,7 @@ export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
     settingsKeyAnew: (except) => settingsKeyAnew(host, except),
     serversTold: () => host.person.recovered(),
     accountLeft: () => serverLeft(host),
-    spacesReopened: (backup) => host.person.spacesReopened(backup),
+    spacesReopened: (backups) => host.person.spacesReopened(backups),
     log: (m) => host.log(m),
   };
 };
@@ -1002,6 +1002,22 @@ const personRoutes: Route<PersonHere>[] = [
     send(res, 200, { succeeds: (await host.person.succeeds?.()) ?? null });
   }),
   // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
+  // Your backup key's X-Wing half named once (0806, step 4), for an identity made before it was: with the recovery key
+  // pasted (`line`), or, none given, the one still on this computer. Said in your workspaces as they sync.
+  route('POST', '/api/person/backup-xwing', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { line } = await readChecked(req, body({ line: z.string().trim().min(1).optional() }));
+    const keys = await personKeys(host);
+    await keysDo(async () => {
+      const given = line ?? (await keys.recoveryLine());
+      if (!given) throw new HttpError(400, 'Your recovery key is not on this computer: paste it');
+      await keys.nameBackupXwingWith(given).catch((e: Error) => {
+        throw new HttpError(400, e.message);
+      });
+    });
+    await personChanged(host);
+    send(res, 200, { person: await hostPerson(host) });
+  }),
   route('POST', '/api/person/renew/declined', async ({ host, res }) => {
     await hostPerson(host);
     await keysDo(async () => (await personKeys(host)).renewDeclined());

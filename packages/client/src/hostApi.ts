@@ -6,10 +6,9 @@ import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type F
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
-import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
-import type { PairingOffer, PairingState } from './hubApi.js';
+import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -17,6 +16,12 @@ import type { SentComment } from '@kuraa-writer/page-kit';
 export class ApiError extends Error {
   /** `body`: the whole answer, where it says more than its message. */
   constructor(readonly status: number, message: string, readonly body?: unknown) { super(message); }
+}
+
+/** What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own requests. */
+export interface HubAsk {
+  json<T>(path: string, init?: RequestInit): Promise<T>;
+  req(path: string, init?: RequestInit): Promise<Response>;
 }
 
 export class HostApi {
@@ -342,6 +347,8 @@ export class HostApi {
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   /** No recovery key to renew your identity with (0736): asked no more. */
   renewDeclined() { return this.json('/api/person/renew/declined', { method: 'POST' }); }
+  /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */
+  nameBackupXwing(line?: string) { return this.json('/api/person/backup-xwing', { method: 'POST', body: JSON.stringify(line ? { line } : {}) }); }
   /** The lost identity this one took the place of here (0752), or null. */
   succeeds() { return this.json<{ succeeds: SucceedsInfo | null }>('/api/person/succeeds').then((r) => r.succeeds); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }

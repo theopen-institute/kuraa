@@ -143,6 +143,11 @@ export interface PersonInfo {
     movedWithout?: number;
     /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
     renew?: boolean;
+    /**
+     * Your backup key has no X-Wing half named yet (0806, step 4), from before it was: asked for your recovery key once,
+     * so that a new device opens your sealed spaces from what your servers keep.
+     */
+    backupXwing?: 'asked';
     /** With `renew`: the workspaces you own with no one else in them, by name (0736), which a lost identity's successor founds again (0738). */
     ownedAlone?: string[];
   } | null;
@@ -266,7 +271,7 @@ export interface PersonShell {
    * This device asking the one holding your identity to vouch for it (0454): four words shown here, typed there. Once
    * paired, your identity's public half is here, and this device's key vouched for.
    */
-  pairing: import('./api.js').PairingSource;
+  pairing: import('./apiTypes.js').PairingSource;
   /**
    * The device showing these words, typed on the device holding your identity (0454), asking to be yours: what it is
    * called and its key, for you to answer by `answer` (0473 W4: nothing is signed for it before), or an error message.
@@ -281,7 +286,7 @@ export interface PersonShell {
    * This device asking to keep your identity (0454: Move…): four words shown here, typed on the device keeping it now,
    * which moves it to a key made here. Once paired, it is kept here.
    */
-  moving: import('./api.js').PairingSource;
+  moving: import('./apiTypes.js').PairingSource;
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer by `answer` (0473 W4), or an error message. */
   move(words: string): Promise<DeviceAsking | string>;
   /**
@@ -304,6 +309,8 @@ export interface PersonShell {
   recoverySaved(): Promise<string | null>;
   /** You do not have the recovery key to renew your identity with (0736): asked no more; an error message, or null. */
   renewDeclined(): Promise<string | null>;
+  /** Your backup key's X-Wing half named once (0806), with the recovery key pasted, or the one on this device; an error message, or null. */
+  nameBackupXwing(line?: string): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
   /**
    * Whose a recovery key is, and the keys to keep (0702, H3): every key vouched for along the identity's log, `suggested`

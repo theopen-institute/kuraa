@@ -21,7 +21,7 @@ async function site(): Promise<{ web: Web; url: string; origin: string }> {
   writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
   writeFileSync(join(staticDir, 'assets', 'app-1.js'), 'console.log(1)');
   // No one signed in: every session asked for is none, and no server device is ever opened.
-  const serverDevices = { onSessionsEnded: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null, open: async () => { throw new Error('opened a server device with no session'); } };
+  const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null, open: async () => { throw new Error('opened a server device with no session'); } };
   const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: { publishedPage: async () => null } as never, serverKey: 'ab'.repeat(32), name: 'Field server' });
   const { port } = await web.start();
   closing.push(web);

@@ -1120,19 +1120,11 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // else, are in Settings › You and the app's People menu, not the header's.
 const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
-  hubApi,
-  savingBattery,
-  api,
-  // As you arranged them (0463).
-  hub: arranged,
-  chosen,
-  ready,
+  arranged,
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
   keyOf: (w) => workspaceKeys.state.keyOf(w),
   coreMenu,
-  notice,
-  refreshTree: () => refreshTree(),
   switchWorkspace: (id, o) => switchWorkspace(id, o),
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),

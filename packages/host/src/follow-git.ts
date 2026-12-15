@@ -9,6 +9,7 @@ import { writeAtomic } from './files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
+import type { Turn } from './serial.js';
 import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 
@@ -53,10 +54,9 @@ export class FollowGit {
    * `.kuraa/format.json` made to require what this host may write (0208), where it does not yet: before it writes
    * anything an older Kuraa would misread, so that one pauses saving rather than misread it. As the host opens a
    * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
-   * where this host's person may not change the file. One commit of its own, the same bytes from any device. Call
-   * inside serial().
+   * where this host's person may not change the file. One commit of its own, the same bytes from any device.
    */
-  async ensureFormat(): Promise<void> {
+  async ensureFormat(_turn: Turn): Promise<void> {
     if (pausedBecause(this.gitState)) return;
     // Not in a copy whose history has not come yet (0757: a server device's of a sealed workspace, from the sealed
     // packs): a commit of its own would be a root apart from the workspace's, merged with it as it comes. The history
@@ -88,7 +88,7 @@ export class FollowGit {
     // Looked at first outside the workspace’s queue: where nothing moved, as nearly always, followGit would do
     // nothing, and the queue is not held for the look (on a phone 1–2 s while the app starts, every request waiting).
     this.gitCheck ??= this.moved()
-      .then((moved) => (moved ? this.host.serial(() => this.followGit()) : undefined))
+      .then((moved) => (moved ? this.host.serial((turn) => this.followGit(turn)) : undefined))
       .catch((e) => this.host.log(`following git failed: ${e}`))
       .finally(() => {
         this.gitCheck = null;
@@ -114,9 +114,8 @@ export class FollowGit {
    * When it is done, resume: bring in what it changed, and write what waited.
    * When the branch changed, the old branch's rooms are committed onto it by its
    * ref, and people move to the new branch's version of their file.
-   * Call inside serial().
    */
-  private async followGit(): Promise<void> {
+  private async followGit(turn: Turn): Promise<void> {
     if (this.port.closed()) return;
     const was = this.gitState;
     const st = await this.host.readGitState();
@@ -131,7 +130,7 @@ export class FollowGit {
       return;
     }
     const resumed = !!pausedBecause(was);
-    await this.followTip(this.onBranch === st.branch);
+    await this.followTip(turn, this.onBranch === st.branch);
     if (resumed) {
       this.host.log('saving again');
       for (const rec of this.port.rooms().values()) this.port.broadcast(rec, { type: 'save-status', at, state: 'ok', message: 'Saving again.' });
@@ -139,18 +138,18 @@ export class FollowGit {
     const from = this.onBranch;
     this.onBranch = st.branch;
     // Spaces follow the branch by name, and their files in the folder with them (0066).
-    const leftForRooms = from !== st.branch ? await this.switchSpaces(from, st.branch) : null;
+    const leftForRooms = from !== st.branch ? await this.switchSpaces(turn, from, st.branch) : null;
     // Another branch, or a git operation over: any file may differ (0154).
     if ((from && from !== st.branch) || resumed) {
       void this.host.features.emit('disk', { paths: [], all: true });
       // What is on may differ too (0189): a host that does not watch its files (a server) heard of it nowhere else.
       void this.host.features.refresh();
     }
-    if ((from && from !== st.branch) || resumed) await this.ensureFormat();
+    if ((from && from !== st.branch) || resumed) await this.ensureFormat(turn);
     if (from && from !== st.branch) {
-      await this.branchMoved(from, st.branch!);
+      await this.branchMoved(turn, from, st.branch!);
       // The files of spaces the old branch's rooms kept beside them (0082), committed onto it from the folder now.
-      if (leftForRooms?.size) await this.layOutSpaces((await this.host.spaces.filesAt(st.branch)).files, new Set(), leftForRooms);
+      if (leftForRooms?.size) await this.layOutSpaces(turn, (await this.host.spaces.filesAt(st.branch)).files, new Set(), leftForRooms);
     } else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.
       const head = await this.host.git.head();
@@ -172,9 +171,9 @@ export class FollowGit {
   /**
    * The tip of the branch checked out, moved since last looked at and not told of: a commit made outside the app
    * (`git commit` in a terminal, another program's), or an operation's that has ended. Told, as the host's own are
-   * (0613 M2), on the branch it was looked at on; a branch switched alone tells nothing. Call inside serial().
+   * (0613 M2), on the branch it was looked at on; a branch switched alone tells nothing.
    */
-  private async followTip(sameBranch: boolean): Promise<void> {
+  private async followTip(_turn: Turn, sameBranch: boolean): Promise<void> {
     const was = this.tip;
     const tip = await this.host.git.head();
     // Told meanwhile (refsTold): the host's own.
@@ -188,13 +187,13 @@ export class FollowGit {
   /**
    * A host starting, its spaces read for the branch their files in the folder were laid out for (Spaces.laidOutFor):
    * where another branch was checked out while no host ran, followed as a switch is (switchSpaces). Where that fails,
-   * read for the branch checked out all the same, as before 0613. Call inside serial().
+   * read for the branch checked out all the same, as before 0613.
    */
-  async followSpacesLaidOutFor(laidOut: string | null): Promise<void> {
+  async followSpacesLaidOutFor(turn: Turn, laidOut: string | null): Promise<void> {
     if (laidOut === this.onBranch) return;
     this.host.log(`the branch checked out changed from ${laidOut} to ${this.onBranch} while the app was not running: the files of spaces follow it`);
     try {
-      await this.switchSpaces(laidOut, this.onBranch);
+      await this.switchSpaces(turn, laidOut, this.onBranch);
     } catch (e) {
       this.host.log(`could not lay out the files of spaces for ${this.onBranch}: ${(e as Error).message}`);
       await this.host.spaces.refresh(this.onBranch);
@@ -209,9 +208,9 @@ export class FollowGit {
    * the outside sweep takes it for a new file of everyone's; one they have is committed with the old branch's bytes onto
    * the new one (0613 H2). A file of a space changed here and in no commit of it is first committed onto the branch it
    * was changed on, as that branch's rooms are (branchMoved), which commit their own files themselves. Returns what those
-   * rooms keep beside them (0082), which they commit from the folder: laid out after (layOutSpaces). Call inside serial().
+   * rooms keep beside them (0082), which they commit from the folder: laid out after (layOutSpaces).
    */
-  private async switchSpaces(from: string | null, to: string | null): Promise<Set<string>> {
+  private async switchSpaces(turn: Turn, from: string | null, to: string | null): Promise<Set<string>> {
     const spaces = this.host.spaces;
     if (!spaces.ids().length) {
       await spaces.refresh(to);
@@ -248,7 +247,7 @@ export class FollowGit {
       }
     }
     const after = await spaces.refresh(to);
-    await this.layOutSpaces(after, new Set([...carried, ...keptByRooms]), null);
+    await this.layOutSpaces(turn, after, new Set([...carried, ...keptByRooms]), null);
     // Taken away: what the spaces have for the old branch and not for the new one, nor the workspace's own there.
     for (const p of before.keys()) {
       if (after.has(p) || own.has(p) || carried.has(p) || keptByRooms.has(p)) continue;
@@ -264,9 +263,8 @@ export class FollowGit {
   /**
    * The folder's files of spaces made those of `want` (the spaces' files for the branch checked out: Spaces.filesAt)
    * where its bytes differ, as bringSpace writes them: but those of `skip`; and those of `only` alone, where given.
-   * Call inside serial().
    */
-  private async layOutSpaces(want: Map<string, SpaceFile>, skip: Set<string>, only: Set<string> | null): Promise<void> {
+  private async layOutSpaces(_turn: Turn, want: Map<string, SpaceFile>, skip: Set<string>, only: Set<string> | null): Promise<void> {
     const paths = [...want.keys()].filter((p) => !skip.has(p) && (!only || only.has(p)));
     const hashes = await this.host.git.hashFiles(paths);
     for (const [i, p] of paths.entries()) {
@@ -286,9 +284,9 @@ export class FollowGit {
    * The branch checked out changed, outside the app. Rooms are per branch: the
    * old branch's edits are committed onto it (by its ref: the working tree now
    * holds the other branch), and whoever has a file open moves to the new
-   * branch's room for it. Call inside serial().
+   * branch's room for it.
    */
-  private async branchMoved(from: string, to: string): Promise<void> {
+  private async branchMoved(_turn: Turn, from: string, to: string): Promise<void> {
     this.host.log(`the branch checked out changed from ${from} to ${to}`);
     const at = new Date().toISOString();
     for (const rec of [...this.port.rooms().values()]) {

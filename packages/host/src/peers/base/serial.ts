@@ -21,9 +21,20 @@ interface Step {
   watches: ReturnType<typeof setTimeout>[];
 }
 
-/** A queue: `fn` run after every step asked for before it. */
+declare const turnOf: unique symbol;
+
+/**
+ * A step of a queue, given to the function it runs (0831 R2): what must run inside one of the queue's steps takes it,
+ * so that the type checker says so where a comment did, and what runs in a step passes it on. Opaque, and the step's
+ * alone: passed on, never kept past it.
+ */
+export interface Turn {
+  readonly [turnOf]: true;
+}
+
+/** A queue: `fn` run after every step asked for before it, given the step's turn. */
 export interface SerialQueue {
-  <T>(fn: () => Promise<T>): Promise<T>;
+  <T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   /** Whether this runs inside one of this queue's steps (always true where that is not known: a build). */
   inTurn(): boolean;
 }
@@ -59,15 +70,15 @@ export interface SlowStep {
 export function serialQueue(slow?: { slowMs: number; said: (s: SlowStep) => void }): SerialQueue {
   let queue: Promise<unknown> = Promise.resolve();
   const mark = {};
-  const serial = <T>(given: () => Promise<T>): Promise<T> => {
+  const serial = <T>(given: (turn: Turn) => Promise<T>): Promise<T> => {
     let fn = given;
     const from = slow ? new Error('asked here') : null;
     if (slow) {
       const asked = Date.now();
-      fn = async () => {
+      fn = async (turn) => {
         const started = Date.now();
         try {
-          return await given();
+          return await given(turn);
         } finally {
           const ran = Date.now() - started;
           const waited = started - asked;
@@ -76,7 +87,8 @@ export function serialQueue(slow?: { slowMs: number; said: (s: SlowStep) => void
       };
     }
     if (!turns) {
-      const run = queue.then(fn, fn);
+      const step = () => fn({} as Turn);
+      const run = queue.then(step, step);
       queue = run.catch(() => undefined);
       return run;
     }
@@ -89,7 +101,7 @@ export function serialQueue(slow?: { slowMs: number; said: (s: SlowStep) => void
         for (const w of s.watches) clearTimeout(w);
       };
       try {
-        const r = turns.run([...(turns.getStore() ?? []), s], fn);
+        const r = turns.run([...(turns.getStore() ?? []), s], fn, s as unknown as Turn);
         void Promise.resolve(r).then(end, end);
         return r;
       } catch (e) {

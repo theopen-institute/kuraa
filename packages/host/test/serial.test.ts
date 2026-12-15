@@ -28,6 +28,13 @@ describe('a queue (serial.ts)', () => {
     expect(seen).toEqual(['a starts', 'a ends', 'b', 'c']);
   });
 
+  it('gives each step a turn of its own, to pass on to what must run inside a step', async () => {
+    const serial = serialQueue();
+    const [a, b] = await Promise.all([serial(async (turn) => turn), serial(async (turn) => turn)]);
+    expect(a).toBeTypeOf('object');
+    expect(a).not.toBe(b);
+  });
+
   it('knows whether it runs inside one of its steps (tests run from the source)', async () => {
     const serial = serialQueue();
     const other = serialQueue();

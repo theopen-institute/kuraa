@@ -3,7 +3,7 @@
 // a key's revocation, and one made anew on record with its mark. Which one counts is policyOrder.ts's to say. Part of
 // Identity (identity.ts), which it reaches through SecretContext.
 import { randomBytes } from './base/crypto.js';
-import type { SerialQueue } from '../serial.js';
+import type { SerialQueue } from './base/serial.js';
 import { readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
 import type { WorkspaceConfig, WorkspaceIdentity } from './config.js';
 import type { DevicesInOut } from './who.js';

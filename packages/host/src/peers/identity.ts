@@ -20,7 +20,7 @@ import { hashing } from './base/crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
-import { serialQueue } from '../serial.js';
+import { serialQueue } from './base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import { foundedState, startStateOf } from './start.js';
 import type { Cut } from './cuts.js';

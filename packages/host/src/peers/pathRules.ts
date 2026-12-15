@@ -11,7 +11,7 @@ import { isoTime } from '../repository.js';
 import type { PeerNode } from './node.js';
 import { WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
 import { isRulePath, isWriter, type PolicyOp } from './policyOps.js';
-import { HttpError, NotAllowed } from '../errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
 

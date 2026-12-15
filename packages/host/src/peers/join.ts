@@ -25,7 +25,7 @@ import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
-import { LinkRefused } from '../errors.js';
+import { LinkRefused } from './base/errors.js';
 import type { Login } from '../repository.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0708, 0793]
 ---
-# 0800 · The identity played on several devices
+# 0801 · The identity played on several devices
 
 **Status: done.** From [0792](0792-what-the-architecture-review-of-15-december-found.md), A2.
 

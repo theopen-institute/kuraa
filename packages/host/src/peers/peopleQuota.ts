@@ -12,7 +12,7 @@
 //   (continues, founded, joined): KEY_MOST, only it can sign (no identity is needed to make one).
 //
 // Past a share, those ranked last are not kept. Within an identity, its rotations and the events each goes on from first,
-// then those that go on from a rotation (since 0800), then its inception, its other rotations and its other moves (a thief
+// then those that go on from a rotation (since 0801), then its inception, its other rotations and its other moves (a thief
 // holding the identity's key can make moves, never a rotation: 0454), each by its place in the log; what
 // its keys said, those of the key its latest rotation revealed first, then the inception's, then those of keys a move
 // gave it in the order of the log: so what a thief floods under the key they hold never outranks a recovery's word.
@@ -65,7 +65,7 @@ function eventRank(e: KeyEvent, lines?: ReadonlyMap<string, string>): string {
 }
 
 /**
- * Which of one identity's events are on the line of a rotation (0800): `0` each rotation and every event it goes on from,
+ * Which of one identity's events are on the line of a rotation (0801): `0` each rotation and every event it goes on from,
  * `1` those that go on from a rotation; by hash. What the share keeps first, and only ever more of them as more events
  * are held, so every device holding the same keeps the same whatever it let go of before (0793). Ranked by kind alone, a
  * thief holding the identity's key made moves beside the log's first ones, at its first places, which ranked before the
@@ -147,7 +147,7 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
   for (const [maker, l] of said) {
     if (l.length <= most.person) continue;
     const { ranks, state } = ranksOf.get(maker) ?? { ranks: new Map<string, string>(), state: undefined };
-    // What counts as the identity's word first (0800): by the key it is said with, a thief's flood under a key a recovery
+    // What counts as the identity's word first (0801): by the key it is said with, a thief's flood under a key a recovery
     // replaced ranked with the person's own vouches under it, by the key spoken of, and so pushed out what the recovery kept.
     // A key no event of the identity's kept names, last.
     const counts = (r: MemberRecord) => (state && vouchCounts(state, r.personKey!, r.subject) ? '0' : '1');

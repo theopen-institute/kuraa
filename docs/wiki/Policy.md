@@ -149,7 +149,7 @@ is in the order. Going through it, every device does the same:
    revoked by its own person (lost or stolen) is cut wherever its revocation
    falls: whatever the key made that the revoking device (another of the person's, never the revoked key's own) had
    not seen counts for nothing, before the revocation in the order too, settled or not
-   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [0800](../decisions/0800-the-identity-played-on-several-devices.md)).
+   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [0801](../decisions/0801-the-identity-played-on-several-devices.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever

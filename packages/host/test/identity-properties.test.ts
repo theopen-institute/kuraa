@@ -13,7 +13,7 @@
 // - Convergence: the same records in any order make the same identities, people, cuts and policy (0616); and every device,
 //   once it has taken all and read the base, comes to the same as each other (0504). Without the base, its people and
 //   keys too; not its policy, which is a passage only (0616), until the base settles it. As the shares keep them: a
-//   device's own records past its maker's share it alone keeps (0793), compared as the others keep them. (0800.)
+//   device's own records past its maker's share it alone keeps (0793), compared as the others keep them. (0801.)
 // - Safety (0708, 2): where Ada's own device (not the phone) passed her revocation of the phone on, no operation the
 //   phone signed counts unless one of those revocations had seen it, and no commit of the phone's counts but those they
 //   had; where only Bo's did, nothing after the revocation in the order. After Ada recovers, nothing a key she did not

@@ -6,7 +6,7 @@ changes: [0136, 0473]
 # 0793 · Each maker's share of records of who people are
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-the-identity-played-on-several-devices.md).
+> Changed by [0801](0801-the-identity-played-on-several-devices.md).
 <!-- /made -->
 
 **Status: done.** From [0792](0792-what-the-architecture-review-of-15-december-found.md), F1.

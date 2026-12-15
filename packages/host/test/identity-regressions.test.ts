@@ -131,7 +131,7 @@ describe('a recovery after a thief’s moves, and the thief’s flood of moves a
   });
 });
 
-describe('the lines a recovery is on, kept first past an identity’s share (0793, 0800)', () => {
+describe('the lines a recovery is on, kept first past an identity’s share (0793, 0801)', () => {
   const MOST: PeopleMost = { keyEvents: 4, person: 6, key: 2, outsiders: 30 };
   const recordsOf = (id: string, events: KeyEvent[]) => events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: id, event: e }, relay));
   const keptOf = (records: MemberRecord[], most = MOST) => {
@@ -188,7 +188,7 @@ describe('the lines a recovery is on, kept first past an identity’s share (079
   });
 });
 
-describe('a recovery’s word on the keys it keeps (0708, 0800)', () => {
+describe('a recovery’s word on the keys it keeps (0708, 0801)', () => {
   it('stands over a thief’s move before it that left them out', async () => {
     const [key, recovery, thiefs] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
     const [laptop, phone, thief] = ['aa'.repeat(32), 'bb'.repeat(32), 'cc'.repeat(32)];

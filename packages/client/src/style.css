@@ -1079,7 +1079,8 @@ button.device-tag:disabled { cursor: progress; }
 .modal.settings { width: min(880px, 94vw); height: min(700px, 90vh); max-height: none; overflow: hidden; padding: 0; gap: 0; grid-template-rows: minmax(0, 1fr) auto; }
 .settings-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; }
 .settings-nav { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-18) var(--sp-10); border-right: 1px solid var(--border); background: var(--bg); overflow: auto; border-radius: var(--r-10) 0 0 0; }
-.settings-nav h2 { font-size: var(--fs-15); margin: 0 10px 12px; }
+.settings-nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); margin: 0 10px 12px; min-width: 0; }
+.settings-nav h2 { font-size: var(--fs-15); margin: 0; }
 .settings-tab { display: grid; gap: var(--sp-1); text-align: left; border: 0; background: none; padding: var(--sp-7) var(--sp-10); border-radius: var(--r-6); cursor: pointer; color: var(--text); font: inherit; min-width: 0; }
 .settings-tab:hover { background: var(--selected); }
 .settings-tab.active { background: var(--selected); }
@@ -1087,9 +1088,8 @@ button.device-tag:disabled { cursor: progress; }
 .settings-tab.idle .settings-tab-label { color: var(--muted); }
 .settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
 .settings-switch select { min-width: 0; font-size: var(--fs-13); }
-/* The release the host runs: at the very foot of the list, small and faint, beneath the workspace chooser if it is there. */
-.settings-release { margin: auto 0 0; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-11); color: var(--muted); opacity: 0.75; user-select: text; }
-.settings-switch ~ .settings-release { margin-top: 0; }
+/* The release the host runs: in the heading's row, small and faint. */
+.settings-release { font-size: var(--fs-11); color: var(--muted); opacity: 0.75; user-select: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .settings-tab-about { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A count not yet known (Components'): a faint bar where it will be, holding the line's height so nothing shifts. */
 .settings-tab-about.pending { display: flex; align-items: center; }
@@ -1139,7 +1139,7 @@ button.device-tag:disabled { cursor: progress; }
 @media (max-width: 640px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: var(--sp-8); border-radius: var(--r-10) var(--r-10) 0 0; }
-  .settings-nav h2, .settings-tab-about, .settings-switch-label, .settings-release { display: none; }
+  .settings-nav-head, .settings-tab-about, .settings-switch-label { display: none; }
   .settings-switch { flex: none; margin: 0 0 0 auto; padding: 0; align-content: center; }
   /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
   .settings-nav .settings-tab { flex: none; }

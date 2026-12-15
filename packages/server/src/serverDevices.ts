@@ -1154,11 +1154,19 @@ export class ServerDevices {
    * removed by its person (Remove…, 0433) or left out of their identity's recovery (0453, M1), or left out when they
    * moved their identity off this server or recovered it, before a device of theirs revoked it (0709: once its person
    * holds their identity, a server device their move did not keep ends). Either way its sessions and passkeys must not outlast it.
-   * For each of these, asked of the workspaces together (Hub.keysEnded).
+   * For each of these, asked of the workspaces together (Hub.keysEnded); one whose key cannot be read is said in the log
+   * and passed over, the rest asked all the same.
    */
   async endedWhy(entries: readonly ServerDeviceEntry[]): Promise<(string | null)[]> {
     const signing: { i: number; person: string; key: string }[] = [];
-    for (const [i, e] of entries.entries()) if (existsSync(join(this.dir(e.id), 'signing.json'))) signing.push({ i, person: e.person, key: await this.signingKey(e.id) });
+    for (const [i, e] of entries.entries()) {
+      if (!existsSync(join(this.dir(e.id), 'signing.json'))) continue;
+      try {
+        signing.push({ i, person: e.person, key: await this.signingKey(e.id) });
+      } catch (err) {
+        this.log(`${e.name}'s server device's key could not be read to see whether it still signs for its person: ${(err as Error).message}`);
+      }
+    }
     const out: (string | null)[] = entries.map(() => null);
     if (!signing.length) return out;
     const ended = await this.o.server.keysEnded(signing.map(({ person, key }) => ({ person, key })));

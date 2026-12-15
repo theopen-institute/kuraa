@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: components
 ---
 # 0635 · The window's shared state, `ShellState`, taken by composables one at a time
@@ -13,7 +13,7 @@ area: components
 > each other switched to it, the rest one at a time after it. Carries on the split of App.vue into composables (0613 §2–§5,
 > [0629](0629-the-persons-workspaces-a-service.md), [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).
 
-**Status: accepted; begun. The switch-over is ongoing work (below: what is left).**
+**Status: done. The switch-over was done as a series (0831 R9, R9b); those below stay with options, as said.**
 
 ## What it was
 
@@ -50,11 +50,18 @@ R9): `useMayMake`, `useDocumentNotices`, `useVersions`, `useListedFiles` (`byPat
 the files by path, so that the two do not import each other), `usePaneAccess`, `useWorkspaceSync`, `useWorkspaceActions`
 (the hub's list and the one chosen, which it changes, still its options), `useExternalOpen`, `useBrowserTrail`,
 `useAppCommands`; and the adapters App.vue built inline, made from the state: `makePaneApp` (paneApp.ts),
-`makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). Then (0831 R9b): what is done to files, out of
-FileActions.vue into fileOps.ts, given through the state (`fileOps`) where it was reached by the component's template ref
-(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`, `useYou` (your settings, which it reads and applies, still its options), `useThemeKeeper` (not a composable: it sets the module's keeper of your themes, renamed `setThemeKeeper`, given the hub as your settings are kept there or not), and `useYoursOpener` (gone with 0702's openedYours.ts), `useBlockDownloads` (not a composable: it installs the host's downloads for block renderers, module-wide, renamed `installBlockDownloads`; given them as the open host has them), `usePeopleSignedIn`, `useAppKeys` (the last file action undone through `fileOps` too), `useWindowRow`, `useRooms` (a file's type, as the page opens it, still its option), `useShownFiles`, `usePaneCommands` (which gives `select` itself now), `usePaneViews`, `useFolderViews` (`openTarget`, the pane commands' made after it, still its option: it opens any tab, not a file as `select` does). App.vue lost 34 option
-lines and the lambdas of the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
-before, only after the composable that gives it was made.
+`makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). Then (0831 R9b): what is done to files, out of FileActions.vue into fileOps.ts, given through the state (`fileOps`)
+where it was reached by the component's template ref (which did nothing while it was not drawn), the component drawing
+only its dialogs and menus; and `useDeviceFeatures`, `useWorkspaceKeys`, `useYou` (your settings, which it reads and
+applies, still its options), `usePeopleSignedIn`, `useAppKeys` (the last file action undone through `fileOps` too),
+`useWindowRow`, `useRooms` (a file's type, as the page opens it, still its option), `useShownFiles`, `usePaneCommands`
+(which gives `select` itself now), `usePaneViews` and `useFolderViews` (`openTarget`, the pane commands' made after it,
+still its option: it opens any tab, not a file as `select` does). `useThemeKeeper` and `useBlockDownloads` were no
+composables: each sets what its module holds (the keeper of your themes; the host's downloads for block renderers), and
+is named for it now, `setThemeKeeper` and `installBlockDownloads`. `useYoursOpener` went with 0702's openedYours.ts.
+App.vue lost 34 option lines and the lambdas of the cycle in R9, and went from 1,951 lines to 1,912 in R9b.
+Behaviour is the same: each member is the same ref or function as before, and each late one was called, as before, only
+after the composable that gives it was made.
 
 ## The rule
 
@@ -74,11 +81,12 @@ parts of it, and so staying as they are unless the state is made earlier: `useNo
 (`settings`), `useElsewhere` (`hubApi`, `hub`, `chosen`, `person`) and `useDocumentTabs` (`layout`; the drafts), made
 before it too.
 
-Made after it, to switch over:
+Made after it, and staying with options:
 
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the
   features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
-- `usePageAlone`: `path`.
+- `usePageAlone`: whether a document is shown, open and of a type the page opens: the open document's `path` with its
+  type, which the state does not hold, read as one.
 
 ## Also here
 

@@ -8,9 +8,8 @@
 // theirs, they stay here. Once there, the workspace it lands in is told what arrived and from where (0798,
 // `kuraa.moved-in`), so that what of a component's own it needs can follow it (coding: the codes its codings name).
 
-import { lstatSync } from 'node:fs';
-import { isThere } from './files.js';
-import { readdir, rm, rmdir } from 'node:fs/promises';
+import { absent, isThere } from './files.js';
+import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
@@ -137,7 +136,7 @@ async function plan(from: AcrossHost, path: string, to: AcrossHost, folder: stri
   if (!rel || isAppPath(rel)) throw new HttpError(400, 'That is not a file or folder of the workspace’s to move');
   const abs = from.resolvePath(rel, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, `No such file or folder: ${rel}`);
-  const stat = lstatSync(abs);
+  const stat = await lstat(abs);
   if (stat.isSymbolicLink()) throw new HttpError(400, 'A link cannot be moved to another workspace');
   const isFolder = stat.isDirectory();
   const dest = `${into ? `${into}/` : ''}${rel.slice(rel.lastIndexOf('/') + 1)}`;
@@ -153,7 +152,7 @@ async function plan(from: AcrossHost, path: string, to: AcrossHost, folder: stri
     ? listed.filter((p) => p.startsWith(`${rel}/`))
     : [rel, ...(await from.features.filesOf(rel)), ...listed.filter((p) => p.startsWith(`${own}/`))]).filter((p) => lexists(from.resolvePath(p, { link: 'self' })));
   for (const p of paths) {
-    if (lstatSync(from.resolvePath(p, { link: 'self' }), { throwIfNoEntry: false })?.isSymbolicLink()) throw new HttpError(400, `${p} is a link: a link cannot be moved to another workspace`);
+    if ((await lstat(from.resolvePath(p, { link: 'self' })).catch((e) => absent(e, undefined)))?.isSymbolicLink()) throw new HttpError(400, `${p} is a link: a link cannot be moved to another workspace`);
   }
   // Each must be this person's to take out of here, but others' own files (which then stay).
   const mayTake = mayTakeFrom(from);

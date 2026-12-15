@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 386 left for later, in 311 records.
+280 not decided and 385 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 58
+- [Components and the core](#components-and-the-core): 57
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 31
 
@@ -2045,7 +2045,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([What is left (as of this record)](0635-the-windows-shared-state-shellstate.md#what-is-left-as-of-this-record)):
 
 - `useDeviceFeatures`: `hubApi`.
-- `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`, `person`; `refreshTree` as lambdas.
+- `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
 - `usePageAlone`: `path`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`.
@@ -2056,7 +2056,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `useBlockDownloads`: `api`.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
-- `useAppCommands`: `layout`, `path`.
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 - `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.
 

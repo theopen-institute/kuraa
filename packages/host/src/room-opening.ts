@@ -1,12 +1,11 @@
 // Rooms opened (0077, 0097, 0158, 0182, 0211): the room for a file on the branch checked out, given at once where it is
 // open or kept warm, else read and parsed apart from the host's queue and taken only if nothing changed meanwhile;
 // with edits kept from before the host last stopped, and a new document's beginning.
-import { existsSync } from 'node:fs';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './errors.js';
-import { spelledOnDisk } from './files.js';
+import { exists, spelledOnDisk } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
@@ -87,7 +86,7 @@ export class RoomOpening {
       const existing = this.port.rooms().get(prep.key);
       if (existing) return existing;
       // Taken only if the branch and the file are as they were read: else made in the queue, read again.
-      const text = prep.draft ? (existsSync(this.host.resolvePath(path)) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
+      const text = prep.draft ? ((await exists(this.host.resolvePath(path))) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
       if (text !== null && text === prep.text && !this.port.rooms().has(prep.key)) {
         const rec = this.installRecord(prep);
         this.noteCommitted(rec, prep.text);
@@ -125,7 +124,7 @@ export class RoomOpening {
     const type = this.host.typeFor(path);
     if (!type) throw new HttpError(415, `No document type for ${path}`);
     const abs = this.host.resolvePath(path);
-    if (!existsSync(abs)) {
+    if (!(await exists(abs))) {
       if (!draft) throw new HttpError(404, `No such file: ${path}`);
       // A new document with no file yet (0097): empty, its file made when there is first something in it
       // (flushNow writes only what differs from what it started with). Edits kept from before a restart, if any.

@@ -85,10 +85,12 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
-import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
+import { connectionInfo, navigationEvents, Prefetcher } from './navigation.js';
+import { makeNavApp } from './navApp.js';
 import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
+import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, exceptionsOf, withException, withoutExceptions } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
@@ -96,12 +98,12 @@ import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
 import { normalKeys, takenKeys } from './commands.js';
-import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import PaneGroup from './PaneGroup.vue';
+import { makePaneApp } from './paneApp.js';
 import { usePaneViews } from './paneViews.js';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
@@ -344,7 +346,7 @@ const claiming = shallowRef<{ id: string; name: string } | null>(null);
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
-// New composables take it; older ones switch over one at a time, as a chat edits them.
+// New composables take it; older ones are switched over as a series (0635, 0831 R9).
 const shellState = provideShellState(makeShellState({
   hubApi,
   hub,
@@ -398,68 +400,37 @@ onBeforeUnmount(deviceFeatures.stop);
 const queries = useQueryClient();
 /** What the server keeping your identity sets for you (0699), as your settings come with it: taken from `you`, below. */
 const serverSets = shallowRef<{ name: string; components: Record<string, { on: boolean; fixed: boolean }> } | undefined>(undefined);
-const fh = useFeatureHost({
+// What the features' runtime is given of the app (featureApp.ts): what is made further down, as functions.
+const fh = useFeatureHost(makeFeatureApp(shellState, {
   queries,
   serverSets: () => serverSets.value,
   clients: () => props.features,
   manifests: () => props.manifests ?? [],
-  // The features for you and for this device, with no workspace open too (0417 §10).
-  hub: () => hubApi.value,
   device: deviceFeatures,
   // The open workspace, as your exceptions to a feature's default name it (0657).
   workspaceKey: () => openWorkspaceKey(),
-  budget: () => deviceBudget.budget(),
-  onBudget: (fn) => deviceBudget.onBudget(fn),
-  // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
-  you: {
-    get: (feature) => you.featureSettings(feature),
-    set: (feature, settings) => you.setFeatureSettings(feature, settings),
-    on: (fn) => you.onFeatureSettings(fn),
-  },
-  api,
-  ready,
+  budget: deviceBudget,
+  you: () => you,
+  nameInFiles,
   person,
-  // Your name as the author of the files you export (0458), unless you turned it off; whether it is put in, shown and
-  // changed where you export (0484): the renders' (nameInFiles.ts).
-  author: () => nameInFiles.author(),
-  nameInFiles: nameInFiles.service,
-  notify,
   window: windowPrimitives,
-  openFile: (p, at, how) => void openAtText(p, at, how?.in),
+  openAtText: (p, at, how) => openAtText(p, at, how),
   commandList: () => commandList(),
-  onCommandListChange: (fn) => {
-    commandListeners.add(fn);
-    return () => commandListeners.delete(fn);
-  },
+  commandListeners,
   openMatch: (p, target) => void openMatch(p, target),
   // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
   // The device's other workspaces, open, as a link may import a document of theirs (0415).
   elsewhere: () => importElsewhere.value,
-  moveFile: async (from, to) => {
-    await filesApi.value.renameFile(from, to);
-    await refreshTree();
-  },
+  filesApi: () => filesApi.value,
   showFolder: (folder, view, how) => showFolder(folder, view, how?.in),
-  // A page a component shows from Settings (0586: Shapes' "Show the shapes…") is shown, Settings giving way to it.
-  showPage: (feature, page, arg, o) => {
-    const shown = showPage(feature, page, arg, o);
-    if (shown && settingsOpen.value) closeSettings();
-    return shown;
-  },
+  showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
+  mainPage: () => mainPage.value,
+  settingsOpen: () => settingsOpen.value,
+  closeSettings: () => closeSettings(),
   openSettings: (place) => openSettingsAt(place),
-  shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
-  filesChanged: () => void refreshTree(),
-  // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
-  order: (folder) => navApp.order(folder),
-  place: (p, folder, names) => navApp.place(p, folder, names),
-  newFile: (folder) => navApp.newFile(folder),
-  addFiles: (folder, files, paths, emptyFolders) => navApp.addFiles(folder, files, paths, emptyFolders),
-  deleteFile: async (p) => {
-    await filesApi.value.deleteFile(p);
-    await refreshTree();
-  },
+  nav: () => navApp,
   // A file shown by its format inside a component's element (0417 §3: `shown.view`).
   shownView: () => shownView,
   // The system's voices, for reading aloud (0254): the desktop app's.
@@ -476,38 +447,26 @@ const fh = useFeatureHost({
   runnerOf: (room) => rooms.runnerOf(room),
   // A link followed as ⌘-click does: a component's kind, a web address, a file (openLink, below).
   followLink: (href, from) => openLink(href, from),
-  documentShown: () => !!(path.value && type.value && !viewing.value),
-  documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
-  // A version of the open document shown in its place, where History's panel stays (0317).
-  versionShown: () => !!(path.value && type.value && viewing.value),
-  committed: () => void historyKey.value++,
-  // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
-  fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
-  panelAsked: () => (docMenu.value = null),
-  // A surface opened over an editor with none named or focused goes over the open document's (0417 §2); one in the
-  // navigation region opened, closed, is navigation shown, put away.
-  documentView: () => activeDoc.value?.view() ?? null,
-  showNavigation: () => setNavHidden(false),
-  hideNavigation: () => setNavHidden(true),
-  navigationShown: () => !navHidden.value,
+  type: () => type.value,
+  viewing: () => viewing.value,
+  document: () => activeDoc.value,
+  status: () => status.value,
+  shownAt: (p) => shownAt(p),
+  historyKey,
+  marksAsked,
+  docMenu,
+  navHidden: () => navHidden.value,
+  setNavHidden: (hidden) => setNavHidden(hidden),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
   takenKeys: () => takenKeys(allEditors.value, shortcuts.editorKeys, shortcuts.browserKeys),
   shortcutOf: (slot, initial) => shortcuts.keysOf(slot, initial),
   shownKeys,
   formats: componentFormats,
-  runEditorCommand: (feature, id) => activeDoc.value?.run(feature, id),
-  // The open document's code session (0092): what @kuraa-writer/code offers, through the contract.
-  codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
   // Shared through a server, where pages can be published (0268: the Publish dialog @kuraa-writer/publish's, 0328).
   shared: () => sharedWithDevices.value,
-  // A feature's marks on files changed (0093): navigation asks for them again.
-  marksChanged: () => void marksAsked.value++,
-  // A file's type (0123): as the file list says it, else as its name says it, among the types the host has on.
-  typeOf: (p) => {
-    const id = fileByPath.value.get(p)?.type;
-    return id !== undefined ? (id ? registry.value.get(id) : undefined) : hostRegistry.value.resolve(p);
-  },
-});
+  registry: () => registry.value,
+  hostRegistry: () => hostRegistry.value,
+}));
 // The page's menus drawn another way, where a feature in use draws them (0369, step 4: the System pop-up menus).
 provide(MENU_DRAWER, (menu) => fh.drawMenu(menu));
 // Moments a person may feel (0369, step 4: haptics), the core's own: a menu a long press opened (a right-click is felt
@@ -526,8 +485,6 @@ const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
-const overPanels = fh.overPanels;
-const footPanels = fh.footPanels;
 
 // The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
 // document is open (pageAlone.ts).
@@ -585,93 +542,38 @@ const connection = computed<ConnectionInfo>((was) => {
   const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) });
   return was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
 });
-const navApp: NavigationApp = {
-  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
+// What navigation is given of the app (navApp.ts).
+const navApp = makeNavApp(shellState, {
+  fh,
+  events: navEvents,
+  title: () => workspaceTitle.value,
   connection: () => connection.value,
   workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
-  // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
   settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
-  newMenu: (at, first) => fileActions.value?.newMenu(at, first),
-  newMenuOpen: () => !!fileActions.value?.newMenuOpen,
+  fileActions: () => fileActions.value,
   newDocument: () => newDocument(),
-  newDocumentKeys: () => APP_KEYS.newDocument,
   newDocumentIn: () => newDocumentFolder.value,
   mayMakeHere: () => mayMake.here.value,
-  hideNavigation: () => setNavHidden(true),
-  showNavigation: () => setNavHidden(false),
-  navigationHidden: () => navHidden.value,
-  navigationKeys: () => APP_KEYS.navigation,
-  navigationButton: () => false,
-  windowButtons: () => navWindowButtons.value,
-  search: () => {
-    const s = fh.search.value?.spec;
-    return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
-  },
-  mountSearch: (element, field) => fh.mountSearch(element, field),
-  onSearchAsked: (fn) => fh.onSearchAsked(fn),
-  onViewAsked: (fn) => fh.onViewAsked(fn),
   blank: () => blankPage(),
-  panelButtons: () => fh.panelButtons.value,
-  askPanel: (feature, id) => fh.askPanel(feature, id),
-  views: () => views.value.map(({ active, view }) => ({
-    key: `${active.feature.id}:${view.id}`,
-    label: view.label,
-    icon: view.icon,
-    keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
-    // Whose it is (0429): the person's places (the Library, Devices) beside the workspaces; else the workspace's.
-    scope: view.scope === 'person' ? 'person' as const : 'workspace' as const,
-    mount: (el: HTMLElement) => view.mount(el, viewNavigation(navApp, navEvents)),
-  })),
-  workspaceName: () => workspace.value?.name ?? S.app.files,
-  // With a new document's row before it has a file (0378).
-  files: () => treeFiles.value,
+  navHidden: () => navHidden.value,
+  setNavHidden: (hidden) => setNavHidden(hidden),
+  drawer: () => navDrawer.value,
+  windowButtons: () => navWindowButtons.value,
+  treeFiles: () => treeFiles.value,
   folders: () => folderMarks.value,
-  selected: () => path.value,
-  // A click in the file tree (0192): in place of what the active pane shows; with ⌘ a tab of its own, with ⌥ beside. A
-  // file the list does not have yet (just made by a view: a notebook brought in or linked, 0191): the list as the host
-  // has it first, so its type is known.
-  open: (p, how) => {
-    // At a phone's width (0294) the drawer goes, the file already shown or not.
-    if (navDrawer.value) setNavHidden(true);
-    if (fileByPath.value.has(p)) select(p, { in: how?.in });
-    else void refreshTree().then(() => select(p, { in: how?.in }));
-  },
+  orders: () => orders.value,
   openConflicts: (p) => showConflicts(p),
-  // A file shown as it is (0198) has no room to get ready.
-  // Nor a new document's row before it has a file (0378): it is open already.
-  // Not while the device saves its battery or its data (0389): a room opened on a hover is a guess.
-  prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
-  newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
-  newFolder: (parent) => void fileActions.value?.newFolder(parent),
+  shownAt: (p) => shownAt(p),
+  prefetcher,
+  savingData: () => deviceBudget.budget().data === 'save',
   addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
-  // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
-  rename: (p) => (drafts.value.has(p) ? undefined : fileActions.value?.rename(p)),
-  renameInPlace: async (p, name) => (drafts.value.has(p) ? null : ((await fileActions.value?.renameInPlace(p, name)) ?? null)),
-  remove: (p) => void (drafts.value.has(p) ? undefined : fileActions.value?.remove(p)),
-  move: (p, folder) => void (drafts.value.has(p) ? undefined : movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder))),
-  order: (folder) => orders.value[folder.replace(/\/+$/, '')] ?? null,
-  place: (p, folder, names) => (drafts.value.has(p) ? Promise.resolve(false) : movedAtOnce(p, folder, names, () => fileActions.value?.place(p, folder, names))),
-  sortByName: (folder) => void fileActions.value?.sortByName(folder),
-  marks: (p) => fh.fileMarks(p),
-  fileMenu: (p, at) => (drafts.value.has(p) ? undefined : fileActions.value?.fileMenu(p, at)),
+  movedAtOnce: (from, folder, names, done) => movedAtOnce(from, folder, names, done),
   icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
-  // At a phone's width (0294) the drawer goes once a folder's view is shown, as for a file: the one already shown too,
-  // where nothing else would close it (it closes as what is shown changes). Not where none is (the tree opens the
-  // folder instead).
-  showFolder: (folder, key, how) => {
-    const shown = showFolder(folder, key, how?.in);
-    if (shown && navDrawer.value) setNavHidden(true);
-    return shown;
-  },
-  shownFolder: () => (shownFolderView.value && !shownFolderView.value.paths ? shownFolderView.value.folder : null),
-  showFiles: (paths, key, how) => {
-    const shown = showFiles(paths, key, how?.in);
-    if (shown && navDrawer.value) setNavHidden(true);
-    return shown;
-  },
-  shownFiles: () => shownFolderView.value?.paths ?? null,
-};
+  showFolder: (folder, key, how) => showFolder(folder, key, how),
+  showFiles: (paths, key, how) => showFiles(paths, key, how),
+  shownFolderView: () => shownFolderView.value,
+});
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
 const { viewItems, navForm, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
 // A phone's width (0294): navigation's narrow form (0417 §2), a drawer (or one the window's whole width), or none at all,
@@ -1397,7 +1299,6 @@ useBrowserTrail({
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { coreCommands, commandList } = useAppCommands({
-  layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
   newDocumentKeys: () => APP_KEYS.newDocument || undefined,
@@ -1415,7 +1316,6 @@ const { coreCommands, commandList } = useAppCommands({
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
   setNavHidden,
-  path: () => path.value,
   type: () => type.value,
   viewing: () => viewing.value,
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
@@ -1556,23 +1456,17 @@ function paneStyle(group: string) {
   const r = placed.value.groups[group];
   return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
 }
-/** What a pane reads of the app, and does to it (PaneGroup.vue): read as it is drawn, so it follows the app as before. */
-const paneApp: PaneGroupApp = {
-  get ready() { return ready.value; },
-  get editingSettings() { return editingSettings.value; },
-  get api() { return api.value; },
-  get settings() { return settings.value; },
-  get workspace() { return workspace.value; },
-  get shell() { return props.shell; },
-  get shownDrawn() { return shownDrawn.value; },
-  get docMenu() { return docMenu.value; },
-  get features() { return features.value; },
-  get overPanels() { return overPanels.value; },
-  get footPanels() { return footPanels.value; },
-  get path() { return path.value; },
-  get openSync() { return openSync.value; },
-  drops,
+/** What a pane reads of the app, and does to it (PaneGroup.vue; paneApp.ts). */
+const paneApp = makePaneApp(shellState, {
+  shell: () => props.shell,
+  shownDrawn,
+  docMenu,
+  openSync,
+  narrow: oneAtATime,
   fh,
+  docs,
+  openSettingsAt,
+  drops,
   paneStyle,
   activateGroup,
   shownTabs,
@@ -1581,7 +1475,6 @@ const paneApp: PaneGroupApp = {
   tabMenu,
   paneMenu,
   splitPane,
-  get narrow() { return oneAtATime.value; },
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
@@ -1601,15 +1494,7 @@ const paneApp: PaneGroupApp = {
   linkAct,
   showPage,
   fileAt,
-  documentOf: (group) => docs.of(group),
-  documentTick: (group) => docs.tick(group),
-  documentView: (group) => docs.view(group),
-  // Where no surface in use opens a document: at the component that would (its manifest names the point; 0613 §4.8).
-  editorSettings: () => {
-    const id = fh.documentSurfaceOffered.value;
-    openSettingsAt({ section: 'components', kind: 'features', ...(id ? { id } : {}) });
-  },
-};
+});
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).

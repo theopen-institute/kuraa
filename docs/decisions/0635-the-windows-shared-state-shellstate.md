@@ -44,7 +44,12 @@ and nowhere else, where it throws saying so. A test calling a composable outside
 composable inside `withShellState(state, () => …)`.
 
 **Switched to it:** `useWorkspaceTree`, `useNewFiles`, `useRenames` (which takes no options now) and `useTabPlaces`.
-Each takes only what is its own as options, and gives its late members. App.vue lost 34 option lines and the lambdas of
+Each takes only what is its own as options, and gives its late members. Then, as a series ([0831](0831-what-the-core-audit-of-15-december-found.md)
+R9): `useMayMake`, `useDocumentNotices`, `useVersions`, `useListedFiles` (`byPath` moved to shellState.ts, which makes
+the files by path, so that the two do not import each other), `usePaneAccess`, `useWorkspaceSync`, `useWorkspaceActions`
+(the hub's list and the one chosen, which it changes, still its options), `useExternalOpen`, `useBrowserTrail`,
+`useAppCommands`; and the adapters App.vue built inline, made from the state: `makePaneApp` (paneApp.ts),
+`makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). App.vue lost 34 option lines and the lambdas of
 the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
 before, only after the composable that gives it was made.
 
@@ -69,8 +74,8 @@ before it too.
 Made after it, to switch over:
 
 - `useDeviceFeatures`: `hubApi`.
-- `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`,
-  `person`; `refreshTree` as lambdas.
+- `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the
+  features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
 - `usePageAlone`: `path`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
@@ -81,7 +86,6 @@ Made after it, to switch over:
 - `useBlockDownloads`: `api`.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
-- `useAppCommands`: `layout`, `path`.
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 - `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.
 

@@ -113,6 +113,10 @@ const dirs: string[] = [];
 const streams: NoiseSecretStream[] = [];
 const closing: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  // Messages between this test's devices delivered no more: those on their way, and any said as they close.
+  net.test++;
+  await net.queue;
+  net.error = null;
   for (const s of streams.splice(0)) s.destroy();
   await Promise.allSettled(closing.splice(0).map((c) => c()));
   for (const d of world.devices.splice(0)) await d.packs.close().catch(() => undefined);
@@ -143,6 +147,7 @@ const sealing = () => {
 class FakeLink {
   accepted = true;
   closed = false;
+  readonly test = net.test;
   constructor(readonly from: Device, readonly to: Device, readonly conn: NoiseSecretStream, readonly key = hex(to.signing)) {}
   send(m: unknown) {
     const checked = checkMessage(JSON.parse(JSON.stringify(m)));
@@ -150,23 +155,44 @@ class FakeLink {
     const back = this.to.links.find((l) => l.to === this.from);
     if (!back) return;
     const msg = checked.m as { type: string };
-    if (msg.type === 'space-keys') pending.push(() => this.to.ring.take(back as unknown as PeerLink, msg as Parameters<SpaceKeyring['take']>[1]));
-    if (msg.type === 'pack-logs') pending.push(() => this.to.packs.take(back as unknown as PeerLink, msg as Parameters<SealedPacks['take']>[1]));
+    if (msg.type === 'space-keys') deliver(this.test, () => this.to.ring.take(back as unknown as PeerLink, msg as Parameters<SpaceKeyring['take']>[1]));
+    if (msg.type === 'pack-logs') deliver(this.test, () => this.to.packs.take(back as unknown as PeerLink, msg as Parameters<SealedPacks['take']>[1]));
   }
 }
-const pending: (() => Promise<void>)[] = [];
-/** Every message delivered, and those they bring about, until none is left. */
+
+/**
+ * The messages between the devices, delivered as they come, one at a time and in order, as a link takes them: also
+ * those that come of work a delivery starts and does not wait for (a log read, then its snapshot said), which come
+ * tens of milliseconds later on a slow runner. (Delivered only within settle, one that came as it ended was left over,
+ * taken for an exchange without end: CI, libgit2 2/2, 2026-12-15.) `test`: whose links they go over, so that none
+ * reaches the devices of a test after its own.
+ */
+const net = { queue: Promise.resolve(), delivered: 0, error: null as Error | null, test: 0 };
+function deliver(test: number, take: () => Promise<void>) {
+  net.queue = net.queue
+    .then(async () => {
+      if (test !== net.test) return;
+      net.delivered++;
+      await take();
+    })
+    .catch((e: Error) => void (net.error ??= e));
+}
+
+/** More deliveries in one settling than any here comes to (a handful): an exchange between the devices without end. */
+const MOST_DELIVERED = 1000;
+
+/** Every message delivered, and those they bring about, until none has come for five rounds. */
 async function settle() {
-  for (let quiet = 0, i = 0; quiet < 5 && i < 4000; i++) {
-    if (pending.length) {
-      quiet = 0;
-      await pending.shift()!();
-    } else {
-      quiet++;
-      await new Promise((r) => setTimeout(r, 5));
-    }
+  const from = net.delivered;
+  let seen = from;
+  for (let quiet = 0; quiet < 5; ) {
+    await new Promise((r) => setTimeout(r, 5));
+    await net.queue;
+    if (net.error) throw net.error;
+    expect(net.delivered - from, 'messages between the devices without end').toBeLessThan(MOST_DELIVERED);
+    if (net.delivered === seen) quiet++;
+    else [seen, quiet] = [net.delivered, 0];
   }
-  expect(pending).toEqual([]);
 }
 
 function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = {}): Device {

@@ -5,11 +5,12 @@ import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { APP_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
+import { useShellState } from './shellState.js';
 import type { SettingsSection } from './settingsSections.js';
 import { S } from './strings.js';
 
+/** The window's shared state (0635) gives the rest: the panes, the open document's path. */
 export interface AppCommandsContext {
-  layout: Readonly<Ref<L.Layout>>;
   /** The active pane's tab shown, if any. */
   activeTab: () => L.Tab | null;
   /** Whether what a tab showed before is still there to go back to (0192). */
@@ -30,8 +31,7 @@ export interface AppCommandsContext {
   navigationDrawn: () => boolean;
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
-  /** The open document: its path, its type, the version shown in its place. */
-  path: () => string | null;
+  /** The open document's type, the version shown in its place. */
   type: () => DocumentType | undefined;
   viewing: () => unknown;
   /** A file shown as it is is open (0198: a PDF, an image), which has Document settings too (0766). */
@@ -62,7 +62,8 @@ export interface AppCommandsContext {
 }
 
 export function useAppCommands(ctx: AppCommandsContext) {
-  const { layout, showSource } = ctx;
+  const { layout, path } = useShellState();
+  const { showSource } = ctx;
   /**
    * The core's own commands that can be done now (a new document, a workspace added, Back and Forward, a pane beside,
    * navigation, Settings, the shortcuts; with a document, how it is seen and what is done with it).
@@ -105,7 +106,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     if (t) out.push({ id: 'core:close-tab', label: c.closeTab, ...given('core:close-tab'), group, run: () => ctx.closeTab(layout.value.active, t.id) });
     if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, ...app('navigation'), group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();
-    const doc = !!ctx.path() && !!type && !ctx.viewing();
+    const doc = !!path.value && !!type && !ctx.viewing();
     if (doc) {
       const layoutType = !!type?.lines;
       const d = S.commands.documentGroup;

@@ -168,8 +168,11 @@ select.read-aloud-voice {
   select.read-aloud-voice {
     min-height: 36px;
   }
+  /* No room beside it (the buttons' own 13px either side of their marks part it from them), and little inside: the row
+     is a phone's width to the pixel, and Chromium's list (Android's) draws its arrow wider than WebKit's. */
   select.read-aloud-speed {
-    margin: 0 var(--sp-4);
+    padding-left: var(--sp-2);
+    padding-right: var(--sp-2);
   }
   button.read-aloud-text {
     min-height: 36px;

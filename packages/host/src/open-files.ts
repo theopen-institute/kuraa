@@ -20,7 +20,7 @@
 //
 // A file dragged out is copied by the app it is let go in (the system makes it a copy): nothing is run. A file shown in
 // its folder is only chosen there: nothing is opened or run either.
-import { lstatSync, statSync } from 'node:fs';
+import { lstat, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
@@ -56,10 +56,10 @@ export function runsWhenOpened(name: string, mode: number): boolean {
 }
 
 /** How the file at a workspace path would be opened: in its app, or its folder shown. */
-function howToOpen(c: Context): { abs: string; rel: string; how: 'app' | 'folder' } {
+async function howToOpen(c: Context): Promise<{ abs: string; rel: string; how: 'app' | 'folder' }> {
   if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
   const { abs, rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
-  return { abs, rel, how: runsWhenOpened(rel, statSync(abs).mode) ? 'folder' : 'app' };
+  return { abs, rel, how: runsWhenOpened(rel, (await stat(abs)).mode) ? 'folder' : 'app' };
 }
 
 /** The system's opener, given the file (or, for its folder, told to show it chosen there): no shell between. */
@@ -74,7 +74,7 @@ export const openFileRoutes: Route[] = [
     method: 'GET',
     path: '/api/open-file',
     handle: async (c) => {
-      const { abs, how } = howToOpen(c);
+      const { abs, how } = await howToOpen(c);
       const listed = how === 'app' && c.q.get('apps') === '1' ? await appsFor(abs) : null;
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       c.res.end(JSON.stringify(listed ? { how, ...listed } : { how }));
@@ -84,7 +84,7 @@ export const openFileRoutes: Route[] = [
     method: 'POST',
     path: '/api/open-file',
     handle: async (c) => {
-      const { abs, rel, how } = howToOpen(c);
+      const { abs, rel, how } = await howToOpen(c);
       const app = c.q.get('app');
       // What another app reads is the file: a text open here written to it first.
       if (how === 'app') await c.host.writeOpen(rel);
@@ -125,7 +125,7 @@ export const openFileRoutes: Route[] = [
       const abs = c.host.resolvePath(path);
       let st;
       try {
-        st = lstatSync(abs);
+        st = await lstat(abs);
         // eslint-disable-next-line kuraa/read-not-absent -- 404
       } catch {
         throw new HttpError(404, 'No such file');
@@ -146,7 +146,7 @@ export const openFileRoutes: Route[] = [
       const abs = c.host.resolvePath(path);
       let st;
       try {
-        st = lstatSync(abs);
+        st = await lstat(abs);
         // eslint-disable-next-line kuraa/read-not-absent -- 404
       } catch {
         throw new HttpError(404, 'No such file');

@@ -1,14 +1,13 @@
 // Work brought in (0025, 0066, 0136): merges made as every device makes them, judged by the workspace's write rules;
 // a commit brought into the branch checked out through the working tree, or into another by its ref; a backup's
 // branches brought in, and Sync; what is in the way committed first, and what follows renamed documents moved.
-import { existsSync } from 'node:fs';
 import { mkdir, rm, rmdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { readText, renameOver, writeAtomic } from './files.js';
+import { exists, readText, renameOver, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
@@ -145,7 +144,7 @@ export class Integrator {
       for (const rec of members) {
         // Git's change to the file, not an outside edit: seen, and left to the device that leads the room.
         const abs = this.host.resolvePath(rec.path);
-        const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
+        const now = (await exists(abs)) ? await readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
         rec.fileSeen(now);
         rec.notKnownCommitted();
@@ -262,7 +261,7 @@ export class Integrator {
   private async followRenamedDocuments(turn: Turn, changed: string[]): Promise<void> {
     const moves: [string, string][] = [];
     for (const p of changed) {
-      if (this.host.features.documentOf(p) || existsSync(this.host.resolvePath(p, { link: 'self' }))) continue;
+      if (this.host.features.documentOf(p) || (await exists(this.host.resolvePath(p, { link: 'self' })))) continue;
       // Everyone's files go: moved, unchanged, which anyone may (the gate takes a move of someone's own file).
       // And the document's own files (0109) added meanwhile at its old name, which its references then follow.
       const left = [...(await this.host.features.filesOf(p)), ...(await this.host.filesOfDocument(p))];
@@ -271,7 +270,7 @@ export class Integrator {
       if (!to) continue;
       for (const c of left) {
         const next = `${to}${c.slice(p.length)}`;
-        if (!existsSync(this.host.resolvePath(next))) moves.push([c, next]);
+        if (!(await exists(this.host.resolvePath(next)))) moves.push([c, next]);
       }
     }
     if (!moves.length) return;

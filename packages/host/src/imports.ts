@@ -3,8 +3,7 @@
 // where it is from. A link to it is a link to the copy (it keeps the document's id), which everyone here reads, as
 // they would a document sent to them; nothing changes it after, but a person updating it by hand (0415, step 2).
 
-import { lstatSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { absent } from './files.js';
 import { documentIdIn, filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
@@ -97,7 +96,7 @@ export async function importDocument(
   if (!rel || isAppPath(rel)) throw new HttpError(400, 'That is not a document of the workspace’s to import');
   let stat;
   try {
-    stat = lstatSync(from.resolvePath(rel, { link: 'self' }));
+    stat = await lstat(from.resolvePath(rel, { link: 'self' }));
     // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     throw new HttpError(404, `No ${rel} in ${o.names.from}`);
@@ -135,7 +134,7 @@ export async function importDocument(
   const dest = `${IMPORTS_FOLDER}/${key}/${id}${extensionOf(rel)}`;
   const destAbs = to.resolvePath(to.relPath(dest), { link: 'self' });
   try {
-    lstatSync(destAbs);
+    await lstat(destAbs);
     // Imported already: links go to the import there is (updated by hand, 0415 step 2).
     const there = (await to.liveTextOf(dest).catch(() => undefined)) ?? ((await to.readPlainPath(to.relPath(dest)))?.toString('utf8') ?? null);
     const theirs = there === null ? null : to.typeFor(dest)?.header?.read(there);

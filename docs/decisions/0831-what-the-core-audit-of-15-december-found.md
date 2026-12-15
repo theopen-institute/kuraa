@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: process
 changes: [0635]
 ---
@@ -8,7 +8,7 @@ changes: [0635]
 > Follows [0792](0792-what-the-architecture-review-of-15-december-found.md), the same day's review, whose items are all
 > done.
 
-**Status: in progress.** The owner asked (2026-12-15): *"Do a new code audit of the core's architecture. Do this
+**Status: done** (every item built, or built in part with the rest put off: `## Later`). The owner asked (2026-12-15): *"Do a new code audit of the core's architecture. Do this
 primarily by looking at the code itself, not past audits. I am looking for a well encapsulated and coherent structure,
 focused on clean code, performance, and clear divisions of labor. Identify problems and propose refactors."* Then, of
 the answer: *"start on the refactors in order"*. With it the owner lifted 0635's rule that older composables switch to
@@ -174,3 +174,21 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its person (a
   server device), they act with its keys file and signing key. Whether they should be behind the `person` gate depends on
   what a server-held identity's page is to do there (0611): the owner's to say.
+- Whether the client's `checkShared` becomes a query (R9b left it): as one, a workspace opened again shows its last
+  answer at once, where now a document stays read-only until it is asked again.
+
+## Later
+
+- R2: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them given a `Turn` (about 80 callers), so that
+  `assertInTurn` can go.
+- R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`).
+- R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's
+  contract).
+- R6: `HubOptions` split by kind (the app's, the server's, a server device's).
+- R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`. With it: the
+  setting is the process's (`setPastVersionsFetched`, peers/letGo.ts), set by each hub as it starts and changes it, so
+  where one process holds the hubs of several people, the last set wins for all.
+- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
+- R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features,
+  outside links, drawings, themes, styles, languages, companions; the hub's and the formats'), declared in
+  `@kuraa-writer/core-routes` with `apiTypes.ts`'s types for them; then one error shape (`ApiError`, `RouteError`).

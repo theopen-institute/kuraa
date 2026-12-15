@@ -1,17 +1,34 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type Json, type RouteDef } from '@kuraa-writer/feature-kit';
+import { ASKED_BY, RouteError, codeOfStatus, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode } from '@kuraa-writer/feature-kit';
 import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
 
-export class ApiError extends Error {
-  /** `body`: the whole answer, where it says more than its message. */
-  constructor(readonly status: number, message: string, readonly body?: unknown) { super(message); }
+/**
+ * What the client's calls throw (0831 L8): one class, whether a core route was asked (a workspace's host's, a hub's) or a
+ * feature's own. A feature-kit RouteError, its code and status as the host answered: the one shape
+ * (`{ error: { code, message } }`) or a host's own (`{ error }`) read alike (failureOf); status 0 and `unavailable` where
+ * the host could not be reached. `body`: the whole answer, where it says more than its message (its `kind`, `onlyHere`,
+ * `notRepository`, …).
+ */
+export class ApiError extends RouteError {
+  constructor(status: number, message: string, readonly body?: unknown, code: RouteErrorCode = status === 0 ? 'unavailable' : codeOfStatus(status)) {
+    super(code, message, status);
+  }
+
+  /** A host's answer that was not ok, as it came: its status, and what came with it (none where it was not JSON). */
+  static of(status: number, body: unknown, statusText: string): ApiError {
+    const said = failureOf(status, body ?? null, statusText || `The host answered ${status}`);
+    return new ApiError(status, said.message, body, said.code);
+  }
 }
+
+/** The host not reached at all (0): said as every call says it. */
+const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
 
 /** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
 export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>];
@@ -51,16 +68,15 @@ export class HostApi {
       });
       res = await asked;
     } catch (err) {
-      throw new ApiError(0, `Cannot reach the host at ${this.baseUrl}: ${(err as Error).message}`);
+      throw unreached(this.baseUrl, err);
     }
     if (!res.ok) {
-      let msg = res.statusText;
       let body: unknown;
       try {
         body = await res.json();
-        const b = body as { error?: string | { message?: string }; message?: string };
-        msg = (typeof b.error === 'object' ? b.error?.message : b.error) ?? b.message ?? msg;
       } catch { /* not JSON */ }
+      const failed = ApiError.of(res.status, body, res.statusText);
+      const msg = failed.message;
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
       // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to sign the act (0702).
@@ -72,13 +88,9 @@ export class HostApi {
         if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
-      throw new ApiError(res.status, msg, body);
+      throw failed;
     }
     return res;
-  }
-
-  protected async json<T>(path: string, init?: RequestInit): Promise<T> {
-    return (await (await this.req(path, init)).json()) as T;
   }
 
   /**
@@ -156,7 +168,7 @@ export class HostApi {
       });
     } catch (err) {
       if ((err as Error).name === 'AbortError') throw err;
-      throw new ApiError(0, `Cannot reach the host at ${this.baseUrl}: ${(err as Error).message}`);
+      throw unreached(this.baseUrl, err);
     }
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
@@ -466,7 +478,7 @@ export class HostApi {
   /**
    * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
    * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
-   * with a RouteError, in the one shape whatever the host said.
+   * as every call here does (ApiError, a RouteError), in the one shape whatever the host said.
    */
   async featureRoute(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal }, by: { name: string; email: string; color: string }): Promise<unknown> {
     const { url, headers } = this.featureRouteAddress(id, def, input, by);
@@ -484,12 +496,9 @@ export class HostApi {
       res = await asked;
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
-      throw new RouteError('unavailable', `Cannot reach the host at ${this.baseUrl}: ${(e as Error).message}`, 0);
+      throw unreached(this.baseUrl, e);
     }
-    if (!res.ok) {
-      const said = await res.json().catch(() => null);
-      throw failureOf(res.status, said, res.statusText || `The host answered ${res.status}`);
-    }
+    if (!res.ok) throw ApiError.of(res.status, await res.json().catch(() => undefined), res.statusText);
     if (isBytes(def.reply)) return res;
     if (!def.reply) return undefined;
     return res.json();

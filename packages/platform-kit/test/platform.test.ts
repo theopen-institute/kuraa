@@ -142,6 +142,16 @@ describe("the key store's asks of the app's signer (0743)", () => {
     await expect(store.make!('signing/', 'sign')).rejects.toThrow('No key was made');
     expect(said[0]).toEqual(['keyStore', 'hold', 'signing/ab', 'sign', 'ab']);
   });
+
+  it("takes an X-Wing key's public half whole (0817): 1,216 bytes, not 32", async () => {
+    let answer: unknown = 'cd'.repeat(1216);
+    const store = makePlatform({ keyStore: '1.3' }, async () => answer).get('keyStore')!;
+    expect(await store.make!('xwing/', 'xwing')).toBe('cd'.repeat(1216));
+    answer = 'cd'.repeat(32);
+    await expect(store.make!('xwing/', 'xwing')).rejects.toThrow('No key was made');
+    answer = 'cd'.repeat(1216);
+    await expect(store.make!('box/', 'box')).rejects.toThrow('No key was made');
+  });
 });
 
 describe("the app's menu bar (0369, step 4)", () => {

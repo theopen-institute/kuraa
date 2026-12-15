@@ -9,6 +9,7 @@ import type { PlatformFile } from './services/files.js';
 import { PresenceDeclined } from './services/key-store.js';
 import type { MenuBarMenu } from './services/menu-bar.js';
 import type { SystemNotification } from './services/notify.js';
+import type { OnnxTensor } from './services/onnx.js';
 import type { SearchItem } from './services/search-index.js';
 import type { SpeechHostAsk, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpokenPassage, SystemVoice } from './services/speech.js';
 
@@ -41,6 +42,37 @@ export function base64(bytes: Uint8Array): string {
     out.push(A[n >> 18]! + A[(n >> 12) & 63]! + (i + 1 < bytes.length ? A[(n >> 6) & 63]! : '=') + '=');
   }
   return out.join('');
+}
+
+/** Bytes from base64, as the app's channel carries them back. */
+export function unbase64(text: string): Uint8Array {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const at = new Int16Array(128).fill(-1);
+  for (let i = 0; i < 64; i++) at[A.charCodeAt(i)] = i;
+  const clean = text.replace(/[^A-Za-z0-9+/]/g, '');
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const n = (at[clean.charCodeAt(i)]! << 18) | (at[clean.charCodeAt(i + 1)]! << 12) | ((at[clean.charCodeAt(i + 2)] ?? 0) & 63) << 6 | ((at[clean.charCodeAt(i + 3)] ?? 0) & 63);
+    out[o++] = n >> 16;
+    if (i + 2 < clean.length) out[o++] = (n >> 8) & 255;
+    if (i + 3 < clean.length) out[o++] = n & 255;
+  }
+  return out.subarray(0, o);
+}
+
+/** A tensor as a call to the app carries it (0812): `{ name, type, dims, base64 }`, its numbers little-endian. */
+const tensorForCall = (t: OnnxTensor): Json => ({ name: String(t.name), type: t.type, dims: t.dims.map(Number), base64: base64(new Uint8Array(t.data.buffer, t.data.byteOffset, t.data.byteLength)) });
+
+/** A tensor the app gave back; thrown where it is not one. */
+function tensorOf(v: unknown): OnnxTensor {
+  const o = (v ?? {}) as { [k: string]: unknown };
+  if (typeof o.name !== 'string' || typeof o.base64 !== 'string' || !Array.isArray(o.dims) || (o.type !== 'float32' && o.type !== 'int64')) throw new Error('The app gave back something that is not a tensor');
+  const bytes = unbase64(o.base64);
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  const dims = o.dims.map(Number);
+  return o.type === 'float32' ? { name: o.name, type: 'float32', dims, data: new Float32Array(copy) } : { name: o.name, type: 'int64', dims, data: new BigInt64Array(copy) };
 }
 
 /** A file's bytes, whichever it was given as. */
@@ -229,6 +261,19 @@ const FROM_CALLS: {
         const o = (v ?? {}) as { [k: string]: unknown };
         return typeof o.relay === 'string' && typeof o.device === 'string' ? { relay: o.relay, device: o.device, sandbox: o.sandbox === true } : null;
       }),
+  }),
+  onnx: (call) => ({
+    open: (path, options) =>
+      call('open', String(path), { threads: Math.max(1, Math.floor(Number(options?.threads ?? 1)) || 1) }).then((v) => {
+        if (typeof v !== 'number') throw new Error('The app did not load the model');
+        return v;
+      }),
+    run: (model, inputs, outputs) =>
+      call('run', Number(model), inputs.map(tensorForCall), outputs.map(String)).then((v) => {
+        if (!Array.isArray(v)) throw new Error('The app gave back no outputs');
+        return v.map(tensorOf);
+      }),
+    close: async (model) => void (await call('close', Number(model))),
   }),
   // Said and forgotten: a drag the app could not take out of the page stays the page's.
   trash: (call) => ({

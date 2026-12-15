@@ -64,6 +64,10 @@ tauri-plugin-kuraa-ios = { path = "../../ios/plugin" }
 # The app's signer (src/signer_ios.rs, decision 0743, step 4), as a computer's.
 kuraa-signer = { path = "../../signer" }
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioSessionRoute"] }
+# Models run for the host (src/onnx.rs, 0812: Kokoro's voice): ONNX Runtime 1.31.1, linked from its iOS framework
+# (apps/ios/build.mjs fetches it, pinned, and says where: ORT_IOS_XCFWK_PATH); the CPU alone, nothing fetched at build.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "api-31"] }
+libc = "0.2"
 
 # A Mac's and an iPhone's alike: the system's voices (src/speech.rs, 0254) and the app's player for reading aloud
 # (src/player.rs, 0695), AVSpeechSynthesizer rendered and played by an AVAudioEngine, with the lock screen's and the

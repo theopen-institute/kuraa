@@ -40,6 +40,7 @@ export * from './services/links.js';
 export * from './services/search-index.js';
 export * from './services/key-store.js';
 export * from './services/trash.js';
+export * from './services/onnx.js';
 export * from './services/bookmarks.js';
 export * from './services/wake.js';
 export * from './catalog.js';

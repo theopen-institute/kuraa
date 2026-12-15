@@ -6,7 +6,7 @@
 import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WindowMenuItem, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
-import { ApiError, type HostApi } from './api.js';
+import { ApiError, type BackupsInfo, type HostApi, type PeersInfo } from './api.js';
 import type { RoomStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { healthOf, syncStateOf, troubleOf } from './syncTrouble.js';
@@ -195,15 +195,42 @@ export function viewNewItems(items: (() => FeatureMenuItem[])[]): FeatureMenuIte
   });
 }
 
+/** A host's devices and people as a workspace's link reads them; not answered, whether it was refused (it is reachable) or not reached. */
+export type LinkPeers = { info: PeersInfo } | { reachable: boolean };
+
+/** What a workspace's link is read from: what its host answered of each (null where it did not answer). */
+export interface LinkAnswers {
+  peers: LinkPeers;
+  backups: BackupsInfo | null;
+  held: Awaited<ReturnType<HostApi['heldDeletions']>> | null;
+  elsewhere: Awaited<ReturnType<HostApi['deletedElsewhere']>> | null;
+  history: Awaited<ReturnType<HostApi['historyChecked']>> | null;
+}
+
+/** Its devices and people, asked of a host for its link: never refused, saying instead whether it was reached. */
+export function peersForLink(api: HostApi): Promise<LinkPeers> {
+  // Answered, but refused (not allowed here, say): reachable all the same.
+  return api.peers().then((info) => ({ info }), (e: unknown) => ({ reachable: e instanceof ApiError && e.status > 0 }));
+}
+
 /**
  * How a workspace syncs, asked of its host: its other devices (how many are
  * connected), its online copies (the saves they lack, whether one is syncing),
- * and what keeps it from syncing as it should (0377). The open workspace's,
- * every few seconds; the others', as the workspaces' menu opens (0101).
+ * and what keeps it from syncing as it should (0377). The others', as the
+ * workspaces' menu opens (0101); the open workspace's is read from the page's
+ * queries (hostQueries.ts).
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
+  const [peers, backups, held, elsewhere, history] = await Promise.all([peersForLink(api), api.backups().catch(() => null), api.heldDeletions().catch(() => null), api.deletedElsewhere().catch(() => null), api.historyChecked().catch(() => null)]);
+  return linkFrom({ peers, backups, held, elsewhere, history });
+}
+
+/** How a workspace syncs, from what its host answered (loadWorkspaceLink, hostQueries.ts). */
+export function linkFrom(answers: LinkAnswers): WorkspaceLink {
+  const { backups, held, elsewhere, history } = answers;
+  if (!('info' in answers.peers)) return { reachable: answers.peers.reachable, devices: null, online: null, state: null, trouble: [], health: null };
+  const peers = answers.peers.info;
   try {
-    const [peers, backups, held, elsewhere, history] = await Promise.all([api.peers(), api.backups().catch(() => null), api.heldDeletions().catch(() => null), api.deletedElsewhere().catch(() => null), api.historyChecked().catch(() => null)]);
     const devices = peers.enabled ? peers.devices.filter((d) => !d.related) : [];
     const targets = backups?.backups ?? [];
     // How it syncs, as facts (0417 §6: `kuraa.sync-state`): what the warning reads.
@@ -219,9 +246,8 @@ export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
       deletedElsewhere: elsewhere?.notices ?? [],
       historyProblem: history?.checked?.problem ?? null,
     };
-  } catch (e) {
-    // Answered, but refused (not allowed here, say): reachable all the same.
-    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, state: null, trouble: [], health: null };
+  } catch {
+    return { reachable: false, devices: null, online: null, state: null, trouble: [], health: null };
   }
 }
 

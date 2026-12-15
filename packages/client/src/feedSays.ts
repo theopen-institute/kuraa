@@ -20,7 +20,10 @@ export function fedBy(host: object | null | undefined, what: FeedTopic): boolean
   return !!host && !!said.get(host)?.has(what);
 }
 
-/** How often to read `what` again, where its host's feed says its changes (`fed`) and where it does not (`polled`). */
-export function pollUnlessFed(host: () => object | null | undefined, what: FeedTopic, polled: number, fed: number | false = false): () => number | false {
-  return () => (fedBy(host(), what) ? fed : polled);
+/**
+ * How often to read `what` again, where its host's feed says its changes (`fed`) and where it does not (`polled`: as a
+ * function, as often as it says each time).
+ */
+export function pollUnlessFed(host: () => object | null | undefined, what: FeedTopic, polled: number | (() => number), fed: number | false = false): () => number | false {
+  return () => (fedBy(host(), what) ? fed : typeof polled === 'function' ? polled() : polled);
 }

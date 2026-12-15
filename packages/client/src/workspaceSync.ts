@@ -8,6 +8,7 @@ import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
 import type { HostApi, HubApi, HubWorkspace, YourWorkspace, YoursNow } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
+import { useWorkspaceLink } from './hostQueries.js';
 import { loadWorkspaceLink } from './navigation.js';
 import type { Notice, WorkspaceLink } from './types.js';
 import { S } from './strings.js';
@@ -22,7 +23,7 @@ export interface WorkspaceSyncContext {
   chosen: Readonly<Ref<string | null>>;
   ready: Readonly<Ref<boolean>>;
   canAdd: Readonly<Ref<boolean>>;
-  /** The device saves its battery (0389): the link asked as seldom as while the window is hidden. */
+  /** The device saves its battery (0389): the link asked seldom. */
   savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
@@ -48,31 +49,20 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   /**
    * How the open workspace syncs, apart from any document: its devices, its
    * online copies, and what keeps it from syncing as it should, for the light
-   * beside its name. Asked every few seconds (less often while the window is hidden).
+   * beside its name. Read from the host's queries (hostQueries.ts): asked every
+   * few seconds where its feed does not say their changes, not while the window
+   * is hidden.
    */
-  const link = shallowRef<WorkspaceLink | null>(null);
+  const { link, load: loadLink } = useWorkspaceLink({ api, ready, savingBattery: ctx.savingBattery });
   /** When the open workspace was last synced with its online copies by fetchSoon, and which it was. */
   let fetched: { api: HostApi; at: number } | null = null;
-  let linkTimer: ReturnType<typeof setTimeout> | undefined;
-  async function loadLink() {
-    clearTimeout(linkTimer);
-    const asked = api.value;
-    const next = await loadWorkspaceLink(asked);
-    if (asked !== api.value) return;
-    // How it syncs, kept as it was where nothing changed: those told of it are told of a change alone.
-    if (next.state && link.value?.state && JSON.stringify(next.state) === JSON.stringify(link.value.state)) next.state = link.value.state;
-    link.value = next;
-    linkTimer = setTimeout(() => void loadLink(), document.hidden || ctx.savingBattery() ? 30_000 : 5_000);
-    // Opened, it is synced with its online copies at once, not up to five minutes later (0279).
-    if (fetched?.api !== asked) fetchSoon();
-  }
   watch([api, ready], () => {
-    link.value = null;
-    clearTimeout(linkTimer);
     fetched = null;
-    if (ready.value) void loadLink();
-  }, { immediate: true });
-  onBeforeUnmount(() => clearTimeout(linkTimer));
+  });
+  // Opened, it is synced with its online copies at once, not up to five minutes later (0279).
+  watch(link, (l) => {
+    if (l && fetched?.api !== api.value) fetchSoon();
+  });
 
   /**
    * The open workspace synced with its online copies now (0377), if it has any and was not a moment ago: as it opens,

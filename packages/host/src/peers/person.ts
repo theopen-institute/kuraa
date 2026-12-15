@@ -13,10 +13,8 @@
 //   is here, whoever takes the computer takes both, and losing it loses both.
 // - Their signing key on each computer (below): what signs their commits there.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
@@ -30,10 +28,9 @@ import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type R
 import { adoptLog, keepMoveInPending, keepVouched, type AskedKey, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
 import { renameOver, writeAtomic } from './base/files.js';
-import { systemKeyStore } from '../credentials.js';
-import { folderStoreOf } from '../folderStores.js';
+import { homePersonFile, kuraaHome, personStore, type IdentityHome } from './base/personStore.js';
 import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
-import { HttpError } from './base/errors.js';
+import { HttpError, IdentityNotConfirmed } from './base/errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';
 import { isHexKey } from './shapes.js';
 import { readLine } from './lines.js';
@@ -62,96 +59,24 @@ export interface Person {
   events: KeyEvent[];
 }
 
-/**
- * This device's own Kuraa folder (`~/.kuraa`; KURAA_PERSON's folder in development and the tests): its list of people
- * and each one's folder (0402, 0705), what the DHT and relays keep, the format of what is in it (0644).
- */
-export function kuraaHome(): string {
-  return process.env.KURAA_PERSON ? dirname(process.env.KURAA_PERSON) : join(homedir(), '.kuraa');
-}
-
-const PERSON_FOLDER = /^[0-9a-f]{16}$/;
-
-/**
- * Where this computer keeps its person's key (KURAA_PERSON, else in ~/.kuraa): on a device several people use, whoever
- * is signed in in the app's window, each in a folder of their own (0705: `people/<folder>/person.json`); on one whose
- * first person was not yet moved into one, or with no list, `~/.kuraa/person.json`, where one person always was.
- */
-export function homePersonFile(): string {
-  if (process.env.KURAA_PERSON) return process.env.KURAA_PERSON;
-  const home = kuraaHome();
-  const before = join(home, 'person.json');
-  let signedIn: unknown;
-  try {
-    signedIn = (JSON.parse(readFileSync(join(home, 'people.json'), 'utf8')) as { signedIn?: unknown }).signedIn;
-  } catch {
-    return before;
-  }
-  if (typeof signedIn !== 'string' || !PERSON_FOLDER.test(signedIn)) return before;
-  const theirs = join(home, 'people', signedIn, 'person.json');
-  // Their move cut short (0705, DevicePeople.settle), their identity's file not moved yet: where it still is.
-  return !existsSync(theirs) && existsSync(before) ? before : theirs;
-}
-
-/** What names in the key store begin with for what is kept in `dir`: `people/<folder>/` for a person's folder in ~/.kuraa (0705), else nothing. */
-function prefixOfDir(dir: string): string {
-  const rel = relative(join(kuraaHome(), 'people'), dir);
-  return PERSON_FOLDER.test(rel) ? `people/${rel}/` : '';
-}
-
-/** Whether this process keeps several people, each hub given whose it is (0479): then no one is "the" person. */
-let several = false;
+// This device's people, whether the process keeps several, and where their keys are kept: this process's PersonStore
+// (0792 R3: base/personStore.ts), read here through these.
+export { homePersonFile, kuraaHome, type IdentityHome };
 
 /**
  * Where this computer keeps its person's key (homePersonFile). Refused in a process that keeps several people (0479,
- * `severalPeople`), where each hub is given its person's file: a default would be the first person's, and so act as
- * them for someone else.
+ * `severalPeople`), where each hub is given its person's file.
  */
-export function personFile(): string {
-  if (several) throw new Error('This device keeps several people: whose keys are these? Each hub is given its person’s file (0479)');
-  return homePersonFile();
-}
+export const personFile = (): string => personStore().personFile();
 
 /** From now on this process keeps several people (0479): personFile() is refused, each hub given its own. `false`: tests, after. */
-export function severalPeople(on = true): void {
-  several = on;
-}
+export const severalPeople = (on = true): void => personStore().severalPeople(on);
 
-/**
- * This device's own people (0402, 0479), by their folder: what their names in the key store begin with, and where what
- * the store does with theirs is said (their hub's log).
- */
-const peopleHere = new Map<string, { prefix: string; log?: (m: string) => void }>();
+/** The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix` (PersonStore). */
+export const personHere = (file: string, prefix: string, log?: (m: string) => void): void => personStore().personHere(file, prefix, log);
 
-/**
- * The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix`
- * (`people/<folder>/`, nothing for the first person): their identity's key goes in the store, not a server device's file.
- */
-export function personHere(file: string, prefix: string, log?: (m: string) => void): void {
-  peopleHere.set(dirname(file), { prefix, ...(log ? { log } : {}) });
-}
-
-/**
- * What a name in the key store begins with for something kept at `path` (a person's file, a credential beside it): its
- * person's prefix, and its path from their folder; null where it is no person's of this device's (a server device's, a file
- * elsewhere).
- */
-export function keyStorePlace(path: string): { prefix: string; rel: string; log?: (m: string) => void } | null {
-  // A folder given a store of its own (0709: a server device): named after it.
-  const folder = folderStoreOf(path);
-  if (folder) return { prefix: folder.prefix, rel: folder.rel, log: folder.log };
-  // The nearest person's folder: the first person's holds everyone else's (`people/<folder>/` beside their keys).
-  let found: { prefix: string; rel: string; log?: (m: string) => void } | null = null;
-  for (const [dir, { prefix, log }] of peopleHere) {
-    const rel = relative(dir, path);
-    if (rel && !rel.startsWith('..') && !isAbsolute(rel) && (!found || rel.length < found.rel.length)) found = { prefix, rel, ...(log ? { log } : {}) };
-  }
-  if (found) return found;
-  if (several) return null;
-  const dir = dirname(homePersonFile());
-  const rel = relative(dir, path);
-  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? { prefix: prefixOfDir(dir), rel } : null;
-}
+/** What a name in the key store begins with for something kept at `path`, and its path from its person's folder (PersonStore). */
+export const keyStorePlace = (path: string): { prefix: string; rel: string; log?: (m: string) => void } | null => personStore().keyStorePlace(path);
 
 /** Where this computer keeps the identity's recovery key until the person says it is saved elsewhere. */
 export function recoveryFile(person = personFile()): string {
@@ -245,41 +170,21 @@ function checkLog(list: unknown, key: KeyPair | null): { id: string; events: Key
 // the file, as before; a person kept in a file from before is moved to the store as it is first read (where there is
 // none, it stays in its file until there is: the only copy is never let go of).
 
-/** Where the identity's secret half is kept: the system's key store, its file, or memory alone. */
-export type IdentityHome = 'store' | 'file' | 'memory';
-
-let underApp = false;
-let development = false;
-
 /**
  * Whether this host runs under a device's app (set by the hub, 0454), where the identity's key is never written to a
  * file; `dev`, that it is development all the same (`KURAA_PERSON`, the tests'), which keeps it in its file.
  */
-export function identityUnderApp(app: boolean, dev = !!process.env.KURAA_PERSON): void {
-  underApp = app;
-  development = dev;
-}
+export const identityUnderApp = (app: boolean, dev?: boolean): void => personStore().identityUnderApp(app, dev);
 
 /** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a server device's) keeps it there. */
-export function identityHome(file = personFile()): IdentityHome {
-  const ours = peopleHere.has(dirname(file)) || (!several && file === homePersonFile());
-  if (!underApp || development || !ours) return 'file';
-  return systemKeyStore() ? 'store' : 'memory';
-}
+export const identityHome = (file = personFile()): IdentityHome => personStore().identityHome(file);
 
 /**
  * Whether this device's own keys kept in `dir` (a person's folder: its signing key, box key and settings keys, 0576)
  * keep their secret halves in the key store: where the identity's would (identityHome), never in memory alone.
  */
-export function deviceKeysInStore(dir: string): boolean {
-  // A folder given a store of its own (0709): its keys go in it, wherever it is.
-  if (folderStoreOf(dir)) return true;
-  const ours = peopleHere.has(dir) || (!several && dir === dirname(homePersonFile()));
-  return underApp && !development && ours && !!systemKeyStore();
-}
+export const deviceKeysInStore = (dir: string): boolean => personStore().deviceKeysInStore(dir);
 
-/** Secret halves made or brought here with nowhere to keep them, by public key: until the host stops. */
-const heldHere = new Map<string, Buffer>();
 /**
  * Said where an act needs the identity's key and this device does not hold it (0702: one holder, its key never copied
  * nor pasted): done on the device that holds it. 428, saying `needIdentity`, which an account's grant answers (the
@@ -410,13 +315,8 @@ export function identityInHand(p: Person): SigningKey | null {
   return actNow()?.held.has(p.publicKey.toString('hex')) ? { publicKey: p.publicKey } : null;
 }
 
-/** Refused (403) where the person did not say it was them when asked (0578): nothing was done. Its kind, for the page's words. */
-export class IdentityNotConfirmed extends HttpError {
-  readonly code = 'KURAA_NOT_CONFIRMED';
-  constructor() {
-    super(403, 'You did not confirm it was you, so nothing was done');
-  }
-}
+/** Refused (403) where the person did not say it was them when asked (0578): nothing was done (base/errors.ts). */
+export { IdentityNotConfirmed };
 
 /**
  * Asked for the identity's key in the key store outside an act the person started (0578): something that runs without
@@ -442,7 +342,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   }
   if (!p.inStore) throw new IdentityKeyNeeded();
   const a = actNow();
-  const ks = systemKeyStore();
+  const ks = personStore().systemKeyStore();
   if (!a) throw new IdentityNotAsked();
   if (!ks) throw new IdentityKeyNeeded();
   // Read into the app's signer, never given to the host (0743, step 2), where the app's is the signer this host asks.
@@ -493,7 +393,7 @@ async function runWhileHeld(p: Person): Promise<void> {
   const a = actNow();
   if (!a || a.heldRan || !whileHeld.size) return;
   a.heldRan = true;
-  for (const f of [...whileHeld]) await f(p).catch((e: Error) => systemKeyStore()?.log(`identity: what runs while its key is held did not: ${e.message}`));
+  for (const f of [...whileHeld]) await f(p).catch((e: Error) => personStore().systemKeyStore()?.log(`identity: what runs while its key is held did not: ${e.message}`));
 }
 
 /** `p`, its key in hand for the act in hand (identityKey: held by the signer for it), for what signs at once (vouchFor, moveOffer…). */
@@ -590,7 +490,7 @@ async function keptAt(file: string): Promise<Kept | null> {
 function secretOf(kept: Kept, current: string, file: string): { secretKey: Buffer | null; inStore?: { name: string; file: string } } {
   const inFile = keyFromSecret(kept.secretKey);
   if (inFile && inFile.publicKey.toString('hex') === current) return { secretKey: inFile.secretKey };
-  const held = heldHere.get(current);
+  const held = personStore().held.get(current);
   if (held) return { secretKey: held };
   const named = typeof kept.keyStore === 'string' && (kept.keyStore === `identity/${current}` || kept.keyStore.endsWith(`/identity/${current}`));
   if (named && identityHome(file) === 'store') return { secretKey: null, inStore: { name: kept.keyStore as string, file } };
@@ -615,7 +515,7 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
   // Kept in its file from before, where a key store is to keep it now: moved, and the file written without it. Never
   // to memory alone (an app with no key store): that would lose the only copy when Kuraa closes.
   if (k && identityHome(file) === 'store') {
-    await write(file, person).catch((e: Error) => systemKeyStore(file)?.log(`identity: not yet moved to the key store: ${e.message}`));
+    await write(file, person).catch((e: Error) => personStore().systemKeyStore(file)?.log(`identity: not yet moved to the key store: ${e.message}`));
   }
   return person;
 }
@@ -631,12 +531,12 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
   const home = identityHome(file);
   if (home === 'file' && p.secretKey) return { body: keyJson({ publicKey: p.publicKey, secretKey: p.secretKey }, fields), stored: null };
   if (home === 'store' && p.secretKey) {
-    const ks = systemKeyStore()!;
+    const ks = personStore().systemKeyStore()!;
     const name = `${keyStorePlace(file)?.prefix ?? ''}identity/${pub}`;
     await ks.store.set(name, p.secretKey.toString('hex'));
     return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name, format: KEY_FORMAT }), stored: name };
   }
-  if (home === 'memory' && p.secretKey) heldHere.set(pub, p.secretKey);
+  if (home === 'memory' && p.secretKey) personStore().held.set(pub, p.secretKey);
   const named = before && before.id === p.id && typeof before.keyStore === 'string' && before.keyStore.endsWith(`/${pub}`) ? { keyStore: before.keyStore } : {};
   return { body: JSON.stringify({ ...fields, publicKey: pub, ...named, format: KEY_FORMAT }), stored: null };
 }
@@ -651,7 +551,7 @@ async function write(file: string, given: Person): Promise<void> {
   // half written or empty.
   await writeAtomic(file, body, { mode: 0o600 });
   // The same identity's key before (moved, recovered) taken out of the store; another identity's stays, kept aside.
-  const ks = systemKeyStore();
+  const ks = personStore().systemKeyStore();
   if (ks && stored && before?.id === p.id && typeof before.keyStore === 'string' && before.keyStore !== stored) await ks.store.remove(before.keyStore).catch(() => undefined);
   // Its key in hand (made, moved, recovered): the act in hand has it, and this device's own key is vouched for
   // by it, for what is said without asking (0578).
@@ -668,7 +568,7 @@ async function createOnlyPerson(file: string, p: Person): Promise<boolean> {
     if (p.secretKey) await vouchOwn(p, file);
     return true;
   }
-  if (stored) await systemKeyStore()?.store.remove(stored).catch(() => undefined);
+  if (stored) await personStore().systemKeyStore()?.store.remove(stored).catch(() => undefined);
   return false;
 }
 
@@ -1369,7 +1269,6 @@ export const deviceFor = (o: Partial<Omit<DeviceFor, 'keys'>>, keys: PersonKeys)
 
 /**
  * This module's own, for holder.ts alone (who holds your identity among your devices, 0454, split out of this one,
- * 0613): the identity written and what is kept of it read, a file put aside, the keys held in memory until the host
- * stops, and the recovery key's next file, its mark and its taking recovery.json's place. Not for anyone else.
+ * 0613): the identity written and what is kept of it read, a file put aside, and the recovery key's next file, its mark and its taking recovery.json's place. Not for anyone else.
  */
-export const personOwn = { write, aside, keptAt, heldHere, nextRecoveryFile, madeMarkFile, lastNext, takeNextRecovery, RECOVERY };
+export const personOwn = { write, aside, keptAt, nextRecoveryFile, madeMarkFile, lastNext, takeNextRecovery, RECOVERY };

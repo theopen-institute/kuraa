@@ -1,12 +1,12 @@
 ---
-status: in progress
+status: done
 area: process
 ---
 # 0792 · What the architecture review of 15 December found
 
 > Follows [0613](0613-what-the-core-review-of-10-december-found.md).
 
-**Status: accepted; a list being worked through.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's
+**Status: done (2026-12-15): every item worked through, each struck below by its branch or record; what an item left is said at it.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's
 architecture. Evaluate the use of encapsulation into core modules and components. Judging by code and complexity, what
 modules/components are most overdue for a thorough code audit? Where do the greatest risks and vulnerabilities lay?
 Where might significant refactoring be needed?"* Then, of the answer: *"Do everything you suggest, in the order you

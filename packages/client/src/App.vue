@@ -1368,7 +1368,7 @@ function useSettings(s: Settings) {
  * You names it later.
  */
 function nameDevice(name: string) {
-  void hubApi.value.setDeviceName(name).catch((e: Error) => console.warn(S.device.failed(e.message)));
+  void hubApi.value.thisDevice.setDeviceName(name).catch((e: Error) => console.warn(S.device.failed(e.message)));
 }
 
 // The features' runtime stops what it started as the page goes.

@@ -163,7 +163,7 @@ onMounted(async () => {
     // What it sets for them (0699), with the components for you this app has.
     const f = accounts.value?.on ? await props.hub.servers.yourServerForPeople(props.server.key) : null;
     if (f) {
-      personComponents.value = ((await props.hub.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
+      personComponents.value = ((await props.hub.thisDevice.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
       fillForPeople(f);
     }
   } catch (e) {

@@ -28,11 +28,10 @@ import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
-import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { Across } from './across.js';
 import type { RenderPage } from './render-page.js';
 import type { PutAway } from './putAway.js';
-import type { SettingsView } from './settings.js';
+import type { HubComponents } from './hub-components.js';
 import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
 import type { HubFolders } from './hub-folders.js';
@@ -89,9 +88,6 @@ export interface HubServed {
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
   onlyHere(): Promise<{ id: string; name: string }[]>;
-  acknowledgments(): Promise<Acknowledgment[]>;
-  addComponent(from: unknown): Promise<SettingsView>;
-  removeComponent(id: string): Promise<SettingsView>;
 }
 
 /**
@@ -113,6 +109,8 @@ export interface HubParts {
   readonly yourWorkspaces: Pick<HubYours, 'yoursNow' | 'serverDeviceAskYours' | 'openYours'>;
   /** Its settings as Preferences shows and keeps them (hub-settings.ts). */
   readonly preferences: Pick<HubSettings, 'settingsView' | 'saveSettings'>;
+  /** The components it has (hub-components.ts): what they rest on, one added from a folder, one taken out. */
+  readonly components: Pick<HubComponents, 'acknowledgments' | 'addComponent' | 'removeComponent'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -396,7 +394,7 @@ const ownerRoutes: HubRoute[] = [
   }),
   route('GET', '/hub/api/folders', 'owner', async ({ parts, q, res }) => send(res, 200, await parts.places.folders(q.get('path'), q.get('hidden') === '1'))),
   route('GET', '/hub/api/settings', 'owner', async ({ parts, res }) => send(res, 200, await parts.preferences.settingsView())),
-  route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
+  route('GET', '/hub/api/acknowledgments', 'token', async ({ parts, res }) => send(res, 200, { acknowledgments: await parts.components.acknowledgments() })),
   route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ parts, req, res }) => send(res, 200, await parts.preferences.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
@@ -415,8 +413,8 @@ const ownerRoutes: HubRoute[] = [
   }),
   route('GET', '/hub/api/backup-offers', 'owner', async ({ hub, res }) => send(res, 200, { offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
-  route('POST', '/hub/api/components', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),
-  route('DELETE', /^\/hub\/api\/components\/(.*)$/, 'owner', async ({ hub, res, params }) => {
+  route('POST', '/hub/api/components', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.components.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),
+  route('DELETE', /^\/hub\/api\/components\/(.*)$/, 'owner', async ({ parts, res, params }) => {
     let id: string;
     try {
       id = decodeURIComponent(params[0]!);
@@ -424,7 +422,7 @@ const ownerRoutes: HubRoute[] = [
       // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
       throw new HttpError(400, 'That is not a component’s id');
     }
-    return send(res, 200, await hub.removeComponent(id));
+    return send(res, 200, await parts.components.removeComponent(id));
   }),
 ];
 

@@ -2,9 +2,9 @@
 // (0613 2G), so that "two hosts, one merge" holds by how they are made: a branch not checked out brought in by its ref,
 // and what is in the way of what comes committed first.
 import { isUtf8 } from 'node:buffer';
-import { existsSync, lstatSync } from 'node:fs';
+import { lstat } from 'node:fs/promises';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { readNoFollow, TREE_READ_MOST } from './files.js';
+import { exists, readNoFollow, TREE_READ_MOST } from './files.js';
 import type { MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import type { Repository } from './repository.js';
@@ -62,7 +62,7 @@ export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: stri
     if (!path || !touched.has(path)) continue;
     try {
       // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
-      if (lstatSync(host.resolvePath(path)).isFile()) inTheWay.push(path);
+      if ((await lstat(host.resolvePath(path))).isFile()) inTheWay.push(path);
       // eslint-disable-next-line kuraa/read-not-absent -- left to git, whose safe checkout refuses to write over it
     } catch { /* gone, or not to be read: left to git */ }
   }
@@ -70,7 +70,7 @@ export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: stri
     await o.first?.(path);
     const abs = host.resolvePath(path);
     // Read for what to call the commit, where it is text of a size to read.
-    const bytes = existsSync(abs) && lstatSync(abs).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
+    const bytes = (await exists(abs)) && (await lstat(abs)).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
     const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
     const was = await host.textAt(host.refFor(path), path);
     const message = text !== null ? describeEdit(host.typeFor(path), path, was, text, []) : `${was === null ? 'Create' : 'Edit'} ${path.slice(path.lastIndexOf('/') + 1)}`;

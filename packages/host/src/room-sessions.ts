@@ -2,9 +2,8 @@
 // who leads its session, the lead taken over (on the newest commit it holds) or handed over; a named version made
 // where it is led; and a room moved to another device's session of its file.
 import { isUtf8 } from 'node:buffer';
-import { existsSync } from 'node:fs';
 import { vectorOf, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
-import { readNoFollow } from './files.js';
+import { exists, readNoFollow } from './files.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts, RoomView } from './host-ports.js';
 import { oneLine } from './messages.js';
@@ -201,7 +200,7 @@ export class RoomSessions {
       this.host.peerRooms?.tookLead(rec.room);
       const baseText = base ? await this.host.textAt(base, rec.path) : null;
       const abs = this.host.resolvePath(rec.path);
-      const bytes = existsSync(abs) ? await readNoFollow(abs) : null;
+      const bytes = (await exists(abs)) ? await readNoFollow(abs) : null;
       const disk = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
       this.host.log(`leading ${rec.path}'s session now`);
       rec.edited();

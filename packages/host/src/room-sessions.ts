@@ -4,6 +4,7 @@
 import { isUtf8 } from 'node:buffer';
 import { vectorOf, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
 import { exists, readNoFollow } from './base/files.js';
+import type { Turn } from './base/serial.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts, RoomView } from './host-ports.js';
 import { oneLine } from './messages.js';
@@ -18,7 +19,7 @@ export interface RoomSessionsPort {
   relay(): Relay;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   scheduleDrop(rec: RoomRecord): void;
-  applyOutside(rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
+  applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
 }
 
 /** Rooms as other devices see them. */
@@ -115,7 +116,7 @@ export class RoomSessions {
     void this.host.serial(async (turn) => {
       if (!rec.leading || this.host.peerRooms?.mayLead(rec.room)) return;
       try {
-        await this.host.flushNow(rec);
+        await this.host.flushNow(turn, rec);
         await this.host.commitNow(turn, rec);
       } catch (e) {
         this.host.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
@@ -161,7 +162,7 @@ export class RoomSessions {
     const rec = this.port.rooms().named(name);
     if (!rec || !leads(rec)) return;
     await this.host.serial(async (turn) => {
-      await this.host.flushNow(rec);
+      await this.host.flushNow(turn, rec);
       await this.host.commitNow(turn, rec);
     });
   }
@@ -175,7 +176,7 @@ export class RoomSessions {
    * text is written, and committed after the usual wait.
    */
   private takeOver(rec: RoomRecord): Promise<void> {
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       stopTimers(rec, ['lead']);
       if (rec.leading || !rec.session || this.port.rooms().named(rec.room) !== rec || !this.port.relay().isOpen(rec.room) || !this.host.peerRooms?.mayLead(rec.room)) return;
       const again = () => {
@@ -207,12 +208,12 @@ export class RoomSessions {
       rec.notKnownCommitted();
       if (baseText !== null && disk !== null && disk !== baseText) {
         rec.fileSeen(baseText);
-        await this.port.applyOutside(rec, disk, true);
+        await this.port.applyOutside(turn, rec, disk, true);
       } else {
         if (disk !== null) {
           rec.fileSeen(disk);
         }
-        await this.host.flushNow(rec);
+        await this.host.flushNow(turn, rec);
       }
       if (base) rec.noteBase(base);
       this.host.commitSoon(rec.room, this.host.timings.flushMs);

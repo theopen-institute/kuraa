@@ -53,7 +53,7 @@ export class RoomDesk {
       relay: () => port.relay(),
       current: (rec) => this.life.current(rec),
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
-      applyOutside: (rec, text, quiet) => port.applyOutside(rec, text, quiet),
+      applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
     });
     this.life = new RoomLife(host, {
       closed: () => port.closed(),
@@ -70,7 +70,7 @@ export class RoomDesk {
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
       roomCache: () => this.roomCache,
       onBranch: () => port.onBranch(),
-      applyOutside: (rec, text) => port.applyOutside(rec, text),
+      applyOutside: (turn, rec, text) => port.applyOutside(turn, rec, text),
     });
     this.saving = new Saving(host, {
       closed: () => port.closed(),
@@ -86,7 +86,7 @@ export class RoomDesk {
       movedOutside: (rec) => this.closing.movedOutside(rec),
       branchGone: (rec, text) => this.closing.branchGone(rec, text),
       saveBeside: (rec, content) => port.saveBeside(rec, content),
-      applyOutside: (rec, text, quiet) => port.applyOutside(rec, text, quiet),
+      applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
       roomCache: () => this.roomCache,
       commits: () => port.commits(),
       gitState: () => port.gitState(),

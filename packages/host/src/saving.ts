@@ -13,7 +13,7 @@ import { HttpError } from './base/errors.js';
 import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
-import { assertInTurn, type Turn } from './base/serial.js';
+import type { Turn } from './base/serial.js';
 import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
@@ -40,7 +40,7 @@ export interface SavingPort {
   movedOutside(rec: RoomRecord): Promise<string | null>;
   branchGone(rec: RoomRecord, text: string): Promise<void>;
   saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string>;
-  applyOutside(rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
+  applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
   roomCache(): RoomCache;
   commits(): Committer;
   /** Where git was when last looked at (follow-git.ts). */
@@ -57,11 +57,9 @@ export class Saving {
    * edits wait in the room. Before writing, the file is read: if someone changed
    * it since it was last seen (and the watcher missed it), that change is merged
    * in first, or kept beside it. Only by the device that leads the room's
-   * session (0077): the others never write the file from the room. Call inside serial() (asserted where the host runs
-   * from its source: serial.ts).
+   * session (0077): the others never write the file from the room.
    */
-  async flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
-    assertInTurn(this.host.serial, 'flushNow');
+  async flushNow(turn: Turn, rec: RoomRecord, at?: GitState): Promise<void> {
     stopTimers(rec, ['flush']);
     if (!rec.dirty || !leads(rec) || rec.gone) return;
     // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
@@ -99,11 +97,11 @@ export class Saving {
       // Changed by git, writing the folder now (a branch switched outside the app, HEAD not moved with the file yet):
       // not an edit made outside, nor to be written over; looked at again in a moment (outside.ts, checkOutside).
       if (st.writing) {
-        rec.timers.flush = setTimeout(() => void this.host.serial(() => this.host.flushNow(rec)).catch((e) => this.host.log(`flush failed: ${e}`)), WRITING_RETRY_MS);
+        rec.timers.flush = setTimeout(() => void this.host.serial((turn) => this.host.flushNow(turn, rec)).catch((e) => this.host.log(`flush failed: ${e}`)), WRITING_RETRY_MS);
         return;
       }
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
-      return this.port.applyOutside(rec, disk.toString('utf8'));
+      return this.port.applyOutside(turn, rec, disk.toString('utf8'));
     }
     // Made something that is not text outside the app: keep that beside it, and write the room.
     if (notText) await this.port.saveBeside(rec, disk!);
@@ -133,7 +131,7 @@ export class Saving {
           rec.fileMade();
           this.host.filesChanged([rec.path], { rooms: true });
           // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
-          // this may be inside serial(), where the order's commit takes its turn after.
+          // this runs in the workspace's turn, where the order's commit takes its turn after.
           void this.host.placeNew([rec.path]);
         }
       } catch (e) {
@@ -195,7 +193,7 @@ export class Saving {
     return this.host.serial(async (turn) => {
       // Where git is, read once for the write and the commit (0613 2H): nothing here moves it between the two.
       const at = await this.host.readGitState();
-      await this.host.flushNow(rec, at);
+      await this.host.flushNow(turn, rec, at);
       return this.host.commitNow(turn, rec, message, at);
     });
   }
@@ -324,7 +322,7 @@ export class Saving {
       try {
         // Read once for each room's write and commit (0613 2H): afresh for the next, as git may be busy by then.
         const at = await this.host.readGitState();
-        await this.host.flushNow(rec, at);
+        await this.host.flushNow(turn, rec, at);
         await this.host.commitNow(turn, rec, message, at);
       } catch (e) {
         if (rec.branch !== branch) continue;

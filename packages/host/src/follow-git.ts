@@ -168,7 +168,7 @@ export class FollowGit {
         rec.basedOn(head);
         try {
           await this.port.checkOutside(turn, rec);
-          await this.host.flushNow(rec);
+          await this.host.flushNow(turn, rec);
           if (rec.uncommitted) this.host.commitSoon(rec.room);
         } catch (e) {
           this.host.log(`could not bring ${rec.path} up to date: ${e}`);

@@ -147,7 +147,7 @@ export class OutsideChanges {
    * outside the app on this device's disk is committed as it is, and reaches
    * the room through the device that leads it, by git.
    */
-  async checkOutside(_turn: Turn, rec: RoomRecord): Promise<void> {
+  async checkOutside(turn: Turn, rec: RoomRecord): Promise<void> {
     const st = await this.host.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) return;
     const abs = this.host.resolvePath(rec.path);
@@ -178,12 +178,12 @@ export class OutsideChanges {
     if (!isUtf8(bytes)) {
       if (!leads(rec)) return;
       rec.edited();
-      return this.host.flushNow(rec);
+      return this.host.flushNow(turn, rec);
     }
     const text = bytes.toString('utf8');
     if (blobId(text) === rec.lastHash) return;
     if (!leads(rec)) return this.commitOutside(rec, text);
-    await this.applyOutside(rec, text);
+    await this.applyOutside(turn, rec, text);
   }
 
   /** Rooms whose file is looked at again once git is done writing the folder (checkOutside, afterGit). */
@@ -239,7 +239,7 @@ export class OutsideChanges {
    * Quiet: the change was made in the app (a new title), so no one is told of
    * an outside change.
    */
-  async applyOutside(rec: RoomRecord, text: string, quiet = false): Promise<void> {
+  async applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet = false): Promise<void> {
     rec.outsideChecked();
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
@@ -286,7 +286,7 @@ export class OutsideChanges {
     }
     // The room now differs from the file: write it back soon.
     rec.edited();
-    await this.host.flushNow(rec);
+    await this.host.flushNow(turn, rec);
   }
 
   /**

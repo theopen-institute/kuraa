@@ -4,7 +4,7 @@
 // something: what this device let go of, or what is being fetched back; and the versions it fetched when they were
 // opened and keeps for a while, with *Let them go now* (0769). No warning here: whole copies are the
 // workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
-// are (0047).
+// are (0047). *Fetched when opened* is experimental (0799): said in its option, and under it while chosen.
 import { shallowRef, watch } from 'vue';
 import type { HubApi, PastVersions } from './hubApi.js';
 import { S } from './strings.js';
@@ -57,6 +57,7 @@ function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
         <option value="fetched">{{ S.pastVersions.fetched }}</option>
       </select>
     </div>
+    <span v-if="past.fetched" class="pref-hint" data-testid="past-versions-experimental">{{ S.pastVersions.experimental }}</span>
     <template v-for="w in past.workspaces" :key="w.id">
       <span v-if="line(w, past.fetched)" class="pref-hint" :data-testid="`past-versions-${w.id}`">{{ line(w, past.fetched) }}</span>
       <span v-if="past.fetched && w.opened.versions" class="pref-hint" :data-testid="`past-versions-opened-${w.id}`">

@@ -90,6 +90,8 @@ describe('a workspace’s health', () => {
     const lacking = healthLines(past({ lacking: { at: NOW, versions: 3 } }), NOW);
     expect(lacking).toHaveLength(1);
     expect(lacking[0]!.level).toBe('failing');
+    // Each said experimental, as letting past versions go is (0799).
+    for (const l of [...wrong, ...unanswered, ...lacking]) expect(l.text.endsWith(S.health.pastExperimental)).toBe(true);
     // A host from before 0756 says nothing of them.
     expect(healthLines(facts(), NOW)).toEqual([]);
   });

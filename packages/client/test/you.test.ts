@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
-import { fillable, useYou } from '../src/you.js';
+import { testShellState, withShellState } from '../src/shellState.js';
+import { fillable, useYou, type YouOptions } from '../src/you.js';
+
+/** Your settings in a window whose hub is `hub` (0635: its shared state's). */
+const youOn = (hub: HubApi, o: YouOptions) => withShellState(testShellState({ hubApi: shallowRef(hub) }), () => useYou(o));
 
 /** A hub keeping your settings as the host does (0205): `fill` only where none is set; `readOnly`, only read (0582). */
 function fakeHub(kept: YouSettings | null, readOnly = false) {
@@ -42,7 +46,7 @@ describe('your settings in the page (0205)', () => {
   it('takes the store’s settings, having filled in what it lacked, and sends each change made here', async () => {
     const { hub, calls } = fakeHub({ name: 'Ada', color: '#30a46c' });
     const applied: YouSettings[] = [];
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({ name: 'Old', color: '#e5484d', editorsOff: ['text'] }), apply: (s) => applied.push(s) });
+    const you = youOn(hub, { owner: () => true, local: () => ({ name: 'Old', color: '#e5484d', editorsOff: ['text'] }), apply: (s) => applied.push(s) });
     await settle();
     expect(calls[0]).toEqual({ change: { name: 'Old', color: '#e5484d', editorsOff: ['text'] }, fill: true });
     expect(applied.at(-1)).toEqual({ name: 'Ada', color: '#30a46c', editorsOff: ['text'] });
@@ -55,7 +59,7 @@ describe('your settings in the page (0205)', () => {
   it('applies what another computer changed when it asks again, and only a change', async () => {
     const { hub, state } = fakeHub({ name: 'Ada' });
     const applied: YouSettings[] = [];
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => applied.push(s) });
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: (s) => applied.push(s) });
     await settle();
     await you.load();
     expect(applied).toHaveLength(1);
@@ -67,7 +71,7 @@ describe('your settings in the page (0205)', () => {
   it('keeps a setting Only on this device: applied over yours, never sent; off again, yours applies (0201, step 2)', async () => {
     const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c' });
     let page: YouSettings = { name: 'Ada', color: '#30a46c' };
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: (s) => (page = s) });
+    const you = youOn(hub, { owner: () => true, local: () => page, apply: (s) => (page = s) });
     await settle();
     you.setHere('color', true);
     expect(you.here.value).toEqual({ color: '#30a46c' });
@@ -92,7 +96,7 @@ describe('your settings in the page (0205)', () => {
   it('fills the store with nothing that is this device’s alone', async () => {
     const { hub, calls } = fakeHub({});
     let page: YouSettings = { color: '#e5484d' };
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: () => undefined });
+    const you = youOn(hub, { owner: () => true, local: () => page, apply: () => undefined });
     await settle();
     you.setHere('color', true);
     page = { color: '#e5484d', name: 'Ada' };
@@ -103,7 +107,7 @@ describe('your settings in the page (0205)', () => {
 
   it('keeps each feature’s settings for you with yours, telling it when another computer changed them (part 4)', async () => {
     const { hub, calls, state } = fakeHub({ name: 'Ada', features: { words: { target: 500 } } });
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: () => undefined });
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
     await settle();
     expect(you.featureSettings('words')).toEqual({ target: 500 });
     const heard: string[] = [];
@@ -123,7 +127,7 @@ describe('your settings in the page (0205)', () => {
   it('lays a feature’s settings set otherwise in the open workspace and on this device over yours (0669)', async () => {
     const { hub, calls } = fakeHub({ features: { editor: { smartPunctuation: false } } });
     const ws = ref<string | null>('w1');
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: () => undefined, workspaceKey: () => ws.value });
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined, workspaceKey: () => ws.value });
     await settle();
     const heard: string[] = [];
     you.onFeatureSettings((id) => heard.push(id));
@@ -166,7 +170,7 @@ describe('your settings in the page (0205)', () => {
       youAsKept: (fill?: YouSettings) => new Promise((answer) => asked.push({ ...(fill ? { change: fill } : {}), answer: (settings) => answer({ settings, readOnly: false }) })),
     } } as unknown as HubApi;
     let page: YouSettings = {};
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => (page = s) });
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: (s) => (page = s) });
     await settle();
     asked.shift()!.answer({ name: 'Ada' });
     await settle();
@@ -204,7 +208,7 @@ describe('your settings in the page (0205)', () => {
   it('shows your settings where the hub only reads them, keeping changes made here in this browser (0582)', async () => {
     const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c', features: { words: { target: 500 } } }, true);
     let page: YouSettings = {};
-    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({ name: 'Old' }), apply: (s) => (page = s) });
+    const you = youOn(hub, { owner: () => true, local: () => ({ name: 'Old' }), apply: (s) => (page = s) });
     await settle();
     expect(you.kept.value).toBe(true);
     expect(you.readOnly.value).toBe(true);
@@ -224,7 +228,7 @@ describe('your settings in the page (0205)', () => {
 
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
-    const a = useYou({ hub: () => none.hub, owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });
+    const a = youOn(none.hub, { owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });
     await settle();
     expect(a.kept.value).toBe(false);
     a.change({ name: 'Bo' });
@@ -232,7 +236,7 @@ describe('your settings in the page (0205)', () => {
 
     const owner = ref(false);
     const other = fakeHub({ name: 'Ada' });
-    const b = useYou({ hub: () => other.hub, owner: () => owner.value, local: () => ({}), apply: () => undefined });
+    const b = youOn(other.hub, { owner: () => owner.value, local: () => ({}), apply: () => undefined });
     await settle();
     expect(b.kept.value).toBe(false);
     expect(other.calls).toEqual([]);

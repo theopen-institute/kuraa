@@ -72,8 +72,6 @@ Made after it, to switch over:
 - `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`,
   `person`; `refreshTree` as lambdas.
 - `usePageAlone`: `path`.
-- `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`;
-  `refreshTree`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
 - `useAppKeys`: `ready`, `layout`, `notice`.

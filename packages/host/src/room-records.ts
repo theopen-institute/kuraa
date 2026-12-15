@@ -24,7 +24,9 @@ export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | '
  * A room as the host keeps it: made by newRecord, the one place a room is constructed. What its fields say of the room
  * changes only through its methods (the transitions below), each saying what it means for the room:
  * - dirty: the room holds what its file does not (edited), until that is taken to be written (editsTaken);
- * - uncommitted: its file holds what no commit does (toCommit), until committed (allCommitted).
+ * - uncommitted: its file holds what no commit does (toCommit), until committed (allCommitted);
+ * - previous and lastHash: its file as last written or seen (fileSeen, written), against which a change on the disk is
+ *   told; flushedSv: how far the room's edits went when its text was last known to be the file's (fileHolds).
  */
 export class RoomRecord {
   /** Its key on this host (recordKey): one room for a file on a branch. */
@@ -56,14 +58,23 @@ export class RoomRecord {
    * commit only once its own state covers that (heldBase): until the edits that brought it in have come here too.
    */
   basesAt = new Map<string, Uint8Array>();
+  #flushedSv: Uint8Array | null = null;
   /** The room's state vector when its text was last known to be the file's. */
-  flushedSv: Uint8Array | null = null;
+  get flushedSv(): Uint8Array | null {
+    return this.#flushedSv;
+  }
   /** How far the room's edits went in its last commit (`lastCommit`, on the branch checked out): what it proves it wrote (0246). */
   committedSv: Uint8Array | null = null;
+  #previous: ParsedDocument;
+  #lastHash: string;
   /** The file text as last written or seen, parsed. */
-  previous: ParsedDocument;
+  get previous(): ParsedDocument {
+    return this.#previous;
+  }
   /** The git blob id of the file's text as last written or seen (blobId): a change on the disk is any other. */
-  lastHash: string;
+  get lastHash(): string {
+    return this.#lastHash;
+  }
   /**
    * A session's state to open (another device's, joined or moved to); in no
    * session, edits not yet written (their text: a new session starts from it, afresh).
@@ -86,7 +97,11 @@ export class RoomRecord {
   committedHash: string | null = null;
   contributors = new Map<string, PresenceUser>();
   editingSince: number | null = null;
-  lastFlushAt: string | null = null;
+  #lastFlushAt: string | null = null;
+  /** When it was last written to its file (written). */
+  get lastFlushAt(): string | null {
+    return this.#lastFlushAt;
+  }
   lastCommitAt: string | null = null;
   lastCommit: string | null = null;
   needsOutsideCheck = false;
@@ -126,8 +141,8 @@ export class RoomRecord {
     this.branch = init.branch;
     this.type = init.type;
     this.baseCommit = init.baseCommit;
-    this.previous = init.previous;
-    this.lastHash = init.lastHash;
+    this.#previous = init.previous;
+    this.#lastHash = init.lastHash;
     this.state = init.state;
     this.#dirty = init.dirty ?? false;
     this.bases = init.baseCommit ? [init.baseCommit] : [];
@@ -165,7 +180,7 @@ export class RoomRecord {
   joinSession(session: string, base: string | null): void {
     this.session = session;
     this.leading = false;
-    this.flushedSv = null;
+    this.#flushedSv = null;
     this.noteBase(base);
   }
 
@@ -186,7 +201,7 @@ export class RoomRecord {
   leaveSession(): void {
     this.session = null;
     this.leading = true;
-    this.flushedSv = null;
+    this.#flushedSv = null;
     this.waitingSince = null;
     stopTimers(this, ['lead']);
   }
@@ -200,7 +215,7 @@ export class RoomRecord {
     this.state = state;
     this.leading = false;
     this.#dirty = false;
-    this.flushedSv = null;
+    this.#flushedSv = null;
     this.waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
     this.editingSince = null;
@@ -211,8 +226,20 @@ export class RoomRecord {
 
   /** The room's file as last written or seen is now this text (`parsed`, where it is parsed already): a change on the disk is any other. */
   fileSeen(text: string, parsed: ParsedDocument = this.type.parse(text)): void {
-    this.previous = parsed;
-    this.lastHash = blobId(text);
+    this.#previous = parsed;
+    this.#lastHash = blobId(text);
+  }
+
+  /** Its text written to its file (flushNow): the file as last seen, and to be committed. When (lastFlushAt). */
+  written(text: string): string {
+    this.fileSeen(text);
+    this.#uncommitted = true;
+    return (this.#lastFlushAt = new Date().toISOString());
+  }
+
+  /** The room's text, as of this state vector, is its file's (written, or the file brought into it); null: not known. */
+  fileHolds(sv: Uint8Array | null): void {
+    this.#flushedSv = sv;
   }
 
   // What the room holds that its file does not (dirty), and what its file holds that no commit does (uncommitted).

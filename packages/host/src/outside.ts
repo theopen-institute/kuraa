@@ -248,13 +248,12 @@ export class OutsideChanges {
     // be taken back by a minimal difference from the room to the file's new text.
     const ours = rec.type.serialize(this.port.current(rec), rec.previous);
     if (!rec.dirty && ours === rec.previous.text) {
-      rec.previous = theirs;
+      rec.fileSeen(text, theirs);
       this.applyDoc(rec, theirs.doc, text);
-      rec.lastHash = blobId(text);
       if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: false });
       this.host.log(`outside change applied to ${rec.path}`);
       // The room is the file again.
-      rec.flushedSv = this.port.relay().stateVector(rec.room);
+      rec.fileHolds(this.port.relay().stateVector(rec.room));
       // The file, changed outside the app, committed as a flush's would be, where this device leads the room (0077):
       // nothing else may come to commit it while no one types (the edit made outside reached the other devices live).
       if (leads(rec)) {

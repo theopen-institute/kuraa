@@ -395,7 +395,7 @@ export class Hub implements HubServed, HubParts {
 
   /** Why the owner's features are off, where they are. */
   private get ownerOff(): string {
-    return this.o.owner === false ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
+    return this.profile.kind === 'serverDevice' ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
   }
 
   private mayOwn(): void {

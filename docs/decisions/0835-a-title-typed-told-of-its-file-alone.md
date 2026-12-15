@@ -3,7 +3,7 @@ status: in progress
 area: components
 changes: [0424, 0417]
 ---
-# 0834 · A title typed told of its file alone
+# 0835 · A title typed told of its file alone
 
 **Status: in progress.** From [0831](0831-what-the-core-audit-of-15-december-found.md)'s R5, put off there for a change
 to the page kit's contract.

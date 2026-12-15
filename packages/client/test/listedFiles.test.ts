@@ -1,5 +1,5 @@
 // The page's list of the workspace's files (listedFiles.ts): a title typed in an open document told of its file alone,
-// the list as listed not changing with it (0834).
+// the list as listed not changing with it (0835).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef, watch } from 'vue';
 import type { TreeFile } from '../src/api.js';

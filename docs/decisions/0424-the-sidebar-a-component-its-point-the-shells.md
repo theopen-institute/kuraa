@@ -6,7 +6,7 @@ changes: [0087, 0417]
 # 0424 · The sidebar a component like any other, its point the shell's
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0834](0834-a-title-typed-told-of-its-file-alone.md).
+> Changed by [0835](0835-a-title-typed-told-of-its-file-alone.md).
 <!-- /made -->
 
 Revises [0417](0417-feature-5-shell-and-surfaces.md) (`sidebar.views`, a component's point read by the core; the

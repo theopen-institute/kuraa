@@ -1145,7 +1145,7 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
-  // A title typed (an icon, conflicts): navigation told of that file alone, not given the list again (0834).
+  // A title typed (an icon, conflicts): navigation told of that file alone, not given the list again (0835).
   edited: (f) => navEvents.files.tell(f),
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
@@ -1495,7 +1495,7 @@ const paneApp = makePaneApp(shellState, {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
-// told of its file alone (0834, `edited` above).
+// told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
 watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>

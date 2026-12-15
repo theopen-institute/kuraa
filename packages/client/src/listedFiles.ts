@@ -1,7 +1,7 @@
 // The workspace's files as the page lists them (App.vue's): the host's list with the open documents' titles and
 // conflicts as they are being edited, ahead of it (0178: every pane's), without the files that are about a folder or
 // kept beside a document; a file's name by it, and the window's title by the open one's. What is typed in an open
-// document is told of its file alone (0834: `edited`), not as the list changing.
+// document is told of its file alone (0835: `edited`), not as the list changing.
 import { computed, shallowRef, watch, watchEffect, type Ref } from 'vue';
 import { isAppName } from '@kuraa-writer/kernel';
 import type { TreeFile } from './api.js';
@@ -20,7 +20,7 @@ export interface ListedFilesContext {
   askedDrafts: Readonly<Ref<Set<string>>>;
   draftType: (p: string) => string | null;
   /**
-   * One file changed as its document is edited (0834): its title, icon or conflicts as they are typed, in a pane here;
+   * One file changed as its document is edited (0835): its title, icon or conflicts as they are typed, in a pane here;
    * the file as the list has it now. Nothing else of the list changed with it.
    */
   edited?: (file: TreeFile) => void;
@@ -138,14 +138,14 @@ export function useListedFiles(ctx: ListedFilesContext) {
   const treeFiles = computed((): TreeFile[] => (draftRows.value.length ? [...shownFiles.value, ...draftRows.value.map((p) => draftRow(p))] : shownFiles.value));
   /**
    * What the tree lists, but for what is typed in the open documents: navigation is told the files changed as this
-   * does (App.vue), and of a file edited alone (`edited`, below), not given the list again for each character (0834).
+   * does (App.vue), and of a file edited alone (`edited`, below), not given the list again for each character (0835).
    */
   const treeListed = computed(() => [listed.value, draftRows.value] as const);
 
   /** The files listed, by path. */
   const listedByPath = computed(() => byPath(listed.value));
   // A title, an icon or conflicts typed (or no longer kept, the list having caught up): each file whose row changed
-  // with it said alone (0834), those in neither the list nor the new documents' rows not at all.
+  // with it said alone (0835), those in neither the list nor the new documents' rows not at all.
   watch([liveTitles, liveConflicts, liveIcons], ([titles, conflicts, icons], [titlesWere, conflictsWere, iconsWere]) => {
     if (!ctx.edited) return;
     const rows = new Set(draftRows.value);

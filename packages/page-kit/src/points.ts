@@ -26,7 +26,7 @@ export const POINTS = Object.freeze({
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
   // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`). 1.2: files added as they are (`add`, 0571).
   // 1.3: a file kept beside a document that is not there says which (`NavigationFile.besideGone`, 0800). 1.4: one file
-  // edited alone told with it (`onChange`'s `file`, 0834).
+  // edited alone told with it (`onChange`'s `file`, 0835).
   'kuraa.page.files': '1.4', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
@@ -76,7 +76,7 @@ export const POINTS = Object.freeze({
   'shell.settings': '1.1', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
-  // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0834), as shell.views 1.2.
+  // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2.
   'shell.tabs': '2.1', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
@@ -84,7 +84,7 @@ export const POINTS = Object.freeze({
   // component whose manifest names it.
   'shell.document-surface': '1.0', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429). 1.2: one file edited alone told with it
-  // (`ViewNavigation.onChange`'s `file`, 0834), as shell.tabs 2.1.
+  // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1.
   'shell.views': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))

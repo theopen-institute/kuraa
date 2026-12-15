@@ -87,7 +87,7 @@ export class Listeners<A extends unknown[] = []> {
 
 /**
  * What navigation is told: the workspace and what navigation places changing (`layout`); views of the files changing
- * (one file edited alone, with it: 0834), and places to show; navigation shown again after being put away (a surface's
+ * (one file edited alone, with it: 0835), and places to show; navigation shown again after being put away (a surface's
  * `onShown`, 0417 §2).
  */
 export interface NavigationEvents {

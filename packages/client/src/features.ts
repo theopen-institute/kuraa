@@ -93,7 +93,7 @@ export interface FeatureApp {
   /** What the device may spend now (0389), and being told when it changes. */
   budget(): Budget;
   onBudget(fn: (budget: Budget) => void): () => void;
-  /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0834). */
+  /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0835). */
   files(): NavigationFile[];
   onFilesChange(fn: (file?: NavigationFile) => void): () => void;
   /** The device's other workspaces, open (0415): null where there are none. */

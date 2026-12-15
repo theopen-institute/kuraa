@@ -111,7 +111,7 @@ import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
-import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, useThemeKeeper } from './theme.js';
+import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
@@ -862,7 +862,7 @@ watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server,
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
-  void useThemeKeeper(kept && api ? { list: () => api.yourSettings.yourThemes(), save: (id, theme, fonts, draft, base) => api.yourSettings.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.yourSettings.removeYourTheme(id), font: (id, file) => api.yourSettings.yourThemeFont(id, file) } : null);
+  void setThemeKeeper(kept && api ? { list: () => api.yourSettings.yourThemes(), save: (id, theme, fonts, draft, base) => api.yourSettings.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.yourSettings.removeYourTheme(id), font: (id, file) => api.yourSettings.yourThemeFont(id, file) } : null);
 }, { immediate: true });
 /**
  * A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. Your default

@@ -4,7 +4,7 @@
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
 import { dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
-import { WORDS_SHOWN_HERE } from './http.js';
+import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';

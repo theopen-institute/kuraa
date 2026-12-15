@@ -3,12 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { ToolsInfo, PeersInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RenderFormat, RenderState, RenderInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { ToolsInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -221,8 +221,8 @@ export class HostApi {
   /** Start downloading a tool (or join its download); follow it with tools(). */
   downloadTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/download', { method: 'POST', body: JSON.stringify({ id }) }); }
   removeTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/remove', { method: 'POST', body: JSON.stringify({ id }) }); }
-  peers() { return this.json<PeersInfo>('/api/peers'); }
-  peerLinks() { return this.json<{ links: InviteLinkInfo[] }>('/api/peers/links').then((r) => r.links); }
+  peers() { return this.call(PEERS.status); }
+  peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
   access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
@@ -247,22 +247,22 @@ export class HostApi {
   /** Put someone in a group as admin or member, or take them out (null). */
   setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.call(ACCESS.group, { params: { group }, body: { who, role } }); }
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
-  setRole(id: string, role: 'admin' | 'member') { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) }); }
+  setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
-  makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
+  makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
-  recognise(id: string, lost: string) { return this.json<PeopleInfo & { spacesLeft: number }>(`/api/peers/people/${encodeURIComponent(id)}/continues`, { method: 'POST', body: JSON.stringify({ lost }) }); }
+  recognise(id: string, lost: string) { return this.call(PEERS.continues, { params: { id }, body: { lost } }); }
   /** Say you are someone here (`lost`) who lost their identity (0689): an admin gives you their place. */
-  removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
+  removePerson(id: string, closeLinks?: boolean) { return this.call(PEERS.removePerson, { params: { id }, body: closeLinks ? { closeLinks } : undefined }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
-  setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }
+  setChangers(to: 'everyone' | 'chosen') { return this.call(PEERS.changers, { body: { to } }); }
   /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
-  setChanges(id: string, may: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}/changes`, { method: 'POST', body: JSON.stringify({ may }) }); }
+  setChanges(id: string, may: boolean) { return this.call(PEERS.changes, { params: { id }, body: { may } }); }
   /** `changes`: whether whoever joins may change the workspace, or only read it (0508); may, if not said. */
   /** `place` (0738): whose place, of someone here who lost their identity, its holder is given as their join counts. */
-  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
-  revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.call(PEERS.createLink, { body: o }); }
+  revokeLink(id: string) { return this.call(PEERS.revokeLink, { params: { id } }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
    * keep your identity (`move`). Its id, its words, and when it ends.
@@ -275,24 +275,24 @@ export class HostApi {
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
-  removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${encodeURIComponent(key)}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
+  removeServer(key: string, forGood = false) { return this.call(PEERS.removeServer, { params: { key }, query: forGood ? { 'for-good': '1' } : {} }); }
   /** A device removed from the workspace; one of your own (0433): `secret`, it may be in someone else's hands, so the workspaces it is in get new secrets. */
   removeDevice(key: string, secret?: boolean, closeLinks?: boolean) {
     const said = { ...(secret === undefined ? {} : { secret }), ...(closeLinks ? { closeLinks } : {}) };
-    return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(Object.keys(said).length ? { body: JSON.stringify(said) } : {}) });
+    return this.call(PEERS.removeDevice, { params: { key }, body: Object.keys(said).length ? said : undefined });
   }
-  renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
+  renameDevice(name: string) { return this.call(PEERS.rename, { body: { name } }); }
   /**
    * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0740), out of it
    * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
    */
   /** Claim ownership (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   /** What claiming ownership here would do (0753), for its dialog. */
-  claimPlan() { return this.json<ClaimPlan>('/api/peers/claim'); }
-  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.json<{ ok: boolean }>('/api/peers/fork', { method: 'POST', body: JSON.stringify(o) }); }
+  claimPlan() { return this.call(PEERS.claim); }
+  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.call(PEERS.fork, { body: o }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
-  acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }
-  settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
+  acceptProposals() { return this.call(PEERS.proposals); }
+  settleAgain() { return this.call(PEERS.settleAgain); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.

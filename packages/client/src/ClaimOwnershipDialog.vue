@@ -13,7 +13,7 @@
 //
 // After it: the claim made, and where to invite people to it (People).
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { ClaimPlan } from './apiTypes.js';
+import type { ClaimPlan } from '@kuraa-writer/core-routes';
 import type { HostApi } from './hostApi.js';
 import { claimWords, joinedWords } from './claims.js';
 import { ago } from './labels.js';

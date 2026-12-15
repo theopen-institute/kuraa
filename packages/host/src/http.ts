@@ -28,7 +28,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { ACCESS, BACKUPS, FILES, HISTORY, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FILES, HISTORY, PEERS, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
@@ -668,23 +668,23 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
 // the app make and revoke invite links, remove devices and rename this one: every
 // member has the same say (0038).
 const peerRoutes: Route[] = [
-  route('GET', '/api/peers', async ({ host, res }) => {
+  served(PEERS.status, async ({ host }) => {
     const canInvite = !!host.options.invites;
-    if (!host.peers) return send(res, 200, { enabled: false, canInvite });
+    if (!host.peers) return { enabled: false as const, canInvite };
     const status = await host.peers.status();
     // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
     const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
-    send(res, 200, { enabled: true, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] });
+    return { enabled: true as const, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] };
   }),
 
-  route('GET', '/api/peers/links', async ({ host, res }) => {
+  served(PEERS.links, async ({ host }) => {
     if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');
-    send(res, 200, { links: host.peers ? await host.peers.links() : [] });
+    return { links: host.peers ? await host.peers.links() : [] };
   }),
 
-  route('POST', '/api/peers/links', async ({ host, req, res }) => {
+  served(PEERS.createLink, async ({ host, body: read }) => {
     const lasts = { error: 'A link lasts some hours (up to a year), or has no expiry (null)' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       hours: z.union([z.null(), z.coerce.number(lasts).gt(0, lasts).lte(24 * 366, lasts)], lasts),
       once: z.boolean().catch(false),
       // As a member, unless it says admin (0066); or a server (0099: the owner's, for one).
@@ -699,26 +699,26 @@ const peerRoutes: Route[] = [
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
     const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}) }));
-    send(res, 201, { link, ...(await peers.links()).at(-1)! });
+    return withStatus(201, { link, ...(await peers.links()).at(-1)! });
   }),
 
-  route('DELETE', /^\/api\/peers\/links\/([0-9a-f]{16})$/, async ({ host, res, params }) => {
+  served(PEERS.revokeLink, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await peers.revokeLink(params[0]!);
-    send(res, 200, { ok: true });
+    await peers.revokeLink(params.id);
+    return { ok: true };
   }),
 
   // Removing a device: permanent, passed on to every device; it keeps its copy.
   // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
   // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
   // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
-  route('DELETE', /^\/api\/peers\/devices\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.removeDevice, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { secret, closeLinks } = await readChecked(req, body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
+    const { secret, closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
     let revoked: boolean;
     let key: string | null;
     try {
-      ({ revoked, key } = await peers.removeDevice(params[0]!, { secret: secret !== false, closeLinks: closeLinks === true }));
+      ({ revoked, key } = await peers.removeDevice(params.key, { secret: secret !== false, closeLinks: closeLinks === true }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
@@ -729,88 +729,88 @@ const peerRoutes: Route[] = [
       await settingsKeyAnew(host, [key]);
     }
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
-    send(res, 200, { ok: true, revoked });
+    return { ok: true, revoked };
   }),
 
   // Claim ownership (0753): a fork of this copy, you its owner; reclaiming where you say you are the owner, the places
   // offered back unless `offer` is false.
-  route('GET', '/api/peers/claim', async ({ host, res }) => {
+  served(PEERS.claim, async ({ host }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
-    send(res, 200, await allowed(() => peers.claimPlan()));
+    return allowed(() => peers.claimPlan());
   }),
-  route('POST', '/api/peers/fork', async ({ host, req, res }) => {
+  served(PEERS.fork, async ({ host, req }) => {
     const body = await readBody(req);
     await allowed(() => host.fork({ reclaims: body.reclaims === true, offer: body.offer !== false }));
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
   // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
-  route('POST', '/api/peers/settle-again', async ({ host, res }) => {
+  served(PEERS.settleAgain, async ({ host }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
     await allowed(() => peers.settleAgain());
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
-  route('DELETE', /^\/api\/peers\/servers\/([0-9a-f]{64})$/, async ({ host, res, params, q }) => {
+  served(PEERS.removeServer, async ({ host, params, q }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.removeServer(params[0]!, { forGood: q.get('for-good') === '1' }));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.removeServer(params.key, { forGood: q.get('for-good') === '1' }));
+    return peers.people();
   }),
 
   // The workspace's people (0066): an admin makes someone an admin or a member, or takes them out (with their devices).
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.setRole, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { role } = await readChecked(req, body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
-    await allowed(() => peers.setRole(params[0]!, role));
-    send(res, 200, await peers.people());
+    const { role } = await read(body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
+    await allowed(() => peers.setRole(params.id, role));
+    return peers.people();
   }),
   // Who can change the workspace as a whole (0508): everyone in it, or the people chosen; and whether one person may.
-  route('POST', '/api/peers/changers', async ({ host, req, res }) => {
+  served(PEERS.changers, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
-    const { to } = await readChecked(req, body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
+    const { to } = await read(body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
     await allowed(() => peers.setChangers(to));
-    send(res, 200, await peers.people());
+    return peers.people();
   }),
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/changes$/, async ({ host, req, res, params }) => {
+  served(PEERS.changes, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { may } = await readChecked(req, body({ may: z.boolean({ error: 'Whether they may change it' }) }));
-    await allowed(() => peers.setChanges(params[0]!, may));
-    send(res, 200, await peers.people());
+    const { may } = await read(body({ may: z.boolean({ error: 'Whether they may change it' }) }));
+    await allowed(() => peers.setChanges(params.id, may));
+    return peers.people();
   }),
   // The owner gives their role to someone in the workspace (0070), staying an admin.
-  route('POST', /^\/api\/peers\/owner\/([0-9a-f]{64})$/, async ({ host, res, params }) => {
+  served(PEERS.owner, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.makeOwner(params[0]!));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.makeOwner(params.id));
+    return peers.people();
   }),
   // Someone who lost their identity recognised in a new one already in (0686): the new one takes their place.
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/continues$/, async ({ host, req, res, params }) => {
+  served(PEERS.continues, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { lost } = await readChecked(req, body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
-    const { spacesLeft } = await allowed(() => peers.recognise(lost, params[0]!));
-    send(res, 200, { ...(await peers.people()), spacesLeft });
+    const { lost } = await read(body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
+    const { spacesLeft } = await allowed(() => peers.recognise(lost, params.id));
+    return { ...(await peers.people()), spacesLeft };
   }),
   // What People proposes (0702, H5): spaces carried over to someone's new identity, places given back, as you chose.
-  route('POST', /^\/api\/peers\/proposals$/, async ({ host, res }) => {
+  served(PEERS.proposals, async ({ host }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.acceptProposals());
-    send(res, 200, await peers.people());
+    return peers.people();
   }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
-  route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.removePerson, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { closeLinks } = await readChecked(req, body({ closeLinks: z.boolean().optional() }));
+    const { closeLinks } = await read(body({ closeLinks: z.boolean().optional() }));
     // A workspace the server keeping your identity gives you to keep (0698): not left from here while it keeps it.
-    if ((await peers.node.me())?.id === params[0]) {
+    if ((await peers.node.me())?.id === params.id) {
       const by = await host.person.keptBy?.(peers.node.ws.id);
       if (by) throw new HttpError(409, `${by} gives you this workspace to keep while it keeps your identity: ask whoever runs it to take you out`);
     }
-    await allowed(() => peers.removePerson(params[0]!, { closeLinks: closeLinks === true }));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.removePerson(params.id, { closeLinks: closeLinks === true }));
+    return peers.people();
   }),
 
   // Who may change what (0066): a file's access; rules and groups.
@@ -931,9 +931,9 @@ const peerRoutes: Route[] = [
     return peers.rules();
   }),
 
-  route('POST', '/api/peers/name', async ({ host, req, res }) => {
+  served(PEERS.rename, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
-    const { name } = await readChecked(req, body({ name: given('name') }));
+    const { name } = await read(body({ name: given('name') }));
     try {
       // The device's, in every workspace, where a hub keeps its name (0332); this one's took it with the others.
       if (host.options.renameDevice) await host.options.renameDevice(name);
@@ -941,7 +941,7 @@ const peerRoutes: Route[] = [
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    send(res, 200, { name: peers.node.name });
+    return { name: peers.node.name };
   }),
 ];
 

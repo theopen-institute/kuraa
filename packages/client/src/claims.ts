@@ -1,6 +1,6 @@
 // Claims of ownership in words (0753): each by its claimant, reclaiming the owner's place (they say they are the owner,
 // under a new identity), starting it anew (the owner themselves), or contesting it; and who has joined it.
-import type { ClaimShown, Named } from './apiTypes.js';
+import type { ClaimShown, Named } from '@kuraa-writer/core-routes';
 import { S } from './strings.js';
 
 const nameOf = (p: Named) => p.name || S.claim.someone;

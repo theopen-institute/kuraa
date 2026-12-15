@@ -154,6 +154,14 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   found, moved, followed) waits for it outside the turn (`WorkspaceTable.inTurnOnceOpen`, `settled`), a join for all
   those opening before its turn. Left: settings that open every workspace again still wait in the turn for those
   opening.*
+  *R10e done in part (worktree-core-routes): the core's routes declared once in `@kuraa-writer/core-routes` (private;
+  `coreRoute`: method, path, its params' patterns, query, body and reply as wire types), the host serving a definition
+  (`serve`/`servedBy` in `http-core.ts`, its schemas tied to what the definition says is sent) and the client calling
+  one (`call` in `hostApi.ts`), area by area: files, writing and opening, history and backups, runs, the workspace,
+  access and peers, their types out of `apiTypes.ts`. Left: the routes of your identity, accounts, pairing,
+  credentials, tools, renders, features, outside links, drawings, themes, styles, languages and companions, the hub's
+  (`hubApi`) and the formats', with `apiTypes.ts`'s types for them; and the one error shape (`ApiError` against
+  `RouteError`), for once every route is declared.*
 
 ## 3. Met while building
 

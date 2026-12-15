@@ -148,6 +148,12 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   its options, profile, list and what is added and taken off; the server given `HubQueries` (the hub's nodes, ten
   questions), not the `Hub`; the routes' server-device checks the profile's. Left: `HubOwn`'s six forwards to `HubPerson`
   (your identity's routes), and `Hub.notice` (the app's, to its device services).*
+  *R10d done (worktree-open-apart, [0833](0833-a-workspace-opens-after-the-lists-turn.md)): the hub's turn lists a
+  workspace (made, a folder added, joined, copied, from a repository; found or moved) and begins its opening, which runs
+  after it, the one who asked answered once it has opened; what is asked of a workspace opening (removed, deleted,
+  found, moved, followed) waits for it outside the turn (`WorkspaceTable.inTurnOnceOpen`, `settled`), a join for all
+  those opening before its turn. Left: settings that open every workspace again still wait in the turn for those
+  opening.*
 
 ## 3. Met while building
 

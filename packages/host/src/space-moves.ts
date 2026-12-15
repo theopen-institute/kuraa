@@ -220,7 +220,7 @@ export class SpaceMoves {
       await this.host.spaces.reread();
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
-      if (rec) rec.openedIn = target;
+      if (rec) rec.openedFor(target);
       if (!target) await this.host.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });

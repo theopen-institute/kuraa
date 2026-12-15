@@ -6,7 +6,7 @@ changes: [0050, 0121, 0402, 0702, 0708, 0753]
 # 0761 · A recovery key of fixed length, and invite links written compactly
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0804](0804-the-recovery-key-opens-and-finds.md).
+> Changed by [0806](0806-the-recovery-key-opens-and-finds.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14), built.** The owner found recovery keys *"getting quite long"* and asked
@@ -79,7 +79,7 @@ half is the grant's), and a list of the devices its maker came in through that n
   the recovery key *gets your identity back, in the Kuraa app*, which holds where the app has signed in to that server or
   joined a workspace. A door for a blank device would read the log from one of your servers or a workspace's members,
   checked against the identity's ID, then recover as every door does. *Settled by
-  [0804](0804-the-recovery-key-opens-and-finds.md).*
+  [0806](0806-the-recovery-key-opens-and-finds.md).*
 
 ## Later
 

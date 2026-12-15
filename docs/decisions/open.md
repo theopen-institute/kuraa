@@ -1695,9 +1695,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
 
-### [0804](0804-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
+### [0806](0806-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
 
-*Not decided* ([Not decided](0804-the-recovery-key-opens-and-finds.md#not-decided)):
+*Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.

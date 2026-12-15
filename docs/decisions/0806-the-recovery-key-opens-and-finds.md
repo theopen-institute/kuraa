@@ -3,7 +3,7 @@ status: in progress
 area: people
 changes: [0702, 0753, 0755, 0761]
 ---
-# 0804 · The recovery key: it rotates, it opens, and it finds
+# 0806 · The recovery key: it rotates, it opens, and it finds
 
 **Status: decided by the owner (2026-12-15); step 0 built.** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we

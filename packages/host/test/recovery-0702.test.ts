@@ -61,8 +61,8 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(recovered.publicKey.toString('hex')).not.toBe(rot!.key);
   });
 
-  // 0804, step 0: the backup key made again from the recovery key, and each workspace's sealed spaces opened with it.
-  it('opens your sealed spaces again with the backup key your log names, made from the recovery key in hand (0804)', async () => {
+  // 0806, step 0: the backup key made again from the recovery key, and each workspace's sealed spaces opened with it.
+  it('opens your sealed spaces again with the backup key your log names, made from the recovery key in hand (0806)', async () => {
     const made = await createPerson('Ada', a);
     const line = (await recoveryLine(a))!;
     const keys = new PersonKeys(a);

@@ -44,7 +44,7 @@ export interface PersonScope {
   settingsKeyAnew(except: string[]): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
-  /** Each workspace's sealed spaces opened with your backup key after a recovery (0804: SpaceKeyring.recover): how many. */
+  /** Each workspace's sealed spaces opened with your backup key after a recovery (0806: SpaceKeyring.recover): how many. */
   spacesReopened(backup: BoxPair): Promise<number>;
   /** Your settings' workspace as a device of it here knows it (0205), for a device signing in to be given; null where none is kept. */
   youSource(): Promise<unknown>;

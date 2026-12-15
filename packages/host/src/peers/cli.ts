@@ -355,7 +355,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
           settingsKeyAnew: async () => undefined,
           serversTold: async () => undefined,
           accountLeft: async () => undefined,
-          // Opened by the app as it recovers (0804, step 0): no host runs here to hold this workspace's keys open.
+          // Opened by the app as it recovers (0806, step 0): no host runs here to hold this workspace's keys open.
           spacesReopened: async () => 0,
           log: (m) => console.error(`[kuraa] ${m}`),
         }, { line, ...(values.keep?.length ? { keep: values.keep } : {}), as: here ? { id: here.id, name: here.name } : null });

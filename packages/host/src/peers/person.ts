@@ -913,7 +913,7 @@ export function readRecoveryLine(line: string): { id: string; name: string } {
 }
 
 /**
- * The backup key a recovery key's line makes again (0702, 0804): what is sealed to the identity's backup, opened with the
+ * The backup key a recovery key's line makes again (0702, 0806): what is sealed to the identity's backup, opened with the
  * recovery key alone.
  */
 export function backupOfLine(line: string): BackupKeys {

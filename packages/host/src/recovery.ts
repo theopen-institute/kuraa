@@ -30,7 +30,7 @@ export interface Recovering {
   accountLeft(): Promise<void>;
   /**
    * Each workspace's sealed spaces this person reads opened with the identity's backup key (made again from the recovery
-   * key in hand) and sealed to this device from then on (0804, step 0): what was sealed to devices of yours now gone
+   * key in hand) and sealed to this device from then on (0806, step 0): what was sealed to devices of yours now gone
    * opens here. How many spaces.
    */
   spacesReopened(backup: BoxPair): Promise<number>;
@@ -84,7 +84,7 @@ export async function recoverIdentity(r: Recovering, ask: RecoveryAsk): Promise<
   void r.serversTold().catch((e: Error) => r.log(`your servers: ${e.message}`));
   await r.accountLeft().catch((e: Error) => r.log(`your account: ${e.message}`));
   // Your sealed spaces opened with your backup key: the lockboxes for devices let go of, or whose keys are gone, open
-  // nothing here, and a device of yours that reads them may be none of those left (0804, step 0).
+  // nothing here, and a device of yours that reads them may be none of those left (0806, step 0).
   const spaces = await r.spacesReopened(backupOfLine(line)).catch((e: Error) => {
     r.log(`your sealed spaces: ${e.message}`);
     return 0;

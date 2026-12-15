@@ -5,6 +5,10 @@ changes: [0254]
 ---
 # 0271 · ONNX Runtime fetched with Kokoro; tests not the shell
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0810](0810-kokoro-on-an-iphone.md).
+<!-- /made -->
+
 Changes [0254](0254-read-aloud-and-voices.md) (where the desktop app's ONNX Runtime comes from) and interprets
 [0223](0223-the-shell-is-what-it-is-made-from.md) (what the shell's fingerprint takes in).
 

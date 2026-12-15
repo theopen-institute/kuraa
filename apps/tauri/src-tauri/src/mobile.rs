@@ -180,8 +180,12 @@ pub fn run() {
             // player (0695), which are the crate's, not the Swift's.
             let mut report = app.kuraa_ios().report();
             if crate::speech::offered() {
-                report["speech"] = json!(if crate::player::offered() { "1.1" } else { "1.0" });
+                report["speech"] = json!(if crate::player::offered() { "1.2" } else { "1.0" });
             }
+            // While the player reads with the host's voice (0809), the host kept from idling in the background, as it
+            // asks the host for each passage (Host.swift's `readingNeedsHost`).
+            let holder = app.handle().clone();
+            crate::player::on_host_needed(Arc::new(move |needed| holder.kuraa_ios().host_needed(needed)));
             let opener = app.handle().clone();
             let sharer = app.handle().clone();
             // Where each download was asked to go: the finished event has no path on Apple's platforms.

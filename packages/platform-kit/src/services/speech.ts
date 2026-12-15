@@ -1,4 +1,4 @@
-// `platform.speech` (0254, 0369; 1.1 its player, 0695): the system's voices, and the app's own player. A file for each point since 0792 R7; the kit's entry gives them all.
+// `platform.speech` (0254, 0369; 1.1 its player, 0695; 1.2 the player asks the host itself, 0809): the system's voices, and the app's own player. A file for each point since 0792 R7; the kit's entry gives them all.
 
 /** One of the system's voices (0254). */
 export interface SystemVoice {
@@ -50,6 +50,29 @@ export interface SpeechReading {
   rate: number;
   /** What the lock screen and Control Center call it: the document's title. */
   title: string;
+  /**
+   * Where the player asks for each passage itself (0809), a voice the app does not render: one of the page's feature's
+   * own routes (a POST taking JSON), with a body for each passage, in order. So it reads on where the page cannot
+   * answer `want` (suspended on a phone). The page goes on answering `want` too: an app before 1.2 asks it, and one
+   * that cannot reach the host. @since platform.speech 1.2
+   */
+  ask?: SpeechAsk;
+}
+
+/** A feature's own route, and a body for each passage, which the app's player asks the host. @since platform.speech 1.2 */
+export interface SpeechAsk {
+  route: { method: string; path: string };
+  bodies: unknown[];
+}
+
+/**
+ * What the core gives the app of a reading's `ask` (0809): the route's address and headers, made for the feature whose
+ * page asked, a body for each passage. Never a page's to give: the core drops one a page passes.
+ */
+export interface SpeechHostAsk {
+  url: string;
+  headers: { [name: string]: string };
+  bodies: string[];
 }
 
 /**

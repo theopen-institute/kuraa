@@ -425,13 +425,22 @@ export class HostApi {
     return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
   }
   /**
+   * Where one of a feature's routes is asked, and with which headers, as `featureRoute` asks it: for the app's player,
+   * which asks it itself (0809). Its token in them: given to the app, never to a feature's page.
+   */
+  featureRouteAddress(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown }, by: { name: string; email: string; color: string }): { url: string; headers: Record<string, string> } {
+    return {
+      url: `${this.baseUrl.replace(/\/$/, '')}/api/features/${encodeURIComponent(id)}/${pathWith(def.path, input.params)}${queryString(input.query)}`,
+      headers: { authorization: `Bearer ${this.token}`, [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) },
+    };
+  }
+  /**
    * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
    * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
    * with a RouteError, in the one shape whatever the host said.
    */
   async featureRoute(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal }, by: { name: string; email: string; color: string }): Promise<unknown> {
-    const url = `${this.baseUrl.replace(/\/$/, '')}/api/features/${encodeURIComponent(id)}/${pathWith(def.path, input.params)}${queryString(input.query)}`;
-    const headers: Record<string, string> = { authorization: `Bearer ${this.token}`, [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) };
+    const { url, headers } = this.featureRouteAddress(id, def, input, by);
     let body: BodyInit | undefined;
     if (def.body && isBytes(def.body)) {
       headers['content-type'] = 'application/octet-stream';

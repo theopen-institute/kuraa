@@ -75,6 +75,8 @@ objc2-avf-audio = { version = "0.3", default-features = false, features = ["std"
 objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "MPNowPlayingInfoCenter", "MPRemoteCommandCenter", "MPRemoteCommand", "MPRemoteCommandEvent", "MPMediaItem", "MPMediaEntity"] }
 block2 = "0.6"
 base64 = "0.22"
+# The player asking the host for a passage itself (0809), over http on loopback: no TLS.
+reqwest = { version = "0.13", default-features = false }
 
 # Whether the tray's library loads, before the tray is offered (src/tray.rs): its crate would panic without it.
 [target.'cfg(target_os = "linux")'.dependencies]

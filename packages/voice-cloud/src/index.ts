@@ -6,8 +6,9 @@
 // a provider says only who it is, how a key is checked, its voices, and how a chunk is said; how its timing comes back
 // is one of the shapes timing.ts reads. To add a service: a file in providers/, and its line below.
 //
-// Sealed (0426 §3): it imports only what the host shares, and its own files. It runs under Node only (`runtimes`), so the
-// programs that start a host under Node pass it (@kuraa-writer/run-components), not the phone's.
+// Sealed (0426 §3): it imports only what the host shares, and its own files. It runs under Node and Bare (`runtimes`):
+// the programs that start a host under Node pass it (@kuraa-writer/run-components), and the phone's passes it on its own
+// (0809).
 import { contribute, defineHost, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { VOICES } from '@kuraa-writer/read-aloud/contract';
 import { cloudCredential, cloudVoices } from './cloud.js';

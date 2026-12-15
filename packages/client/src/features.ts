@@ -5,7 +5,7 @@
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
 import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
-import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/platform-kit';
+import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName, type SpeechHostAsk, type SpeechReading, type SpeechService } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
@@ -513,6 +513,9 @@ export function partsOf(status: readonly FeatureStatus[]): Map<string, string> {
   return out;
 }
 
+/** A path of a feature's own route the app's player may be given (0809): plain segments only. */
+const OWN_ROUTE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
+
 /**
  * What a page part is given (0417 §3), wherever it is used: the base, `files` and `window`, made from what the app
  * gives. Only what its manifest names (0403), as the host says it now: a service, the device's, the core's; what writes
@@ -531,7 +534,36 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     const points = status().points;
     const asked = points?.requires[`platform.${name}`] ?? points?.uses[`platform.${name}`] ?? points?.provides[`platform.${name}`] ?? '1.0';
     const device = app.platform?.() ?? NO_PLATFORM;
-    return service && device.serves(service, asked) ? device.get(service) : null;
+    if (!service || !device.serves(service, asked)) return null;
+    const given = device.get(service);
+    return service === 'speech' && given ? speechFor(given as SpeechService, device.serves('speech', '1.2')) : given;
+  };
+  // The app's player asking this feature's own route itself (0809, speech 1.2): the page's `ask` made into its address
+  // and headers here, as the page's own `route` asks it, so the page never holds the host's token; an app before 1.2
+  // not given it (the page answers `want`), nor anything a page passed in its place. The same object each time.
+  let wrapped: { from: SpeechService; to: SpeechService } | null = null;
+  const speechFor = (s: SpeechService, asks: boolean): SpeechService => {
+    if (wrapped?.from === s) return wrapped.to;
+    const player = s.player;
+    if (!player) return s;
+    const to: SpeechService = {
+      ...s,
+      player: {
+        ...player,
+        read: ({ ask, ...rest }: SpeechReading) => {
+          const reading: SpeechReading & { host?: SpeechHostAsk } = { ...rest };
+          delete reading.host;
+          // Only a route of its own: a POST, at a path of plain segments (no `..`, no params, no query).
+          if (ask && asks && ask.route.method === 'POST' && OWN_ROUTE.test(ask.route.path) && !ask.route.path.split('/').includes('..')) {
+            const { url, headers } = app.api().featureRouteAddress(id, { method: 'POST', path: ask.route.path }, {}, app.person());
+            reading.host = { url, headers: { ...headers, 'content-type': 'application/json' }, bodies: ask.bodies.map((b) => JSON.stringify(b ?? null)) };
+          }
+          return player.read(reading);
+        },
+      },
+    };
+    wrapped = { from: s, to };
+    return to;
   };
   const host = servicesFor(feature, () => status().points, app.host, app.api);
   const may = (entry: string, doing: string) => {

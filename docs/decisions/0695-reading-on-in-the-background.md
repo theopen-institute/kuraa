@@ -4,6 +4,10 @@ area: research
 ---
 # 0695 · Reading on in the background
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0809](0809-cloud-voices-on-an-iphone.md).
+<!-- /made -->
+
 > Decides what [0254](0254-read-aloud-and-voices.md) left for later (*Reading in the background (the screen locked on
 > a phone, the window hidden)*), and builds the system's voices on an iPhone (0254's step 5, as far as Apple's voices go).
 > Adds a member to a platform service ([0369](0369-what-the-platform-offers.md)): `platform.speech` 1.1, the app's player.

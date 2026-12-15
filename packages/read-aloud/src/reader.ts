@@ -771,15 +771,21 @@ export class Reader {
     this.part = 0;
     this.nextPos = toDoc(this.st, first.from, first.to)?.to ?? this.nextPos;
     const system = voice.id.startsWith('system:');
+    const passages = this.parts.map((p) => this.st.text.slice(p.from, p.to));
+    // The host's voice: the player asks its route for each passage itself (0809), so the reading goes on where this
+    // page is suspended (a phone in the background); `want` is answered too (an older app, the host not reached).
+    const own = system ? '' : voice.id.slice('host:'.length);
+    const at = own.indexOf(':');
     void player
       .read({
         id,
         ...(system ? { voice: voice.id.slice('system:'.length) } : {}),
-        passages: this.parts.map((p) => this.st.text.slice(p.from, p.to)),
+        passages,
         passage: 0,
         at: 0,
         rate: this.shown.speed,
         title: this.title(),
+        ...(system ? {} : { ask: { route: SAY, bodies: this.parts.map((p, i) => ({ source: own.slice(0, at), voice: own.slice(at + 1), text: passages[i], ...this.around(p) })) } }),
       })
       .catch((e: unknown) => {
         if (this.native !== id) return;

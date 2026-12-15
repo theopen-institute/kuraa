@@ -1,5 +1,6 @@
 // A core route's definition (0831 R10e): a workspace's host answers it and its page asks it from the one object, as a
-// feature's routes are (feature-kit's `RouteDef`, 0417 §8). Its method and its path (under /api/, some segments
+// feature's routes are (feature-kit's `RouteDef`, 0417 §8); a hub's own (/hub/api/: its list, its people, its device,
+// your servers) the same way, by the hub and its page. Its method and its path (under /api/ or /hub/api/, some segments
 // `:params`, each with the pattern the host takes for it); what its query and its body are, and what it answers, said
 // by their types (`wire<T>()`): the host checks what it is sent by schemas of its own, which the typechecker holds to
 // take what the definition says is sent; or bytes, as they are (`BYTES`), which the page reads from the response.
@@ -31,6 +32,9 @@ export interface CoreRoute<
   readonly params?: { readonly [K in keyof ParamsOf<P>]?: string };
 }
 
+/** Where a core route's path begins: a workspace's host's API, or a hub's own. */
+const ROOT = /^\/(?:hub\/)?api\//;
+
 /** A segment of a core route's path: a word, or a `:param`. */
 const SEGMENT = /^(?::[A-Za-z_][A-Za-z0-9_]*|[A-Za-z0-9][A-Za-z0-9._~-]*)$/;
 
@@ -42,7 +46,8 @@ export function coreRoute<
   B extends Shape | undefined = undefined,
   R extends Shape | undefined = undefined,
 >(d: { method: M; path: P; params?: { [K in keyof ParamsOf<P>]?: string }; query?: Q; body?: B; reply?: R }): CoreRoute<M, P, Q, B, R> {
-  if (!d.path.startsWith('/api/') || !d.path.slice(5).split('/').every((s) => SEGMENT.test(s))) throw new Error(`A core route's path is /api/ and words and :params joined by /, not "${d.path}"`);
+  const root = ROOT.exec(d.path)?.[0];
+  if (!root || !d.path.slice(root.length).split('/').every((s) => SEGMENT.test(s))) throw new Error(`A core route's path is /api/ or /hub/api/ and words and :params joined by /, not "${d.path}"`);
   if (d.method === 'GET' && d.body) throw new Error(`GET ${d.path} takes no body`);
   return Object.freeze({ ...d }) as CoreRoute<M, P, Q, B, R>;
 }

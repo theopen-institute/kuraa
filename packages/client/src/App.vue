@@ -265,6 +265,12 @@ const docs = useDocumentTabs({
 const activeDoc = computed(() => docs.of(layout.value.active));
 /** Its view, while it is open and ready: followed as it is opened again. */
 const activeView = computed(() => docs.view(layout.value.active));
+// What panels and Settings are given of the open document, made once: read where they are used, so the window is not
+// drawn again at each keystroke (0831 R5), nor the panels given a new function each time it is.
+const activeTick = () => docs.tick(layout.value.active);
+const openActive = () => activeDoc.value;
+const activeDocView = () => activeDoc.value?.view() ?? null;
+const activeDocHeader = () => activeDoc.value?.header() ?? null;
 /** Goes up with every change to the open document's text: Document settings tells by it that its header changed meanwhile. */
 const docVersion = ref(0);
 let versionOf: unknown = null;
@@ -1866,8 +1872,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="sidePanel.active"
         :panel="sidePanel.panel"
         :path="panelPath(sidePanel.panel)"
-        :document-tick="docs.tick(layout.active)"
-        :open="() => activeDoc"
+        :document-tick="activeTick"
+        :open="openActive"
         :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
@@ -1883,8 +1889,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="inspectorPanel.active"
         :panel="inspectorPanel.panel"
         :path="panelPath(inspectorPanel.panel)"
-        :document-tick="docs.tick(layout.active)"
-        :open="() => activeDoc"
+        :document-tick="activeTick"
+        :open="openActive"
         :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
@@ -2004,8 +2010,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :shared="sharedWithDevices"
       :header="header"
       :opening="!!path && !!type && !drafts.has(path) && !activeView"
-      :document-view="() => activeDoc?.view() ?? null"
-      :document-header="() => activeDoc?.header() ?? null"
+      :document-view="activeDocView"
+      :document-header="activeDocHeader"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
@@ -2053,8 +2059,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :active="d.active"
       :panel="d.panel"
       :path="path && type && !viewing ? path : null"
-      :document-tick="docs.tick(layout.active)"
-      :open="() => activeDoc"
+      :document-tick="activeTick"
+      :open="openActive"
       :version-shown="!!viewing"
       :document="openSync"
       :asks="d.asks"

@@ -26,7 +26,7 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
 import type { TrashService } from '@kuraa-writer/platform-kit';
-import { SLOW_MS, serialQueue, stuckLine, whereAsked } from './serial.js';
+import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
@@ -1674,18 +1674,18 @@ export class Host implements HostPorts, HostServed {
 
   /**
    * Bring another device's history of a space in (0066): onto this device's history of it on that branch, and its files
-   * that changed into the working tree where it is the branch checked out (space-moves.ts). Call inside serial().
+   * that changed into the working tree where it is the branch checked out (space-moves.ts).
    */
-  bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome> {
-    return this.spaceMoves.bringSpace(id, branch, ref);
+  bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome> {
+    return this.spaceMoves.bringSpace(turn, id, branch, ref);
   }
 
-  dropSpaces(also: readonly string[] = []): Promise<number> {
-    return this.spaceMoves.dropSpaces(also);
+  dropSpaces(turn: Turn, also: readonly string[] = []): Promise<number> {
+    return this.spaceMoves.dropSpaces(turn, also);
   }
 
-  dropBranches(): Promise<number> {
-    return this.spaceMoves.dropBranches();
+  dropBranches(turn: Turn): Promise<number> {
+    return this.spaceMoves.dropBranches(turn);
   }
 
   /** Move a file to a space (or, null, to the workspace's own files) (0066), with what is kept beside it and its own files. */

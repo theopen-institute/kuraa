@@ -952,20 +952,32 @@ export class Identity {
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
     // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
     // Where there is none, all of them in the order every device places what its base's order lacks (0616).
-    const ordered = await this.inOrder(records, ws?.id ?? '', pin);
+    const order = await this.store.order();
+    // The same records and order as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
+    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
+    if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
+    const ordered = this.inOrderOf(order, records, ws?.id ?? '', pin);
     const inOrder = !!ordered;
     const from = ordered ?? records;
     const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
-    if (this.policyMemo?.key === key) return this.policyMemo.policy;
+    if (this.policyMemo?.key === key) {
+      this.policyMemo = { ...this.policyMemo, asked };
+      return this.policyMemo.policy;
+    }
     const policy = Promise.resolve().then(() => (ordered ? policyInOrder(ordered, ws?.id ?? '', pin) : this.evaluatePolicy(records, ws?.id ?? '', pin)));
-    this.policyMemo = { key, policy };
+    this.policyMemo = { key, asked, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
     });
     return policy;
   }
 
-  private policyMemo: { key: string; policy: Promise<Policy> } | null = null;
+  /**
+   * The policy last worked out: by the operations it was worked out from (`key`), and by what was asked (`asked`: the
+   * records and the base's order by the store's counts), so that a change that changes none of its operations (an
+   * acknowledgement, a name) keeps it, while the same records asked again cost no hash of them.
+   */
+  private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
   /**
    * The records in the base's order (0504), and after it what has come here that is not in it yet (no device here
@@ -974,7 +986,11 @@ export class Identity {
    * this workspace's genesis (no base yet, a device still joining).
    */
   private async inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null> {
-    const order = await this.store.order();
+    return this.inOrderOf(await this.store.order(), records, workspace, pin);
+  }
+
+  /** The records in the base's order as read (inOrder). */
+  private inOrderOf(order: BaseOrder | null, records: MemberRecord[], workspace: string, pin: string | null): MemberRecord[] | null {
     if (!pin || !order?.records.some((r) => r.subject === pin)) return null;
     const inIt = new Set(order.records.map(recordKey));
     return [...order.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), workspace)];

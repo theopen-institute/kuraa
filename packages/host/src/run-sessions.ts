@@ -573,6 +573,7 @@ const OWN_WRITES_HEARD_MS = 500;
 async function hideStamps(root: string, hide: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const rel of hide) {
+    // eslint-disable-next-line kuraa/read-not-absent -- taken as replaced: only a new session
     const st = await lstat(join(root, rel)).catch(() => null);
     out.push(st ? `${st.isDirectory() ? 'd' : 'f'}:${st.dev}:${st.ino}` : '-');
   }

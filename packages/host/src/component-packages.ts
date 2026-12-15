@@ -163,6 +163,7 @@ function requireJson(path: string): Record<string, unknown> | null {
   }
 }
 
+// eslint-disable-next-line kuraa/read-not-absent -- not found, not loaded
 const isDir = async (path: string) => (await stat(path).catch(() => null))?.isDirectory() ?? false;
 
 /** A component named by path or package name: its folder and package.json, where it has them. */
@@ -172,6 +173,7 @@ async function locate(spec: string): Promise<{ dir: string; pkg: Record<string, 
   try {
     const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as unknown;
     return isObject(pkg) ? { dir, pkg } : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- not found, not loaded
   } catch {
     return null;
   }
@@ -460,6 +462,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
   }
   if (m.page) {
     const file = inPackage(entry, found.dir, 'page', m.page);
+    // eslint-disable-next-line kuraa/read-not-absent -- refused
     if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "page" is not a file in its package (${m.page}).`);
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
@@ -567,6 +570,7 @@ export async function componentsIn(dir: string): Promise<string[]> {
   let names: string[];
   try {
     names = await readdir(dir);
+    // eslint-disable-next-line kuraa/read-not-absent -- not found, not loaded
   } catch {
     return [];
   }
@@ -574,6 +578,7 @@ export async function componentsIn(dir: string): Promise<string[]> {
   for (const n of names.sort()) {
     if (n.startsWith('.')) continue;
     const p = join(dir, n);
+    // eslint-disable-next-line kuraa/read-not-absent -- not found, not loaded
     if ((await isDir(p)) && (await stat(join(p, 'package.json')).catch(() => null))?.isFile()) out.push(p);
   }
   return out;
@@ -683,6 +688,7 @@ export async function serveComponentFile(clients: readonly ComponentClient[] | u
     const root = await realpath(c.dir);
     file = await realpath(join(root, ...parts));
     if (!file.startsWith(root + sep) || !(await stat(file)).isFile()) return notFound();
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     return notFound();
   }

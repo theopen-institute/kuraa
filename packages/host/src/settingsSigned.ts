@@ -15,10 +15,11 @@
 // - An entry not taken is neither there nor gone: left as each computer has it (a credential kept here stays, and the
 //   computer it was given to seals it again), never taken as taken out.
 import crypto from 'hypercore-crypto';
-import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { settingEntryText, settingsSignedText } from '@kuraa-writer/kernel/signed';
+import { readIfThere } from './files.js';
 import { writePrivate } from './keys.js';
+import { serialQueue, type SerialQueue } from './serial.js';
 import { personFile } from './peers/person.js';
 import { credentialSetting, readSealed, readSealedEntries, readServerEntries, readSettingsSigned, serverSetting, type SealedEntry, type SignEntry } from './you.js';
 import { signHex, type SigningKey } from './signer.js';
@@ -90,30 +91,45 @@ export const signedFile = (person = personFile()) => join(dirname(person), 'sett
  */
 export type SignedField = 'since' | 'all';
 
-async function readKept(person: string): Promise<Record<string, unknown>> {
-  const text = await readFile(signedFile(person), 'utf8').catch(() => null);
-  if (!text) return {};
+/**
+ * What is kept here, and whether a file there could not be read as it. None only where there is no file: one that
+ * cannot be read now (a disk's error) is thrown, never taken for none (0832).
+ */
+async function readKept(person: string): Promise<{ kept: Record<string, unknown>; damaged: boolean }> {
+  const text = await readIfThere(signedFile(person));
+  if (!text) return { kept: {}, damaged: false };
   try {
     const v = JSON.parse(text) as unknown;
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
+    if (v && typeof v === 'object' && !Array.isArray(v)) return { kept: v as Record<string, unknown>, damaged: false };
+  } catch { /* not JSON: damaged */ }
+  return { kept: {}, damaged: true };
 }
+
+/** Each file's changes one at a time (0832): two at once, each read before the other wrote, took the other's away. */
+const turns = new Map<string, SerialQueue>();
+const turnOf = (file: string) => {
+  let t = turns.get(file);
+  if (!t) turns.set(file, (t = serialQueue()));
+  return t;
+};
 
 /** The time kept here, or null where none is (or what is there is not one). */
 export async function readSignedSince(person = personFile(), field: SignedField = 'since'): Promise<number | null> {
-  const v = (await readKept(person))[field];
+  const v = (await readKept(person)).kept[field];
   return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
 }
 
 /** The time kept here: the earliest of the one kept and `since`. */
-export async function keepSignedSince(since: number, person = personFile(), field: SignedField = 'since'): Promise<number> {
-  const before = await readSignedSince(person, field);
-  const now = before === null ? since : Math.min(before, since);
-  if (now !== before) {
-    const kept = await readKept(person);
-    await writePrivate(signedFile(person), `${JSON.stringify({ ...kept, [field]: now })}\n`);
-  }
-  return now;
+export function keepSignedSince(since: number, person = personFile(), field: SignedField = 'since'): Promise<number> {
+  return turnOf(signedFile(person))(async () => {
+    const { kept, damaged } = await readKept(person);
+    // A file there that is not one: refused, never written over (0832). Its time is what keeps a server device from
+    // putting back what was sealed before; taken for none, a later one would be kept in its place.
+    if (damaged) throw new Error(`The time your computers sign from (${signedFile(person)}) could not be read: nothing was changed`);
+    const v = kept[field];
+    const before = typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+    const now = before === null ? since : Math.min(before, since);
+    if (now !== before) await writePrivate(signedFile(person), `${JSON.stringify({ ...kept, [field]: now })}\n`);
+    return now;
+  });
 }

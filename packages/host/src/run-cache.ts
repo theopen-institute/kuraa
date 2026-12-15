@@ -21,6 +21,7 @@ export class RunCache {
   async outputs(path: string): Promise<RunRecord[]> {
     try {
       return (JSON.parse(await readFile(this.cacheFile(path), 'utf8')) as { runs: RunRecord[] }).runs;
+      // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
     } catch {
       return [];
     }
@@ -32,6 +33,7 @@ export class RunCache {
   /** Every document's cached runs (for sharing them with the workspace's other devices: peers/outputs.ts). */
   async cached(): Promise<{ path: string; runs: RunRecord[] }[]> {
     const dir = join(this.o.stateDir, 'outputs');
+    // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
     const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith('.json'));
     const out: { path: string; runs: RunRecord[] }[] = [];
     for (const name of names) {
@@ -46,6 +48,7 @@ export class RunCache {
           this.parsed.set(name, c);
         }
         out.push({ path: c.path, runs: c.runs });
+        // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
       } catch { /* being written, or not one */ }
     }
     for (const name of this.parsed.keys()) if (!names.includes(name)) this.parsed.delete(name);

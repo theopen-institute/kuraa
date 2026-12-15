@@ -18,8 +18,8 @@
 // workspace's node offers the same one, rather than each running its own.
 import { randomBytes } from './base/crypto.js';
 import { useDht } from './dht.js';
-import { mkdir, readFile } from 'node:fs/promises';
-import { writeAtomic } from './base/files.js';
+import { mkdir } from 'node:fs/promises';
+import { readIfThere, writeAtomic } from './base/files.js';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
@@ -124,10 +124,18 @@ export function relayKeyFile(): string {
 
 /** The kept key of a relay run on its own, made the first time. */
 export async function keptRelayKey(file = relayKeyFile()): Promise<SecretPair> {
-  try {
-    const { seed } = JSON.parse(await readFile(file, 'utf8')) as { seed?: unknown };
-    if (isHexKey(seed)) return HyperDHT.keyPair(Buffer.from(seed, 'hex'));
-  } catch { /* none yet */ }
+  // Made only where there is none (0832): one that cannot be read is said, never written over by a new key.
+  const text = await readIfThere(file);
+  if (text !== null) {
+    let seed: unknown;
+    try {
+      seed = (JSON.parse(text) as { seed?: unknown } | null)?.seed;
+    } catch (e) {
+      throw new Error(`The relay's key (${file}) could not be read (${(e as Error).message}): look at it, or move it aside for a new key`, { cause: e });
+    }
+    if (!isHexKey(seed)) throw new Error(`The relay's key (${file}) holds no key: look at it, or move it aside for a new key`);
+    return HyperDHT.keyPair(Buffer.from(seed, 'hex'));
+  }
   const seed = randomBytes(32);
   await mkdir(dirname(file), { recursive: true });
   await writeAtomic(file, JSON.stringify({ seed: seed.toString('hex') }), { mode: 0o600 });

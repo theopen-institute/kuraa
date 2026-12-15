@@ -2,14 +2,13 @@
 // its routes (`PATCH /api/files`, `DELETE /api/files`) and by a feature's workspace part (`ctx.rename`, `ctx.remove`:
 // kuraa.host 6.1, 0465), so both do it one way.
 import { randomBytes } from './crypto.js';
-import { existsSync, lstatSync } from 'node:fs';
-import { mkdir, readdir, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
-import { renameOver, unportablePath } from './files.js';
+import { exists, isThere, renameOver, unportablePath } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import type { Turn } from './serial.js';
 import { movedTrailer } from './merging.js';
@@ -20,12 +19,8 @@ export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTit
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  // A failure to look but "no such file" is thrown (0832): never taken for a name free to move or write to.
+  return isThere(abs);
 }
 
 /** Refuse a new name that some computer the workspace goes to could not hold (files.ts). */
@@ -39,6 +34,7 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(abs, { withFileTypes: true });
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   } catch {
     return;
   }
@@ -47,11 +43,12 @@ async function removeEmptyFolders(abs: string): Promise<void> {
 }
 
 /** Whether two paths name one file (or folder): the same one on disk, as on a file system that ignores case. */
-function sameFile(a: string, b: string): boolean {
+async function sameFile(a: string, b: string): Promise<boolean> {
   try {
-    const x = lstatSync(a);
-    const y = lstatSync(b);
+    const x = await lstat(a);
+    const y = await lstat(b);
     return x.ino === y.ino && x.dev === y.dev;
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward a clash, refused
   } catch {
     return false;
   }
@@ -87,10 +84,10 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   checkPortable(to);
   // Only the case changed (drama to Drama): on a file system that ignores case (macOS, Windows) the new
   // name is there already, as this same file, and is no clash.
-  const caseOnly = from.toLowerCase() === to.toLowerCase() && sameFile(absFrom, absTo);
-  if (existsSync(absTo) && !caseOnly) throw new HttpError(409, `${to} already exists`);
+  const caseOnly = from.toLowerCase() === to.toLowerCase() && (await sameFile(absFrom, absTo));
+  if ((await exists(absTo)) && !caseOnly) throw new HttpError(409, `${to} already exists`);
   // A folder moves with everything in it, but never into itself.
-  const isFolder = lstatSync(absFrom).isDirectory();
+  const isFolder = (await lstat(absFrom)).isDirectory();
   if (isFolder && to.startsWith(`${from}/`)) throw new HttpError(400, 'A folder cannot move into itself');
   // Only the folder changed: a move. Otherwise (the name changed too) a rename.
   const moveOnly = dirname(from) !== dirname(to) && basename(from) === basename(to);
@@ -153,7 +150,7 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   // A link is deleted itself (never what it points to).
   const abs = host.resolvePath(path, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, 'No such file');
-  const isFolder = lstatSync(abs).isDirectory();
+  const isFolder = (await lstat(abs)).isDirectory();
   // What is kept beside a file: only the deleter's own goes with it; others' stay, theirs (0082).
   const companions = isFolder ? [] : await host.features.ownFilesOf(path);
   // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.

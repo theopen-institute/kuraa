@@ -386,7 +386,8 @@ test('a code the codebook does not hold: said so, and named from its tag, every 
     }],
   }, null, 2)}\n`);
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  // WebKit's notice that a ResizeObserver's callback was put off to the next frame is no error of the page's.
+  page.on('pageerror', (e) => { if (!/ResizeObserver loop/.test(e.message)) errors.push(e.message); });
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');

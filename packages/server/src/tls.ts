@@ -11,7 +11,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import type { SecureContextOptions } from 'node:tls';
-import { writePrivate } from '@kuraa-writer/host';
+import { absent, writePrivate } from '@kuraa-writer/host';
 
 export interface Certificates {
   /** The certificate and key now. */
@@ -117,15 +117,15 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
       if (!o.staging && (info.issuer.commonName ?? '').includes('(STAGING)')) return null;
       const ends = info.notAfter.getTime();
       return ends > Date.now() ? { tls: { cert, key }, ends } : null;
+      // eslint-disable-next-line kuraa/read-not-absent -- a certificate asked for anew
     } catch {
       return null;
     }
   };
   const ask = async (): Promise<{ tls: SecureContextOptions; ends: number }> => {
-    let accountKey: Buffer;
-    try {
-      accountKey = await readFile(accountFile);
-    } catch {
+    // Made only where there is none (0832): one that cannot be read is thrown, never written over by a new account's.
+    let accountKey = await readFile(accountFile).catch((e) => absent<Buffer | null>(e, null));
+    if (!accountKey) {
       accountKey = await acme.crypto.createPrivateEcdsaKey();
       await writePrivate(accountFile, accountKey.toString());
     }

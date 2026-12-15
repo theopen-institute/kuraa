@@ -136,6 +136,7 @@ export class ShownTexts {
     let raw: string;
     try {
       raw = await readFile(join(await this.o.dir(), `${key}.json`), 'utf8');
+      // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
     } catch {
       return undefined;
     }
@@ -165,6 +166,7 @@ export class ShownTexts {
   /** What is kept cut back to MAX_KEPT bytes, the oldest gone first. */
   private async prune(dir: string): Promise<void> {
     const files = await Promise.all((await readdir(dir)).map(async (name) => {
+      // eslint-disable-next-line kuraa/read-not-absent -- a cache: pruned later
       const s = await stat(join(dir, name)).catch(() => null);
       return s ? { name, size: s.size, at: s.mtimeMs } : null;
     }));

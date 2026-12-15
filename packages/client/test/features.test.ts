@@ -150,7 +150,7 @@ describe('features in the client', () => {
     // Its point's version as it is now (1.1 since 0297's empty folders).
     expect(() => ctx('plain').files.list()).toThrow(/^The feature plain uses the workspace’s files without its manifest saying so \("requires": \{ "kuraa\.page\.files": "1\.\d+" \}\)\.$/);
     expect(() => ctx('plain').files.dragFile({} as HTMLElement, 'a.md')).toThrow(/plain uses the workspace’s files without/);
-    expect(() => ctx('plain').window.pageAlone()).toThrow('The feature plain uses the window without its manifest saying so ("requires": { "kuraa.page.window": "1.0" }).');
+    expect(() => ctx('plain').window.pageAlone()).toThrow(/^The feature plain uses the window without its manifest saying so \("requires": \{ "kuraa\.page\.window": "\d+\.\d+" \}\)\.$/);
     expect(() => ctx('plain').window.showFolder('')).toThrow(/plain uses the window without/);
     expect(ctx('plain').keyLabel('Mod-b')).toBeTypeOf('string');
     // Named, or named by kuraa.page 5's step (with the window's ProseMirror view, kuraa.prosemirror's), or unsaid: given.

@@ -101,7 +101,8 @@ import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import PaneGroup from './PaneGroup.vue';
+import { makePaneApp } from './paneApp.js';
 import { usePaneViews } from './paneViews.js';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
@@ -526,8 +527,6 @@ const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
-const overPanels = fh.overPanels;
-const footPanels = fh.footPanels;
 
 // The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
 // document is open (pageAlone.ts).
@@ -776,28 +775,19 @@ function leaveWorkspace(o: { carry?: boolean } = {}) {
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
 const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace, sendCopy } = useWorkspaceActions({
-  hubApi,
-  api,
   hub,
   chosen,
-  ready,
   canAdd,
   canOpenFolder,
   ownerOff,
   workspacesFolder,
   loadHub,
   whileUnderWay,
-  workspace: () => workspace.value,
-  settings: () => settings.value,
   shell: () => props.shell,
-  error,
-  notice,
-  fail,
   leaveWorkspace,
   addingWorkspace,
   inviting,
   claiming,
-  refreshTree: () => refreshTree(),
   historyKey,
 });
 
@@ -805,28 +795,17 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
 const { copyLink } = useExternalOpen({
   platform: () => props.shell.platform,
-  hubApi: () => hubApi.value,
-  workspaces: () => hub.value,
-  chosen: () => chosen.value,
-  workspace: () => workspace.value,
-  api: () => api.value,
   switchWorkspace: (id) => switchWorkspace(id),
   openAtText: (p) => openAtText(p),
-  files: () => files.value,
-  fileByPath: () => fileByPath.value,
   registry: () => registry.value,
-  person,
   fh,
   // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
   openSettingsAt: (place) => {
     if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
     else openSettingsAt(place);
   },
-  refreshTree: () => refreshTree(),
-  path: () => path.value,
   document: () => activeDoc.value,
   fileName: () => fileName.value,
-  notify,
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
@@ -1120,19 +1099,11 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // else, are in Settings › You and the app's People menu, not the header's.
 const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
-  hubApi,
-  savingBattery,
-  api,
-  // As you arranged them (0463).
-  hub: arranged,
-  chosen,
-  ready,
+  arranged,
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
   keyOf: (w) => workspaceKeys.state.keyOf(w),
   coreMenu,
-  notice,
-  refreshTree: () => refreshTree(),
   switchWorkspace: (id, o) => switchWorkspace(id, o),
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
@@ -1419,15 +1390,12 @@ shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
-  layout,
-  workspace: () => (ready.value ? panesOf.value : null),
-  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  panesOf: () => panesOf.value,
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { coreCommands, commandList } = useAppCommands({
-  layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
   newDocumentKeys: () => APP_KEYS.newDocument || undefined,
@@ -1445,7 +1413,6 @@ const { coreCommands, commandList } = useAppCommands({
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
   setNavHidden,
-  path: () => path.value,
   type: () => type.value,
   viewing: () => viewing.value,
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
@@ -1586,23 +1553,17 @@ function paneStyle(group: string) {
   const r = placed.value.groups[group];
   return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
 }
-/** What a pane reads of the app, and does to it (PaneGroup.vue): read as it is drawn, so it follows the app as before. */
-const paneApp: PaneGroupApp = {
-  get ready() { return ready.value; },
-  get editingSettings() { return editingSettings.value; },
-  get api() { return api.value; },
-  get settings() { return settings.value; },
-  get workspace() { return workspace.value; },
-  get shell() { return props.shell; },
-  get shownDrawn() { return shownDrawn.value; },
-  get docMenu() { return docMenu.value; },
-  get features() { return features.value; },
-  get overPanels() { return overPanels.value; },
-  get footPanels() { return footPanels.value; },
-  get path() { return path.value; },
-  get openSync() { return openSync.value; },
-  drops,
+/** What a pane reads of the app, and does to it (PaneGroup.vue; paneApp.ts). */
+const paneApp = makePaneApp(shellState, {
+  shell: () => props.shell,
+  shownDrawn,
+  docMenu,
+  openSync,
+  narrow: oneAtATime,
   fh,
+  docs,
+  openSettingsAt,
+  drops,
   paneStyle,
   activateGroup,
   shownTabs,
@@ -1611,7 +1572,6 @@ const paneApp: PaneGroupApp = {
   tabMenu,
   paneMenu,
   splitPane,
-  get narrow() { return oneAtATime.value; },
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
@@ -1631,15 +1591,7 @@ const paneApp: PaneGroupApp = {
   linkAct,
   showPage,
   fileAt,
-  documentOf: (group) => docs.of(group),
-  documentTick: (group) => docs.tick(group),
-  documentView: (group) => docs.view(group),
-  // Where no surface in use opens a document: at the component that would (its manifest names the point; 0613 §4.8).
-  editorSettings: () => {
-    const id = fh.documentSurfaceOffered.value;
-    openSettingsAt({ section: 'components', kind: 'features', ...(id ? { id } : {}) });
-  },
-};
+});
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).

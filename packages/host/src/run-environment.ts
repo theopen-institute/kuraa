@@ -20,6 +20,7 @@ import {
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage } from './run-messages.js';
+import { absent } from './files.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
@@ -537,7 +538,8 @@ export async function hiddenOnDisk(root: string, hidden: string[]): Promise<stri
   const here = new Set<string>();
   for (const p of hidden) {
     const rel = p.replace(/^\/+|\/+$/g, '');
-    if (rel && (await lstat(join(root, rel)).then(() => true, () => false))) here.add(rel);
+    // Not there only where there is no such file (0832): one that could not be looked at is never left unhidden.
+    if (rel && (await lstat(join(root, rel)).then(() => true, (e) => absent(e, false)))) here.add(rel);
   }
   // Whether everything in a folder is hidden: each folder read once, and only so many in all.
   let read = 0;
@@ -547,6 +549,7 @@ export async function hiddenOnDisk(root: string, hidden: string[]): Promise<stri
     if (!known) {
       known = (async () => {
         if (++read > MAX_FOLDERS_READ) return false;
+        // eslint-disable-next-line kuraa/read-not-absent -- each file then hidden by its own name
         const found = await readdir(join(root, dir), { withFileTypes: true }).catch(() => null);
         if (!found) return false;
         for (const e of found) {

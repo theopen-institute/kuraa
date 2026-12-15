@@ -30,6 +30,7 @@
     "@kuraa-writer/kernel": "workspace:*"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@use-gesture/vanilla": "10.3.1",
     "lucide": "^1.87.0",

@@ -247,6 +247,7 @@ export class HubFolders {
     let isDir = false;
     try {
       isDir = (await lstat(path)).isDirectory();
+      // eslint-disable-next-line kuraa/read-not-absent -- refused
     } catch { /* not there */ }
     if (!isDir) throw new HttpError(400, `There is no folder at ${path}.`);
     const info = await inspectFolder(path);

@@ -22,6 +22,7 @@ const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../scripts/ci-main.mj
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
 const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/transitions.mjs');
 const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
+const LIBGIT2_SECURITY_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/libgit2-security.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
 /** sources.json pinning libgit2 built from `patch` (PATCH: the fixture's es-git.patch), for every platform. */
@@ -60,6 +61,9 @@ function repository(): { dir: string; origin: string; other: string } {
   // libgit2 pinned for its es-git.patch, every platform (0408).
   mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
   cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
+  // The carried libgit2 against its line's security releases (0825): this PATCH names no libgit2-sys and es-git's
+  // commit `abc` has no lock to read, so it finds no version and stands in the way of nothing.
+  cpSync(LIBGIT2_SECURITY_SCRIPT, join(dir, 'packages/git-native/build/libgit2-security.mjs'));
   writeFileSync(join(dir, 'packages/git-native/build/es-git.patch'), PATCH);
   writeFileSync(join(dir, 'packages/git-native/build/sources.json'), pinnedSources());
   // The kits' check against the last release (0434 §7), standing in for scripts/compat.ts: it says what it was

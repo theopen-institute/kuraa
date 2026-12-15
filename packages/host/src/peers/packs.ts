@@ -339,8 +339,10 @@ async function outgoing(repo: Repository): Promise<string> {
   const dir = join(await repo.gitDir(), 'kuraa', 'outgoing');
   await mkdir(dir, { recursive: true });
   const old = Date.now() - OUTGOING_KEPT_MS;
+  // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   for (const f of await readdir(dir).catch(() => [])) {
     const at = join(dir, f);
+    // eslint-disable-next-line kuraa/read-not-absent -- kept, not removed
     const when = (await stat(at).catch(() => null))?.mtimeMs ?? Infinity;
     if (when < old) await rm(at, { force: true }).catch(() => undefined);
   }

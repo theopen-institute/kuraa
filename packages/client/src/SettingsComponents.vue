@@ -483,6 +483,18 @@ function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPla
   if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place) })));
   return m;
 }
+/**
+ * Each panel drawn for no place (a component's `workspace` or `you` panel), the same function each time too: the page is
+ * drawn again whenever anything it shows does (Settings' props come again each time the app is drawn, as it is at each
+ * read of the workspace's link), and a panel drawn again loses what it was asking or what was being typed in it (a
+ * backup's removal asked, 0544).
+ */
+const panelMounts = new WeakMap<SettingsPanel, (el: HTMLElement) => () => void>();
+function panelMount(panel: SettingsPanel) {
+  let m = panelMounts.get(panel);
+  if (!m) panelMounts.set(panel, (m = (el) => panel.mount(el, { beside: null })));
+  return m;
+}
 /** Where a `you` panel that says `varies` may be drawn for (0669): your default, this device, each workspace of this hub's. */
 function placesOf(id: string, panel: SettingsPanel): PagePlace[] | undefined {
   const view = props.youPlaces;
@@ -601,19 +613,18 @@ const featurePage = computed(() => {
   // Its exceptions (0657).
   const exceptions = x.scope === 'person' && st && props.exceptions && fixedOn(st, choices.value) === null ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   const settings = settingsOf(x.part);
-  const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
   const panels: PagePanel[] = [];
-  if (settings.workspace) panels.push({ key: 'workspace', note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(settings.workspace), testid: `feature-settings-${x.id}` });
+  if (settings.workspace) panels.push({ key: 'workspace', note: S.components.featureSettingsFor(ws ?? ''), mount: panelMount(settings.workspace), testid: `feature-settings-${x.id}` });
   if (settings.you) {
     const places = placesOf(x.id, settings.you);
-    panels.push({ key: 'you', note: featureSettingsYou.value, mount: mountOf(settings.you), testid: `feature-you-${x.id}`, ...(places ? { places } : {}) });
+    panels.push({ key: 'you', note: featureSettingsYou.value, mount: panelMount(settings.you), testid: `feature-you-${x.id}`, ...(places ? { places } : {}) });
   }
   for (const r of listedHere) {
     const theirs = settingsOf(r.part);
-    if (theirs.workspace) panels.push({ key: `workspace:${r.id}`, title: r.label, note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(theirs.workspace), testid: `feature-settings-${r.id}` });
+    if (theirs.workspace) panels.push({ key: `workspace:${r.id}`, title: r.label, note: S.components.featureSettingsFor(ws ?? ''), mount: panelMount(theirs.workspace), testid: `feature-settings-${r.id}` });
     if (theirs.you) {
       const places = placesOf(r.id, theirs.you);
-      panels.push({ key: `you:${r.id}`, title: r.label, note: featureSettingsYou.value, mount: mountOf(theirs.you), testid: `feature-you-${r.id}`, ...(places ? { places } : {}) });
+      panels.push({ key: `you:${r.id}`, title: r.label, note: featureSettingsYou.value, mount: panelMount(theirs.you), testid: `feature-you-${r.id}`, ...(places ? { places } : {}) });
     }
   }
   const partLabels = new Set(parts.map((r) => r.label));

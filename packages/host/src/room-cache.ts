@@ -5,7 +5,7 @@ import { hashing } from './crypto.js';
 import { readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { writeAtomic } from './files.js';
+import { readIfThere, setAsideUnreadable, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';
 import { recordsOf, RoomJournal, type JournalHead } from './room-journal.js';
@@ -96,10 +96,17 @@ export class RoomCache {
     // What the room's journal kept as its edits came (0809): everything taken in, where the host stopped before its
     // file held it. Over what was kept as it stopped (which it holds too), but for what features kept beside.
     const journaled = await this.fromJournal(key, type);
+    // None only where there is no file: one that cannot be read now is thrown (the room is not opened this time), never
+    // taken for none and left to be kept again over it later (0832); one that is not JSON set aside, and said.
+    const text = await readIfThere(this.unsavedFile(key));
+    if (text === null) return journaled;
     let raw: Record<string, unknown>;
     try {
-      raw = JSON.parse(await readFile(this.unsavedFile(key), 'utf8')) as Record<string, unknown>;
-    } catch {
+      raw = JSON.parse(text) as Record<string, unknown>;
+      if (!raw || typeof raw !== 'object') throw new Error('not an object');
+    } catch (e) {
+      const aside = await setAsideUnreadable(this.unsavedFile(key));
+      this.log(`the edits kept for a room (${key}) could not be read (${(e as Error).message}): set aside as ${aside}`);
       return journaled;
     }
     const companions = raw.companions && typeof raw.companions === 'object' && !Array.isArray(raw.companions)
@@ -181,16 +188,19 @@ export class RoomCache {
       out.set(v.key, { key: v.key, path: v.path, branch: v.branch, typeId: v.typeId, draft: v.draft === true });
     };
     for (const f of await this.journal.files()) {
+      // eslint-disable-next-line kuraa/read-not-absent -- entries passed over, not discarded
       const [head] = recordsOf(await readFile(f).catch(() => Buffer.alloc(0)));
       if (!head) continue;
       try {
         take(JSON.parse(Buffer.from(head).toString('utf8')) as Record<string, unknown>);
       } catch { /* not read: passed over */ }
     }
+    // eslint-disable-next-line kuraa/read-not-absent -- entries passed over, not discarded
     for (const f of await readdir(this.dir()).catch(() => [] as string[])) {
       if (!/^[0-9a-f]{40}\.json$/.test(f)) continue;
       try {
         take(JSON.parse(await readFile(join(this.dir(), f), 'utf8')) as Record<string, unknown>);
+        // eslint-disable-next-line kuraa/read-not-absent -- entries passed over, not discarded
       } catch { /* not read: passed over */ }
     }
     return [...out.values()];
@@ -198,6 +208,7 @@ export class RoomCache {
 
   /** The notes of files written from rooms and not committed (markWritten), by a host before this one: where each is. */
   async writtenMarks(): Promise<string[]> {
+    // eslint-disable-next-line kuraa/read-not-absent -- committed at the next start
     return (await readdir(this.dir()).catch(() => [] as string[])).filter((f) => f.endsWith(WRITTEN_MARK)).map((f) => join(this.dir(), f));
   }
 }

@@ -92,6 +92,9 @@ describe('writing: images and files', () => {
     expect(await (await add('my-plot-final.svg', SVG)).json()).toMatchObject({ src: 'one.md.files/my-plot-final.svg' });
     const png2 = withChunk('pHYs', '\0\0\x0b\x13\0\0\x0b\x13\x01');
     expect(await (await add('my plot final.png', png2)).json()).toMatchObject({ src: 'one.md.files/my-plot-final-2.png' });
+    // Another file of the image's size under its name: told apart by its bytes, not its size.
+    writeFileSync(join(dir, 'chapters/one.md.files/same-size.png'), Buffer.alloc(PNG.length, 7));
+    expect(await (await add('same-size.png', PNG)).json()).toMatchObject({ src: 'one.md.files/same-size-2.png' });
   });
 
   it('keeps an image without its details (0108): the same picture with them is the same file', async () => {
@@ -162,6 +165,8 @@ describe('writing: images and files', () => {
     // The same file again is kept once; another under the name numbered as it is named.
     expect((await one('chapters', 'Budget 2026.xlsx', sheet)).added).toEqual([{ from: 'Budget 2026.xlsx', path: 'chapters/Budget 2026.xlsx', size: sheet.length, existed: true }]);
     expect((await one('chapters', 'Budget 2026.xlsx', Buffer.from('other'))).added).toMatchObject([{ path: 'chapters/Budget 2026 2.xlsx', existed: false }]);
+    // Another file of its size: told apart by its bytes, not its size.
+    expect((await one('chapters', 'Budget 2026.xlsx', Buffer.from([80, 75, 3, 4, 0, 1, 2, 255, 253]))).added).toMatchObject([{ path: 'chapters/Budget 2026 3.xlsx', existed: false }]);
     // A Markdown file kept as it came (no header fields added), and listed as the document it is.
     const notes = '# Notes\n\nAs they came.\n';
     expect((await one('', 'notes.md', Buffer.from(notes))).added).toMatchObject([{ path: 'notes.md' }]);

@@ -387,7 +387,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     .filter(({ surface: x }) => x.place.region === 'beside' && (x.about ?? 'workspace') === 'workspace' && x.icon)
     .map(({ active, surface: x }) => ({ feature: active.feature.id, id: `${SURFACE}${x.id}`, label: x.label, keys: commands.value.find((c) => c.surface === x.id)?.keys, icon: x.icon! })));
 
-  const { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help } = useFeatureCommands(o, { features, search, surfaces, surfaceById, findPanel, panelHere, openSurface, closeSurface, surfaceOpen, askSearch, askView });
+  const { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help } = useFeatureCommands(o, { features, search, surfaces, surfaceById, findPanel, panelHere, openSurface, closeSurface, surfaceOpen, askSearch, askView });
   const saidSurface = new Set<string>();
   /** What is refused of the features' contributions to the shell's other points (its views among them), the editor's and file marks. */
   const pointsRefused = computed(() => pointRefusals(features.value));
@@ -586,7 +586,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
-    commands, commandKey, menuItems, menuLines, runCommand,
+    commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,

@@ -14,6 +14,7 @@ import { describeEdit } from './messages.js';
 import type { Peers } from './peers/peers.js';
 import type { OutsideMove } from './outside-moves.js';
 import type { Repository } from './repository.js';
+import type { Turn } from './serial.js';
 import type { Spaces } from './spaces.js';
 
 /**
@@ -60,7 +61,7 @@ export interface OutsideFilesHost {
   readonly folder: { here(): Promise<boolean> };
   readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf' | 'ids' | 'readFor' | 'historyOf' | 'keptElsewhere'>;
   readonly peers: Pick<Peers, 'spaceForNew' | 'access'> | null;
-  readonly serial: <T>(fn: () => Promise<T>) => Promise<T>;
+  readonly serial: <T>(fn: (turn: Turn) => Promise<T>) => Promise<T>;
   readonly timings: { readonly outsideCommitMs: number };
   readGitState(): Promise<GitState>;
   resolvePath(path: string, o?: { link?: 'self' }): string;
@@ -86,8 +87,8 @@ export interface OutsideFilesPort {
    */
   asks?: boolean;
   moves?: {
-    find(changed: readonly Found[]): Promise<OutsideMove[]>;
-    commit(moves: readonly OutsideMove[]): Promise<() => Promise<void>>;
+    find(turn: Turn, changed: readonly Found[]): Promise<OutsideMove[]>;
+    commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>>;
   };
 }
 
@@ -140,7 +141,7 @@ export class OutsideFiles {
     const scope = this.everything ? null : [...this.pending];
     this.everything = false;
     this.pending.clear();
-    void this.host.serial(() => this.commit(scope))
+    void this.host.serial((turn) => this.commit(turn, scope))
       // At the top of an arranged folder (0306), as a file added in the app is: after, in a turn of its own.
       .then((made) => (made.length ? this.host.placeNew(made) : undefined))
       // And what moves leave to follow (0800), each in turns of its own.
@@ -162,10 +163,10 @@ export class OutsideFiles {
    * what is committed and that no room holds: as they are, the workspace's own in one commit, a space's in its own
    * (0066), a new one in the space of who reads its folder (0069). Left, and said in the file list: a file larger than
    * 50 MB (0297's limit), a new one named so another computer could not keep it, one this person may not change.
-   * Never what the computer makes for itself (SYSTEM_FILE), a link (0037), or a file still being written. Call inside
-   * serial(). Returns the files it added.
+   * Never what the computer makes for itself (SYSTEM_FILE), a link (0037), or a file still being written. Returns the
+   * files it added.
    */
-  async commit(scope: string[] | null): Promise<string[]> {
+  async commit(turn: Turn, scope: string[] | null): Promise<string[]> {
     if (this.closed) return [];
     // Not into the middle of someone's rebase or merge, nor with no branch checked out: looked at again once it is done.
     const at = await this.host.readGitState();
@@ -238,9 +239,9 @@ export class OutsideFiles {
     }
     // Moves made in the file browser (0800): done as the app does one, what is kept beside a document with it; the rest
     // as before. Only where something went and something came.
-    const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(settled.map(({ f }) => f)) : [];
+    const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(turn, settled.map(({ f }) => f)) : [];
     const moved = new Set(moves.flatMap((m) => [m.from, m.to, ...m.files]));
-    if (moves.length) this.afterTurn.push(await this.port.moves!.commit(moves));
+    if (moves.length) this.afterTurn.push(await this.port.moves!.commit(turn, moves));
     await this.holdMany(settled.filter(({ f }) => f.kind === 'gone' && !moved.has(f.path)).map(({ f }) => f.path), inScope);
     for (const { f, st } of settled) {
       if (moved.has(f.path) || this.heldGone.has(f.path)) continue;
@@ -340,16 +341,16 @@ export class OutsideFiles {
 
   /**
    * The person's answer to the deletions held (0821): `delete`, they go for everyone, committed as any deletion made
-   * outside the app; `restore`, each put back as its last commit has it. Call inside serial(). What it did it to.
+   * outside the app; `restore`, each put back as its last commit has it. What it did it to.
    */
-  async answerHeld(answer: 'delete' | 'restore'): Promise<string[]> {
+  async answerHeld(turn: Turn, answer: 'delete' | 'restore'): Promise<string[]> {
     const paths = this.held();
     this.heldGone.clear();
     // Gone no longer, or gone for good: a later deletion of the same file is a burst of its own.
     for (const p of paths) this.goneSince.delete(p);
     if (answer === 'delete') {
       for (const p of paths) this.confirmed.add(p);
-      await this.commit(paths);
+      await this.commit(turn, paths);
     } else {
       for (const p of paths) {
         const abs = this.host.resolvePath(p);

@@ -49,16 +49,13 @@ export function overlapping(person: readonly PartRoute[] | undefined, workspace:
   });
 }
 
-/** The most a body may be. */
-const MAX_BODY = 64 * 1024 * 1024;
-
-/** A request's body, whole. */
-async function bodyBytes(req: IncomingMessage): Promise<Buffer> {
+/** A request's body, whole, of at most `max` bytes (the route's in the host's table: bodyLimit, 0831 R4). */
+async function bodyBytes(req: IncomingMessage, max: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > MAX_BODY) throw new RouteError('too-large', 'That is more than a route takes.');
+    if (size > max) throw new RouteError('too-large', 'That is more than a route takes.');
     chunks.push(c as Buffer);
   }
   return Buffer.concat(chunks);
@@ -71,14 +68,14 @@ const typeOf = (req: IncomingMessage) => (req.headers['content-type'] ?? '').spl
  * A body of JSON, only where it says it is (0136: a page anywhere can send a form's or plain text without the browser
  * asking first, never JSON), and a body of bytes only as `application/octet-stream`, for the same reason.
  */
-async function bodyOf(req: IncomingMessage, bytes: boolean): Promise<unknown> {
+async function bodyOf(req: IncomingMessage, bytes: boolean, max: number): Promise<unknown> {
   const type = typeOf(req);
   if (bytes) {
     if (type !== 'application/octet-stream') throw new RouteError('bad-request', 'A body of bytes says so (content-type: application/octet-stream).');
-    return new Uint8Array(await bodyBytes(req));
+    return new Uint8Array(await bodyBytes(req, max));
   }
   if (type !== 'application/json') throw new RouteError('bad-request', 'A body says it is JSON (content-type: application/json).');
-  const text = (await bodyBytes(req)).toString('utf8');
+  const text = (await bodyBytes(req, max)).toString('utf8');
   if (!text) return undefined;
   try {
     return JSON.parse(text) as unknown;
@@ -117,6 +114,8 @@ export async function serveTyped(o: {
   query: URLSearchParams;
   sendFile: SendFile;
   log: (m: string) => void;
+  /** The most its body may be, in bytes. */
+  maxBody: number;
 }): Promise<void> {
   const { route, req, res } = o;
   const def = route.def;
@@ -127,7 +126,7 @@ export async function serveTyped(o: {
   });
   try {
     const query = def.query ? await checked(def.query, queryObject(o.query), 'query') : undefined;
-    const raw = def.body ? await bodyOf(req, isBytes(def.body)) : undefined;
+    const raw = def.body ? await bodyOf(req, isBytes(def.body), o.maxBody) : undefined;
     const body = def.body && !isBytes(def.body) ? await checked(def.body, raw, 'body') : raw;
     const answer = await route.handle({ params: o.params as never, query: query as never, body: body as never, person: askedBy(req), signal: gone.signal });
     if (res.writableEnded || res.destroyed) return;

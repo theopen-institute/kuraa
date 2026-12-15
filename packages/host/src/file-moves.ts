@@ -11,6 +11,7 @@ import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
 import { isThere, renameOver, unportablePath } from './files.js';
 import type { HostPorts } from './host-ports.js';
+import type { Turn } from './serial.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
 
@@ -74,9 +75,9 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   }
   if (to === from) {
     if (title === undefined) throw new HttpError(400, 'Nothing to change');
-    const commit = await host.serial(async () => {
+    const commit = await host.serial(async (turn) => {
       await host.requireWritable();
-      await host.setTitle(from, title);
+      await host.setTitle(turn, from, title);
       return host.commitPaths([from], o.message ?? `Retitle ${from}: ${title}`, o.by ?? []);
     });
     return { commit, left: [] };
@@ -100,7 +101,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   // Documents whose references to what moved are not this person's to write again (0109): left as they are, and said.
   let left: string[] = [];
   for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
-  const commit = await host.serial(async () => {
+  const commit = await host.serial(async (turn) => {
     await host.requireWritable();
     if (isFolder) await host.dropRoomsUnder(from, to);
     else await host.dropRoom(from, to);
@@ -120,13 +121,13 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
         await renameOver(aside, host.resolvePath(next));
       } else await renameOver(host.resolvePath(c), host.resolvePath(next));
     }
-    if (title !== undefined && !isFolder) await host.setTitle(to, title);
+    if (title !== undefined && !isFolder) await host.setTitle(turn, to, title);
     // Files of spaces stay in their spaces, at their new paths (0069).
-    await host.carrySpaces(from, to, isFolder);
-    for (const [c, next] of companions) await host.carrySpaces(c, next, true);
+    await host.carrySpaces(turn, from, to, isFolder);
+    for (const [c, next] of companions) await host.carrySpaces(turn, c, next, true);
     // References follow (0109): to what moved, in every document that names it, and from the document that moved.
     const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
-    const refs = await host.rewriteReferences([[from, to], ...companions], mayChange);
+    const refs = await host.rewriteReferences(turn, [[from, to], ...companions], mayChange);
     left = refs.left;
     // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
     const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
@@ -214,10 +215,10 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
 /**
  * A held delete put back (0397) and committed into the history each file was in (0613 H1): a space's file into its
  * space, as the delete found it, never onto the workspace's own branch, which every member fetches; one new to git
- * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. Call
- * inside serial(), the clashes looked at first (DeletedFiles.clashes).
+ * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. The
+ * clashes looked at first (DeletedFiles.clashes).
  */
-export async function commitRestored(host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+export async function commitRestored(_turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
   const paths = await host.deleted.putBack(undo);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();

@@ -123,7 +123,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string; removedAt?: string }[] }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -132,7 +132,7 @@ export class DiskUseReader {
 
   private async work(): Promise<DiskUse> {
     const workspaces: WorkspaceDiskUse[] = [];
-    for (const e of this.o.entries().filter((e) => !e.removedAt)) workspaces.push(await workspaceDiskUse(e));
+    for (const e of this.o.entries().filter((e) => !this.o.removed?.(e.id))) workspaces.push(await workspaceDiskUse(e));
     return { workspaces, disk: await diskOf(this.o.root()) };
   }
 }

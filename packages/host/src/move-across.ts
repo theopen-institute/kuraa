@@ -178,7 +178,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
   const mayTake = mayTakeFrom(from);
 
   let result: Carried | null = null;
-  await from.serial(async () => {
+  await from.serial(async (turn) => {
     await from.requireWritable();
     // Saved first: what is typed in it is in the file before it is read.
     if (isFolder) await from.dropRoomsUnder(rel);
@@ -198,7 +198,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
     const gone = `.kuraa/moved-away/${rel}`;
     const moving = new Set(paths);
     const inside = (p: string) => p === rel || p.startsWith(`${rel}/`) || moving.has(p);
-    const left = (await from.rewriteReferences([[rel, gone]], async () => false)).left.filter((p) => !inside(p));
+    const left = (await from.rewriteReferences(turn, [[rel, gone]], async () => false)).left.filter((p) => !inside(p));
     // There first: refused there (a name taken meanwhile, a folder this person may not add to), nothing changes here.
     if (files.length) await to.createFiles(files, { message: `Move ${rel} here from ${names.from}`, asIs: true });
     // Then out of here: what went, but others' own files this workspace keeps theirs.

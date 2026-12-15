@@ -35,7 +35,8 @@ import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
 import { absent, writeAtomic } from './files.js';
-import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
+import type { ToolEnv, ToolInfo, ToolResult, ToolStore, ToolStores } from './tools.js';
+import { thisDevice } from './device.js';
 
 export interface RunOptions {
   /** Engines to turn on, by id: ['r']. None: running is off. */
@@ -280,6 +281,8 @@ export class Runner {
     /** Commit workspace files an engine changed (its package manifest), crediting `by`. */
     commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
+    /** The device's tool stores (Device.tools, 0831 R7): its host's device's. Default: the process's device's. */
+    tools?: ToolStores;
     idleMs?: number;
     /** How long an engine has to settle a run once its session has stopped (default SETTLE_MS; the tests' is shorter). */
     settleMs?: number;
@@ -319,11 +322,11 @@ export class Runner {
     if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
     this.dataDir = o.options?.dataDir ?? defaultDataDir();
     this.workspaceKey = hashing('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
-    this.tools = ToolStore.at(this.dataDir);
+    this.tools = (o.tools ?? thisDevice().tools).at(this.dataDir);
     this.unsubscribeTools = this.tools.subscribe(() => o.broadcastAll({ type: 'tools', at: new Date().toISOString() }));
   }
 
-  /** Tools, kept once per computer in the data folder (tools.ts). */
+  /** Tools, kept once per computer in the data folder (tools.ts), the device's store of it. */
   private readonly tools: ToolStore;
   private readonly unsubscribeTools: () => void;
 

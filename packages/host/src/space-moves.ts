@@ -12,6 +12,7 @@ import { DATA } from './peers/data.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
+import type { Turn } from './serial.js';
 import { SPACES, spaceRef } from './spaces.js';
 import type { KeptAside } from './incoming-deletions.js';
 
@@ -37,9 +38,9 @@ export class SpaceMoves {
    * Bring another device's history of a space in (0066): onto this device's
    * history of it on that branch, as branches are (a merge, judged by the write
    * rules), and the space's files that changed into the working tree, if it is
-   * the branch checked out. Call inside serial().
+   * the branch checked out.
    */
-  async bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome> {
+  async bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = needed(await this.host.git.commitAt(ref), ref);
     const own = spaceRef(id, branch);
     const current = (await this.host.branchName()) === branch;
@@ -47,7 +48,7 @@ export class SpaceMoves {
       await this.host.requireWritable();
       await this.host.commitAll();
       // Its files changed outside the app that what comes changes too: committed into it first, merged with what comes.
-      await this.commitSpaceInTheWay(id, branch, theirs);
+      await this.commitSpaceInTheWay(turn, id, branch, theirs);
     }
     const mine = (await this.host.git.commitAt(own)) ?? '';
     // What the working tree has of the space now (its branch, or the one it is read from).
@@ -92,10 +93,10 @@ export class SpaceMoves {
   /**
    * Every space this copy holds let go of (0073, step 4: a server in a sealed workspace reads none): their branches and
    * what was fetched of them, and their files taken out of the working tree. Their objects stay in the store until it
-   * is packed anew. `also`: other prefixes its spaces' refs are kept under (what was fetched of them). Call inside
-   * serial(). How many spaces it held.
+   * is packed anew. `also`: other prefixes its spaces' refs are kept under (what was fetched of them). How many spaces
+   * it held.
    */
-  async dropSpaces(also: readonly string[] = []): Promise<number> {
+  async dropSpaces(_turn: Turn, also: readonly string[] = []): Promise<number> {
     const own = await this.host.git.refs(SPACES);
     const refs = [...own];
     for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)));
@@ -122,9 +123,9 @@ export class SpaceMoves {
    * The workspace's own history let go of (0757: a server of a sealed workspace reads it no more, and carries it sealed,
    * as the everyone-space's packs): its branches and what was fetched of others', HEAD's files taken out of the
    * working tree and the index, so that nothing here commits them again. Their objects stay in the store until it is
-   * packed anew. Call inside serial(). How many branches it held.
+   * packed anew. How many branches it held.
    */
-  async dropBranches(): Promise<number> {
+  async dropBranches(_turn: Turn): Promise<number> {
     const own = await this.host.git.refs('refs/heads/');
     // And the devices' shelves, theirs and what was fetched of them: carried sealed too (0757).
     const refs = [...own, ...(await this.host.git.refs('refs/remotes/')), ...(await this.host.git.refs(DATA)), ...(await this.host.git.refs('refs/kuraa/fetched/'))];
@@ -145,9 +146,9 @@ export class SpaceMoves {
    * A space's files changed in another program (plain git never sees them: they are in no branch, and excluded) that
    * the commits `theirs` brings the space change too: each committed into its space first, as commitInTheWay commits
    * the workspace's own (0037, 0136), so that what comes is merged with it, never written over it. A file with a room
-   * open is taken into its room first, as any outside change. Call inside serial().
+   * open is taken into its room first, as any outside change.
    */
-  private async commitSpaceInTheWay(id: string, branch: string, theirs: string): Promise<void> {
+  private async commitSpaceInTheWay(_turn: Turn, id: string, branch: string, theirs: string): Promise<void> {
     const read = this.host.spaces.refOf(id);
     // What the working tree has of the space, and what this device has of it on the branch (or, lacking that, the former).
     const readNow = read ? await this.host.git.commitAt(read) : null;
@@ -221,7 +222,7 @@ export class SpaceMoves {
       await this.host.spaces.reread();
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
-      if (rec) rec.openedIn = target;
+      if (rec) rec.openedFor(target);
       if (!target) await this.host.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });
@@ -231,9 +232,9 @@ export class SpaceMoves {
   /**
    * A rename or move of files in spaces (0069): each stays in its space, at its
    * new path (taken away at the old one), as a commit there. Before the
-   * workspace's own commit of the move, which then leaves them be. Call inside serial().
+   * workspace's own commit of the move, which then leaves them be.
    */
-  async carrySpaces(from: string, to: string, isFolder: boolean): Promise<void> {
+  async carrySpaces(_turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
     const moved = this.host.spaces?.entries().filter(([p]) => (isFolder ? p.startsWith(`${from}/`) : p === from)) ?? [];
     if (!moved.length) return;
     const branch = await this.host.branchName();
@@ -254,7 +255,7 @@ export class SpaceMoves {
    * over the space's, which it ignores, unasked. Each is kept in its space beside it first (setAsideInSpace), as this
    * device has it (its room's text where this device writes it, else the file here, else as committed there), its
    * room closed and its people sent there: nothing written for a space's readers is lost, nor ever written into the
-   * file everyone reads, nor committed for them (0066). Call inside serial().
+   * file everyone reads, nor committed for them (0066).
    */
   /**
    * The other way round (0066): a path the workspace's own branch gives up (taken out of it, as when someone moves a
@@ -287,7 +288,7 @@ export class SpaceMoves {
     if (shown) this.host.filesChanged(null, { rooms: true });
   }
 
-  async makeWayForOwn(head: string | null, next: string): Promise<void> {
+  async makeWayForOwn(_turn: Turn, head: string | null, next: string): Promise<void> {
     if (!this.host.spaces?.entries().length) return;
     const from = head ? await this.host.git.treeAt(head) : null;
     const to = await this.host.git.treeAt(next);

@@ -21,6 +21,7 @@ import { removeWithHistory } from './repositoryHome.js';
 import { readIfThereSync } from './files.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
+import type { Device } from './device.js';
 import { personTag } from './person-word.js';
 import type { RunningHub } from './hub.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './hub-types.js';
@@ -63,6 +64,8 @@ export interface DeviceHubOptions {
   registryOf?(data: string): string;
   /** What the device says of its memory (0401): short, the hubs of those beside the window's person close first (0479). */
   memory?: DeviceMemory;
+  /** The device's own state (device.ts, 0831 R7), its hubs': closed once every hub has stopped (stop). */
+  device?: Device;
   /** How long after memory was last short the hubs closed for it start again, in ms (tests). Default ten minutes. */
   wakeMs?: number;
   /**
@@ -203,6 +206,7 @@ export class DeviceHub {
     });
     void Promise.all(saves).then(() => saved?.());
     await Promise.all(stops);
+    await this.o.device?.close();
   }
 
   /**

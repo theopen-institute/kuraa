@@ -12,17 +12,17 @@
 // symbolic link, and never in .git (host.resolvePath).
 import type { IncomingMessage } from 'node:http';
 import { hashing } from './crypto.js';
-import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { createReadStream, lstatSync } from 'node:fs';
+import { access, lstat, mkdir, readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { HostPorts } from './host-ports.js';
 import { isoTime } from './repository.js';
-import type { Context, Route } from './http-core.js';
+import { bodyLimit, type Context, type Route } from './http-core.js';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
-import { MAX_FILE_BYTES, present, unportablePath, writeAtomic } from './files.js';
+import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
 
@@ -156,12 +156,8 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
       path = `${folder}/${n === 1 ? stem : `${stem}-${n}`}.${ext}`;
       // resolvePath refuses the folder or file if it is (or goes through) a link.
       const abs = host.resolvePath(path);
-      let existing: Buffer | null = null;
-      try {
-        existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
-        // eslint-disable-next-line kuraa/read-not-absent -- exclusive write refuses
-      } catch { /* free */ }
-      if (existing === null) {
+      const there = await whatIsAt(abs, bytes.length, hash);
+      if (there === 'free') {
         await mkdir(host.resolvePath(folder), { recursive: true });
         // Never over a file made there meanwhile, nor seen half written (0613 L7).
         await writeAtomic(abs, bytes, { exclusive: true });
@@ -173,12 +169,41 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
         break;
       }
       // The same image already there: use it.
-      if (hashing('sha256').update(existing).digest('hex') === hash) break;
+      if (there === 'same') break;
     }
     // As the document writes it: relative to its folder (spaces and the like made safe).
     const src = encodeURI(relativeTarget(docPath, path));
     return { path, src, size: bytes.length, removed };
   });
+}
+
+/**
+ * What is at a name an image might be kept under (`abs`, resolved): nothing ('free'), the same bytes (by their `hash`:
+ * 'same'), or something else ('taken'). Looked at without stopping the host: its size first, the whole file read and
+ * hashed only where the size is the image's. Anything but a plain file is as an empty one; one that cannot be looked at, thrown (0832).
+ */
+async function whatIsAt(abs: string, size: number, hash: string): Promise<'free' | 'same' | 'taken'> {
+  // Free only where nothing is there (0832): a name that could not be looked at is thrown, never written to.
+  const st = await lstat(abs).catch((e) => absent(e, null));
+  if (!st) return 'free';
+  if ((st.isFile() ? st.size : 0) !== size) return 'taken';
+  let existing: Buffer;
+  try {
+    existing = st.isFile() ? await readFile(abs) : Buffer.alloc(0);
+  } catch (e) {
+    // Gone meanwhile: free; one that could not be read, thrown.
+    return absent(e, 'free');
+  }
+  return hashing('sha256').update(existing).digest('hex') === hash ? 'same' : 'taken';
+}
+
+/**
+ * Whether the plain file at `abs` (resolved) holds the bytes of this `hash`: its size first, read and hashed only where
+ * it is `size`. Its errors thrown (it was there a moment ago).
+ */
+async function sameBytes(abs: string, size: number, hash: string): Promise<boolean> {
+  const st = await lstat(abs);
+  return st.isFile() && st.size === size && hashing('sha256').update(await readFile(abs)).digest('hex') === hash;
 }
 
 /** An image checked and cleaned (0108): its bytes as kept and their kind, and what was removed; or refused, with why. */
@@ -231,21 +256,17 @@ export async function addImageToFolder(host: WritingHost, folder: string, name: 
     const path = `${dir ? `${dir}/` : ''}${n === 1 ? stem : `${stem}${join}${n}`}.${ext}`;
     // resolvePath refuses the folder or file if it is (or goes through) a link.
     const abs = host.resolvePath(path);
-    let existing: Buffer | null = null;
-    try {
-      existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
-      // eslint-disable-next-line kuraa/read-not-absent -- the write refuses a file there (409)
-    } catch { /* free */ }
-    if (existing !== null) {
+    const there = await whatIsAt(abs, bytes.length, hash);
+    if (there !== 'free') {
       // The same image already there: kept once.
-      if (hashing('sha256').update(existing).digest('hex') === hash) return { path, size: bytes.length, removed, existed: true };
+      if (there === 'same') return { path, size: bytes.length, removed, existed: true };
       continue;
     }
     try {
       await host.createFiles([{ path, bytes }], { message: `Add image ${path}`, by: by ?? null });
     } catch (e) {
       // Taken meanwhile (another page added one there): the next name.
-      if (e instanceof HttpError && e.status === 409 && existsSync(abs)) continue;
+      if (e instanceof HttpError && e.status === 409 && (await access(abs).then(() => true, () => false))) continue;
       throw e;
     }
     return { path, size: bytes.length, removed, existed: false };
@@ -321,7 +342,7 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
   const ready: { from: string; path: string; bytes: Buffer; folder?: string }[] = [];
   // Paths this request makes, by their lowercase (two names one on a computer that does not tell case apart).
   const claimed = new Set<string>();
-  const free = (path: string) => !claimed.has(path.toLowerCase()) && !present(host.resolvePath(path));
+  const free = async (path: string) => !claimed.has(path.toLowerCase()) && !(await lstat(host.resolvePath(path)).then(() => true, (e) => absent(e, false)));
   for (const f of files) {
     const names = f.path.split('/').filter((n) => n !== '');
     if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${f.path} is not a name a file can have`);
@@ -340,7 +361,7 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
     } else bytes = await keptBy(host, safe[safe.length - 1]!, bytes);
     if (safe.length > 1) {
       const path = under(safe.join('/'));
-      if (!free(path)) {
+      if (!(await free(path))) {
         skipped.push({ path: f.path, why: claimed.has(path.toLowerCase()) ? `${path} is named twice` : `${path} is there already` });
         continue;
       }
@@ -357,13 +378,13 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
     for (let n = 1; ; n++) {
       if (n === 1000) throw new HttpError(409, `Too many files named ${base} in ${dir || 'the top of the workspace'}.`);
       const path = under(n === 1 ? base : `${stem}${join}${n}${ext}`);
-      if (free(path)) {
+      if (await free(path)) {
         claimed.add(path.toLowerCase());
         ready.push({ from: f.path, path, bytes });
         break;
       }
       const abs = host.resolvePath(path);
-      if (!claimed.has(path.toLowerCase()) && lstatSync(abs).isFile() && hashing('sha256').update(readFileSync(abs)).digest('hex') === hash) {
+      if (!claimed.has(path.toLowerCase()) && (await sameBytes(abs, bytes.length, hash))) {
         added.push({ from: f.path, path, size: bytes.length, existed: true });
         break;
       }
@@ -373,7 +394,7 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
     const names = given.split('/').filter((n) => n !== '');
     if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${given} is not a name a folder can have`);
     const path = under(names.map(folderFileName).join('/'));
-    if (!free(path)) {
+    if (!(await free(path))) {
       skipped.push({ path: given, why: claimed.has(path.toLowerCase()) ? `${path} is named twice` : `${path} is there already` });
       continue;
     }
@@ -467,10 +488,11 @@ export const writingRoutes: Route[] = [
   {
     method: 'POST',
     path: '/api/images',
+    body: { max: MAX_IMAGE_BYTES },
     handle: async (c) => {
       // The image is the body; what it is for, and who added it, the query.
       const { doc, name, by, email } = query(ImageQuery, c.q);
-      const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
+      const bytes = await readBytes(c.req, bodyLimit(c.req));
       send(c, 201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
     },
   },
@@ -478,9 +500,10 @@ export const writingRoutes: Route[] = [
     // An image added to a folder as a file of its own (0209): dropped on the file list.
     method: 'POST',
     path: '/api/folder-images',
+    body: { max: MAX_IMAGE_BYTES },
     handle: async (c) => {
       const { folder, name, by, email } = query(FolderImageQuery, c.q);
-      const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
+      const bytes = await readBytes(c.req, bodyLimit(c.req));
       const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
       send(c, added.existed ? 200 : 201, added);
     },
@@ -489,9 +512,10 @@ export const writingRoutes: Route[] = [
     // Files of any kind added to a folder as they are (0297, 0301): dropped on the file list (a folder's too), or chosen by Add files….
     method: 'POST',
     path: '/api/folder-files',
+    body: { max: MAX_FILES_REQUEST_BYTES },
     handle: async (c) => {
       const { folder, by, email } = query(FolderFilesQuery, c.q);
-      const { files, folders } = filesOfRequest(await readBytes(c.req, MAX_FILES_REQUEST_BYTES, TOO_LARGE_FILE));
+      const { files, folders } = filesOfRequest(await readBytes(c.req, bodyLimit(c.req), TOO_LARGE_FILE));
       const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null, folders);
       send(c, done.added.some((f) => !f.existed) ? 201 : 200, done);
     },

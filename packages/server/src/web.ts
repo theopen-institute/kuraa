@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, StaticFiles, forServerDevice, serverInfoMessage, type Hub } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, StaticFiles, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Hub } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -165,6 +165,8 @@ export class Web {
   private readonly deviceLinks = new Map<string, { serverDevice: string; created: number }>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
+  /** Pages published asked for, counted apart from the tries (0831 R3): reading them never keeps anyone from signing in. */
+  private readonly pageTries = new Map<string, { n: number; since: number }>();
   /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
   private readonly mailAsked = new Map<string, number[]>();
   private mailAskedAll: number[] = [];
@@ -469,7 +471,7 @@ export class Web {
   private forget(): void {
     const now = Date.now();
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
-    for (const [k, t] of this.tries) if (now - t.since > 60_000) this.tries.delete(k);
+    for (const tries of [this.tries, this.pageTries]) for (const [k, t] of tries) if (now - t.since > 60_000) tries.delete(k);
     this.o.accounts?.forget();
   }
 
@@ -495,14 +497,17 @@ export class Web {
     return `${ipaddr.IPv6.networkAddressFromCIDR(`${v6.toString()}/64`).toString()}/64`;
   }
 
-  /** Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up). */
-  private tooOften(req: IncomingMessage): boolean {
+  /**
+   * Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up), by
+   * the count given: the tries, or pages published asked for (pageTries).
+   */
+  private tooOften(req: IncomingMessage, tries = this.tries): boolean {
     const who = Web.countedAs(this.clientOf(req));
     const now = Date.now();
-    const t = this.tries.get(who);
+    const t = tries.get(who);
     if (!t || now - t.since > 60_000) {
       // Never one address's count let go of for another's (0702, low): full of addresses counted this minute, refused.
-      return !keepCounting(this.tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
+      return !keepCounting(tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
     }
     t.n++;
     return t.n > TRIES_A_MINUTE;
@@ -560,10 +565,16 @@ export class Web {
       },
     },
     {
-      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757)',
+      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757); paced as the other open paths are, by a count of its own (0831 R3)',
       anyOrigin: true,
       is: (path, method) => PUBLISHED.test(path) && (method === 'GET' || method === 'HEAD'),
-      answer: (req, res, url) => this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET'),
+      answer: (req, res, url) => {
+        if (this.tooOften(req, this.pageTries)) {
+          res.setHeader('retry-after', '60');
+          return notice(res, 429, 'Too many pages asked for', 'Too many pages were asked for from here this minute: wait a minute, and try again.', req.method ?? 'GET');
+        }
+        return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
+      },
     },
     {
       why: 'What search engines are told: to leave published pages out',
@@ -1128,12 +1139,6 @@ const waitsOf = (p: Passkey | undefined): number | null => {
 /** Whether a session's person showed it was them lately (`FRESH_MS`). */
 const fresh = (s: Session) => typeof s.verified === 'number' && Date.now() - s.verified < FRESH_MS;
 
-function send(res: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) });
-  res.end(text);
-}
-
 /** How often a held answer says it is still there: a proxy (nginx's is 60 seconds) drops a connection silent for longer. */
 const HELD_BEAT_MS = 25_000;
 
@@ -1159,24 +1164,11 @@ async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promis
   }
 }
 
-/** A JSON body, of at most 256 KiB: `{}` for none, refused for anything else. */
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > 256 * 1024) throw new Refused(413, 'Too much');
-    parts.push(chunk);
-  }
-  if (!size) return {};
-  try {
-    const v = JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
-    return v as Record<string, unknown>;
-  } catch {
-    throw new Refused(400, 'Not JSON');
-  }
-}
+/** A JSON body (the host's readJson, 0831 R4), of at most 256 KiB: `{}` for none, refused as this page refuses. */
+const readJson = (req: IncomingMessage): Promise<Record<string, unknown>> =>
+  readJsonOf(req, { max: 256 * 1024 }).catch((e: unknown) => {
+    throw e instanceof HttpError ? new Refused(e.status, e.message) : e;
+  });
 
 function cookieOf(req: IncomingMessage): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {

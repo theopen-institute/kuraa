@@ -17,6 +17,9 @@ import type { HostPorts, PortOptions } from './host-ports.js';
 import type { PersonKeys } from './peers/person.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
+import { featureFolder } from './credential-changes.js';
+
+export { featureFolder };
 
 /** A component asking for a credential. */
 export interface Asker {
@@ -87,9 +90,6 @@ export const inServerDevice = (host: AskerHost): boolean => !host.options.manage
 
 /** The platform's own network, for what checks a backup's token (until its own record, 0418 §9). */
 const platformFetch = (input: string | URL, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
-
-/** The folder a feature's credentials are kept in, beside the person's key (`features.cover`). */
-export const featureFolder = (feature: string): string => `features.${feature}`;
 
 /**
  * A feature's credentials, as askers: one for each it declares, by its name, in the feature's folder beside the
@@ -186,35 +186,6 @@ export async function siteSignIn(host: CredentialedHost, url: string): Promise<{
   const site = siteOf(url);
   const kept = a && site ? await a.keeper.read(site) : null;
   return kept ? { username: kept.account.name, password: kept.credential } : null;
-}
-
-// ---------------------------------------------------------------------------
-// Told as credentials change (0417's credentials step: a part's `onCredentialsChange`)
-
-const changeListeners = new Set<(name: string) => void>();
-
-/** Be told of each credential entered, changed or removed here (by its name), from Settings or the person's other computers. */
-export function onCredentialChanged(fn: (name: string) => void): () => void {
-  changeListeners.add(fn);
-  return () => changeListeners.delete(fn);
-}
-
-/** Be told of each of a feature's credentials entered, changed or removed here (those in its folder). */
-export function onFeatureCredentialChanged(feature: string, fn: () => void): () => void {
-  return onCredentialChanged((name) => {
-    if (name.startsWith(`${featureFolder(feature)}/`)) fn();
-  });
-}
-
-/** A credential was entered, changed or removed here: whoever listens is told (a listener that throws is passed over). */
-export function credentialChanged(name: string): void {
-  for (const fn of [...changeListeners]) {
-    try {
-      fn(name);
-    } catch {
-      // A part's listener is its own trouble.
-    }
-  }
 }
 
 /**

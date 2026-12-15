@@ -1,7 +1,9 @@
 // The records this device has made or accepted (records.ts), kept in .git/kuraa/records.json, readable only by this
 // computer's user: read again only when another process changed the file, kept many at once and written down once
 // (batch), and what they hold looked up (recordIndex.ts) as each is kept. Which records Identity takes is its own
-// (records.ts, judge); this keeps them, and keeps only the latest of what says the same.
+// (records.ts, judge); this keeps them, and keeps only the latest of what says the same. It counts their changes
+// (generation, 0831 R3): what is worked out of them (Identity's policy, who is who) is kept to that count, not to a
+// hash of every record.
 import { readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { makeFolderIn, readIfThere } from './base/files.js';
@@ -32,6 +34,54 @@ export class RecordStore {
 
   private recordsCache: { stamp: string; value: MemberRecord[] } | null = null;
 
+  /**
+   * How many times the records as this process has them have changed (0831 R3): by a record kept or let go of here, the
+   * file written here, or found changed by another process (read again). The same count, the same records: what is worked
+   * out of them is kept to it (generationOf).
+   */
+  get generation(): number {
+    return this.recordsGeneration;
+  }
+
+  /** How many times the base's order as this process has it has changed (written, forgotten, or found changed: read again). */
+  get orderGeneration(): number {
+    return this.orderCount;
+  }
+
+  private recordsGeneration = 0;
+  private orderCount = 0;
+  /** The file found missing at the last read, as none (and no change counted until it is there again). */
+  private absent = false;
+
+  /** The records as handed out (records), at a count: one list for each, never changed (frozen). */
+  private snapshot: { generation: number; list: MemberRecord[] } | null = null;
+  /** The count each list handed out was made at (generationOf). */
+  private readonly snapshots = new WeakMap<readonly MemberRecord[], number>();
+
+  /** The records changed here or found changed: counted, and what is worked out of them worked out again. */
+  private changed(): void {
+    this.recordsGeneration++;
+    this.absent = false;
+  }
+
+  /**
+   * The count a list was handed out at (records), if it is one this store handed out; else null (a list of a caller's
+   * own, which what is worked out of it is kept to by its content: who.ts, recordsKey).
+   */
+  generationOf(list: readonly MemberRecord[]): number | null {
+    return this.snapshots.get(list) ?? null;
+  }
+
+  /** The list to hand out for the records as they are (`list`): the one made at this count, else one made now. */
+  private handOut(list: MemberRecord[]): MemberRecord[] {
+    if (this.snapshot?.generation === this.recordsGeneration) return this.snapshot.list;
+    // Frozen: anything worked out of it is kept to its count, so it must never change (a caller wanting to change one copies it).
+    const out = Object.freeze([...list]) as MemberRecord[];
+    this.snapshots.set(out, this.recordsGeneration);
+    this.snapshot = { generation: this.recordsGeneration, list: out };
+    return out;
+  }
+
   private get orderFile(): string {
     return join(this.stateDir, 'base-order.json');
   }
@@ -57,13 +107,21 @@ export class RecordStore {
       // Not an order: none.
     }
     this.orderCache = stamp ? { stamp, value } : null;
+    // Counted as a change unless it was none and is none still (no base yet: read each time, as before, and nothing changed).
+    if (value || !this.orderNone) this.orderCount++;
+    this.orderNone = !value;
     return value;
   }
+
+  /** The base's order found none at the last read: none again is no change. */
+  private orderNone = false;
 
   /** Forget the base's order (a workspace started afresh, 0138): none until a base is kept again. */
   async forgetOrder(): Promise<void> {
     await rm(this.orderFile, { force: true });
     this.orderCache = null;
+    this.orderCount++;
+    this.orderNone = false;
   }
 
   /** Write the base's order down (the host keeping the base, as it changes), for every process here to read. */
@@ -72,6 +130,8 @@ export class RecordStore {
     await writePrivate(this.orderFile, JSON.stringify(o));
     const stamp = await fileStamp(this.orderFile);
     this.orderCache = stamp ? { stamp, value: o } : null;
+    this.orderCount++;
+    this.orderNone = false;
   }
 
   /** A cached value, if the file it was read from has not changed since (another process may change it: the CLI). */
@@ -90,7 +150,8 @@ export class RecordStore {
    */
   async batch<T>(fn: () => Promise<T>): Promise<T> {
     if (this.pending) return fn();
-    this.pending = { list: await this.records(), changed: false };
+    // A list of its own to keep records to (those handed out never change); the same records, so not a change.
+    this.pending = { list: [...(await this.records())], changed: false };
     try {
       return await fn();
     } finally {
@@ -111,16 +172,21 @@ export class RecordStore {
     await makeFolderIn(this.stateDir);
     // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
     await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
-    // As written: not read again (each record's signatures checked) until another process changes the file.
+    // As written: not read again (each record's signatures checked) until another process changes the file. A list
+    // handed out (records), which never changes, copied: records are kept to the cached list where it is (keepRecord).
     const stamp = await fileStamp(this.recordsFile);
-    this.recordsCache = stamp ? { stamp, value: list } : null;
+    this.recordsCache = stamp ? { stamp, value: Object.isFrozen(list) ? [...list] : list } : null;
+    this.changed();
   }
 
-  /** The records this device has made or accepted. */
+  /**
+   * The records this device has made or accepted: one list for the records as they are (generation), handed out to
+   * every caller and never changed (frozen; a caller wanting to change it copies it).
+   */
   async records(): Promise<MemberRecord[]> {
-    if (this.pending) return [...this.pending.list];
+    if (this.pending) return this.handOut(this.pending.list);
     const cached = await this.fresh(this.recordsFile, this.recordsCache);
-    if (cached) return [...cached.value];
+    if (cached) return this.handOut(cached.value);
     // None yet: none. Not readable for another reason (too many files open, the disk): said, never taken for none, as
     // the next record kept would write over them all (0099). Damaged: set aside, beside it, and none.
     const stamp = await fileStamp(this.recordsFile);
@@ -128,7 +194,7 @@ export class RecordStore {
     try {
       text = await readFile(this.recordsFile, 'utf8');
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return this.none();
       throw new Error(`Could not read this workspace's records (${this.recordsFile}): ${(e as Error).message}`, { cause: e });
     }
     let raw: unknown;
@@ -138,12 +204,28 @@ export class RecordStore {
     } catch (e) {
       const aside = `${this.recordsFile}.damaged-${Date.now()}`;
       await rename(this.recordsFile, aside).catch(() => undefined);
-      return [];
+      return this.none();
       void e;
     }
     const list = (raw as unknown[]).map(readRecord).filter((r): r is MemberRecord => !!r);
     this.recordsCache = { stamp, value: list };
-    return [...list];
+    this.changed();
+    return this.handOut(list);
+  }
+
+  /**
+   * None (no file, or one set aside): a change only where there were some before. What was cached of the file let go
+   * of, or the next record kept would be kept to it and write every record it had back (a file removed by another
+   * process, or set aside as damaged).
+   */
+  private none(): MemberRecord[] {
+    this.recordsCache = null;
+    this.held = null;
+    if (!this.absent) {
+      this.changed();
+      this.absent = true;
+    }
+    return this.handOut([]);
   }
 
   /**
@@ -171,7 +253,8 @@ export class RecordStore {
     const cached = await this.fresh(this.recordsFile, this.recordsCache);
     if (cached) return cached.value;
     const read = await this.records();
-    return this.recordsCache?.value ?? read;
+    // None read (no file yet): a list of its own, as the one handed out never changes.
+    return this.recordsCache?.value ?? [...read];
   }
 
   /** Keep a record; false if it is not kept (had already, or one that says the same is newer). */
@@ -215,6 +298,7 @@ export class RecordStore {
     }
     list.push(r);
     heldAdd(held, r);
+    this.changed();
     if (this.pending) this.pending.changed = true;
     else {
       try {
@@ -223,6 +307,7 @@ export class RecordStore {
         // The cached list was changed, the file not: read again next time, not taken as written.
         this.recordsCache = null;
         this.held = null;
+        this.changed();
         throw e;
       }
     }
@@ -238,6 +323,7 @@ export class RecordStore {
     if (at === list.length) return;
     list.length = at;
     for (const x of gone) heldDrop(held, x);
+    this.changed();
     if (this.pending) this.pending.changed = true;
     else {
       try {
@@ -245,6 +331,7 @@ export class RecordStore {
       } catch (e) {
         this.recordsCache = null;
         this.held = null;
+        this.changed();
         throw e;
       }
     }
@@ -255,8 +342,11 @@ export class RecordStore {
    * records too many): kept as the records being taken, if they are (batch), else written down.
    */
   async restore(was: MemberRecord[]): Promise<void> {
-    if (this.pending) this.pending = { list: was, changed: true };
-    else await this.writeRecords(was);
+    // A list of its own to keep records to: `was` may be one handed out (records), which never changes.
+    if (this.pending) {
+      this.pending = { list: [...was], changed: true };
+      this.changed();
+    } else await this.writeRecords(was);
   }
 
   /** The records being taken (batch), as they are, not copied; null if none are. */

@@ -5,8 +5,9 @@
 // use it as any other part of the host would; the Runner keeps only its tools (tools.ts), which run in an environment.
 //
 // Unlike the tools, downloads run in the host and no code of anyone's runs with them, so they are downloadable whether
-// or not code runs here. Kept once per computer: one download (or removal) of each at a time, for every host in this
-// process, whoever asks for one under way joining it; and every host's listeners told as one changes.
+// or not code runs here. Kept once per device (DeviceDownloads, the Device's: 0831 R7): one download (or removal) of
+// each at a time, for every host on it, whoever asks for one under way joining it; and every host's listeners told as
+// one changes.
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DOWNLOAD_ID, SERVED_FILE, type Download, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
@@ -18,23 +19,11 @@ interface Busy {
   done: Promise<ToolResult>;
 }
 
-const busy = new Map<string, Busy>();
-const failed = new Map<string, string>();
-/** Why none is fetched in this process, if none is (refuseDownloads). */
+/**
+ * Why none is fetched in this process, if none is (refuseDownloads): set once, as a phone's host starts (configuration,
+ * not the device's state).
+ */
 let refused: string | null = null;
-
-/** Told as a download begins, moves on, ends, fails or is removed: every host in the process, at most a few times a second. */
-const listeners = new Set<() => void>();
-let telling: ReturnType<typeof setTimeout> | null = null;
-
-function changed(): void {
-  if (telling) return;
-  telling = setTimeout(() => {
-    telling = null;
-    for (const fn of [...listeners]) fn();
-  }, 250);
-  telling.unref?.();
-}
 
 /**
  * None fetched in this process, each saying why: a phone's (0221's step 8), as the App Store takes no app that fetches
@@ -56,13 +45,133 @@ export interface Downloadable {
 type Started = { ok: boolean; message: string; done: Promise<ToolResult> };
 
 /**
+ * The device's downloads as they stand (Device.downloads, 0831 R7): which are being fetched or removed, why the last
+ * fetch of each failed, and who is told as one changes. Every host on the device shares it, as the downloads are the
+ * computer's.
+ */
+export class DeviceDownloads {
+  private readonly busy = new Map<string, Busy>();
+  private readonly failed = new Map<string, string>();
+  /** Told as a download begins, moves on, ends, fails or is removed: every host on the device, at most a few times a second. */
+  private readonly listeners = new Set<() => void>();
+  private telling: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
+
+  private changed(): void {
+    if (this.telling || this.closed) return;
+    this.telling = setTimeout(() => {
+      this.telling = null;
+      for (const fn of [...this.listeners]) fn();
+    }, 250);
+    this.telling.unref?.();
+  }
+
+  /** Told as any download changes (any host's: they are the computer's). Returns the way to stop. */
+  onChanged(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Whether one is being fetched or removed now: half there. */
+  isBusy(id: string): boolean {
+    return this.busy.has(id);
+  }
+
+  /** No one told any more: as the device closes. A download under way ends as it would, telling no one. */
+  close(): void {
+    this.closed = true;
+    if (this.telling) clearTimeout(this.telling);
+    this.telling = null;
+    this.listeners.clear();
+  }
+
+  /** One, as the app is told about it (the tools' shape). */
+  async info(d: Download): Promise<ToolInfo> {
+    const b = this.busy.get(d.id);
+    const here = b ? null : await d.present().catch(() => null);
+    return {
+      id: d.id,
+      label: d.label,
+      description: d.description,
+      version: d.version,
+      downloadBytes: d.downloadBytes,
+      state: b ? b.state : here ? 'ready' : 'absent',
+      progress: b?.progress ?? null,
+      error: this.failed.get(d.id) ?? null,
+      size: here?.size || null,
+      installedAt: here?.at || null,
+      unavailable: here ? null : refusedFor(d),
+      note: null,
+      parts: null,
+      always: true,
+    };
+  }
+
+  /** Start downloading one (or join its download). */
+  start(d: Download, log: (m: string) => void): Started {
+    const refusal = refusedFor(d);
+    if (refusal) return { ok: false, message: refusal, done: Promise.resolve({ ok: false, message: refusal, log: '' }) };
+    const under = this.busy.get(d.id);
+    if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
+    if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };
+    this.failed.delete(d.id);
+    const entry: Busy = { state: 'downloading', progress: `Downloading ${d.label}…`, done: Promise.resolve({ ok: false, message: '', log: '' }) };
+    entry.done = d.fetch({
+      progress: (m) => {
+        entry.progress = m;
+        this.changed();
+      },
+    }).then(
+      () => {
+        log(`downloads: ${d.label} ${d.version} is on this computer`);
+        return { ok: true, message: `${d.label} is on this computer.`, log: '' };
+      },
+      (e: Error) => {
+        this.failed.set(d.id, e.message);
+        log(`downloads: ${d.label}: ${e.message}`);
+        return { ok: false, message: e.message, log: '' };
+      },
+    ).finally(() => {
+      this.busy.delete(d.id);
+      this.changed();
+    });
+    this.busy.set(d.id, entry);
+    this.changed();
+    return { ok: true, message: `Downloading ${d.label}…`, done: entry.done };
+  }
+
+  /** Remove what was fetched of one. */
+  remove(d: Download, log: (m: string) => void): Started {
+    const under = this.busy.get(d.id);
+    if (under) return { ok: false, message: `${d.label} is being ${under.state === 'downloading' ? 'downloaded' : 'removed'}.`, done: under.done };
+    const entry: Busy = { state: 'removing', progress: null, done: Promise.resolve({ ok: false, message: '', log: '' }) };
+    entry.done = d.remove().then(
+      () => {
+        log(`downloads: ${d.label} removed from this computer`);
+        return { ok: true, message: `${d.label} is removed.`, log: '' };
+      },
+      (e: Error) => ({ ok: false, message: e.message, log: '' }),
+    ).finally(() => {
+      this.busy.delete(d.id);
+      this.changed();
+    });
+    this.busy.set(d.id, entry);
+    this.changed();
+    return { ok: true, message: `Removing ${d.label}…`, done: entry.done };
+  }
+}
+
+/**
  * A host's downloads: what the sources registered into it declare, once each by id (components may declare the same
- * one: its id is one download for the computer). The state each is in is the process's (above).
+ * one: its id is one download for the computer). The state each is in is the device's (DeviceDownloads).
  */
 export class Downloads {
   private readonly sources = new Set<() => Downloadable[]>();
 
-  constructor(private readonly log: (m: string) => void) {}
+  constructor(
+    private readonly log: (m: string) => void,
+    private readonly device: DeviceDownloads,
+  ) {}
 
   /** A source of downloads, read each time they are listed (what is loaded may change). Returns its removal. */
   register(source: () => Downloadable[]): () => void {
@@ -82,19 +191,19 @@ export class Downloads {
 
   /** How each stands on this computer, in the tools' shape (the list `/api/tools` gives), with its component. */
   states(): Promise<ToolInfo[]> {
-    return Promise.all(this.list().map(async (d) => ({ ...(await downloadInfo(d.download)), component: d.component })));
+    return Promise.all(this.list().map(async (d) => ({ ...(await this.device.info(d.download)), component: d.component })));
   }
 
   /** Start fetching one (or join its fetch under way); undefined for an id that is no download here. */
   fetch(id: string): Started | undefined {
     const d = this.get(id);
-    return d && startDownload(d, this.log);
+    return d && this.device.start(d, this.log);
   }
 
   /** Remove what was fetched of one; undefined for an id that is no download here. */
   remove(id: string): Started | undefined {
     const d = this.get(id);
-    return d && startRemove(d, this.log);
+    return d && this.device.remove(d, this.log);
   }
 
   /** What to offer people for a download a render needs (0135): offered whether or not code runs here, as it runs none. */
@@ -105,107 +214,36 @@ export class Downloads {
 
   /** A file of one that pages may load, at `/downloads/<id>/<file>` (serveDownloadFile). */
   serve(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    return serveDownloadFile((id) => this.get(id), req, res);
+    return serveDownloadFile((id) => this.get(id), req, res, (id) => this.device.isBusy(id));
   }
 
   /** Told as any download changes (any host's: they are the computer's). Returns the way to stop. */
   onChanged(fn: () => void): () => void {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
+    return this.device.onChanged(fn);
   }
-}
 
-/** One, as the app is told about it (the tools' shape). */
-async function downloadInfo(d: Download): Promise<ToolInfo> {
-  const b = busy.get(d.id);
-  const here = b ? null : await d.present().catch(() => null);
-  return {
-    id: d.id,
-    label: d.label,
-    description: d.description,
-    version: d.version,
-    downloadBytes: d.downloadBytes,
-    state: b ? b.state : here ? 'ready' : 'absent',
-    progress: b?.progress ?? null,
-    error: failed.get(d.id) ?? null,
-    size: here?.size || null,
-    installedAt: here?.at || null,
-    unavailable: here ? null : refusedFor(d),
-    note: null,
-    parts: null,
-    always: true,
-  };
-}
-
-/** Start downloading one (or join its download). */
-function startDownload(d: Download, log: (m: string) => void): Started {
-  const refusal = refusedFor(d);
-  if (refusal) return { ok: false, message: refusal, done: Promise.resolve({ ok: false, message: refusal, log: '' }) };
-  const under = busy.get(d.id);
-  if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
-  if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };
-  failed.delete(d.id);
-  const entry: Busy = { state: 'downloading', progress: `Downloading ${d.label}…`, done: Promise.resolve({ ok: false, message: '', log: '' }) };
-  entry.done = d.fetch({
-    progress: (m) => {
-      entry.progress = m;
-      changed();
-    },
-  }).then(
-    () => {
-      log(`downloads: ${d.label} ${d.version} is on this computer`);
-      return { ok: true, message: `${d.label} is on this computer.`, log: '' };
-    },
-    (e: Error) => {
-      failed.set(d.id, e.message);
-      log(`downloads: ${d.label}: ${e.message}`);
-      return { ok: false, message: e.message, log: '' };
-    },
-  ).finally(() => {
-    busy.delete(d.id);
-    changed();
-  });
-  busy.set(d.id, entry);
-  changed();
-  return { ok: true, message: `Downloading ${d.label}…`, done: entry.done };
-}
-
-/** Remove what was fetched of one. */
-function startRemove(d: Download, log: (m: string) => void): Started {
-  const under = busy.get(d.id);
-  if (under) return { ok: false, message: `${d.label} is being ${under.state === 'downloading' ? 'downloaded' : 'removed'}.`, done: under.done };
-  const entry: Busy = { state: 'removing', progress: null, done: Promise.resolve({ ok: false, message: '', log: '' }) };
-  entry.done = d.remove().then(
-    () => {
-      log(`downloads: ${d.label} removed from this computer`);
-      return { ok: true, message: `${d.label} is removed.`, log: '' };
-    },
-    (e: Error) => ({ ok: false, message: e.message, log: '' }),
-  ).finally(() => {
-    busy.delete(d.id);
-    changed();
-  });
-  busy.set(d.id, entry);
-  changed();
-  return { ok: true, message: `Removing ${d.label}…`, done: entry.done };
+  /** One of a feature's downloads as its part has it (givenDownload), on the device's state. */
+  given(f: { id: string; downloads?: Download[] }, id: string): GivenDownload {
+    return givenDownload(f, id, this.log, this.device);
+  }
 }
 
 /**
  * One of a feature's downloads as its part has it (0427 §5, `ctx.download(id)`): how it stands, as the tools' list says,
  * and fetching it, joining one under way. Throws for an id the feature does not declare.
  */
-export function givenDownload(f: { id: string; downloads?: Download[] }, id: string, log: (m: string) => void): GivenDownload {
+export function givenDownload(f: { id: string; downloads?: Download[] }, id: string, log: (m: string) => void, device: DeviceDownloads): GivenDownload {
   const d = f.downloads?.find((x) => x.id === id);
   if (!d) throw new Error(`The feature ${f.id} asks for a download "${id}" it does not declare (downloads: [{ id: "${id}", … }]).`);
   return {
     id,
     state: async () => {
-      const i = await downloadInfo(d);
+      const i = await device.info(d);
       // A download is never 'adding' (a tool's, in an environment).
       return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable, bytes: d.downloadBytes };
     },
     fetch: async () => {
-      const r = await startDownload(d, log).done;
+      const r = await device.start(d, log).done;
       if (!r.ok) throw new Error(r.message);
     },
   };
@@ -225,7 +263,7 @@ const SERVED_TYPES: { [ext: string]: string } = {
  * workspace's token, as a component's page files are: only what a download says pages may load, public code. Not kept
  * by the browser without asking again: a newer version takes its place at the same address.
  */
-export async function serveDownloadFile(downloads: (id: string) => Download | undefined, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+export async function serveDownloadFile(downloads: (id: string) => Download | undefined, req: IncomingMessage, res: ServerResponse, busy: (id: string) => boolean): Promise<boolean> {
   const m = /^\/downloads\/([^/]+)\/([^/]+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
   if (!m) return false;
   const notFound = () => {
@@ -242,7 +280,7 @@ export async function serveDownloadFile(downloads: (id: string) => Download | un
   }
   const d = DOWNLOAD_ID.test(id) && SERVED_FILE.test(file) ? downloads(id) : undefined;
   // Not while it is being fetched or removed: half there.
-  if (!d?.served || busy.has(d.id)) return notFound();
+  if (!d?.served || busy(d.id)) return notFound();
   const path = await d.served(file).catch(() => null);
   if (!path) return notFound();
   let body: Buffer;

@@ -364,7 +364,7 @@ describe('one leader per session (0077)', () => {
     git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
     git(other.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
     two.type('We counted', 'Typing: ');
-    await other.host.host.serial(() => other.host.host.bringBranch('main', 'refs/remotes/elsewhere/main'));
+    await other.host.host.serial((turn) => other.host.host.bringBranch(turn, 'main', 'refs/remotes/elsewhere/main'));
     await settled(devices, [one, two]);
     for (const t of [one.text(), two.text(), file(leader)]) {
       expect(count(t, 'from elsewhere')).toBe(1);
@@ -395,7 +395,7 @@ describe('one leader per session (0077)', () => {
     writeFileSync(join(elsewhere, 'notes.md'), file(leader).replace('It rained.', 'It rained, from elsewhere.'));
     git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
     git(leader.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
-    await leader.host.host.serial(() => leader.host.host.bringBranch('main', 'refs/remotes/elsewhere/main'));
+    await leader.host.host.serial((turn) => leader.host.host.bringBranch(turn, 'main', 'refs/remotes/elsewhere/main'));
     await until(() => (roomText(leader) ?? '').includes('from elsewhere') && head(other) === head(leader) && file(other).includes('from elsewhere'), 20_000, 'the commit in the leader’s room and fetched by the other');
     expect(roomText(other)).not.toContain('from elsewhere');
     // The leader leaves the session (its last commit said); the other goes on leading it.
@@ -513,8 +513,8 @@ describe('one leader per session (0077)', () => {
     const host = mid.host.host;
     const bring = host.bringBranch.bind(host);
     const kinds: string[] = [];
-    host.bringBranch = async (branch, ref) => {
-      const outcome = await bring(branch, ref);
+    host.bringBranch = async (turn, branch, ref) => {
+      const outcome = await bring(turn, branch, ref);
       kinds.push(outcome.kind);
       return outcome;
     };
@@ -530,9 +530,9 @@ describe('one leader per session (0077)', () => {
     const lowBring = low.host.host.bringBranch.bind(low.host.host);
     let open = () => {};
     const held = new Promise<void>((r) => (open = r));
-    low.host.host.bringBranch = async (branch, ref) => {
+    low.host.host.bringBranch = async (turn, branch, ref) => {
       await held;
-      return lowBring(branch, ref);
+      return lowBring(turn, branch, ref);
     };
     net.mend(mid, low);
     await until(() => {
@@ -619,7 +619,7 @@ async function fromElsewhere(d: Device, anchor: string, token: string): Promise<
   writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(anchor, `${token}${anchor}`));
   git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
   git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
-  await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main'));
+  await d.host.host.serial((turn) => d.host.host.bringBranch(turn, 'main', 'refs/remotes/elsewhere/main'));
 }
 const apart = (a: Device, b: Device) => until(() => !a.node.links.get(b.key)?.accepted && !b.node.links.get(a.key)?.accepted, 10_000, 'the two apart');
 
@@ -928,7 +928,7 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
       git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
       git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
       // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
-      await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
+      await d.host.host.serial((turn) => d.host.host.bringBranch(turn, 'main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
         console.error(`BRING ${token.trim()} at ${names[i]} failed: ${e.stack ?? e.message}`);
       });
       typed.push(token);

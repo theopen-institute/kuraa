@@ -9,6 +9,7 @@ import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
+import type { Turn } from './serial.js';
 import type { KeptEntry, Unsaved } from './room-cache.js';
 
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
@@ -56,7 +57,7 @@ export class RoomClosing {
         if (tries >= CLOSING_TRIES) {
           this.tellGone(rec, to);
           told = true;
-          rec.dirty = true;
+          rec.edited();
         }
       }
       this.closeGone(rec, to, told);
@@ -99,7 +100,7 @@ export class RoomClosing {
     if (rec.session) this.host.peerRooms?.left(roomKey(rec), rec.baseCommit, this.port.relay().stateVector(rec.room));
     if (!told) this.port.relay().closeRoom(rec.room);
     // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
-    rec.gone = true;
+    rec.closedForGood();
     this.port.rooms().forget(rec);
     this.port.relay().release(rec.room);
   }
@@ -118,7 +119,7 @@ export class RoomClosing {
     }
     rec.companions.clear();
     // Nothing of it left to keep for the next start (a room let go of keeps what it holds dirty: drop).
-    rec.dirty = rec.uncommitted = false;
+    rec.nothingToKeep();
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
     this.host.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);
@@ -146,7 +147,7 @@ export class RoomClosing {
       } else to = await this.keepBeside(rec.openedIn, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
-    rec.dirty = rec.uncommitted = false;
+    rec.nothingToKeep();
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
     this.host.log(`${rec.path} is gone (moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
@@ -159,10 +160,9 @@ export class RoomClosing {
    * - a draft's (a new document's, 0097) as the file it was to become, where nothing is there;
    * - any other's beside where the file was (`name.unsaved.md`, as folderGone keeps them), never as the file itself,
    *   which someone took away; those of a branch gone, beside where the file is on the branch checked out.
-   * Those of a file still there, or of a branch still there and not checked out, are left to their room. Call inside
-   * serial().
+   * Those of a file still there, or of a branch still there and not checked out, are left to their room.
    */
-  async keepOrphaned(): Promise<void> {
+  async keepOrphaned(_turn: Turn): Promise<void> {
     const branch = (await this.host.branchName()) ?? 'HEAD';
     for (const e of await this.port.keptEntries()) {
       try {

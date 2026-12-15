@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-279 not decided and 395 left for later, in 310 records.
+280 not decided and 386 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -19,9 +19,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 67
+- [Components and the core](#components-and-the-core): 58
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [How Kuraa is made](#how-kuraa-is-made): 31
 
 ## Writing in the editor
 
@@ -2047,24 +2047,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `useDeviceFeatures`: `hubApi`.
 - `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`, `person`; `refreshTree` as lambdas.
 - `usePageAlone`: `path`.
-- `usePaneAccess`: `api`, `hub`, `ready`, `workspace`, `layout`, `person`, `savingBattery`; the drafts.
-- `useWorkspaceActions`: `api`, `hubApi`, `hub`, `chosen`, `ready`, `workspace`, `settings`, `error`, `fail`, `notice`; `refreshTree`.
-- `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`; `refreshTree`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useMayMake`: `api`, `savingBattery`.
 - `usePeopleSignedIn`: `hubApi`.
-- `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useBlockDownloads`: `api`.
-- `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
-- `useDocumentNotices`: `notice`, `path`.
-- `useVersions`: `api`, `layout`, `path`, `notice`, `fail`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
-- `useBrowserTrail`: `layout`, `hub`, `ready`.
 - `useAppCommands`: `layout`, `path`.
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 - `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.
@@ -2315,3 +2306,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
+
+### [0831](0831-what-the-core-audit-of-15-december-found.md) What the core audit of 15 December found
+
+*Not decided* ([Not decided](0831-what-the-core-audit-of-15-december-found.md#not-decided)):
+
+- Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`, `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its…

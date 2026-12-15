@@ -21,7 +21,7 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { dispatch, pairingWords, readInviteLink, readJson, send, serverAdds, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
@@ -110,28 +110,7 @@ const NOT_HERE = 'this server does not do that yet: update it';
 /** How soon a restart asked for begins: its answer given time to reach the app first. */
 const RESTART_AFTER_MS = 1000;
 const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa server pair, there)';
-
-/** A small JSON body (at most 4 KB), or {} where there is none. */
-async function readSmallJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  // Its bytes gathered, then read as UTF-8 once: a character may fall across two chunks (0831 B3).
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    size += bytes.length;
-    if (size > 4096) throw new Error('Too large a request');
-    chunks.push(bytes);
-  }
-  const text = Buffer.concat(chunks).toString('utf8');
-  if (!text.trim()) return {};
-  const v = JSON.parse(text) as unknown;
-  return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
-}
-
-const send = (res: ServerResponse, status: number, body: unknown) => {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
-};
+const NO_ONE = 'No one with a role here by that id (or a part of it naming two: give more of it)';
 
 /** Not listening for what is handed to it (Paired.offer). */
 class NotListening extends Error {}
@@ -503,53 +482,66 @@ export class Paired {
     return { t: 'done' };
   }
 
-  /** Its routes, under the server's API (the access code checked): true where it answered. */
-  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-    const route = `${req.method} ${url.pathname}`;
-    if (route === 'POST /hub/api/server/pair') {
-      // Words making whoever takes them the owner where there is none, else an admin (0456); with role owner, the owner.
-      const { role } = await readSmallJson(req).catch(() => ({}) as Record<string, unknown>);
-      if (role !== undefined && role !== 'owner') {
-        send(res, 400, { error: 'The one role pairing words may name is owner' });
-        return true;
-      }
-      try {
-        send(res, 201, await this.offer(role === 'owner' ? 'owner' : 'person', { renew: true }));
-      } catch (e) {
-        if (!(e instanceof NotListening)) throw e;
-        send(res, 503, { error: e.message });
-      }
-      return true;
-    }
-    const offered = /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/.exec(url.pathname);
-    if (offered) {
-      const o = this.offers.get(offered[1]!);
-      if (!o) send(res, 404, { error: 'No such pairing offered here' });
-      else if (req.method === 'DELETE') {
-        await o.offer.cancel();
-        send(res, 200, { ok: true });
-      } else send(res, 200, { state: o.state, ...(o.taken ? { taken: true } : {}) });
-      return true;
-    }
+  /** Its routes (0831 R4: a table, as the host's), under the server's API, the access code checked. */
+  private readonly routes: RouteIn<Asked>[] = [
+    // Words making whoever takes them the owner where there is none, else an admin (0456); with role owner, the owner.
+    {
+      method: 'POST',
+      path: '/hub/api/server/pair',
+      body: { max: 4096 },
+      handle: async ({ req, res }) => {
+        const { role } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        if (role !== undefined && role !== 'owner') return send(res, 400, { error: 'The one role pairing words may name is owner' });
+        try {
+          send(res, 201, await this.offer(role === 'owner' ? 'owner' : 'person', { renew: true }));
+        } catch (e) {
+          if (!(e instanceof NotListening)) throw e;
+          send(res, 503, { error: e.message });
+        }
+      },
+    },
+    // An offer's state, or (DELETE) the offer called off.
+    {
+      method: '*',
+      path: /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/,
+      handle: async ({ req, res, params }) => {
+        const o = this.offers.get(params[0]!);
+        if (!o) send(res, 404, { error: 'No such pairing offered here' });
+        else if (req.method === 'DELETE') {
+          await o.offer.cancel();
+          send(res, 200, { ok: true });
+        } else send(res, 200, { state: o.state, ...(o.taken ? { taken: true } : {}) });
+      },
+    },
     // Its owner and admins (0451), from its shell: listed, an admin made the owner, anyone taken off.
-    if (route === 'GET /hub/api/server/people') {
-      send(res, 200, this.people.list() satisfies PeopleShown);
-      return true;
-    }
-    const person = /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})(\/owner)?$/.exec(url.pathname);
-    if (person && (req.method === 'DELETE' || (req.method === 'POST' && person[2]))) {
-      const id = this.people.idOf(person[1]!);
-      if (!id) send(res, 404, { error: 'No one with a role here by that id (or a part of it naming two: give more of it)' });
-      else if (req.method === 'POST') {
+    { method: 'GET', path: '/hub/api/server/people', handle: ({ res }) => send(res, 200, this.people.list() satisfies PeopleShown) },
+    {
+      method: 'POST',
+      path: /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})\/owner$/,
+      handle: async ({ res, params }) => {
+        const id = this.people.idOf(params[0]!);
+        if (!id) return send(res, 404, { error: NO_ONE });
         try {
           await this.people.makeOwner(id);
           send(res, 200, { ok: true, id });
         } catch (e) {
           send(res, 400, { error: (e as Error).message });
         }
-      } else send(res, 200, { ok: await this.people.remove(id), id });
-      return true;
-    }
-    return false;
+      },
+    },
+    {
+      method: 'DELETE',
+      path: /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})(?:\/owner)?$/,
+      handle: async ({ res, params }) => {
+        const id = this.people.idOf(params[0]!);
+        if (!id) return send(res, 404, { error: NO_ONE });
+        send(res, 200, { ok: await this.people.remove(id), id });
+      },
+    },
+  ];
+
+  /** Its routes, under the server's API (the access code checked): true where it answered. */
+  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    return dispatch(this.routes, { req, res, url, q: url.searchParams }, { log: (m) => this.o.log?.(m) });
   }
 }

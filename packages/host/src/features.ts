@@ -27,7 +27,9 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { givenDownload } from './downloads.js';
+import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
@@ -45,6 +47,7 @@ import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
 import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
+import type { Turn } from './serial.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -57,6 +60,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
+  download?(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
   personRoutes?(id: string): readonly PartRoute[] | undefined;
   /**
@@ -73,10 +78,10 @@ export interface FeaturePort {
   keptYours?(feature: string, name: string): Kept | null;
   /** Whether this is a notes workspace, opened as one (0601 §2): then this host knows, and writes, its kind's name. */
   notes?(): boolean;
-  serial<T>(fn: () => Promise<T>): Promise<T>;
+  serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
-  /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
-  ensureFormat(): Promise<void>;
+  /** `.kuraa/format.json` made to require what the features on now write (0208). */
+  ensureFormat(turn: Turn): Promise<void>;
   resolvePath(path: string): string;
   /** A workspace file's bytes where it is a plain file no larger than `maxBytes`, never through a link put in its path since it was checked (0792 F6); else null. */
   readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null>;
@@ -776,7 +781,7 @@ export class HostFeatures {
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
-    if (change.on) await this.port.serial(() => this.port.ensureFormat());
+    if (change.on) await this.port.serial((turn) => this.port.ensureFormat(turn));
     return (await this.status()).find((s) => s.id === id)!;
   }
 
@@ -1226,6 +1231,7 @@ export class HostFeatures {
     },
     credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
     onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
+    download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
   /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */

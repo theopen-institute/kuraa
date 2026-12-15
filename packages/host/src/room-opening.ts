@@ -76,8 +76,7 @@ export class RoomOpening {
   /** A room asked for again: not dropped. */
   keepRecord(rec: RoomRecord): void {
     stopTimers(rec, ['drop']);
-    rec.releasing = false;
-    rec.usedAt = Date.now();
+    rec.keptOpen();
   }
 
   private async openApart(path: string, draft = false): Promise<RoomRecord> {
@@ -164,11 +163,7 @@ export class RoomOpening {
   private installRecord(p: PreparedRecord): RoomRecord {
     // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
     const openedIn = p.branch === this.port.onBranch() ? this.host.spaces?.spaceOf(p.path) ?? null : null;
-    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state }, this.host.workspace, openedIn);
-    rec.dirty = p.dirty;
-    rec.needsOutsideCheck = p.needsOutsideCheck;
-    rec.keptCompanions = p.keptCompanions;
-    rec.draft = p.draft;
+    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty, needsOutsideCheck: p.needsOutsideCheck, keptCompanions: p.keptCompanions, draft: p.draft }, this.host.workspace, openedIn);
     this.port.rooms().add(rec);
     return rec;
   }
@@ -181,7 +176,7 @@ export class RoomOpening {
   private noteCommitted(rec: RoomRecord, text: string): void {
     const hash = blobId(text);
     void this.host.git.objectAt(`refs/heads/${rec.branch}`, rec.path).then((oid) => {
-      if (oid === hash && rec.lastHash === hash && !rec.uncommitted) rec.committedHash = hash;
+      if (oid === hash && rec.lastHash === hash && !rec.uncommitted) rec.knownCommitted();
     }, () => undefined);
   }
 

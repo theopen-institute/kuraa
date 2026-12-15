@@ -537,7 +537,7 @@ export class Bringing {
     const own = spaceRef(id, branch);
     const mineNow = async () => (await this.host.git.commitAt(own)) ?? '';
     if (await this.holds(await mineNow(), oid)) return false;
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       // Closing: brought in no more (the write rules are let go of once syncs have stopped).
       if (this.port.closed()) return false;
       const mine = await mineNow();
@@ -559,7 +559,7 @@ export class Bringing {
       try {
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = from.key;
-        const outcome = await this.host.bringSpace(id, branch, oid).finally(() => void (this.bringing = null));
+        const outcome = await this.host.bringSpace(turn, id, branch, oid).finally(() => void (this.bringing = null));
         this.waitingForPolicy.delete(key);
         this.notBrought.delete(key);
         if (outcome.kind !== 'same') {
@@ -699,7 +699,7 @@ export class Bringing {
     const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
     // Held already: nothing to do, and nothing waits in the queue for it (0071).
     if (await this.holds(await mineNow(), oid)) return false;
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       if (this.port.closed()) return false;
       const current = await this.host.branchName();
       const mine = await mineNow();
@@ -725,7 +725,7 @@ export class Bringing {
         const waits = await this.policyWaits(mine || null, oid, source.key);
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = source.key;
-        outcome = await this.host.bringBranch(branch, oid).finally(() => void (this.bringing = null));
+        outcome = await this.host.bringBranch(turn, branch, oid).finally(() => void (this.bringing = null));
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
         // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.

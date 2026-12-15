@@ -12,7 +12,7 @@ import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import { describeEdit, oneLine } from './messages.js';
-import { fileSeen, leads, type RoomRecord, type RoomTable } from './room-records.js';
+import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
@@ -177,7 +177,7 @@ export class OutsideChanges {
     const bytes = await readNoFollow(abs);
     if (!isUtf8(bytes)) {
       if (!leads(rec)) return;
-      rec.dirty = true;
+      rec.edited();
       return this.host.flushNow(rec);
     }
     const text = bytes.toString('utf8');
@@ -213,7 +213,7 @@ export class OutsideChanges {
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
   private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
     const was = await this.host.textAt(this.host.refFor(rec.path), rec.path);
-    fileSeen(rec, text);
+    rec.fileSeen(text);
     if (was === text) return;
     await this.host.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
     this.host.log(`outside change to ${rec.path} committed, for the device that leads its room`);
@@ -240,7 +240,7 @@ export class OutsideChanges {
    * an outside change.
    */
   async applyOutside(rec: RoomRecord, text: string, quiet = false): Promise<void> {
-    rec.needsOutsideCheck = false;
+    rec.outsideChecked();
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
     // Told by the room's text, not by `dirty` alone: edits a moment before they are said to the host, and, in a room
@@ -248,17 +248,16 @@ export class OutsideChanges {
     // be taken back by a minimal difference from the room to the file's new text.
     const ours = rec.type.serialize(this.port.current(rec), rec.previous);
     if (!rec.dirty && ours === rec.previous.text) {
-      rec.previous = theirs;
+      rec.fileSeen(text, theirs);
       this.applyDoc(rec, theirs.doc, text);
-      rec.lastHash = blobId(text);
       if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: false });
       this.host.log(`outside change applied to ${rec.path}`);
       // The room is the file again.
-      rec.flushedSv = this.port.relay().stateVector(rec.room);
+      rec.fileHolds(this.port.relay().stateVector(rec.room));
       // The file, changed outside the app, committed as a flush's would be, where this device leads the room (0077):
       // nothing else may come to commit it while no one types (the edit made outside reached the other devices live).
       if (leads(rec)) {
-        rec.uncommitted = true;
+        rec.toCommit();
         this.host.commitSoon(rec.room);
       }
       return;
@@ -267,7 +266,7 @@ export class OutsideChanges {
     // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
     const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
     const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
-    fileSeen(rec, text, theirs);
+    rec.fileSeen(text, theirs);
     if (merged.conflicts === 0) {
       this.applyDoc(rec, rec.type.parse(merged.text).doc, merged.text);
       if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: true });
@@ -286,7 +285,7 @@ export class OutsideChanges {
       } else await this.saveBeside(rec, text);
     }
     // The room now differs from the file: write it back soon.
-    rec.dirty = true;
+    rec.edited();
     await this.host.flushNow(rec);
   }
 
@@ -311,6 +310,6 @@ export class OutsideChanges {
    */
   applyDoc(rec: RoomRecord, doc: ReturnType<DocumentType['parse']>['doc'], text: string): void {
     if (this.port.relay().isOpen(rec.room) && this.port.relay().apply(rec.room, roomContent(rec.type.schema), doc)) return;
-    rec.state = text === rec.previous.text ? null : encodeDoc(doc);
+    rec.stateKept(text === rec.previous.text ? null : encodeDoc(doc));
   }
 }

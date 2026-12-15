@@ -24,11 +24,11 @@
 import { HttpError } from './errors.js';
 import type { HostPorts } from './host-ports.js';
 import type { CredentialStore, HeldCredentials as Held } from './given-here.js';
-import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
+import { BACKUP_TOKENS, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 
 /** What the credentials you share need of the host (0792 R1: its port). */
-type SharingHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
+type SharingHost = Pick<HostPorts, 'device' | 'features' | 'keys' | 'log' | 'options'>;
 
 export type { CredentialStore } from './given-here.js';
 
@@ -165,7 +165,7 @@ export async function takeShared(host: SharingHost): Promise<void> {
         // Taken out there (or no longer allowed): forgotten here, where it came from there.
         if (local?.fromStore) {
           await n.asker.keeper.remove(n.id);
-          credentialChanged(n.name);
+          host.device.credentialChanges.changed(n.name);
           host.log(`${label}: taken off this computer, as it was off your others`);
         }
         continue;
@@ -182,7 +182,7 @@ export async function takeShared(host: SharingHost): Promise<void> {
       }
       if (local && local.credential === v.credential) continue;
       await n.asker.keeper.keep(n.id, v, { fromStore: true });
-      credentialChanged(n.name);
+      host.device.credentialChanges.changed(n.name);
       host.log(`${label}: taken from your other computers`);
     } catch (e) {
       host.log(`${label}: what your other computers share of it was not taken: ${(e as Error).message}`);

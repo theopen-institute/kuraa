@@ -77,17 +77,17 @@ export class RoomCache {
    * commit (killed, or the commit failing as it stops) left the file changed and nobody's to commit, until
    * someone opened it again. The next to start commits it (commitWrittenBefore). Taken away by the commit.
    */
-  async markWritten(rec: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'marked'>): Promise<void> {
+  async markWritten(rec: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'marked' | 'noteMarked'>): Promise<void> {
     if (rec.marked) return;
-    rec.marked = true;
+    rec.noteMarked(true);
     // Not worth failing a save for: without it the file waits, as before, for whoever opens it or for work that changes it.
     // Whole or not at all: one cut short is read as none, and the file left uncommitted (0613 L7).
     await writeAtomic(this.writtenFile(rec.key), JSON.stringify({ path: rec.path, branch: rec.branch })).catch(() => undefined);
   }
 
-  async unmarkWritten(rec: Pick<RoomRecord, 'key' | 'marked'>): Promise<void> {
+  async unmarkWritten(rec: Pick<RoomRecord, 'key' | 'marked' | 'noteMarked'>): Promise<void> {
     if (!rec.marked) return;
-    rec.marked = false;
+    rec.noteMarked(false);
     await rm(this.writtenFile(rec.key), { force: true }).catch(() => undefined);
   }
 

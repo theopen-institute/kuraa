@@ -18,6 +18,7 @@ import { FIRST } from './devicePeople.js';
 import { startHub, type HubOptions, type RunningHub } from './hub.js';
 import { lastResort } from './lastresort.js';
 import { DeviceMemory } from './memory.js';
+import { Device } from './device.js';
 import { youDir } from './youStore.js';
 
 // ---- Where a hub listens, kept (0244) ----
@@ -166,10 +167,12 @@ export interface DeviceShared {
   memory: DeviceMemory;
   /** The app's platform, for the host (0391). */
   platform: AppPlatform;
+  /** The device's own state (device.ts, 0831 R7): every hub's, closed as they all stop (DeviceHub.stop). */
+  state: Device;
 }
 
 /** What every device's hubs are given here (startDeviceHub), not by their app. */
-type GivenHere = 'host' | 'port' | 'token' | 'people' | 'systemSearch' | 'budget' | 'memory' | 'platform' | 'you' | 'personFile';
+type GivenHere = 'host' | 'port' | 'token' | 'people' | 'systemSearch' | 'budget' | 'memory' | 'device' | 'platform' | 'you' | 'personFile';
 
 /** A person's hub, as only their device's app says it. */
 export interface DeviceHubFor {
@@ -200,6 +203,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
     token: address.token,
     budget: shared.budget,
     memory: shared.memory,
+    device: shared.state,
     // The app's platform, for the host (0391): the system's notifications, while no page is in front.
     platform: shared.platform.platform,
     // Your settings' workspace (0205), beside your identity.
@@ -213,7 +217,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
 
 // ---- The device's hubs together ----
 
-export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'memory'> {
+export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'memory' | 'device'> {
   /** A line to the app, by the entry's transport: the platform's calls to it. */
   tell(call: AppCall): void;
   /** What the app offers its host of the platform (its report, KURAA_PLATFORM); none where no app is there to ask. */
@@ -237,10 +241,11 @@ export interface DeviceEntry extends DeviceShared {
 /** The device's hubs, each person's started by `startDeviceHub` with what the app says of it. */
 export function deviceEntry(o: DeviceEntryOptions): DeviceEntry {
   const { tell, platform: report, hubFor, started, ...rest } = o;
-  const shared: DeviceShared = { budget: new DeviceBudget(), memory: new DeviceMemory(), platform: appPlatform(report, tell) };
+  const shared: DeviceShared = { budget: new DeviceBudget(), memory: new DeviceMemory(), platform: appPlatform(report, tell), state: new Device() };
   const device = new DeviceHub({
     ...rest,
     memory: shared.memory,
+    device: shared.state,
     start: async (person) => {
       const h = await startDeviceHub(person, shared, await hubFor(person));
       started?.(person, h);

@@ -9,6 +9,7 @@ import type { MergeOutcome } from '../merging.js';
 import type { Repository } from '../repository.js';
 import type { Runner } from '../runner.js';
 import type { Spaces } from '../spaces.js';
+import type { Turn } from './base/serial.js';
 import type { GateResult } from './gate.js';
 import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';
@@ -28,7 +29,7 @@ export interface SyncHost {
   /** The signature this host's merges are made with. */
   readonly mergeSignature: string;
   /** One change of the repository at a time: bringing work in, moving a file between spaces. */
-  serial<T>(fn: () => Promise<T>): Promise<T>;
+  serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   log(msg: string): void;
   /** Whose device this is: their keys, beside their identity's file (PersonKeys, 0719), handed to the workspace's node. */
   readonly keys: PersonKeys;
@@ -47,13 +48,13 @@ export interface SyncHost {
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
 
   /** Bring a device's branch into the working tree (0066: judged by `gate`). */
-  bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
+  bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   /** Bring a device's work in a space into this one's. */
-  bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome>;
+  bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   /** Let go of every space held, their files and refs (`also`: other prefixes of theirs): a carrier's (0073, step 4). */
-  dropSpaces(also?: readonly string[]): Promise<number>;
+  dropSpaces(turn: Turn, also?: readonly string[]): Promise<number>;
   /** Let go of the workspace's branches and their files: a server of a sealed workspace's (0757). */
-  dropBranches(): Promise<number>;
+  dropBranches(turn: Turn): Promise<number>;
   /** Make a merge's tree again, of two commits. */
   remakeMergeTree(a: string, b: string): Promise<string>;
   /** Who may change what, where work comes in (0066): set by the peer layer while it runs. */

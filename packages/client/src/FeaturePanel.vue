@@ -20,14 +20,14 @@ const props = defineProps<{
   panel: SurfacePanel;
   /** The open document, if any. */
   path: string | null;
-  /** Goes up whenever the open document, or the feature's state in it, changes. */
-  documentTick: number;
+  /** Goes up whenever the open document, or the feature's state in it, changes: read here, not in whoever draws the panel. */
+  documentTick: () => number;
   /** The open document, as its surface gave it to the shell (0423 §3: `OpenDocument`), once it is open. */
   open: () => OpenDocument | null;
   /** A version of it is shown in its place (0317): no view, no header, until it goes. */
   versionShown?: boolean;
-  /** The open document as the client follows it (when last written, edits not yet at the host). */
-  document: { path: string; writtenAt: string | null; unsynced: number } | null;
+  /** The open document as the client follows it (when last written, edits not yet at the host): read here, as the tick is. */
+  document: () => { path: string; writtenAt: string | null; unsynced: number } | null;
   /** Goes up each time the panel is asked for (its keys, a menu, `window.open`). */
   asks: number;
   /** The version of the open document shown in its place (its id), if one is (0317). */
@@ -89,7 +89,7 @@ const tell = (set: Set<() => void>, what: string) => {
     }
   }
 };
-watch(() => [props.path, props.documentTick, props.document?.writtenAt, props.document?.unsynced, props.shownVersion], () => tell(listeners, 'a change'));
+watch(() => [props.path, props.documentTick(), props.document()?.writtenAt, props.document()?.unsynced, props.shownVersion], () => tell(listeners, 'a change'));
 watch(() => props.asks, () => tell(askers, 'being asked for'));
 let first: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(first));
@@ -103,7 +103,10 @@ const mount = computed(() => {
     view: () => shown()?.view() ?? null,
     state: () => props.open()?.state(props.active.feature.id) ?? null,
     open: shown,
-    document: () => (props.path && props.document?.path === props.path ? { ...props.document } : null),
+    document: () => {
+      const d = props.document();
+      return props.path && d?.path === props.path ? { ...d } : null;
+    },
     onDocument: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);

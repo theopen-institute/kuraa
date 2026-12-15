@@ -61,9 +61,9 @@ const props = defineProps<{
     workspace: string;
     workspaces: { id: string; name: string }[];
     files: (id: string) => Promise<{ path: string }[]>;
-    move: (from: string, to: string, folder: string) => Promise<{ path: string; left: string[]; stayed: string[] }>;
+    move: (from: string, to: string, folder: string) => Promise<{ path: string; left: string[]; stayed: string[]; notes?: string[] }>;
     /** Several chosen together (0150) moved so, each checked before any goes. */
-    moveAll: (from: string[], to: string, folder: string) => Promise<{ paths: string[]; left: string[]; stayed: string[] }>;
+    moveAll: (from: string[], to: string, folder: string) => Promise<{ paths: string[]; left: string[]; stayed: string[]; notes?: string[] }>;
   };
   /**
    * The files and folders chosen together in navigation and shown together (0150; a folder's ending in `/`): a menu
@@ -686,7 +686,7 @@ async function moveAllAcross(from: string[], id: string, folder: string): Promis
   try {
     const r = await elsewhere.moveAll(from, id, folder);
     const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
-    emit('notice', S.moveTo.movedSeveral(r.paths.length, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : ''));
+    emit('notice', S.moveTo.movedSeveral(r.paths.length, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '') + arrived(r.notes));
     changed(was, went ? null : undefined);
   } catch (e) {
     emit('error', e);
@@ -752,6 +752,9 @@ async function moveAll(from: string[], folder: string): Promise<void> {
  * Move a file or folder into a folder of another of the host's workspaces (0393): said where it went, and what it left
  * behind here (documents linking to it, others' files beside it). The open file, if it went, is open here no more.
  */
+/** What the components of the workspace moved into did as it arrived (0798: codes brought), each a sentence after the note. */
+const arrived = (notes: string[] | undefined) => (notes ?? []).map((n) => ` ${n}`).join('');
+
 async function moveAcross(from: string, name: string, id: string, folder: string): Promise<void> {
   const elsewhere = props.elsewhere;
   if (!elsewhere) return;
@@ -762,7 +765,7 @@ async function moveAcross(from: string, name: string, id: string, folder: string
     const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
     // Said in passing, and fading, when nothing was left behind; kept until dismissed when something was.
     const behind = (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '');
-    emit('say', { kind: behind ? 'warn' : 'info', text: S.moveTo.moved(name, where) + behind });
+    emit('say', { kind: behind ? 'warn' : 'info', text: S.moveTo.moved(name, where) + behind + arrived(r.notes) });
     changed(was, went ? null : undefined);
   } catch (e) {
     emit('error', e);

@@ -115,6 +115,10 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         may('workspaces.styles', 'reads the export styles of your other workspaces');
         return (await port.otherStyles?.keepsYours()) ?? false;
       },
+      ownFiles: async () => {
+        may('workspaces.own', 'reads its own files in your other workspaces');
+        return (await port.otherStyles?.ownFiles(f.id)) ?? [];
+      },
       keepYours: async (style) => {
         may('you.styles', 'keeps an export style as one of yours');
         if (!port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');

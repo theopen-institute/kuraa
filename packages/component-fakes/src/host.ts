@@ -4,7 +4,7 @@
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
 import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
-import type { BaseContext, BroughtExportStyle, OtherWorkspaceStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
+import type { BaseContext, BroughtExportStyle, OtherWorkspaceFiles, OtherWorkspaceStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
@@ -174,6 +174,11 @@ export interface FakeHostOptions extends FakeBaseOptions {
   otherStyles?: (OtherWorkspaceStyle & { files: { name: string; bytes: Uint8Array }[] })[];
   /** Whether your own styles are kept (0471, step 5): yes where unsaid. */
   keepsYours?: boolean;
+  /**
+   * The feature's own files in the person's other workspaces (0798, kuraa.host 6.4: `otherWorkspaces.ownFiles`), each
+   * workspace with its keys and name: none where unsaid.
+   */
+  otherOwnFiles?: OtherWorkspaceFiles[];
   /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
   settings?: FeatureSettings;
   /** You: this host's person's identity ID (FAKE_ME where unsaid; null: none yet). */
@@ -270,6 +275,10 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       keepsYours: async () => {
         check('workspaces.styles', 'reads the export styles of your other workspaces');
         return o.keepsYours ?? true;
+      },
+      ownFiles: async () => {
+        check('workspaces.own', 'reads its own files in your other workspaces');
+        return (o.otherOwnFiles ?? []).map((w) => ({ keys: [...w.keys], name: w.name, files: w.files.map((f) => ({ ...f })) }));
       },
       keepYours: async ({ id, files: given, replacing }) => {
         check('you.styles', 'keeps an export style as one of yours');

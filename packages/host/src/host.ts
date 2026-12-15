@@ -11,7 +11,7 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type OtherWorkspaces, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
@@ -19,6 +19,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
+import type { OtherWorkspacesHere } from './other-styles.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -273,7 +274,7 @@ export interface HostOptions {
   /** Export styles the components named bring (0471, step 4), offered to host parts (WorkspaceContext.exportStyles). */
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
-  otherStyles?: OtherWorkspaces;
+  otherStyles?: OtherWorkspacesHere;
   /**
    * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
    * person's own gives them, a server's and a server device's none.

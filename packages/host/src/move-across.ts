@@ -5,7 +5,8 @@
 // are not carried (it takes those of the folder it lands in), and links to it from documents left behind are left as
 // they are, and said. Someone else's own files beside a document (their comments, 0082) go with it where the other
 // workspace lets this person add them (one shared with no one); where it does not, or where this one keeps them
-// theirs, they stay here.
+// theirs, they stay here. Once there, the workspace it lands in is told what arrived and from where (0798,
+// `kuraa.moved-in`), so that what of a component's own it needs can follow it (coding: the codes its codings name).
 
 import { lstatSync } from 'node:fs';
 import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
@@ -13,17 +14,22 @@ import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
+import { workspaceKey } from './imports.js';
 import type { Host } from './host.js';
 import { followOrders, ordersAfterDelete } from './order.js';
 
 /** The most a move carries at once, in bytes: it is read whole before it is written. */
 export const MAX_MOVE_BYTES = 512 * 1024 * 1024;
 
-/** What became of a move: where it went, documents here whose links to it were left as they were, and others' own files that stayed. */
+/**
+ * What became of a move: where it went, documents here whose links to it were left as they were, others' own files that
+ * stayed, and what the components there did as it arrived (0798: codes brought to the codebook), in sentences.
+ */
 export interface MovedAcross {
   path: string;
   left: string[];
   stayed: string[];
+  notes: string[];
 }
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
@@ -70,7 +76,15 @@ const mayTakeFrom = (from: Host) => async (p: string) => !from.peers || (await f
  * workspace `to`. `names` are the two workspaces' names, for the commits.
  */
 export async function moveAcross(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<MovedAcross> {
-  return carry(from, to, await plan(from, path, to, folder, names), names);
+  const { landed, ...moved } = await carry(from, to, await plan(from, path, to, folder, names), names);
+  return { ...moved, notes: await toldOfArrival(from, to, landed, names) };
+}
+
+/** The workspace moved into told what arrived, and from where (0798): what its components say they did. */
+async function toldOfArrival(from: Host, to: Host, landed: string[], names: { from: string; to: string }): Promise<string[]> {
+  if (!landed.length) return [];
+  const key = await workspaceKey(from).catch(() => null);
+  return key ? to.features.movedIn(landed, { workspace: key, name: names.from }) : [];
 }
 
 /** What became of several moved at once: where each went, and what they left behind, as for one. */
@@ -78,6 +92,7 @@ export interface MovedAllAcross {
   paths: string[];
   left: string[];
   stayed: string[];
+  notes: string[];
 }
 
 /**
@@ -101,14 +116,16 @@ export async function moveAllAcross(from: Host, paths: string[], to: Host, folde
     if (dests.has(p.dest)) throw new HttpError(409, `Two named ${p.dest.slice(p.dest.lastIndexOf('/') + 1)} cannot both go into ${folder.replace(/\/+$/, '') || 'the top level'} of ${names.to}`);
     dests.add(p.dest);
   }
-  const moved: MovedAcross[] = [];
+  const moved: Carried[] = [];
   for (const p of going) moved.push(await carry(from, to, p, names));
+  const notes = await toldOfArrival(from, to, moved.flatMap((m) => m.landed), names);
   // A document linking to one moved, itself moved after: not left behind.
   const gone = (d: string) => going.some((p) => d === p.rel || within(d, p.rel) || p.paths.includes(d));
   return {
     paths: moved.map((m) => m.path),
     left: [...new Set(moved.flatMap((m) => m.left))].filter((d) => !gone(d)),
     stayed: moved.flatMap((m) => m.stayed),
+    notes,
   };
 }
 
@@ -151,12 +168,15 @@ async function plan(from: Host, path: string, to: Host, folder: string, names: {
   return { rel, abs, isFolder, dest, own, paths, carried, target };
 }
 
+/** A move done, before the workspace it went to is told: what became of it, and the paths it landed at there. */
+type Carried = Omit<MovedAcross, 'notes'> & { landed: string[] };
+
 /** A move checked (`plan`) done: there first, then out of here. */
-async function carry(from: Host, to: Host, planned: Planned, names: { from: string; to: string }): Promise<MovedAcross> {
+async function carry(from: Host, to: Host, planned: Planned, names: { from: string; to: string }): Promise<Carried> {
   const { rel, abs, isFolder, dest, own, paths, carried, target } = planned;
   const mayTake = mayTakeFrom(from);
 
-  let result: MovedAcross | null = null;
+  let result: Carried | null = null;
   await from.serial(async () => {
     await from.requireWritable();
     // Saved first: what is typed in it is in the file before it is read.
@@ -192,7 +212,7 @@ async function carry(from: Host, to: Host, planned: Planned, names: { from: stri
     if (isFolder) await removeEmptyFolders(abs);
     else for (const f of [...from.features.foldersOf(rel), own]) await removeEmptyFolders(from.resolvePath(f, { link: 'self' }));
     await from.commitPaths(taken, `Move ${rel} to ${names.to}`);
-    result = { path: dest, left, stayed };
+    result = { path: dest, left, stayed, landed: files.map((f) => f.path) };
   });
   await followOrders(from, (orders) => ordersAfterDelete(orders, rel), `Order after moving ${rel} to ${names.to}`);
   void from.features.emit('delete', { path: rel, folder: isFolder });

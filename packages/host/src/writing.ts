@@ -17,8 +17,8 @@ import { access, lstat, mkdir, readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { HostPorts } from './host-ports.js';
 import { isoTime } from './repository.js';
-import { bodyLimit, SENT, servedBy, withStatus, type Context, type Route } from './http-core.js';
-import { WRITING } from '@kuraa-writer/core-routes';
+import { bodyLimit, SENT, servedBy, withStatus, type Route } from './http-core.js';
+import { HISTORY, WRITING } from '@kuraa-writer/core-routes';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './base/errors.js';
@@ -37,11 +37,6 @@ const TYPES: Record<string, string> = {
   // The images that can be added, as the kernel names their types; and others that may be in a workspace.
   ...IMAGE_MIME, jpeg: 'image/jpeg', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', pdf: 'application/pdf',
   txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', json: 'application/json',
-};
-
-const send = (c: Context, status: number, body: unknown) => {
-  c.res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-  c.res.end(JSON.stringify(body));
 };
 
 /**
@@ -506,19 +501,11 @@ export const writingRoutes: Route[] = [
     const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null, folders);
     return withStatus(done.added.some((f) => !f.existed) ? 201 : 200, done);
   }),
-  {
-    method: 'GET',
-    path: '/api/storage',
-    handle: async (c) => send(c, 200, { history: await historySize(c.host) }),
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/commits\/([0-9a-f]{4,40})$/,
-    handle: async (c) => {
-      const commit = await c.host.git.commit(c.params[0]!);
-      if (!commit) throw new HttpError(404, 'No such commit');
-      send(c, 200, { author: commit.author.name, date: isoTime(commit.author) });
-    },
-  },
+  served(HISTORY.storage, async (c) => ({ history: await historySize(c.host) })),
+  served(HISTORY.commit, async (c) => {
+    const commit = await c.host.git.commit(c.params.hash);
+    if (!commit) throw new HttpError(404, 'No such commit');
+    return { author: commit.author.name, date: isoTime(commit.author) };
+  }),
 ];
 

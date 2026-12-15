@@ -28,7 +28,7 @@
 // nothing its keys sign counts.
 import { hashing } from './base/crypto.js';
 import * as z from 'zod';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).

@@ -6,7 +6,7 @@
 import { keyedHashing } from './base/crypto.js';
 import { pipeline, type Duplex } from 'node:stream';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import type { SecretPair } from '../keys.js';
+import type { SecretPair } from './base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { PeerLink, TunnelAsk } from './link.js';

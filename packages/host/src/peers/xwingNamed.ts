@@ -9,7 +9,7 @@ import { isHexKey, isSignature } from './shapes.js';
 import { identityKeyOf, personFile, statementNumber, type Person } from './person.js';
 import { xwingKeyMessage, xwingStatementMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
-import { writePrivate } from '../keys.js';
+import { writePrivate } from './base/keys.js';
 import { signHex, type SigningKey } from '../signer.js';
 
 /** A device's X-Wing key as its identity named it (0755): what a record of kind `xwing` carries. */

@@ -15,7 +15,7 @@ import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
 import { isHidden } from './packs.js';
 import type { DeviceFor, Person } from './person.js';
-import type { SecretPair } from '../keys.js';
+import type { SecretPair } from './base/keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';

@@ -16,7 +16,7 @@ import { recordKey, type MemberRecord } from './records.js';
 import { latestBy } from './recordIndex.js';
 import type { BaseOrder } from './recordStore.js';
 import { recordsKey } from './who.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 
 /** How long closing waits for the base before going on (ms). */
 const CLOSE_MS = 5000;

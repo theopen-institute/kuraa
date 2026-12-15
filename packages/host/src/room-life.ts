@@ -94,7 +94,7 @@ export class RoomLife {
   onClientChange(room: string, user: PresenceUser | null): void {
     const rec = this.port.rooms().named(room);
     if (!rec) return;
-    rec.dirty = true;
+    rec.edited();
     if (user) rec.contributors.set(user.email || user.name, user);
     // Stopping: what comes now is saved by close (or kept for the next start), never by a wait set going that outlives it.
     if (this.port.closed()) return;
@@ -147,7 +147,7 @@ export class RoomLife {
     this.port.rooms().renew(rec, this.host.workspace);
     rec.leaveSession();
     rec.state = state;
-    if (!leading) rec.dirty = false;
+    if (!leading) rec.editsLeftToLeader();
     void this.host.serial(async () => {
       if (leading) {
         try {

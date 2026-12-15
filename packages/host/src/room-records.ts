@@ -17,7 +17,15 @@ export interface RoomTimers {
   own?: NodeJS.Timeout;
 }
 
-/** A room as the host keeps it: made by newRecord, the one place a room is constructed. */
+/** What a new room is made from (newRecord): its file as read, and whether it holds edits kept from before (dirty). */
+export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'> & { dirty?: boolean };
+
+/**
+ * A room as the host keeps it: made by newRecord, the one place a room is constructed. What its fields say of the room
+ * changes only through its methods (the transitions below), each saying what it means for the room:
+ * - dirty: the room holds what its file does not (edited), until that is taken to be written (editsTaken);
+ * - uncommitted: its file holds what no commit does (toCommit), until committed (allCommitted).
+ */
 export class RoomRecord {
   /** Its key on this host (recordKey): one room for a file on a branch. */
   readonly key: string;
@@ -61,10 +69,16 @@ export class RoomRecord {
    * session, edits not yet written (their text: a new session starts from it, afresh).
    */
   state: Uint8Array | null;
+  #dirty = false;
+  #uncommitted = false;
   /** Client edits not yet serialized to the file. */
-  dirty = false;
+  get dirty(): boolean {
+    return this.#dirty;
+  }
   /** Flushed but not committed. */
-  uncommitted = false;
+  get uncommitted(): boolean {
+    return this.#uncommitted;
+  }
   /**
    * The hash of the file's text (as `lastHash`) when it was known to be the
    * branch's committed version: committing then has nothing to do. Null: not known.
@@ -106,7 +120,7 @@ export class RoomRecord {
   timers: RoomTimers = {};
 
   /** A new room, in no session yet (newRecord). */
-  constructor(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'>, workspace: string, openedIn: string | null) {
+  constructor(init: RecordInit, workspace: string, openedIn: string | null) {
     this.key = init.key;
     this.path = init.path;
     this.branch = init.branch;
@@ -115,6 +129,7 @@ export class RoomRecord {
     this.previous = init.previous;
     this.lastHash = init.lastHash;
     this.state = init.state;
+    this.#dirty = init.dirty ?? false;
     this.bases = init.baseCommit ? [init.baseCommit] : [];
     this.openedIn = openedIn;
     this.room = roomName(workspace, this);
@@ -184,7 +199,7 @@ export class RoomRecord {
     this.session = session;
     this.state = state;
     this.leading = false;
-    this.dirty = false;
+    this.#dirty = false;
     this.flushedSv = null;
     this.waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
@@ -198,6 +213,52 @@ export class RoomRecord {
   fileSeen(text: string, parsed: ParsedDocument = this.type.parse(text)): void {
     this.previous = parsed;
     this.lastHash = blobId(text);
+  }
+
+  // What the room holds that its file does not (dirty), and what its file holds that no commit does (uncommitted).
+
+  /** Edited (by someone in it, a change merged in, an edit made from outside it): the room holds what its file does not, to be written. */
+  edited(): void {
+    this.#dirty = true;
+  }
+
+  /**
+   * What the room holds taken to be written to its file (flushNow, as it serializes it), or found in its file or a
+   * commit already: dirty again only by what comes after.
+   */
+  editsTaken(): void {
+    this.#dirty = false;
+  }
+
+  /** Left, in a session another device led: what it held is that device's to write, not this one's. */
+  editsLeftToLeader(): void {
+    this.#dirty = false;
+  }
+
+  /** Its file (or a companion of it, 0082) holds what no commit does: to be committed. */
+  toCommit(): void {
+    this.#uncommitted = true;
+  }
+
+  /** What its file holds is in a commit now (one made, or nothing to commit). */
+  allCommitted(): void {
+    this.#uncommitted = false;
+  }
+
+  /**
+   * Its file put back as committed (`text`), for the branch to move (integrate): what it held, written and not
+   * committed, is held in the room as edits to write again, merged with what comes.
+   */
+  fileRestored(text: string): void {
+    this.fileSeen(text);
+    this.#dirty = true;
+    this.#uncommitted = false;
+  }
+
+  /** Closed for good (its file gone, or its branch): nothing of it left to write, commit or keep for a next start. */
+  nothingToKeep(): void {
+    this.#dirty = false;
+    this.#uncommitted = false;
   }
 }
 
@@ -223,7 +284,7 @@ export function roomKey(rec: RoomRecord): string {
 }
 
 /** A new room, in no session yet: `openedIn`, the space whose readers it is opened for (null: the workspace's own). */
-export function newRecord(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'>, workspace: string, openedIn: string | null): RoomRecord {
+export function newRecord(init: RecordInit, workspace: string, openedIn: string | null): RoomRecord {
   return new RoomRecord(init, workspace, openedIn);
 }
 

@@ -164,8 +164,7 @@ export class RoomOpening {
   private installRecord(p: PreparedRecord): RoomRecord {
     // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
     const openedIn = p.branch === this.port.onBranch() ? this.host.spaces?.spaceOf(p.path) ?? null : null;
-    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state }, this.host.workspace, openedIn);
-    rec.dirty = p.dirty;
+    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty }, this.host.workspace, openedIn);
     rec.needsOutsideCheck = p.needsOutsideCheck;
     rec.keptCompanions = p.keptCompanions;
     rec.draft = p.draft;

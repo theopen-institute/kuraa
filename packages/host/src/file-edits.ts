@@ -190,7 +190,7 @@ export class FileEdits {
     rec.fileSeen(next);
     if (ours !== live) this.port.applyDoc(rec, rec.type.parse(ours).doc, ours);
     // The room holds more than the file: written from it by the device that leads it.
-    rec.dirty = true;
+    rec.edited();
     if (leads(rec)) await this.host.flushNow(rec);
   }
 

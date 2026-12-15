@@ -114,7 +114,7 @@ export class Saving {
     // What features keep in the room, as it is with this document (0082).
     const view = this.port.featureView(rec);
     const text = rec.type.serialize(doc, rec.previous);
-    rec.dirty = false;
+    rec.editsTaken();
     if (text !== rec.previous.text || notText) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
       const making = rec.draft && !existsSync(abs);
@@ -139,13 +139,13 @@ export class Saving {
         }
       } catch (e) {
         // Not written (on Windows another program may hold the file): the edits wait, and it is tried again.
-        rec.dirty = true;
+        rec.edited();
         this.saveFailed(rec, e);
         throw e;
       }
       rec.lastHash = blobId(text);
       rec.previous = rec.type.parse(text);
-      rec.uncommitted = true;
+      rec.toCommit();
       rec.lastFlushAt = new Date().toISOString();
       this.port.broadcast(rec, { type: 'flushed', at: rec.lastFlushAt, hash: rec.lastHash });
       // Committed after the usual wait, even if a commit made meanwhile let go of the one set for it.
@@ -164,7 +164,7 @@ export class Saving {
           await writeAtomic(this.host.resolvePath(c), kept);
         }
         rec.companions.add(c);
-        rec.uncommitted = true;
+        rec.toCommit();
       }
       rec.keptCompanions = null;
     }
@@ -174,12 +174,12 @@ export class Saving {
         const written = await this.host.features.writeRoom(rec.path, rec.type, doc, rec.previous, view, rec.mine);
         for (const c of written) rec.companions.add(c);
         if (written.length) {
-          rec.uncommitted = true;
+          rec.toCommit();
           if (!rec.timers.commit) this.host.commitSoon(rec.room);
         }
       } catch (e) {
         // Tried again at the next save: the document's own text is written.
-        rec.dirty = true;
+        rec.edited();
         this.host.log(`could not write what features keep beside ${rec.path}: ${(e as Error).message}`);
       }
     }
@@ -267,7 +267,7 @@ export class Saving {
         // branch checked out, beside where the file was, and the room closed, its people sent there (branchGone).
         if (!(await this.host.git.commitAt(`refs/heads/${rec.branch}`))) {
           if (now === rec.previous.text && !rec.uncommitted && !companions.length) {
-            rec.dirty = false;
+            rec.editsTaken();
             return null;
           }
           await this.port.branchGone(rec, now);
@@ -281,7 +281,7 @@ export class Saving {
         const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st };
         committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
         rec.fileSeen(now);
-        rec.dirty = false;
+        rec.editsTaken();
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
         // put back as the branch checked out has them.
         for (const c of companions) {
@@ -298,7 +298,7 @@ export class Saving {
       throw e;
     }
     this.saveRecovered(rec);
-    rec.uncommitted = false;
+    rec.allCommitted();
     await this.port.roomCache().unmarkWritten(rec);
     // On the branch checked out, the file is now as committed (a commit, or nothing to commit).
     if (st.branch === rec.branch) rec.committedHash = rec.lastHash;

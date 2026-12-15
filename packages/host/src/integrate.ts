@@ -122,9 +122,7 @@ export class Integrator {
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
         const text = before ?? '';
-        rec.fileSeen(text);
-        rec.dirty = true;
-        rec.uncommitted = false;
+        rec.fileRestored(text);
       }
       // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
       // they were where they could not be. A file moved is not deleted (renames).

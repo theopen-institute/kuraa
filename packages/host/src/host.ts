@@ -335,7 +335,7 @@ export class Host implements HostPorts, HostServed {
   private readonly integrator: Integrator = new Integrator(this, {
     mergeTypes: () => this.mergeTypes,
     rooms: () => this.desk.records,
-    checkOutside: (rec) => this.outside.checkOutside(rec),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
@@ -345,7 +345,7 @@ export class Host implements HostPorts, HostServed {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
-    checkOutside: (rec) => this.outside.checkOutside(rec),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
@@ -416,7 +416,7 @@ export class Host implements HostPorts, HostServed {
     rooms: () => this.desk.records,
     relay: () => this.relay,
     broadcast: (rec, message) => this.broadcast(rec, message),
-    checkOutside: (rec) => this.outside.checkOutside(rec),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     ensureRecord: (turn, path) => this.desk.opener.ensureRecord(turn, path),
     commitSpaceOn: (id, branch, paths, message) => this.commits.commitSpaceOn(id, branch, paths, message),
   });
@@ -980,7 +980,7 @@ export class Host implements HostPorts, HostServed {
       for (const rec of this.desk.records.values()) {
         try {
           await this.flushNow(rec);
-          await this.commitNow(rec);
+          await this.commitNow(turn, rec);
           // This person's own, from a room another device leads (0082).
           if (!leads(rec)) await this.desk.saving.writeOwn(turn, rec);
         } catch (e) {
@@ -1845,8 +1845,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Commit the room's file, with each contributor since the last commit as co-author. */
-  commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
-    return this.desk.saving.commitNow(rec, message, at);
+  commitNow(turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+    return this.desk.saving.commitNow(turn, rec, message, at);
   }
 
   /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
@@ -2144,9 +2144,9 @@ export class Host implements HostPorts, HostServed {
     const rec = await this.desk.opener.roomHere(path);
     // Written and committed (where this device leads the room), so the commit it is rendered from holds it (0081).
     if (rec) {
-      await this.serial(async () => {
+      await this.serial(async (turn) => {
         await this.flushNow(rec);
-        await this.commitNow(rec);
+        await this.commitNow(turn, rec);
       });
     }
   }

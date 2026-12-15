@@ -296,12 +296,12 @@ describe('what the review of the host found', () => {
     // An edit that reaches the host while the room's last commit is being made (several git commands long).
     const commitNow = host.commitNow.bind(host);
     let late = 0;
-    host.commitNow = async (rec, message) => {
+    host.commitNow = async (turn, rec, message) => {
       if (rec.path === 'notes.md' && !late++) {
         c.write(insertAt(c.read(), 'The tide', 'By then '));
         await until(() => !!host.roomText(rec.room)?.includes('By then The tide'), 5000, 'the late edit to reach the host');
       }
-      return commitNow(rec, message);
+      return commitNow(turn, rec, message);
     };
     const res = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
     expect(res.status).toBe(200);
@@ -321,7 +321,7 @@ describe('what the review of the host found', () => {
     // Typing that never stops: something more arrives during every commit of the room.
     const commitNow = host.commitNow.bind(host);
     const arrived: string[] = [];
-    host.commitNow = async (rec, message) => {
+    host.commitNow = async (turn, rec, message) => {
       if (rec.path === 'other.md' && arrived.length < 40 && !c.messages.some((m) => m.type === 'gone')) {
         const word = `word${arrived.length} `;
         c.write(insertAt(c.read(), 'Other', word));
@@ -329,7 +329,7 @@ describe('what the review of the host found', () => {
         while (Date.now() < end && !host.roomText(rec.room)?.includes(word)) await sleep(10);
         if (host.roomText(rec.room)?.includes(word)) arrived.push(word);
       }
-      return commitNow(rec, message);
+      return commitNow(turn, rec, message);
     };
     const res = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'other.md', to: 'moved.md' }) });
     expect(res.status).toBe(200);

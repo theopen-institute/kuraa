@@ -122,9 +122,9 @@ export class RoomLife {
     if (!rec) return;
     // Leaving a file saves it, by the device that leads its session; the room stays open, in its session, a while.
     if (leads(rec)) {
-      void this.host.serial(async () => {
+      void this.host.serial(async (turn) => {
         await this.host.flushNow(rec);
-        await this.host.commitNow(rec);
+        await this.host.commitNow(turn, rec);
       }).catch((e) => this.host.log(`saving on leaving failed: ${e}`));
     }
     rec.used();
@@ -153,7 +153,7 @@ export class RoomLife {
       if (leading) {
         try {
           await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
+          await this.host.commitNow(turn, rec);
         } catch (e) {
           this.host.log(`could not save ${rec.path} on leaving it: ${(e as Error).message}`);
         }
@@ -210,7 +210,7 @@ export class RoomLife {
       this.port.relay().release(rec.room);
       return;
     }
-    this.host.serial(async () => {
+    this.host.serial(async (turn) => {
       // Not if it was taken up again meanwhile.
       if (this.port.relay().clients(rec.room) > 0 || this.port.relay().isOpen(rec.room) || this.port.rooms().get(rec.key) !== rec || rec.timers.drop) return;
       // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
@@ -218,7 +218,7 @@ export class RoomLife {
       if (rec.dirty || rec.uncommitted) {
         try {
           await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
+          await this.host.commitNow(turn, rec);
         } catch {
           // Said, and tried again (saveFailed).
         }

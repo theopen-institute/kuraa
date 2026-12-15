@@ -192,11 +192,11 @@ export class Saving {
   async commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
     // A named version of a room another device leads: made there, where its text is written (0077).
     if (message !== undefined && !leads(rec) && this.host.peerRooms) return this.host.peerRooms.askVersion(rec.room, message);
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       // Where git is, read once for the write and the commit (0613 2H): nothing here moves it between the two.
       const at = await this.host.readGitState();
       await this.host.flushNow(rec, at);
-      return this.host.commitNow(rec, message, at);
+      return this.host.commitNow(turn, rec, message, at);
     });
   }
 
@@ -206,7 +206,7 @@ export class Saving {
    * onto that branch by its ref alone (commitToBranch), never onto another's.
    * Nothing is committed while git is in the middle of an operation. `at`: where git is, as its caller has just read it.
    */
-  async commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+  async commitNow(_turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
     if (!leads(rec) || rec.gone) return null;
     const st = at ?? (await this.host.readGitState());
@@ -317,7 +317,7 @@ export class Saving {
    * Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). Not that
    * of a room for another branch: what is brought in or synced is not held up by it (said, and tried again: saveFailed).
    */
-  async commitAll(_turn: Turn, message?: string): Promise<void> {
+  async commitAll(turn: Turn, message?: string): Promise<void> {
     const branch = (await this.host.readGitState()).branch;
     let failed: unknown = null;
     for (const rec of [...this.port.rooms().values()]) {
@@ -325,7 +325,7 @@ export class Saving {
         // Read once for each room's write and commit (0613 2H): afresh for the next, as git may be busy by then.
         const at = await this.host.readGitState();
         await this.host.flushNow(rec, at);
-        await this.host.commitNow(rec, message, at);
+        await this.host.commitNow(turn, rec, message, at);
       } catch (e) {
         if (rec.branch !== branch) continue;
         failed ??= e;

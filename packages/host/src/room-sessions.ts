@@ -112,11 +112,11 @@ export class RoomSessions {
     stopTimers(rec, ['lead']);
     rec.notWaitingToLead();
     if (!rec.leading) return;
-    void this.host.serial(async () => {
+    void this.host.serial(async (turn) => {
       if (!rec.leading || this.host.peerRooms?.mayLead(rec.room)) return;
       try {
         await this.host.flushNow(rec);
-        await this.host.commitNow(rec);
+        await this.host.commitNow(turn, rec);
       } catch (e) {
         this.host.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
       }
@@ -160,9 +160,9 @@ export class RoomSessions {
   async settleRoom(name: string): Promise<void> {
     const rec = this.port.rooms().named(name);
     if (!rec || !leads(rec)) return;
-    await this.host.serial(async () => {
+    await this.host.serial(async (turn) => {
       await this.host.flushNow(rec);
-      await this.host.commitNow(rec);
+      await this.host.commitNow(turn, rec);
     });
   }
 

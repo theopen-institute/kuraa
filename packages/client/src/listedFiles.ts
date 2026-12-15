@@ -158,14 +158,19 @@ export function useListedFiles(ctx: ListedFilesContext) {
     }
   });
 
+  /** A file of the list, as shown (with its live title), by path: the list not made again for it (0834). */
+  const shownFileAt = (p: string) => {
+    const f = listedByPath.value.get(p);
+    return f && live(f);
+  };
   /**
-   * A file of the list, as shown (with its live title), by path; or one of the owner's kept from the list (0687), as
-   * the host has it, so a pane opened on it from Settings › Workspace knows what it is.
+   * The same; or one of the owner's kept from the list (0687), as the host has it, so a pane opened on it from
+   * Settings › Workspace knows what it is.
    */
   const fileAt = (p: string | null) => {
     if (!p) return null;
-    const f = listedByPath.value.get(p);
-    if (f) return live(f);
+    const f = shownFileAt(p);
+    if (f) return f;
     const unlisted = fileByPath.value.get(p);
     return unlisted?.unlisted ? unlisted : null;
   };
@@ -180,5 +185,5 @@ export function useListedFiles(ctx: ListedFilesContext) {
     document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
   });
 
-  return { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, treeListed, fileAt, nameOf, fileName };
+  return { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, listed, shownFiles, shownFileAt, treeFiles, treeListed, fileAt, nameOf, fileName };
 }

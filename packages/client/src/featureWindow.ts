@@ -299,5 +299,6 @@ function contextItem(i: WindowMenuItem): ContextItem {
     ...(i.swatch ? { swatch: i.swatch } : {}),
     ...(i.title ? { title: i.title } : {}),
     ...(i.testid ? { testid: i.testid } : {}),
+    ...(i.edit ? { edit: i.edit } : {}),
   };
 }

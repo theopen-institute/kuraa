@@ -222,9 +222,25 @@ async function renderPageFile(pages: readonly RendererPage[], name: string): Pro
   return null;
 }
 
-/** One of the programs the page runs (RENDER_TOOLS_PATH), as this host's renderers have it; 404 for anything else. */
-export async function serveRenderTool(name: string, res: ServerResponse, pages: readonly RendererPage[]): Promise<void> {
-  const tool = await renderPageFile(pages, name);
+/**
+ * A render tool's name as asked (under RENDER_TOOLS_PATH, as the URL has it), decoded; null for one no renderer could
+ * mean (0792 A5): escapes that are not UTF-8, an empty part, `.` or `..`, a backslash or a NUL. What a renderer's
+ * `file()` is given is a name of its own list, never a path to follow.
+ */
+export function renderToolName(asked: string): string | null {
+  let name: string;
+  try {
+    name = decodeURIComponent(asked);
+  } catch {
+    return null;
+  }
+  return name.split('/').some((p) => !p || p === '.' || p === '..' || p.includes('\\') || p.includes('\0')) ? null : name;
+}
+
+/** One of the programs the page runs (RENDER_TOOLS_PATH), by its name as asked, as this host's renderers have it; 404 for anything else. */
+export async function serveRenderTool(asked: string, res: ServerResponse, pages: readonly RendererPage[]): Promise<void> {
+  const name = renderToolName(asked);
+  const tool = name === null ? null : await renderPageFile(pages, name);
   if (!tool) {
     res.writeHead(404, { 'content-type': 'text/plain' });
     return void res.end('Not found');

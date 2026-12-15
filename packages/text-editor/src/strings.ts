@@ -51,8 +51,16 @@ export const S = messages('editor', {
     barFades: 'Fade the formatting bar while you type',
     barFadesAbout: 'It comes back when you move the pointer, select text or leave the text.',
   },
-  /** Beside a selection. */
-  selection: 'What to do with the selection',
+  /** The text's right-click menu (0791). */
+  menu: {
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    noSuggestions: 'No suggestions',
+    learn: 'Add to Dictionary',
+    /** Where the browser does not let the page cut, copy or paste: how to do it instead. */
+    byKeys: message('This browser lets Kuraa do that only from the keyboard: {keys}.', 'keys'),
+  },
   /** A past version, or an outside edit's copy, in the document's place (PastVersion.vue). */
   past: {
     readOnly: '· read only',

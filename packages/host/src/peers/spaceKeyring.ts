@@ -1,21 +1,26 @@
 // A workspace's space keys on this device (0073, step 2): the epochs and lockboxes it holds (spaceKeys.ts), kept in
-// space-keys.json beside its records, and passed only among the devices of each space's readers. Part of a workspace's
-// node (node.ts), which it reaches through KeyringContext.
+// space-keys.json beside its records, and passed on to the devices that are to have them. Part of a workspace's node
+// (node.ts), which it reaches through KeyringContext.
 //
-// - **Who reads, for sealing:** a space's audience alone (Policy.audienceReaders: readers only, no server, the owner
-//   where named), as 0073 decided; not today's reading, where the owner and servers read every space (0110), which
-//   step 5 replaces. A reader's device seals for every device of every reader, as each person's statements for their
-//   devices name their box keys, and for each reader's backup key.
-// - **Passed only among readers' devices:** a device says to each device whose person reads a space a hash of what it
+// - **Who reads, for sealing:** a space's audience alone (Policy.audienceReaders: its readers; never a server; the
+//   owner only where named, or by their rule that they read everything, as readers agreed: 0073 step 5). A reader's
+//   device seals each epoch's key for every device of every reader, to the X-Wing key each person's identity named for
+//   it (0755) or else its box key, and for each reader's backup key.
+// - **Made as a space is sealed:** before sealedPacks.ts appends a pack of a space this device's person reads (the
+//   everyone-space's too, in a sealed workspace: 0757), it asks for the epoch to seal under (prepare): a new one where a
+//   key the latest was sealed for reads no more, so nothing written after someone stops reading is sealed under a key
+//   they held. And as the members change (sealToNamed), as a newcomer opens what its invite link was given
+//   (sealForLink, fromLink), and after a recovery (recover).
+// - **Passed among readers' devices:** a device says to each device whose person reads a space a hash of what it
 //   holds of it, and sends its records where the other's differ (as gossip.ts does for the workspace's records); it
-//   takes them only from such a device.
-// - **Kept by carriers too, against a quantum computer** (0755): in a sealed workspace, epochs and lockboxes sealed
-//   `xwing-1` (carriable) go to and from every device, as packs do (sealedPacks.ts, 0073 step 6): a carrier (a server, a
+//   takes them from such a device.
+// - **Kept by carriers too, against a quantum computer** (0755): in a sealed workspace, epochs and lockboxes sealed to
+//   X-Wing keys (carriable) go to and from every device, as packs do (sealedPacks.ts, 0073 step 6): a carrier (a server, a
 //   computer of full history) keeps those of the spaces its person does not read, made by a reader's key, and passes
 //   them on; a reader takes them from it as from a reader, judged by who made them (SpaceKeys). So a reader whose
 //   epoch changed while it was away takes its new key from any carrier. X25519 lockboxes still go among readers alone.
-// - **Made only when asked** (prepare): before sealing, by a reader's device. Nothing seals with them yet (step 3), so
-//   nothing asks in the app: until then they are made by the tests alone.
+// - **Keys opened, never written:** an epoch's key is the signer's (0743); this keyring keeps only the names of those
+//   opened here, in memory.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writePrivate } from '../keys.js';
@@ -41,7 +46,10 @@ export interface KeyringContext {
   readonly identity: Identity;
   /** Whose a device is (its person's identity ID), as the records said when the members last changed. */
   personOfDevice(device: string): string | null;
+  /** The devices let in that may be told of keys: not one held back (0670). */
   links(): Iterable<PeerLink>;
+  /** A device that let this one in, held back until another shows it in (0670: node.ts): told nothing, answered nothing. */
+  heldBack(device: string): boolean;
   signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
@@ -194,7 +202,7 @@ export class SpaceKeyring {
   private sealingToNamed = false;
 
   /**
-   * Each epoch this device opens, of each space its person reads, sealed `xwing-1` to a reader's device whose X-Wing
+   * Each epoch this device opens, of each space its person reads, sealed `xwing-2` to a reader's device whose X-Wing
    * key was named after the epoch was sealed to it (0777): sealed then to its box key, a lockbox carriers do not keep
    * (0755), so that while that device was away its key could come only from another reader. Now carriers keep it, and a
    * reader who was away takes its key from any of them. Done as the members change (one of them may name a key); how
@@ -352,7 +360,7 @@ export class SpaceKeyring {
 
   /** Say to a device let in what this one holds of each space they share (a hash of each). */
   async say(link: PeerLink): Promise<void> {
-    if (!link.accepted || link.closed) return;
+    if (!link.accepted || link.closed || this.ctx.heldBack(link.key)) return;
     const r = await this.readers();
     const have: Record<string, string> = {};
     for (const [space, all] of await this.sharedWith(link.key, r)) have[space] = spaceDigest(await this.view(space, all));
@@ -392,7 +400,8 @@ export class SpaceKeyring {
         }
         if ((await this.keep(taken)).length) this.sayAll();
       }
-      if (m.have) {
+      // A device held back (0670) is answered nothing: what it said is asked of it again once it is shown in (sayKeys).
+      if (m.have && !this.ctx.heldBack(link.key)) {
         const differ: Record<string, string> = {};
         const send: SpaceKeyRecord[] = [];
         for (const [space, digest] of Object.entries(m.have).slice(0, 10_000)) {

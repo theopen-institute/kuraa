@@ -101,12 +101,24 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
       if (o.hub() === hub && c) keptSlots.value = c;
     }, () => undefined);
   }, { immediate: true });
+  /** The switches asked for last: a reply that a later one overtook is not taken, so a switch never flips back. */
+  let asked = 0;
   return {
     choices: () => kept.value ?? local.value,
     keptByHub: () => kept.value !== null,
     set: async (id, on) => {
       if (kept.value) {
-        kept.value = await o.hub().setDeviceFeature(id, on);
+        // Shown switched at once: the hub answers only once every workspace has taken it, which may be seconds.
+        const before = kept.value;
+        const n = ++asked;
+        kept.value = { ...before, [id]: on };
+        try {
+          const now = await o.hub().setDeviceFeature(id, on);
+          if (n === asked) kept.value = now;
+        } catch (e) {
+          if (n === asked) kept.value = before;
+          throw e;
+        }
         return;
       }
       local.value = { ...local.value, [id]: on };

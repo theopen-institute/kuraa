@@ -49,9 +49,10 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   const editor = page.getByTestId('editor');
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-  // A passage selected, then Comment: a box just below it, the passage shown meanwhile; Enter saves.
+  // A passage selected, then Comment, by the ＋ in the margin at its line (0791): a box just below it, the passage shown
+  // meanwhile; Enter saves.
   await editor.locator('p', { hasText: 'council' }).selectText();
-  await page.getByTestId('annotations-comment').click();
+  await page.getByTestId('comment-new').click();
   const box = page.getByTestId('comment-box');
   await expect(box).toBeVisible();
   await expect(editor.locator('.annotations-now')).toHaveText('After the flood, I never trusted the council.');
@@ -88,10 +89,10 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
 
   // A comment begun (⌥⌘M) and clicked away from: kept open while something is typed in it; Esc drops it.
   // The keys act on the editor's selection, which it reads from the page's a moment after selectText (selectionchange):
-  // a key pressed before then finds the caret where the thread left it, nothing selected. Its actions beside the
-  // selection say it has it.
+  // a key pressed before then finds the caret where the thread left it, nothing selected. The ＋ in the margin says it
+  // has it.
   await editor.locator('p', { hasText: 'Nobody' }).selectText();
-  await expect(page.getByTestId('annotations-comment')).toBeVisible();
+  await expect(page.getByTestId('comment-new')).toBeVisible();
   await page.keyboard.press(`${mod}+Alt+m`);
   await expect(box).toBeVisible();
   await page.keyboard.type('Half a thought');
@@ -167,8 +168,14 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(page.getByTestId('component-page:comments')).toBeVisible();
   await page.getByTestId('settings-close').click();
   await editor.locator('p', { hasText: 'council' }).selectText();
-  // Nothing beside the selection: coding is off here too.
-  await expect(page.getByTestId('selection-actions')).toHaveCount(0);
+  // Nothing to do with the selection (0791): no ＋ in the margin, nothing of comments' or coding's (off here too) in the
+  // text's right-click menu, which has the text's own.
+  await expect(page.getByTestId('comment-new')).toHaveCount(0);
+  await editor.locator('p', { hasText: 'council' }).click({ button: 'right', position: { x: 12, y: 8 } });
+  await expect(page.getByTestId('text-menu:copy')).toBeVisible();
+  await expect(page.getByTestId('annotations-comment')).toHaveCount(0);
+  await expect(page.getByTestId('annotations-code')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await openComponents(page, 'workspace');
   saved = page.waitForResponse((r) => r.url().endsWith('/api/features/comments') && r.request().method() === 'PATCH');
   await page.getByTestId('feature-comments').check();
@@ -196,7 +203,11 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('menu-comments-show')).toBeVisible();
   await page.keyboard.press('Escape');
+  // Comment from the text's right-click menu (0791), on the passage selected: the menu leaves it selected.
   await editor.locator('p', { hasText: 'Nobody' }).selectText();
+  await editor.locator('p', { hasText: 'Nobody' }).click({ button: 'right', position: { x: 12, y: 8 } });
+  await expect(page.getByTestId('text-menu:cut')).toBeVisible();
+  await expect(page.getByTestId('text-menu:paste')).toBeVisible();
   await page.getByTestId('annotations-comment').click();
   await expect(page.getByTestId('comment-box')).toBeVisible();
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
@@ -236,7 +247,7 @@ test('comments: a reply box open in the panel leaves the focus where the person 
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
   await editor.locator('p', { hasText: 'council' }).selectText();
-  await page.getByTestId('annotations-comment').click();
+  await page.getByTestId('comment-new').click();
   await page.keyboard.type('Which council?');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
@@ -342,7 +353,7 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await annotationsOn(page, true);
   const editor = page.getByTestId('editor');
   await editor.locator('p', { hasText: 'dawn' }).selectText();
-  await page.getByTestId('annotations-comment').click();
+  await page.getByTestId('comment-new').click();
   await page.keyboard.type('Which dawn?');
   await page.keyboard.press('Enter');
   await expect(editor.locator('.comments-commented')).toHaveText('The sea came in at dawn.');

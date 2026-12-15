@@ -613,7 +613,8 @@ export class Peers {
 
   /** The devices connected of this workspace, accepted. */
   private workspaceLinks(): PeerLink[] {
-    return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id);
+    // Not a device held back (0670: node.ts, heldBack): nothing of this device's is sent it, its device data neither.
+    return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id && !this.node.heldBack(l.key));
   }
 
   syncAll(): Promise<string> {

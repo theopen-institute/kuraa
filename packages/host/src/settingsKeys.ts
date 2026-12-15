@@ -317,7 +317,7 @@ export class SettingsKeys {
   /** The key `seal` sealed to `to`'s box (or its X-Wing key: 0755), signed by this computer (0655). */
   private sealedEntry(to: string, box: string, key: Buffer, signing: SigningKey): Required<SealedFor> {
     const id = keyId(key);
-    const sealed = sealToKey(box, key);
+    const sealed = sealToKey(box, key, 'kuraa-settings-key');
     return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: signHex('device', signing, sealedForMessage(to, box, id, sealed)) };
   }
 
@@ -329,7 +329,7 @@ export class SettingsKeys {
     const xwing = await xwingKeys(this.o.person).catch(() => null);
     const xwingHex = xwing?.publicKey.toString('hex') ?? null;
     const to = entry?.box && entry.box === xwingHex ? xwing! : box;
-    const key = sealedBy(entry, me, box.publicKey.toString('hex'), id, me, mine, xwingHex) ? openSealedTo(to, entry!.sealed) : null;
+    const key = sealedBy(entry, me, box.publicKey.toString('hex'), id, me, mine, xwingHex) ? openSealedTo(to, entry!.sealed, 'kuraa-settings-key') : null;
     if (!key || keyId(key) !== id) {
       this.o.log(`your settings' key: another computer of yours made a new one; waiting for one that has it to seal it to this one`);
       return null;

@@ -10,7 +10,7 @@ import type { WorkspaceDocument, WorkspaceHere, WorkspacesChange, WorkspacesServ
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { HttpError, NotAllowed } from './errors.js';
-import { readPlain } from './feature-disk.js';
+import { utf8OrNull } from './feature-disk.js';
 import { editablePath, featurePath } from './feature-paths.js';
 import type { Host } from './host.js';
 import { workspaceKeys } from './imports.js';
@@ -141,7 +141,7 @@ export class WorkspacesHere {
           if (live !== undefined) return o.maxBytes !== undefined && Buffer.byteLength(live) > o.maxBytes ? null : live;
         }
         try {
-          return await readPlain(host.resolvePath(path), o?.maxBytes);
+          return utf8OrNull(await host.readPlainPath(path, o?.maxBytes));
         } catch {
           return null;
         }

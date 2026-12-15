@@ -8,13 +8,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
+import fc from 'fast-check';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { checkMessage } from '../src/peers/messages.js';
 import { SpaceKeyring } from '../src/peers/spaceKeyring.js';
-import { lockboxFor, makeEpoch, makeLockbox, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, XWING_SEAL, SEAL, type BoxPair, type Lockbox } from '../src/peers/spaceKeys.js';
+import { lockboxFor, makeEpoch, makeLockbox, MOST_AFTER, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, XWING_SEAL, SEAL, type BoxPair, type Lockbox } from '../src/peers/spaceKeys.js';
 import { xwingMake } from '../src/signerCore.js';
 import { evaluate, startAfter } from './policyOf.js';
 
@@ -65,6 +66,8 @@ interface Device {
   carries: boolean;
   ring: SpaceKeyring;
   links: FakeLink[];
+  /** Devices this one holds back (0670): told nothing until they are shown in. */
+  held: Set<string>;
 }
 
 /** What every device knows of the workspace: one policy and one set of devices, changed by the test; whether it is sealed. */
@@ -122,14 +125,15 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
-  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing ? xwingMake() : null, carries: !!o.carries, links: [] as FakeLink[] } as unknown as Device;
+  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing ? xwingMake() : null, carries: !!o.carries, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
   const identity = { policy: async () => world.policy, sealing: async () => sealing() } as unknown as Identity;
   d.ring = new SpaceKeyring({
     stateDir: () => dir,
     workspace: () => WS,
     identity,
     personOfDevice: (k) => world.devices.find((x) => hex(x.signing) === k)?.of?.id ?? null,
-    links: () => d.links as unknown as PeerLink[],
+    links: () => d.links.filter((l) => !d.held.has(l.key)) as unknown as PeerLink[],
+    heldBack: (k) => d.held.has(k),
     signingKeyNow: async () => d.signing,
     box: async () => d.box,
     xwing: async () => d.xwing,
@@ -214,6 +218,30 @@ describe('a space’s keys', () => {
     expect((await laptop.ring.records()).length).toBe(held);
   });
 
+  it('give a device held back nothing (0670): no lockbox said or answered, until it is shown in', async () => {
+    world.devices = [];
+    world.sealed = true;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const phone = device(ada);
+    const bos = device(bo);
+    // Bo's device let Ada's phone in by a link it did not make: held back there.
+    phone.held.add(hex(bos.signing));
+    await join2(phone, bos);
+    const made = await phone.ring.prepare(SPACE);
+    expect(made).not.toBeNull();
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toBeNull();
+    // Bo's device says what it holds: answered nothing.
+    await bos.ring.say(bos.links[0] as unknown as PeerLink);
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toBeNull();
+    // Shown in: what the phone holds is said, and Bo's device opens the key.
+    phone.held.clear();
+    await phone.ring.say(phone.links[0] as unknown as PeerLink);
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toEqual(made!.key);
+  });
+
   it('make a new epoch before sealing once a reader is gone, which opens those before it, and not for them', async () => {
     world.devices = [];
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -261,6 +289,34 @@ describe('a space’s keys', () => {
     expect(await bos.ring.prepare(SPACE)).toEqual(next);
   });
 
+  it('made by the dozen by one reader’s device: each next epoch follows as many as one may, and is read by all (0792, A3)', async () => {
+    world.devices = [];
+    world.sealed = false;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const laptop = device(ada);
+    const bos = device(bo);
+    await join2(laptop, bos);
+    // Bo's device, at fault, makes forty epochs at once, each sealed for Ada's laptop: all heads, as Bo reads.
+    const flood = Array.from({ length: MOST_AFTER + 8 }, () => makeEpoch(WS, SPACE, bos.signing, []));
+    const fromBo = laptop.links.find((l) => l.to === bos)!;
+    const records = flood.flatMap(({ epoch, key }) => [epoch, makeLockbox(WS, SPACE, epoch.id, key, hex(laptop.box), bos.signing)]);
+    await laptop.ring.take(fromBo as unknown as PeerLink, { type: 'space-keys', records: JSON.parse(JSON.stringify(records)) });
+    // The next follows as many as a record may: one Bo's device, and this one read again, takes; the one after, the rest.
+    const first = (await laptop.ring.prepare(SPACE))!;
+    await settle();
+    const made = (await laptop.ring.records(SPACE)).find((r) => r.kind === 'epoch' && r.id === first.epoch)!;
+    expect(made.kind === 'epoch' && made.after.length).toBe(MOST_AFTER);
+    expect(readSpaceKeyRecord(JSON.parse(JSON.stringify(made)))).not.toBeNull();
+    expect(await bos.ring.open(SPACE, first.epoch)).toEqual(first.key);
+    // Sealed on until there is one head again: a few epochs, each read by Bo's device.
+    let next = first;
+    for (let i = 0; i < 4; i++) next = (await laptop.ring.prepare(SPACE))!;
+    await settle();
+    expect(await laptop.ring.prepare(SPACE)).toEqual(next);
+    expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
+    for (const { epoch } of flood) expect(await laptop.ring.open(SPACE, epoch.id)).not.toBeNull();
+  });
+
   it('open again after a recovery, by the backup key, for a device that had none of them', async () => {
     world.devices = [];
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -288,7 +344,7 @@ describe('a space’s keys', () => {
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
   });
 
-  it('are sealed xwing-1 to a device whose X-Wing key its identity named, X25519 to one with none; each opens its own (0755)', async () => {
+  it('are sealed xwing-2 to a device whose X-Wing key its identity named, X25519 to one with none; each opens its own (0755)', async () => {
     world.devices = [];
     world.sealed = false;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -307,7 +363,7 @@ describe('a space’s keys', () => {
     expect(openLockbox(forLaptop, laptop.xwing!)).toEqual(made.key);
     expect(openLockbox(forLaptop, laptop.box)).toBeNull();
     expect(await bos.ring.open(SPACE, made.epoch)).toEqual(made.key);
-    // Its X-Wing key named later for Bo's device too: the next sealing is under a new epoch, sealed xwing-1 to it.
+    // Its X-Wing key named later for Bo's device too: the next sealing is under a new epoch, sealed xwing-2 to it.
     bos.xwing = xwingMake();
     const next = (await laptop.ring.prepare(SPACE))!;
     await settle();
@@ -317,7 +373,7 @@ describe('a space’s keys', () => {
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
   });
 
-  it('kept by carriers in a sealed workspace: epochs and xwing-1 lockboxes, never X25519 ones, given back to a reader who missed them (0755)', async () => {
+  it('kept by carriers in a sealed workspace: epochs and xwing-2 lockboxes, never X25519 ones, given back to a reader who missed them (0755)', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -332,7 +388,7 @@ describe('a space’s keys', () => {
     await join2(laptop, phone);
     const made = (await laptop.ring.prepare(SPACE))!;
     await settle();
-    // Cy's computer and the server, which do not read the space, carry it: its epoch and its xwing-1 lockboxes alone.
+    // Cy's computer and the server, which do not read the space, carry it: its epoch and its xwing-2 lockboxes alone.
     for (const carrier of [cys, server]) {
       const held = await carrier.ring.records(SPACE);
       expect(held.some((r) => r.kind === 'epoch' && r.id === made.epoch)).toBe(true);
@@ -383,4 +439,85 @@ describe('a space’s keys', () => {
     // Done once: nothing more to seal.
     expect(await laptop.ring.sealToNamed()).toBe(0);
   });
+});
+
+// Readers come and go at random while devices seal and meet (0792, A3): whatever happens, no epoch a device seals under
+// once someone stops reading opens with any key of theirs, from every record anyone holds, unless they read again after;
+// and once every device has met, an epoch sealed under opens on every reader's device, and on no one else's.
+describe('a space’s keys, as readers come and go (properties)', () => {
+  const RUNS = Number(process.env.KURAA_FUZZ_RUNS ?? 25);
+  const SEED = Number(process.env.KURAA_FUZZ_SEED ?? 792);
+  type Step = { t: 'prepare'; d: number } | { t: 'readers'; bo: boolean; cy: boolean } | { t: 'meet'; a: number; b: number } | { t: 'settle' };
+  const step: fc.Arbitrary<Step> = fc.oneof(
+    { arbitrary: fc.record({ t: fc.constant('prepare' as const), d: fc.nat({ max: 3 }) }), weight: 4 },
+    { arbitrary: fc.record({ t: fc.constant('readers' as const), bo: fc.boolean(), cy: fc.boolean() }), weight: 2 },
+    { arbitrary: fc.record({ t: fc.constant('meet' as const), a: fc.nat({ max: 3 }), b: fc.nat({ max: 3 }) }), weight: 2 },
+    { arbitrary: fc.record({ t: fc.constant('settle' as const) }), weight: 1 },
+  );
+
+  it('never seal for someone who stopped reading, and open for every reader once all have met', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 14 }), async (steps) => {
+        world.devices = [];
+        world.sealed = false;
+        pending.length = 0;
+        const readersOf = (withBo: boolean, withCy: boolean) => [ada, ...(withBo ? [bo] : []), ...(withCy ? [cy] : [])];
+        let readers = readersOf(true, false);
+        world.policy = policyWith({ t: 'space', id: SPACE, audience: readers.map((p) => p.id) });
+        // Ada's laptop and phone, Bo's device and Cy's.
+        const devices = [device(ada), device(ada), device(bo), device(cy)];
+        const met = new Set<string>();
+        const meet = async (a: number, b: number) => {
+          const pair = `${Math.min(a, b)}-${Math.max(a, b)}`;
+          if (a === b || met.has(pair)) return;
+          met.add(pair);
+          await join2(devices[a]!, devices[b]!);
+        };
+        /** Each epoch sealed under, the step it was, and who read the space then. */
+        const sealedUnder: { epoch: string; at: number; readers: Set<string> }[] = [];
+        /** Who read the space after each step. */
+        const history: Set<string>[] = [];
+        for (const [i, s] of steps.entries()) {
+          if (s.t === 'prepare') {
+            const r = await devices[s.d]!.ring.prepare(SPACE);
+            if (r) sealedUnder.push({ epoch: r.epoch, at: i, readers: new Set(readers.map((p) => p.id)) });
+          } else if (s.t === 'readers') {
+            readers = readersOf(s.bo, s.cy);
+            world.policy = policyWith({ t: 'space', id: SPACE, audience: readers.map((p) => p.id) });
+          } else if (s.t === 'meet') await meet(s.a, s.b);
+          else await settle();
+          history.push(new Set(readers.map((p) => p.id)));
+        }
+        await settle();
+        const opens = async (epoch: string, p: typeof bo) => {
+          const all = (await Promise.all(devices.map((d) => d.ring.records(SPACE)))).flat();
+          return new SpaceKeys(all, () => true).keyOf(epoch, [...devices.filter((d) => d.of === p).map((d) => d.box), p.backup]);
+        };
+
+        // Never: from every record any device holds, by any key of someone who did not read as an epoch was sealed
+        // under, and has not read since.
+        for (const { epoch, at, readers: then } of sealedUnder) {
+          for (const p of [bo, cy]) {
+            if (then.has(p.id) || history.slice(at).some((h) => h.has(p.id))) continue;
+            expect(await opens(epoch, p), `${p === bo ? 'Bo' : 'Cy'} opens ${epoch.slice(0, 8)}…`).toBeNull();
+          }
+        }
+
+        // Once all have met: Ada's laptop seals, every reader's device opens it, and no one else.
+        for (let a = 0; a < devices.length; a++) for (let b = a + 1; b < devices.length; b++) await meet(a, b);
+        await settle();
+        const ids = new Set(readers.map((p) => p.id));
+        const last = await devices[0]!.ring.prepare(SPACE);
+        expect(last).not.toBeNull();
+        await settle();
+        for (const d of devices) {
+          if (ids.has(d.of!.id)) expect(await d.ring.open(SPACE, last!.epoch), 'a reader’s device opens the latest').toEqual(last!.key);
+          else expect(await opens(last!.epoch, d.of!)).toBeNull();
+        }
+        // Asked again, by any reader's device: the same epoch.
+        for (const d of devices.filter((x) => ids.has(x.of!.id))) expect((await d.ring.prepare(SPACE))?.epoch).toBe(last!.epoch);
+      }),
+      { numRuns: RUNS, seed: SEED },
+    );
+  }, 300_000);
 });

@@ -22,8 +22,10 @@
 // A **carrier** (step 4: a server of a sealed workspace) reads no space. It is told every reader's log of the
 // workspace, keeps each bound to a current reader's signing key whole, unopened (no key: its blocks as they came,
 // sealed), and so passes them on to readers who meet it and not each other. It counts what it keeps against each
-// log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more, and clears what the log's own
-// device says it keeps no more (its older snapshot).
+// log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more (a week after, UNREAD_GRACE_MS, so
+// that what that device lent comes back to it first: 0756), and clears what the log's own device says it keeps no more
+// (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
+// that device writes after, under an epoch it still holds, is not taken in.
 //
 // **Any device a carrier** (step 6): in a sealed workspace a device that keeps the full history (a computer; a phone
 // keeps the current content) carries, in the same way, every log of the spaces its person does not read, as it reads
@@ -1056,6 +1058,12 @@ export class SealedPacks {
     const state = await this.load();
     const entry = state.theirs[coreKey];
     if (!entry) return;
+    // Its device's person reads its space no more (taken out of it, or out of the workspace): nothing more of it read,
+    // as nothing of it would be brought in (bringing.ts, spaceAccess), while a device taken out, sealing under an epoch
+    // it still holds, could go on filling this one's repository with packs no one brings in. Read again once they read
+    // it again (said again, taken: retry).
+    const r = await this.readers();
+    if (!r.reads(r.personOfKey.get(entry.binding.by), entry.binding.space)) return;
     // What a personal backup holds of it first (step 4c): it may hold what no device met now does.
     const backed = this.backed.get(coreKey);
     if (backed) {

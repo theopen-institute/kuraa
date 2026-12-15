@@ -799,15 +799,20 @@ describe('equal members, and forks', () => {
     expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
     expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(true);
     await until(async () => (await c.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Joe’s');
-    // Held back: Joe's work does not reach Bo's device.
+    // Held back: Joe's work does not reach Bo's device, by any way: not as a file, nor as its commit among Bo's objects
+    // (plain git, or a sealed pack log: 0778).
     await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'held.md', content: '# Held\n' }) });
+    await until(() => git(dirC, 'log', '-1', '--format=%H', '--', 'held.md') !== '', 15_000, 'Joe’s file committed');
+    const heldCommit = git(dirC, 'log', '-1', '--format=%H', '--', 'held.md');
     await new Promise((r) => setTimeout(r, 4000 * SLOW));
     expect(existsSync(join(dirB, 'held.md'))).toBe(false);
+    expect(() => git(dirB, 'cat-file', '-e', heldCommit)).toThrow();
     expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
     // Ada's device back: it shows Bo's in, as Joe's now holds the records it holds; the hold ends, and work flows.
     const back = await start(dirA);
     await until(() => !c.host.peers!.node.heldBack(bKey), 30_000, 'Bo’s device no longer held back on Joe’s');
-    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(false);
+    // Written down a moment after (confirmHeld).
+    await until(() => !existsSync(join(dirC, '.git', 'kuraa', 'held-back.json')), 10_000, 'the hold no longer written down');
     await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
     await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Joe’s file on Bo’s device');
     expect(back).toBeTruthy();

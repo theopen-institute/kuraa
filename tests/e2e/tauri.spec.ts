@@ -885,7 +885,7 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
       expect(facts.online).toBe(true);
       // A tap felt on the trackpad, and the system's pop-up menus (0369, step 4): each command answered, not refused.
       // A menu itself is not shown: it would wait for a choice.
-      expect(report).toMatchObject({ haptics: '1.0', popupMenus: '1.2' });
+      expect(report).toMatchObject({ haptics: '1.0', popupMenus: '1.3' });
       expect(await app.evaluate(`window.kuraaPlatform.call('haptics', 'impact', ['light']).then(() => 'felt')`)).toBe('felt');
     } else {
       expect(report.spelling).toBeUndefined();
@@ -971,11 +971,13 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
     if (!(await app.visible()) || (await app.evaluate<string>('document.visibilityState')) !== 'visible') return;
     await click(app, 'document-menu-button');
     await click(app, 'menu-read-aloud');
-    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!document.querySelector('.read-aloud-word')?.textContent;`), { timeout: 30_000 });
-    const first = await app.evaluate<string>(`document.querySelector('.read-aloud-word').textContent`);
-    await app.waitFor(`(() => { const w = document.querySelector('.read-aloud-word'); return !!w && w.textContent !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
+    // The word marked: painted over the text (0790), else its span.
+    const word = `(() => { const h = window.CSS?.highlights?.get('read-aloud-word'); return h ? ([...h][0]?.toString() ?? '') : (document.querySelector('.read-aloud-word')?.textContent ?? ''); })()`;
+    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!${word};`), { timeout: 30_000 });
+    const first = await app.evaluate<string>(word);
+    await app.waitFor(`(() => { const w = ${word}; return !!w && w !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
     await click(app, 'read-aloud-stop');
-    await app.waitFor(`!document.querySelector('.read-aloud-word')`);
+    await app.waitFor(`!${word}`);
   } finally {
     await app.quit();
   }

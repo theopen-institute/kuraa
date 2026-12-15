@@ -96,7 +96,7 @@ export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type P
 export { personTag } from './person-word.js';
 export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
 export { forServerDevice, youDir, type YouSource } from './youStore.js';
-export { lockForProcess, processAlive } from './processLock.js';
+export { lockForProcess, lockHolder, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A server device's person's present key (0174, step 2): changes to the workspace signed in their browser.
 // What a server keeping an identity signs with it for a device of its person's (0702), one type for both (0713).

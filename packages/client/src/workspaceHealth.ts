@@ -78,14 +78,16 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   }
   // Past versions this device let go of (0756): a device keeping the whole history that answered wrongly for them, or
   // none that answered, and what could not be fetched back.
+  // Each said experimental, as letting them go is (0803).
   const past = f.counted?.pastVersions;
-  if (past?.checked?.wrong) out.push({ level: 'failing', text: S.health.pastWrong(at(past.checked.at)) });
-  else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at)) });
-  if (past?.lacking) out.push({ level: 'failing', text: S.health.pastLacking(past.lacking.versions, at(past.lacking.at)) });
+  const experimental = (text: string) => `${text} ${S.health.pastExperimental}`;
+  if (past?.checked?.wrong) out.push({ level: 'failing', text: experimental(S.health.pastWrong(at(past.checked.at))) });
+  else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: experimental(S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at))) });
+  if (past?.lacking) out.push({ level: 'failing', text: experimental(S.health.pastLacking(past.lacking.versions, at(past.lacking.at))) });
   const whole = f.counted?.wholeCopies;
   // None known is failing only where a device let past versions go (0771), relying on one; one whole copy is not warned
   // of, only said where it is, in the all-well line.
-  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: S.health.noWholeCopy });
+  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy) });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));

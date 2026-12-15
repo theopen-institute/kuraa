@@ -674,7 +674,8 @@ export async function serveComponentFile(clients: readonly ComponentClient[] | u
     return notFound();
   }
   const c = clients?.find((x) => x.id === id && x.version === version);
-  if (!c || parts.some((p) => !p || p.startsWith('.') || p.includes('\\'))) return notFound();
+  // Each part a name (0792 A5): not `..` nor a dotfile, nor a `/` or `\` decoded from an escape, nor a NUL.
+  if (!c || parts.some((p) => !p || p.startsWith('.') || p.includes('/') || p.includes('\\') || p.includes('\0'))) return notFound();
   const type = TYPES[extname(parts[parts.length - 1]!).toLowerCase()];
   if (!type || (req.method !== 'GET' && req.method !== 'HEAD')) return notFound();
   let file: string;

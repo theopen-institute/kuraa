@@ -8,8 +8,7 @@
 // unchanged is not even hashed again. A file that could not be read is remembered as such (in memory alone where
 // it took too long: tried again another time).
 import { hashing } from './crypto.js';
-import { constants } from 'node:fs';
-import { mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { join } from 'node:path';
@@ -55,14 +54,14 @@ export class ShownTexts {
   constructor(private readonly o: ShownTextsOptions) {}
 
   /** A shown file's text, by its format; null where it has none, or it cannot be read within the bounds. */
-  async textOf(abs: string, path: string, type: ShownType): Promise<ShownText | null> {
+  async textOf(opened: () => Promise<FileHandle>, path: string, type: ShownType): Promise<ShownText | null> {
     const read = type.text;
     if (!read) return null;
     const maxBytes = this.o.maxBytes ?? MAX_BYTES;
     let fh;
     try {
-      // Never through a link (the path was checked part by part already; this is its last part, now).
-      fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      // Never through a link, nor one put in its path since it was checked (the host's opening: workspace-paths.ts, 0792 F6).
+      fh = await opened();
     } catch {
       return null;
     }

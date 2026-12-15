@@ -868,7 +868,7 @@ declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListene
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.3";
+    readonly 'kuraa.host': "6.4";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.host.credentials': "1.1";
     readonly 'kuraa.host.downloads': "1.1";
@@ -881,6 +881,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.compile-folder': "1.0";
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
+    readonly 'kuraa.moved-in': "1.0";
     readonly 'kuraa.draft-text': "1.0";
     readonly 'kuraa.render-links': "1.0";
     readonly 'kuraa.outside-links': "1.0";
@@ -1342,11 +1343,20 @@ interface OtherWorkspaceStyleFiles {
  * @since kuraa.host 6.2
  */
 interface OtherWorkspaces {
-    /** Every style of the other workspaces open here. */
+    /**
+     * Every style of the other workspaces open here.
+     * @may workspaces.styles
+     */
     styles(): Promise<OtherWorkspaceStyle[]>;
-    /** One style's files, by its workspace's key and its id; null where it is not there (or is larger than a style may be). */
+    /**
+     * One style's files, by its workspace's key and its id; null where it is not there (or is larger than a style may be).
+     * @may workspaces.styles
+     */
     styleFiles(workspace: string, id: string): Promise<OtherWorkspaceStyleFiles | null>;
-    /** Whether your own styles are kept here (0471, step 5): where this host keeps your settings. */
+    /**
+     * Whether your own styles are kept here (0471, step 5): where this host keeps your settings.
+     * @may workspaces.styles
+     */
     keepsYours(): Promise<boolean>;
     /**
      * A style kept as one of your own (0471, step 5), with your settings, offered in every workspace of yours: its files,
@@ -1371,6 +1381,28 @@ interface OtherWorkspaces {
      * @may you.styles
      */
     removeYours(id: string): Promise<void>;
+    /**
+     * The files this part declares (its `files`, as each workspace's own settings for it name them) in the person's other
+     * workspaces open here, as they are on the disk, read only (0798: coding finding a code in another workspace's
+     * codebook): each workspace's keys and name, and those of its files that are there and are text. None where the host is
+     * not the person's own (a server's).
+     * @may workspaces.own
+     * @since kuraa.host 6.4
+     */
+    ownFiles(): Promise<OtherWorkspaceFiles[]>;
+}
+/**
+ * Another workspace's files a part declares (`OtherWorkspaces.ownFiles`): its keys, the same on all its devices (its own
+ * ID, then `root-` and the start of its first commit), its name here, and each file there by its path, as text.
+ * @since kuraa.host 6.4
+ */
+interface OtherWorkspaceFiles {
+    keys: string[];
+    name: string;
+    files: {
+        path: string;
+        text: string;
+    }[];
 }
 interface NewFile {
     path: string;
@@ -1587,9 +1619,8 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
     exportStyles(): Promise<BroughtExportStyle[]>;
     /**
      * The person's other workspaces on this computer, as far as a part may read them: their export styles (0471, step 4:
-     * a house style kept in a workspace of its own, imported into others), as each last committed them. Refuses, saying
-     * so, where its manifest does not say it may.
-     * @may workspaces.styles
+     * a house style kept in a workspace of its own, imported into others), as each last committed them; and its own files
+     * there (0798). Each member refuses, saying so, where its manifest does not say it may.
      * @since kuraa.host 6.2
      */
     otherWorkspaces: OtherWorkspaces;
@@ -2031,6 +2062,24 @@ interface SendBackTo {
 /** `kuraa.send-back` 1.x, a contribution point: what goes back to a document from its companion elsewhere (the slot, `sendBack`). */
 declare const SEND_BACK: ContributionPoint<SendBackTo>;
 /**
+ * Files moved into the workspace from another of the person's (0393, 0798): told to each feature in use here once they
+ * are committed here, with the paths they arrived at and the workspace they came from (its key, the same on all its
+ * devices, and its name), so that what of its own they need can follow them (coding: the codes their codings name).
+ * Returns a sentence for the move's note (what it did), or null. One that throws or rejects is logged, and the move
+ * stands.
+ */
+interface MovedIn {
+    arrived(o: {
+        paths: string[];
+        from: {
+            workspace: string;
+            name: string;
+        };
+    }): Promise<string | null> | string | null;
+}
+/** `kuraa.moved-in` 1.x, a contribution point: files moved into the workspace from another of the person's (0798). */
+declare const MOVED_IN: ContributionPoint<MovedIn>;
+/**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
  * opens; null for none. The host begins the draft with that text, the fields features give a new document
@@ -2444,5 +2493,5 @@ interface WorkspacesService {
  */
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

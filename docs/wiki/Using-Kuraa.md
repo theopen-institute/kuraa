@@ -37,7 +37,9 @@ At its foot, **Disk use**, for the host's owner: what each workspace takes on th
 many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
 much is free on the disk; added up from the disk each time Settings opens
 ([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
-device* (the full history: every device's default, phones too), or *fetched when opened* (the current content). Kept,
+device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
+experimental, and said so in its option, under it while chosen and in Health
+([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). Kept,
 the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
@@ -59,7 +61,12 @@ Backspace straight afterwards undoes the conversion. The full list is in
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
-yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). A document can be typed
+yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Right-click the text for
+its menu: the spelling of the word (in the desktop app), **Cut**, **Copy** and **Paste**, then what can be done with
+the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and in a table its rows and columns; hold ⇧
+for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
+touch screen what can be done with a selection is in the bar at the foot
+([decision 0791](../decisions/0791-the-texts-right-click-menu.md)). A document can be typed
 in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
 ([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
@@ -397,7 +404,7 @@ in the list (on a free ElevenLabs plan, the voices you added from its Voice Libr
 chosen for you; and where a voice cannot read, the player stays open and says why, above its voices, so you can choose another there
 ([0785](../decisions/0785-a-voice-its-account-cannot-use.md)).
 A PDF is read from a passage you select in it (**Read
-Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
+Aloud** in its right-click menu; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a
 passage you select, chapter after chapter, its pages turned as the reading goes on, a click on a word moving it; its
 notes and the numbers calling them, page numbers, tables and figure captions are left out, as are the chapters a book
@@ -749,6 +756,17 @@ paragraph** the link is in. Enter gives the code there and takes the link out of
 a concept map that named no code is made to name the one given. Undo puts the link back
 ([0589](../decisions/0589-links-to-concept-maps-made-codes.md)).
 
+Codings that come into a workspace from another, by **Move to…** another workspace, bring their codes with them: each
+code they use that this workspace's codebook lacks is added, with the codes it is under, from the codebook of the
+workspace they came from, and the move's note says how many. Those codes are there for now: Codes shows them *from
+Fieldwork*, say, with **Keep**, and as any code they can be merged into one of this codebook's or deleted. A code the
+codebook does not hold for some other reason (Coding was off where they landed, or the codebook could not be changed)
+is shown by its name where another workspace on this computer has it, *Distrust (from Fieldwork)*, and clicking it
+offers **Add to this codebook**, or adding every code from there used here; Codes lists them too, under *Used here, not
+in this codebook*. One no codebook on the computer holds says *A code not in this codebook*, and **Name this code…**
+gives it a name, or makes it one with a code you choose, so that every coding of it comes back at once
+([0798](../decisions/0798-codes-that-come-with-a-move.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,
@@ -794,13 +812,14 @@ width, Find) are in a bar at the top of its pane, where a document's formatting 
 ⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
 ⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
 ([decision 0764](../decisions/0764-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
-**highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
+**highlighted** or **commented** on from its right-click menu (after **Copy**; on a touch screen from the bar at
+the file's foot), or commented on from the speech bubble with ＋ beside the page, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
-which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same bar
+which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same menu
 codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
 click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
-([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
+([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
@@ -808,8 +827,9 @@ the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); 
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
 document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
-highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the bar above a passage you select, each kept
-by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
+by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
+then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). Left with nothing written in it (no title, no text, or both typed and
@@ -828,7 +848,7 @@ folder are added to it as they are, a folder with everything in it; or copy them
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…** (any file's: its fields and, shared, its permissions), **Rename…** and **Delete**, or a folder
-for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as any change made outside, but links to it are not changed to follow it, as **Rename…** and **Move to…** change them. The list works from the keyboard as a tree: arrows move and open folders,
+for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as a move, as **Rename…** and **Move to…** make one, where Kuraa can tell it is the same file (the same contents, or the same name and much the same text): a document's comments, codings and pictures go with it, and links to it follow ([decision 0800](../decisions/0800-a-move-made-in-the-file-browser.md)). Where it cannot tell (a document renamed and edited at once, or deleted), what was kept beside it stays where it was, its name greyed, its tip saying *Kept beside report.md, which is no longer here*. The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order

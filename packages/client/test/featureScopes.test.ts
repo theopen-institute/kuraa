@@ -130,6 +130,41 @@ describe('a device’s features, kept on the device', () => {
     await nextTick();
   });
 
+  it('a switch is shown at once; a reply a later switch overtook never flips it back; one refused goes back', async () => {
+    let kept: Record<string, boolean> = {};
+    const replies: (() => void)[] = [];
+    const hub = {
+      deviceFeatures: vi.fn(async () => kept),
+      deviceSlots: vi.fn(async () => ({})),
+      // The hub answers once every workspace has taken it: here, when the test says.
+      setDeviceFeature: vi.fn((id: string, on: boolean) => {
+        kept = { ...kept, [id]: on };
+        const now = kept;
+        return new Promise<Record<string, boolean>>((resolve) => replies.push(() => resolve(now)));
+      }),
+    } as unknown as HubApi;
+    inBrowser = browsers.one;
+    const device = useDeviceFeatures({ hub: () => hub, owner: () => true });
+    await vi.waitFor(() => expect(device.keptByHub()).toBe(true));
+    const on = device.set('podman', true);
+    expect(device.choices()).toEqual({ podman: true });
+    const off = device.set('podman', false);
+    expect(device.choices()).toEqual({ podman: false });
+    // The first reply comes after the second switch: not taken.
+    replies[0]!();
+    await on;
+    expect(device.choices()).toEqual({ podman: false });
+    replies[1]!();
+    await off;
+    expect(device.choices()).toEqual({ podman: false });
+    // Refused: shown as it was.
+    vi.mocked(hub.setDeviceFeature).mockRejectedValueOnce(new Error('no'));
+    await expect(device.set('podman', true)).rejects.toThrow('no');
+    expect(device.choices()).toEqual({ podman: false });
+    device.stop();
+    await nextTick();
+  });
+
   it('are the browser’s where the hub keeps none (a host set up with flags)', async () => {
     const hub = { deviceFeatures: vi.fn(async () => null), deviceSlots: vi.fn(async () => null) } as unknown as HubApi;
     inBrowser = browsers.one;

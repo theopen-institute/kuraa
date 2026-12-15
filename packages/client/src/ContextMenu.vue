@@ -41,6 +41,11 @@ export interface ContextItem {
   /** What it says when pointed at. */
   title?: string;
   /**
+   * One of the system's own edits (0791: Cut, Copy, Paste in a text's menu): the System's menu draws its own item,
+   * which the system does (`run` not called); this menu runs `run`.
+   */
+  edit?: 'cut' | 'copy' | 'paste';
+  /**
    * Makes something new (0516: Add a workspace…): ＋ in the ✓ column, at the left of its words, and both in the accent
    * colour, as an action rather than one more of the things listed; not in italics, which say *not here* (0496). The
    * System's menu shows its words plain.
@@ -98,7 +103,8 @@ const at = { getBoundingClientRect: () => new DOMRect(props.x, props.y, 0, 0) };
 /** What had focus when it opened: it gets it back. */
 const opener = document.activeElement as HTMLElement | null;
 const giveBack = () => {
-  if (opener?.isConnected) opener.focus();
+  // Not scrolled to it: a scroll closes what the item chosen opens (a code box, 0794), and the place has not moved.
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
 };
 
 /**
@@ -108,7 +114,7 @@ const giveBack = () => {
  */
 const drawn = props.items.some((i) => i.icons?.length || i.status?.icon === 'syncing')
   ? null
-  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}), ...(item.disabled ? { disabled: true } : {}), ...(item.muted ? { muted: true } : {}) }]) }) ?? null);
+  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}), ...(item.disabled ? { disabled: true } : {}), ...(item.muted ? { muted: true } : {}), ...(item.edit ? { edit: item.edit } : {}) }]) }) ?? null);
 const elsewhere = ref(!!drawn);
 drawn?.then(
   (id) => {

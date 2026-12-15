@@ -11,7 +11,7 @@ use x_wing::{Decapsulate, Decapsulator, KeyExport};
 use zeroize::Zeroizing;
 
 use crate::acts::Act;
-use crate::roles::refusal;
+use crate::roles::{open_refusal, refusal};
 use crate::signed::Signings;
 
 /// Whose key signs (signerCore.ts, Role): an identity's, or a device's.
@@ -76,37 +76,59 @@ pub const TAG: usize = 16;
 pub const KEY: usize = 32;
 pub const SEAL: usize = 48;
 
-/// X-Wing's sizes (0755): its public key, and its ciphertext; `xwing-1`'s overhead, the ciphertext, a nonce and a tag.
+/// X-Wing's sizes (0755): its public key, and its ciphertext; `xwing-2`'s overhead (as `xwing-1`'s), the ciphertext, a
+/// nonce and a tag.
 pub const XWING_PUBLIC: usize = x_wing::ENCAPSULATION_KEY_SIZE;
 pub const XWING_CT: usize = x_wing::CIPHERTEXT_SIZE;
 pub const XWING_SEAL: usize = XWING_CT + NONCE + TAG;
-/// What `xwing-1` binds to what it seals (its associated data): the host's xwing.ts says the same.
-const XWING_AD: &[u8] = b"kuraa-xwing-1";
 
-/// `plain` sealed `xwing-1` to an X-Wing public key (0755): X-Wing's ciphertext, then a nonce, then `plain` sealed with
-/// XChaCha20-Poly1305 under the secret X-Wing gives both ends. As xwing.ts's xwingSeal.
-pub fn xwing_seal(public: &[u8], plain: &[u8]) -> Result<Vec<u8>, Refused> {
+/// What `xwing-2` binds to what it seals (its associated data, 0802): what it is sealed for, and to whom (the X-Wing
+/// public key), as signerCore.ts's xwingAd. A purpose holds no NUL, so the two cannot run together.
+fn xwing_ad(purpose: &str, public: &[u8]) -> Option<Vec<u8>> {
+    if purpose.is_empty() || purpose.len() > 256 || purpose.contains('\0') {
+        return None;
+    }
+    Some([format!("kuraa-xwing-2\0{purpose}\0").as_bytes(), public].concat())
+}
+
+// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: what was sealed so before 0802 is opened still,
+// whatever it is opened for; nothing is sealed so.
+const XWING_AD_BEFORE: &[u8] = b"kuraa-xwing-1";
+
+/// What an epoch's lockbox is sealed for (0802), as signerCore.ts's lockboxPurpose.
+fn lockbox_purpose(epoch: &str) -> String {
+    format!("kuraa-lockbox:{epoch}")
+}
+
+/// `plain` sealed `xwing-2` to an X-Wing public key for `purpose` (0755, 0802): X-Wing's ciphertext, then a nonce, then
+/// `plain` sealed with XChaCha20-Poly1305 under the secret X-Wing gives both ends, bound to the purpose and the key. As
+/// signerCore.ts's xwingSeal.
+pub fn xwing_seal(public: &[u8], plain: &[u8], purpose: &str) -> Result<Vec<u8>, Refused> {
     let key = x_wing::EncapsulationKey::try_from(public).map_err(|_| Refused("Not sealed: not an X-Wing key.".into()))?;
+    let ad = xwing_ad(purpose, public).ok_or_else(|| Refused("Not sealed: not a purpose.".into()))?;
     let randomness = Zeroizing::new(random::<{ x_wing::ENCAPSULATION_RANDOMNESS_SIZE }>());
     let (ct, shared) = key.encapsulate_deterministic(&(*randomness).into());
     let shared = Zeroizing::new(<[u8; KEY]>::from(shared));
     let nonce = random::<NONCE>();
     let sealed = XChaCha20Poly1305::new((&*shared).into())
-        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad: XWING_AD })
+        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad: &ad })
         .map_err(|_| Refused("Not sealed.".into()))?;
     Ok([&ct[..], &nonce[..], &sealed].concat())
 }
 
-/// What was sealed `xwing-1` to a key, opened with it: None where it does not open.
-fn xwing_open(key: &x_wing::DecapsulationKey, sealed: &[u8]) -> Option<Vec<u8>> {
+/// What was sealed `xwing-2` for `purpose` to a key (`public`, its public half), opened with it: None where it does not
+/// open, or was sealed for another purpose or key. Sealed `xwing-1`, before 0802: opened too (TRANSITION, above).
+fn xwing_open(key: &x_wing::DecapsulationKey, public: &[u8], sealed: &[u8], purpose: &str) -> Option<Vec<u8>> {
     if sealed.len() < XWING_SEAL {
         return None;
     }
+    let ad = xwing_ad(purpose, public)?;
     let ct = x_wing::Ciphertext::try_from(&sealed[..XWING_CT]).ok()?;
     let shared = Zeroizing::new(<[u8; KEY]>::from(key.decapsulate(&ct)));
-    XChaCha20Poly1305::new((&*shared).into())
-        .decrypt(XNonce::from_slice(&sealed[XWING_CT..XWING_CT + NONCE]), Payload { msg: &sealed[XWING_CT + NONCE..], aad: XWING_AD })
-        .ok()
+    let aead = XChaCha20Poly1305::new((&*shared).into());
+    let nonce = XNonce::from_slice(&sealed[XWING_CT..XWING_CT + NONCE]);
+    let msg = &sealed[XWING_CT + NONCE..];
+    aead.decrypt(nonce, Payload { msg, aad: &ad }).or_else(|_| aead.decrypt(nonce, Payload { msg, aad: XWING_AD_BEFORE })).ok()
 }
 
 /// Whether a key (hex) is an X-Wing one: by its length, as no other key is so long.
@@ -332,10 +354,19 @@ impl Signer {
         self.signed.json()
     }
 
-    /// What was sealed to a box key, opened: None where it does not open. An X-Wing key's, sealed `xwing-1` (0755).
-    pub fn open(&self, box_key: &str, sealed: &[u8]) -> Option<Vec<u8>> {
+    /// What was sealed to a box key for `purpose`, opened for the host: None where it does not open. An X-Wing key's,
+    /// sealed `xwing-2` for that purpose (0802; or `xwing-1`, from before). Refused for a purpose not among `opens`.
+    pub fn open(&self, box_key: &str, sealed: &[u8], purpose: &str) -> Result<Option<Vec<u8>>, Refused> {
+        if let Some(why) = open_refusal(purpose) {
+            return Err(Refused(format!("Not opened: {why}.")));
+        }
+        Ok(self.opened(box_key, sealed, purpose))
+    }
+
+    /// What was sealed to a key for `purpose`, opened here: for the host (open), or to be held (a lockbox's).
+    fn opened(&self, box_key: &str, sealed: &[u8], purpose: &str) -> Option<Vec<u8>> {
         if is_xwing(box_key) {
-            return xwing_open(self.xwings.get(box_key)?, sealed);
+            return xwing_open(self.xwings.get(box_key)?, &unhex(box_key)?, sealed, purpose);
         }
         let key = self.boxes.get(box_key)?;
         if sealed.len() < SEAL {
@@ -380,12 +411,12 @@ impl Signer {
         self.held(workspace, space, earlier, &opened)
     }
 
-    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0755).
+    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-2`, for that epoch (0802).
     pub fn lockbox_seal(&self, epoch: &str, for_key: &str) -> Result<Vec<u8>, Refused> {
         let key = self.epoch(epoch)?;
         if is_xwing(for_key) {
             let public = unhex(for_key).ok_or_else(|| Refused("Not sealed: the key is not hex.".into()))?;
-            return xwing_seal(&public, &key[..]);
+            return xwing_seal(&public, &key[..], &lockbox_purpose(epoch));
         }
         let public: [u8; 32] = unhex(for_key).and_then(|b| b.try_into().ok()).ok_or_else(|| Refused("Not sealed: a box key is 32 bytes.".into()))?;
         crypto_box::PublicKey::from(public)
@@ -398,7 +429,7 @@ impl Signer {
         if sealed.len() != KEY + if is_xwing(box_key) { XWING_SEAL } else { SEAL } {
             return false;
         }
-        match self.open(box_key, sealed) {
+        match self.opened(box_key, sealed, &lockbox_purpose(epoch)) {
             Some(opened) => {
                 let opened = Zeroizing::new(opened);
                 self.held(workspace, space, epoch, &opened)

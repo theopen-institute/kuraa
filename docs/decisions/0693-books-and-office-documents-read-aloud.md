@@ -4,6 +4,10 @@ area: research
 ---
 # 0693 · Books and Office documents read aloud
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0794](0794-a-shown-files-right-click-menu.md).
+<!-- /made -->
+
 **Status: built.** Step 1: EPUBs' places, so read aloud, highlights, comments, coding and quoting on books. Step 2:
 text documents of Word and OpenDocument read aloud, the words marked on the page; spreadsheets and presentations not. Adds to
 [0254](0254-read-aloud-and-voices.md) (read aloud, which read the editor's documents and PDFs),

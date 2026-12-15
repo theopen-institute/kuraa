@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
+import { menuOnSelection, rightClickSelection } from './shownMenu.js';
 import { openComponents } from './settings.js';
 import { tinyDocx } from '../../packages/format-office/test/files.js';
 
@@ -59,16 +60,31 @@ async function fakeSpeech(page: Page, pace = 120) {
     Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
     // Each word marked in the editor, in turn, as the reading marks it.
     const marked: string[] = [];
-    new MutationObserver(() => {
-      const t = document.querySelector('.read-aloud-word')?.textContent;
+    const note = (t: string | null | undefined) => {
       if (t && t !== marked.at(-1)) marked.push(t);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    };
+    // Each word marked: painted, each highlight the page sets (0790); else its span.
+    if (typeof HighlightRegistry !== 'undefined') {
+      const set = HighlightRegistry.prototype.set;
+      HighlightRegistry.prototype.set = function (this: HighlightRegistry, name: string, h: Highlight) {
+        if (name === 'read-aloud-word') note([...h][0]?.toString());
+        return set.call(this, name, h);
+      };
+    }
+    new MutationObserver(() => note(document.querySelector('.read-aloud-word')?.textContent)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
     Object.assign(window, { __said: said, __marked: marked });
   }, pace);
 }
 
 const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
 const marked = (page: Page) => page.evaluate(() => (window as unknown as { __marked: string[] }).__marked.slice());
+/** What a mark covers as the page shows it now: its highlight painted (0790), else its spans. */
+const markNow = (page: Page, name: 'read-aloud-word' | 'read-aloud-sentence') =>
+  page.evaluate((n) => {
+    const h = window.CSS?.highlights?.get(n);
+    if (h) return [...h].map((r) => r.toString()).join('');
+    return [...document.querySelectorAll(`.${n}`)].map((e) => e.textContent).join('');
+  }, name);
 
 test('a document read aloud: each word marked as it is said, written in while it reads, the reading moved, paused, stopped', async ({ page }) => {
   const path = `runs/read-aloud-${Date.now().toString(36)}.md`;
@@ -86,13 +102,17 @@ test('a document read aloud: each word marked as it is said, written in while it
   const editor = page.getByTestId('editor');
 
   // From the ⋯ menu, with the cursor in the first paragraph: from there, a sentence at a time.
-  await editor.locator('p', { hasText: 'The tide came in' }).click({ position: { x: 2, y: 4 } });
+  const first = editor.locator('p', { hasText: 'The tide came in' });
+  await first.click({ position: { x: 2, y: 4 } });
+  const unread = await first.innerHTML();
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-read-aloud').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toBeVisible();
   await expect(player).toHaveAttribute('data-state', 'playing');
-  await expect(editor.locator('.read-aloud-sentence').first()).toContainText('The tide came in');
+  await expect.poll(() => markNow(page, 'read-aloud-sentence')).toContain('The tide came in');
+  // The marks painted over the text, not put in it (0790): the paragraph as it was, its lines broken as they were.
+  expect(await first.innerHTML()).toBe(unread);
   await expect.poll(() => marked(page)).toContain('wall.');
   expect((await said(page))[0]).toBe('The tide came in over the wall.');
   // The next passage: the rest of the paragraph, its words marked in turn.
@@ -144,7 +164,7 @@ test('a document read aloud: each word marked as it is said, written in while it
   // Stopped: the player gone, nothing marked.
   await page.getByTestId('read-aloud-stop').click();
   await expect(player).toBeHidden();
-  await expect(editor.locator('.read-aloud-word, .read-aloud-sentence')).toHaveCount(0);
+  await expect.poll(async () => (await markNow(page, 'read-aloud-word')) + (await markNow(page, 'read-aloud-sentence'))).toBe('');
 
   // ⌥⌘R starts it again from the cursor, and pauses it.
   await editor.locator('h1', { hasText: 'The harbour' }).click({ position: { x: 3, y: 8 } });
@@ -192,10 +212,18 @@ async function fakeShell(page: Page, per = 0.2, list: { id: string; name: string
     Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
     Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
     const marked: string[] = [];
-    new MutationObserver(() => {
-      const t = document.querySelector('.read-aloud-word')?.textContent;
+    const note = (t: string | null | undefined) => {
       if (t && t !== marked.at(-1)) marked.push(t);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    };
+    // Each word marked: painted, each highlight the page sets (0790); else its span.
+    if (typeof HighlightRegistry !== 'undefined') {
+      const set = HighlightRegistry.prototype.set;
+      HighlightRegistry.prototype.set = function (this: HighlightRegistry, name: string, h: Highlight) {
+        if (name === 'read-aloud-word') note([...h][0]?.toString());
+        return set.call(this, name, h);
+      };
+    }
+    new MutationObserver(() => note(document.querySelector('.read-aloud-word')?.textContent)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
     Object.assign(window, { __said: spoken, __marked: marked });
   }, { per, hostUrl: E2E.url, token: E2E.token, list });
 }
@@ -382,10 +410,18 @@ async function fakeAppPlayer(page: Page, per = 120) {
     Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
     Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
     const marked: string[] = [];
-    new MutationObserver(() => {
-      const t = document.querySelector('.read-aloud-word')?.textContent;
+    const note = (t: string | null | undefined) => {
       if (t && t !== marked.at(-1)) marked.push(t);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    };
+    // Each word marked: painted, each highlight the page sets (0790); else its span.
+    if (typeof HighlightRegistry !== 'undefined') {
+      const set = HighlightRegistry.prototype.set;
+      HighlightRegistry.prototype.set = function (this: HighlightRegistry, name: string, h: Highlight) {
+        if (name === 'read-aloud-word') note([...h][0]?.toString());
+        return set.call(this, name, h);
+      };
+    }
+    new MutationObserver(() => note(document.querySelector('.read-aloud-word')?.textContent)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
     const lockScreen = (what: 'pause' | 'play') => {
       if (!reading) return;
       reading.paused = what === 'pause';
@@ -452,7 +488,7 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   const layer = page.getByTestId('shown-file').locator('.textLayer').first();
   await expect(layer).toContainText('By evening the quay');
 
-  // A passage selected: Read Aloud beside it reads from there.
+  // A passage selected: Read Aloud in its right-click menu reads from there.
   await layer.evaluate((el) => {
     const span = [...el.querySelectorAll('span')].find((s) => s.textContent!.includes('The tide came'))!;
     const r = document.createRange();
@@ -462,6 +498,7 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
     window.getSelection()!.addRange(r);
     span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
   });
+  await menuOnSelection(page);
   await page.getByTestId('read-aloud-selection').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toHaveAttribute('data-state', 'playing');
@@ -494,10 +531,11 @@ test('an EPUB read aloud from a passage selected: the word being said marked ove
   await expect.poll(() => chapterWith(page, 'By evening the quay').then(Boolean), { timeout: 15_000 }).toBe(true);
   const chapter = (await chapterWith(page, 'By evening the quay'))!;
 
-  // A passage selected: Read Aloud beside it reads from there, once the book's places are offered.
+  // A passage selected: Read Aloud in its right-click menu reads from there, once the book's places are offered.
   await expect
     .poll(async () => {
       await selectIn(chapter, 'The tide');
+      await rightClickSelection(page, chapter);
       return page.getByTestId('read-aloud-selection').isVisible();
     })
     .toBe(true);
@@ -532,11 +570,20 @@ test('a Word document read aloud from a passage selected: the word being said ma
   const doc = page.getByTestId('shown-file').getByTestId('office-document');
   await expect(doc.locator('.format-office-tiles img').first()).toBeVisible({ timeout: 60_000 });
 
-  // A passage selected in LibreOffice, with the keys from the document's start: Read Aloud beside it, once the selection
-  // has settled and its place is known, reads from there.
+  // A passage selected in LibreOffice, with the keys from the document's start: Read Aloud in the right-click menu,
+  // which waits for the selection to settle and its place to be known, reads from there.
   await page.keyboard.press(`${MOD}+Home`);
   for (let i = 0; i < 'The tide'.length; i++) await page.keyboard.press('Shift+ArrowRight');
-  await expect(page.getByTestId('read-aloud-selection')).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () => {
+        if (await page.getByTestId('context-menu').isVisible()) await page.keyboard.press('Escape');
+        await doc.locator('.format-office-tiles img').first().click({ button: 'right', position: { x: 40, y: 40 } });
+        return page.getByTestId('read-aloud-selection').isVisible();
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   await page.getByTestId('read-aloud-selection').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toHaveAttribute('data-state', 'playing');

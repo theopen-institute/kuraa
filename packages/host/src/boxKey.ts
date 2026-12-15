@@ -1,11 +1,15 @@
-// This computer's box key (decision 0454): an X25519 key pair of its own, your settings key sealed to its public half
-// (settingsKeys.ts), so the key reaches each computer of yours without the identity's key. Out of sealing.ts (0660).
+// This computer's keys that what is sealed to it is sealed to (decision 0454): its box key, an X25519 key pair of its own,
+// and its X-Wing key (0755: ML-KEM-768 with X25519, safe from a quantum computer), each kept as storedKeys.ts keeps a
+// key pair and held by the signer, which alone opens what is sealed to them. Your settings key reaches each computer of
+// yours sealed to one of them (settingsKeys.ts), so without the identity's key; a server device's vault key reaches your
+// devices so too (yourServers.ts). Sealing needs only the public half: sealTo, sealToKey (to an X-Wing key `xwing-2`,
+// bound to what it is sealed for: 0802). Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
-import { openSealed, type HeldKey, type SigningKey } from './signer.js';
+import { openSealed, type HeldKey, type OpenedFor, type SigningKey } from './signer.js';
 import { xwingMake, xwingPublicOf, xwingSeal } from './signerCore.js';
 
 /** A key as it is written and carried: 64 hex digits. */
@@ -97,14 +101,15 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
 }
 
 /**
- * `plain` sealed to a key (hex): a box key, as sealTo; an X-Wing key (0755), `xwing-1` (signerCore.ts, xwingSeal); as
- * text either way. Opened by openSealedTo with the key's own pair, whichever it is.
+ * `plain` sealed to a key (hex), for `purpose`: a box key, as sealTo (bound to nothing); an X-Wing key (0755), `xwing-2`,
+ * bound to `purpose` and the key (signerCore.ts, xwingSeal: 0802); as text either way. Opened by openSealedTo with the
+ * key's own pair, whichever it is, for the same purpose.
  */
-export function sealToKey(key: string, plain: Buffer): string {
-  return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
+export function sealToKey(key: string, plain: Buffer, purpose: OpenedFor): string {
+  return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain, purpose).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
 }
 
-/** What was sealed to this box key, or null where it does not open with it. */
-export function openSealedTo(box: SigningKey, text: string): Buffer | null {
-  return openSealed(box, Buffer.from(text, 'base64url'));
+/** What was sealed to this box key (or X-Wing key) for `purpose`, or null where it does not open with it. */
+export function openSealedTo(box: SigningKey, text: string, purpose: OpenedFor): Buffer | null {
+  return openSealed(box, Buffer.from(text, 'base64url'), purpose);
 }

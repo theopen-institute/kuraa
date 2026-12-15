@@ -1,6 +1,6 @@
 // Records of who people are, which anyone may make and every device takes from anyone (0066, 0072):
-// worked out by going along them once, however many, with the same results as ever; and past a
-// number no workspace has, not kept (as 0136 for a policy's operations).
+// worked out by going along them once, however many, with the same results as ever; and past each maker's share, or
+// past a number of those of people no one in knows, not kept (0793; each maker's share: people-shares.test.ts).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { Identity } from '../src/peers/identity.js';
 import { PEOPLE_RECORDS_MOST } from '../src/peers/intake.js';
-import { aboutItself, byPerson, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { aboutItself, byPerson, sign, signRecord, signsMessage, statementMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -156,31 +156,56 @@ describe('records of who people are, taken', () => {
     expect(Date.now() - t).toBeLessThan(30_000);
   }, 120_000);
 
-  it('past a number no workspace has, are not kept: the device says so, and goes on with those it has', async () => {
+  it('past the number of records of people no one in knows, those ranked last are let go of: the device says so, and takes the rest (0793)', async () => {
     const { id, ws } = await workspace();
+    // Bo's device in (a workspace with no policy yet: any person's), as Bo vouched for the key it signs with.
+    const boDevice = crypto.keyPair();
+    const bo = (() => {
+      const key = crypto.keyPair();
+      const icp = incept(key, crypto.keyPair(), 1);
+      return { key, icp, id: identityId(icp) };
+    })();
+    await id.addRemote(hex(boDevice), 'bo');
+    // A device's statement (0702, 0713): its box key named, numbered.
+    const boVouch = (k: Key) => {
+      const box = hex(crypto.keyPair());
+      const proof = sign(statementMessage(hex(k), bo.id, 'Bo', box, undefined, undefined, 1), bo.key, 'identity');
+      const keyProof = sign(vouchMessage(hex(k), bo.id, 'Bo', false, box), k, 'device');
+      return signRecord({ kind: 'vouch', workspace: ws, subject: hex(k), person: bo.id, personKey: hex(bo.key), name: 'Bo', proof, keyProof, box, n: 1 }, boDevice);
+    };
+    const boKey = crypto.keyPair();
+    const bos = [
+      signRecord({ kind: 'key-event', workspace: ws, subject: bo.id, event: bo.icp }, boDevice),
+      boVouch(boKey),
+      signRecord({ kind: 'signs', workspace: ws, subject: hex(boKey), proof: sign(signsMessage(hex(boDevice)), boKey, 'device') }, boDevice),
+    ];
+    expect(await id.takeRecords(JSON.parse(JSON.stringify(bos)))).toHaveLength(3);
+    expect((await id.devices()).in.get(hex(boDevice))?.person).toBe(bo.id);
+    // A stranger's identities, each its inception: more than records of people no one in knows are kept.
     const stranger = crypto.keyPair();
     const record = (k: Key) => {
       const icp = incept(k, k, 1);
       return signRecord({ kind: 'key-event', workspace: ws, subject: identityId(icp), event: icp }, stranger);
     };
-    const flood = Array.from({ length: PEOPLE_RECORDS_MOST + 1 }, () => record(crypto.keyPair()));
-    const kept = (await id.records()).length;
-    const taken: MemberRecord[] = [];
-    for (let i = 0; i < flood.length; i += 5000) {
-      taken.push(...(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(i, i + 5000))))));
-      // Up to the number, taken as ever.
-      if (i + 5000 <= PEOPLE_RECORDS_MOST) expect(id.tooLarge).toBeNull();
-    }
-    // The message that would have gone past it: none of it kept, and said.
-    const last = Math.floor(PEOPLE_RECORDS_MOST / 5000) * 5000;
-    expect(id.tooLarge).toMatch(/too many to keep/);
-    expect(taken).toHaveLength(last);
-    expect((await id.records()).length).toBe(kept + last);
-    expect(await id.identityState(flood[last]!.subject)).toBeNull();
-    expect(await id.identityState(flood[last - 1]!.subject)).toMatchObject({ disputed: false });
+    const flood = Array.from({ length: PEOPLE_RECORDS_MOST + 10 }, () => record(crypto.keyPair()));
+    for (let i = 0; i < PEOPLE_RECORDS_MOST; i += 5000) expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(i, i + 5000))))).toHaveLength(5000);
+    expect(id.tooLarge).toBeNull();
+    // The message that goes past it, with Bo's next device: the stranger's ranked last let go of, Bo's taken.
+    const next = boVouch(crypto.keyPair());
+    const taken = await id.takeRecords(JSON.parse(JSON.stringify([...flood.slice(PEOPLE_RECORDS_MOST), next])));
+    expect(taken.map((r) => r.sig)).toContain(next.sig);
+    expect(id.tooLarge).toMatch(/far more records of who they are/);
+    const kept = await id.records();
+    const ofFlood = new Set(flood.map((r) => r.sig));
+    expect(kept.filter((r) => ofFlood.has(r.sig))).toHaveLength(PEOPLE_RECORDS_MOST);
+    expect(kept.map((r) => r.sig)).toEqual(expect.arrayContaining([...bos, next].map((r) => r.sig)));
+    // Those let go of, the last as they rank (by identity), whenever they came.
+    const ranked = [...flood].sort((a, b) => (a.subject < b.subject ? -1 : 1));
+    expect(await id.identityState(ranked[PEOPLE_RECORDS_MOST]!.subject)).toBeNull();
+    expect(await id.identityState(ranked[PEOPLE_RECORDS_MOST - 1]!.subject)).toMatchObject({ disputed: false });
     // Offered again (every device passes on what it has): passed over at once.
     const t = Date.now();
-    expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(last))))).toEqual([]);
+    expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(PEOPLE_RECORDS_MOST - 5000))))).toEqual([]);
     expect(Date.now() - t).toBeLessThan(2000);
   }, 300_000);
 });

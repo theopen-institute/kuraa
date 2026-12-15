@@ -692,7 +692,6 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
     await editor.locator('p', { hasText: 'council' }).evaluate((p) => document.getSelection()!.setBaseAndExtent(p.firstChild!, 0, p.firstChild!, 'After the flood'.length));
     const bar = page.getByTestId('format-bar');
     await expect(bar.getByTestId('annotations-comment')).toBeVisible();
-    await expect(page.getByTestId('selection-actions')).toHaveCount(0);
     await bar.getByTestId('annotations-comment').tap();
     await expect(page.getByTestId('comment-box')).toBeVisible();
     await page.keyboard.type('Which flood?');

@@ -743,7 +743,10 @@ export class PeerNode {
       workspace: () => this.ws.id,
       identity: this.identity,
       personOfDevice: (device) => this.access.personOfDevice(device),
-      links: () => this.links.values(),
+      // Not a device held back (0670), as the pack logs: no lockbox of this device's made or passed on to it until
+      // another shows it in (sayKeys says them then).
+      links: () => [...this.links.values()].filter((l) => !this.heldBack(l.key)),
+      heldBack: (device) => this.heldBack(device),
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
       xwing: () => xwingKeys(this.o.keys.file),

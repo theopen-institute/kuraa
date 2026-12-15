@@ -9,14 +9,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 266 not decided and 388 left for later, in 296 records.
+269 not decided and 391 left for later, in 301 records.
 
-- [Writing in the editor](#writing-in-the-editor): 32
+- [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 92
+- [Reading and research](#reading-and-research): 93
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 81
+- [Sync, history and backups](#sync-history-and-backups): 85
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -129,6 +131,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
 - The analysis for direct effects and instruments, which DAGitty's library also works out.
+
+### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
+
+*Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
+
+- Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
 
 ## Formats and files
 
@@ -576,6 +584,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
 
 - Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
+
+### [0798](0798-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
+
+*Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
+
+- A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
 
 ## The window
 
@@ -1435,6 +1449,22 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Offering a workspace in your list that no computer of yours holds any more and no backup keeps, where a server may hold it: the list does not know which servers hold what without opening the entry's records, and an…
 
+### [0800](0800-a-move-made-in-the-file-browser.md) A move made in the file browser is a move: what is kept beside a document goes with it
+
+*Not decided* ([Not decided](0800-a-move-made-in-the-file-browser.md#not-decided)):
+
+- Putting what was left with a document, by hand: A person may rename their own annotation file and a document's own files' folder in the app; others' annotation files are taken by the gate only with their document's…
+
+*Later* ([Later](0800-a-move-made-in-the-file-browser.md#later)):
+
+- By a document's id (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its header where it has one.
+
+### [0803](0803-past-versions-fetched-when-opened-experimental.md) Past versions fetched when opened, experimental
+
+*Not decided* ([Not decided](0803-past-versions-fetched-when-opened-experimental.md#not-decided)):
+
+- When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks, with a server as the whole copy, and nothing lost or left unfetched.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1654,7 +1684,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
 
-- 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
 
 ### [0781](0781-a-server-devices-own-keys.md) A server device's own keys
@@ -1662,6 +1691,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0781-a-server-devices-own-keys.md#not-decided)):
 
 - The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
+
+### [0802](0802-sealed-to-a-device-for-what-it-is.md) Sealed to a device for what it is, and to whom
+
+*Not decided* ([Not decided](0802-sealed-to-a-device-for-what-it-is.md#not-decided)):
+
+- X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
 
 ## Hosts, hubs and servers
 

@@ -1,6 +1,7 @@
 // Where a workspace path is on the disk (0037): inside the workspace, never in .git (nor a repository's inside it), and
 // never through a symbolic link. The host's paths, and the hidden paths of spaces as they may be written (0066, 0136).
-import { closeSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -77,17 +78,92 @@ export class WorkspacePaths {
     return rel;
   }
 
-  /** The first bytes of a workspace file, or '' if it cannot be read. */
+  /** The first bytes of a workspace file, or '' if it cannot be read (or is not the file the path names: openedSync). */
   head(path: string): string {
     let fd: number | undefined;
     try {
-      fd = openSync(this.resolve(path), 'r');
+      const abs = this.resolve(path);
+      fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      this.openedSync(path, abs, fd);
       const buf = Buffer.alloc(256);
       return buf.subarray(0, readSync(fd, buf, 0, 256, 0)).toString('utf8');
     } catch {
       return '';
     } finally {
       if (fd !== undefined) closeSync(fd);
+    }
+  }
+
+  /**
+   * A workspace file opened (0792 F6), never through a link put in its path between the check and the open: checked as
+   * resolve() checks it, opened refusing a link as its last part (O_NOFOLLOW, where the system has it), then the file
+   * the handle has checked to be the one the path names, through no link, now that it is open (openedSync). One put
+   * there meanwhile (a folder made a link, the file swapped for one, either put back since) is refused (403), its handle
+   * closed. On Windows, which has no O_NOFOLLOW, the check of the handle alone, which a junction is caught by too (Node
+   * reports one as a link). An error opening it (ENOENT, EISDIR, ELOOP for a link as its last part) is the caller's.
+   */
+  async open(path: string, flags: number = constants.O_RDONLY): Promise<FileHandle> {
+    const abs = this.resolve(path);
+    const fh = await open(abs, flags | (constants.O_NOFOLLOW ?? 0));
+    try {
+      this.openedSync(path, abs, fh.fd);
+      return fh;
+    } catch (e) {
+      await fh.close().catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** A workspace file's bytes, read from what open() opened: its errors thrown. */
+  async readBytes(path: string): Promise<Buffer> {
+    const fh = await this.open(path);
+    try {
+      return await fh.readFile();
+    } finally {
+      await fh.close();
+    }
+  }
+
+  /**
+   * A workspace file's bytes, if it is a plain file no larger than `maxBytes` that the path names through no link, as it
+   * is opened (open); else null.
+   */
+  async readPlainBytes(path: string, maxBytes = Infinity): Promise<Buffer | null> {
+    let fh: FileHandle;
+    try {
+      fh = await this.open(path);
+    } catch {
+      return null;
+    }
+    try {
+      const st = await fh.stat();
+      if (!st.isFile() || st.size > maxBytes) return null;
+      return await fh.readFile();
+    } finally {
+      await fh.close();
+    }
+  }
+
+  /**
+   * The file a handle has (`fd`) is the one `path` names now, through no link: the path checked again
+   * (resolve), what it names the same file (device and inode); and on Linux the handle's own path (/proc/self/fd) inside
+   * the workspace's real folder, which no link swapped in and out again can make it seem. Else 403.
+   */
+  private openedSync(path: string, abs: string, fd: number): void {
+    const refused = () => new HttpError(403, linkRefused(path));
+    const had = fstatSync(fd, { bigint: true });
+    this.resolve(path);
+    const now = lstatSync(abs, { bigint: true, throwIfNoEntry: false });
+    if (!now || now.isSymbolicLink() || now.dev !== had.dev || now.ino !== had.ino) throw refused();
+    if ((process.platform === 'linux' || process.platform === 'android') && this.realDir) {
+      let real: string;
+      try {
+        real = readlinkSync(`/proc/self/fd/${fd}`);
+      } catch {
+        // No /proc to ask (a sandbox without it): the checks above alone.
+        return;
+      }
+      if (real !== this.realDir && !real.startsWith(this.realDir + sep)) throw refused();
     }
   }
 }

@@ -32,7 +32,7 @@ async function front(answer: (req: IncomingMessage, res: ServerResponse) => void
       answer(req, res);
     }),
   );
-  const serverDevices = { open: async () => ({ url: hub, token: 't' }), touch: () => undefined, onSessionsEnded: () => undefined };
+  const serverDevices = { open: async () => ({ url: hub, token: 't' }), touch: () => undefined, onSessionsEnded: () => undefined, onDied: () => undefined };
   // A Web of its own, made as the server makes one (its proxy, http-proxy-3 since 0497, and what answers for it are
   // made with it), given only what passing a request needs; never started.
   const web = new Web({ serverDevices, name: 'server' } as unknown as ConstructorParameters<typeof Web>[0]) as unknown as { pass(...a: unknown[]): Promise<void> };

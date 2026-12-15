@@ -16,7 +16,7 @@ import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import NoteList from './NoteList.vue';
-import { isImage, isPdf, sizeOf } from './files.js';
+import { isImage, isPdf, sizeOf, webLinkOf } from './files.js';
 import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -349,7 +349,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
               <span class="library-item-file-name">{{ f.title }}</span>
               <span class="muted library-item-file-type">{{ f.kind === 'link' ? S.fileLink : f.kind === 'linked' ? S.fileLinked : (f.type || S.fileUnknown) }}</span>
               <span class="library-item-file-do">
-                <a v-if="f.kind === 'link' && f.url" :href="f.url" target="_blank" rel="noopener noreferrer">{{ S.openLink }}</a>
+                <a v-if="f.kind === 'link' && webLinkOf(f)" :href="webLinkOf(f)!" target="_blank" rel="noopener noreferrer">{{ S.openLink }}</a>
                 <template v-else-if="f.kind === 'stored'">
                   <button v-if="isPdf(f) || isImage(f)" type="button" class="library-link" :data-testid="`item-show:${f.key}`" @click="open(f)">{{ S.openFile }}</button>
                   <span v-if="saving?.key === f.key" class="muted" :data-testid="`item-saving:${f.key}`">{{ saving.total ? S.savingOf(Math.floor((saving.got / saving.total) * 100)) : S.saving(sizeOf(saving.got)) }}</span>

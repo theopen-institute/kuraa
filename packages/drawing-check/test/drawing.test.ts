@@ -1,5 +1,8 @@
 // What a block renderer draws, checked before it is shown or kept (0196 §8; the core's since 0331).
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { parseDocument } from 'htmlparser2';
+import type { ChildNode, Element } from 'domhandler';
 import { checkDrawing } from '../src/index.js';
 
 const ID = 'kd-1a2b3c';
@@ -65,6 +68,16 @@ describe('a drawing, checked', () => {
     expect(refused('<svg><rect style="fill:-moz-element(#app)"/></svg>')).toMatch(/outside it/);
     expect(refused('<svg><rect fill="image(\'a.png\')"/></svg>')).toMatch(/outside it/);
     expect(ok('<svg><rect style="fill:url(#g)"/></svg>')).toContain('url(#');
+    // A function's name escaped, as CSS reads it (0792 A6): `\75rl(` and `u\rl(` are `url(`.
+    expect(refused('<svg><rect style="fill:\\75rl(https://example.com/x)"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect style="fill:\\75 rl(https://example.com/x)"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect fill="u\\rl(https://example.com/x)"/></svg>')).toMatch(/outside it/);
+    expect(refused(`<svg><style>#${ID} rect{background:\\000075rl(https://example.com/x)}</style></svg>`)).toMatch(/reaches outside/);
+    expect(refused('<svg><rect style="fill:\\69mage-set(\'https://example.com/a.png\' 1x)"/></svg>')).toMatch(/outside it/);
+    // Even one of its own, whose id would not be renamed.
+    expect(refused('<svg><rect style="fill:\\75rl(#app)"/></svg>')).toMatch(/outside it/);
+    // An escape that names nothing of the kind is kept.
+    expect(ok(`<svg><style>#${ID} .a::before{content:"\\2022"}</style></svg>`)).toContain('\\2022');
   });
 
   it('refuses styles for anything but itself', () => {
@@ -100,5 +113,76 @@ describe('a drawing, checked', () => {
     expect(out).not.toContain('<script>');
     expect(out).toContain('&lt;script&gt;');
     expect(out).not.toContain('</style>"');
+  });
+});
+
+// What any drawing let through is, whatever was tried (0792 A6): drawings made of the pieces a hostile renderer would
+// try, each checked, and what is let through read again as the page reads it.
+describe('a drawing let through', () => {
+  const ELEMENTS = ['g', 'rect', 'text', 'use', 'image', 'script', 'foreignObject', 'a', 'animate', 'set', 'iframe', 'svg:script', 'html:script', 'feImage', 'pattern'];
+  const NAMES = ['fill', 'style', 'href', 'xlink:href', 'onload', 'onclick', 'ONload', 'src', 'xml:base', 'filter', 'mask', 'id', 'class', 'to', 'values', 'attributeName'];
+  const VALUES = [
+    '#x', 'red', 'javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java&#x09;script:alert(1)', 'url(#x)', 'url(https://example.com/x)',
+    '\\75rl(https://example.com/x)', 'u\\rl(//example.com/x)', 'image-set("https://example.com/a.png" 1x)', '\\69mage-set("a.png" 1x)',
+    'expression(alert(1))', 'fill:url(#x)', 'fill:\\75 rl(https://example.com/x)', 'data:image/png;base64,iVBORw0KGgo=',
+    'data:image/svg+xml;base64,PHN2Zy8+', 'data:text/html,<script>alert(1)</script>', 'https://example.com/a.svg#x', 'x" onload="alert(1)',
+  ];
+  const CSS = [
+    `#${ID} rect{fill:red}`, `#${ID} rect{fill:url(https://example.com/x)}`, `#${ID} rect{fill:\\75rl(https://example.com/x)}`, 'body{display:none}',
+    '@import url(https://example.com/x.css);', `#${ID} ~ p{display:none}`, `#${ID} rect{background:-webkit-image-set("a.png" 1x)}`, '</style><script>alert(1)</script>',
+  ];
+  const escape = (s: string) => s.replace(/&(?!#)/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const attribute = fc.tuple(fc.constantFrom(...NAMES), fc.constantFrom(...VALUES)).map(([n, v]) => [n, ` ${n}="${escape(v)}"`] as const);
+  const attributes = fc.uniqueArray(attribute, { maxLength: 3, selector: ([n]) => n }).map((a) => a.map(([, s]) => s).join(''));
+  const { el: element } = fc.letrec<{ el: string }>((tie) => ({
+    el: fc.oneof(
+      { depthSize: 'small' },
+      fc.constantFrom(...CSS).map((c) => `<style>${c.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style>`),
+      fc.tuple(fc.constantFrom(...ELEMENTS), attributes, fc.array(tie('el'), { maxLength: 3 })).map(([n, a, c]) => `<${n}${a}>${c.join('')}</${n}>`),
+    ),
+  }));
+  const drawing = fc.tuple(attributes, fc.array(element, { maxLength: 4 })).map(([a, c]) => `<svg xmlns:svg="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml"${a}>${c.join('')}</svg>`);
+
+  /** A value as CSS reads it, its escapes read. */
+  const read = (value: string) => value.replace(/\\(?:([0-9a-fA-F]{1,6})\s?|(.))/g, (_m, hex: string | undefined, c: string | undefined) => c ?? String.fromCodePoint(Number.parseInt(hex!, 16) || 0xfffd));
+  const ALLOWED = new Set(['svg', 'g', 'rect', 'text', 'use', 'image', 'style', 'feImage', 'pattern']);
+  const elements = (n: ChildNode): Element[] => (n.type === 'tag' || n.type === 'script' || n.type === 'style' ? [n as Element, ...(n as Element).children.flatMap(elements)] : []);
+  const urlsWithin = (css: string) => {
+    for (const u of css.matchAll(/url\(\s*["']?([^"')]*)/gi)) expect(u[1]).toMatch(/^#/);
+  };
+
+  it('runs nothing, fetches nothing, refers to nothing outside it, and styles nothing but itself', () => {
+    let through = 0;
+    fc.assert(fc.property(drawing, (svg) => {
+      const r = checkDrawing(svg, ID);
+      if ('problem' in r) return;
+      through++;
+      const doc = parseDocument(r.svg, { xmlMode: true, decodeEntities: true });
+      for (const el of doc.children.flatMap(elements)) {
+        expect(ALLOWED.has(el.name.replace(/^svg:/, ''))).toBe(true);
+        for (const [k, v] of Object.entries(el.attribs)) {
+          expect(k.toLowerCase().startsWith('on')).toBe(false);
+          expect(['src', 'xml:base']).not.toContain(k.toLowerCase());
+          // Its ids are names, its own (renamed where they were not): nothing a page reads as an address or a style.
+          if (k === 'xmlns' || k === 'xmlns:xlink' || k === 'id') continue;
+          if (/^(xlink:)?href$/i.test(k)) expect(v).toMatch(el.name === 'image' || el.name === 'feImage' ? /^(#|data:image\/(png|jpeg|gif|webp);base64,)/ : /^#/);
+          // A style's values (a property of any name is only a name: `javascript: x` sets nothing).
+          const css = k === 'style' ? read(v).split(';').map((d) => d.slice(d.indexOf(':') + 1)).join(';') : read(v);
+          expect(css).not.toMatch(/javascript:|expression\s*\(|image-set|@import/i);
+          urlsWithin(css);
+        }
+        if (el.name === 'style') {
+          const css = read(el.children.map((c) => (c as { data?: string }).data ?? '').join(''));
+          expect(css).not.toMatch(/javascript:|@import|image-set|<\/?script/i);
+          urlsWithin(css);
+          for (const rule of css.split('}')) {
+            const selectors = rule.split('{')[0]!.trim();
+            if (selectors && !selectors.startsWith('@')) for (const s of selectors.split(',')) expect(s.trim().startsWith(`#${ID}`)).toBe(true);
+          }
+        }
+      }
+    }), { numRuns: 400 });
+    // Not every drawing is refused: what is let through is looked at.
+    expect(through).toBeGreaterThan(20);
   });
 });

@@ -22,7 +22,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import { foundedState, startStateOf } from './start.js';
-import { together, type Cut } from './cuts.js';
+import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
@@ -30,8 +30,8 @@ import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
-import { add, latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { latestBy, latestEach } from './recordIndex.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import { BASE_KINDS, firstBase, movingOrder, startFrom } from './policyOrder.js';
@@ -40,6 +40,8 @@ import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
+import { PEOPLE_KINDS } from './peopleQuota.js';
+import { PolicyTooLarge } from './judging.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
@@ -152,6 +154,13 @@ export class Identity {
       },
       forgetPolicy: () => {
         this.policyMemo = null;
+      },
+      inWorkspace: async () => {
+        const policy = await this.policy();
+        const people = policy.groups.get(WORKSPACE);
+        // A workspace with no policy yet (0038): the people of its devices in.
+        const ofDevices = new Set((await this.managers()).persons.values());
+        return (who) => !!people?.has(who) || policy.out.people.has(who) || policy.servers.has(who) || ofDevices.has(who);
       },
     });
     this.making = new PolicyMaking({
@@ -647,8 +656,15 @@ export class Identity {
       await this.store.writeOrder(order);
       const kept = await this.store.batch(async () => {
         const out: MemberRecord[] = [];
-        for (const r of order.records) if (await this.store.keepRecord(r)) out.push(r);
-        return out;
+        // Records of who people are let go of past their maker's share (0793) not kept again, nor any others past it.
+        for (const r of order.records) if (!this.intake.passedOver(r.sig) && (await this.store.keepRecord(r))) out.push(r);
+        if (!out.some((r) => PEOPLE_KINDS.has(r.kind))) return out;
+        const gone = await this.intake.letGoPastShares().catch((e: unknown) => {
+          // A policy too large to work out: the records as the base has them, taken as before (intake.ts).
+          if (e instanceof PolicyTooLarge) return new Set<string>();
+          throw e;
+        });
+        return out.filter((r) => !gone.has(r.sig));
       });
       for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
       // Which secret counts follows the order (0517), which may have changed with nothing new kept: always worked out again.
@@ -710,29 +726,7 @@ export class Identity {
    */
   async cutKeys(): Promise<Map<string, Cut>> {
     const list = await this.records();
-    const ids = this.identities(list);
-    const w = (await this.who(list));
-    const now = w.personOf;
-    const out = new Map<string, Cut>();
-    // Dropped here (0072): its cutoff the commits the dropper had.
-    for (const [key, dropped] of (await this.policy(list)).out.keys) {
-      const person = personOfKey(w, key);
-      if (person) out.set(key, { ...dropped, person, commits: together(dropped.commits) });
-    }
-    // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0708): a
-    // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
-    // does, by that device's commits, only where no device of the person's said otherwise.
-    const own = new Map<string, MemberRecord[]>();
-    const others = new Map<string, MemberRecord[]>();
-    for (const r of revocationsCounting(list, ids)) {
-      if (now.has(r.subject)) continue;
-      add(ownWrapped(r, w) ? own : others, r.subject, r);
-    }
-    for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
-      const had = out.get(key);
-      out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
-    }
-    return out;
+    return cutKeysOf(list, this.identities(list), await this.who(list), await this.policy(list));
   }
 
   /**
@@ -982,7 +976,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -996,7 +990,13 @@ export class Identity {
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
     }
-    return { managers: policy.founded ? managers : null, persons, adminDevices: new Set(managers), assigners };
+    // Whose each device's key is or was (records.ts, judge: a revocation it passes on).
+    const once = new Map<string, string>();
+    for (const [d, key] of w.signsWith) {
+      const id = personOfKey(w, key);
+      if (id) once.set(d, id);
+    }
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners };
   }
 
   /**

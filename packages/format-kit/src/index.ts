@@ -46,6 +46,27 @@ export interface EditorUi {
    * suggestions (a table's). Absent in a browser, which does not say.
    */
   spelling?: Spelling;
+  /**
+   * The text's right-click menu (0791), the editor's, opened at a point of the page (a right-click's, in CSS pixels)
+   * for the selection as it now is, with the format's own items after the editor's (the spelling of the word there,
+   * Cut, Copy and Paste, what components do with the selection): a table's rows and columns. Absent where the editor
+   * has none: the format draws its own menu.
+   * @since kuraa.format 4.10
+   */
+  textMenu?(at: { x: number; y: number }, items: FormatMenuItem[]): void;
+}
+
+/**
+ * An item of the format's in the text's right-click menu (0791: `EditorUi.textMenu`): its words, what it does (none:
+ * shown, not to be chosen now), drawn as a warning, a line before it.
+ * @since kuraa.format 4.10
+ */
+export interface FormatMenuItem {
+  label: string;
+  run?: () => void;
+  danger?: boolean;
+  divided?: boolean;
+  testid?: string;
 }
 
 /** An image to add to the workspace: its file, the name to keep it under, and its description (alt text). */
@@ -348,6 +369,35 @@ export interface FilePlaces {
    * @since kuraa.format 4.8
    */
   live?: boolean;
+  /**
+   * Be told of a right-click on the file (0794), at a point of the page (CSS pixels), the passage selected now as the
+   * right-click left it (`selection()`): the shell opens the file's menu there, `menuItems()` first, then what features
+   * do with the passage. While one listens, the view takes the right-click (the browser's own menu not shown); with ⇧
+   * held, not. Returns how to stop.
+   * @since kuraa.format 4.11
+   */
+  onMenu?(fn: (at: { x: number; y: number }) => void): () => void;
+  /**
+   * What the view itself does in that menu (0794): Copy the passage selected; Cut and Paste where the file is edited
+   * (an office document).
+   * @since kuraa.format 4.11
+   */
+  menuItems?(): FileMenuItem[];
+}
+
+/**
+ * An item of a shown file's own in its right-click menu (0794: `FilePlaces.menuItems`): its words and what it does,
+ * its keys shown beside it, whether it can be now, and, for Cut, Copy or Paste that the system can do on the page as it
+ * is (a PDF's text selected), which: the system's menu draws its own item then, and does it (`run` not called).
+ * @since kuraa.format 4.11
+ */
+export interface FileMenuItem {
+  label: string;
+  run(): void;
+  keys?: string;
+  disabled?: boolean;
+  edit?: 'cut' | 'copy' | 'paste';
+  testid?: string;
 }
 
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
@@ -355,6 +405,12 @@ export interface FileSelection {
   from: number;
   to: number;
   rect: DOMRect;
+  /**
+   * The page it ends on, on the screen (a PDF's page, a book's column): what goes beside the passage is put by it (0794:
+   * a comment's ＋ in its margin). Absent where the view does not say.
+   * @since kuraa.format 4.11
+   */
+  page?: DOMRect;
 }
 
 /** A passage marked over a file shown as it is: its id (its layer's to give), offsets, and how it looks. */

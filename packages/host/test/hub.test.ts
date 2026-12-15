@@ -238,7 +238,7 @@ describe('a hub', () => {
     expect(open.owner).toBe(false);
     expect(open.listing()).toMatchObject({ canAdd: true, canInvite: true, canOpenFolder: false, canChangeSettings: false, ownerOff: OWNER_OFF });
     expect(OWNER_OFF).toContain('open to other computers on the network');
-    for (const refused of [open.settingsView(), open.saveSettings({}), open.folders(null), open.openFolder(root, true)]) {
+    for (const refused of [open.settingsView(), open.saveSettings({}), open.places.folders(null), open.places.openFolder(root, true)]) {
       await expect(refused).rejects.toMatchObject({ status: 403, message: OWNER_OFF });
     }
     const own = new Hub({ root, settings });

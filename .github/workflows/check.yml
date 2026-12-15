@@ -71,6 +71,12 @@ jobs:
       # The kits against the last release's (0434 §7): compat/declarations/ is the kits' own, and nothing in them breaks
       # an old component without the point's major and its translation. pnpm release asks it again of the commit.
       - run: pnpm compat
+      # The libgit2 carried, against its line's security releases (0825): a warning on the run where one is out, to take
+      # before the next release (pnpm release refuses it then, where a libgit2-sys carries the fix).
+      - name: libgit2's security releases
+        run: node packages/git-native/build/libgit2-security.mjs --ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # A release commit: the release's latest.json names the version (scripts/updater-manifest.mjs), the one test that
       # reads apps/tauri/package.json's. Every other commit's tests are the libgit2 jobs' (0346).
       - if: needs.release-commit.outputs.only == 'true'

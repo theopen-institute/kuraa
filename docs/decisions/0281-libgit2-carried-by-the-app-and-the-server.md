@@ -4,6 +4,10 @@ area: sync
 ---
 # 0281 · libgit2 carried by the desktop app and the server
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0825](0825-libgit2-1-9-7.md).
+<!-- /made -->
+
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s last step, begun: before libgit2 can be the host's git
 everywhere, the desktop app and the server must carry it. Until now only a computer that built es-git itself had it
 (`build-es-git.mjs`: CI's `libgit2` job on Linux, a Mac by hand), and no release did.

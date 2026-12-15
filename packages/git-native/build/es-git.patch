@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index ebdf0a3..342a334 100644
+index ebdf0a3..a5fc057 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -2,6 +2,12 @@
@@ -59,6 +59,18 @@ index ebdf0a3..342a334 100644
  [[package]]
  name = "form_urlencoded"
  version = "1.2.1"
+@@ -422,9 +451,9 @@ checksum = "8e9489c2807c139ffd9c1794f4af0ebe86a828db53ecdc7fea2111d0fed085d1"
+ 
+ [[package]]
+ name = "libgit2-sys"
+-version = "0.18.3+1.9.2"
++version = "0.18.8+1.9.7"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "c9b3acc4b91781bb0b3386669d325163746af5f6e4f73e6d2d630e09a35f3487"
++checksum = "7f7c568b25d7489bc3fb2988ed69ab111d2944d2f5fec3d5c987fe545ea97b50"
+ dependencies = [
+  "cc",
+  "libc",
 @@ -489,6 +518,16 @@ version = "2.7.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "f52b00d39961fc5b2736ea853c9cc86238e165017a493d1d5c8eac6bdc4cc273"
@@ -1607,7 +1619,7 @@ index 0000000..70a38a4
 +}
 diff --git a/src/timeouts.rs b/src/timeouts.rs
 new file mode 100644
-index 0000000..e313b8e
+index 0000000..5da0f56
 --- /dev/null
 +++ b/src/timeouts.rs
 @@ -0,0 +1,49 @@

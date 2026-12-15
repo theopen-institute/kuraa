@@ -2,83 +2,83 @@
   "esGit": {
     "repository": "https://github.com/toss/es-git",
     "commit": "326e27351a5c717ded07e7b1d7b27644938ad637",
-    "libgit2": "1.9 (git2 0.20.4, vendored)"
+    "libgit2": "1.9.7 (git2 0.20.4, libgit2-sys 0.18.8, vendored)"
   },
   "release": {
-    "tag": "es-git-326e273-kuraa.5",
+    "tag": "es-git-326e273-kuraa.7",
     "commit": "326e27351a5c717ded07e7b1d7b27644938ad637",
-    "patch": "badb83531ca7d3c767dba41bda61a3cc56606e5d2d4e309841d51eeb82ff1603",
+    "patch": "348ef242dae0863f75b95a331d97bdd57faedf7a74429b42b656304940e3c2df",
     "platforms": {
       "darwin-arm64": {
         "es-git.node": {
-          "sha256": "5ced9a76553718ff7011d12e0cc36a9051971ef55ba7cd9f463b9faf124efd05",
-          "bytes": 2461384,
-          "size": 6462240
+          "sha256": "0c430dd097eb5a6f9e44afe9090e6b73fcea67142851ca0cd0e8397322849adc",
+          "bytes": 2550983,
+          "size": 6765216
         },
         "LICENSES.txt": {
-          "sha256": "d4ab5c4c874285468c6aaec7dc850ec88782a0213ec948c4e91321f2350ea3b7",
-          "bytes": 20890,
-          "size": 247962
+          "sha256": "f115b24da338752c0ac454e629a1ef6d0f57507067292a405c9aa2cb65e17cd0",
+          "bytes": 22087,
+          "size": 271165
         }
       },
       "darwin-x64": {
         "es-git.node": {
-          "sha256": "e91ca180e536f15c1c75630bddc94ef43c658b8823309405f6bc281eca431564",
-          "bytes": 2217899,
-          "size": 7447288
+          "sha256": "3d563e60f517612b86bce948431b2bc9eb52fdb7bcfc318360424b2c45430f90",
+          "bytes": 2312425,
+          "size": 7765200
         },
         "LICENSES.txt": {
-          "sha256": "aba5b9a8331bf18197a62fcbfdf29bc790aba0490d16b38c528702a456f4e838",
-          "bytes": 20883,
-          "size": 247961
+          "sha256": "7342e8890f8fe95505f8d701eb2d6770b8d7dda37b525a1cd59dfcfc8b446a4d",
+          "bytes": 22094,
+          "size": 271164
         }
       },
       "win32-x64": {
         "es-git.node": {
-          "sha256": "de397dedd56c5f8d2fdb9ed059e75f7d55eb8649a7161e326b6ce9694fcab3c3",
-          "bytes": 1233917,
-          "size": 4024832
+          "sha256": "e14ceb675b2eb27d660a3f660bb05a14fa4712335d76f762a86f01b2cda51cbe",
+          "bytes": 1317184,
+          "size": 4320256
         },
         "LICENSES.txt": {
-          "sha256": "8ffac5caf9c8a0956f0046b3896dbaa6092a7bca6314e47131eed8c4da28e6e9",
-          "bytes": 20802,
-          "size": 234175
+          "sha256": "7c7207f8cd059c6afa7d1628e56764961d96ac9b124b159604a7c2b94a7adbe8",
+          "bytes": 21945,
+          "size": 257729
         }
       },
       "win32-arm64": {
         "es-git.node": {
-          "sha256": "ef5aff529bf4e5b87ed33e803e25911dd431397b6750eb68da9ea656c5f7701d",
-          "bytes": 995863,
-          "size": 3345920
+          "sha256": "a91626b13ec7e5f33417da1cf7bd64438b9e0fc0315dc62725e30188ff00c922",
+          "bytes": 1074504,
+          "size": 3622912
         },
         "LICENSES.txt": {
-          "sha256": "8ebf07bbf41b31fe04053b724e36dcd49985ef1d0a459bee710a75f464fe3f56",
-          "bytes": 20796,
-          "size": 234181
+          "sha256": "bfa302c1177a533decd812293cb52927fb979233a1336d879bb593efd7c20152",
+          "bytes": 21913,
+          "size": 257735
         }
       },
       "linux-x64": {
         "es-git.node": {
-          "sha256": "9a0c488b208036b52e5fb5a48061937d98349c090e0fc1b887daf9ec7c507783",
-          "bytes": 2871553,
-          "size": 9750840
+          "sha256": "0c0d11ca8914a94f90b7a3234014ee1ba2054304c6a5c40829d4863fb2335c0e",
+          "bytes": 2973948,
+          "size": 10097432
         },
         "LICENSES.txt": {
-          "sha256": "c9393d9cbb2da688b29bb09d8b5e129401ec36651dc9227f23434af9875b58d9",
-          "bytes": 20870,
-          "size": 246926
+          "sha256": "5f783789ffe781055efc1d52bee4f13a46adda9815048399dae826a649af80d6",
+          "bytes": 22050,
+          "size": 270129
         }
       },
       "linux-arm64": {
         "es-git.node": {
-          "sha256": "27e8150a476249526ff71f4124419791a8bb3a0c15a21997a5958c5a16b070af",
-          "bytes": 3222422,
-          "size": 9407600
+          "sha256": "9dbff92d2fcd25bb89754bbdae335e1a7f0bb534ddc02f7958cbcdb3f0b1dec9",
+          "bytes": 3318531,
+          "size": 9752472
         },
         "LICENSES.txt": {
-          "sha256": "207813bd3b6529abf03f9fa9045eacd420c3ce3156e88b1e1e27234b6f170d5d",
-          "bytes": 20863,
-          "size": 246927
+          "sha256": "d27768789b7e13bebec2e5d8cb50bbe2ebcc491efb1c9ce246c6ae5f1cd9c59f",
+          "bytes": 22081,
+          "size": 270130
         }
       }
     }

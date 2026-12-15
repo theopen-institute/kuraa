@@ -1343,18 +1343,13 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
-  api: () => api.value,
-  activeGroup: () => layout.value.active,
   paneOf,
   noPane: NO_PANE,
   pathOf,
-  path: () => path.value,
   type: () => type.value,
   document: () => activeDoc.value,
   savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
-  notice,
-  fail,
   restoreKeeps: () => fh.restoreKeeps(),
 });
 

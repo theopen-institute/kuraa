@@ -6,12 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   (globalThis as { window?: unknown }).window ??= globalThis;
 });
-import { createRenderer, defineComponent, h, ref } from 'vue';
+import { createRenderer, defineComponent, h, ref, shallowRef } from 'vue';
 import type { CommitInfo, HostApi, PeersInfo } from '../src/api.js';
 import { cachedMount, keepMount, MOUNTS_KEPT } from '../src/mountCache.js';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { makeQueryClient } from '../src/forApi.js';
 import { usePeers } from '../src/polling.js';
+import { testShellState, withShellState } from '../src/shellState.js';
 import { useVersions, type VersionsContext, type Viewing } from '../src/versions.js';
 
 afterEach(() => {
@@ -37,13 +38,12 @@ describe('a version asked for in a pane gone', () => {
   it('is shown in no pane: the fallback every pane not made yet shares is left alone', async () => {
     const noPane = { viewing: null as Viewing | null, viewAsked: 0 };
     const textAt = vi.fn(async () => 'then');
-    const versions = useVersions({
-      api: () => ({ textAt, fileText: textAt }) as unknown as HostApi,
-      activeGroup: () => 'gone',
+    const state = testShellState({ api: shallowRef({ textAt, fileText: textAt } as unknown as HostApi) });
+    const versions = withShellState(state, () => useVersions({
       paneOf: () => noPane,
       noPane,
       pathOf: () => 'notes.md',
-    } as unknown as VersionsContext);
+    } as unknown as VersionsContext));
     await versions.view({ hash: 'abc', path: 'notes.md' } as CommitInfo);
     expect(noPane.viewing).toBeNull();
     expect(textAt).not.toHaveBeenCalled();

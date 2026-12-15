@@ -1,46 +1,43 @@
 // Versions of the open document (App.vue's): a past one from the history (History's, a component's since 0317), or the
 // copy of an outside edit the host kept beside the file, shown in a pane in its live editor's place, compared with now
 // and restored. Saving a version by name is History's (DocumentService.saveVersion).
-import type { Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { CommitInfo, HostApi } from './api.js';
+import type { CommitInfo } from './api.js';
 import { askConfirm } from './ask.js';
 import { keepingFields } from './docActions.js';
+import { useShellState } from './shellState.js';
 import { S } from './strings.js';
-import type { Notice } from './types.js';
 import type { OpenDocument } from '@kuraa-writer/page-kit';
 
 /** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
 export type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };
 
+/**
+ * The window's shared state (0635) gives the rest: the host, the panes (the one worked in, the active), the open
+ * document, the app's note and saying what went wrong.
+ */
 export interface VersionsContext {
-  api: () => HostApi;
-  /** The pane worked in. */
-  activeGroup: () => string;
   /** A pane's own: the version shown in it, and how many times one was asked for (the last asked wins). */
   paneOf: (group: string) => { viewing: Viewing | null; viewAsked: number };
   /** What paneOf gives for a pane there is not (closed meanwhile): shared, so nothing is shown in it. */
   noPane: { viewing: Viewing | null; viewAsked: number };
   /** A pane's file, if it shows one. */
   pathOf: (group: string) => string | null;
-  /** The open document (the active pane's), its type, what it is called, as its surface gives it (0423 §3), and the version shown in its place. */
-  path: () => string | null;
+  /** The open document's type, the document as its surface gives it (0423 §3), and the version shown in its place. */
   type: () => DocumentType | undefined;
   document: () => OpenDocument | null;
   /** Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts); null if it is not. */
   savePaused: () => string | null;
   viewing: () => Viewing | null;
-  notice: Ref<Notice | null>;
-  fail: (e: unknown) => void;
   /** What components keep through a restore (0182). */
   restoreKeeps: () => string[];
 }
 
 export function useVersions(ctx: VersionsContext) {
-  const { notice, fail } = ctx;
+  const { api, layout, path, notice, fail } = useShellState();
 
   /** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
-  async function view(commit: CommitInfo | null, group = ctx.activeGroup()) {
+  async function view(commit: CommitInfo | null, group = layout.value.active) {
     const pane = ctx.paneOf(group);
     if (pane === ctx.noPane) return;
     const n = ++pane.viewAsked;
@@ -50,7 +47,7 @@ export function useVersions(ctx: VersionsContext) {
       return;
     }
     try {
-      const text = await ctx.api().textAt(commit.hash, commit.path || p);
+      const text = await api.value.textAt(commit.hash, commit.path || p);
       if (n === pane.viewAsked && p === ctx.pathOf(group)) pane.viewing = { commit, text };
     } catch (e) {
       if (n === pane.viewAsked) fail(e);
@@ -59,30 +56,30 @@ export function useVersions(ctx: VersionsContext) {
 
   /** Show changes of this person's that were not kept (0072), as the history has them: to read, and compare with now. */
   async function showNotKept(commit: string) {
-    const p = ctx.path();
+    const p = path.value;
     if (!p) return;
     try {
-      const entry = (await ctx.api().history(p)).find((c) => c.hash === commit);
-      if (entry && p === ctx.path()) await view(entry);
+      const entry = (await api.value.history(p)).find((c) => c.hash === commit);
+      if (entry && p === path.value) await view(entry);
     } catch (e) {
       fail(e);
     }
   }
 
   /** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
-  async function viewOutside(savedAs: string, compare: boolean, group = ctx.activeGroup()) {
+  async function viewOutside(savedAs: string, compare: boolean, group = layout.value.active) {
     const pane = ctx.paneOf(group);
     if (pane === ctx.noPane) return;
     const n = ++pane.viewAsked;
     const p = ctx.pathOf(group);
     try {
-      const text = await ctx.api().fileText(savedAs);
+      const text = await api.value.fileText(savedAs);
       if (n === pane.viewAsked && p === ctx.pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
     } catch (e) {
       if (n === pane.viewAsked) fail(e);
     }
   }
-  function outsideConflict(savedAs: string, group = ctx.activeGroup()) {
+  function outsideConflict(savedAs: string, group = layout.value.active) {
     const name = savedAs.slice(savedAs.lastIndexOf('/') + 1);
     notice.value = {
       kind: 'warn',

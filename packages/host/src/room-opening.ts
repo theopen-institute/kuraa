@@ -8,6 +8,7 @@ import { HttpError } from './base/errors.js';
 import { exists, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
+import type { Turn } from './base/serial.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { newRecord, recordKey, stopTimers, type PreparedRecord, type RoomRecord, type RoomTable } from './room-records.js';
@@ -20,7 +21,7 @@ export interface RoomOpeningPort {
   roomCache(): RoomCache;
   /** The branch rooms are written to (follow-git.ts). */
   onBranch(): string | null;
-  applyOutside(rec: RoomRecord, text: string): Promise<void>;
+  applyOutside(turn: Turn, rec: RoomRecord, text: string): Promise<void>;
 }
 
 /** Rooms opened. */
@@ -94,10 +95,10 @@ export class RoomOpening {
       }
     }
     // Errors (no such file, a link, no branch) are said from here, as they always were.
-    return this.host.serial(() => this.ensureRecord(path, draft));
+    return this.host.serial((turn) => this.ensureRecord(turn, path, draft));
   }
 
-  async ensureRecord(path: string, draft = false): Promise<RoomRecord> {
+  async ensureRecord(turn: Turn, path: string, draft = false): Promise<RoomRecord> {
     const st = await this.host.readGitState();
     // No branch to save to (an earlier version is checked out, or a rebase is under way): nothing new opens.
     if (!st.branch) throw new HttpError(409, pausedBecause(st)!);
@@ -109,7 +110,7 @@ export class RoomOpening {
     }
     const prep = await this.prepareRecord(path, branch, draft);
     const rec = this.installRecord(prep);
-    if (rec.needsOutsideCheck) await this.port.applyOutside(rec, prep.text);
+    if (rec.needsOutsideCheck) await this.port.applyOutside(turn, rec, prep.text);
     else this.noteCommitted(rec, prep.text);
     return rec;
   }

@@ -3770,6 +3770,35 @@ export declare class Repository {
    */
   diffTreeToWorkdirWithIndex(oldTree?: Tree | undefined | null, options?: DiffOptions | undefined | null): Diff
   /**
+   * What differs between two trees, as `git diff-tree -r --no-renames`
+   * says it: each file, link or submodule added, deleted or changed (its
+   * content, its mode or its kind), with what it was and what it is, as
+   * plain values.
+   *
+   * The trees are named by their ids, and nothing of them is kept: the diff
+   * libgit2 makes is freed before this returns, and no wrapped object is made
+   * (each one made from a repository is kept until the repository is). Only
+   * trees are read, never a file's contents: no renames, no binary check.
+   *
+   * A mode is the tree entry's own, as stored (`100644`, `100755`, `120000`,
+   * `160000`, or any other an old history holds), read from its tree:
+   * `DiffFile.mode` knows only git's usual ones, and panics at any other.
+   *
+   * @category Repository/Methods
+   * @signature
+   * ```ts
+   * class Repository {
+   *   diffTreeEntries(oldTree?: string | null | undefined, newTree?: string | null | undefined): DiffTreeEntry[];
+   * }
+   * ```
+   *
+   * @param {string} [oldTree] - ID(SHA1) of the tree on the "old" side. Left out, an empty tree.
+   * @param {string} [newTree] - ID(SHA1) of the tree on the "new" side. Left out, an empty tree.
+   * @returns Each path that differs, in libgit2's order (by path).
+   * @throws Throws error if a tree is not in the repository.
+   */
+  diffTreeEntries(oldTree?: string | undefined | null, newTree?: string | undefined | null): Array<DiffTreeEntry>
+  /**
    * Whether a commit is a descendant of another (not the commit itself).
    *
    * @category Repository/Methods
@@ -8289,6 +8318,24 @@ export interface DiffOptions {
 
 export interface DiffPrintOptions {
   format?: DiffFormat
+}
+
+/** A path that differs between two trees, as `Repository.diffTreeEntries` returns it. */
+export interface DiffTreeEntry {
+  /** Its path from the trees' top, `/`-separated. */
+  path: string
+  /** What it was: null where the old tree has nothing there. */
+  old?: DiffTreeSide
+  /** What it is: null where the new tree has nothing there. */
+  new?: DiffTreeSide
+}
+
+/** One side of a path that differs between two trees, as `Repository.diffTreeEntries` returns it. */
+export interface DiffTreeSide {
+  /** The entry's mode as its tree stores it, in octal, six digits at least (`100644`). */
+  mode: string
+  /** ID(SHA1) of its blob (a file or link) or commit (a submodule). */
+  id: string
 }
 
 /**

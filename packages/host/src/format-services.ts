@@ -68,7 +68,7 @@ export class FormatServices {
     const rel = this.host.relPath(path);
     if (!this.isOfType(type, rel)) throw new Error(`${rel} is not a file of this format.`);
     if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new Error(`You may not change ${rel}.`);
-    await this.host.serial(async () => {
+    await this.host.serial(async (turn) => {
       // Not while git is busy outside the app (a rebase, a merge).
       await this.host.requireWritable();
       // resolvePath refuses a path that is, or goes through, a link; a file there must be a plain file.
@@ -80,8 +80,8 @@ export class FormatServices {
       await writeAtomic(abs, Buffer.from(bytes));
       const coAuthors = creditFor(o.by ? { name: o.by.name, email: o.by.email, color: '#888888' } : null);
       const space = this.host.spaceOf(rel) ?? (this.host.peers ? await this.host.peers.spaceForNew(rel) : null);
-      if (space) await this.host.commitIntoSpace(space, [rel], o.message, coAuthors);
-      else await this.host.commitPaths([rel], o.message, coAuthors);
+      if (space) await this.host.commitIntoSpace(turn, space, [rel], o.message, coAuthors);
+      else await this.host.commitPaths(turn, [rel], o.message, coAuthors);
     });
   }
 

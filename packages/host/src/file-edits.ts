@@ -16,7 +16,7 @@ export interface FileEditsPort {
   roomHere(path: string): Promise<RoomRecord | undefined>;
   roomAt(branch: string, path: string): RoomRecord | undefined;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
-  applyOutside(rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
+  applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
   applyDoc(rec: RoomRecord, doc: ReturnType<RoomRecord['type']['parse']>['doc'], text: string): void;
 }
 
@@ -45,11 +45,11 @@ export class FileEdits {
    * Give a document a new title, on disk and in its open room, if it has one;
    * people editing it see the change, as anyone's edit.
    */
-  async setTitle(_turn: Turn, path: string, title: string): Promise<void> {
+  async setTitle(turn: Turn, path: string, title: string): Promise<void> {
     const type = this.host.typeFor(path);
     const titled = type?.header?.title;
     if (!titled) throw new HttpError(400, `${path} is not a document with a title`);
-    await this.editText(path, (text) => {
+    await this.editText(turn, path, (text) => {
       try {
         return titled.write(text, title);
       } catch (e) {
@@ -64,10 +64,10 @@ export class FileEdits {
    * not: written to the file, and where it is open, the room takes it
    * (everyone sees it at once). Not committed here.
    */
-  async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
+  async setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean> {
     const header = this.host.typeFor(path)?.header;
     if (!header) throw new HttpError(400, `${path} is not a document with a header`);
-    return this.editText(path, (text) => {
+    return this.editText(turn, path, (text) => {
       try {
         return header.write(text, fields);
       } catch (e) {
@@ -86,20 +86,20 @@ export class FileEdits {
    * inside serial().
    */
   async setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null> {
-    const changed = await this.host.serial(async () => {
+    const changed = await this.host.serial(async (turn) => {
       await this.host.requireWritable();
-      return this.setHeader(path, fields);
+      return this.setHeader(turn, path, fields);
     });
     if (!changed) return null;
     let joined = this.headerCommit;
     if (!joined) {
       const made: NonNullable<FileEdits['headerCommit']> = { paths: new Set(), keys: new Set(), by: [], done: Promise.resolve(null) };
-      made.done = this.host.serial(() => {
+      made.done = this.host.serial((turn) => {
         // Started: those asked for from now on, in the next.
         if (this.headerCommit === made) this.headerCommit = null;
         const paths = [...made.paths];
         const message = `Change ${[...made.keys].join(', ')} of ${paths.length === 1 ? paths[0] : `${paths.length} documents`}`;
-        return this.host.commitPaths(paths, message, made.by);
+        return this.host.commitPaths(turn, paths, message, made.by);
       });
       this.headerCommit = joined = made;
     }
@@ -114,8 +114,8 @@ export class FileEdits {
    * where it is open, its room's edits written first and the room told after. `change` gets the text and
    * returns the new text, or the same to change nothing. Not committed here.
    */
-  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    return this.editText(path, change);
+  async changeText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean> {
+    return this.editText(turn, path, change);
   }
 
   /**
@@ -135,8 +135,8 @@ export class FileEdits {
         await this.host.requireWritable();
         // Its own files first (a linked notebook's drawings), the text after, one commit for both.
         const files = o.files ? await this.host.replaceOwnFiles(turn, rel, o.files) : [];
-        const changed = await this.host.changeText(rel, (text) => change(text) ?? text);
-        if (changed || files.length) await this.host.commitPaths([rel, ...files], o.message, coAuthors);
+        const changed = await this.host.changeText(turn, rel, (text) => change(text) ?? text);
+        if (changed || files.length) await this.host.commitPaths(turn, [rel, ...files], o.message, coAuthors);
         return changed || files.length > 0;
       });
     }
@@ -147,7 +147,7 @@ export class FileEdits {
     await this.host.serial(async (turn) => {
       await this.host.requireWritable();
       if (await exists(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
-      await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
+      await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(turn, space, [rel], o.message, coAuthors) : this.host.commitPaths(turn, [rel], o.message, coAuthors)));
     });
     // At the top of an arranged folder (0306).
     await this.host.placeNew([rel]);
@@ -160,15 +160,15 @@ export class FileEdits {
    * takes the change after (takeEdit). `change` gets the text and returns the new text, or the same to change
    * nothing. Whether it changed. Not committed here.
    */
-  private async editText(path: string, change: (text: string) => string): Promise<boolean> {
+  private async editText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean> {
     const rec = await this.port.roomHere(path);
-    if (rec) await this.host.flushNow(rec);
+    if (rec) await this.host.flushNow(turn, rec);
     const abs = this.host.resolvePath(path);
     const text = await this.host.readPathText(path);
     const next = change(text);
     if (next === text) return false;
     await writeAtomic(abs, next);
-    if (rec) await this.takeEdit(rec, next, change);
+    if (rec) await this.takeEdit(turn, rec, next, change);
     return true;
   }
 
@@ -179,20 +179,20 @@ export class FileEdits {
    * are said to the host), the room told the file's new text would take them back, for everyone. Merged as a change
    * from outside where `change` cannot be made to the room's text.
    */
-  private async takeEdit(rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
+  private async takeEdit(turn: Turn, rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
     const live = rec.type.serialize(this.port.current(rec), rec.previous);
-    if (!rec.dirty && live === rec.previous.text) return this.port.applyOutside(rec, next, true);
+    if (!rec.dirty && live === rec.previous.text) return this.port.applyOutside(turn, rec, next, true);
     let ours: string;
     try {
       ours = change(live);
     } catch {
-      return this.port.applyOutside(rec, next, true);
+      return this.port.applyOutside(turn, rec, next, true);
     }
     rec.fileSeen(next);
     if (ours !== live) this.port.applyDoc(rec, rec.type.parse(ours).doc, ours);
     // The room holds more than the file: written from it by the device that leads it.
     rec.edited();
-    if (leads(rec)) await this.host.flushNow(rec);
+    if (leads(rec)) await this.host.flushNow(turn, rec);
   }
 
   /**
@@ -204,7 +204,7 @@ export class FileEdits {
    * where it was) is left as it is. Not committed here: the caller commits the documents
    * changed with the move.
    */
-  async rewriteReferences(_turn: Turn, moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+  async rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
     const moved = movedBy(moves);
     // Where a document was before the move, if it moved itself.
     const before = (path: string) => movedBy(moves.map(([from, to]) => [to, from] as const))(path) ?? path;
@@ -226,7 +226,7 @@ export class FileEdits {
       const rec = this.port.roomAt(branch, path);
       let text: string;
       try {
-        if (rec) await this.host.flushNow(rec);
+        if (rec) await this.host.flushNow(turn, rec);
         text = await this.host.readPathText(path);
       } catch {
         continue;
@@ -247,7 +247,7 @@ export class FileEdits {
         await writeAtomic(this.host.resolvePath(savedAs), over);
         this.host.log(`${path} was written outside the app as its references were changed: what was written there is kept as ${savedAs}`);
       }
-      if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
+      if (rec) await this.takeEdit(turn, rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
       changed.push(path);
     }
     return { changed, left };

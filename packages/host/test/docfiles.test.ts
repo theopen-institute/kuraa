@@ -130,9 +130,9 @@ describe('a document’s own files', () => {
     }
     const flushed: string[] = [];
     const flushNow = running.host.flushNow.bind(running.host);
-    running.host.flushNow = (rec, at) => {
+    running.host.flushNow = (turn, rec, at) => {
       flushed.push(rec.path);
-      return flushNow(rec, at);
+      return flushNow(turn, rec, at);
     };
     await move('ch/report.md', 'ch/trip.md');
     expect(read('index.md')).toBe('# Index\n\nRead [the report](ch/trip.md) and look: ![](ch/trip.md.files/bay.png)\n\n[elsewhere]: ch/trip.md "The report"\n');

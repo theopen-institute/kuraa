@@ -77,7 +77,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       await host.setTitle(turn, from, title);
-      return host.commitPaths([from], o.message ?? `Retitle ${from}: ${title}`, o.by ?? []);
+      return host.commitPaths(turn, [from], o.message ?? `Retitle ${from}: ${title}`, o.by ?? []);
     });
     return { commit, left: [] };
   }
@@ -102,9 +102,9 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
   const commit = await host.serial(async (turn) => {
     await host.requireWritable();
-    if (isFolder) await host.dropRoomsUnder(from, to);
-    else await host.dropRoom(from, to);
-    for (const [c] of companions) await host.dropRoomsUnder(c);
+    if (isFolder) await host.dropRoomsUnder(turn, from, to);
+    else await host.dropRoom(turn, from, to);
+    for (const [c] of companions) await host.dropRoomsUnder(turn, c);
     await mkdir(dirname(absTo), { recursive: true });
     if (caseOnly) {
       // Through a name of its own, so every file system takes the new case (git.stage and
@@ -131,7 +131,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
     const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
     const message = o.message ?? (moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
-    return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves);
+    return host.commitPaths(turn, [from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves);
   });
   if (host.peers) await host.peers.moved(from, to, isFolder);
   // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
@@ -168,12 +168,12 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   // busy (another program has a file open, for a moment) as a removal was.
   const holding = await host.deleted.begin(path, place);
   let undo: string | null = null;
-  const commit = await host.serial(async () => {
+  const commit = await host.serial(async (turn) => {
     await host.requireWritable();
     try {
       // A folder's open rooms go with it.
-      if (isFolder) await host.dropRoomsUnder(path);
-      else await host.dropRoom(path);
+      if (isFolder) await host.dropRoomsUnder(turn, path);
+      else await host.dropRoom(turn, path);
       // Which space each file of one taken is in (0613 H1): an undo puts it back there, never onto the workspace's own branch.
       const inSpaces = async (paths: string[]) => {
         if (host.spaces?.ids().length) holding.inSpaces((await host.spaces.spacesOf(paths, await host.branchName())).inSpaces);
@@ -184,7 +184,7 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
         await inSpaces(gone);
         for (const p of gone) await holding.take(p);
         await removeEmptyFolders(abs);
-        commit = await host.commitPaths(gone, o.message ?? `Delete ${path} (but others’ own files in it)`, o.by ?? []);
+        commit = await host.commitPaths(turn, gone, o.message ?? `Delete ${path} (but others’ own files in it)`, o.by ?? []);
       } else {
         await inSpaces([path, ...companions, ...(ownFiles ? [ownFiles] : [])]);
         await holding.take(path);
@@ -193,10 +193,10 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
           await holding.tidyAbove(c);
         }
         if (ownFiles) {
-          await host.dropRoomsUnder(ownFiles);
+          await host.dropRoomsUnder(turn, ownFiles);
           await holding.take(ownFiles);
         }
-        commit = await host.commitPaths([path, ...companions, ...(ownFiles ? [ownFiles] : [])], o.message ?? `Delete ${path}`, o.by ?? []);
+        commit = await host.commitPaths(turn, [path, ...companions, ...(ownFiles ? [ownFiles] : [])], o.message ?? `Delete ${path}`, o.by ?? []);
       }
       undo = await holding.keep();
       return commit;
@@ -217,7 +217,7 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
  * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. The
  * clashes looked at first (DeletedFiles.clashes).
  */
-export async function commitRestored(_turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+export async function commitRestored(turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
   const paths = await host.deleted.putBack(undo);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();
@@ -227,7 +227,7 @@ export async function commitRestored(_turn: Turn, host: MovesHost, undo: string,
     if (id) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
   }
   let commit: string | null = null;
-  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(id, files, message)) ?? commit;
+  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(turn, id, files, message)) ?? commit;
   // The rest, the workspace's own: the spaces' files, read again, are kept from plain git once more.
-  return (await host.commitPaths(paths, message)) ?? commit;
+  return (await host.commitPaths(turn, paths, message)) ?? commit;
 }

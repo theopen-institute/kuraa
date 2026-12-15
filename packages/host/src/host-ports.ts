@@ -216,7 +216,7 @@ export interface HostGit {
   refsChanged(): void;
   checkGit(): Promise<void>;
   checkPath(path: string): Promise<void>;
-  checkAll(): Promise<void>;
+  checkAll(turn: Turn): Promise<void>;
   heardOnDisk(rel: string): void;
   readonly mergeSignature: string;
   readonly tmpDir: string;
@@ -232,14 +232,14 @@ export interface HostGit {
 
 /** Rooms written and committed, and files told changed. */
 export interface HostCommits {
-  flushNow(rec: RoomRecord, at?: GitState): Promise<void>;
+  flushNow(turn: Turn, rec: RoomRecord, at?: GitState): Promise<void>;
   commitRoom(rec: RoomRecord, message?: string): Promise<string | null>;
-  commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null>;
+  commitNow(turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null>;
   commitSoon(name: string, ms?: number): void;
-  commitAll(message?: string): Promise<void>;
+  commitAll(turn: Turn, message?: string): Promise<void>;
   commitOpenRoom(path: string): Promise<void>;
-  commitPaths(paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState }): Promise<string | null>;
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState }): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState }): Promise<string | null>;
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState }): Promise<string | null>;
   filesChanged(paths: readonly string[] | null, o?: { rooms?: boolean }): void;
 }
 
@@ -248,8 +248,8 @@ export interface HostRooms {
   room(path: string, o?: { draft?: boolean }): Promise<RoomRecord>;
   roomView(name: string): RoomView | undefined;
   seedOpenRooms(only?: RoomRecord): Promise<void>;
-  dropRoom(path: string, to?: string | null): Promise<void>;
-  dropRoomsUnder(folder: string, to?: string | null): Promise<void>;
+  dropRoom(turn: Turn, path: string, to?: string | null): Promise<void>;
+  dropRoomsUnder(turn: Turn, folder: string, to?: string | null): Promise<void>;
   liveTextOf(path: string): Promise<string | undefined>;
   writeOpen(path: string): Promise<void>;
 }
@@ -261,8 +261,8 @@ export interface HostFiles {
   filesOfDocument(doc: string): Promise<string[]>;
   checkTitle(path: string, title: string, as?: string): Promise<void>;
   setTitle(turn: Turn, path: string, title: string): Promise<void>;
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
-  changeText(path: string, change: (text: string) => string): Promise<boolean>;
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean>;
+  changeText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean>;
   editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange?: (path: string) => Promise<boolean>): Promise<{ changed: string[]; left: string[] }>;
   replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]>;

@@ -21,7 +21,7 @@ export interface SpaceMovesPort {
   roomAt(branch: string, path: string): RoomRecord | undefined;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   closeGone(rec: RoomRecord, to: string | null): void;
-  checkOutside(rec: RoomRecord): Promise<void>;
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   unmarkWritten(rec: RoomRecord): Promise<void>;
   policyTrailer(): Promise<string[]>;
   signRaw(raw: Buffer): Promise<Buffer>;
@@ -46,7 +46,7 @@ export class SpaceMoves {
     const current = (await this.host.branchName()) === branch;
     if (current) {
       await this.host.requireWritable();
-      await this.host.commitAll();
+      await this.host.commitAll(turn);
       // Its files changed outside the app that what comes changes too: committed into it first, merged with what comes.
       await this.commitSpaceInTheWay(turn, id, branch, theirs);
     }
@@ -91,7 +91,7 @@ export class SpaceMoves {
     }
     await point();
     await this.host.spaces.reread();
-    await this.host.checkAll();
+    await this.host.checkAll(turn);
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return outcome;
@@ -103,7 +103,7 @@ export class SpaceMoves {
    * is packed anew. `also`: other prefixes its spaces' refs are kept under (what was fetched of them). How many spaces
    * it held.
    */
-  async dropSpaces(_turn: Turn, also: readonly string[] = []): Promise<number> {
+  async dropSpaces(turn: Turn, also: readonly string[] = []): Promise<number> {
     const own = await this.host.git.refs(SPACES);
     const refs = [...own];
     for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)));
@@ -120,7 +120,7 @@ export class SpaceMoves {
     }
     await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
     await this.host.spaces.reread();
-    await this.host.checkAll();
+    await this.host.checkAll(turn);
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return ids.size;
@@ -132,7 +132,7 @@ export class SpaceMoves {
    * working tree and the index, so that nothing here commits them again. Their objects stay in the store until it is
    * packed anew. How many branches it held.
    */
-  async dropBranches(_turn: Turn): Promise<number> {
+  async dropBranches(turn: Turn): Promise<number> {
     const own = await this.host.git.refs('refs/heads/');
     // And the devices' shelves, theirs and what was fetched of them: carried sealed too (0757).
     const refs = [...own, ...(await this.host.git.refs('refs/remotes/')), ...(await this.host.git.refs(DATA)), ...(await this.host.git.refs('refs/kuraa/fetched/'))];
@@ -143,7 +143,7 @@ export class SpaceMoves {
     await this.host.git.unstage(files);
     await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
     await this.host.spaces.reread();
-    await this.host.checkAll();
+    await this.host.checkAll(turn);
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return own.length;
@@ -155,7 +155,7 @@ export class SpaceMoves {
    * the workspace's own (0037, 0136), so that what comes is merged with it, never written over it. A file with a room
    * open is taken into its room first, as any outside change.
    */
-  private async commitSpaceInTheWay(_turn: Turn, id: string, branch: string, theirs: string): Promise<void> {
+  private async commitSpaceInTheWay(turn: Turn, id: string, branch: string, theirs: string): Promise<void> {
     const read = this.host.spaces.refOf(id);
     // What the working tree has of the space, and what this device has of it on the branch (or, lacking that, the former).
     const readNow = read ? await this.host.git.commitAt(read) : null;
@@ -180,10 +180,10 @@ export class SpaceMoves {
       const rec = this.port.roomAt(branch, path);
       if (rec) {
         // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-        await this.port.checkOutside(rec);
+        await this.port.checkOutside(turn, rec);
         if (leads(rec)) {
-          await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
+          await this.host.flushNow(turn, rec);
+          await this.host.commitNow(turn, rec);
         }
       }
       const bytes = await readNoFollow(abs);
@@ -192,7 +192,7 @@ export class SpaceMoves {
       const before = was ? await this.host.git.read(was).catch(() => null) : null;
       const text = isUtf8(bytes) && bytes.length <= TREE_READ_MOST ? bytes.toString('utf8') : null;
       const message = text !== null ? describeEdit(this.host.typeFor(path), path, before && isUtf8(before) ? before.toString('utf8') : null, text, []) : `${was ? 'Edit' : 'Create'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-      if (await this.host.commitIntoSpace(this.host.spaces.spaceOf(path) ?? id, [path], message)) this.host.log(`${path} was changed here and in no commit of its space: committed there before the work that changes it too comes in`);
+      if (await this.host.commitIntoSpace(turn, this.host.spaces.spaceOf(path) ?? id, [path], message)) this.host.log(`${path} was changed here and in no commit of its space: committed there before the work that changes it too comes in`);
     }
   }
 
@@ -210,9 +210,9 @@ export class SpaceMoves {
   }
 
   private async moveOneToSpace(path: string, target: string | null): Promise<void> {
-    await this.host.serial(async () => {
+    await this.host.serial(async (turn) => {
       await this.host.requireWritable();
-      await this.host.commitAll();
+      await this.host.commitAll(turn);
       const branch = await this.host.branchName();
       if (!branch) throw new Error('No branch is checked out');
       const from = this.host.spaces.spaceOf(path);
@@ -230,7 +230,7 @@ export class SpaceMoves {
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
       if (rec) rec.openedFor(target);
-      if (!target) await this.host.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
+      if (!target) await this.host.commitPaths(turn, [path], message(`Move ${path} to everyone in the workspace`));
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });
     });
@@ -295,7 +295,7 @@ export class SpaceMoves {
     if (shown) this.host.filesChanged(null, { rooms: true });
   }
 
-  async makeWayForOwn(_turn: Turn, head: string | null, next: string): Promise<void> {
+  async makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void> {
     if (!this.host.spaces?.entries().length) return;
     const from = head ? await this.host.git.treeAt(head) : null;
     const to = await this.host.git.treeAt(next);
@@ -318,7 +318,7 @@ export class SpaceMoves {
         bytes = was;
       }
       const by = (await this.addedBy(next, path)) ?? next;
-      const aside = await this.setAsideInSpace(path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
+      const aside = await this.setAsideInSpace(turn, path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
       // Where the workspace's file goes, nothing of the space's is left for git to write over.
       if (st && !st.isDirectory()) await rm(abs, { force: true });
       if (rec) {
@@ -334,9 +334,9 @@ export class SpaceMoves {
    * (`name.conflict-<commit>.md`, `by` the commit that put the workspace's own file at its path): `bytes` there, in
    * the working tree and the space's history, and taken away at its path in that history. Every device that does so
    * names it alike, so their commits meet as one. Its name, free in the working tree, the spaces, the branch checked
-   * out and `next` (what is coming). Call inside serial().
+   * out and `next` (what is coming).
    */
-  async setAsideInSpace(path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
+  async setAsideInSpace(_turn: Turn, path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
     const branch = await this.host.branchName();
     if (!branch) throw new Error('No branch is checked out');
     const inGit = async (ref: string, p: string) => (await this.host.git.objectAt(ref, p)) !== null;

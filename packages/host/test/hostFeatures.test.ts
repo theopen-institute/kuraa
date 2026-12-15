@@ -39,7 +39,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     resolvePath: (p: string) => join(dir, p),
     readPlainPath: (p: string, maxBytes?: number) => readPlainBytes(join(dir, p), maxBytes),
     writeAtomic: async (abs: string, text: string) => writeFileSync(abs, text),
-    commitPaths: async (_paths: string[], message: string) => {
+    commitPaths: async (_turn: Turn, _paths: string[], message: string) => {
       commits.push(message);
       return null;
     },

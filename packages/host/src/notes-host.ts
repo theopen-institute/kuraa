@@ -297,11 +297,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return 'HEAD';
   }
 
-  commitPaths(paths: string[], message: string, coAuthors: [] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
-    return this.commits.commitPaths(paths, message, coAuthors, extra, o);
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: [] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+    return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 
-  commitIntoSpace(id: string): Promise<string | null> {
+  commitIntoSpace(_turn: Turn, id: string): Promise<string | null> {
     return Promise.reject(new Error(`A notes workspace has no spaces (${id})`));
   }
 

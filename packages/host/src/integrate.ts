@@ -22,7 +22,7 @@ export interface IntegratorPort {
   /** Every type the host has, its features' companions' too, on or not: what merges read files by. */
   mergeTypes(): TypeRegistry;
   rooms(): RoomTable;
-  checkOutside(rec: RoomRecord): Promise<void>;
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
@@ -84,7 +84,7 @@ export class Integrator {
   async integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
     // Not into the middle of someone's rebase or merge: it comes in once that is done.
     await this.host.requireWritable();
-    await this.host.commitAll();
+    await this.host.commitAll(turn);
     const theirs = needed(await this.host.git.commitAt(ref), ref);
     let head = await this.host.git.head();
     // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
@@ -97,10 +97,10 @@ export class Integrator {
           const rec = this.port.rooms().at(branch, path);
           if (!rec) return;
           // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-          await this.port.checkOutside(rec);
+          await this.port.checkOutside(turn, rec);
           if (leads(rec)) {
-            await this.host.flushNow(rec);
-            await this.host.commitNow(rec);
+            await this.host.flushNow(turn, rec);
+            await this.host.commitNow(turn, rec);
           }
         },
       });
@@ -160,7 +160,7 @@ export class Integrator {
       }
       for (const rec of kept) this.host.commitSoon(rec.room);
       this.host.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
-      await this.host.checkAll();
+      await this.host.checkAll(turn);
       // The rooms this device leads hold the commit now: the others in their sessions build on it.
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
@@ -252,7 +252,7 @@ export class Integrator {
    * and how many conflicts their merges kept, for the app to say in words.
    */
   async syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }> {
-    await this.host.serial(() => this.host.commitAll());
+    await this.host.serial((turn) => this.host.commitAll(turn));
     const before = await this.host.git.head();
     const said: string[] = [];
     let ok = true;
@@ -303,6 +303,6 @@ export class Integrator {
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
     const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);
-    await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
+    await this.host.commitPaths(turn, [...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
 }

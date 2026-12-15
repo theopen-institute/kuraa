@@ -9,12 +9,12 @@ export const KEYS = {
 
 export const S = {
   title: 'Export',
+  close: 'Close',
   render: 'Render',
   renderTitle: (key: string) => `Render the document as it is now (${key})`,
   saveAs: 'Export as',
   exportMenu: 'Export…',
   saveTitle: (label: string) => `Render the document as it is now to ${label}, and save the file`,
-  onSave: 'Update when saved',
   /** Your name as the files' author (0458), chosen where you export (0484). */
   nameInFiles: 'Put my name in the file',
   nameInFilesTitle: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself. Kept for every document, on all your devices.',

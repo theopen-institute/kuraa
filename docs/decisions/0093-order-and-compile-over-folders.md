@@ -6,7 +6,7 @@ replaces: [0088, 0090]
 # 0093 · Order and Compile over folders
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md).
+> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) and [0811](0811-export-is-a-dialog.md).
 <!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): the host's calls below are its render

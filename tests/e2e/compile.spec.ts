@@ -85,6 +85,9 @@ test('a folder arranged by hand in the file tree; a document left out of Export 
   await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bcompile-row-out\b/);
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
+  // A dialog over the page (0811): closed, the file tree to hand again.
+  await page.getByTestId('compile-close').click();
+  await expect(page.getByTestId('compile-panel')).toHaveCount(0);
 
   // Back to by name, from the folder's menu.
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
@@ -237,6 +240,7 @@ test('a folder compiled to Word with a template from the workspace, and to PDF w
   writeFileSync(join(E2E.dir, folder, 'templates', 'house.docx'), readFileSync(docx));
 
   // Export… again: the template to choose, kept for the folder, given to pandoc.
+  await page.getByTestId('compile-close').click();
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
   await page.getByTestId('compile-template').selectOption(`${folder}/templates/house.docx`);

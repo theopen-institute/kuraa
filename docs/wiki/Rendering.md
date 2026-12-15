@@ -1,9 +1,12 @@
 # Rendering: HTML, Word, PDF and EPUB
 
-**Export…** in the menu, or ⇧⌘R, renders the document as it is now (R Markdown knitted by
-rmarkdown, Markdown by pandoc) and shows the page beside it, in a frame where nothing in the document
-runs; **Update when saved** renders it again each time it is saved. **Export as** PDF, Word, HTML or EPUB
-renders that format and saves the file (Export… puts the focus on these; [0114](../decisions/0114-export-is-the-one-item.md)). The header's `output:` (or `format:`) settings apply, as do
+**Export…** in the menu, or ⇧⌘R, opens Export, a dialog over the page, and renders the document as it is now
+(R Markdown knitted by rmarkdown, Markdown by pandoc), showing the page in a frame where nothing in the document runs.
+Close it to go on writing: it is not kept open beside the document
+([0811](../decisions/0811-export-is-a-dialog.md)); **Render** renders it again while it is open. **Export as** PDF,
+Word, HTML or EPUB renders that format and saves the file (Export… puts the focus on these;
+[0114](../decisions/0114-export-is-the-one-item.md)); while a file is made to be saved, Escape and a click outside leave
+the dialog open, and its × closes it. The header's `output:` (or `format:`) settings apply, as do
 `toc`, `number-sections`, `reference-doc` and `cover-image` at its top level.
 
 **Export styles** ([0471](../decisions/0471-export-styles.md)) say how a Markdown document looks to its readers, in
@@ -38,7 +41,7 @@ margins and columns, page numbers in its footer; the fonts named, not embedded).
 template gives Word that template's look instead. A setting a style has wrong, or one it does not know, is left out,
 and the render says so. R Markdown takes no style yet.
 
-**Choosing and editing a style**: the Export panel's **Style** shows the one the document takes and chooses another,
+**Choosing and editing a style**: Export's **Style** shows the one the document takes and chooses another,
 written in its header (`style:`), so its history says how it was exported: the workspace's default, one of the
 workspace's styles, one of Kuraa's starting styles (*Manuscript*, *Book*, *Article*, *Plain*, copied into
 `.kuraa/styles/` when first chosen), or **None** (`style: none`, pandoc's own look). **Edit…** changes the style in
@@ -50,7 +53,7 @@ default** names it in `.kuraa/styles.yml`. A folder's Export has a **Style** tha
 folder when it brings fonts or templates) to send to someone or keep; **Add from file…** adds one (or a style's YAML)
 to the workspace's styles, under a name of its own if the workspace has one by that name, and uses it for the
 document. A file that is not a style, or brings files a style does not (a program, a place outside its folder), is
-refused. A style file, or a style's folder, dropped on the Export panel is added the same way. Components may bring
+refused. A style file, or a style's folder, dropped on Export is added the same way. Components may bring
 styles too ([Making components](Making-components.md)): the Style menu offers them under *From components*, and one
 is copied into the workspace when it is first chosen, made the default or changed, so a new version of the
 component never changes how your documents look. The styles of your other workspaces on this computer are offered
@@ -65,8 +68,8 @@ copies of it stay.
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as
 Settings › You has your name, where the document's header names no `author:` (a header's authors are the file's, and
-printed under its title). Nothing is added to the page. **Put my name in the file**, in the Export panel beside *Update
-when saved*, turns it off, for every document and on all your computers, until ticked again
+printed under its title). Nothing is added to the page. **Put my name in the file**, in Export beside its
+formats, turns it off, for every document and on all your computers, until ticked again
 ([0484](../decisions/0484-your-name-chosen-where-you-export.md)).
 
 **Markdown needs no Podman** ([decision 0107](../decisions/0107-rendering-without-podman.md)): the

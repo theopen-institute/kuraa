@@ -469,13 +469,15 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await expect(tree).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-hidden'))).toBeNull();
 
-  // A panel beside the document opened from it (Export… on a folder's menu): the drawer goes, the panel seen.
+  // A dialog opened from it (Export… on a folder's menu, 0811): the drawer goes, the dialog seen; closed by its ×.
   await show.click();
   await page.getByTestId(`folder:drawer-${id}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
   await expect(page.getByTestId('compile-panel')).toBeVisible();
   await expect(tree).toBeHidden();
   await expect(scrim).toHaveCount(0);
+  await page.getByTestId('compile-close').click();
+  await expect(page.getByTestId('compile-panel')).toHaveCount(0);
 
   // History: a sheet over the page's lower part, the ⋯ above it still in view.
   await page.getByTestId('document-menu-button').click();

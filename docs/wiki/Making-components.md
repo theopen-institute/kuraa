@@ -228,7 +228,7 @@ the files it brings), the folder named as the style is:
 "kuraa": { "id": "acme.house", "label": "Acme House", "exportStyles": ["./styles/memo", "./styles/report"], "requires": { "kuraa.export-style": "1.0" } }
 ```
 
-The Export panel offers them under the component's name; one chosen, made the default or changed is copied into the
+Export offers them under the component's name; one chosen, made the default or changed is copied into the
 workspace, checked as a style file is (only the kinds of file a style brings, at most 64 files and 32 MB), and is the
 workspace's from then on: a new version of the component changes no workspace's copy. A host part reads them with
 `ctx.exportStyles()` (`kuraa.host` 6.2).

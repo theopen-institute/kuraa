@@ -5,6 +5,10 @@ changes: [0087, 0417]
 ---
 # 0424 · The sidebar a component like any other, its point the shell's
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0834](0834-a-title-typed-told-of-its-file-alone.md).
+<!-- /made -->
+
 Revises [0417](0417-feature-5-shell-and-surfaces.md) (`sidebar.views`, a component's point read by the core; the
 sidebar's contract published after its build) and [0087](0087-navigation-is-made-of-components.md)'s sidebar;
 builds what 0417 left of `ctx.files` (`dragFile`, `dropTarget`). Follows [0418](0418-the-core-the-shell-and-surfaces.md)

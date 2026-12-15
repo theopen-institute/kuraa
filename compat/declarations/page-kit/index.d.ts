@@ -943,8 +943,13 @@ interface PageYou {
 interface PageFiles {
     /** The workspace's files, as the file tree has them (0157): documents with their titles. */
     list(): NavigationFile[];
-    /** Be told when the files may have changed (0157). Returns how to stop. */
-    onChange(fn: () => void): () => void;
+    /**
+     * Be told when the files may have changed (0157). Returns how to stop. Where one file alone changed as its document
+     * is edited (its title, its icon or its conflicts as they are typed), it is given, as it is now (`list()` has it so
+     * too), nothing else having changed with it; any other change is told without one (0834). Since kuraa.page.files
+     * 1.4: a core before it tells every change without one.
+     */
+    onChange(fn: (file?: NavigationFile) => void): () => void;
     /**
      * A workspace file's type, as the page opens it (among the formats the host has on), or undefined: whether it has
      * words (`prose`), header fields (`header`), or is Markdown a book is made of (`markdown`) (0123).
@@ -1657,8 +1662,14 @@ interface TabNavigation {
     }[];
     /** The open file. */
     selected(): string | null;
-    /** Be told when the files, the folders or the open file change. Returns how to stop. */
-    onChange(fn: () => void): () => void;
+    /**
+     * Be told when the files, the folders or the open file change. Returns how to stop. Where one file alone changed as
+     * its document is edited (its title, its icon or its conflicts as they are typed, in a pane of this window), it is
+     * given, as it is now (`files()` has it so too): a view may draw that one again, and ask nothing of the host for it,
+     * as nothing else changed with it; any other change is told without one (0834). Since shell.views 1.2 and shell.tabs
+     * 2.1: a core before them tells every change without one.
+     */
+    onChange(fn: (file?: NavigationFile) => void): () => void;
     /**
      * Be told of a place to show: a file or folder just made or moved there
      * (its folder should be open), or a folder renamed (`from` its old path).
@@ -2826,7 +2837,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.0";
-    readonly 'kuraa.page.files': "1.3";
+    readonly 'kuraa.page.files': "1.4";
     readonly 'kuraa.page.window': "1.1";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.5";
@@ -2836,9 +2847,9 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.1";
-    readonly 'shell.tabs': "2.0";
+    readonly 'shell.tabs': "2.1";
     readonly 'shell.document-surface': "1.0";
-    readonly 'shell.views': "1.1";
+    readonly 'shell.views': "1.2";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
     readonly 'shell.search': "1.0";

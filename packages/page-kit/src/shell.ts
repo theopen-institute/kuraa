@@ -200,8 +200,14 @@ export interface TabNavigation {
   folders(): { path: string; readers?: string; writers?: string }[];
   /** The open file. */
   selected(): string | null;
-  /** Be told when the files, the folders or the open file change. Returns how to stop. */
-  onChange(fn: () => void): () => void;
+  /**
+   * Be told when the files, the folders or the open file change. Returns how to stop. Where one file alone changed as
+   * its document is edited (its title, its icon or its conflicts as they are typed, in a pane of this window), it is
+   * given, as it is now (`files()` has it so too): a view may draw that one again, and ask nothing of the host for it,
+   * as nothing else changed with it; any other change is told without one (0834). Since shell.views 1.2 and shell.tabs
+   * 2.1: a core before them tells every change without one.
+   */
+  onChange(fn: (file?: NavigationFile) => void): () => void;
   /**
    * Be told of a place to show: a file or folder just made or moved there
    * (its folder should be open), or a folder renamed (`from` its old path).

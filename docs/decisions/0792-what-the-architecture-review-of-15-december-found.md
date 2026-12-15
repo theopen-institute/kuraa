@@ -132,4 +132,9 @@ pure moves and narrowed types, behaviour unchanged.
   `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`
   dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed.
 - **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
-  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.
+  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over. *Done in part (client-split):
+  the 7-file type cycle broken (the pairing types and a kept drawing in apiTypes.ts); HubApi its workspaces and five
+  areas (`hub.servers`, `peopleHere`, `thisDevice`, `yourSettings`, `hostSettings`: hubServers.ts and the others), 89
+  members to 23; useFeatureHost's core services (featureCoreHost.ts) and navigation (featureNavigation.ts) out;
+  App.vue's connection-lost banner and host looks as composables taking ShellState. Left: useFeatureHost's search,
+  slots and tabs; more of App.vue, a few composables at a time as chats edit it (0635's list).*

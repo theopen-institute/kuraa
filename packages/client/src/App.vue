@@ -20,6 +20,7 @@ import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.j
 import { useNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
+import { useConnectionLost } from './connectionLost.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
@@ -106,9 +107,8 @@ import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
-import { startStyle } from './style.js';
-import { chosenTheme, onThemeChosen, refreshOwnThemes, startTheme, takeChosenTheme, useThemeKeeper } from './theme.js';
-import { refreshLanguage } from './language.js';
+import { useHostLooks } from './hostLooks.js';
+import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, useThemeKeeper } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
@@ -1240,13 +1240,8 @@ watch(() => [sidePanel.value, inspectorPanel.value].map((p) => (p ? `${p.active.
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
 
-// The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
-// A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
-watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
-// The chosen language's packs brought up to date from the host (0269), for the next time the page opens.
-watch(api, (a) => void refreshLanguage(a), { immediate: true });
-// A host's style (0212, step 4), where this person chose one.
-watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
+// The host's theme, language packs and style, brought up to date as each host is shown (hostLooks.ts).
+useHostLooks();
 // Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation
 // to it, goes, rather than act on this one.
 watch(() => api.value.baseUrl, () => {
@@ -1288,29 +1283,9 @@ const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () =
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
-// The connection to the host, said plainly while it is lost (0662: the light beside the workspace's name is how it
-// syncs, not this): the open document's, or with none open, the host's answer. After a few seconds, as the app tries
-// again by itself meanwhile and a moment's loss is no news.
-const OFFLINE_GRACE_MS = 3500;
-const offline = ref(false);
-let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-const hostLost = computed<boolean | null>(() => {
-  if (path.value && type.value) return status.value?.connection === 'disconnected' ? true : status.value?.connection === 'connected' || !status.value?.connection ? false : null;
-  return link.value ? !link.value.reachable : false;
-});
-watch(hostLost, (lost) => {
-  // Trying again (connecting) neither clears the banner nor starts its time again: it is counted from the loss.
-  if (lost === null) return;
-  if (lost) {
-    if (!offline.value && offlineTimer === undefined) offlineTimer = setTimeout(() => ((offline.value = true), (offlineTimer = undefined)), OFFLINE_GRACE_MS);
-    return;
-  }
-  clearTimeout(offlineTimer);
-  offlineTimer = undefined;
-  offline.value = false;
-});
-onBeforeUnmount(() => clearTimeout(offlineTimer));
-const rejected = computed(() => status.value?.connection === 'unauthorized');
+// The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
+// (connectionLost.ts).
+const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
 watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));

@@ -7,8 +7,9 @@
 // it to an account on a server (move-in), and taken back from the server to this device (move-out), leaving nothing the
 // server kept able to act as you.
 import { z } from 'zod';
-import type { Context, Route } from './http.js';
-import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, send, youSource } from './http.js';
+import type { Context, Route } from './http-core.js';
+import { readChecked, send } from './http-core.js';
+import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { PersonHere } from './person-scope.js';

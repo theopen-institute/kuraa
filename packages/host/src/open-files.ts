@@ -24,7 +24,7 @@ import { lstatSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
-import type { Context, Route } from './http.js';
+import type { Context, Route } from './http-core.js';
 import { given, query } from './input.js';
 import { appsFor, openWith } from './open-with.js';
 import { runProgram } from './programs.js';

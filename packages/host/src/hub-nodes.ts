@@ -98,6 +98,64 @@ export class HubNodes {
   }
 
   /**
+   * The workspaces this hub syncs, each by its own ID: whose meeting places its devices wait at (0819), for anyone in one
+   * who has only their recovery key and a link to it.
+   */
+  async meetingPlaces(): Promise<string[]> {
+    await this.p.opened();
+    const out = new Set<string>();
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt || !node.ws.secret) continue;
+      out.add(node.ws.id);
+    }
+    return [...out];
+  }
+
+  /**
+   * What a device here says at a workspace's meeting place (0819) to the holder of the backup key `backup`: whose it is,
+   * as the workspaces here know them (someone in one, their log naming this backup key now and not in dispute), and each
+   * workspace here they are in, as a device of theirs copies it from this one; and who answers, by this device's person's
+   * name. Null where no one here has that key.
+   */
+  async meetingFor(backup: string): Promise<{ person: string; name: string; events: import('./peers/kel.js').KeyEvent[]; workspaces: { workspace: DeviceSource['workspace']; from: { key: string; name: string }; name: string }[]; by: { key: string; name: string } } | null> {
+    await this.p.opened();
+    const { backupNamed } = await import('./peers/backupKey.js');
+    let found: { person: string; name: string } | null = null;
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt || found) continue;
+      for (const p of await node.identity.people().catch(() => [])) {
+        const state = await node.identity.identityState(p.key).catch(() => null);
+        if (state && !state.disputed && backupNamed(state.events) === backup) {
+          found = { person: p.key, name: p.name };
+          break;
+        }
+      }
+    }
+    if (!found) return null;
+    const events = await this.identityLog(found.person);
+    if (!events || backupNamed(events) !== backup) return null;
+    const workspaces: { workspace: DeviceSource['workspace']; from: { key: string; name: string }; name: string }[] = [];
+    let by: { key: string; name: string } | null = null;
+    // Only those they are in, as each one's policy has it now: someone taken out, or gone, is given none of it.
+    for (const w of await this.workspacesOf(found.person)) {
+      const e = this.p.entries().find((x) => x.id === w.id);
+      const src = e ? await this.sourceOf(e).catch(() => null) : null;
+      if (!src) continue;
+      // Its own device in it, found as any device is (the DHT): never the address it takes connections on here.
+      workspaces.push({ workspace: src.workspace, from: { key: src.from.key, name: src.from.name }, name: src.name });
+      if (!by) {
+        // Said by whose device it is, as that workspace names them (a server's: its own name).
+        const node = this.p.hosts.get(w.id)?.host.peers?.node;
+        const mine = node ? (await node.identity.people().catch(() => [])).find((p) => p.devices.includes(node.myKey)) : undefined;
+        by = { key: src.from.key, name: mine?.name || src.from.name };
+      }
+    }
+    return by ? { ...found, events, workspaces, by } : null;
+  }
+
+  /**
    * The X-Wing half of a person's backup key `backup` (0806), as a workspace here has it named by the backup key; null
    * where none does.
    */

@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
 - [Sync, history and backups](#sync-history-and-backups): 109 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 124 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 125 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
@@ -737,9 +737,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0801](0801-the-identity-played-on-several-devices.md) | The identity played on several devices | done |
 | [0802](0802-sealed-to-a-device-for-what-it-is.md) | Sealed to a device for what it is, and to whom | done |
 | [0805](0805-a-passkey-added-by-mail-waits.md) | A passkey added by mail waits before it opens anything | done |
-| [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done |
+| [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done; changed by [0819](0819-one-recovery-pushed-or-pulled.md) |
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
+| [0819](0819-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done |
 
 ## Hosts, hubs and servers
 

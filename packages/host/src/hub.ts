@@ -65,6 +65,7 @@ import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
+import { HubMeeting } from './hub-meeting.js';
 import { HubServers } from './hub-servers.js';
 import { HubJoins } from './hub-joins.js';
 import { HubFolders } from './hub-folders.js';
@@ -222,6 +223,13 @@ export class Hub implements HubServed {
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
     this.keys = new PersonKeys(this.personFile);
+    this.meeting = o.server ? null : new HubMeeting({
+      places: () => this.nodes.meetingPlaces(),
+      meetingFor: (backup) => this.nodes.meetingFor(backup),
+      backupXwingOf: (person, backup) => this.nodes.backupXwingOf(person, backup),
+      bootstrap: () => this.peerOptions().bootstrap as unknown[] | undefined,
+      log: (m) => this.log(m),
+    });
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;
@@ -487,6 +495,7 @@ export class Hub implements HubServed {
       if (this.o.server) await this.o.server.start();
       else this.openShownFirst(await this.readShown());
     }
+    this.meeting?.begin();
     this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const serverDeviceYou = this.o.you?.serverDevice;
@@ -1035,6 +1044,8 @@ export class Hub implements HubServed {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
+      // Its meeting place (0819), where it syncs: waited at from now.
+      if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
       void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
     } catch (err) {
@@ -1353,6 +1364,12 @@ export class Hub implements HubServed {
   /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
   private readonly nodes = new HubNodes({ entries: () => this.entries, hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
+  /**
+   * Its devices at their workspaces' meeting places (0819: hub-meeting.ts), for someone in one with only their recovery
+   * key and a link. Not a server's: it answers at its own meeting point (its meeting.ts), with meetingPlaces and meetingFor.
+   */
+  private readonly meeting: HubMeeting | null;
+
   /** The workspaces this hub holds whose policy has this person in (0170), each by the hub's id, its own id and its name. */
   workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
     return this.nodes.workspacesOf(person);
@@ -1366,6 +1383,16 @@ export class Hub implements HubServed {
   /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
   backupXwingOf(person: string, backup: string): Promise<string | null> {
     return this.nodes.backupXwingOf(person, backup);
+  }
+
+  /** The workspaces it syncs, by their own IDs: whose meeting places a server waits at too (0819; hub-nodes.ts). */
+  meetingPlaces(): Promise<string[]> {
+    return this.nodes.meetingPlaces();
+  }
+
+  /** What to say at a workspace's meeting place to the holder of a backup key (0819; hub-nodes.ts); null: no one here has it. */
+  meetingFor(backup: string): ReturnType<HubNodes['meetingFor']> {
+    return this.nodes.meetingFor(backup);
   }
 
   /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
@@ -1763,6 +1790,7 @@ export class Hub implements HubServed {
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();
     this.person.close();
+    await this.meeting?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();

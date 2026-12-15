@@ -56,15 +56,18 @@ export const settingsStrings = {
     signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
     /**
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
-     * and asked, and an address asked for where none answers.
+     * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0819).
      */
     haveRecoveryKey: 'I have my recovery key',
-    haveRecoveryKeyAbout: 'Every other device of yours is lost: your servers give back the rest.',
+    haveRecoveryKeyAbout: 'Every other device of yours is lost: your servers, or the people you work with, give back the rest.',
     recoverQuestion: 'Recover with your recovery key',
     recoverHow: 'Paste your recovery key. Your servers, and those keeping a device of yours, are found with it; your identity is recovered from what they keep, and your workspaces are copied from them.',
-    recoverAddressLabel: 'One of your servers (optional)',
-    recoverAddressAbout: 'Where none answers by itself: its address, such as kuraa.example.org.',
-    recoverFound: (servers: string[], workspaces: number) => `Found ${list(servers)}${workspaces ? `, with ${workspaces === 1 ? 'one workspace' : `${workspaces} workspaces`} of yours` : ''}.`,
+    recoverAddressLabel: 'Where to look (optional)',
+    recoverAddressAbout: 'Where none of your servers answers by itself: one’s address, such as kuraa.example.org, or an invite link to one of your workspaces from someone in it.',
+    recoverFound: (servers: string[], members: string[], workspaces: number) => {
+      const where = [...servers, ...members.map((m) => `a device of ${m}’s`)];
+      return `Found ${list(where)}${workspaces ? `, with ${workspaces === 1 ? 'one workspace' : `${workspaces} workspaces`} of yours` : ''}.`;
+    },
     recoverAction: 'Recover',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',

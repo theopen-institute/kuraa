@@ -11,6 +11,7 @@ import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
 import { backupsOfLine, keysTogether, LINE_RETIRED, readRecoveryLine, recoveryKeyOf, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
 import { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MetAt } from './peers/meeting.js';
+import { decodeLink } from './peers/invite.js';
 import type { BackupKeys } from './peers/backupKey.js';
 import type { FoundYours } from './hub-yours.js';
 import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
@@ -80,6 +81,8 @@ export interface HubPersonPort {
 export interface FoundShown extends RecoveryChoice {
   /** Your servers that answered, by name. */
   servers: string[];
+  /** The devices of people you work with that answered at a workspace's meeting place (0819), by name. */
+  members: string[];
   /** Your workspaces they hold, by id and name. */
   workspaces: { id: string; name: string }[];
   /** Your settings' store is found too (taken from where a server device of yours took it). */
@@ -468,6 +471,7 @@ export class HubPerson {
    * at `address`, where you give it. What they hold of yours, and the keys to keep, as every recovery shows them first.
    */
   async findByRecoveryKey(typed: string, address?: string): Promise<FoundShown> {
+    const given = address?.trim() ?? '';
     const line = typed.trim();
     if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
     let who: ReturnType<typeof recoveryKeyOf>;
@@ -482,11 +486,22 @@ export class HubPerson {
     const o = bootstrap ? { bootstrap } : {};
     const met: MetAt[] = [];
     try {
-      if (address?.trim()) {
-        const at = await meetKeyAt(address);
-        if (!at) throw new HttpError(404, `${address.trim()} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
+      if (given.startsWith('kuraa-invite:')) {
+        // A link someone you work with gave (0819): its workspace's meeting place asked, beside your own servers'.
+        let link: ReturnType<typeof decodeLink>;
+        try {
+          link = decodeLink(given);
+        } catch (e) {
+          throw new HttpError(400, (e as Error).message);
+        }
+        const [there, yours] = await Promise.all([askMeetingPoint(who.id, who.key, { ...o, workspace: link.workspace.id }), askMeetingPoint(who.id, who.key, o)]);
+        met.push(...there, ...yours);
+        if (!met.length) throw new HttpError(404, `No device of that workspace answered for you: ask ${link.issuer.name || 'whoever gave you the link'} to open Kuraa, and see that you are still in it`);
+      } else if (given) {
+        const at = await meetKeyAt(given);
+        if (!at) throw new HttpError(404, `${given} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
         const one = await askMeetingAt(at, who.id, who.key, o);
-        if (!one) throw new HttpError(404, `${address.trim()} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
+        if (!one) throw new HttpError(404, `${given} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
         met.push({ at, met: one });
       } else {
         met.push(...(await askMeetingPoint(who.id, who.key, o)));
@@ -507,6 +522,7 @@ export class HubPerson {
     return {
       ...shown,
       servers: [...new Set(all.servers.map((s) => s.name))],
+      members: [...new Set(all.members.map((s) => s.name))],
       workspaces: all.workspaces.map((w) => ({ id: w.src.workspace.id, name: w.src.name })),
       settings: all.you.length > 0,
     };

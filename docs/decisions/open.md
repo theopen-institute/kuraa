@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 392 left for later, in 308 records.
+280 not decided and 392 left for later, in 309 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1742,10 +1742,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
 
-- Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
-- A link from someone in one of your workspaces, at the door, where no server of yours is: joining by it brings your log in the workspace's records, but the welcome joins only as an identity.
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
+
+### [0819](0819-one-recovery-pushed-or-pulled.md) One recovery, pushed or pulled
+
+*Not decided* ([Not decided](0819-one-recovery-pushed-or-pulled.md#not-decided)):
+
+- Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
+- What spaces only you read become where no server of yours carries them: a member's device holds none of them, so they stay shut until one of your servers is found.
 
 ## Hosts, hubs and servers
 

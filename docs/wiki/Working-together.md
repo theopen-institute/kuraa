@@ -307,6 +307,11 @@ recovery key** does it from the key alone: pasted, it asks your servers, which w
 it (or the one whose address you give), shows your identity, your servers, your workspaces there and the keys to keep,
 and **Recover** recovers it there; your settings and your workspaces then come as on any computer of yours, copied from
 those servers, your sealed spaces opened with the key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)).
+With no server of yours, an invite link to one of your workspaces from someone in it does the same in *Where to look*:
+every device in a workspace waits at a meeting place made from its ID, and answers the recovery key's holder of anyone
+in it with their identity and the workspaces there they are in, so you come back as yourself, still in them, with no one
+letting you in again; that person's device must be on, with Kuraa open. Only your servers give back your settings and the
+spaces you alone read ([0819](../decisions/0819-one-recovery-pushed-or-pulled.md)).
 It lists every key your identity vouched for, with when, ticking
 at first only those your device knew to be yours: untick any you do not recognise. Before it does, it lists
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and

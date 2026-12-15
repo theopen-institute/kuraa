@@ -3,7 +3,9 @@
 // server device here (0170). For each, it announces the topic of the backup key their log names now. It answers the
 // holder of that key with their log, the workspaces of theirs it holds (from its own device in each), and what their
 // settings' store is taken by where their server device keeps a copy. All of it is sealed to the backup key's X-Wing
-// half where a workspace here has it named, else to the backup key.
+// half where a workspace here has it named, else to the backup key. It waits at its workspaces' meeting places too
+// (0819), as every device in one does, and answers anyone in one of them there with their log and the workspaces here
+// they are in (not their settings: only a server device of theirs keeps those).
 import { backupNamed, meetingPoint, resolveLog, type Hub, type KeyEvent, type MeetingAnswer, type MeetingPoint, type SecretPair, type YouSource } from '@kuraa-writer/host';
 
 /** Someone it waits for: their identity, their name, and their log as it last saw it (none: as its workspaces know it). */
@@ -41,7 +43,8 @@ export class ServerMeeting {
       ...(this.o.dht ? { dht: this.o.dht } : {}),
       keyPair: meetKeyPair(this.o.signing.secretKey),
       backups: () => this.backups(),
-      answer: (backup) => this.answer(backup),
+      places: () => this.o.hub.meetingPlaces(),
+      answer: async (backup) => (await this.answer(backup)) ?? (await this.answerMember(backup)),
       ...(this.o.log ? { log: this.o.log } : {}),
     });
   }
@@ -77,6 +80,16 @@ export class ServerMeeting {
     }
     this.byBackup = by;
     return [...by.keys()];
+  }
+
+  /** Someone in a workspace here, not one of its people, asking at its meeting place (0819): their log and workspaces here. */
+  private async answerMember(backup: string): Promise<MeetingAnswer | null> {
+    const f = await this.o.hub.meetingFor(backup);
+    if (!f) return null;
+    return {
+      met: { person: f.person, name: f.name, events: f.events, workspaces: f.workspaces, you: null, server: { key: this.o.signing.publicKey.toString('hex'), name: this.o.name() } },
+      sealTo: (await this.o.hub.backupXwingOf(f.person, backup).catch(() => null)) ?? backup,
+    };
   }
 
   private async answer(backup: string): Promise<MeetingAnswer | null> {

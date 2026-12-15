@@ -17,6 +17,11 @@
 // - What is found is checked by the device asking it: the log must be the identity the recovery key is for, whole and not in
 //   dispute, and it must name this backup key now. Nothing a server says is believed beyond that. Its workspaces are copied
 //   as any are, by their own devices' word.
+// - A workspace has a meeting place too (0819): made from its ID, which an invite link carries, and every device in it
+//   waits there, a member's as a server's. It answers the holder of the backup key of someone in that workspace, in the
+//   same way, with their log and the workspaces of theirs it holds (`member` where it is no server). So a device given a
+//   link by someone you work with finds you where no server of yours answers: the one process, pushed (your servers,
+//   found from the key or by their address) or pulled (a link handed to you).
 import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
@@ -52,6 +57,14 @@ export function meetingTopic(backup: string): Buffer {
   return hashing('sha256').update(`${MEETING_PROTOCOL}\0topic\0`).update(Buffer.from(backup, 'hex')).digest();
 }
 
+/**
+ * Where the devices of a workspace (its ID, hex) wait for its people (0819): its meeting place on the DHT, found by
+ * anyone given a link to it, answering only the holder of a backup key of someone in it.
+ */
+export function meetingPlaceOf(workspace: string): Buffer {
+  return hashing('sha256').update(`${MEETING_PROTOCOL}\0workspace\0`).update(workspace).digest();
+}
+
 /** The key pair a server waits under at the meeting point: made from its signing key's secret, the same at each start. */
 export function meetKeyPair(signingSecret: Uint8Array): KeyPair {
   return HyperDHT.keyPair(hkdf('sha256', signingSecret, MEETING_PROTOCOL, 'listen/1', 32));
@@ -84,8 +97,10 @@ export interface Met {
    * that gave it to the server device said it (no key to open it: the recovery key opens it, 0806 step 1).
    */
   you: MetSource | null;
-  /** The server: its signing key, as your servers name it, and its name. */
+  /** The server: its signing key, as your servers name it, and its name; or the device that answered, where `member`. */
   server: { key: string; name: string };
+  /** Answered by a device of someone you work with, at a workspace's meeting place (0819), not by a server. */
+  member?: true;
 }
 
 /** What a server answers for a backup key: what it says, and the key to seal it to (the X-Wing half where named). */
@@ -118,6 +133,8 @@ export interface MeetingListenOptions {
   keyPair: KeyPair;
   /** The backup keys (hex) of the people it waits for: each one's topic announced. */
   backups: () => Promise<string[]>;
+  /** The workspaces (their IDs) whose meeting places it waits at too (0819): each announced. */
+  places?: () => Promise<string[]>;
   /** What to say to the holder of a backup key, or null where the server has nothing for it. */
   answer: (backup: string) => Promise<MeetingAnswer | null>;
   log?: (m: string) => void;
@@ -176,14 +193,18 @@ export async function listenAtMeeting(o: MeetingListenOptions): Promise<MeetingP
   });
   await server.listen(o.keyPair);
 
-  // Its people's topics, announced under its key pair; one no longer its person's taken back.
+  // Its people's topics, and its workspaces' meeting places, announced under its key pair; one no longer its taken back.
   let announced = new Set<string>();
   let closed = false;
   let refreshing: Promise<void> = Promise.resolve();
   const announce = async () => {
-    const now = new Set((await o.backups().catch(() => [])).filter(isHexKey));
-    await Promise.all([...now].map((b) => dht.announce(meetingTopic(b), o.keyPair).finished().catch((e: Error) => o.log?.(`meeting point: not announced (${e.message})`))));
-    await Promise.all([...announced].filter((b) => !now.has(b)).map((b) => dht.unannounce(meetingTopic(b), o.keyPair).catch(() => undefined)));
+    const topics = [
+      ...(await o.backups().catch(() => [])).filter(isHexKey).map(meetingTopic),
+      ...(await (o.places?.() ?? Promise.resolve([])).catch(() => [] as string[])).map(meetingPlaceOf),
+    ];
+    const now = new Set(topics.map((t) => t.toString('hex')));
+    await Promise.all([...now].map((t) => dht.announce(Buffer.from(t, 'hex'), o.keyPair).finished().catch((e: Error) => o.log?.(`meeting point: not announced (${e.message})`))));
+    await Promise.all([...announced].filter((t) => !now.has(t)).map((t) => dht.unannounce(Buffer.from(t, 'hex'), o.keyPair).catch(() => undefined)));
     announced = now;
   };
   const refresh = () => (refreshing = refreshing.then(() => (closed ? undefined : announce())));
@@ -242,7 +263,7 @@ export function readMet(v: unknown, id: string, backup: string): Met | null {
   }
   const s = x.server as { key?: unknown; name?: unknown } | null;
   if (!isDevice(s) || s.name.length > 200) return null;
-  return { person: id, name: x.name, events: state.events, workspaces, you, server: { key: s.key, name: s.name } };
+  return { person: id, name: x.name, events: state.events, workspaces, you, server: { key: s.key, name: s.name }, ...(x.member === true ? { member: true as const } : {}) };
 }
 
 /** A server found at the meeting point: the key it waits under, and what it said. */
@@ -255,11 +276,17 @@ export interface MeetingAskOptions {
   bootstrap?: unknown[];
   /** How long to look and wait for answers, in all (default MEETING_LOOK_MS). */
   ms?: number;
+  /**
+   * The workspace (its ID) whose meeting place is asked (0819: from a link someone gave), instead of the backup key's
+   * topic, where your servers wait.
+   */
+  workspace?: string;
 }
 
 /**
  * A device's side, with the recovery key of the identity `id` in hand: the servers waiting at its backup key's topic
- * found, each asked, and what each said, opened and checked (readMet). None found, or none that answered: an empty list.
+ * (or the devices at a workspace's meeting place, `workspace`) found, each asked, and what each said, opened and checked
+ * (readMet). None found, or none that answered: an empty list.
  */
 export async function askMeetingPoint(id: string, recovery: { secretKey: Buffer }, o: MeetingAskOptions = {}): Promise<MetAt[]> {
   const backupPair = backupKeyOf(recovery);
@@ -271,7 +298,7 @@ export async function askMeetingPoint(id: string, recovery: { secretKey: Buffer 
   try {
     const asking = new Set<Promise<void>>();
     const seen = new Set<string>();
-    const lookup = dht.lookup(meetingTopic(backup));
+    const lookup = dht.lookup(o.workspace !== undefined ? meetingPlaceOf(o.workspace) : meetingTopic(backup));
     const stop = setTimeout(() => lookup.destroy(), Math.max(0, until - Date.now()));
     stop.unref?.();
     try {
@@ -389,10 +416,10 @@ function askOne(dht: HyperDHT, at: Buffer, backup: string, secret: Buffer, ms: n
 }
 
 /**
- * What several servers said, together: the longest log (each checked already, so each the same identity's), and each
+ * What several servers (and members' devices, 0819) said, together: the longest log (each checked already, so each the same identity's), and each
  * workspace once, from every server that holds it (the first one's as it is copied; the others beside it).
  */
-export function together(found: readonly MetAt[]): { person: string; name: string; events: KeyEvent[]; workspaces: { src: MetWorkspace; also: { key: string; name: string }[] }[]; you: NonNullable<Met['you']>[]; servers: Met['server'][] } | null {
+export function together(found: readonly MetAt[]): { person: string; name: string; events: KeyEvent[]; workspaces: { src: MetWorkspace; also: { key: string; name: string }[] }[]; you: NonNullable<Met['you']>[]; servers: Met['server'][]; members: Met['server'][] } | null {
   if (!found.length) return null;
   const longest = found.reduce((a, b) => (b.met.events.length > a.met.events.length ? b : a)).met;
   const workspaces = new Map<string, { src: MetWorkspace; also: { key: string; name: string }[] }>();
@@ -409,6 +436,7 @@ export function together(found: readonly MetAt[]): { person: string; name: strin
     events: longest.events,
     workspaces: [...workspaces.values()],
     you: found.flatMap(({ met }) => (met.you ? [met.you] : [])),
-    servers: found.map(({ met }) => met.server),
+    servers: found.filter(({ met }) => !met.member).map(({ met }) => met.server),
+    members: found.filter(({ met }) => met.member).map(({ met }) => met.server),
   };
 }

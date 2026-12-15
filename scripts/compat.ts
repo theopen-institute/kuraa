@@ -30,6 +30,13 @@
 // leaves the declarations as they are). A kit not yet published (`"private": true` in the baseline's package.json) may
 // break freely ("merit over compatibility", 0434 §4): its breaks are told, not refused, unless --strict.
 //
+// Not the kits alone (0792 R7): every contract shared with components and published, as the table of what is shared
+// says (packages/host/shared-modules.json, the same list the contracts' declarations are built from): the type of
+// lines, the editor's `/contract`, feature-ui (its Vue components' declarations among it), and each component's
+// `/contract` others import, each declared and compared as a kit is, its points those its manifest provides (the
+// editor's, its contract's `POINTS`). The kernel is not among them: it is published in none of them but built into each
+// (its types into each one's declarations, compared there), and a component built carries its own copy.
+//
 // The comparison is TypeScript's: both sets of declarations side by side in a generated file, one assignment for each
 // type and direction (`function given(n: New.PageContext): Old.PageContext { return n; }`), read by tsc; its errors say
 // the type and the member.
@@ -37,7 +44,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
 import { servedBy, versionParts, type PointVersion, type ServedPoints } from '../packages/feature-kit/src/index.js';
@@ -45,8 +52,21 @@ import { servedBy, versionParts, type PointVersion, type ServedPoints } from '..
 export const ROOT = resolve(import.meta.dirname, '..');
 /** Where the declarations are committed. */
 export const DECLARATIONS = 'compat/declarations';
-/** The kits compared: feature-kit, and every kit with points (0434 §1). */
-export const KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit'] as const;
+/** The kits with points (0434 §1), and feature-kit: their points read from their entries' `POINTS` and `SERVED`. */
+export const POINT_KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit'] as const;
+/**
+ * Every package compared: the kits, then each other package with a module shared with components and published (0792
+ * R7: the type of lines, the editor's contract, the components' contracts, feature-ui), as the table of what is shared
+ * lists them.
+ */
+export const KITS: readonly string[] = (() => {
+  const table = JSON.parse(readFileSync(join(ROOT, 'packages/host/shared-modules.json'), 'utf8')) as { modules: { name: string; published?: boolean }[] };
+  const shared = table.modules.flatMap((m) => {
+    const at = /^@kuraa-writer\/([^/]+)/.exec(m.name);
+    return at && m.published !== false ? [at[1]!] : [];
+  });
+  return [...new Set<string>([...POINT_KITS, ...shared])];
+})();
 
 /** What kits.json says of a kit: its points. */
 export interface KitRecord {
@@ -91,7 +111,14 @@ export interface Compared {
   told: Break[];
 }
 
-const PUBLISHED_IMPORT = /^@kuraa-writer\/([a-z-]+)(?:\/([a-z-]+))?$/;
+/** An import of a published module of Kuraa's own: its package, and its subpath (`header-form`, `FileIcon.vue`). */
+const PUBLISHED_IMPORT = /^@kuraa-writer\/([a-z-]+)(?:\/([\w./-]+))?$/;
+
+/** The declarations file an import of a package's module is bundled as, in a folder of them (`feature-ui/header-form/index.d.ts`); null where there is none. */
+function bundledFile(dir: string, pkg: string, sub: string | undefined): string | null {
+  const candidates = sub ? [`${pkg}/${sub}.d.ts`, `${pkg}/${sub}/index.d.ts`] : [`${pkg}/index.d.ts`];
+  return candidates.find((c) => existsSync(join(dir, c))) ?? null;
+}
 
 /** Each kit's bundled declarations and kits.json, written into `dir` from the kits now. */
 export async function writeDeclarations(dir: string): Promise<void> {
@@ -102,22 +129,38 @@ export async function writeDeclarations(dir: string): Promise<void> {
   await bundleDeclarations(KITS, (kit) => join(dir, kit), { chunkFileNames: 'shared-[name].d.ts' });
   // Each import of another kit made relative, so that the declarations read each other as they were.
   for (const kit of KITS) {
-    for (const file of readdirSync(join(dir, kit))) {
-      const path = join(dir, kit, file);
-      const text = readFileSync(path, 'utf8').replace(/(from\s+|import\s*\(\s*)'(@kuraa-writer\/[a-z-]+(?:\/[a-z-]+)?)'/g, (all, lead: string, spec: string) => {
+    for (const name of filesOf(join(dir, kit)).keys()) {
+      const path = join(dir, kit, name);
+      const text = readFileSync(path, 'utf8').replace(/(from\s+|import\s*\(\s*)'(@kuraa-writer\/[a-z-]+(?:\/[\w./-]+)?)'/g, (all, lead: string, spec: string) => {
         const at = PUBLISHED_IMPORT.exec(spec);
-        if (!at || !(KITS as readonly string[]).includes(at[1]!)) return all;
-        return `${lead}'../${at[1]}/${at[2] ?? 'index'}.js'`;
+        const to = at && KITS.includes(at[1]!) ? bundledFile(dir, at[1]!, at[2]) : null;
+        if (!to) return all;
+        const rel = relative(dirname(path), join(dir, to)).replace(/\.d\.ts$/, '.js');
+        return `${lead}'${rel.startsWith('.') ? rel : `./${rel}`}'`;
       });
       writeFileSync(path, text);
     }
   }
   const record: KitsRecord = {};
-  for (const kit of KITS) {
-    const mod = (await import(`../packages/${kit}/src/index.ts`)) as { POINTS?: { [point: string]: PointVersion }; SERVED?: ServedPoints };
-    record[kit] = { points: { ...mod.POINTS }, served: { ...mod.SERVED } };
-  }
+  for (const kit of KITS) record[kit] = await pointsOf(kit);
   writeFileSync(join(dir, 'kits.json'), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/**
+ * A package's points and the older majors it serves: a kit's, its entry's `POINTS` and `SERVED`; another's, the points
+ * its manifest provides (a component's: `kuraa.provides`), or its contract's `POINTS` where it has no manifest (the
+ * editor's, provided by the text editor's).
+ */
+async function pointsOf(pkg: string): Promise<KitRecord> {
+  if ((POINT_KITS as readonly string[]).includes(pkg)) {
+    const mod = (await import(`../packages/${pkg}/src/index.ts`)) as { POINTS?: { [point: string]: PointVersion }; SERVED?: ServedPoints };
+    return { points: { ...mod.POINTS }, served: { ...mod.SERVED } };
+  }
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'packages', pkg, 'package.json'), 'utf8')) as { exports?: { [sub: string]: unknown }; kuraa?: { provides?: { [point: string]: PointVersion } } };
+  if (manifest.kuraa) return { points: { ...manifest.kuraa.provides }, served: {} };
+  if (typeof manifest.exports?.['./contract'] !== 'string') return { points: {}, served: {} };
+  const mod = (await import(`../packages/${pkg}/${manifest.exports['./contract']}`)) as { POINTS?: { [point: string]: PointVersion } };
+  return { points: { ...mod.POINTS }, served: {} };
 }
 
 /** Every file under a folder, by its path in it, with its text. */
@@ -257,9 +300,9 @@ function declaredIn(program: ts.Program, file: string, kitDir: string): Map<stri
   return out;
 }
 
-/** The modules a folder of declarations has: each kit's entries (not its shared chunks), by `kit/entry`. */
+/** The modules a folder of declarations has: each kit's entries (not its shared chunks), by `kit/entry` (`feature-ui/header-form/index`). */
 function entriesOf(dir: string): string[] {
-  return KITS.flatMap((kit) => (existsSync(join(dir, kit)) ? readdirSync(join(dir, kit)).filter((f) => f.endsWith('.d.ts') && !f.startsWith('shared-')).map((f) => `${kit}/${f.slice(0, -'.d.ts'.length)}`) : []));
+  return KITS.flatMap((kit) => [...filesOf(join(dir, kit)).keys()].filter((f) => f.endsWith('.d.ts') && !basename(f).startsWith('shared-')).sort().map((f) => `${kit}/${f.slice(0, -'.d.ts'.length)}`));
 }
 
 /** The compiler's options for declarations side by side: each module they import from elsewhere found where the kits find it. */

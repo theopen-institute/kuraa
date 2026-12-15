@@ -1,0 +1,46 @@
+declare const FORMATS: readonly ["docx", "pdf", "html", "epub"];
+type CompileFormat = (typeof FORMATS)[number];
+declare const NUMBERINGS: readonly ["chapters", "sections"];
+type Numbering = (typeof NUMBERINGS)[number];
+interface FolderCompile {
+    /** The folder ('' the top level), without a trailing `/`. */
+    folder: string;
+    title: string | null;
+    /** Whether its name is a heading where it is compiled inside another (false: no heading, nor a level, of its own). */
+    heading: boolean;
+    /** The book's target in words, when this folder is compiled (0094). */
+    target: number | null;
+    format: CompileFormat | null;
+    /** Names in the folder left out of any compile. */
+    exclude: string[];
+    /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */
+    titles: boolean;
+    /** The book's own, when this folder is compiled (0106). */
+    subtitle: string | null;
+    author: string | null;
+    toc: boolean;
+    /** Lists of the figures and the tables it numbers (0501). */
+    lof: boolean;
+    lot: boolean;
+    numbering: Numbering | null;
+    separator: string | null;
+    /** Its export style's id (0471), in place of the workspace's default. */
+    style: string | null;
+    /** Workspace paths: a Word template, an EPUB's cover. */
+    referenceDoc: string | null;
+    cover: string | null;
+}
+/** A folder Compile says nothing of. */
+declare const emptyCompile: (folder: string) => FolderCompile;
+/**
+ * A folder's Compile file; null (none) where it says nothing.
+ *
+ * Given the file as it is (`was`), only what changed is changed in it (0136): the file is plain YAML that people
+ * read and write, and written afresh at every change it lost the keys Compile does not know and every comment
+ * written in it. A key whose reading is as it was is left as written; with no key left at all there is no file.
+ * A file that is not a mapping is written afresh, as one that was not there.
+ */
+declare function writeCompile(c: FolderCompile, was?: string | null): string | null;
+
+export { emptyCompile, writeCompile };
+export type { FolderCompile };

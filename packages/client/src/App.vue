@@ -63,6 +63,7 @@ import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawi
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
 import FileActions from './FileActions.vue';
+import { useFileOps } from './fileOps.js';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
@@ -551,7 +552,6 @@ const navApp = makeNavApp(shellState, {
   workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
   settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
-  fileActions: () => fileActions.value,
   newDocument: () => newDocument(),
   newDocumentIn: () => newDocumentFolder.value,
   mayMakeHere: () => mayMake.here.value,
@@ -647,8 +647,33 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAcce
   imports: importsElsewhere,
 });
 
-/** What can be done to files (0087): the core's, whatever shows them. */
-const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
+// What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).
+const fileOps = useFileOps({
+  api: () => filesApi.value,
+  files: () => shownFiles.value,
+  shown: () => shownPaths.value,
+  registry: () => hostRegistry.value,
+  shared: () => sharedWithDevices.value,
+  youOwn: () => youOwn.value,
+  sealed: () => sealed.value,
+  featureItems: (p) => fh.fileMenu(p),
+  newItems: () => viewItems(),
+  orders: () => orders.value,
+  narrow: () => oneAtATime.value,
+  reveals: () => !!workspace.value?.opensFiles,
+  mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  workspaceName: () => workspace.value?.name ?? S.app.files,
+  elsewhere: () => moveElsewhere.value,
+  chosen: () => shownFolderView.value?.paths ?? null,
+  documentSettings: (p) => openDocumentSettings(p),
+  side: (p) => openToSide(p),
+  created: (p) => created(p),
+  removing: (p) => removedAtOnce(p),
+  draft: (p) => openDraftIn(p),
+  permissions: (p) => openPermissions(p),
+  addFiles: (folder) => pickFiles(folder),
+  reveal: (p, from) => navEvents.reveal.tell(p, from),
+});
 /** A file shown at its first conflict once open (its count in the file list was clicked). */
 function showConflicts(next: string) {
   select(next);
@@ -906,7 +931,7 @@ const appKeys = useAppKeys({
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
-  fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
+  fileUndo: (redo) => fileOps.undo(redo),
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
     const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
@@ -944,7 +969,6 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   shell: props.shell,
   mainView,
   mainPage,
-  fileActions: () => fileActions.value,
   shownFolder: () => shownFolderView.value?.folder,
   readOnly: () => readOnly.value,
   shownTypes: () => shownTypes.value,
@@ -957,7 +981,7 @@ const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
   takePastedFiles(window, (items) => {
-    if (!ready.value || editingSettings.value || !fileActions.value) return false;
+    if (!ready.value || editingSettings.value || !fileOps.live.value) return false;
     const folder = newDocumentFolder.value;
     void droppedTree(items).then(({ files: found, emptyFolders }) => {
       if (found.length || emptyFolders.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
@@ -1045,7 +1069,7 @@ const rooms = useRooms({
 roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
-/** The same, followed: a new document is left once none shows it (FileActions). */
+/** The same, followed: a new document is left once none shows it (fileOps.ts). */
 const shownPaths = computed(openPaths);
 
 /**
@@ -1332,7 +1356,7 @@ const { coreCommands, commandList } = useAppCommands({
   changeShortcuts,
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),
-  undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
+  undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
   featureCommands: () => fh.featureCommandList(),
 });
 /** The core's own commands that can be done now, made as what they follow changes. */
@@ -1478,7 +1502,7 @@ const paneApp = makePaneApp(shellState, {
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
-    void fileActions.value?.create(newDocumentFolder.value).finally(() => (draftIn = null));
+    void fileOps.create(newDocumentFolder.value).finally(() => (draftIn = null));
   },
   pickTab: (group) => (newTabIn.value = group),
   bodyRef,
@@ -1498,7 +1522,7 @@ const paneApp = makePaneApp(shellState, {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
@@ -1588,7 +1612,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         v-if="(fallback || navAway) && (ready || hub)"
         :workspaces="hubItems"
         :open="ready"
-        @new-file="fileActions?.create()"
+        @new-file="fileOps.create()"
         @files="listingFiles = true"
         @settings="openSettings('you')"
       />
@@ -1760,34 +1784,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
 
-    <FileActions
-      v-if="ready"
-      ref="fileActions"
-      :api="filesApi"
-      :files="shownFiles"
-      :shown="shownPaths"
-      :registry="hostRegistry"
-      :shared="sharedWithDevices"
-      :you-own="youOwn"
-      :sealed="sealed"
-      :feature-items="fh.fileMenu"
-      :new-items="viewItems"
-      :orders="orders"
-      :narrow="oneAtATime"
-      :reveals="!!workspace?.opensFiles"
-      :elsewhere="moveElsewhere"
-      :chosen="shownFolderView?.paths ?? null"
-      :workspace-name="workspace?.name ?? S.app.files"
-      :may-make-in="mayMake.mayMakeIn"
-      @document-settings="openDocumentSettings"
-      @side="openToSide"
-      @created="created"
-      @removing="removedAtOnce"
-      @draft="(p: string) => openDraftIn(p)"
-      @permissions="openPermissions"
-      @add-files="pickFiles"
-      @reveal="(p, from) => navEvents.reveal.tell(p, from)"
-    />
+    <FileActions v-if="ready" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="closeCoreMenu" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
     <FilesList
@@ -1815,7 +1812,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
-      @remove="void fileActions?.remove(path!)"
+      @remove="void fileOps.remove(path!)"
       @close="docMenu = null"
     />
     <HelpSheet

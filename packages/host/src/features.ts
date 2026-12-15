@@ -27,10 +27,11 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type OtherWorkspaces, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
+import type { OtherWorkspacesHere } from './other-styles.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';
@@ -92,7 +93,7 @@ export interface FeaturePort {
   /** The export styles the host's components bring (0471, step 4); none where unsaid. */
   exportStyles?(): BroughtExportStyle[];
   /** The export styles of the person's other workspaces here (0471, step 4): a hub's own, none where unsaid. */
-  otherStyles?: OtherWorkspaces;
+  otherStyles?: OtherWorkspacesHere;
   /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
   isShown(path: string): boolean;
   /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
@@ -425,6 +426,37 @@ export class HostFeatures {
     };
     // In its turn, as a feature's own write is (0189): a room opened meanwhile would seed from the file as it was.
     return this.port.serial(go);
+  }
+
+  /**
+   * Files moved into the workspace from another of the person's (0793), told to each feature in use here, in turn: the
+   * sentences they give for the move's note. One that fails is logged, and says nothing.
+   */
+  async movedIn(paths: string[], from: { workspace: string; name: string }): Promise<string[]> {
+    const out: string[] = [];
+    for (const { from: id, value } of this.toCore(MOVED_IN)) {
+      try {
+        const said = (await value.arrived({ paths: [...paths], from: { ...from } })) as unknown;
+        if (typeof said === 'string' && said.trim()) out.push(said.trim().slice(0, 300));
+      } catch (e) {
+        this.port.log(`${id}: told of files moved in from ${from.name}: ${(e as Error).message}`);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The files a feature declares (its `files`, with this workspace's settings for it), those named outright (a pattern
+   * is passed over): what another workspace's part of it may read of this one's (0793, `otherWorkspaces.ownFiles`).
+   */
+  declaredFiles(id: string): string[] {
+    const f = this.loaded.get(id);
+    if (!f?.files) return [];
+    try {
+      return f.files(this.settings(id)).filter((p) => typeof p === 'string' && !/[*?[\]{}]/.test(p));
+    } catch {
+      return [];
+    }
   }
 
   /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */

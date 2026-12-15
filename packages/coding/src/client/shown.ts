@@ -11,7 +11,7 @@ import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-w
 import { SHOWN, SUFFIX, aboutOf, codeOf, el, findPassage, kindOf, readPage, selectorsFor, whoMade, type AnnotatedFile, type ClientKind, type Item, type ScreenBox } from '@kuraa-writer/annotations/contract';
 import { resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
-import type { Codes } from './coding.js';
+import type { Codes, ShownCode } from './coding.js';
 
 /** What it shares with the rest of the client half (coding.ts), given it, so neither imports the other. */
 export interface ShownHelpers {
@@ -29,6 +29,12 @@ export interface ShownHelpers {
   openCodebook(): void;
   /** Tell the person something, by its own context: the base's manifest does not say it may (0417 §9). */
   notify(text: string, kind?: 'info' | 'warn'): void;
+  /** How a coding's code is shown (0793: one the codebook does not hold, by its name where found elsewhere). */
+  shownCode(id: string | null): ShownCode;
+  /** What can be done with codings of a code the codebook does not hold (0793): added, or named (`name`). */
+  missingItems(s: ShownCode, name?: () => void): MenuItem[];
+  /** A code the codebook does not hold named (0793): a new code by that id, or one merged into the code chosen. */
+  nameMissing(id: string, choice: { id: string } | { label: string }): Promise<boolean>;
 }
 
 /** What it says. */
@@ -38,7 +44,6 @@ const T = {
   codeWhole: 'Code the PDF',
   codeWholeTitle: 'Code the PDF as a whole',
   coded: 'Coded',
-  noCode: 'A code no longer in the codebook',
   codesHere: (n: number) => `${n} codes here`,
   codedBy: (who: string[]) => `Coded by ${who.join(', ')}`,
   codeCodedBy: (label: string, who: string[]) => `${label}: coded by ${who.join(', ')}`,
@@ -54,7 +59,6 @@ const T = {
 
 /** The layer its marks are drawn in: the component's id. */
 const LAYER = 'coding';
-const GREY = '#888888';
 
 interface Held {
   person: string;
@@ -64,8 +68,10 @@ interface Held {
 /** Codings of one code at one passage (or of the file as a whole), everyone's: one mark, or one chip. */
 interface Group {
   key: string;
-  /** The code as it is now (merged codes followed); null: one no longer in the codebook. */
+  /** The code as it is now (merged codes followed); null: one no longer in the codebook, or never in it. */
   code: Code | null;
+  /** How it is shown (0793). */
+  shown: ShownCode;
   from: number;
   to: number;
   whole: boolean;
@@ -96,7 +102,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   const codeKey = (item: Item) => (codeOf(item) ? resolveCode(codes.book, codeOf(item)!)?.id ?? codeOf(item)! : '');
   const whoOf = (a: Held) => (a.person === me() ? T.you : whoMade(ctx, a).name);
   const who = (g: Group) => [...new Set(g.list.map(whoOf))];
-  const label = (g: Group) => g.code?.label ?? T.noCode;
+  const label = (g: Group) => g.shown.label;
 
   /** The file's codings, grouped: each code at each passage found, in the order of the text; each code on the file as a whole. */
   function groups(): { passages: Group[]; whole: Group[] } {
@@ -108,12 +114,12 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       const at = about?.kind === 'passage' ? findPassage(places.text, about) : null;
       if (!whole && !at) continue;
       const key = `${codeKey(a.item)}@${whole ? 'file' : `${at!.from}-${at!.to}`}`;
-      const g = byKey.get(key) ?? { key, code: codeFor(a.item), from: at?.from ?? 0, to: at?.to ?? 0, whole, list: [] };
+      const g = byKey.get(key) ?? { key, code: codeFor(a.item), shown: h.shownCode(codeOf(a.item)), from: at?.from ?? 0, to: at?.to ?? 0, whole, list: [] };
       g.list.push(a);
       byKey.set(key, g);
     }
     const all = [...byKey.values()];
-    const byName = (a: Group, b: Group) => (a.code?.label ?? '￿').localeCompare(b.code?.label ?? '￿');
+    const byName = (a: Group, b: Group) => (a.code ? a.code.label : `￿${a.shown.label}`).localeCompare(b.code ? b.code.label : `￿${b.shown.label}`);
     return {
       passages: all.filter((g) => !g.whole).sort((a, b) => a.from - b.from || a.to - b.to || byName(a, b)),
       whole: all.filter((g) => g.whole).sort(byName),
@@ -123,7 +129,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   function draw() {
     if (stopped) return;
     const { passages, whole } = groups();
-    places.mark(LAYER, passages.map((g): PassageMark => ({ id: g.key, from: g.from, to: g.to, color: g.code?.color ?? GREY, kind: 'coding', title: T.codeCodedBy(label(g), who(g)) })));
+    places.mark(LAYER, passages.map((g): PassageMark => ({ id: g.key, from: g.from, to: g.to, color: g.shown.color, kind: 'coding', title: T.codeCodedBy(label(g), who(g)) })));
     drawRow(whole);
   }
 
@@ -136,7 +142,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   /** What the row showed as last drawn: drawn again only where that changed. */
   let rowShown = '';
   function drawRow(whole: Group[]) {
-    const now = JSON.stringify(whole.map((g) => [g.key, g.code?.label, g.code?.color, who(g)]));
+    const now = JSON.stringify(whole.map((g) => [g.key, g.shown.label, g.shown.color, who(g)]));
     if (now === rowShown) return;
     rowShown = now;
     row.replaceChildren();
@@ -146,7 +152,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       const chip = el('button', { cls: 'coding-top-code', testid: 'pdf-whole-code', title: `${label(g)}: ${T.whole.toLowerCase()}, ${T.codedBy(by).toLowerCase()}` }, label(g));
       chip.type = 'button';
       chip.dataset.code = g.code?.id ?? '';
-      chip.setAttribute('style', `--kuraa-code: ${g.code?.color ?? GREY}`);
+      chip.setAttribute('style', `--kuraa-code: ${g.shown.color}`);
       if (by.length > 1) chip.append(el('span', { cls: 'coding-top-count', text: String(by.length) }));
       chip.addEventListener('click', () => menu([g], chip));
       row.append(chip);
@@ -229,6 +235,26 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     closeOpen = shut;
   }
 
+  /** A code the codebook does not hold named in the code box (0793): a new code by its id, or one merged into the code chosen. */
+  function nameBox(at: HTMLElement | ScreenBox, id: string | null) {
+    if (!id) return;
+    const where = at instanceof HTMLElement ? at.getBoundingClientRect() : at;
+    close();
+    const shut = openCodeBox({
+      at: { left: where.left, top: where.top, bottom: where.bottom },
+      point: false,
+      codes: () => h.suggestions(codes.book),
+      choose: (choice) => {
+        if (closeOpen === shut) closeOpen = null;
+        void h.nameMissing(id, choice);
+      },
+      cancel: () => {
+        if (closeOpen === shut) closeOpen = null;
+      },
+    });
+    closeOpen = shut;
+  }
+
   function beginPassage(s: FileSelection) {
     const p = passage(s);
     if (p) openBox({ left: s.rect.left, top: s.rect.top, bottom: s.rect.bottom }, p);
@@ -255,11 +281,13 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         })() });
       }
       if (g.code) items.push({ label: T.everything(g.code.label), testid: 'code-retrieve', run: () => h.retrieve(g.code!.id) });
+      // One the codebook does not hold (0793): added from where it is found, or named.
+      if (one) items.push(...h.missingItems(g.shown, () => nameBox(at, g.shown.id)));
     }
     items.push({ label: T.codebook, testid: 'code-codebook', run: () => h.openCodebook() });
     closeOpen = openMenu(at, {
       title: one ? label(first) : T.codesHere(gs.length),
-      color: one ? first.code?.color ?? GREY : undefined,
+      color: one ? first.shown.color : undefined,
       lines: [quote, ...(one ? [T.codedBy(who(first))] : gs.map((g) => T.codeCodedBy(label(g), who(g))))],
       items,
     });

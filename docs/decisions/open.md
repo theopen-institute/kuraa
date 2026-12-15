@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-268 not decided and 389 left for later, in 297 records.
+268 not decided and 390 left for later, in 298 records.
 
 - [Writing in the editor](#writing-in-the-editor): 34
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 92
+- [Reading and research](#reading-and-research): 93
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
@@ -583,6 +583,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
 
 - Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
+
+### [0793](0793-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
+
+*Later* ([Later](0793-codes-that-come-with-a-move.md#later)):
+
+- A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
 
 ## The window
 

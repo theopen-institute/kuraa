@@ -584,6 +584,7 @@
       "elsewhere.may.workspace.live": "open documents live, with every component’s part in them",
       "elsewhere.may.workspace.move": "move the workspace’s files",
       "elsewhere.may.workspaces.edit": "change files in your workspaces on this device",
+      "elsewhere.may.workspaces.own": "read its own files (a codebook, say) in your other workspaces on this computer",
       "elsewhere.may.workspaces.read": "read your workspaces on this device",
       "elsewhere.may.workspaces.styles": "read the export styles of your other workspaces on this computer",
       "elsewhere.may.you.styles": "keep export styles as your own, offered in every workspace of yours",

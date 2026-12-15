@@ -563,6 +563,7 @@ a component never imports it.
 | `workspace.delete` | host: `write(path, null)`, `remove`, `replaceFolder`; page: `files.delete` |
 | `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
 | `workspaces.styles` | host: `otherWorkspaces` (the export styles of the person's other workspaces on this computer, as each last committed them, and their own) |
+| `workspaces.own` | host: `otherWorkspaces.ownFiles` (the files the component declares, in the person's other workspaces on this computer: coding's codebooks, 0793) |
 | `workspaces.read` | host: `kuraa.workspaces`' `documents`, `read`, `words` (the person's workspaces on this device, from a person part) |
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |

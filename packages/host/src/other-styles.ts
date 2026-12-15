@@ -4,10 +4,11 @@
 // working files. Only a hub that is the person's own gives them (a server's workspaces are other people's). Your own
 // styles (step 5) are read the same way from your settings' store, whose `styles/` holds them.
 
-import type { OtherWorkspaces, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
+import type { OtherWorkspaceFiles, OtherWorkspaces, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
+import { readPlain } from './feature-disk.js';
 import type { Host } from './host.js';
 import { workspaceKey, workspaceKeys } from './imports.js';
 import type { WorkspacesHere } from './workspaces-here.js';
@@ -86,12 +87,39 @@ export async function removeYourStyle(host: Host, id: string): Promise<boolean> 
   return true;
 }
 
+/** What the hub gives a workspace's host parts of its others: `ownFiles` by the feature asking (each part's context names its own). */
+export type OtherWorkspacesHere = Omit<OtherWorkspaces, 'ownFiles'> & { ownFiles(feature: string): Promise<OtherWorkspaceFiles[]> };
+
+/** Files that make no sense to read whole as a part's declared file: larger than this, left out. */
+const MOST_OWN_FILE = 8 * 1024 * 1024;
+
+/**
+ * A feature's declared files (`files`, as each workspace's own settings for it name them) in the hub's other open
+ * workspaces (0793), on the disk, read only: those that are there and are text, each workspace with its keys and name.
+ */
+export async function ownFilesOf(here: WorkspacesHere, id: string, feature: string): Promise<OtherWorkspaceFiles[]> {
+  const out: OtherWorkspaceFiles[] = [];
+  for (const o of here.others(id)) {
+    try {
+      const files: { path: string; text: string }[] = [];
+      for (const path of o.host.features.declaredFiles(feature)) {
+        const text = await readPlain(o.host.resolvePath(path), MOST_OWN_FILE).catch(() => null);
+        if (text !== null) files.push({ path, text });
+      }
+      if (files.length) out.push({ keys: await workspaceKeys(o.host), name: o.name, files });
+    } catch {
+      // One that cannot be read (closing, say) is passed over.
+    }
+  }
+  return out;
+}
+
 /**
  * What a workspace's host parts may read of the hub's others (0471, step 4: `WorkspaceContext.otherWorkspaces`), on the
  * person's workspaces here (0629): their export styles, as each last committed them, and your own (step 5) in your
  * settings' store, where `yours` gives the host keeping it (told, `kept`, once one is kept or taken away).
  */
-export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): Host | null; kept(): void }): OtherWorkspaces {
+export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): Host | null; kept(): void }): OtherWorkspacesHere {
   const keeping = () => {
     const h = yours.host();
     if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');
@@ -110,6 +138,7 @@ export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(
       return null;
     },
     keepsYours: async () => !!yours.host(),
+    ownFiles: (feature) => ownFilesOf(here, id, feature),
     keepYours: async (style) => {
       const kept = await keepYourStyle(keeping(), style);
       yours.kept();

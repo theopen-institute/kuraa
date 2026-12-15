@@ -18,9 +18,9 @@ import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
 import { CODEBOOK, codeTree, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
-import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
+import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
-import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RECODE, RETRIEVE, type CodebookChange } from '../routes.js';
+import { BRING, CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, MISSING, RECODE, RETRIEVE, type CodebookChange } from '../routes.js';
 import { CODE_LINKS, CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService, type CodeLink } from '../contract.js';
 import { codeLinksIn, linkRemoval, textWithout, type CodeLinkBlock } from '../links.js';
 import { tagKey, tagsOfLine, type Tag } from '../tags.js';
@@ -60,6 +60,22 @@ export interface Codes {
   loaded: boolean;
   listeners: Set<() => void>;
   reload(): Promise<void>;
+  /**
+   * Codes the codings here name that the codebook does not hold (0793), as last asked: each with how many codings name
+   * it, and where another of the person's workspaces holds it.
+   */
+  missing: Map<string, Missing>;
+  /** A code the codebook does not hold seen: asked about (once, a moment later, with any others seen meanwhile). */
+  wanted(id: string): void;
+  /** Asked about again: what is missing now (after codes were brought, say). */
+  reloadMissing(): Promise<void>;
+}
+
+/** A code the codings here name that the codebook does not hold (0793), as MISSING says. */
+export interface Missing {
+  id: string;
+  count: number;
+  found: { label: string; color?: string; workspace: string } | null;
 }
 const codebooks = new WeakMap<object, Codes>();
 
@@ -80,11 +96,15 @@ export function codesOf(given: CodebookContext): Codes {
   const ctx = own(given);
   let c = codebooks.get(ctx.route);
   if (c) return c;
+  /** Codes not held that were seen since missing was last asked, and when it will be asked. */
+  const asked = new Set<string>();
+  let missingTimer: ReturnType<typeof setTimeout> | undefined;
   const codes: Codes = {
     book: { scheme: '', label: 'Codebook', codes: [] },
     path: CODEBOOK,
     loaded: false,
     listeners: new Set(),
+    missing: new Map(),
     async reload() {
       try {
         const r = await ctx.route(CODEBOOK_NOW);
@@ -92,6 +112,28 @@ export function codesOf(given: CodebookContext): Codes {
         codes.path = r.path;
       } catch { /* off, or the host cannot say: as it was */ }
       codes.loaded = true;
+      // What is missing may have changed with it: asked again where a code not held is seen.
+      asked.clear();
+      for (const fn of [...codes.listeners]) fn();
+    },
+    wanted(id) {
+      if (!codes.loaded || asked.has(id)) return;
+      asked.add(id);
+      clearTimeout(missingTimer);
+      missingTimer = setTimeout(() => void codes.reloadMissing(), 250);
+    },
+    async reloadMissing() {
+      clearTimeout(missingTimer);
+      let got: Missing[];
+      try {
+        got = await ctx.route(MISSING);
+      } catch {
+        return;
+      }
+      const next = new Map(got.map((m) => [m.id, m]));
+      for (const id of next.keys()) asked.add(id);
+      if (JSON.stringify([...next]) === JSON.stringify([...codes.missing])) return;
+      codes.missing = next;
       for (const fn of [...codes.listeners]) fn();
     },
   };
@@ -102,6 +144,88 @@ export function codesOf(given: CodebookContext): Codes {
   });
   void codes.reload();
   return c;
+}
+
+/** What a code no longer in the codebook (deleted), or one it does not hold at all (0793), is called. */
+export const NO_CODE = 'A code no longer in the codebook';
+export const NOT_HERE = 'A code not in this codebook';
+const GREY = '#888888';
+
+/**
+ * How a coding's code is shown (0793): the code as it is now (merged codes followed); one deleted, as no longer in the
+ * codebook; one the codebook does not hold at all, by its name and colour where another of the person's workspaces holds
+ * it (`elsewhere`), else as not in this codebook (`unknown`), asked about meanwhile.
+ */
+export interface ShownCode {
+  code: Code | null;
+  /** The code's id as the coding names it. */
+  id: string | null;
+  label: string;
+  color: string;
+  kind: 'here' | 'deleted' | 'elsewhere' | 'unknown';
+  found?: Missing['found'];
+}
+export function shownCode(codes: Codes, id: string | null): ShownCode {
+  const code = id ? resolveCode(codes.book, id) : null;
+  if (code && !code.deleted) return { code, id, label: code.label, color: code.color ?? GREY, kind: 'here' };
+  if (code || !id) return { code: null, id, label: NO_CODE, color: GREY, kind: 'deleted' };
+  const m = codes.missing.get(id);
+  if (!m) codes.wanted(id);
+  if (m?.found) return { code: null, id, label: `${m.found.label} (from ${m.found.workspace})`, color: m.found.color ?? GREY, kind: 'elsewhere', found: m.found };
+  return { code: null, id, label: NOT_HERE, color: GREY, kind: 'unknown' };
+}
+
+/**
+ * Codes the codebook does not hold brought from where another workspace's codebook holds them (0793): `ids`, or all.
+ * Said, and the codebook and what is missing read again.
+ */
+export async function bringMissing(given: CodebookContext, codes: Codes, ids?: string[]): Promise<void> {
+  const ctx = own(given);
+  try {
+    const r = await ctx.route(BRING, { body: ids ? { ids } : {} });
+    codes.book = r.book;
+    for (const fn of [...codes.listeners]) fn();
+    if (r.brought) ctx.notify(r.brought === 1 ? 'One code was added to the codebook, for now: keep, merge or delete it in Codes.' : `${r.brought} codes were added to the codebook, for now: keep, merge or delete them in Codes.`);
+  } catch (e) {
+    ctx.notify(`The codes were not added: ${(e as Error).message}`, 'warn');
+  }
+  await codes.reloadMissing();
+}
+
+/**
+ * A code the codebook does not hold named (0793), by its id: a new code of that name, or one merged into a code chosen,
+ * so that every coding of it, everyone's, has it again. Whether it was.
+ */
+export async function nameMissing(given: CodebookContext, codes: Codes, id: string, choice: { id: string } | { label: string }): Promise<boolean> {
+  const ctx = own(given);
+  try {
+    const r = await ctx.route(CHANGE_CODEBOOK, { body: { op: 'name', id, ...('id' in choice ? { into: choice.id } : { label: choice.label }) } });
+    codes.book = r.book;
+    for (const fn of [...codes.listeners]) fn();
+    await codes.reloadMissing();
+    return true;
+  } catch (e) {
+    ctx.notify(`The code was not named: ${(e as Error).message}`, 'warn');
+    return false;
+  }
+}
+
+/**
+ * What can be done with codings of a code the codebook does not hold (0793), for their menu: found elsewhere, added (it,
+ * and the others from there used here); found nowhere, named (`name`: the code box, where it can be opened).
+ */
+export function missingItems(given: CodebookContext, codes: Codes, s: ShownCode, name?: () => void): MenuItem[] {
+  if (!s.id || (s.kind !== 'elsewhere' && s.kind !== 'unknown')) return [];
+  const id = s.id;
+  if (s.kind === 'elsewhere' && s.found) {
+    const from = s.found.workspace;
+    const same = [...codes.missing.values()].filter((m) => m.found?.workspace === from).map((m) => m.id);
+    return [
+      { label: `Add “${s.found.label}” to this codebook`, testid: 'code-bring', run: () => void bringMissing(given, codes, [id]) },
+      ...(same.length > 1 ? [{ label: `Add the ${same.length} codes from ${from} used here`, testid: 'code-bring-all', run: () => void bringMissing(given, codes, same) }] : []),
+    ];
+  }
+  return name ? [{ label: 'Name this code…', testid: 'code-name', run: name }] : [];
 }
 
 /** A coding's code, as it is now (merged codes followed), or null: none, or one deleted (shown as no longer in the codebook). */
@@ -118,11 +242,11 @@ function documentGroups(store: Doc, codes: Codes, doc: Node): Group[] {
     if (s.kind !== 'coding' || s.about?.kind !== 'document') continue;
     const code = codeFor(codes, s.item);
     const key = `${code?.id ?? codeOf(s.item) ?? ''}@document`;
-    const g = groups.get(key) ?? { key, code, from: 0, to: 0, point: false, whole: true, list: [] };
+    const g = groups.get(key) ?? { key, code, shown: shownCode(codes, codeOf(s.item)), from: 0, to: 0, point: false, whole: true, list: [] };
     g.list.push(s);
     groups.set(key, g);
   }
-  return [...groups.values()].sort((a, b) => (a.code?.label ?? '￿').localeCompare(b.code?.label ?? '￿'));
+  return [...groups.values()].sort((a, b) => (a.code ? a.code.label : `￿${a.shown.label}`).localeCompare(b.code ? b.code.label : `￿${b.shown.label}`));
 }
 
 /**
@@ -569,6 +693,8 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
 interface Group {
   key: string;
   code: Code | null;
+  /** How its code is shown (0793: one not in the codebook, by its name where found elsewhere). */
+  shown: ShownCode;
   from: number;
   to: number;
   point: boolean;
@@ -584,14 +710,12 @@ function codedGroups(store: Doc, codes: Codes, doc: Node): Group[] {
     if (s.kind !== 'coding' || s.from === null || s.to === null) continue;
     const code = codeFor(codes, s.item);
     const key = `${code?.id ?? codeOf(s.item) ?? ''}@${s.from}-${s.to}`;
-    const g = groups.get(key) ?? { key, code, from: s.from, to: s.to, point: s.from === s.to, list: [] };
+    const g = groups.get(key) ?? { key, code, shown: shownCode(codes, codeOf(s.item)), from: s.from, to: s.to, point: s.from === s.to, list: [] };
     g.list.push(s);
     groups.set(key, g);
   }
-  return [...groups.values()].sort((a, b) => a.from - b.from || a.to - b.to || (a.code?.label ?? '').localeCompare(b.code?.label ?? ''));
+  return [...groups.values()].sort((a, b) => a.from - b.from || a.to - b.to || a.shown.label.localeCompare(b.shown.label));
 }
-
-const NO_CODE = 'A code no longer in the codebook';
 
 /** What can be done with a tag's codings: remove yours, find every passage with its code, open the codebook. */
 function tagMenu(store: Doc, g: Group, at: HTMLElement) {
@@ -600,14 +724,20 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
   const mine = g.list.filter((s) => s.mine);
   const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
   const quote = g.list[0]?.about?.kind === 'passage' ? g.list[0].about.exact : '';
-  const label = g.code?.label ?? NO_CODE;
+  const label = g.shown.label;
+  const codes = codesOf(ctx);
   // One at a time, and none left open when its document closes (0136): what it offers acts on this document's room.
   store.closeMenu?.();
   store.closeMenu = openMenu(at, {
     title: label,
-    color: g.code?.color,
-    lines: [g.whole ? 'The document as a whole' : g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`, `Coded by ${who.join(', ')}`],
+    color: g.shown.color,
+    lines: [
+      g.whole ? 'The document as a whole' : g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`,
+      `Coded by ${who.join(', ')}`,
+      ...(g.shown.kind === 'elsewhere' ? [`Not in this codebook: a code of ${g.shown.found!.workspace}’s`] : g.shown.kind === 'unknown' ? ['No codebook on this device holds it: name it, and every coding of it has it again'] : []),
+    ],
     items: [
+      ...missingItems(ctx, codes, g.shown, () => nameInBox(store, g, at)),
       ...(mine.length && state ? [{ label: mine.length > 1 ? 'Remove your codings' : 'Remove your coding', testid: 'code-remove', danger: true, run: () => {
         state.update({ remove: mine.map((s) => s.id) });
         store.hoverTag = null;
@@ -616,6 +746,32 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
       ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => retrieve(g.code!.id) }] : []),
       { label: 'The codebook…', testid: 'code-codebook', run: () => ownCtx?.window.open(CODES_SURFACE) },
     ],
+  });
+}
+
+/**
+ * A code the codebook does not hold named in the code box (0793), beside its tag: a name typed, a new code of it; a code
+ * chosen, one merged into it. Every coding of it, everyone's, has it then.
+ */
+function nameInBox(store: Doc, g: Group, at: HTMLElement) {
+  const { ctx } = store.base;
+  const id = g.shown.id;
+  if (!id) return;
+  const codes = codesOf(ctx);
+  const r = at.getBoundingClientRect();
+  store.closeBox?.();
+  const closed = () => {
+    store.closeBox = null;
+  };
+  store.closeBox = openCodeBox({
+    at: { left: r.left, top: r.top, bottom: r.bottom },
+    point: false,
+    codes: () => suggestions(codes.book, ctx.path),
+    choose: (choice) => {
+      closed();
+      void nameMissing(ctx, codes, id, choice);
+    },
+    cancel: () => closed(),
   });
 }
 
@@ -689,7 +845,7 @@ function editor(base: Store): KindEditor {
       if (pointed.size) {
         for (const g of codedGroups(store, codes, doc)) {
           if (!pointed.has(g.key)) continue;
-          const style = `--kuraa-code: ${g.code?.color ?? '#888'}`;
+          const style = `--kuraa-code: ${g.shown.color}`;
           if (g.point) decos.push(Decoration.widget(g.from, () => pin(style), { side: -1, key: `pin:${g.key}`, ignoreSelection: true }));
           else decos.push(Decoration.inline(g.from, g.to, { class: 'coding-coded-hover', style }));
         }
@@ -729,14 +885,14 @@ function editor(base: Store): KindEditor {
     },
     // A tag for each code at each passage, in its colour, at the passage's first line.
     margin: (view) => codedGroups(store, codes, view.state.doc).map((g) => {
-      const label = g.code?.label ?? NO_CODE;
+      const label = g.shown.label;
       return {
         key: `code:${g.key}`,
         pos: g.from,
         kind: 'tag',
         label,
         title: `${label}${g.point ? ' (at a point)' : ''}, coded by ${who(g).join(', ')}`,
-        color: g.code?.color ?? '#888888',
+        color: g.shown.color,
         active: store.hoverTag === g.key || store.hoverText.has(g.key),
         hover: (on: boolean) => {
           store.hoverTag = on ? g.key : store.hoverTag === g.key ? null : store.hoverTag;
@@ -763,7 +919,7 @@ function editor(base: Store): KindEditor {
         const section = store.section!;
         const groups = documentGroups(store, codes, doc);
         const showCodes = groups.length > 0 || store.codingDocument;
-        const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)])]);
+        const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.shown.label, g.shown.color, who(g)])]);
         if (shown === store.codesShown) return;
         store.codesShown = shown;
         section.hidden = !showCodes;
@@ -771,12 +927,12 @@ function editor(base: Store): KindEditor {
         if (!showCodes) return;
         section.append(el('span', { cls: 'coding-top-label', text: 'Coded' }));
         for (const g of groups) {
-          const label = g.code?.label ?? NO_CODE;
+          const label = g.shown.label;
           const by = who(g);
           const chip = el('button', { cls: 'coding-top-code', testid: 'document-code', title: `${label}: the document as a whole, coded by ${by.join(', ')}` }, label);
           chip.type = 'button';
           chip.dataset.code = g.code?.id ?? '';
-          chip.setAttribute('style', `--kuraa-code: ${g.code?.color ?? '#888888'}`);
+          chip.setAttribute('style', `--kuraa-code: ${g.shown.color}`);
           if (by.length > 1) chip.append(el('span', { cls: 'coding-top-count', text: String(by.length) }));
           chip.onclick = () => tagMenu(store, g, chip);
           section.append(chip);
@@ -960,6 +1116,14 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       const row = el('div', { cls: 'coding-code', testid: 'codes-row' });
       row.style.paddingLeft = `${depth * 14}px`;
       const head = el('div', { cls: 'coding-code-head' }, swatch(code.color), el('span', { cls: 'coding-code-label', text: code.label }), el('span', { cls: 'annotations-meta', text: String(counts[code.id] ?? 0) }));
+      // Brought from another workspace (0793): said so, until kept (or merged, or deleted, as any code is).
+      if (code.from) {
+        row.classList.add('coding-code-brought');
+        head.append(
+          el('span', { cls: 'coding-code-from', testid: 'codes-from', text: `from ${code.from}`, title: `Brought from ${code.from}’s codebook with what came from there, for now: keep it, merge it into a code of this codebook, or delete it` }),
+          button('Keep', () => void change({ op: 'keep', id: code.id }), 'codes-keep'),
+        );
+      }
       head.append(button('Retrieve', () => {
         retrieveWanted = { code: code.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
@@ -974,6 +1138,28 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       list.append(row);
     }
     body.append(list);
+    // Codes the codings here name that the codebook does not hold (0793): those found in another workspace's codebook
+    // to add, and how many there are of those found nowhere (named from a tag that shows one).
+    const missing = [...codes.missing.values()];
+    if (missing.length) {
+      const found = missing.filter((m) => m.found);
+      const lost = missing.filter((m) => !m.found);
+      const box = el('div', { cls: 'coding-missing', testid: 'codes-missing' }, el('div', { cls: 'coding-missing-title', text: 'Used here, not in this codebook' }));
+      for (const m of found) {
+        box.append(el('div', { cls: 'coding-code-head', testid: 'codes-missing-row' },
+          swatch(m.found!.color),
+          el('span', { cls: 'coding-code-label', text: m.found!.label }),
+          el('span', { cls: 'annotations-meta', text: `${m.count} · from ${m.found!.workspace}` }),
+          button('Add', () => void bringMissing(ctx, codes, [m.id]), 'codes-missing-add'),
+        ));
+      }
+      if (found.length > 1) box.append(el('div', { cls: 'annotations-actions' }, button(`Add all ${found.length}`, () => void bringMissing(ctx, codes, found.map((m) => m.id)), 'codes-missing-add-all')));
+      if (lost.length) {
+        const n = lost.reduce((x, m) => x + m.count, 0);
+        box.append(el('p', { cls: 'annotations-note', text: `${lost.length === 1 ? 'One code' : `${lost.length} codes`} no codebook on this device holds (${n === 1 ? 'one coding' : `${n} codings`}): click one where it is shown in the margin, and name it.` }));
+      }
+      body.append(box);
+    }
     const name = kept(el('input', { testid: 'codes-new-name' }) as HTMLInputElement, 'new', '');
     name.placeholder = 'A new code';
     const add = () => {
@@ -1052,6 +1238,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
   codes.listeners.add(draw);
   draw();
   void loadCounts();
+  void codes.reloadMissing();
   const off = surface.document?.onChange(() => countsSoon()) ?? (() => undefined);
   return () => {
     clearTimeout(countsTimer);
@@ -1200,6 +1387,9 @@ export const codingKind: ClientKind = {
     retrieve,
     openCodebook: () => ownCtx?.window.open(CODES_SURFACE),
     notify: (text, kind) => (ownCtx ?? ctx).notify(text, kind),
+    shownCode: (id) => shownCode(codesOf(ctx), id),
+    missingItems: (s, name) => missingItems(ctx, codesOf(ctx), s, name),
+    nameMissing: (id, choice) => nameMissing(ctx, codesOf(ctx), id, choice),
   }),
 };
 

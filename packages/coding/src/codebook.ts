@@ -4,7 +4,8 @@
 // renamed changes one line. A code merged into another is not taken away: it
 // says what replaces it (`isReplacedBy`), and codings of it count as the other's;
 // a code deleted while codings name it is kept, marked deleted. Nobody's codings
-// are rewritten: they are their makers' own (Who owns an annotation).
+// are rewritten: they are their makers' own (Who owns an annotation). A code brought from another workspace's codebook
+// (0793: with a move, or found there) says which (`broughtFrom`), until someone keeps it, merges it or deletes it.
 //
 //   {
 //     "@context": { …SKOS, Dublin Core, schema.org's colour, OWL's deprecated… },
@@ -35,6 +36,7 @@ const CONTEXT = {
   modified: 'http://purl.org/dc/terms/modified',
   isReplacedBy: { '@id': 'http://purl.org/dc/terms/isReplacedBy', '@type': '@id' },
   deprecated: 'http://www.w3.org/2002/07/owl#deprecated',
+  broughtFrom: 'urn:kuraa:coding:broughtFrom',
 };
 
 export interface Code {
@@ -51,6 +53,8 @@ export interface Code {
   replacedBy?: string;
   /** Deleted while codings named it: kept, so they still say what they were. */
   deleted?: boolean;
+  /** Brought from another workspace's codebook (0793), by that workspace's name: provisional, until kept. */
+  from?: string;
 }
 
 export interface Codebook {
@@ -63,7 +67,7 @@ export interface Codebook {
 }
 
 /** The keys of a code this reads; any other is kept in `extra`. */
-const KNOWN = new Set(['id', 'type', 'inScheme', 'prefLabel', 'definition', 'broader', 'color', 'modified', 'isReplacedBy', 'deprecated']);
+const KNOWN = new Set(['id', 'type', 'inScheme', 'prefLabel', 'definition', 'broader', 'color', 'modified', 'isReplacedBy', 'deprecated', 'broughtFrom']);
 /** A colour as a code may have one: put in a page's style, so nothing else. */
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 
@@ -102,6 +106,7 @@ export function parseCodebook(text: string | null): Codebook | null {
         ...(str(n.modified) ? { modified: str(n.modified) } : {}),
         ...(str(n.isReplacedBy) ? { replacedBy: str(n.isReplacedBy) } : {}),
         ...(n.deprecated === true ? { deleted: true } : {}),
+        ...(str(n.broughtFrom) ? { from: str(n.broughtFrom) } : {}),
         ...(Object.keys(extra).length ? { extra } : {}),
       });
     } else out.other!.push(n as Json);
@@ -127,6 +132,7 @@ function node(c: Code, scheme: string): Json {
     ...(c.modified ? { modified: c.modified } : {}),
     ...(c.replacedBy ? { isReplacedBy: c.replacedBy } : {}),
     ...(c.deleted ? { deprecated: true } : {}),
+    ...(c.from ? { broughtFrom: c.from } : {}),
   };
 }
 
@@ -193,6 +199,29 @@ export function mergeCodebooks(base: string, a: string, b: string): string | nul
   }
   const context = { ...(o.context ?? {}), ...(x.context ?? {}), ...(y.context ?? {}) };
   return writeCodebook({ scheme, label, codes, ...(others.size ? { other: [...others.values()] } : {}), ...(Object.keys(context).length ? { context } : {}) });
+}
+
+/**
+ * Codes brought into `here` from another workspace's codebook (0793): each of `ids` that `here` does not hold, as
+ * `there` has it, with the codes it is under (so it sits in the tree as it did there) and, merged there, those that
+ * replace it; each marked as from `name`, modified `now`. Those `there` does not hold are passed over. `here` is changed;
+ * what was added is returned.
+ */
+export function bringCodes(here: Codebook, there: Codebook, ids: Iterable<string>, name: string, now: string): Code[] {
+  const held = new Set(here.codes.map((c) => c.id));
+  const theirs = new Map(there.codes.map((c) => [c.id, c]));
+  const added: Code[] = [];
+  const bring = (id: string | undefined) => {
+    for (let c = id ? theirs.get(id) : undefined; c && !held.has(c.id); c = c.broader ? theirs.get(c.broader) : undefined) {
+      held.add(c.id);
+      const code: Code = { ...c, ...(c.extra ? { extra: { ...c.extra } } : {}), from: name, modified: now };
+      here.codes.push(code);
+      added.push(code);
+      if (c.replacedBy) bring(c.replacedBy);
+    }
+  };
+  for (const id of ids) bring(id);
+  return added;
 }
 
 /** The code a code id stands for now: itself, or (merged) what replaces it, followed to the end. */

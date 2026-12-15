@@ -4,7 +4,7 @@
 // pointed at; the document never changed; # still typed as text where it is meant as text (Esc, a heading's
 // space); a tag's menu removing your coding and retrieving every passage with its code.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
@@ -368,4 +368,52 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
   for (const p of [path, mapPath, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
+});
+
+test('a code the codebook does not hold: said so, and named from its tag, every coding of it with it again (0793)', async ({ page }) => {
+  const path = `coding-missing-${Date.now().toString(36)}.md`;
+  const lost = `urn:uuid:${crypto.randomUUID()}`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Visits\n\nThe office was closed again.\n' }) })).status).toBe(201);
+  // Someone's coding, moved here from a workspace whose codebook this device does not hold: its code is in none here.
+  const someone = '3'.repeat(64);
+  mkdirSync(join(E2E.dir, `${path}.annotations`), { recursive: true });
+  writeFileSync(join(E2E.dir, `${path}.annotations/@${someone}.jsonld`), `${JSON.stringify({
+    '@context': 'http://www.w3.org/ns/anno.jsonld', type: 'AnnotationPage', items: [{
+      id: `urn:uuid:${crypto.randomUUID()}`, type: 'Annotation', motivation: 'classifying', created: '2026-12-15T10:00:00Z',
+      creator: { id: `urn:kuraa:person:${someone}`, type: 'Person', name: 'Bo' },
+      body: { type: 'SpecificResource', source: lost, purpose: 'classifying' },
+      target: { source: `../${path}`, selector: { type: 'TextQuoteSelector', exact: 'closed again' } },
+    }],
+  }, null, 2)}\n`);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await openComponents(page, 'workspace');
+  await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
+  await settingsSave(page, 'feature-coding', true, '/api/features/coding');
+  await page.getByTestId('settings-close').click();
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+
+  // Not taken for a code deleted: said to be in no codebook here, and offered a name.
+  const tag = page.getByTestId('feature-tag');
+  await expect(tag).toHaveText('A code not in this codebook');
+  await tag.click();
+  await expect(page.getByTestId('code-menu')).toContainText('No codebook on this device holds it');
+  await page.getByTestId('code-name').click();
+  const box = page.getByTestId('codebox');
+  await expect(box).toBeVisible();
+  await page.keyboard.type('Closed doors');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  // The code made by the id the coding names: the tag says its name, the coding unchanged.
+  await expect(tag).toHaveText('Closed doors');
+  await expect.poll(() => codebook().find((c) => c.id === lost)?.prefLabel).toBe('Closed doors');
+  expect(codings(path).map((c) => c.body.source)).toEqual([lost]);
+
+  await openComponents(page, 'workspace');
+  await settingsSave(page, 'feature-coding', false, '/api/features/coding');
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });

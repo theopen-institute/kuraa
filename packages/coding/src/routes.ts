@@ -18,6 +18,7 @@ const Codebook = z.object({
       modified: z.string().optional(),
       replacedBy: z.string().optional(),
       deleted: z.boolean().optional(),
+      from: z.string().optional(),
     }),
   ),
   other: z.array(z.json()).optional(),
@@ -29,7 +30,7 @@ export const CODEBOOK_NOW = defineRoute({ method: 'GET', path: 'codebook', reply
 
 /** A change to the codebook, as the page gives it. */
 const CodebookChange = z.object({
-  op: z.enum(['add', 'change', 'merge', 'delete'], 'Not a change to the codebook'),
+  op: z.enum(['add', 'change', 'merge', 'delete', 'keep', 'name'], 'Not a change to the codebook'),
   id: z.string().optional(),
   into: z.string().optional(),
   label: z.string().optional(),
@@ -41,7 +42,9 @@ export type CodebookChange = z.input<typeof CodebookChange>;
 
 /**
  * A change to the codebook: add a code (`label`, and maybe `broader`, `definition`, `color`), change one (`id`, and what
- * changes), merge one into another (`id`, `into`), delete one (`id`). The code it made or changed, and the codebook.
+ * changes), merge one into another (`id`, `into`), delete one (`id`); keep one brought from another workspace (`id`: its
+ * mark taken off, 0793); name a code codings use that the codebook does not hold (`id`, and `label` for a new code of
+ * that id, or `into` for one merged into a code here, 0793). The code it made or changed, and the codebook.
  */
 export const CHANGE_CODEBOOK = defineRoute({
   method: 'POST',
@@ -104,4 +107,33 @@ export const RECODE = defineRoute({
   path: 'recode',
   body: z.object({ into: z.string('into: a code’s id'), items: z.array(z.object({ path: z.string(), id: z.string() })).max(10000) }),
   reply: z.object({ recoded: z.number(), open: z.array(z.string()) }),
+});
+
+/**
+ * Codes the codings here name that the codebook does not hold at all (0793: moved in from another workspace, say), each
+ * with how many codings name it, everyone's, this device holds; and, where the codebook of another of the person's
+ * workspaces on this device holds it, its name and colour there and that workspace's name.
+ */
+export const MISSING = defineRoute({
+  method: 'GET',
+  path: 'missing',
+  reply: z.array(
+    z.object({
+      id: z.string(),
+      count: z.number(),
+      found: z.object({ label: z.string(), color: z.string().optional(), workspace: z.string() }).nullable(),
+    }),
+  ),
+});
+
+/**
+ * Codes the codings here name that the codebook does not hold, brought from where another workspace's codebook holds
+ * them (0793): those of `ids`, or all; each with the codes it is under, marked as brought, to keep, merge or delete. How
+ * many were added, and the codebook.
+ */
+export const BRING = defineRoute({
+  method: 'POST',
+  path: 'bring',
+  body: z.object({ ids: z.array(z.string()).max(10000).optional() }),
+  reply: z.object({ brought: z.number(), book: Codebook }),
 });

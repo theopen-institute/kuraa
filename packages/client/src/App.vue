@@ -59,7 +59,7 @@ import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
-import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
+import { addBlockRenderer, blocksService, installBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
 import FileActions from './FileActions.vue';
@@ -1092,7 +1092,7 @@ function openLink(href: string, from: string | null = path.value) {
 // the open workspace's host.
 const blocks = blocksService((d) => api.value.keepDrawing(d));
 // What renderers need downloaded first (0475), from the open workspace's host, and where it serves their files.
-onBeforeUnmount(useBlockDownloads({
+onBeforeUnmount(installBlockDownloads({
   host: () => api.value,
   list: () => api.value.tools(),
   download: (id) => api.value.downloadTool(id),

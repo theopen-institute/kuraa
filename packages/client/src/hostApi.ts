@@ -1,11 +1,10 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
-import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
+import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
-import type { SucceedsInfo, SignedLogInfo } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -335,21 +334,21 @@ export class HostApi {
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
-  person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
+  person() { return this.call(PERSON.info).then((r) => r.person); }
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
-  personSigned() { return this.json<{ signed: SignedLogInfo | null }>('/api/person/signed').then((r) => r.signed); }
-  revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
-  personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }
-  createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
+  personSigned() { return this.call(PERSON.signed).then((r) => r.signed); }
+  revokeKey(key: string, elsewhere = false) { return this.call(PERSON.revoke, { body: { key, elsewhere } }); }
+  personAgainHere() { return this.call(PERSON.againHere, { body: {} }); }
+  createPerson(name: string) { return this.call(PERSON.create, { body: { name } }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
-  addDevice(words: string) { return this.json<DeviceAsking>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  addDevice(words: string) { return this.call(PERSON.addDevice, { body: { line: words } }); }
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer (0473 W4). */
-  moveIdentity(words: string) { return this.json<DeviceAsking>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  moveIdentity(words: string) { return this.call(PERSON.move, { body: { line: words } }); }
   /** A device's request answered (0473 W4): yes, what it is called and its signing key once added (or moved to); no, `declined`. */
-  answerAsking(asking: string, yes: boolean) { return this.json<{ key: string; name: string } | { declined: true }>('/api/person/asking', { method: 'POST', body: JSON.stringify({ asking, yes }) }); }
+  answerAsking(asking: string, yes: boolean) { return this.call(PERSON.answer, { body: { asking, yes } }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
   /** Stop a move of your identity this device never made (0702, M6), by a move of its own at the same place. */
-  stopMove() { return this.json('/api/person/stop-move', { method: 'POST' }); }
+  stopMove() { return this.call(PERSON.stopMove); }
   /** The server keeping your identity (0611), where one does; else null. */
   serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
   accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
@@ -366,22 +365,22 @@ export class HostApi {
   accountEmailPasskeys(on: boolean) { return this.json<AccountPasskeys>('/api/person/account/email-passkeys', { method: 'POST', body: JSON.stringify({ on }) }); }
   accountMoveOut(grant: AccountGrant) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ grant }) }); }
   /** Your new name said by your identity (0578), asking that it is you. */
-  sayName() { return this.json('/api/person/name', { method: 'POST' }); }
-  recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }
-  recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
+  sayName() { return this.call(PERSON.sayName); }
+  recoveryLine() { return this.call(PERSON.recovery).then((r) => r.line); }
+  recoverySaved() { return this.call(PERSON.recoverySaved); }
   /** No recovery key to renew your identity with (0736): asked no more. */
-  renewDeclined() { return this.json('/api/person/renew/declined', { method: 'POST' }); }
+  renewDeclined() { return this.call(PERSON.renewDeclined); }
   /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */
-  nameBackupXwing(line?: string) { return this.json('/api/person/backup-xwing', { method: 'POST', body: JSON.stringify(line ? { line } : {}) }); }
+  nameBackupXwing(line?: string) { return this.call(PERSON.backupXwing, { body: line ? { line } : {} }); }
   /** The lost identity this one took the place of here (0752), or null. */
-  succeeds() { return this.json<{ succeeds: SucceedsInfo | null }>('/api/person/succeeds').then((r) => r.succeeds); }
-  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
-  recover(line: string, keep: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, keep, undo }) }); }
+  succeeds() { return this.call(PERSON.succeeds).then((r) => r.succeeds); }
+  previewRecovery(line: string) { return this.call(PERSON.recoverPreview, { body: { line } }); }
+  recover(line: string, keep: string[], undo: string[] = []) { return this.call(PERSON.recover, { body: { line, keep, undo } }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */
-  personCredentials() { return this.json<{ credentials: LostCredential[] }>('/api/person/credentials').then((r) => r.credentials); }
+  personCredentials() { return this.call(PERSON.credentials).then((r) => r.credentials); }
   /** A server made one of your devices by its address (0702): its link for a passkey there. */
-  makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
-  nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
+  makeServerDevice(address: string) { return this.call(PERSON.serverDevice, { body: { address } }); }
+  nameKey(key: string, name: string, server: string | null) { return this.call(PERSON.nameKey, { body: { key, name, server } }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.call(WORKSPACE.sync); }
   runs(path: string) { return this.call(RUNS.list, { query: { path } }); }

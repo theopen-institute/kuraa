@@ -142,6 +142,9 @@ export interface HubOwn {
   keysHere(): Promise<unknown>;
   signInAgain(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
   signInPreview(line: string): Promise<unknown>;
+  /** "I have my recovery key" (0806, step 3): your servers found by it, and what they hold of yours; then recovered with it. */
+  findByRecoveryKey(line: string, address?: string): Promise<unknown>;
+  recoverFound(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
   log(m: string): void;
   gate(): RequestGate;
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
@@ -311,6 +314,18 @@ const peopleRoutes: HubRoute[] = [
     const key = z.string().regex(/^[0-9a-f]{64}$/);
     const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
     return send(c.res, 200, await c.own.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
+  }),
+  // "I have my recovery key" on the welcome (0806, step 3): your servers found at the meeting point, or the one at the
+  // address given, and what they hold of yours, with the keys to keep as every recovery shows them; then recovered with
+  // what they gave, your workspaces offered to copy from them.
+  route('POST', '/hub/api/recover/find', 'owner', async (c) => {
+    const { line, address } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), address: z.string().trim().max(500).optional() }, { error: 'Your recovery key (line), and where one of your servers is, if you know (address)' }));
+    return send(c.res, 200, await c.own.findByRecoveryKey(line, address || undefined));
+  }),
+  route('POST', '/hub/api/recover', 'owner', async (c) => {
+    const key = z.string().regex(/^[0-9a-f]{64}$/);
+    const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
+    return send(c.res, 200, await c.own.recoverFound(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
   }),
   route('POST', '/hub/api/people/forget', 'owner', async (c) => {
     const people = peopleOr404(c);

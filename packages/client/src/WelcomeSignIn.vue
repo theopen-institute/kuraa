@@ -4,13 +4,17 @@
 // your identity, which vouches for this one: your identity stays there (0702: never a line pasted). The name is the identity's (0292), and the email and colour come with your settings (0205), taken
 // from the other device as it answers; this device's name is still asked (0332), suggested from the name. Your
 // workspaces on your other devices are offered too (0376, 0387), each copied here only if ticked. Or, by the welcome's
-// other link (0640), a server's account (0611, 0620), signed in to or made: the device vouched for by the server.
+// other link (0640), a server's account (0611, 0620), signed in to or made: the device vouched for by the server. Or,
+// every other device lost, your recovery key alone (0806, step 3): your servers found with it, your identity recovered
+// from what they keep (0753: RecoveryPanel, the keys to keep shown first), your workspaces offered from them.
 import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
 import PairingCode from './PairingCode.vue';
+import RecoveryPanel from './RecoveryPanel.vue';
+import type { FoundShown } from './hubPeople.js';
 import ServerAccount from './ServerAccount.vue';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -19,7 +23,7 @@ import { vFocus } from './vue.js';
  * `way`: from another device of yours, or by a server's account (0640), as the welcome's link chosen said. `at`: a
  * server a sign-in link names (0642, 0643), its account's sign-in open there.
  */
-const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean; way: 'device' | 'account'; at?: string | null }>();
+const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean; way: 'device' | 'account' | 'recovery'; at?: string | null }>();
 /** `workspaces`: those of yours ticked, to copy here once the welcome is done (0387). */
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; back: [] }>();
 
@@ -42,6 +46,30 @@ const deviceName = computed({
 
 let stopped = false;
 onBeforeUnmount(() => (stopped = true));
+
+/** One of your servers by its address, where none answers by itself (0806, step 3). */
+const address = ref('');
+/** What your servers keep of yours, as found with your recovery key. */
+const found = shallowRef<FoundShown | null>(null);
+
+async function findYours(line: string): Promise<FoundShown | string> {
+  found.value = null;
+  try {
+    found.value = await props.hub.peopleHere.findByRecoveryKey(line, address.value.trim() || undefined);
+    return found.value;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+async function recoverYours(line: string, keep: string[], undo: string[]): Promise<string | null> {
+  try {
+    await props.hub.peopleHere.recoverFound(line, keep, undo);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
 
 /** Your identity here, by words: who you are, and your settings brought. */
 async function arrivedHere() {
@@ -73,6 +101,8 @@ async function bringSettings() {
       }
       await new Promise((r) => setTimeout(r, 500));
     }
+    // Your settings not here yet: your workspaces your servers keep offered all the same (0806, step 3).
+    if (!stopped && !yours.value.length) yours.value = (await props.hub.yourSettings.yours().catch(() => null)) ?? [];
   } finally {
     bringing.value = false;
   }
@@ -94,6 +124,19 @@ function start() {
         <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
         <!-- This device's words (0454), for the device holding your identity to type. -->
         <PairingCode :source="person.pairing" :about="S.settings.signInAbout" @paired="arrivedHere" />
+      </template>
+      <template v-else-if="way === 'recovery'">
+        <p class="welcome-question">{{ S.settings.recoverQuestion }}</p>
+        <p class="menu-facts">{{ S.settings.recoverHow }}</p>
+        <div class="field">
+          <div class="field-head">
+            <label :for="`${id}-address`">{{ S.settings.recoverAddressLabel }}</label>
+          </div>
+          <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="500" data-testid="welcome-recover-address" @input="found = null">
+          <p class="menu-facts">{{ S.settings.recoverAddressAbout }}</p>
+        </div>
+        <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.workspaces.length) }}</p>
+        <RecoveryPanel :preview="findYours" :recover="recoverYours" :action="S.settings.recoverAction" tid="welcome-recover" @recovered="arrivedHere" />
       </template>
       <template v-else-if="person.account">
         <p class="welcome-question">{{ S.settings.useServer }}</p>

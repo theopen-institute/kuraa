@@ -2154,6 +2154,21 @@ export class Hub {
   }
 
   /**
+   * The X-Wing half of a person's backup key `backup` (0806), as a workspace here has it named by the backup key; null
+   * where none does.
+   */
+  async backupXwingOf(person: string, backup: string): Promise<string | null> {
+    await this.opened();
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const s = await node.identity.backupXwingSaid(person, backup).catch(() => null);
+      if (s) return s.xwing;
+    }
+    return null;
+  }
+
+  /**
    * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
    * from this device's own copy; null where no workspace here has it published, or it is not to be served.
    */

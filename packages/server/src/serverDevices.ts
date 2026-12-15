@@ -259,6 +259,16 @@ export class ServerDevices {
     return this.entries.find((e) => e.person === person) ?? null;
   }
 
+  /**
+   * Where a person's server device takes their settings' store from (0384), as their computer gave it (no key to open it):
+   * for the meeting point (0806). Null where they have none here, or it was given none.
+   */
+  async youSourceOf(person: string): Promise<YouSource | null> {
+    const e = this.byPerson(person);
+    if (!e) return null;
+    return readFile(join(this.dir(e.id), 'you-source.json'), 'utf8').then((t) => JSON.parse(t) as YouSource, () => null);
+  }
+
   private dir(id: string): string {
     if (!SERVER_DEVICE_ID.test(id)) throw new Error('Not a server device');
     return join(this.root, id);

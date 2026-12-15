@@ -95,7 +95,7 @@ const MOST_OWN_FILE = 8 * 1024 * 1024;
 
 /**
  * A feature's declared files (`files`, as each workspace's own settings for it name them) in the hub's other open
- * workspaces (0793), on the disk, read only: those that are there and are text, each workspace with its keys and name.
+ * workspaces (0798), on the disk, read only: those that are there and are text, each workspace with its keys and name.
  */
 export async function ownFilesOf(here: WorkspacesHere, id: string, feature: string): Promise<OtherWorkspaceFiles[]> {
   const out: OtherWorkspaceFiles[] = [];

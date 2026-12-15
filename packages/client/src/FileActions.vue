@@ -752,7 +752,7 @@ async function moveAll(from: string[], folder: string): Promise<void> {
  * Move a file or folder into a folder of another of the host's workspaces (0393): said where it went, and what it left
  * behind here (documents linking to it, others' files beside it). The open file, if it went, is open here no more.
  */
-/** What the components of the workspace moved into did as it arrived (0793: codes brought), each a sentence after the note. */
+/** What the components of the workspace moved into did as it arrived (0798: codes brought), each a sentence after the note. */
 const arrived = (notes: string[] | undefined) => (notes ?? []).map((n) => ` ${n}`).join('');
 
 async function moveAcross(from: string, name: string, id: string, folder: string): Promise<void> {

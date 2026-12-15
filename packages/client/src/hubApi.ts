@@ -1042,7 +1042,7 @@ export class HubApi extends HostApi {
 
   /**
    * Move a file or folder of one workspace into a folder ('' the top) of another (0393): where it went, the documents
-   * left linking to it, others' own files beside it that stayed, and what the components there did as it arrived (0793).
+   * left linking to it, others' own files beside it that stayed, and what the components there did as it arrived (0798).
    */
   moveAcross(from: string, path: string, to: string, folder: string) {
     return this.json<{ path: string; left: string[]; stayed: string[]; notes?: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });

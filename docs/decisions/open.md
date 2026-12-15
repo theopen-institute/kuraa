@@ -584,9 +584,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
 
-### [0793](0793-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
+### [0798](0798-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
 
-*Later* ([Later](0793-codes-that-come-with-a-move.md#later)):
+*Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
 
 - A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
 

@@ -370,7 +370,7 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   for (const p of [path, mapPath, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
-test('a code the codebook does not hold: said so, and named from its tag, every coding of it with it again (0793)', async ({ page }) => {
+test('a code the codebook does not hold: said so, and named from its tag, every coding of it with it again (0798)', async ({ page }) => {
   const path = `coding-missing-${Date.now().toString(36)}.md`;
   const lost = `urn:uuid:${crypto.randomUUID()}`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Visits\n\nThe office was closed again.\n' }) })).status).toBe(201);

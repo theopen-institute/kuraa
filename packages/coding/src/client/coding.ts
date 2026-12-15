@@ -61,7 +61,7 @@ export interface Codes {
   listeners: Set<() => void>;
   reload(): Promise<void>;
   /**
-   * Codes the codings here name that the codebook does not hold (0793), as last asked: each with how many codings name
+   * Codes the codings here name that the codebook does not hold (0798), as last asked: each with how many codings name
    * it, and where another of the person's workspaces holds it.
    */
   missing: Map<string, Missing>;
@@ -71,7 +71,7 @@ export interface Codes {
   reloadMissing(): Promise<void>;
 }
 
-/** A code the codings here name that the codebook does not hold (0793), as MISSING says. */
+/** A code the codings here name that the codebook does not hold (0798), as MISSING says. */
 export interface Missing {
   id: string;
   count: number;
@@ -146,13 +146,13 @@ export function codesOf(given: CodebookContext): Codes {
   return c;
 }
 
-/** What a code no longer in the codebook (deleted), or one it does not hold at all (0793), is called. */
+/** What a code no longer in the codebook (deleted), or one it does not hold at all (0798), is called. */
 export const NO_CODE = 'A code no longer in the codebook';
 export const NOT_HERE = 'A code not in this codebook';
 const GREY = '#888888';
 
 /**
- * How a coding's code is shown (0793): the code as it is now (merged codes followed); one deleted, as no longer in the
+ * How a coding's code is shown (0798): the code as it is now (merged codes followed); one deleted, as no longer in the
  * codebook; one the codebook does not hold at all, by its name and colour where another of the person's workspaces holds
  * it (`elsewhere`), else as not in this codebook (`unknown`), asked about meanwhile.
  */
@@ -176,7 +176,7 @@ export function shownCode(codes: Codes, id: string | null): ShownCode {
 }
 
 /**
- * Codes the codebook does not hold brought from where another workspace's codebook holds them (0793): `ids`, or all.
+ * Codes the codebook does not hold brought from where another workspace's codebook holds them (0798): `ids`, or all.
  * Said, and the codebook and what is missing read again.
  */
 export async function bringMissing(given: CodebookContext, codes: Codes, ids?: string[]): Promise<void> {
@@ -193,7 +193,7 @@ export async function bringMissing(given: CodebookContext, codes: Codes, ids?: s
 }
 
 /**
- * A code the codebook does not hold named (0793), by its id: a new code of that name, or one merged into a code chosen,
+ * A code the codebook does not hold named (0798), by its id: a new code of that name, or one merged into a code chosen,
  * so that every coding of it, everyone's, has it again. Whether it was.
  */
 export async function nameMissing(given: CodebookContext, codes: Codes, id: string, choice: { id: string } | { label: string }): Promise<boolean> {
@@ -211,7 +211,7 @@ export async function nameMissing(given: CodebookContext, codes: Codes, id: stri
 }
 
 /**
- * What can be done with codings of a code the codebook does not hold (0793), for their menu: found elsewhere, added (it,
+ * What can be done with codings of a code the codebook does not hold (0798), for their menu: found elsewhere, added (it,
  * and the others from there used here); found nowhere, named (`name`: the code box, where it can be opened).
  */
 export function missingItems(given: CodebookContext, codes: Codes, s: ShownCode, name?: () => void): MenuItem[] {
@@ -693,7 +693,7 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
 interface Group {
   key: string;
   code: Code | null;
-  /** How its code is shown (0793: one not in the codebook, by its name where found elsewhere). */
+  /** How its code is shown (0798: one not in the codebook, by its name where found elsewhere). */
   shown: ShownCode;
   from: number;
   to: number;
@@ -750,7 +750,7 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
 }
 
 /**
- * A code the codebook does not hold named in the code box (0793), beside its tag: a name typed, a new code of it; a code
+ * A code the codebook does not hold named in the code box (0798), beside its tag: a name typed, a new code of it; a code
  * chosen, one merged into it. Every coding of it, everyone's, has it then.
  */
 function nameInBox(store: Doc, g: Group, at: HTMLElement) {
@@ -1116,7 +1116,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       const row = el('div', { cls: 'coding-code', testid: 'codes-row' });
       row.style.paddingLeft = `${depth * 14}px`;
       const head = el('div', { cls: 'coding-code-head' }, swatch(code.color), el('span', { cls: 'coding-code-label', text: code.label }), el('span', { cls: 'annotations-meta', text: String(counts[code.id] ?? 0) }));
-      // Brought from another workspace (0793): said so, until kept (or merged, or deleted, as any code is).
+      // Brought from another workspace (0798): said so, until kept (or merged, or deleted, as any code is).
       if (code.from) {
         row.classList.add('coding-code-brought');
         head.append(
@@ -1138,7 +1138,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       list.append(row);
     }
     body.append(list);
-    // Codes the codings here name that the codebook does not hold (0793): those found in another workspace's codebook
+    // Codes the codings here name that the codebook does not hold (0798): those found in another workspace's codebook
     // to add, and how many there are of those found nowhere (named from a tag that shows one).
     const missing = [...codes.missing.values()];
     if (missing.length) {

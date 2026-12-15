@@ -429,7 +429,7 @@ export class HostFeatures {
   }
 
   /**
-   * Files moved into the workspace from another of the person's (0793), told to each feature in use here, in turn: the
+   * Files moved into the workspace from another of the person's (0798), told to each feature in use here, in turn: the
    * sentences they give for the move's note. One that fails is logged, and says nothing.
    */
   async movedIn(paths: string[], from: { workspace: string; name: string }): Promise<string[]> {
@@ -447,7 +447,7 @@ export class HostFeatures {
 
   /**
    * The files a feature declares (its `files`, with this workspace's settings for it), those named outright (a pattern
-   * is passed over): what another workspace's part of it may read of this one's (0793, `otherWorkspaces.ownFiles`).
+   * is passed over): what another workspace's part of it may read of this one's (0798, `otherWorkspaces.ownFiles`).
    */
   declaredFiles(id: string): string[] {
     const f = this.loaded.get(id);

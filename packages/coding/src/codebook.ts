@@ -5,7 +5,7 @@
 // says what replaces it (`isReplacedBy`), and codings of it count as the other's;
 // a code deleted while codings name it is kept, marked deleted. Nobody's codings
 // are rewritten: they are their makers' own (Who owns an annotation). A code brought from another workspace's codebook
-// (0793: with a move, or found there) says which (`broughtFrom`), until someone keeps it, merges it or deletes it.
+// (0798: with a move, or found there) says which (`broughtFrom`), until someone keeps it, merges it or deletes it.
 //
 //   {
 //     "@context": { …SKOS, Dublin Core, schema.org's colour, OWL's deprecated… },
@@ -53,7 +53,7 @@ export interface Code {
   replacedBy?: string;
   /** Deleted while codings named it: kept, so they still say what they were. */
   deleted?: boolean;
-  /** Brought from another workspace's codebook (0793), by that workspace's name: provisional, until kept. */
+  /** Brought from another workspace's codebook (0798), by that workspace's name: provisional, until kept. */
   from?: string;
 }
 
@@ -202,7 +202,7 @@ export function mergeCodebooks(base: string, a: string, b: string): string | nul
 }
 
 /**
- * Codes brought into `here` from another workspace's codebook (0793): each of `ids` that `here` does not hold, as
+ * Codes brought into `here` from another workspace's codebook (0798): each of `ids` that `here` does not hold, as
  * `there` has it, with the codes it is under (so it sits in the tree as it did there) and, merged there, those that
  * replace it; each marked as from `name`, modified `now`. Those `there` does not hold are passed over. `here` is changed;
  * what was added is returned.

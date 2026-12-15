@@ -5,7 +5,7 @@ area: interface
 # 0393 · Move to another workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0793](0793-codes-that-come-with-a-move.md).
+> Changed by [0798](0798-codes-that-come-with-a-move.md).
 <!-- /made -->
 
 Move to… ([0312](0312-move-to.md)) moved a file or folder only within its workspace. It now offers the host's other

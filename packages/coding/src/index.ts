@@ -4,7 +4,7 @@
 // it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
 // coded with a code, what a search can be narrowed by of a document's codes, and which annotations the base keeps for it
-// on a file shown as it is (0511: a PDF coded); and codes the codings here name that the codebook lacks (0793: moved in
+// on a file shown as it is (0511: a PDF coded); and codes the codings here name that the codebook lacks (0798: moved in
 // from another workspace), brought from the codebooks of the person's other workspaces, provisionally, as a move
 // arrives or when asked. Its client half is ./client.
 import { createTextType } from '@kuraa-writer/text-type';
@@ -106,7 +106,7 @@ async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; 
 
 /**
  * The codes named by everyone's codings this device holds (only their files beside documents read, not the documents),
- * each with how many name it: in `paths` alone where given (0793: those a move brought).
+ * each with how many name it: in `paths` alone where given (0798: those a move brought).
  */
 async function codesNamed(ctx: WorkspaceContext, paths?: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
@@ -121,7 +121,7 @@ async function codesNamed(ctx: WorkspaceContext, paths?: string[]): Promise<Map<
 }
 
 /**
- * The codebooks of the person's other workspaces on this device (0793), each that is one and has codes, with that
+ * The codebooks of the person's other workspaces on this device (0798), each that is one and has codes, with that
  * workspace's keys and name: the one in .kuraa first, where a workspace has two (one still at its top). None where this
  * host is not the person's own, or cannot say.
  */
@@ -142,7 +142,7 @@ async function codebooksElsewhere(ctx: WorkspaceContext): Promise<{ keys: string
   return out;
 }
 
-/** A sentence for a move's note: codes brought, from where (0793). */
+/** A sentence for a move's note: codes brought, from where (0798). */
 function broughtSaid(added: Code[], names: string[]): string {
   const n = added.length;
   return `${n === 1 ? `The code “${added[0]!.label}” was` : `${n} codes were`} added to this workspace’s codebook from ${names.join(' and ')}, for now: keep, merge or delete ${n === 1 ? 'it' : 'them'} in Codes.`;
@@ -238,7 +238,7 @@ export const codingFeature = defineHost({
     });
     ctx.onSettings(() => void moveIn());
     /**
-     * Codes the codings here name that the codebook does not hold (0793): `ids`, or every one; each brought, with the
+     * Codes the codings here name that the codebook does not hold (0798): `ids`, or every one; each brought, with the
      * codes it is under, from the first of the person's other workspaces whose codebook holds it (only the workspace
      * `from` where given: a move's), marked as brought from there. What was added, from which workspaces, and the
      * codebook; refused where the codebook is not one as it stands, or this person may not change it.
@@ -271,7 +271,7 @@ export const codingFeature = defineHost({
       return { added, names, book };
     });
     return {
-      // Files moved in from another of the person's workspaces (0793): the codes their codings name, where this codebook
+      // Files moved in from another of the person's workspaces (0798): the codes their codings name, where this codebook
       // lacks them, brought from the codebook of the workspace they came from. Where that cannot be (this codebook not one
       // as it stands, not this person's to change), nothing is said: the codes are offered where they are shown.
       contributes: [contribute(MOVED_IN, {
@@ -301,7 +301,7 @@ export const codingFeature = defineHost({
           const parentOk = (parent: string | null | undefined, self?: string) => parent === null || parent === undefined || (byId.has(parent) && (!self || !codeAndBelow(book, self).has(parent)));
           let id = b.id;
           if (b.op === 'name') {
-            // A code codings name that the codebook does not hold (0793): made, by that id, so that every coding of it,
+            // A code codings name that the codebook does not hold (0798): made, by that id, so that every coding of it,
             // everyone's, has it again: a new code by the name given, or one merged into the code chosen.
             if (!id || byId.has(id) || !/^[^\s"<>{}]{1,300}$/.test(id)) throw routeError('bad-request', 'Only a code this codebook does not hold can be named so');
             if (b.into) {
@@ -321,7 +321,7 @@ export const codingFeature = defineHost({
           } else {
             const code = id ? byId.get(id) : undefined;
             if (!code) throw routeError('not-found', 'No such code');
-            // Brought from another workspace (0793), kept: no longer marked as from there.
+            // Brought from another workspace (0798), kept: no longer marked as from there.
             if (b.op === 'keep') delete code.from;
             else if (b.op === 'change') {
               if (label !== undefined && !label) throw routeError('bad-request', 'A code needs a name');
@@ -361,7 +361,7 @@ export const codingFeature = defineHost({
           ctx.tell({ codebook: true });
           return { id: id ?? null, book };
         })),
-        // Codes the codings here name that the codebook does not hold (0793), each with how many, and where another
+        // Codes the codings here name that the codebook does not hold (0798), each with how many, and where another
         // workspace's codebook on this device holds it, its name, colour and that workspace.
         route(MISSING, async () => {
           const held = new Set((await codebook()).codes.map((c) => c.id));
@@ -376,7 +376,7 @@ export const codingFeature = defineHost({
             return { id, count, found: null };
           }).sort((a, b) => (a.found?.label ?? '￿').localeCompare(b.found?.label ?? '￿') || b.count - a.count);
         }),
-        // Those brought from where another workspace's codebook holds them (0793): `ids`, or every one.
+        // Those brought from where another workspace's codebook holds them (0798): `ids`, or every one.
         route(BRING, async ({ body: { ids }, person }) => {
           const { added, book } = await bring(ids ?? null, { by: person });
           return { brought: added.length, book };

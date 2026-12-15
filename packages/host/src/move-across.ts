@@ -5,7 +5,7 @@
 // are not carried (it takes those of the folder it lands in), and links to it from documents left behind are left as
 // they are, and said. Someone else's own files beside a document (their comments, 0082) go with it where the other
 // workspace lets this person add them (one shared with no one); where it does not, or where this one keeps them
-// theirs, they stay here. Once there, the workspace it lands in is told what arrived and from where (0793,
+// theirs, they stay here. Once there, the workspace it lands in is told what arrived and from where (0798,
 // `kuraa.moved-in`), so that what of a component's own it needs can follow it (coding: the codes its codings name).
 
 import { lstatSync } from 'node:fs';
@@ -23,7 +23,7 @@ export const MAX_MOVE_BYTES = 512 * 1024 * 1024;
 
 /**
  * What became of a move: where it went, documents here whose links to it were left as they were, others' own files that
- * stayed, and what the components there did as it arrived (0793: codes brought to the codebook), in sentences.
+ * stayed, and what the components there did as it arrived (0798: codes brought to the codebook), in sentences.
  */
 export interface MovedAcross {
   path: string;
@@ -80,7 +80,7 @@ export async function moveAcross(from: Host, path: string, to: Host, folder: str
   return { ...moved, notes: await toldOfArrival(from, to, landed, names) };
 }
 
-/** The workspace moved into told what arrived, and from where (0793): what its components say they did. */
+/** The workspace moved into told what arrived, and from where (0798): what its components say they did. */
 async function toldOfArrival(from: Host, to: Host, landed: string[], names: { from: string; to: string }): Promise<string[]> {
   if (!landed.length) return [];
   const key = await workspaceKey(from).catch(() => null);

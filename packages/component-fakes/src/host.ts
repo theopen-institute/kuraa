@@ -175,7 +175,7 @@ export interface FakeHostOptions extends FakeBaseOptions {
   /** Whether your own styles are kept (0471, step 5): yes where unsaid. */
   keepsYours?: boolean;
   /**
-   * The feature's own files in the person's other workspaces (0793, kuraa.host 6.4: `otherWorkspaces.ownFiles`), each
+   * The feature's own files in the person's other workspaces (0798, kuraa.host 6.4: `otherWorkspaces.ownFiles`), each
    * workspace with its keys and name: none where unsaid.
    */
   otherOwnFiles?: OtherWorkspaceFiles[];

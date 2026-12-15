@@ -763,7 +763,7 @@ is shown by its name where another workspace on this computer has it, *Distrust 
 offers **Add to this codebook**, or adding every code from there used here; Codes lists them too, under *Used here, not
 in this codebook*. One no codebook on the computer holds says *A code not in this codebook*, and **Name this code…**
 gives it a name, or makes it one with a code you choose, so that every coding of it comes back at once
-([0793](../decisions/0793-codes-that-come-with-a-move.md)).
+([0798](../decisions/0798-codes-that-come-with-a-move.md)).
 
 ## The sidebar and files
 

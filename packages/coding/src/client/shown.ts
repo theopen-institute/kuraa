@@ -29,11 +29,11 @@ export interface ShownHelpers {
   openCodebook(): void;
   /** Tell the person something, by its own context: the base's manifest does not say it may (0417 §9). */
   notify(text: string, kind?: 'info' | 'warn'): void;
-  /** How a coding's code is shown (0793: one the codebook does not hold, by its name where found elsewhere). */
+  /** How a coding's code is shown (0798: one the codebook does not hold, by its name where found elsewhere). */
   shownCode(id: string | null): ShownCode;
-  /** What can be done with codings of a code the codebook does not hold (0793): added, or named (`name`). */
+  /** What can be done with codings of a code the codebook does not hold (0798): added, or named (`name`). */
   missingItems(s: ShownCode, name?: () => void): MenuItem[];
-  /** A code the codebook does not hold named (0793): a new code by that id, or one merged into the code chosen. */
+  /** A code the codebook does not hold named (0798): a new code by that id, or one merged into the code chosen. */
   nameMissing(id: string, choice: { id: string } | { label: string }): Promise<boolean>;
 }
 
@@ -70,7 +70,7 @@ interface Group {
   key: string;
   /** The code as it is now (merged codes followed); null: one no longer in the codebook, or never in it. */
   code: Code | null;
-  /** How it is shown (0793). */
+  /** How it is shown (0798). */
   shown: ShownCode;
   from: number;
   to: number;
@@ -235,7 +235,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     closeOpen = shut;
   }
 
-  /** A code the codebook does not hold named in the code box (0793): a new code by its id, or one merged into the code chosen. */
+  /** A code the codebook does not hold named in the code box (0798): a new code by its id, or one merged into the code chosen. */
   function nameBox(at: HTMLElement | ScreenBox, id: string | null) {
     if (!id) return;
     const where = at instanceof HTMLElement ? at.getBoundingClientRect() : at;
@@ -281,7 +281,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         })() });
       }
       if (g.code) items.push({ label: T.everything(g.code.label), testid: 'code-retrieve', run: () => h.retrieve(g.code!.id) });
-      // One the codebook does not hold (0793): added from where it is found, or named.
+      // One the codebook does not hold (0798): added from where it is found, or named.
       if (one) items.push(...h.missingItems(g.shown, () => nameBox(at, g.shown.id)));
     }
     items.push({ label: T.codebook, testid: 'code-codebook', run: () => h.openCodebook() });

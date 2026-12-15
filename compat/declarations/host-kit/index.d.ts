@@ -1383,7 +1383,7 @@ interface OtherWorkspaces {
     removeYours(id: string): Promise<void>;
     /**
      * The files this part declares (its `files`, as each workspace's own settings for it name them) in the person's other
-     * workspaces open here, as they are on the disk, read only (0793: coding finding a code in another workspace's
+     * workspaces open here, as they are on the disk, read only (0798: coding finding a code in another workspace's
      * codebook): each workspace's keys and name, and those of its files that are there and are text. None where the host is
      * not the person's own (a server's).
      * @may workspaces.own
@@ -1620,7 +1620,7 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
     /**
      * The person's other workspaces on this computer, as far as a part may read them: their export styles (0471, step 4:
      * a house style kept in a workspace of its own, imported into others), as each last committed them; and its own files
-     * there (0793). Each member refuses, saying so, where its manifest does not say it may.
+     * there (0798). Each member refuses, saying so, where its manifest does not say it may.
      * @since kuraa.host 6.2
      */
     otherWorkspaces: OtherWorkspaces;
@@ -2062,7 +2062,7 @@ interface SendBackTo {
 /** `kuraa.send-back` 1.x, a contribution point: what goes back to a document from its companion elsewhere (the slot, `sendBack`). */
 declare const SEND_BACK: ContributionPoint<SendBackTo>;
 /**
- * Files moved into the workspace from another of the person's (0393, 0793): told to each feature in use here once they
+ * Files moved into the workspace from another of the person's (0393, 0798): told to each feature in use here once they
  * are committed here, with the paths they arrived at and the workspace they came from (its key, the same on all its
  * devices, and its name), so that what of its own they need can follow them (coding: the codes their codings name).
  * Returns a sentence for the move's note (what it did), or null. One that throws or rejects is logged, and the move
@@ -2077,7 +2077,7 @@ interface MovedIn {
         };
     }): Promise<string | null> | string | null;
 }
-/** `kuraa.moved-in` 1.x, a contribution point: files moved into the workspace from another of the person's (0793). */
+/** `kuraa.moved-in` 1.x, a contribution point: files moved into the workspace from another of the person's (0798). */
 declare const MOVED_IN: ContributionPoint<MovedIn>;
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New

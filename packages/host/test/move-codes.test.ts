@@ -1,4 +1,4 @@
-// A move to another workspace takes its codes along (0793): the workspace it lands in is told what arrived and from
+// A move to another workspace takes its codes along (0798): the workspace it lands in is told what arrived and from
 // where (`kuraa.moved-in`), and coding there brings the codes its codings name from the codebook of the workspace it
 // came from, marked as brought; the move's note says so.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -69,7 +69,7 @@ async function settled(dir: string): Promise<void> {
   }
 }
 
-describe('codes that come with a move (0793)', () => {
+describe('codes that come with a move (0798)', () => {
   it('brings the codes the moved codings name into the codebook there, marked as from where they came, and says so', async () => {
     const h = await hub();
     const one = await workspace(h, 'Fieldwork');

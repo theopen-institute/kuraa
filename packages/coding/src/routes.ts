@@ -43,8 +43,8 @@ export type CodebookChange = z.input<typeof CodebookChange>;
 /**
  * A change to the codebook: add a code (`label`, and maybe `broader`, `definition`, `color`), change one (`id`, and what
  * changes), merge one into another (`id`, `into`), delete one (`id`); keep one brought from another workspace (`id`: its
- * mark taken off, 0793); name a code codings use that the codebook does not hold (`id`, and `label` for a new code of
- * that id, or `into` for one merged into a code here, 0793). The code it made or changed, and the codebook.
+ * mark taken off, 0798); name a code codings use that the codebook does not hold (`id`, and `label` for a new code of
+ * that id, or `into` for one merged into a code here, 0798). The code it made or changed, and the codebook.
  */
 export const CHANGE_CODEBOOK = defineRoute({
   method: 'POST',
@@ -110,7 +110,7 @@ export const RECODE = defineRoute({
 });
 
 /**
- * Codes the codings here name that the codebook does not hold at all (0793: moved in from another workspace, say), each
+ * Codes the codings here name that the codebook does not hold at all (0798: moved in from another workspace, say), each
  * with how many codings name it, everyone's, this device holds; and, where the codebook of another of the person's
  * workspaces on this device holds it, its name and colour there and that workspace's name.
  */
@@ -128,7 +128,7 @@ export const MISSING = defineRoute({
 
 /**
  * Codes the codings here name that the codebook does not hold, brought from where another workspace's codebook holds
- * them (0793): those of `ids`, or all; each with the codes it is under, marked as brought, to keep, merge or delete. How
+ * them (0798): those of `ids`, or all; each with the codes it is under, marked as brought, to keep, merge or delete. How
  * many were added, and the codebook.
  */
 export const BRING = defineRoute({

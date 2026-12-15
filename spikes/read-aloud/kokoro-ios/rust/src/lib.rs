@@ -53,13 +53,16 @@ pub struct Options {
     pub mlprogram: bool,
     /// ONNX Runtime's CPU memory arena, which keeps the largest buffers it has used (true, its default).
     pub arena: bool,
-    /// At most this share of one core (0: no pause): after each run, a pause as long as keeps the CPU time under it.
+    /// At most this share of one core (0: no pause): after each run, a pause as long as keeps the process's CPU time
+    /// since the bench began under it.
     pub duty: f64,
+    /// A folder to write each passage's first rendering to, as <passage>-<model>.wav, to listen to.
+    pub wav: Option<String>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { model: "model_fp16.onnx".into(), provider: "cpu".into(), threads: 0, rounds: 2, mlprogram: false, arena: true, duty: 0.0 }
+        Options { model: "model_fp16.onnx".into(), provider: "cpu".into(), threads: 0, rounds: 2, mlprogram: false, arena: true, duty: 0.0, wav: None }
     }
 }
 
@@ -128,6 +131,24 @@ pub fn memory() -> Value {
     json!(null)
 }
 
+/// 24 kHz mono, 16-bit.
+fn write_wav(path: &Path, samples: &[f32]) -> std::io::Result<()> {
+    let data = (samples.len() * 2) as u32;
+    let mut b = Vec::with_capacity(44 + data as usize);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32.to_le_bytes(), [1, 0, 1, 0], 24_000u32.to_le_bytes(), 48_000u32.to_le_bytes(), [2, 0, 16, 0]] {
+        b.extend_from_slice(&v);
+    }
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data.to_le_bytes());
+    for s in samples {
+        b.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+    }
+    std::fs::write(path, b)
+}
+
 /// The CPU time the process has taken, every thread's, in ms.
 fn cpu_ms() -> f64 {
     let mut u: libc::rusage = unsafe { std::mem::zeroed() };
@@ -169,7 +190,7 @@ fn session(dir: &Path, o: &Options) -> Result<Session, String> {
 }
 
 /// One run of the model: its samples and each id's duration (frames of 600 samples).
-fn run(s: &mut Session, ids: &[i64], styles: &[f32]) -> Result<(usize, Vec<f64>), String> {
+fn run(s: &mut Session, ids: &[i64], styles: &[f32]) -> Result<(Vec<f32>, Vec<f64>), String> {
     let e = |e: ort::Error| e.to_string();
     let n = ids.len().min(509);
     let mut input = Vec::with_capacity(ids.len() + 2);
@@ -190,7 +211,7 @@ fn run(s: &mut Session, ids: &[i64], styles: &[f32]) -> Result<(usize, Vec<f64>)
         Ok((_, d)) => d.iter().map(|x| *x as f64).collect(),
         Err(_) => out["durations"].try_extract_tensor::<i64>().map_err(e)?.1.iter().map(|x| *x as f64).collect(),
     };
-    Ok((wave.len(), durations))
+    Ok((wave.to_vec(), durations))
 }
 
 /// The bench, over a folder holding the model, fixture.json, reference.json and the voice's .bin: a report, as JSON.
@@ -206,6 +227,8 @@ pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
     let load_ms = began.elapsed().as_secs_f64() * 1000.0;
     let loaded = memory();
     let mut results = Vec::new();
+    // Paced as iOS counts: the whole process's CPU time (every thread, the app's audio too) since the bench began.
+    let (paced_from, cpu_from) = (Instant::now(), cpu_ms());
     for round in 0..o.rounds.max(1) {
         for p in &fixture.passages {
             let r = reference.iter().find(|r| r.name == p.name);
@@ -213,13 +236,17 @@ pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
             let c = cpu_ms();
             let mut paused = 0.0;
             let mut samples = 0;
+            let mut heard: Vec<f32> = Vec::new();
             let mut same = true;
             let mut diff: f64 = 0.0;
             for (i, ids) in p.runs.iter().enumerate() {
-                let (rt, rc) = (Instant::now(), cpu_ms());
-                let (n, durations) = run(&mut s, ids, &styles)?;
+                let (wave, durations) = run(&mut s, ids, &styles)?;
+                let n = wave.len();
+                if round == 0 {
+                    heard.extend_from_slice(&wave);
+                }
                 if o.duty > 0.0 {
-                    let pause = (cpu_ms() - rc) / o.duty - rt.elapsed().as_secs_f64() * 1000.0;
+                    let pause = (cpu_ms() - cpu_from) / o.duty - paced_from.elapsed().as_secs_f64() * 1000.0;
                     if pause > 0.0 {
                         std::thread::sleep(std::time::Duration::from_secs_f64(pause / 1000.0));
                         paused += pause;
@@ -235,6 +262,10 @@ pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
             }
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             let cpu = cpu_ms() - c;
+            if let (Some(to), 0) = (&o.wav, round) {
+                let model = o.model.trim_end_matches(".onnx");
+                write_wav(&Path::new(to).join(format!("{}-{model}.wav", p.name)), &heard).map_err(|e| e.to_string())?;
+            }
             let said_s = samples as f64 / 24_000.0;
             results.push(PassageResult { name: p.name.clone(), round, ids: p.runs.iter().map(Vec::len).sum(), ms, cpu_ms: cpu, paused_ms: paused, said_s, rtf: ms / 1000.0 / said_s, cpu_rtf: cpu / 1000.0 / said_s, same_samples: same, duration_diff: diff });
         }

@@ -5,26 +5,27 @@ import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
 import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
 import type { ShownSource, ShownView, ShownViewOptions } from '@kuraa-writer/editor/contract';
-import type { HostApi, TreeFile } from './api.js';
+import type { TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
+import { useShellState } from './shellState.js';
 
 /** Where in a shown file's text to open it: a search match (0213), or a range of its text (0511). */
 export type ShownTarget = MatchTarget | { from: number; to: number };
 
+/**
+ * The window's shared state (0635) gives the rest: the host, every file it has by path (a document's own among them), and
+ * who is looking, as a type's service in the host is asked.
+ */
 export interface ShownFilesContext {
-  api: () => HostApi;
   /** The shown types that are on at the host and that this client has a view for (formats.ts). */
   shownTypes: ComputedRef<ShownType[]>;
   /** Each type's view, by its id. */
   views: () => Record<string, FormatView>;
-  /** A file of the list, as shown, by path; and every file the host has, a document's own among them, by path. */
+  /** A file of the list, as shown, by path. */
   fileAt: (p: string | null) => TreeFile | null;
-  fileByPath: () => ReadonlyMap<string, TreeFile>;
   /** What a file is called: its title, or its filename. */
   nameOf: (p: string) => string;
-  /** Who is looking, as a type's service in the host is asked. */
-  person: () => { name: string; email: string; color?: string };
   /** Where a tab left its shown file, and where it is now, kept with the tab (0214). */
   placeOf: (tab: string) => unknown;
   keepPlace: (tab: string, place: unknown) => void;
@@ -33,11 +34,12 @@ export interface ShownFilesContext {
 }
 
 export function useShownFiles(ctx: ShownFilesContext) {
+  const { api, fileByPath, person } = useShellState();
   /** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
   const shownPlaces = new Map<string, FilePlaces>();
   /** A match, or a range of its text, to bring into view in a shown file once its view offers its places (it is still loading). */
   const shownMatches = new Map<string, ShownTarget>();
-  const shownKey = (p: string) => `${ctx.api().baseUrl}|${p}`;
+  const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
   /** How long a match brought into view in a shown file stays marked. */
   const MATCH_MARKED_MS = 2500;
   let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -73,18 +75,18 @@ export function useShownFiles(ctx: ShownFilesContext) {
   /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
   const shownAt = (p: string | null): ShownType | undefined => {
     // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
-    const listed = p ? ctx.fileByPath().get(p) : undefined;
+    const listed = p ? fileByPath.value.get(p) : undefined;
     const id = (ctx.fileAt(p) ?? (listed?.of ? listed : undefined))?.type;
     return id ? ctx.shownTypes.value.find((t) => t.id === id) : undefined;
   };
   /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
   const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
   function shownMountOf(p: string, t: ShownType, tab: string | null) {
-    const key = `${ctx.api().baseUrl}|${t.id}|${p}|${tab ?? ''}`;
+    const key = `${api.value.baseUrl}|${t.id}|${p}|${tab ?? ''}`;
     let m = cachedMount(shownMounts, key);
     if (!m) {
       const view = ctx.views()[t.id]!;
-      const host = ctx.api();
+      const host = api.value;
       m = (element) => {
         // The pane's top band (0764), where the view puts its bar as the editor puts the formatting bar (0396); the view's
         // own element under it, and over that a layer for features to draw in (0202: a bar by the selection).
@@ -106,7 +108,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
           name: ctx.nameOf(p),
           file: (o) => host.rawFile(p, o?.signal),
           // Its type's service in the host, if it has one (0219), asked as the person looking.
-          request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: ctx.person() }),
+          request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: person() }),
           // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
           ...(tab ? { place: ctx.placeOf(tab), keep: (place: unknown) => ctx.keepPlace(tab, place) } : {}),
           // Its bar in the pane's band (0764). Open in… (0527) is the ⋯ menu's now, as a document's is: not given.
@@ -157,7 +159,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
       const t = path ? shownAt(path) ?? typeOfFile(path) : 'name' in file ? typeOfFile(file.name, file.mediaType) : undefined;
       const view = t ? ctx.views()[t.id] : undefined;
       if (!t || !view) throw new Error(`No view here shows ${path ?? ('name' in file ? file.name : 'it')}.`);
-      const host = ctx.api();
+      const host = api.value;
       const own = document.createElement('div');
       own.className = 'shown-file-view';
       element.append(own);
@@ -166,7 +168,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
         name: path ? ctx.nameOf(path) : 'name' in file ? file.name : '',
         file: (opts) => (path ? host.rawFile(path, opts?.signal) : Promise.resolve('bytes' in file ? file.bytes : new Blob())),
         // Its type's service in the host, for one of the workspace's; none for bytes from elsewhere.
-        request: (method, route, opts) => (path ? host.formatRequest(t.id, method, route, { ...opts, by: ctx.person() }) : Promise.reject(new Error('A file from elsewhere has no service in the host.'))),
+        request: (method, route, opts) => (path ? host.formatRequest(t.id, method, route, { ...opts, by: person() }) : Promise.reject(new Error('A file from elsewhere has no service in the host.'))),
         offer: (places) => o?.places?.(places),
         // A layer of the component's over each page (0426 H9), where its view lays it out in pages.
         ...(o?.layer ? { layer: o.layer } : {}),

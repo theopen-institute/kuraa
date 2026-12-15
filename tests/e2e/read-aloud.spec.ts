@@ -259,12 +259,37 @@ test('the voices in the list (0721): your languages and the better voices, More 
   // English, the browser's language, and of it the premium voice alone: the plain one beside it left out.
   await expect(system).toHaveText(['Ava · Premium · en-US']);
   await expect(voice.getByTestId('read-aloud-more-voices')).toHaveText('More voices… (3)');
+  // The voice folded under its button until it is opened.
+  await expect(voice).toBeHidden();
+  await player.getByTestId('read-aloud-voices-button').click();
+  await expect(voice).toBeVisible();
   // All of them for now, the voice read with still chosen; and back.
   await voice.selectOption({ label: 'More voices… (3)' });
   await expect(system).toHaveText(['Ava · Premium · en-US', 'Eddy · en-US', 'Anna · Enhanced · de-DE', 'Kyoko · ja-JP']);
   await expect(voice.locator('option:checked')).toHaveText('Ava · Premium · en-US');
   await voice.selectOption({ label: 'Fewer voices' });
   await expect(system).toHaveText(['Ava · Premium · en-US']);
+  // A phone's width: the controls one row, within it and clear of the button at the lower left; the voice's row too.
+  const was = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 700 });
+  const controls = player.locator('.read-aloud-controls');
+  const fits = async () => {
+    await expect.poll(() => controls.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(60);
+    const nav = (await page.getByTestId('show-navigation').boundingBox())!;
+    await expect.poll(async () => (await player.boundingBox())!.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+    await expect.poll(() => player.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 375)).toBe(true);
+    await expect.poll(() => voice.evaluate((el) => el.getBoundingClientRect().right <= 375)).toBe(true);
+  };
+  await fits();
+  // A touch screen's 44px buttons too (Chromium can say it is one).
+  if (test.info().project.name === 'web') {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await expect.poll(() => page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await fits();
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
+  await page.setViewportSize(was);
   await player.getByTestId('read-aloud-stop').click();
   await expect(player).toBeHidden();
 
@@ -675,6 +700,10 @@ test('Kokoro’s voices: offered in the player, downloaded there, then read with
   await expect(player.getByTestId('read-aloud-voice')).toContainText('Stand-in');
   const offer = player.getByTestId('read-aloud-fetch:kokoro');
   await expect(offer).toHaveText('Kokoro voices: download (200 MB)');
+  // Offered under the voice's button, marked there while folded.
+  await expect(player.getByTestId('read-aloud-voices-offered')).toBeVisible();
+  await player.getByTestId('read-aloud-voices-button').click();
+  await expect(player.getByTestId('read-aloud-voices-offered')).toBeHidden();
 
   // Downloaded from there: its progress, then its voice listed and chosen, the reading going on with it.
   await offer.click();
@@ -741,6 +770,8 @@ test('a cloud voice its account refuses: the player left open, another voice cho
   await expect(failed).toHaveText('The voice could not read this: ElevenLabs says your account cannot pay for this. Choose another voice to read on.');
   await expect(player).toHaveAttribute('data-state', 'stopped');
   await expect(page.getByTestId('notice')).toHaveCount(0);
+  // The voices opened of themselves, to choose another.
+  await expect(voice).toBeVisible();
 
   // Another voice chosen there: read with at once, the failure gone.
   await voice.selectOption({ label: 'Rachel · Premium · en-GB' });

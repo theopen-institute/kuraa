@@ -17,4 +17,13 @@ export class Pairings {
   readonly askings = new Map<string, Asking>();
   /** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */
   readonly offers = new Map<string, Offered>();
+  /** Whether a swarm was made ahead here for the next code (0837): let go of as this closes. */
+  ahead = false;
+
+  /** Its person's host or hub closing: a swarm made ahead let go of, not left until it lapses. */
+  async close(): Promise<void> {
+    if (!this.ahead) return;
+    this.ahead = false;
+    await (await import('./peers/pairing.js')).dropAhead();
+  }
 }

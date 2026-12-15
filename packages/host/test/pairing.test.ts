@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import HyperDHT from 'hyperdht';
 import crypto from 'hypercore-crypto';
-import { ATTEMPTS, PAIR_PROTOCOL, PairError, WORDS, formatCode, localOpaque, makeCode, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
+import { ATTEMPTS, PAIR_PROTOCOL, PairError, WORDS, dropAhead, formatCode, localOpaque, makeCode, offerAhead, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
 
 let testnet: Testnet;
 beforeAll(async () => {
@@ -53,6 +53,24 @@ describe('pairing', () => {
     expect(got).toEqual({ kind: 'invite', line: invite });
     expect(await offer.done).toBe('paired');
   }, 40_000);
+
+  it('hands the line over from a swarm made ahead (0837), which nothing reaches before it is taken', async () => {
+    offerAhead({ bootstrap: bootstrap() });
+    offerAhead({ bootstrap: bootstrap() }); // one at most, made once
+    try {
+      const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+      await offer.ready;
+      expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await offer.done).toBe('paired');
+      // Taken: the next offer makes its own, and is found as well.
+      const next = offerPairing('invite', invite, { bootstrap: bootstrap() });
+      await next.ready;
+      expect(await redeemPairing(next.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await next.done).toBe('paired');
+    } finally {
+      await dropAhead();
+    }
+  }, 60_000);
 
   it('hands over a server’s line too, typed loosely', async () => {
     const offer = offerPairing('server', server, { bootstrap: bootstrap() });

@@ -973,6 +973,8 @@ export class Host implements HostPorts, HostServed {
     this.stopBudget();
     this.stopMemory();
     this.budgetHeard.clear();
+    // Its own person's (a host on its own): a hub's are the hub's to let go of.
+    if (!this.options.person) void this.person.pairings.close();
     this.renders?.close();
     this.watcher?.close();
     // The pages let go of first: they come again to the host there next, and ask for the file list then.

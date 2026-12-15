@@ -612,6 +612,7 @@ export class HubPerson {
 
   /** The hub closing: what is held after a recovery let go of. */
   close(): void {
+    void this.personScope.pairings.close();
     this.letGoOfBackups();
     this.leftBehind = null;
     this.found = null;

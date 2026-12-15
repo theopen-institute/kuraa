@@ -19,6 +19,8 @@ const OFFER_ID = { id: '[A-Za-z0-9_-]{22}' } as const;
 export const PAIRING = {
   /** A code shown (201), once it can be found (503 where the network could not be reached in time). */
   offer: coreRoute({ method: 'POST', path: '/api/pair', body: wire<{ kind: 'invite' | 'device' | 'move'; line?: string | undefined }>(), reply: wire<PairingOffer>() }),
+  /** A code about to be asked for (0837: a dialog opened that shows one): made ready for ahead, so its words come sooner. */
+  ahead: coreRoute({ method: 'POST', path: '/api/pair/ahead', reply: wire<{ ok: true }>() }),
   /** How a code shown here is going. */
   state: coreRoute({ method: 'GET', path: '/api/pair/:id', params: OFFER_ID, reply: wire<{ state: PairingState }>() }),
   /** A code no longer shown. */

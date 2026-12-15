@@ -262,6 +262,8 @@ export class HostApi {
    * keep your identity (`move`). Its id, its words, and when it ends.
    */
   offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.call(PAIRING.offer, { body: { kind, line } }); }
+  /** A pairing code about to be asked for (0837): the host makes ready for it ahead, so the words come sooner. */
+  async pairAhead(): Promise<void> { await this.call(PAIRING.ahead); }
   /** How a pairing code shown here is going. */
   pairingState(id: string) { return this.call(PAIRING.state, { params: { id } }).then((r) => r.state); }
   /** Stop showing a pairing code. */

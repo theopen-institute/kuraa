@@ -18,7 +18,7 @@ import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
-import { deviceFor, type DeviceFor } from './person.js';
+import { deviceFor, type DeviceFor } from './personKeys.js';
 import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type SecretPair } from './base/keys.js';
 import { gate } from './gate.js';

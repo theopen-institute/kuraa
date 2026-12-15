@@ -82,8 +82,9 @@ export type { OfferEnd, PairOffer } from './peers/pairing.js';
 export { sameSecret } from './crypto.js';
 
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
-export function personKeys() {
-  return import('./peers/person.js');
+export async function personKeys() {
+  const [person, keys] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
+  return { ...person, ...keys };
 }
 export type { Person, Vouched } from './peers/person.js';
 export { keepRevoked, revokedByItself } from './peers/revoked.js';

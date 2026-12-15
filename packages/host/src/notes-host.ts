@@ -32,7 +32,8 @@ import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
 import { coreKnows, isNotesWorkspace } from './workspaceFormat.js';
-import { PersonKeys, personFile } from './peers/person.js';
+import { personFile } from './peers/person.js';
+import { PersonKeys } from './peers/personKeys.js';
 
 export interface NotesHostOptions {
   /** The notes' folder: a git working tree, a notes workspace. */
@@ -459,4 +460,5 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
 export { initWorkspace } from './workspace.js';
 export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
-export { createPerson, PersonKeys, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
+export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
+export { PersonKeys } from './peers/personKeys.js';

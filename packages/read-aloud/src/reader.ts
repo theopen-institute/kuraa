@@ -68,7 +68,10 @@ export interface Surface {
   language?(): string | null;
 }
 
-const key = new PluginKey<DecorationSet>('read-aloud');
+/** The sentence and the word being said in an editor: its document's places, moved with every edit. */
+type Marked = { sentence: Range | null; word: Range | null };
+const NONE: Marked = { sentence: null, word: null };
+const key = new PluginKey<Marked>('read-aloud');
 
 const QUALITY = { premium: 3, enhanced: 2, default: 1 } as const;
 /** How much of the text around a passage a voice is told. */
@@ -324,19 +327,22 @@ export class Reader {
   /** The editor plugin that marks what is said and moves the reading to a word ⌥-clicked, for a document of `type`. */
   plugin(type: SpokenType): Plugin {
     let mine: EditorSurface | null = null;
-    return new Plugin<DecorationSet>({
+    return new Plugin<Marked>({
       key,
       state: {
-        init: () => DecorationSet.empty,
-        apply: (tr, set, _old, state) => {
+        init: () => NONE,
+        apply: (tr, marked, _old, state) => {
           if (tr.docChanged && mine && mine === this.surface) this.mapThrough(tr.mapping);
-          const m = tr.getMeta(key) as { sentence: Range | null; word: Range | null } | undefined;
-          if (m) return marks(state, m);
-          return set.map(tr.mapping, tr.doc);
+          const m = tr.getMeta(key) as Marked | undefined;
+          if (m) return fit(state, m);
+          if (!tr.docChanged || marked === NONE) return marked;
+          return fit(state, { sentence: mapRange(marked.sentence, tr.mapping), word: mapRange(marked.word, tr.mapping) });
         },
       },
       props: {
-        decorations: (state) => key.getState(state),
+        // Where the page cannot paint them (no CSS highlights), the marks are the text's own, in spans: they may
+        // move its line breaks there (0790).
+        decorations: (state) => (painted() ? null : decorations(state, key.getState(state) ?? NONE)),
         handleDOMEvents: {
           // A click is the cursor's only (0692), as when nothing is read. ⌥-click while reading moves the reading to
           // the word, and the cursor stays where it was (the editor keeps the focus): the person writes on there.
@@ -371,6 +377,7 @@ export class Reader {
           // The cursor put, or the text written, by the person while this is read: away from the sentence being said,
           // the page stops following the reading, and the player offers to read from the cursor (0692).
           update: (view, prev) => {
+            paint(view, key.getState(view.state) ?? NONE, key.getState(prev) ?? NONE);
             if (!mine || this.surface !== mine || this.shown.state === 'stopped') return;
             if (Date.now() - this.actedAt > 1000) return;
             if (prev.doc === view.state.doc && prev.selection.eq(view.state.selection)) return;
@@ -378,6 +385,7 @@ export class Reader {
           },
           // The editor closing: nothing more is marked in it.
           destroy: () => {
+            unpaint(v);
             if (this.surface === mine) {
               this.surface = null;
               this.stop();
@@ -948,12 +956,81 @@ export class Reader {
   }
 }
 
-function marks(state: EditorState, m: { sentence: Range | null; word: Range | null }): DecorationSet {
+/** Marks as they fit the document: each within it and not empty, else none. */
+function fit(state: EditorState, m: Marked): Marked {
   const size = state.doc.content.size;
-  const ok = (r: Range | null): r is Range => !!r && r.from >= 0 && r.to <= size && r.to > r.from;
+  const ok = (r: Range | null): Range | null => (r && r.from >= 0 && r.to <= size && r.to > r.from ? r : null);
+  const sentence = ok(m.sentence);
+  const word = ok(m.word);
+  return sentence || word ? { sentence, word } : NONE;
+}
+
+function mapRange(r: Range | null, mapping: Mapping): Range | null {
+  return r && { from: mapping.map(r.from, 1), to: mapping.map(r.to, -1) };
+}
+
+// The marks are painted over the text (0790): CSS highlights, which change nothing of the text, its spans or its
+// shaping, so its lines break as they did. Marks as spans (inline decorations) split the text's runs, and a run split
+// is shaped apart (WebKit kerns no pair across it): words wider or narrower by a fraction, the line breaking elsewhere
+// as the word moved along. The page has one of each highlight: the editor marking holds them.
+
+const SENTENCE_MARK = 'read-aloud-sentence';
+const WORD_MARK = 'read-aloud-word';
+/** The editor whose marks are painted. */
+let painter: EditorView | null = null;
+
+/** Whether this page paints highlights (CSS Custom Highlight API). */
+function painted(): boolean {
+  return typeof CSS !== 'undefined' && !!CSS.highlights && typeof Highlight !== 'undefined';
+}
+
+/** A stretch of an editor's document as a range of its page. */
+function domRange(view: EditorView, r: Range): globalThis.Range | null {
+  try {
+    const a = view.domAtPos(r.from, 1);
+    const b = view.domAtPos(r.to, -1);
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset);
+    return range;
+  } catch {
+    return null;
+  }
+}
+
+/** An editor's marks painted again, as the page shows its document now (it may have drawn the text anew). */
+function paint(view: EditorView, m: Marked, prev: Marked): void {
+  if (!painted()) return;
+  if (m === NONE) {
+    if (prev !== NONE) unpaint(view);
+    return;
+  }
+  painter = view;
+  for (const [name, r, priority] of [[SENTENCE_MARK, m.sentence, 0], [WORD_MARK, m.word, 1]] as const) {
+    const range = r && domRange(view, r);
+    if (!range) {
+      CSS.highlights.delete(name);
+      continue;
+    }
+    const h = new Highlight(range);
+    h.priority = priority;
+    CSS.highlights.set(name, h);
+  }
+}
+
+/** An editor's marks taken away, where they are its. */
+function unpaint(view: EditorView): void {
+  if (painter !== view || !painted()) return;
+  painter = null;
+  CSS.highlights.delete(SENTENCE_MARK);
+  CSS.highlights.delete(WORD_MARK);
+}
+
+/** The marks as spans, where the page cannot paint them. */
+function decorations(state: EditorState, m: Marked): DecorationSet {
   const decos: Decoration[] = [];
-  if (ok(m.sentence)) decos.push(Decoration.inline(m.sentence.from, m.sentence.to, { class: 'read-aloud-sentence' }));
-  if (ok(m.word)) decos.push(Decoration.inline(m.word.from, m.word.to, { class: 'read-aloud-word' }));
+  if (m.sentence) decos.push(Decoration.inline(m.sentence.from, m.sentence.to, { class: SENTENCE_MARK }));
+  if (m.word) decos.push(Decoration.inline(m.word.from, m.word.to, { class: WORD_MARK }));
   return DecorationSet.create(state.doc, decos);
 }
 

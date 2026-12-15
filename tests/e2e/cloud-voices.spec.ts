@@ -94,10 +94,18 @@ async function standInSpeech(page: Page) {
       },
     });
     const marked: string[] = [];
-    new MutationObserver(() => {
-      const t = document.querySelector('.read-aloud-word')?.textContent;
+    const note = (t: string | null | undefined) => {
       if (t && t !== marked.at(-1)) marked.push(t);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    };
+    // Each word marked: painted, each highlight the page sets (0790); else its span.
+    if (typeof HighlightRegistry !== 'undefined') {
+      const set = HighlightRegistry.prototype.set;
+      HighlightRegistry.prototype.set = function (this: HighlightRegistry, name: string, h: Highlight) {
+        if (name === 'read-aloud-word') note([...h][0]?.toString());
+        return set.call(this, name, h);
+      };
+    }
+    new MutationObserver(() => note(document.querySelector('.read-aloud-word')?.textContent)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
     Object.assign(window, { __marked: marked });
   });
 }

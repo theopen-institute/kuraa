@@ -30,6 +30,10 @@ against the last release was not said anywhere.
    their breaks are told, and `--strict` refuses them. The check refuses from the release whose baseline has the
    package published. The newly declared packages are compared from the first release that carries their declarations;
    until then nothing of theirs is told (the last release has none to compare with).
+4. **A point's minor going up is no break.** A kit's `POINTS` (and `SERVED`) were compared by their types, whose
+   versions are literal (`'kuraa.host': '6.4'`), so every minor since the last release was told as a break of
+   `POINTS`, and would have been refused once the kit is published. They are compared as points, through `kits.json`
+   (every point offered still served), and only held to be there as any run-time export is. *Built.*
 
 ## What it asks of a change
 

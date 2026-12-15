@@ -66,7 +66,11 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   not by reading the person (`hostPerson`) at the head of each.
 - **R5. The window not drawn again at each keystroke.** App.vue's template reads `docs.tick(layout.active)`, and inline
   arrow props make its panels draw again too; `appKeys` builds the whole command list for each key typed. The tick read
-  where it is used; stable props; the keys matched against a map of those given keys.
+  where it is used; stable props; the keys matched against a map of those given keys. *Done (worktree-window-redraw):
+  the tick, and the room's standing, read in the panels and where shown, the panels' props made once (App drawn 43 times
+  for 20 characters typed, 1 now; a pane 24, 1; the inspector 53, 0); the core's keyed commands a computed, a key that
+  only types returned from at once (0.030 ms a key, 0.004); the commands' listeners told by the core's and the
+  components' commands each said apart. Left: a title typed still tells every navigation view of the whole file list.*
 - **R6. The hub's workspaces in one table.** Closing a host and forgetting it is written about seven times
   (`hub.ts`, `hub-folders.ts`, `hub-joins.ts`), in two orders, each forgetting different maps; `ServerPart` changes
   `entries`, `opening` and `Entry.removedAt` itself. A `WorkspaceTable` owns them, with one way each to open, close,

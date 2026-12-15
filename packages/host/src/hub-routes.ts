@@ -36,6 +36,7 @@ import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
 import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
+import type { HubProfile } from './hub-profile.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
@@ -71,15 +72,16 @@ export type Gate = 'token' | 'owner' | 'yours' | 'serverDevice' | 'add';
 export type Gates = Gate | readonly Gate[] | ((url: URL) => Gate | readonly Gate[]);
 
 /**
- * What the hub's routes reach of it (hub.ts's Hub implements it; 0792 R5): its options they read, and its public face, as
- * a port, so this module need not import the hub, which imports it. What they are given beyond it is HubOwn.
+ * What the hub's routes reach of it (hub.ts's Hub implements it; 0792 R5): its options they read, what kind of hub it is,
+ * and its own face, its list and what is added to it and taken off, as a port, so this module need not import the hub,
+ * which imports it. What they are given beyond it is its parts (HubParts) and HubOwn.
  */
 export interface HubServed {
-  readonly o: Pick<HubOptions, 'people' | 'you' | 'server' | 'staticDir' | 'hosts'>;
+  readonly o: Pick<HubOptions, 'people' | 'server' | 'staticDir' | 'hosts'>;
+  readonly profile: Pick<HubProfile, 'isServerDevice'>;
   readonly token: string;
   readonly owner: boolean;
   readonly renderPage: RenderPage | null;
-  readonly across: Pick<Across, 'moveAcross' | 'moveAllAcross' | 'importAcross' | 'importStandingOf' | 'updateImportOf'>;
   newerDataHere(): NewerData | null;
   listing(): HubList;
   create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
@@ -113,6 +115,8 @@ export interface HubParts {
   readonly components: Pick<HubComponents, 'acknowledgments' | 'addComponent' | 'removeComponent'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): those with work no other device holds. */
   readonly nodes: Pick<HubNodes, 'onlyHere'>;
+  /** Moves and imports between the workspaces here (across.ts: 0393, 0415). */
+  readonly across: Pick<Across, 'moveAcross' | 'moveAllAcross' | 'importAcross' | 'importStandingOf' | 'updateImportOf'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -446,7 +450,7 @@ const yoursRoutes: HubRoute[] = [
     const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
     // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
-    if (you && hub.o.you?.serverDevice && !(await you.read())) await you.found();
+    if (you && hub.profile.isServerDevice && !(await you.read())) await you.found();
     if (!you || !(await you.read())) return send(res, 404, { error: NOT_KEPT });
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
     if (you.readOnly && b.fill === true) return send(res, 200, { settings: await you.read(), readOnly: true });
@@ -506,7 +510,7 @@ const yoursRoutes: HubRoute[] = [
  */
 const serverRoutes: HubRoute[] = [
   route('GET', '/hub/api/servers', 'yours', async ({ hub, parts, res }) => {
-    if (hub.o.you?.serverDevice) return send(res, 200, { servers: null, serverDevice: await parts.giving.deviceServers() });
+    if (hub.profile.isServerDevice) return send(res, 200, { servers: null, serverDevice: await parts.giving.deviceServers() });
     const servers = await parts.giving.yourServers();
     return servers ? send(res, 200, { servers }) : send(res, 404, { error: NOT_KEPT });
   }),
@@ -686,22 +690,22 @@ const workspaceRoutes: HubRoute[] = [
   route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
   // before any goes.
-  route('POST', '/hub/api/move', 'token', async ({ hub, req, res }) => {
+  route('POST', '/hub/api/move', 'token', async ({ parts, req, res }) => {
     const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
-    if (Array.isArray(b.paths)) return send(res, 200, await hub.across.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
-    return send(res, 200, await hub.across.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
+    if (Array.isArray(b.paths)) return send(res, 200, await parts.across.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
+    return send(res, 200, await parts.across.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
   }),
   // A document of another of the hub's workspaces imported into one, for a link to it (0415).
-  route('POST', '/hub/api/import', 'token', async ({ hub, req, res }) => {
+  route('POST', '/hub/api/import', 'token', async ({ parts, req, res }) => {
     const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
-    return send(res, 200, await hub.across.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
+    return send(res, 200, await parts.across.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
   }),
   // How an import stands against its source, where this device holds it (0415, step 2): null where it does not.
-  route('GET', '/hub/api/import', 'token', async ({ hub, q, res }) => send(res, 200, { standing: await hub.across.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
+  route('GET', '/hub/api/import', 'token', async ({ parts, q, res }) => send(res, 200, { standing: await parts.across.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
   // An import taken again from its source, by hand (0415, step 2).
-  route('POST', '/hub/api/import/update', 'token', async ({ hub, req, res }) => {
+  route('POST', '/hub/api/import/update', 'token', async ({ parts, req, res }) => {
     const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
-    return send(res, 200, await hub.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
+    return send(res, 200, await parts.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
   }),
   // Its folder, gone from where the list had it, found where the person says it went (0700 step 3: Find it…).
   route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/found$/, ['owner', 'add'], async ({ parts, req, res, params }) => {

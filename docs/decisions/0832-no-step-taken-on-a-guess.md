@@ -6,7 +6,7 @@ changes: [0099, 0783, 0809]
 # 0832 · No step taken on a guess
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
-records). Built: steps 1 to 4.**
+records). Built: steps 1 to 5.**
 The audit found Kuraa careful where it was looked at before: files written whole, every branch moved only from where it
 was, what other devices send checked before a ref names it, housekeeping taking nothing away until a new pack holds it,
 merges that never drop a side, deletions put away. What it found left were places that take a step that loses or undoes
@@ -104,8 +104,15 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
    the host. So until a release of libgit2 is published with it ("Dependency: libgit2", a new `release.tag`, then
    `release.mjs --pin`), a release of Kuraa refuses, as for a changed es-git.patch, and CI builds libgit2 itself.
    Housekeeping's `durable` is Node's already. `files.ts`'s word that no sync on macOS reaches the disk put right.
-5. **Merges that keep both of two names one disk takes for one**: two paths the same but for case or Unicode form, the
-   later moved beside (a new merge version); a checkout never writes over a file git ignores without keeping it.
+5. **Merges that keep both of two names one disk takes for one** (built). Two paths the same but for case or Unicode
+   form (`Chapter.md` and `chapter.md`, `café.md` composed and decomposed) are two files to git and one to a Mac's or
+   Windows' disk: checked out, one wrote over the other. A merge (version 10, `sameOnSomeDisk`) now finds the names it
+   adds that a disk would take for one already there or added beside them, keeps the one the first side had (else the
+   first by name) and moves each other beside, as `.conflict-<commit>` copies are, saying so. Version 10 merges the
+   repository's last 400 merges as 9 did. And a checkout never writes over a file git ignores: a file kept out of git
+   here, at a name another device's work adds, is put in the Trash first, as deletions from other devices are (0822),
+   in a folder saying it was *ignored here, in the way of a file of that name*; libgit2's checkouts are told not to
+   write over ignored files besides (`overwriteIgnored: false`), so one missed stops the checkout rather than goes.
 6. **The narrower ones.**
    - A server seals a workspace's plain history only once its sealed packs hold it.
    - A second copy that could not open is not let go of as one out.

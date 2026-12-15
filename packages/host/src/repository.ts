@@ -347,6 +347,8 @@ export interface Repository {
    * its name alone, a folder's files under it), where given, which git then looks at alone.
    */
   status(o?: { quiet?: boolean; paths?: string[] }): Promise<Status[]>;
+  /** Those of `paths` that git ignores (.gitignore, info/exclude, the user's own), each by its name alone. */
+  ignoredOf(paths: string[]): Promise<string[]>;
   /** These paths put in the index as they are in the working tree. */
   stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */

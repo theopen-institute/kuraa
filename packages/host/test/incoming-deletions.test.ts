@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, relative } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400, outsideCommitMs: 200 };
@@ -64,6 +64,18 @@ async function setUp(files: number) {
 }
 
 describe('files another device deletes (0822)', () => {
+  it('a file git ignores here, at a name another device’s work adds, is put away, never written over (0832)', async () => {
+    const { dir, trashed, fromBo } = await setUp(1);
+    // Ignored here alone (this computer's own exclude), and holding what is this person's.
+    writeFileSync(resolve(dir, git(dir, 'rev-parse', '--git-path', 'info/exclude')), 'secret.md\n');
+    writeFileSync(join(dir, 'secret.md'), 'Mine, kept out of git.\n');
+    await fromBo((clone) => writeFileSync(join(clone, 'secret.md'), 'Bo’s, committed.\n'));
+    expect(readFileSync(join(dir, 'secret.md'), 'utf8')).toBe('Bo’s, committed.\n');
+    expect(trashed).toHaveLength(1);
+    expect(trashed[0]!.name).toMatch(/\(ignored here, in the way of a file of that name\)$/);
+    expect(trashed[0]!.files).toEqual({ 'secret.md': 'Mine, kept out of git.\n' });
+  });
+
   it('are put in the Trash here, at their paths in a folder named for the workspace, and many are told once', async () => {
     const { dir, h, trashed, fromBo } = await setUp(12);
     await fromBo((clone) => {

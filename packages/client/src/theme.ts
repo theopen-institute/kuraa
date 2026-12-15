@@ -65,7 +65,7 @@ const SENT_KEY = 'kuraa:themes-sent';
  * Your themes kept by your settings' store from now (null: in this browser). The first time, those this browser kept are
  * added to it (under an id of their own where the store has another theme by theirs), and the copy here made the store's.
  */
-export async function useThemeKeeper(k: ThemeKeeper | null): Promise<void> {
+export async function setThemeKeeper(k: ThemeKeeper | null): Promise<void> {
   keeper = k;
   if (!k) return;
   try {

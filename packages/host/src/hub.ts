@@ -1360,6 +1360,11 @@ export class Hub implements HubServed {
     return this.nodes.sealsOf(person);
   }
 
+  /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
+  backupXwingOf(person: string, backup: string): Promise<string | null> {
+    return this.nodes.backupXwingOf(person, backup);
+  }
+
   /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
   identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
     return this.nodes.identityLog(person);

@@ -38,7 +38,7 @@ const SERVER_ADD: Record<Role, string> = rules.serverAdd;
  * device's vault key, a server account's (0709). An epoch's key is never among them: its lockbox is opened into the
  * signer alone (lockboxOpen).
  */
-export type OpenedFor = 'kuraa-settings-key' | 'kuraa-server-device-vault' | 'kuraa-account-vault';
+export type OpenedFor = 'kuraa-settings-key' | 'kuraa-server-device-vault' | 'kuraa-account-vault' | 'kuraa-meeting';
 const OPENS: ReadonlySet<string> = new Set(rules.opens);
 
 /** Why the signer opens nothing sealed for `purpose` for the host, or null where it does (signerRoles.json, `opens`). */

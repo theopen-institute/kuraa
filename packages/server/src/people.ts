@@ -107,6 +107,11 @@ export class ServerPeople {
     return this.owner?.id === id ? 'owner' : this.admins.some((a) => a.id === id) ? 'admin' : null;
   }
 
+  /** Its owner and admins as kept: each with their log as last seen (0806: whom it waits for at the meeting point). */
+  everyone(): Kept[] {
+    return [...(this.owner ? [this.owner] : []), ...this.admins];
+  }
+
   private kept(id: string): Kept | undefined {
     return this.owner?.id === id ? this.owner : this.admins.find((a) => a.id === id);
   }

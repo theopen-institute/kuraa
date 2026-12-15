@@ -8,7 +8,7 @@ import { readNoFollow } from './files.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts, RoomView } from './host-ports.js';
 import { oneLine } from './messages.js';
-import { fileSeen, handOver, heldBase, holdsBase, leads, moveToSession, noteBase, roomKey, stopTimers, takeLead, type RoomRecord, type RoomTable } from './room-records.js';
+import { heldBase, holdsBase, leads, roomKey, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
 
 /** How long a device that is to lead a room's session waits for the last commit of the one before (Host.takeOver). */
 const LEAD_WAIT_MS = 10_000;
@@ -86,7 +86,7 @@ export class RoomSessions {
    */
   roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
     const rec = this.port.rooms().named(name);
-    if (rec && /^[0-9a-f]{40,64}$/.test(commit)) noteBase(rec, commit, at);
+    if (rec && /^[0-9a-f]{40,64}$/.test(commit)) rec.noteBase(commit, at);
   }
 
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
@@ -121,7 +121,7 @@ export class RoomSessions {
       } catch (e) {
         this.host.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
       }
-      handOver(rec);
+      rec.handOver();
       this.host.peerRooms?.handedOver(rec.room);
     }).catch((e) => this.host.log(`could not hand ${rec.path} over: ${e}`));
   }
@@ -197,7 +197,7 @@ export class RoomSessions {
         }
       }
       if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
-      takeLead(rec);
+      rec.takeLead();
       this.host.peerRooms?.tookLead(rec.room);
       const baseText = base ? await this.host.textAt(base, rec.path) : null;
       const abs = this.host.resolvePath(rec.path);
@@ -207,15 +207,15 @@ export class RoomSessions {
       rec.dirty = true;
       rec.committedHash = null;
       if (baseText !== null && disk !== null && disk !== baseText) {
-        fileSeen(rec, baseText);
+        rec.fileSeen(baseText);
         await this.port.applyOutside(rec, disk, true);
       } else {
         if (disk !== null) {
-          fileSeen(rec, disk);
+          rec.fileSeen(disk);
         }
         await this.host.flushNow(rec);
       }
-      if (base) noteBase(rec, base);
+      if (base) rec.noteBase(base);
       this.host.commitSoon(rec.room, this.host.timings.flushMs);
     });
   }
@@ -232,7 +232,7 @@ export class RoomSessions {
       const rec = this.port.rooms().named(name);
       if (!rec?.session || !this.port.relay().isOpen(name) || rec.dirty && leads(rec) || !ready()) return false;
       const old = this.port.rooms().renew(rec, this.host.workspace);
-      moveToSession(rec, session, state, base);
+      rec.moveToSession(session, state, base);
       this.host.log(`moved ${rec.path} to another device's session of it`);
       this.port.relay().broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room });
       this.port.relay().closeRoom(old);

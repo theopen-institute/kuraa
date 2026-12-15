@@ -119,6 +119,86 @@ export class RoomRecord {
     this.openedIn = openedIn;
     this.room = roomName(workspace, this);
   }
+
+  /**
+   * A commit the room holds now: what it is based on, and among those a new leader may build on. Said by another
+   * device (`at`: its room's state vector when it held it), held here only once this room's state covers that (0246):
+   * noted, and not yet what the room is based on.
+   */
+  noteBase(commit: string | null, at: Uint8Array | null = null): void {
+    if (!commit) return;
+    if (at && this.bases.includes(commit) && !this.basesAt.has(commit)) return;
+    if (at) this.basesAt.set(commit, at);
+    else {
+      this.basesAt.delete(commit);
+      this.baseCommit = commit;
+    }
+    if (this.bases.at(-1) !== commit) this.bases = [...this.bases.filter((b) => b !== commit), commit].slice(-8);
+    for (const b of this.basesAt.keys()) if (!this.bases.includes(b)) this.basesAt.delete(b);
+  }
+
+  // A room's session, and whether this device leads it (0077), change only through these: a room in no session is always
+  // led here; one joined or moved to is led by another device, until this one takes it over (takeLead).
+
+  /** A session started here, from the room's file (or edits kept from before): this device leads it. */
+  startSession(): void {
+    this.session = newId();
+    this.leading = true;
+  }
+
+  /** Another device's session joined: led there, on the commit it holds; the room's text no longer known to be the file's. */
+  joinSession(session: string, base: string | null): void {
+    this.session = session;
+    this.leading = false;
+    this.flushedSv = null;
+    this.noteBase(base);
+  }
+
+  /** This device leads the room's session now (takeOver): waiting for nothing more. */
+  takeLead(): void {
+    this.leading = true;
+    this.waitingSince = null;
+  }
+
+  /** The lead of the room's session handed on (0246): nothing more to write or commit here. */
+  handOver(): void {
+    this.leading = false;
+    stopTimers(this, ['flush', 'commit', 'max', 'retry']);
+    this.editingSince = null;
+  }
+
+  /** The room's session left here (the relay let it go): in none, this device leads the room, its text no longer known to be the file's. */
+  leaveSession(): void {
+    this.session = null;
+    this.leading = true;
+    this.flushedSv = null;
+    this.waitingSince = null;
+    stopTimers(this, ['lead']);
+  }
+
+  /**
+   * Moved to another device's session of the file (switchRoom): its state to open, led there, on the commit it holds
+   * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it.
+   */
+  moveToSession(session: string, state: Uint8Array, base: string | null): void {
+    this.session = session;
+    this.state = state;
+    this.leading = false;
+    this.dirty = false;
+    this.flushedSv = null;
+    this.waitingSince = null;
+    stopTimers(this, ['flush', 'commit', 'max', 'lead']);
+    this.editingSince = null;
+    this.bases = [];
+    this.basesAt.clear();
+    this.noteBase(base);
+  }
+
+  /** The room's file as last written or seen is now this text (`parsed`, where it is parsed already): a change on the disk is any other. */
+  fileSeen(text: string, parsed: ParsedDocument = this.type.parse(text)): void {
+    this.previous = parsed;
+    this.lastHash = blobId(text);
+  }
 }
 
 /** What a new room starts from, read apart from the queue (Host.prepareRecord). */
@@ -152,23 +232,6 @@ export function leads(rec: RoomRecord): boolean {
   return !rec.session || rec.leading;
 }
 
-/**
- * A commit the room holds now: what it is based on, and among those a new leader may build on. Said by another
- * device (`at`: its room's state vector when it held it), held here only once this room's state covers that (0246):
- * noted, and not yet what the room is based on.
- */
-export function noteBase(rec: RoomRecord, commit: string | null, at: Uint8Array | null = null): void {
-  if (!commit) return;
-  if (at && rec.bases.includes(commit) && !rec.basesAt.has(commit)) return;
-  if (at) rec.basesAt.set(commit, at);
-  else {
-    rec.basesAt.delete(commit);
-    rec.baseCommit = commit;
-  }
-  if (rec.bases.at(-1) !== commit) rec.bases = [...rec.bases.filter((b) => b !== commit), commit].slice(-8);
-  for (const b of rec.basesAt.keys()) if (!rec.bases.includes(b)) rec.basesAt.delete(b);
-}
-
 /** Whether the room holds a commit it noted, its state being `vector` (null: not known, so only those noted as held here). */
 export function holdsBase(rec: RoomRecord, commit: string, vector: Uint8Array | null): boolean {
   const at = rec.basesAt.get(commit);
@@ -184,69 +247,6 @@ export function heldBase(rec: RoomRecord, vector: () => Uint8Array | null): stri
     if (holdsBase(rec, b, (v ??= vector()))) return b;
   }
   return rec.baseCommit;
-}
-
-// A room's session, and whether this device leads it (0077), change only through these: a room in no session is always
-// led here; one joined or moved to is led by another device, until this one takes it over (takeLead).
-
-/** A session started here, from the room's file (or edits kept from before): this device leads it. */
-export function startSession(rec: RoomRecord): void {
-  rec.session = newId();
-  rec.leading = true;
-}
-
-/** Another device's session joined: led there, on the commit it holds; the room's text no longer known to be the file's. */
-export function joinSession(rec: RoomRecord, session: string, base: string | null): void {
-  rec.session = session;
-  rec.leading = false;
-  rec.flushedSv = null;
-  noteBase(rec, base);
-}
-
-/** This device leads the room's session now (takeOver): waiting for nothing more. */
-export function takeLead(rec: RoomRecord): void {
-  rec.leading = true;
-  rec.waitingSince = null;
-}
-
-/** The lead of the room's session handed on (0246): nothing more to write or commit here. */
-export function handOver(rec: RoomRecord): void {
-  rec.leading = false;
-  stopTimers(rec, ['flush', 'commit', 'max', 'retry']);
-  rec.editingSince = null;
-}
-
-/** The room's session left here (the relay let it go): in none, this device leads the room, its text no longer known to be the file's. */
-export function leaveSession(rec: RoomRecord): void {
-  rec.session = null;
-  rec.leading = true;
-  rec.flushedSv = null;
-  rec.waitingSince = null;
-  stopTimers(rec, ['lead']);
-}
-
-/**
- * Moved to another device's session of the file (switchRoom): its state to open, led there, on the commit it holds
- * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it.
- */
-export function moveToSession(rec: RoomRecord, session: string, state: Uint8Array, base: string | null): void {
-  rec.session = session;
-  rec.state = state;
-  rec.leading = false;
-  rec.dirty = false;
-  rec.flushedSv = null;
-  rec.waitingSince = null;
-  stopTimers(rec, ['flush', 'commit', 'max', 'lead']);
-  rec.editingSince = null;
-  rec.bases = [];
-  rec.basesAt.clear();
-  noteBase(rec, base);
-}
-
-/** The room's file as last written or seen is now this text (`parsed`, where it is parsed already): a change on the disk is any other. */
-export function fileSeen(rec: RoomRecord, text: string, parsed: ParsedDocument = rec.type.parse(text)): void {
-  rec.previous = parsed;
-  rec.lastHash = blobId(text);
 }
 
 /** These of a room's waits stopped. */

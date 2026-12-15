@@ -12,7 +12,7 @@ import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import { describeEdit, oneLine } from './messages.js';
-import { fileSeen, leads, type RoomRecord, type RoomTable } from './room-records.js';
+import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
@@ -213,7 +213,7 @@ export class OutsideChanges {
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
   private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
     const was = await this.host.textAt(this.host.refFor(rec.path), rec.path);
-    fileSeen(rec, text);
+    rec.fileSeen(text);
     if (was === text) return;
     await this.host.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
     this.host.log(`outside change to ${rec.path} committed, for the device that leads its room`);
@@ -267,7 +267,7 @@ export class OutsideChanges {
     // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
     const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
     const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
-    fileSeen(rec, text, theirs);
+    rec.fileSeen(text, theirs);
     if (merged.conflicts === 0) {
       this.applyDoc(rec, rec.type.parse(merged.text).doc, merged.text);
       if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: true });

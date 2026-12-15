@@ -42,7 +42,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 9: a conflict keeps what both started from (0247; lines: git's diff3 style; documents: an original in the
 //    conflict block; YAML: a comment); a block one side moved and the other changed is changed where it was moved
 //    to; prose rewrapped on one side merges by its words with words changed on the other.
-export const MERGE_VERSION = 9;
+// 10: two names one disk takes for one (the same but for case or Unicode form), one of them new on a side: the one
+//    the first side has keeps its name, the other goes beside it (0832, sameOnSomeDisk).
+export const MERGE_VERSION = 10;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -419,6 +421,8 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
     }
   }
 
+  if (!ctx.virtual) await apartOnEveryDisk(git, t1, result, inFirst, ctx, copies);
+
   // Only what differs from the first tree.
   const edits = new Map<string, Entry | null>();
   for (const [path, e] of result) {
@@ -426,6 +430,46 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
     if (had === undefined ? e !== null : !sameEntry(had, e)) edits.set(path, e);
   }
   return { from: t1, edits, conflicts, copies: copies.sort(byCodeUnit), keptMoved };
+}
+
+/**
+ * A path as a disk that does not tell case or Unicode form apart takes it (macOS's and Windows', by default): two whose
+ * keys are the same are one file there. Lower case of the composed form, as JavaScript makes it everywhere alike.
+ */
+export const sameOnSomeDisk = (path: string): string => path.normalize('NFC').toLowerCase();
+
+/**
+ * Two files of the merge that a disk which does not tell case or Unicode form apart would take for one (`Notes.md` and
+ * `notes.md`, or `café.md` composed and decomposed), one of them new to the first tree (0832): checked out there, one
+ * would be written over the other, and the next commit from that disk would take it away. The one the first tree has
+ * keeps its name (else the first by its name); every other goes beside it, as a file in the way of a folder does
+ * (`notes.conflict-<commit>.md`), named after the second side, whose it is. Only among names a side added: those of the
+ * first tree alone were together on its disk already, or on one that tells them apart. The same on every device.
+ */
+async function apartOnEveryDisk(git: Repository, t1: string, result: Map<string, Entry | null>, inFirst: Map<string, Entry | null>, ctx: MergeContext, copies: string[]): Promise<void> {
+  const added = [...result].filter(([path, e]) => e && !inFirst.get(path)).map(([path]) => path);
+  if (!added.length) return;
+  const asked = new Set(added.map(sameOnSomeDisk));
+  // The merge's files whose key is one an added file has: the first tree's (but those the merge takes away), and its own.
+  const byKey = new Map<string, string[]>();
+  const note = (path: string) => {
+    const key = sameOnSomeDisk(path);
+    if (asked.has(key)) byKey.set(key, [...(byKey.get(key) ?? []), path]);
+  };
+  for (const e of await git.list(t1, { recursive: true })) if (!result.has(e.path)) note(e.path);
+  for (const [path, e] of result) if (e) note(path);
+  for (const paths of byKey.values()) {
+    if (paths.length < 2) continue;
+    const inTree1 = (p: string) => !result.has(p) || !!inFirst.get(p);
+    const keep = [...paths].sort((p, q) => Number(inTree1(q)) - Number(inTree1(p)) || byCodeUnit(p, q))[0]!;
+    for (const path of paths.sort(byCodeUnit)) {
+      if (path === keep || inTree1(path)) continue;
+      const beside = besideName(path, ctx.sides[1].commit ?? '');
+      result.set(beside, result.get(path)!);
+      result.set(path, null);
+      copies.push(beside);
+    }
+  }
 }
 
 /**

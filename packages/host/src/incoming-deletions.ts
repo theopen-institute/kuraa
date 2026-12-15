@@ -52,7 +52,7 @@ export interface KeptAside {
 }
 
 /** A name a folder may have on every system, from the workspace's. */
-const folderName = (name: string) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'Workspace'} (deleted on another device)`;
+const folderName = (name: string, why: string) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'Workspace'} (${why})`;
 
 export class IncomingDeletions {
   private told: DeletedElsewhere[] = [];
@@ -61,11 +61,13 @@ export class IncomingDeletions {
 
   /**
    * Link aside the files of `paths` this folder has (each a file: links and folders are git's to take as they are),
-   * before what removes them. Null where none is here.
+   * before what removes them. Null where none is here. `o.why`: what takes them away, in the name of the folder they
+   * are put away in and the log (another device's deletion, else).
    */
-  async keep(paths: readonly string[]): Promise<KeptAside | null> {
+  async keep(paths: readonly string[], o: { why?: string } = {}): Promise<KeptAside | null> {
+    const why = o.why ?? 'deleted on another device';
     const hold = join(this.o.dir(), randomBytes(8).toString('hex'));
-    const top = join(hold, folderName(this.o.name()));
+    const top = join(hold, folderName(this.o.name(), why));
     const kept: string[] = [];
     for (const p of paths) {
       const abs = this.o.resolve(p);
@@ -93,7 +95,7 @@ export class IncomingDeletions {
         const went = await this.o.away(top);
         await rm(hold, { recursive: true, force: true });
         if ('gone' in went) return;
-        this.o.log(`${kept.length} files deleted on another device put ${'trash' in went ? 'in the Trash' : `away in ${went.kept}`}`);
+        this.o.log(`${kept.length} files ${why} put ${'trash' in went ? 'in the Trash' : `away in ${went.kept}`}`);
         if (manyGone(kept.length, files)) {
           this.told = [...this.told.slice(-9), { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), count: kept.length, paths: kept, from, ...(space ? { space } : {}), by, where: went }];
         }

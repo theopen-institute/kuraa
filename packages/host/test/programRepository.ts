@@ -716,6 +716,13 @@ export class ProgramRepository implements Repository {
     return (await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS })).code !== 0;
   }
 
+  async ignoredOf(paths: string[]): Promise<string[]> {
+    if (!paths.length) return [];
+    // As libgit2's isPathIgnored: by the ignore files alone, whatever the index holds.
+    const r = await this.git.run(['check-ignore', '-z', '--stdin', '--no-index'], { input: paths.join('\0') + '\0', allowFail: true, env: LITERAL_PATHS });
+    return r.stdout.split('\0').filter(Boolean);
+  }
+
   indexTree(): Promise<string> {
     return this.git.out(['write-tree']);
   }

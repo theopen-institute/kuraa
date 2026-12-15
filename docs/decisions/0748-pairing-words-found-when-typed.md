@@ -6,7 +6,7 @@ changes: [0171, 0454]
 # 0748 · Pairing words found when typed, and where your identity is said once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0836](0836-pairing-words-sooner-and-seen-coming.md).
+> Changed by [0836](0836-pairing-failures-say-what-was-seen.md) and [0837](0837-pairing-words-sooner-and-seen-coming.md).
 <!-- /made -->
 
 **Status: built.** The owner (2026-12-14) found adding a family member's iPhone to her Mac by words failing: the Mac

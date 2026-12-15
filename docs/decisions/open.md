@@ -17,11 +17,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 59
+- [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 31
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -1756,9 +1756,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
 - A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
 
-### [0836](0836-pairing-words-sooner-and-seen-coming.md) Pairing words sooner, and seen coming
+### [0836](0836-pairing-failures-say-what-was-seen.md) Pairing that failed says what it saw of the network
 
-*Not decided* ([Not decided](0836-pairing-words-sooner-and-seen-coming.md#not-decided)):
+*Later* ([Later](0836-pairing-failures-say-what-was-seen.md#later)):
+
+- When this computer's public address and the other's are the same (one network), HyperDHT tries their local addresses; whether it did, and which, is inside its connect and not said.
+
+### [0837](0837-pairing-words-sooner-and-seen-coming.md) Pairing words sooner, and seen coming
+
+*Not decided* ([Not decided](0837-pairing-words-sooner-and-seen-coming.md#not-decided)):
 
 - Whether to show the words before the topic is announced, now that the taker looks again every three seconds for a minute (0748 step 1): they would come at once, at the risk of words typed faster than a slow network…
 
@@ -2305,9 +2311,3 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
-
-### [0831](0831-what-the-core-audit-of-15-december-found.md) What the core audit of 15 December found
-
-*Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
-
-- R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features, outside links, drawings, themes, styles, languages, companions; the hub's and the formats'),…

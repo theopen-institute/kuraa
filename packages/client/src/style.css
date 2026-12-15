@@ -915,7 +915,7 @@ button.device-tag:disabled { cursor: progress; }
 .invite-way .pairing-words { margin: 0; }
 .pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; -webkit-user-select: all; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
-/* The words being made (0836): their box at once, four word-sized places pulsing in turn; still, with less motion. */
+/* The words being made (0837): their box at once, four word-sized places pulsing in turn; still, with less motion. */
 .pairing-words.making { -webkit-user-select: none; user-select: none; }
 .pairing-word-forming { display: inline-block; height: 0.8em; margin: 0 0.18em; vertical-align: -0.05em; border-radius: var(--r-4); background: var(--border); animation: pairing-word-forming 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.15s); }
 @keyframes pairing-word-forming { 50% { opacity: 0.35; } }

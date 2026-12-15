@@ -32,11 +32,13 @@
 import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from '../base/crypto.js';
 import { opaqueSteps, type OpaqueRunner } from './opaque.js';
 import c from 'compact-encoding';
+import type HyperDHT from 'hyperdht';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
 import { NAMEPLATE_WORDS, PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
 import { bootstrapNode, useDht } from './dht.js';
+import { hereLines, triesLines, watchedConnects } from './pair-diagnosis.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
@@ -162,20 +164,29 @@ export interface PairOffer {
   ready: Promise<void>;
   done: Promise<OfferEnd>;
   cancel(): Promise<void>;
+  /**
+   * What the offer saw of the network (0836), for the log: how many computers reached it (a try that failed reaches
+   * none), and how this computer stood on the network once it was offered.
+   */
+  seen(): { reached: number; here: string[] };
 }
 
 /**
- * How long a swarm made ahead for the next offer (0836) waits to be taken before it is let go of: for *Make another*,
+ * How long a swarm made ahead for the next offer (0837) waits to be taken before it is let go of: for *Make another*,
  * or a link chosen in a dialog just opened.
  */
 const AHEAD_MS = 3 * 60_000;
 /** Swarms made ahead, listening already, by the DHT they are on (useDht's bootstrap servers): one at most for each. */
-const ahead = new Map<string, { swarm: Promise<Hyperswarm | null>; timer: ReturnType<typeof setTimeout> }>();
+const ahead = new Map<string, { made: Promise<Listening | null>; timer: ReturnType<typeof setTimeout> }>();
 const dhtOf = (bootstrap: unknown[] | undefined) => (bootstrap ? JSON.stringify(bootstrap.map(bootstrapNode)) : 'public');
 
+/** A swarm listening, and its handle on the process's DHT node (what the offer says it saw of the network, 0836). */
+interface Listening { swarm: Hyperswarm; dht: HyperDHT }
+
 /** A swarm on the process's DHT node, listening: its own key announced, found by whoever comes to its topic. */
-async function listening(bootstrap: unknown[] | undefined): Promise<Hyperswarm> {
-  const swarm = new Hyperswarm({ dht: await useDht(bootstrap?.map(bootstrapNode)) });
+async function listening(bootstrap: unknown[] | undefined): Promise<Listening> {
+  const dht = await useDht(bootstrap?.map(bootstrapNode));
+  const swarm = new Hyperswarm({ dht });
   // No offer's yet: no one knows a topic of it, and whoever connects is let go of.
   swarm.on('connection', (conn) => conn.destroy());
   try {
@@ -184,24 +195,24 @@ async function listening(bootstrap: unknown[] | undefined): Promise<Hyperswarm> 
     await swarm.destroy().catch(() => undefined);
     throw e;
   }
-  return swarm;
+  return { swarm, dht };
 }
 
 /**
- * Make a swarm ahead for the next offer on this DHT (0836), if none is made: its own key announced now, so that an
+ * Make a swarm ahead for the next offer on this DHT (0837), if none is made: its own key announced now, so that an
  * offer waits for its nameplate's announce alone, half what it did. Let go of if not taken in AHEAD_MS.
  */
 export function offerAhead(o: Pick<PairOptions, 'bootstrap'> = {}): void {
   const id = dhtOf(o.bootstrap);
   const had = ahead.get(id);
   if (had) return void had.timer.refresh();
-  const swarm = listening(o.bootstrap).catch(() => null);
+  const made = listening(o.bootstrap).catch(() => null);
   const timer = setTimeout(() => {
-    if (ahead.get(id)?.swarm === swarm) ahead.delete(id);
-    void swarm.then((s) => s?.destroy()).catch(() => undefined);
+    if (ahead.get(id)?.made === made) ahead.delete(id);
+    void made.then((m) => m?.swarm.destroy()).catch(() => undefined);
   }, AHEAD_MS);
   timer.unref?.();
-  ahead.set(id, { swarm, timer });
+  ahead.set(id, { made, timer });
 }
 
 /** Let go of the swarms made ahead (a host closing; tests). */
@@ -209,26 +220,26 @@ export async function dropAhead(): Promise<void> {
   const all = [...ahead.values()];
   ahead.clear();
   for (const a of all) clearTimeout(a.timer);
-  await Promise.all(all.map((a) => a.swarm.then((s) => s?.destroy()).catch(() => undefined)));
+  await Promise.all(all.map((a) => a.made.then((m) => m?.swarm.destroy()).catch(() => undefined)));
 }
 
 /**
  * A swarm listening, for an offer: the one made ahead on its DHT, if there is one, else one made now. The offer's own
  * handler for connections is to be added: the one turning them away is taken off.
  */
-async function swarmFor(bootstrap: unknown[] | undefined): Promise<Hyperswarm> {
+async function swarmFor(bootstrap: unknown[] | undefined): Promise<Listening> {
   const id = dhtOf(bootstrap);
   const had = ahead.get(id);
-  let swarm: Hyperswarm | null = null;
+  let made: Listening | null = null;
   if (had) {
     ahead.delete(id);
     clearTimeout(had.timer);
-    swarm = await had.swarm;
-    if (swarm?.destroyed) swarm = null;
+    made = await had.made;
+    if (made?.swarm.destroyed) made = null;
   }
-  swarm ??= await listening(bootstrap);
-  swarm.removeAllListeners('connection');
-  return swarm;
+  made ??= await listening(bootstrap);
+  made.swarm.removeAllListeners('connection');
+  return made;
 }
 
 /**
@@ -247,6 +258,8 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   let answered = 0;
   let swarm: Hyperswarm | null = null;
   const conns = new Set<SwarmConnection>();
+  let reached = 0;
+  let here: string[] = [];
   const end = async (how: OfferEnd) => {
     if (ended) return;
     ended = true;
@@ -261,7 +274,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   const opaque = opaqueSteps(o.opaque);
   const ready = (async () => {
     const password = passwordOf(code);
-    // Its swarm listening (made ahead, or now: its own key announced) while OPAQUE's record is made (0836).
+    // Its swarm listening (made ahead, or now: its own key announced) while OPAQUE's record is made (0837).
     const listened = swarmFor(o.bootstrap);
     listened.catch(() => undefined);
     let serverSetup: string, registrationRecord: string;
@@ -272,14 +285,15 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       const { registrationResponse } = await opaque.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
       ({ registrationRecord } = await opaque.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH }));
     } catch (e) {
-      void listened.then((s) => s.destroy()).catch(() => undefined);
+      void listened.then((m) => m.swarm.destroy()).catch(() => undefined);
       throw e;
     }
-    const made = await listened;
+    const { swarm: made, dht } = await listened;
     if (ended) return void (await made.destroy().catch(() => undefined));
     swarm = made;
     swarm.on('connection', (conn) => {
       if (ended) return void conn.destroy();
+      reached++;
       conns.add(conn);
       conn.on('error', () => undefined);
       conn.on('close', () => conns.delete(conn));
@@ -347,10 +361,11 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       await new Promise((r) => setTimeout(r, 1_000));
       if (!ended) announced = await discovery.refresh().then((ok) => ok !== false, () => false);
     }
+    here = hereLines(dht);
     if (!announced && !ended) throw new Error('This computer could not reach the network to offer the code: check that it is online, and try again');
   })();
   ready.catch(() => void end('cancelled'));
-  return { code: formatCode(code), ready, done, cancel: () => end('cancelled') };
+  return { code: formatCode(code), ready, done, cancel: () => end('cancelled'), seen: () => ({ reached, here }) };
 }
 
 /**
@@ -378,7 +393,10 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   // The first offer's login begun before looking for it: where OPAQUE cannot run (no render page), said now.
   let first: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = await opaque.clientStartLogin({ password });
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
-  const swarm = new Hyperswarm({ dht });
+  // Each try to reach an offer kept with why it failed (0836), to be said with the failure.
+  const { dht: watched, tries } = watchedConnects(dht);
+  const swarm = new Hyperswarm({ dht: watched });
+  const begun = Date.now();
   try {
     return await new Promise<{ kind: PairKind; line: string; last?: string }>((resolve, reject) => {
       let tried = 0;
@@ -398,12 +416,15 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         reject(e);
       };
       // What failed, said as it was (0748): wrong words; an offer reached whose exchange did not finish; one found but
-      // never reached (a router between the two); none found.
+      // never reached (a router between the two, a VPN, a permission, a code closed); none found. Under it (0836), on
+      // lines of their own (the app's Details), what was seen of the network: each try and why it failed, and how this
+      // computer stands on it.
       const failure = () => {
         if (wrong) return new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words');
-        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there`, 'failed');
-        if (swarm.stats.connects.client.attempted) return new PairError('The computer offering this code was found, but could not be reached: a router or firewall between the two may be in the way. Try again with both on the same network', 'failed');
-        return new PairError('No computer is offering this code: check the first two words, and that the other computer still shows the code', 'nobody');
+        const seen = (...lines: string[]) => ['', ...lines, ...triesLines(tries), ...hereLines(dht)].join('\n');
+        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there${seen()}`, 'failed');
+        if (swarm.stats.connects.client.attempted) return new PairError(`The computer offering this code was found, but could not be reached: check that the code is still shown there, that no VPN is on, and that Kuraa may use the local network on both (on a Mac: Privacy & Security › Local Network)${seen()}`, 'failed');
+        return new PairError(`No computer is offering this code: check the first two words, and that the other computer still shows the code${seen(`No offer found under the first two words in ${Math.round((Date.now() - begun) / 1000)} s of looking`)}`, 'nobody');
       };
       const timer = setTimeout(() => fail(failure()), o.ms ?? REDEEM_MS);
       timer.unref?.();

@@ -1,15 +1,9 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
-import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
-import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
-import type { LanguagePack } from '@kuraa-writer/language-kit';
-import type { OfferedLanguage } from './language.js';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
+import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
-import type { ToolsInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
-import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -69,7 +63,7 @@ export class HostApi {
         const account = await this.serverAccount().catch(() => null);
         // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
         const act = (body as { act?: unknown }).act;
-        const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act } : {}) }).catch((e: Error) => e.message));
+        const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act: act as Record<string, unknown> } : {}) }).catch((e: Error) => e.message));
         if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
@@ -217,10 +211,10 @@ export class HostApi {
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
   components() { return this.call(WORKSPACE.components); }
   /** Tools, and how each stands on the host's computer. */
-  tools() { return this.json<ToolsInfo>('/api/tools'); }
+  tools() { return this.call(TOOLS.list); }
   /** Start downloading a tool (or join its download); follow it with tools(). */
-  downloadTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/download', { method: 'POST', body: JSON.stringify({ id }) }); }
-  removeTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/remove', { method: 'POST', body: JSON.stringify({ id }) }); }
+  downloadTool(id: string) { return this.call(TOOLS.download, { body: { id } }); }
+  removeTool(id: string) { return this.call(TOOLS.remove, { body: { id } }); }
   peers() { return this.call(PEERS.status); }
   peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
@@ -267,13 +261,13 @@ export class HostApi {
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
    * keep your identity (`move`). Its id, its words, and when it ends.
    */
-  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
-  /** A pairing code about to be asked for (0836): the host makes ready for it ahead, so the words come sooner. */
-  async pairAhead(): Promise<void> { await this.json<{ ok: boolean }>('/api/pair/ahead', { method: 'POST' }); }
+  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.call(PAIRING.offer, { body: { kind, line } }); }
+  /** A pairing code about to be asked for (0837): the host makes ready for it ahead, so the words come sooner. */
+  async pairAhead(): Promise<void> { await this.call(PAIRING.ahead); }
   /** How a pairing code shown here is going. */
-  pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
+  pairingState(id: string) { return this.call(PAIRING.state, { params: { id } }).then((r) => r.state); }
   /** Stop showing a pairing code. */
-  cancelPairing(id: string) { return this.json(`/api/pair/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => undefined); }
+  cancelPairing(id: string) { return this.call(PAIRING.cancel, { params: { id } }).then(() => undefined); }
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
@@ -319,74 +313,75 @@ export class HostApi {
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
    * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).
    */
-  credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
+  credentials(url?: string) { return this.call(CREDENTIALS.list, { query: url ? { url } : {} }); }
   /** What was entered, checked by its component and kept on this computer. */
   /** In a server device (0587): one your computers share, as this browser opened it, kept there for that server only. */
-  keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
-  removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  keepCredential(name: string, secret: string, user?: string) { return this.call(CREDENTIALS.keep, { body: { name, secret, ...(user ? { user } : {}) } }); }
+  removeCredential(name: string) { return this.call(CREDENTIALS.remove, { query: { name } }); }
   /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
-  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.json<CredentialView>('/api/credentials/share', { method: 'POST', body: JSON.stringify({ name, ...change }) }); }
+  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.call(CREDENTIALS.share, { body: { name, ...change } }); }
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
-  async outsideLink(path: string) {
-    return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
+  async outsideLink(path: string): Promise<OutsideLinkView | null> {
+    const said = await this.call(OUTSIDE_LINKS.status, { query: { path } });
+    return 'link' in said ? said.link : null;
   }
   /** A document unlinked: what it is linked to taken out of its header; the document stays, the workspace's own. */
   async unlinkOutside(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
+    await this.call(OUTSIDE_LINKS.unlink, { body: { path, by } });
   }
   /** A link kept in step from another computer, kept in step from this one instead (by the feature whose it is: 0298). */
   async takeOverOutside(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>('/api/outside-links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) });
+    await this.call(OUTSIDE_LINKS.takeOver, { body: { path, by } });
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
-  person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
+  person() { return this.call(PERSON.info).then((r) => r.person); }
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
-  personSigned() { return this.json<{ signed: SignedLogInfo | null }>('/api/person/signed').then((r) => r.signed); }
-  revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
-  personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }
-  createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
+  personSigned() { return this.call(PERSON.signed).then((r) => r.signed); }
+  revokeKey(key: string, elsewhere = false) { return this.call(PERSON.revoke, { body: { key, elsewhere } }); }
+  personAgainHere() { return this.call(PERSON.againHere, { body: {} }); }
+  createPerson(name: string) { return this.call(PERSON.create, { body: { name } }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
-  addDevice(words: string) { return this.json<DeviceAsking>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  addDevice(words: string) { return this.call(PERSON.addDevice, { body: { line: words } }); }
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer (0473 W4). */
-  moveIdentity(words: string) { return this.json<DeviceAsking>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  moveIdentity(words: string) { return this.call(PERSON.move, { body: { line: words } }); }
   /** A device's request answered (0473 W4): yes, what it is called and its signing key once added (or moved to); no, `declined`. */
-  answerAsking(asking: string, yes: boolean) { return this.json<{ key: string; name: string } | { declined: true }>('/api/person/asking', { method: 'POST', body: JSON.stringify({ asking, yes }) }); }
+  answerAsking(asking: string, yes: boolean) { return this.call(PERSON.answer, { body: { asking, yes } }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
   /** Stop a move of your identity this device never made (0702, M6), by a move of its own at the same place. */
-  stopMove() { return this.json('/api/person/stop-move', { method: 'POST' }); }
+  stopMove() { return this.call(PERSON.stopMove); }
   /** The server keeping your identity (0611), where one does; else null. */
-  serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
-  accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
+  serverAccount() { return this.call(ACCOUNT.info).then((r) => r.account); }
+  accountServer(server: string) { return this.call(ACCOUNT.server, { body: { server } }); }
   /** An ask for a server's page to approve by your passkey (0643): the page's address, the ask's id, and the server. */
-  accountAsk(o: { server?: string; for: AccountAskFor; hash: string; act?: object }) { return this.json<{ id: string; url: string; server: string }>('/api/person/account/ask', { method: 'POST', body: JSON.stringify(o) }); }
-  accountPasscode(email: string) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ email }) }); }
-  accountConfirm(id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ id, code }) }); }
-  accountSignIn(o: { server: string; grant: AccountGrant; again?: boolean }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
-  accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
-  accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
-  accountPasskeys() { return this.json<AccountPasskeys>('/api/person/account/passkeys'); }
-  accountPasskeyLink() { return this.json<{ url: string }>('/api/person/account/passkeys/link', { method: 'POST', body: '{}' }); }
-  accountRemovePasskey(id: string, label: string) { return this.json<AccountPasskeys>('/api/person/account/passkeys/remove', { method: 'POST', body: JSON.stringify({ id, label }) }); }
-  accountEmailPasskeys(on: boolean) { return this.json<AccountPasskeys>('/api/person/account/email-passkeys', { method: 'POST', body: JSON.stringify({ on }) }); }
-  accountMoveOut(grant: AccountGrant) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ grant }) }); }
+  accountAsk(o: { server?: string; for: AccountAskFor; hash: string; act?: Record<string, unknown> }) { return this.call(ACCOUNT.ask, { body: o }); }
+  accountPasscode(email: string) { return this.call(ACCOUNT.passcode, { body: { email } }); }
+  accountConfirm(id: string, code: string) { return this.call(ACCOUNT.confirm, { body: { id, code } }); }
+  accountSignIn(o: { server: string; grant: AccountGrant; again?: boolean }) { return this.call(ACCOUNT.signIn, { body: o }); }
+  accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.call(ACCOUNT.moveIn, { body: o }); }
+  accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.call(ACCOUNT.email, { body: o }); }
+  accountPasskeys() { return this.call(ACCOUNT.passkeys); }
+  accountPasskeyLink() { return this.call(ACCOUNT.passkeyLink, { body: {} }); }
+  accountRemovePasskey(id: string, label: string) { return this.call(ACCOUNT.removePasskey, { body: { id, label } }); }
+  accountEmailPasskeys(on: boolean) { return this.call(ACCOUNT.emailPasskeys, { body: { on } }); }
+  accountMoveOut(grant: AccountGrant) { return this.call(ACCOUNT.moveOut, { body: { grant } }); }
   /** Your new name said by your identity (0578), asking that it is you. */
-  sayName() { return this.json('/api/person/name', { method: 'POST' }); }
-  recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }
-  recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
+  sayName() { return this.call(PERSON.sayName); }
+  recoveryLine() { return this.call(PERSON.recovery).then((r) => r.line); }
+  recoverySaved() { return this.call(PERSON.recoverySaved); }
   /** No recovery key to renew your identity with (0736): asked no more. */
-  renewDeclined() { return this.json('/api/person/renew/declined', { method: 'POST' }); }
+  renewDeclined() { return this.call(PERSON.renewDeclined); }
   /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */
-  nameBackupXwing(line?: string) { return this.json('/api/person/backup-xwing', { method: 'POST', body: JSON.stringify(line ? { line } : {}) }); }
+  nameBackupXwing(line?: string) { return this.call(PERSON.backupXwing, { body: line ? { line } : {} }); }
   /** The lost identity this one took the place of here (0752), or null. */
-  succeeds() { return this.json<{ succeeds: SucceedsInfo | null }>('/api/person/succeeds').then((r) => r.succeeds); }
-  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
-  recover(line: string, keep: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, keep, undo }) }); }
+  succeeds() { return this.call(PERSON.succeeds).then((r) => r.succeeds); }
+  previewRecovery(line: string) { return this.call(PERSON.recoverPreview, { body: { line } }); }
+  recover(line: string, keep: string[], undo: string[] = []) { return this.call(PERSON.recover, { body: { line, keep, undo } }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */
-  personCredentials() { return this.json<{ credentials: LostCredential[] }>('/api/person/credentials').then((r) => r.credentials); }
+  personCredentials() { return this.call(PERSON.credentials).then((r) => r.credentials); }
   /** A server made one of your devices by its address (0702): its link for a passkey there. */
-  makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
-  nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
+  makeServerDevice(address: string) { return this.call(PERSON.serverDevice, { body: { address } }); }
+  nameKey(key: string, name: string, server: string | null) { return this.call(PERSON.nameKey, { body: { key, name, server } }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.call(WORKSPACE.sync); }
   runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
@@ -397,14 +392,14 @@ export class HostApi {
   installPackages(engine: string, refs: string[], by: Asker) { return this.call(RUNS.install, { body: { engine, refs, by } }); }
   removePackages(engine: string, names: string[], by: Asker) { return this.call(RUNS.remove, { body: { engine, names, by } }); }
   /** What a document can be rendered to here, and its latest renders. */
-  renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
+  renders(path: string) { return this.call(RENDERS.info, { query: { path } }); }
   /**
    * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
    * name its file gives as its author where the document names none (0458); none, none given.
    */
   async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
     try {
-      return await this.json<RenderState>('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) }) });
+      return await this.call(RENDERS.render, { body: { path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) return { path, format, state: 'failed', message: e.message, progress: null, log: '', by: by.name, startedAt: '', finishedAt: null, output: null };
       throw e;
@@ -412,46 +407,46 @@ export class HostApi {
   }
   /** A document's latest output in a format. */
   async renderOutput(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/file?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
+    return (await this.call(RENDERS.file, { query: { path, format } })).blob();
   }
   /** The files a document's latest output in a format was made from, as they were, in a zip (0081). */
   async renderMadeFrom(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
+    return (await this.call(RENDERS.madeFrom, { query: { path, format } })).blob();
   }
   /** Search the workspace's text files, and open documents as they are now. */
   /** The themes the host's owner added (0196, step 4), for each person to choose from. */
-  themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
+  themes() { return this.call(THEMES.list).then((r) => r.themes); }
   /** The styles the host's owner added (0212, step 4): CSS, full access, for each person to choose to show. */
-  styles() { return this.json<{ styles: NamedStyle[] }>('/api/styles').then((r) => r.styles); }
+  styles() { return this.call(STYLES.list).then((r) => r.styles); }
   /** A style's CSS. */
-  async styleCss(id: string): Promise<string> { return (await this.req(`/api/styles/${encodeURIComponent(id)}`)).text(); }
+  async styleCss(id: string): Promise<string> { return (await this.call(STYLES.css, { params: { id } })).text(); }
   /** The language packs the host offers (0269), by language: Kuraa's own English, and those its owner added. */
-  languages() { return this.json<{ languages: OfferedLanguage[] }>('/api/languages').then((r) => r.languages); }
+  languages() { return this.call(LANGUAGES.list).then((r) => r.languages); }
   /** One of them, whole: its messages, checked again by the page as it uses them. */
-  languagePack(id: string, locale: string) { return this.json<LanguagePack>(`/api/languages/${encodeURIComponent(id)}/${encodeURIComponent(locale)}`); }
+  languagePack(id: string, locale: string) { return this.call(LANGUAGES.pack, { params: { id, locale } }); }
   /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
-  async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.req(`/api/themes/${encodeURIComponent(id)}/fonts/${n}`)).arrayBuffer(); }
+  async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.call(THEMES.font, { params: { id, n: String(n) } })).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
-  componentClients() { return this.json<{ clients: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[] }>('/api/component-clients').then((r) => r.clients); }
+  componentClients() { return this.call(FEATURES.clients).then((r) => r.clients); }
   /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */
-  keepDrawing(d: KeptDrawing) { return this.json<{ kept: boolean }>('/api/drawings', { method: 'POST', body: JSON.stringify(d) }); }
+  keepDrawing(d: KeptDrawing) { return this.call(DRAWINGS.keep, { body: d }); }
   /** Features (0082): how each the host has stands for this workspace. */
-  features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
+  features() { return this.call(FEATURES.list).then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */
-  missingFeatures() { return this.json<{ missing?: string[] }>('/api/features').then((r) => r.missing ?? []); }
+  missingFeatures() { return this.call(FEATURES.list).then((r) => r.missing ?? []); }
   /** What the workspace chose for its slots (0417 §7), by slot: a feature's id; one not named is Kuraa's own. */
-  slots() { return this.json<{ slots: SlotChoices }>('/api/slots').then((r) => r.slots); }
+  slots() { return this.call(FEATURES.slots).then((r) => r.slots); }
   /** Choose the feature a slot of the workspace's takes, or (null) Kuraa's own, for everyone in it: the choices as they are then. */
   setSlot(slot: string, feature: string | null, by: { name: string; email: string; color: string }) {
-    return this.json<{ slots: SlotChoices }>('/api/slots', { method: 'PATCH', body: JSON.stringify({ slot, feature, by }) }).then((r) => r.slots);
+    return this.call(FEATURES.setSlot, { body: { slot, feature, by } }).then((r) => r.slots);
   }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */
   setFeature(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: { name: string; email: string; color: string }) {
-    return this.json<FeatureStatus>(`/api/features/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ ...change, by }) });
+    return this.call(FEATURES.set, { params: { id }, body: { ...change, by } });
   }
   /** Everyone's own files beside a document by a companion suffix (0082), as they are or at a commit. */
   companions(path: string, suffix: string, commit?: string) {
-    return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
+    return this.call(FEATURES.companions, { query: { path, suffix, ...(commit ? { commit } : {}) } }).then((r) => r.companions);
   }
   /**
    * Where one of a feature's routes is asked, and with which headers, as `featureRoute` asks it: for the app's player,

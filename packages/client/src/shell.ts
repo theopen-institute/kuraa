@@ -9,6 +9,7 @@
 // client falls back to its own where the shell has none.
 
 import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa-writer/platform-kit';
+import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from '@kuraa-writer/core-routes';
 
 /** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
 export interface ReleaseNotes {
@@ -112,106 +113,8 @@ export interface Shell {
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools (the platform's `pick.folder`, 0369). */
 export type { FolderPurpose } from '@kuraa-writer/platform-kit';
 
-/** You on this computer (the host's peers/person.ts, 0035). */
-export interface PersonInfo {
-  /** This computer's signing key for you: it signs the commits made here. */
-  signing: string;
-  /** Your identity, if it is on this computer: it vouches for your signing keys. Its ID never changes; its key may (0066). */
-  identity: {
-    name: string;
-    id: string;
-    key: string;
-    /**
-     * Whether its recovery key is still on this computer, to copy somewhere safe ('here'), saved elsewhere as the person
-     * said ('saved'), or neither (0453, M4: 'missing').
-     */
-    recovery: 'here' | 'saved' | 'missing';
-    /**
-     * Where this device keeps the identity's key (0454): the system's key store, its file (development), memory until
-     * Kuraa closes (no key store: copy the line now), or null: nowhere here (asked for when needed). Absent: an older host.
-     */
-    keyHere?: 'store' | 'file' | 'memory' | null;
-    /**
-     * Renamed while its key is in the system's key store (0578): the new name is not yet said by it in your workspaces,
-     * until you confirm it is you (`sayName`), or do anything else with your identity here.
-     */
-    nameToSay?: boolean;
-    /**
-     * When a move of your identity from this device's key, which this device never made, was seen (0702, M6): its key
-     * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
-     */
-    movedWithout?: number;
-    /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
-    renew?: boolean;
-    /**
-     * Your backup key has no X-Wing half named yet (0806, step 4), from before it was: asked for your recovery key once,
-     * so that a new device opens your sealed spaces from what your servers keep.
-     */
-    backupXwing?: 'asked';
-    /** With `renew`: the workspaces you own with no one else in them, by name (0736), which a lost identity's successor founds again (0738). */
-    ownedAlone?: string[];
-  } | null;
-  /**
-   * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
-   * your workspaces give the devices signing with it, whether it is a server device's (held, 0174), and when one was last
-   * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
-   * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
-   * was vouched for before statements, and is in none of your workspaces since 0712: removed, and added again (0727).
-   */
-  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
-  /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
-  removed?: boolean;
-  /** Removed only as a device added before Kuraa 0.29 (0727): nothing revoked its key; signing in again brings it back. */
-  addedBefore?: boolean;
-  /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */
-  keysInFiles?: boolean;
-}
-
-/**
- * A credential kept here, as a recovery's list says it (0454): its name as kept (`features.references-zotero/key`,
- * `online/github.com`), whose account it reaches, the component that keeps it by its name for people, the site for one
- * kept by site, and what that component says to do where it was made (0474).
- */
-export interface LostCredential {
-  name: string;
-  account: string | null;
-  label?: string;
-  site?: string;
-  revoke?: string;
-}
-
-/** A device asking, by the words it shows, to be yours or to keep your identity (0473 W4), until you answer it. */
-export interface DeviceAsking {
-  /** Names the request, for the answer. */
-  asking: string;
-  /** What the device is called, as its person named it. */
-  name: string;
-  /** Its signing key. */
-  key: string;
-}
-
-/** A server keeping your identity (0611): where, and the address your account there is by. */
-export interface ServerAccountInfo {
-  server: string;
-  email: string;
-}
-
-/** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any). */
-export interface AccountServer {
-  server: string;
-  name: string;
-  accounts: { domains: string[] | null; byInvitation?: boolean };
-}
-
-/** What the app asks a server's page to approve with your passkey (0643). */
-export type AccountAskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
-
-/** Your passkey's approval on a server's page, as the app gives it (0643): the ask, the code the page showed, and the app's own secret. */
-export interface AccountGrant {
-  ask: string;
-  code: string;
-  secret: string;
-}
+/** You on this computer, a credential kept here, a device asking to be yours (0035, 0454), and your account on a server (0611, 0643): their routes' definitions' (0831 R10e). */
+export type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo };
 
 /**
  * Your identity in a server's control (0611, 0643): an account there, made on the server's own page with a passkey, and
@@ -248,14 +151,6 @@ export interface AccountShell {
   removePasskey(id: string, label: string): Promise<AccountPasskeys | string>;
   /** Whether a passcode mailed to you adds a passkey, approved on the server's page: the passkeys after. */
   emailPasskeys(on: boolean): Promise<AccountPasskeys | string>;
-}
-
-/** Your account's passkeys, as the server keeping your identity lists them (0702). */
-export interface AccountPasskeys {
-  /** `waits`: one added by mail that opens nothing until then (0805), for you to remove before if it was not you. */
-  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; waits?: number }[];
-  /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
-  emailPasskeys: { mine: boolean; server: boolean };
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */

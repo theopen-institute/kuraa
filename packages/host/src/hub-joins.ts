@@ -154,6 +154,8 @@ export class HubJoins {
         invitation = await redeemed({ bootstrap: this.p.peerOptions().bootstrap, opaque: this.p.opaque() }, invitation, 'invite');
       } catch (e) {
         if (progress) this.joins.delete(progress);
+        // Said whole in the log (0836), what was seen of the network with it.
+        this.p.log(`joining by pairing words: ${(e as Error).message.replace(/\n+/g, '. ')}`);
         throw e;
       }
     }

@@ -1,10 +1,12 @@
-// The HTTP routes for rendering documents (renders.ts), added to http.ts's
-// table. Searching is @kuraa-writer/search's (0124), on its own routes.
+// The HTTP routes for rendering documents (renders.ts), served from their definitions (core-routes' RENDERS and
+// DRAWINGS: 0831 R10e), added to http.ts's table. Searching is @kuraa-writer/search's (0124), on its own routes.
 import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
-import { PART_BODY, readChecked, send } from './http-core.js';
+import { PART_BODY, SENT, servedBy, withStatus } from './http-core.js';
+import { DRAWINGS, RENDERS } from '@kuraa-writer/core-routes';
+import type { HostPorts } from './host-ports.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './base/errors.js';
 import { absent } from './base/files.js';
@@ -15,17 +17,11 @@ import { MAX_DRAWING } from '@kuraa-writer/drawing-check';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { create as contentDisposition } from 'content-disposition';
 
-/** A route: its method, its path, what it takes where more than BODY_MAX (`body`), and its handler. */
-function route(method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route;
-function route(method: Route['method'], path: string, o: Pick<Route, 'body'>, handle: (c: Context) => Promise<void>): Route;
-function route(method: Route['method'], path: string, a: Pick<Route, 'body'> | ((c: Context) => Promise<void>), b?: (c: Context) => Promise<void>): Route {
-  return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
-}
-
-
+/** A core route served from its definition (0831 R10e), answering through the host's ports. */
+const served = servedBy<HostPorts>();
 
 /** A document's path, or a folder's to compile it (0093): ending in `/`, the top level `/`. */
-const pathOf = async (c: Context, asked: unknown): Promise<string> => {
+const pathOf = async (c: Pick<Context, 'host'>, asked: unknown): Promise<string> => {
   const v = checked(given('path'), asked);
   if (!v.endsWith('/')) return c.host.relPath(v);
   if (v === '/') return '/';
@@ -34,12 +30,15 @@ const pathOf = async (c: Context, asked: unknown): Promise<string> => {
   return `${folder}/`;
 };
 
+/** How a folder is compiled, as sent (any JSON, 0106): an object, else none said. */
+const CompileIn = z.record(z.string(), z.unknown()).catch({});
+
 /**
  * A render asked for: what of, as what, by whom, how a folder is compiled (0093, 0106; an object, else as Compile does
  * by default), the comments a document's Word render puts in (0216), as a device is sent them (0181), and the name its
  * file gives as its author where it names none (0458: the person's own, if they chose to; else none, as before).
  */
-const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}), comments: Comments, author: z.string().max(400).optional().catch(undefined) });
+const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.unknown().optional().transform((v) => CompileIn.parse(v)), comments: Comments, author: z.string().max(400).optional().catch(undefined) });
 
 /** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
 const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
@@ -65,16 +64,16 @@ const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsaf
 
 // Rendering documents to HTML, Word, PDF and EPUB, where code runs; outputs are kept in .git/kuraa/renders.
 export const renderRoutes: Route[] = [
-  route('GET', '/api/renders', async (c) => send(c.res, 200, await c.host.renders.info(await pathOf(c, c.q.get('path'))))),
+  served(RENDERS.info, async (c) => c.host.renders.info(await pathOf(c, c.q.get('path')))),
 
-  route('POST', '/api/renders', { body: { max: RENDER_BODY } }, async (c) => {
-    const b = await readChecked(c.req, RenderIn);
+  served(RENDERS.render, { body: { max: RENDER_BODY } }, async (c) => {
+    const b = await c.body(RenderIn);
     const path = await pathOf(c, b.path);
     const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, authorName(b.author) || undefined);
-    send(c.res, state.state === 'failed' ? 422 : 202, state);
+    return withStatus(state.state === 'failed' ? 422 : 202, state);
   }),
 
-  route('GET', '/api/renders/file', async (c) => {
+  served(RENDERS.file, async (c) => {
     const path = await pathOf(c, c.q.get('path'));
     const format = formatOf(c.q.get('format'));
     const bytes = await c.host.renders.output(path, format);
@@ -88,18 +87,18 @@ export const renderRoutes: Route[] = [
       ...(/^text\/html\b/i.test(info.mediaType) ? { 'content-security-policy': RENDER_CSP } : {}),
     });
     c.res.end(bytes);
+    return SENT;
   }),
 
   // A block's drawing, drawn in a page, kept for renders (0196, step 12): checked again here, refused saying why.
-  route('POST', '/api/drawings', { body: { max: PART_BODY } }, async (c) => {
-    const b = await readChecked(c.req, DrawingIn);
-    const r = await c.host.drawings.keep(b);
+  served(DRAWINGS.keep, { body: { max: PART_BODY } }, async (c) => {
+    const r = await c.host.drawings.keep(await c.body(DrawingIn));
     if ('problem' in r) throw new HttpError(422, r.problem);
-    send(c.res, 200, r);
+    return r;
   }),
 
   // The files the latest output was made from, put together as they were (0081), as a zip.
-  route('GET', '/api/renders/made-from', async (c) => {
+  served(RENDERS.madeFrom, async (c) => {
     const path = await pathOf(c, c.q.get('path'));
     const format = formatOf(c.q.get('format'));
     const made = await c.host.renders.madeFrom(path, format);
@@ -111,5 +110,6 @@ export const renderRoutes: Route[] = [
       'content-disposition': contentDisposition(`${name}.zip`),
     });
     c.res.end(bytes);
+    return SENT;
   }),
 ];

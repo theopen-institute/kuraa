@@ -4,7 +4,7 @@
 // come many a minute): here they can be looked at, by what they are, with any refused and why.
 import { computed, onMounted, ref } from 'vue';
 import type { HostApi } from './api.js';
-import type { SignedLogInfo } from './apiTypes.js';
+import type { SignedLogInfo } from '@kuraa-writer/core-routes';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';

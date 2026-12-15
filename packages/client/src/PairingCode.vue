@@ -3,7 +3,7 @@
 // both have Kuraa open, instead of a line copied and pasted. Made when shown,
 // watched until taken, expired or refused, and called off when no longer shown. Watched through the page's query
 // cache (0363, 0497): asked every second, once at a time, each code's answers kept under it. While it is made, its box is
-// shown already, the words forming in it (0836).
+// shown already, the words forming in it (0837).
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import type { PairingOffer, PairingSource, PairingState } from './api.js';
 import { useForApi } from './forApi.js';
@@ -75,7 +75,7 @@ const said = computed(() => {
 <template>
   <div class="pairing-code" data-testid="pairing">
     <p class="naming-hint">{{ about }}</p>
-    <!-- Being made (0836): the words' box at once, four words forming in it, so nothing is mistaken for done. -->
+    <!-- Being made (0837): the words' box at once, four words forming in it, so nothing is mistaken for done. -->
     <template v-if="!offer && !error">
       <output class="pairing-words making" aria-busy="true" data-testid="pairing-making">
         <span v-for="w in PLACEHOLDERS" :key="w.i" class="pairing-word-forming" :style="{ '--i': w.i, width: w.ch }" aria-hidden="true" />

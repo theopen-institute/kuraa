@@ -1,4 +1,5 @@
-// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0643): the app's half. An account
+// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0643): the app's half, its routes
+// served from their definitions (core-routes' ACCOUNT: 0831 R10e). An account
 // is made on the server's own page, with a passkey (0643: no passwords); each device of yours signs in by asking the
 // server (an ask), its person approving on that page with their passkey, and giving back the code the page shows with
 // the secret only the app asking holds (a grant): the server vouches for the device then (0454: it is the identity's
@@ -7,8 +8,8 @@
 // it to an account on a server (move-in), and taken back from the server to this device (move-out), leaving nothing the
 // server kept able to act as you.
 import { z } from 'zod';
-import type { Context, Route } from './http-core.js';
-import { readChecked, send } from './http-core.js';
+import { servedBy, withStatus, type CoreAnswer, type Route, type Served } from './http-core.js';
+import { ACCOUNT, type AccountServer, type CoreRoute, type PersonInfo } from '@kuraa-writer/core-routes';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, type PersonGate } from './person-acts.js';
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
@@ -19,8 +20,11 @@ import { isHexKey } from './peers/shapes.js';
 import { boxKeys } from './boxKey.js';
 import { backupOf } from './peers/backupKey.js';
 
-/** One of your account's routes, behind your identity's gate (`person`: personGate), checked before it runs. */
-const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere, PersonGate> => ({ method, path, gate: 'person', handle });
+/** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
+const served = servedBy<PersonHere, PersonGate>();
+
+/** One of your account's routes, served from its definition, behind your identity's gate (`person`: personGate), checked before it runs. */
+const gated = <D extends CoreRoute>(def: D, handle: (c: Served<PersonHere, D>) => Promise<CoreAnswer<D>>): Route<PersonHere, PersonGate> => served(def, { gate: 'person' }, handle);
 
 const deviceName = (host: PersonHere) => host.person.deviceName();
 
@@ -61,22 +65,23 @@ async function yourAccount(host: PersonHere) {
 
 export const accountRoutes: Route<PersonHere, PersonGate>[] = [
   // Which server keeps your identity, and by which address; none where it is in your own control.
-  route('GET', '/api/person/account', async ({ host, res }) => {
-    send(res, 200, { account: await readAccount(host.keys.file) });
+  gated(ACCOUNT.info, async ({ host }) => {
+    return { account: await readAccount(host.keys.file) };
   }),
   // What a server says of its accounts: whether it keeps them, and for which addresses.
-  route('POST', '/api/person/account/server', async ({ req, res }) => {
-    const { server } = await readChecked(req, body({ server: given('server') }));
+  gated(ACCOUNT.server, async ({ body: read }) => {
+    const { server } = await read(body({ server: given('server') }));
     const origin = serverOrigin(server);
     const info = await serverInfo(origin);
     if (!info.accounts) throw new HttpError(404, `${info.name} keeps no accounts`);
-    send(res, 200, { server: origin, name: info.name, accounts: info.accounts });
+    // What the server says of its accounts, passed on as it said it.
+    return { server: origin, name: info.name, accounts: info.accounts as AccountServer['accounts'] };
   }),
   // An ask (0643): for the server's page to approve, by its person's passkey. To sign in or move your identity in, at
   // the server given; else at the one keeping your identity, for it. The page's address to open, and the ask's id; the
   // secret's hash alone goes to the server, the secret staying with the app asking.
-  route('POST', '/api/person/account/ask', async ({ host, req, res }) => {
-    const { server, for: kind, hash, act } = await readChecked(req, body({
+  gated(ACCOUNT.ask, async ({ host, body: read }) => {
+    const { server, for: kind, hash, act } = await read(body({
       server: given('server').optional(),
       for: z.enum(['sign-in', 'act', 'move-in', 'move-out', 'email']),
       hash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -89,14 +94,14 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const origin = forYou ? (await yourAccount(host)).server : serverOrigin(server);
     if (forYou && !p) throw new HttpError(404, 'You are not signed in on this device');
     const asked = await callAccount<{ id: string; url: string; expires: number }>(origin, '/ask', { for: kind, device: await deviceName(host), hash, ...(forYou && p ? { person: p.id } : {}), ...(kind === 'act' && act ? { act } : {}) });
-    send(res, 201, { ...asked, server: origin });
+    return withStatus(201, { ...asked, server: origin });
   }),
   // Signed in, by a grant: this device vouched for by your identity on the server, and your settings' workspace taken from it.
   // `again`: signing in again on a device of yours removed, or added before Kuraa 0.29 (0433, 0727), where the server keeps
   // your identity: only as the identity kept here, which this device goes on as, with a new key stated by the server.
-  route('POST', '/api/person/account/sign-in', async ({ host, req, res }) => {
+  gated(ACCOUNT.signIn, async ({ host, body: read }) => {
     const before = await hostPerson(host);
-    const { server, grant, again } = await readChecked(req, body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
+    const { server, grant, again } = await read(body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
     if (again && (!before.identity || !before.removed)) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
@@ -115,27 +120,27 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     await personChanged(host);
     host.person.accountServer?.();
     host.log(`signed in with your account on ${origin} (0611, 0643)`);
-    send(res, 200, { person: await hostPerson(host) });
+    return { person: await hostPerson(host) };
   }),
   // A passcode mailed to a new address for your account, and typed: the proof it gives.
-  route('POST', '/api/person/account/passcode', async ({ host, req, res }) => {
-    const { email } = await readChecked(req, body({ email: given('email') }));
-    send(res, 202, await callAccount((await yourAccount(host)).server, '/passcode', { email, address: true }));
+  gated(ACCOUNT.passcode, async ({ host, body: read }) => {
+    const { email } = await read(body({ email: given('email') }));
+    return withStatus(202, await callAccount<{ id: string }>((await yourAccount(host)).server, '/passcode', { email, address: true }));
   }),
-  route('POST', '/api/person/account/confirm', async ({ host, req, res }) => {
-    const { id, code } = await readChecked(req, body({ id: given('id'), code: given('code') }));
-    send(res, 200, await callAccount((await yourAccount(host)).server, '/confirm', { id, code }));
+  gated(ACCOUNT.confirm, async ({ host, body: read }) => {
+    const { id, code } = await read(body({ id: given('id'), code: given('code') }));
+    return callAccount<{ proof: string }>((await yourAccount(host)).server, '/confirm', { id, code });
   }),
   // The account's address changed: the new one proved by a passcode, by a grant. Your other devices find the account by
   // your identity's id until they learn the new address from the server.
-  route('POST', '/api/person/account/email', async ({ host, req, res }) => {
-    const { proof, grant } = await readChecked(req, body({ proof: given('proof'), grant: Grant }));
+  gated(ACCOUNT.email, async ({ host, body: read }) => {
+    const { proof, grant } = await read(body({ proof: given('proof'), grant: Grant }));
     const file = host.keys.file;
     const account = await yourAccount(host);
     const r = await callAccount<{ email: string }>(account.server, '/email', { grant, proof });
     await keptAddress(file, account, r.email);
     host.log(`your account's address on ${account.server} was changed (0611)`);
-    send(res, 200, { account: await readAccount(file) });
+    return { account: await readAccount(file) };
   }),
   // The bridge from your control to the server's: your identity moved from this device (which keeps it) to a key the
   // server made, as 0454's Move… to another device, by a grant its new address and passkey were approved by on the
@@ -144,36 +149,36 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
   // acts the server signs, approved by a passkey on its page, as every act for your identity there.
   // Behind your identity's gate, as the rest of your account (0831): where the host does not manage its person (a server,
   // a host open to the network) no one asks a link that adds a passkey to the account its keys sign for.
-  route('GET', '/api/person/account/passkeys', async ({ host, res }) => {
+  gated(ACCOUNT.passkeys, async ({ host }) => {
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
+    return accountPasskeys(host.keys.file, await keys.signingKey());
   }),
-  route('POST', '/api/person/account/passkeys/link', async ({ host, res }) => {
+  gated(ACCOUNT.passkeyLink, async ({ host }) => {
     const keys = await personKeys(host);
-    send(res, 200, await passkeyLink(host.keys.file, await keys.signingKey()));
+    return passkeyLink(host.keys.file, await keys.signingKey());
   }),
-  route('POST', '/api/person/account/passkeys/remove', async ({ host, req, res }) => {
-    const { id, label } = await readChecked(req, body({ id: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/), label: z.string().max(200) }));
+  gated(ACCOUNT.removePasskey, async ({ host, req, body: read }) => {
+    const { id, label } = await read(body({ id: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/), label: z.string().max(200) }));
     await accountAct(req.headers, host.keys.file, { kind: 'passkey-remove', id, label });
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
+    return accountPasskeys(host.keys.file, await keys.signingKey());
   }),
-  route('POST', '/api/person/account/email-passkeys', async ({ host, req, res }) => {
-    const { on } = await readChecked(req, body({ on: z.boolean() }));
+  gated(ACCOUNT.emailPasskeys, async ({ host, req, body: read }) => {
+    const { on } = await read(body({ on: z.boolean() }));
     await accountAct(req.headers, host.keys.file, { kind: 'email-passkeys', on });
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
+    return accountPasskeys(host.keys.file, await keys.signingKey());
   }),
   // server's page; this device goes on as one vouched for. Your recovery key stays yours.
-  route('POST', '/api/person/account/move-in', async ({ host, req, res }) => {
-    const { server, grant } = await readChecked(req, body({ server: given('server'), grant: Grant }));
+  gated(ACCOUNT.moveIn, async ({ host, body: read }) => {
+    const { server, grant } = await read(body({ server: given('server'), grant: Grant }));
     const origin = serverOrigin(server);
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     const signing = (await keys.signingKey()).publicKey.toString('hex');
-    const finish = async (m: MoveInPending): Promise<void> => {
+    const finish = async (m: MoveInPending): Promise<{ person: PersonInfo }> => {
       const you = withoutSeal(await youSource(host));
       const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host), box: (await boxKeys(host.keys.file)).publicKey.toString('hex') }, ...(you ? { you } : {}) });
       await keysDo(async () => void (await keys.movedAway(done.event, m.key)));
@@ -182,7 +187,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
       await personChanged(host);
       host.person.accountServer?.();
       host.log(`your identity was moved to an account on ${m.server} (0611)`);
-      send(res, 200, { person: await hostPerson(host) });
+      return { person: await hostPerson(host) };
     };
     // A move begun before whose answer was lost (0702, M9): finished first, as the server may keep your identity already
     // (it answers the same move again), so that this device and the server never both hold it.
@@ -205,7 +210,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     // Kept before the server is asked, so that a lost answer is asked for again.
     await keys.keepMoveInPending(m);
     try {
-      await finish(m);
+      return await finish(m);
     } catch (e) {
       if (e instanceof HttpError && e.status < 500) {
         await keys.keepMoveInPending(null);
@@ -218,8 +223,8 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
   // this device moves your identity from them to a key of its own (by your recovery key first, where the server kept that
   // too, which makes you a new one to save). The server deletes your account after. Where that last step fails, nothing
   // the server kept can act as you any longer all the same: said (`leftOnServer`), for you to ask whoever runs it to delete it.
-  route('POST', '/api/person/account/move-out', async ({ host, req, res }) => {
-    const { grant } = await readChecked(req, body({ grant: Grant }));
+  gated(ACCOUNT.moveOut, async ({ host, body: read }) => {
+    const { grant } = await read(body({ grant: Grant }));
     const file = host.keys.file;
     const account = await readAccount(file);
     if (!account) throw new HttpError(404, 'No server keeps your identity: it is in your own control already');
@@ -246,6 +251,6 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     await personChanged(host);
     host.person.accountServer?.();
     host.log(`your identity was taken back from ${account.server}, kept on this device now (0611)`);
-    send(res, 200, { person: await hostPerson(host), recoveryMade, ...(leftOnServer ? { leftOnServer } : {}) });
+    return { person: await hostPerson(host), recoveryMade, ...(leftOnServer ? { leftOnServer } : {}) };
   }),
 ];

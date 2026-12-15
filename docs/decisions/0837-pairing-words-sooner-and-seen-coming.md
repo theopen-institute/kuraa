@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0748, 0515]
 ---
-# 0836 · Pairing words sooner, and seen coming
+# 0837 · Pairing words sooner, and seen coming
 
 **Status: done.** The owner (2026-12-15) found the four words in *Invite people…* slow to come, above all after *Make
 another*, and nothing showing that they were coming: under the link the dialog said only *Making a code…*, in small

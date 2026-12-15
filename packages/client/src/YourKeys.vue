@@ -34,7 +34,7 @@ import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
-import type { SucceedsInfo } from './apiTypes.js';
+import type { SucceedsInfo } from '@kuraa-writer/core-routes';
 import { switchPerson } from './people.js';
 import PairingCode from './PairingCode.vue';
 import IdentityTroubleDialog from './IdentityTroubleDialog.vue';

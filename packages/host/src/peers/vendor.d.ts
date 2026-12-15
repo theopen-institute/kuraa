@@ -167,6 +167,11 @@ declare module 'hyperdht' {
     randomized: boolean;
     /** Others cannot reach this node without its help (a router in the way). */
     firewalled: boolean;
+    /** Its address as the DHT's nodes see it (its router's, on the internet): null until they have said. */
+    readonly host: string | null;
+    readonly port: number;
+    /** Whether the DHT's nodes answer it. */
+    readonly online: boolean;
     destroyed: boolean;
     /** DHT nodes it knows, to start from next time. */
     toArray(opts?: { limit?: number }): { host: string; port: number }[];

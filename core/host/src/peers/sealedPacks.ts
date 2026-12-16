@@ -21,7 +21,8 @@
 //
 // A **carrier** (step 4: a server of a sealed workspace) reads no space. It is told every reader's log of the
 // workspace, keeps each bound to a current reader's signing key whole, unopened (no key: its blocks as they came,
-// sealed), and so passes them on to readers who meet it and not each other. It counts what it keeps against each
+// sealed), and so passes them on to readers who meet it and not each other; one it keeps already it keeps on once its
+// key is cut, while that key's person reads the space still (0859), as readers read it (0830). It counts what it keeps against each
 // log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more (a week after, UNREAD_GRACE_MS, so
 // that what that device lent comes back to it first: 0756), and clears what the log's own device says it keeps no more
 // (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
@@ -78,6 +79,9 @@ export const BACKUP_PACKS = 'refs/kuraa/backup-packs/';
 
 /** The most a carrier keeps of one signer's logs (0073, step 4: a flood costs its maker alone): 20 GiB. */
 export const CARRY_MOST = 20 * 1024 ** 3;
+
+/** The most of a device's former logs of a space it remembers as its own (0859), one for each signing key it had. */
+const MOST_FORMER = 8;
 
 /** How long a log's reader waits for its peers to say how long it is, before reading what it has (readLog). */
 const UPDATE_WAIT = 10_000;
@@ -319,9 +323,11 @@ interface State {
   /**
    * `base`: where its first pack built on others' logs (0757), about how large their snapshot was: its own comes then.
    * `data`: the shelves its last pack carried (the everyone-space's). `large`, `lent`, `lentChecks`: where its large
-   * files are, and its blocks cleared once a carrier held them (0756).
+   * files are, and its blocks cleared once a carrier held them (0756). `named`: the log's name in the store, where it
+   * is not the first, `packs/<space>`; `former`: the logs this device wrote the space in before, bound to signing keys
+   * it has no more (0859: cut in a rotation or a recovery), the latest last.
    */
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; data?: Record<string, string>; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; data?: Record<string, string>; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[]; named?: string; former?: PackLogBinding[] }>;
   /**
    * `large`: where each of its packs this device took holds a large file whole, while its log keeps the pack; `lent`,
    * `lentChecks`: its blocks cleared here once a carrier held them, on a device that let go of past versions (0756).
@@ -503,16 +509,25 @@ export class SealedPacks {
   /** This device's own logs, opened: one session each, its sealing set before each append. */
   private readonly mineOpen = new Map<string, { core: Core; sealing: SpaceSealing }>();
 
-  /** A log's core, opened (this device's by its name, another's by its key), sealed by the space's keys. */
-  private async core(binding: PackLogBinding, mine: boolean): Promise<{ core: Core; sealing: SpaceSealing }> {
-    const open = mine ? this.mineOpen.get(binding.space) : undefined;
+  /**
+   * A log's core, opened (this device's by its name, another's by its key), sealed by the space's keys. This device's
+   * is named as its state says (`named`, given where the state does not say it yet: a log being begun).
+   */
+  private async core(binding: PackLogBinding, mine: boolean, named?: string): Promise<{ core: Core; sealing: SpaceSealing }> {
+    const name = mine ? (named ?? (await this.load()).mine[binding.space]?.named ?? `packs/${binding.space}`) : null;
+    const open = name ? this.mineOpen.get(name) : undefined;
     if (open) return open;
     const store = await this.open();
     const sealing = new SpaceSealing((epoch) => this.ctx.keyring.open(binding.space, epoch));
-    const core = mine ? store.get({ name: `packs/${binding.space}`, encryption: sealing }) : store.get({ key: Buffer.from(binding.core, 'hex'), encryption: sealing });
+    const core = name ? store.get({ name, encryption: sealing }) : store.get({ key: Buffer.from(binding.core, 'hex'), encryption: sealing });
     await core.ready();
-    if (mine) this.mineOpen.set(binding.space, { core, sealing });
+    if (name) this.mineOpen.set(name, { core, sealing });
     return { core, sealing };
+  }
+
+  /** Whether a log is one this device writes, or wrote before under a signing key it has no more (0859). */
+  private ownLog(state: State, core: string): boolean {
+    return Object.values(state.mine).some((m) => m.binding.core === core || !!m.former?.some((f) => f.core === core));
   }
 
   /**
@@ -587,7 +602,15 @@ export class SealedPacks {
 
   private async pack(space: string, refs: Record<string, string>, me: KeyPair, readersChanged: boolean, shelves: Record<string, string>): Promise<void> {
     const state = await this.load();
-    const before = state.mine[space];
+    const held = state.mine[space];
+    // Its log bound to a signing key this device has no more (0859): cut in a rotation of its person's recovery key, or
+    // left behind in a recovery (0806, 0830). Its readers and carriers judge what it writes by that key's cut, and take
+    // nothing written after it, so its packs go to a new log, bound to its key now, begun as a log is (on others' logs,
+    // or a snapshot); the old one is left to carriers and readers as what it wrote while it was its.
+    const myKey = me.publicKey.toString('hex');
+    const rebound = !!held?.binding.by && held.binding.by !== myKey;
+    const before = rebound ? undefined : held;
+    const named = rebound ? `packs/${space}/${myKey.slice(0, 16)}` : undefined;
     const same = (a: Record<string, string>, b: Record<string, string>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
     if (before && same(before.refs, refs) && same(before.data ?? {}, shelves)) {
       if (readersChanged) await this.ctx.keyring.prepare(space);
@@ -596,8 +619,8 @@ export class SealedPacks {
     const ready = await this.ctx.keyring.prepare(space);
     if (!ready) return;
     const git = this.ctx.git();
-    const binding = before?.binding ?? { space, core: '', by: '', sig: '' };
-    const { core, sealing } = await this.core(binding, true);
+    const binding = before ? before.binding : { space, core: '', by: '', sig: '' };
+    const { core, sealing } = await this.core(binding, true, named);
     if (!before) Object.assign(binding, bindLog(this.ctx.workspace(), space, core.key!.toString('hex'), me));
     // A log's first pack builds on what this device has taken of the space from others' logs, where it has taken any
     // (0757): their readers have it too, so a device need not send the whole history again, nor hold it.
@@ -672,8 +695,17 @@ export class SealedPacks {
       // Its blocks cleared once a carrier held them, kept as they were (lendLogs, auditLent).
       ...(before?.lent !== undefined ? { lent: before.lent } : {}),
       ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
+      ...((named ?? before?.named) ? { named: named ?? before!.named } : {}),
+      ...(rebound ? { former: [...(held!.former ?? []), held!.binding].slice(-MOST_FORMER) } : before?.former?.length ? { former: before.former } : {}),
     };
     await this.save();
+    if (rebound) {
+      this.ctx.log(`peers: this device's pack log of a space was bound to a signing key it has no more (${held!.binding.by.slice(0, 8)}…): its packs go to a new log (${binding.core.slice(0, 8)}…), bound to its key now`);
+      const old = held!.named ?? `packs/${space}`;
+      const open = this.mineOpen.get(old);
+      this.mineOpen.delete(old);
+      await open?.core.close().catch(() => undefined);
+    }
     // What it let go of followed to where the snapshot says it is, before the packs before it are cleared (0769).
     if (leaving) await this.followOwn(binding.core, at, leaving);
     if (snapshot) await this.clear(core, snapshots);
@@ -906,7 +938,7 @@ export class SealedPacks {
     let again = false;
     for (const v of m.logs.slice(0, 10_000)) {
       const b = readBinding(this.ctx.workspace(), v);
-      if (!b || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
+      if (!b || b.by === me || this.ownLog(state, b.core)) continue;
       // Where the log's latest snapshot is, as the device says: read from there by one that has not read so far (readLog).
       const latest = saidSnapshot(v);
       // Not read here, its signer reading it: carried, where this device carries for others (step 6).
@@ -952,7 +984,7 @@ export class SealedPacks {
 
   /**
    * Logs said to a carrier (0073, step 4): each kept where it is bound to the signing key of someone who reads its
-   * space now, as the policy says, whoever passed it on; and where the log's own device says where its latest snapshot
+   * space now, as the policy says, whoever passed it on (a key cut since keeps on it what it carries: 0859); and where the log's own device says where its latest snapshot
    * is, the log kept from the older of its last two on.
    */
   private async takeCarried(link: PeerLink, m: LogsMessage): Promise<void> {
@@ -1087,9 +1119,10 @@ export class SealedPacks {
     let gone = false;
     const now = Date.now();
     for (const [key, x] of Object.entries(state.carried ?? {})) {
-      const reads = r.reads(r.personOfKey.get(x.binding.by), x.binding.space);
-      // Its signer reads it no more: kept a while (UNREAD_GRACE_MS), so that what their device let go of, and lent to
-      // carriers, comes back to it first (0756).
+      const reads = r.signerReads(x.binding.by, x.binding.space);
+      // Its signer reads it no more (its key no reader's, now or once: a key cut while its person reads the space still
+      // is kept on, 0859, as readers read it, 0830): kept a while (UNREAD_GRACE_MS), so that what their device let go
+      // of, and lent to carriers, comes back to it first (0756).
       if (!reads && x.unread === undefined) {
         x.unread = now;
         gone = true;
@@ -1268,7 +1301,7 @@ export class SealedPacks {
         continue;
       }
       const b = readBinding(this.ctx.workspace(), v);
-      if (!b || b.space !== m[1] || b.core !== m[2] || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
+      if (!b || b.space !== m[1] || b.core !== m[2] || b.by === me || this.ownLog(state, b.core)) continue;
       if (!r.reads(mine, b.space) || !r.signerReads(b.by, b.space)) continue;
       const latest = saidSnapshot(v);
       const known = state.theirs[b.core];
@@ -1375,7 +1408,9 @@ export class SealedPacks {
   async versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null> {
     const state = await this.load();
     const own = Object.values(state.mine).find((m) => m.binding.core === place.log);
-    const binding = own?.binding ?? state.theirs[place.log]?.binding;
+    // A former log of this device's (0859): opened by its key, as another's, its blocks here or with its carriers.
+    const former = Object.values(state.mine).flatMap((m) => m.former ?? []).find((f) => f.core === place.log);
+    const binding = own?.binding ?? former ?? state.theirs[place.log]?.binding;
     if (!binding) return null;
     // Another's log not read here yet is opened for this alone (a session of its own, closed after).
     const cached = own ? (await this.core(binding, true)).core : this.cores.get(place.log);

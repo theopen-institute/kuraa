@@ -98,6 +98,8 @@ function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Poli
 interface Device {
   name: string;
   of: typeof ada | null;
+  /** Its device key: what its links are known by, kept as its signing key changes (rotated: 0859). */
+  key: string;
   signing: { publicKey: Buffer; secretKey: Buffer };
   box: BoxPair;
   dir: string;
@@ -111,7 +113,7 @@ interface Device {
   carriedTaken: number;
 }
 
-const world = { policy: policyWith([ada, bo]), devices: [] as Device[] };
+const world = { policy: policyWith([ada, bo]), devices: [] as Device[], /** Signing keys cut since (0830), whose person each was. */ once: new Map<string, string>() };
 const dirs: string[] = [];
 const streams: NoiseSecretStream[] = [];
 const closing: (() => Promise<unknown>)[] = [];
@@ -125,6 +127,7 @@ afterEach(async () => {
   for (const d of world.devices.splice(0)) await d.packs.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   world.policy = policyWith([ada, bo]);
+  world.once.clear();
 });
 
 /** Who each signing key is, and what each device's keys are sealed to (its box key: these devices name no X-Wing key). */
@@ -143,7 +146,7 @@ const sealing = () => {
     e.seals.push(hex(d.box));
     people.set(d.of.id, e);
   }
-  return { people, personOfKey, sealOfKey, boxOfKey };
+  return { people, personOfKey, onceOfKey: new Map(world.once), sealOfKey, boxOfKey };
 };
 
 /** A link from one device to another: each message checked as a link checks it, and taken by the other in turn. */
@@ -151,7 +154,7 @@ class FakeLink {
   accepted = true;
   closed = false;
   readonly test = net.test;
-  constructor(readonly from: Device, readonly to: Device, readonly conn: NoiseSecretStream, readonly key = hex(to.signing)) {}
+  constructor(readonly from: Device, readonly to: Device, readonly conn: NoiseSecretStream, readonly key = to.key) {}
   send(m: unknown) {
     const checked = checkMessage(JSON.parse(JSON.stringify(m)));
     if (!('m' in checked)) throw new Error(`not a message: ${JSON.stringify(checked)}`);
@@ -204,9 +207,10 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   git(dir, 'init', '-q', '-b', 'main');
   const state = join(dir, '.git', 'kuraa');
   mkdirSync(state, { recursive: true });
-  const d = { name, of, signing: crypto.keyPair(), box: box(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
+  const signing = crypto.keyPair();
+  const d = { name, of, key: hex(signing), signing, box: box(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
   const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing() } as unknown as Identity;
-  const personOfDevice = (k: string) => world.devices.find((x) => hex(x.signing) === k)?.of?.id ?? null;
+  const personOfDevice = (k: string) => world.devices.find((x) => x.key === k)?.of?.id ?? null;
   d.ring = new SpaceKeyring({
     stateDir: () => state,
     workspace: () => WS,
@@ -237,11 +241,14 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     log: () => undefined,
     taken: () => undefined,
     carrier: () => d.carrier,
-    isCarrier: (k) => !!world.devices.find((x) => hex(x.signing) === k)?.carrier,
+    isCarrier: (k) => !!world.devices.find((x) => x.key === k)?.carrier,
     sealed: () => false,
     carriesForOthers: () => false,
-    signingKeyOf: async (k) => k,
-    myKey: () => hex(d.signing),
+    signingKeyOf: async (k) => {
+      const x = world.devices.find((y) => y.key === k);
+      return x ? hex(x.signing) : k;
+    },
+    myKey: () => d.key,
     carriedTaken: () => void d.carriedTaken++,
   });
   world.devices.push(d);
@@ -436,6 +443,47 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     expect(git(s.dir, 'for-each-ref', SEALED_SPACES)).toBe('');
     expect(holds(join(s.dir, '.git', 'kuraa', 'pack-logs'), Buffer.from('carried, never read'))).toBe(false);
     expect(await s.ring.open(SPACE, await epochOf(a, log, 0))).toBeNull();
+  }, 60_000);
+});
+
+describe('a log bound to a signing key cut since (0859)', () => {
+  it('is kept by its carriers, and the device\'s packs go to a new log bound to its key now, carried and taken in', async () => {
+    const a = device('ada', ada);
+    const b = device('bo', bo);
+    const s = device('server', null, { carrier: true });
+    await join2(a, s);
+    await join2(b, s);
+    await join2(a, b);
+    const first = commit(a, 'plan.md', 'before the key was rotated\n');
+    await moved(a);
+    const before = ownLog(a);
+    await until(() => refOr(b.dir, sealedRef(a)) === first, 20_000, 'Ada’s first pack taken in on Bo’s device');
+
+    // Ada's recovery key rotated (0806): her device signs with a new key, the old one cut, hers once.
+    world.once.set(hex(a.signing), ada.id);
+    a.signing = crypto.keyPair();
+    for (const d of [a, b, s]) d.packs.sayAll();
+    await settle();
+    const second = commit(a, 'plan.md', 'after the key was rotated\n');
+    await moved(a);
+    const after = ownLog(a);
+    expect(after).not.toBe(before);
+    const mine = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { by: string }; former?: { core: string }[] }> }).mine[SPACE]!;
+    expect(mine.binding.by).toBe(hex(a.signing));
+    expect(mine.former?.map((f) => f.core)).toEqual([before]);
+    // The new log carried whole by the server, the old one kept there too (what she wrote while the key was hers).
+    const length = (await a.packs.held(after))!.length;
+    await until(async () => ((await s.packs.carriedHeld(after))?.held.length ?? 0) === length, 20_000, 'the new log carried whole');
+    expect(await s.packs.carriedHeld(before)).not.toBeNull();
+    // Bo takes the work after the rotation in, under Ada's key now.
+    await until(() => refOr(b.dir, sealedRef(a)) === second, 20_000, 'Ada’s pack after the rotation taken in on Bo’s device');
+    // Ada's device takes none of her old log in as another's.
+    expect(git(a.dir, 'for-each-ref', SEALED_SPACES)).toBe('');
+
+    // A third pack goes to the new log, as any after it.
+    commit(a, 'plan.md', 'and later\n');
+    await moved(a);
+    expect(ownLog(a)).toBe(after);
   }, 60_000);
 });
 

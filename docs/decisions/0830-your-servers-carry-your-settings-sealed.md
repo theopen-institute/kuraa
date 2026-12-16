@@ -5,6 +5,10 @@ changes: [0072, 0778, 0806, 0828]
 ---
 # 0830 · Your servers carry your settings, sealed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-15); built.** Told that after every computer is lost, settings come back only
 from a server device of yours (0806 step 3), which runs only while opened with your passkey, the owner asked: *"Also
 fix the meeting place bug and make servers able to carry sealed settings workspaces."*

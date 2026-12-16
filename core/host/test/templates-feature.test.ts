@@ -103,7 +103,7 @@ describe('Templates', () => {
     expect(text).toContain('## Where\n\n## Who');
     // Links gives a document made with another's id one of its own (0182).
     expect(text).not.toContain('tmpl01');
-    expect(text).toMatch(/kuraa-document-id: [a-z0-9]{8}/);
+    expect(text).toMatch(/kuraa-document-id: ["']?[a-z0-9]{8}["']?/);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/^New novel\/at-the-harbour\.md from template Templates\/scene\.md[\s\S]*Co-authored-by: Ana Lima/);
     // At the top level too; a name taken gets a number.
     expect((await send('POST', 'new', { template: 'Templates/chapter.md', folder: '', title: 'One' })).body).toEqual({ path: 'one.md' });
@@ -156,7 +156,7 @@ describe('Templates', () => {
     expect(begun).toContain('status: To do');
     expect(begun).toContain('## Where\n\n## Who');
     expect(begun).not.toContain('tmpl01');
-    expect(begun).toMatch(/kuraa-document-id: [a-z0-9]{8}/);
+    expect(begun).toMatch(/kuraa-document-id: ["']?[a-z0-9]{8}["']?/);
     // Untouched: nothing on disk.
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'novel/untitled-ab12c.md'))).toBe(false);

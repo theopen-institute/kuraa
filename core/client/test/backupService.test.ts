@@ -81,4 +81,31 @@ describe('your backups, as the page gives them', () => {
     expect(told.some((x) => x?.backups[0]?.name === 'a')).toBe(false);
     expect(told.at(-1)?.backups[0]?.name).toBe('b');
   });
+
+  it('keep one removed removed, though a read begun before the removal answers after it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const none = { canManage: true, kinds: [], backups: [] } as unknown as Backups;
+    let answer: (b: Backups) => void = () => undefined;
+    let reads = 0;
+    const api = {
+      // The first read answers at once; the next (the feed saying a sync's progress) only once the removal has.
+      backups: () => (++reads === 1 ? Promise.resolve(backupsOf('one')) : new Promise<Backups>((resolve) => (answer = resolve))),
+      removeBackup: async () => none,
+    } as unknown as HostApi;
+    feedSays(api, ['backups']);
+    const queries = makeQueryClient();
+    const { service } = pageBackups(() => api, queries);
+    const told: (Backups | null)[] = [];
+    service.onChange((x) => told.push(x));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.now()?.backups[0]?.name).toBe('one');
+    void queries.invalidateQueries({ queryKey: hostQueryKey(api, 'backups') });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toBe(2);
+    await service.remove('one');
+    answer(backupsOf('one'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.now()?.backups).toEqual([]);
+    expect(told.at(-1)?.backups).toEqual([]);
+  });
 });

@@ -45,6 +45,9 @@ export function pageBackups(api: () => HostApi, client: QueryClient): PageBackup
   async function change(fn: (of: HostApi) => Promise<Backups>): Promise<Backups> {
     const of = api();
     const backups = await fn(of);
+    // A read begun before the change landed (the feed saying a sync's progress) would otherwise answer after it, with
+    // the backups as they were: one removed shown again, until the next change.
+    await client.cancelQueries({ queryKey: keyOf(of), exact: true });
     // Under the workspace it was changed in: told, where that is the one open.
     client.setQueryData(keyOf(of), backups);
     return backups;

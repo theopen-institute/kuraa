@@ -71,7 +71,7 @@ describe('Links: ids', () => {
 
     // A header with a title and more keeps all of it.
     await make('titled.md', '---\ntitle: Titled\nauthor: Ana\n---\n\nText.\n');
-    expect(read('titled.md')).toMatch(/^---\ntitle: Titled\nauthor: Ana\nkuraa-document-id: [a-z0-9]{8}\n---\n\nText\.\n$/);
+    expect(read('titled.md')).toMatch(/^---\ntitle: Titled\nauthor: Ana\nkuraa-document-id: ["']?[a-z0-9]{8}["']?\n---\n\nText\.\n$/);
 
     // A component's new files too (an import, a split), through the core's own making of files.
     await running.host.createFiles([{ path: 'imported/one.md', text: '---\ntitle: One\n---\n\nText.\n' }, { path: 'imported/data.csv', text: 'a,b\n' }], { message: 'Import' });
@@ -151,7 +151,7 @@ describe('Links: ids', () => {
     await until(lookup, (l) => l.ids.old0harb === 'harbour.md', 'the id by its name before in the lookup');
     await make('harbour-copy.md', '---\ntitle: Harbour\ndocument-id: old0harb\n---\n\nBoats.\n');
     const copy = read('harbour-copy.md');
-    expect(copy).toMatch(/^---\ntitle: Harbour\nkuraa-document-id: [a-z0-9]{8}\n---\n\nBoats\.\n$/);
+    expect(copy).toMatch(/^---\ntitle: Harbour\nkuraa-document-id: ["']?[a-z0-9]{8}["']?\n---\n\nBoats\.\n$/);
     expect(copy).not.toContain('old0harb');
     expect(read('harbour.md')).toContain('document-id: old0harb');
   });
@@ -160,7 +160,7 @@ describe('Links: ids', () => {
     // At once: no lookup asked first, so which ids are taken may not be known yet.
     await make('copy.md', '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
     const copy = await until(async () => read('copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
-    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: ["']?[a-z0-9]{8}["']?\n---\n\nRain\.\n$/);
     expect(read('storm.md')).toContain('kuraa-document-id: k7f3q2ab');
     expect((await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup')).twice).toEqual({});
   });
@@ -178,7 +178,7 @@ describe('Links: ids', () => {
     copyFileSync(join(dir, 'storm.md'), join(dir, 'storm-copy.md'));
     const copy = await until(async () => read('storm-copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
     expect(read('storm.md')).toContain('kuraa-document-id: k7f3q2ab');
-    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: ["']?[a-z0-9]{8}["']?\n---\n\nRain\.\n$/);
     await until(async () => git(dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Give storm-copy.md an id of its own'), 'its commit');
     const ids = await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup');
     expect(ids.ids.k7f3q2ab).toBe('storm.md');

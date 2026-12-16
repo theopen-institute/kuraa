@@ -1,0 +1,14 @@
+{
+  "name": "@kuraa-writer/kuraa",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "description": "The kuraa program (0762, 0838): one command, a host or, with `server`, a server; its command lines, its help, installing and updating itself. What a server is and does is @kuraa-writer/server's.",
+  "type": "module",
+  "dependencies": {
+    "@kuraa-writer/host": "workspace:*",
+    "@kuraa-writer/language-en": "workspace:*",
+    "@kuraa-writer/own-components": "workspace:*",
+    "@kuraa-writer/server": "workspace:*"
+  }
+}

@@ -5,6 +5,10 @@ changes: [0475]
 ---
 # 0784 · A causal diagram drawn as other drawing apps draw
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14); built.** The owner: *"the interface for dagitty isn't very good. Look at
 how other diagram drawing apps work, and propose a better interface. It should be easy to build new diagrams in an
 intuitive and clear way."* The proposal (a design canvas of four screens) was accepted as it stood: *"yes, write it up

@@ -12,7 +12,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { linksFeature } from '@kuraa-writer/links';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { startHost, type RunningHost } from './kuraa-host.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

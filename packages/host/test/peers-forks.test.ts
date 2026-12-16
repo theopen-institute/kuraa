@@ -17,7 +17,7 @@ import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { peerCommand } from '../src/peers/cli.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceKeysFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
 
 describe('someone who lost their identity (0686)', () => {

@@ -7,19 +7,19 @@
 //   pnpm exec tsx scripts/may-lists.ts           write them
 //   pnpm exec tsx scripts/may-lists.ts --check   only say which differ
 import console from 'node:console';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
 import { pointsUsed, sourceFiles, vueAwareHost } from '../packages/component-test/src/sources.js';
 import { MAY, manifestProblem } from '../packages/host/src/manifest-schema.js';
+import { workspacePackages } from './package-folders.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 
-const packages = readdirSync(join(ROOT, 'packages'))
-  .map((d) => join(ROOT, 'packages', d))
-  .filter((d) => existsSync(join(d, 'package.json')))
+const packages = workspacePackages(ROOT)
+  .map(({ dir }) => dir)
   .map((dir) => ({ dir, file: join(dir, 'package.json'), pkg: JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; kuraa?: { may?: string[] } } }))
   .filter((x) => x.pkg.kuraa !== undefined);
 const files = new Map(packages.map((x) => [x.dir, sourceFiles(x.dir)]));

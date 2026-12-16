@@ -9,7 +9,7 @@ import { pdfFile } from '@kuraa-writer/format-pdf';
 import { searchFeature, type SearchResult } from '@kuraa-writer/search';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { pagesPdf } from '../../../tests/e2e/pdfs.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const PDF = pagesPdf([['A survey of the shore', 'Kelp grows in the shallows'], ['Notes', 'The lugworm casts on the sand at low tide']]);

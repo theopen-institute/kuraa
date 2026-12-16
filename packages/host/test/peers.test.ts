@@ -5,7 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { mergeLines, type DocumentType } from '@kuraa-writer/kernel';
 import { searchFeature } from '@kuraa-writer/search';
 import { codeFeature, outputTimings } from '@kuraa-writer/code';

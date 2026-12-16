@@ -12,13 +12,12 @@ import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-mess
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
 import { manifestProblem, startHost, type RunningHost, type RunOptions } from './kuraa-host.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
+import { standardFormatManifests, standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
 import { Runner } from '../src/runner.js';
 import { runProviders } from '../src/run-providers.js';
 import { codeFeature, STANDARD_CODE, withCode } from './code-features.js';
 import { manifestOf } from './manifest-of.js';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');

@@ -33,7 +33,7 @@
     "uses": {
       "kuraa.commit-line": "1.0",
       "kuraa.file-marks": "1.0",
-      "coding.codebook": "1.2",
+      "coding.codebook": "1.3",
       "coding.scopes": "1.0",
       "coding.links": "1.0",
       "editor.underTitle": "1.0",

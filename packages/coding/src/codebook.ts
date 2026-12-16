@@ -253,6 +253,17 @@ export function synonymsOf(book: Codebook, id: string): string[] {
 }
 
 /**
+ * The codes merged into a code (and into those, all through), each by its id and name, in order of their names (0843):
+ * each may be separated from it again, as nothing it coded was rewritten.
+ */
+export function mergedInto(book: Codebook, id: string): { id: string; label: string }[] {
+  return book.codes
+    .filter((c) => c.replacedBy && !c.deleted && c.id !== id && resolveCode(book, c.id)?.id === id)
+    .map((c) => ({ id: c.id, label: c.label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/**
  * A code and every code under it (its children, theirs…), and those merged into
  * any of them. A code merged away counts only as what replaces it, whatever it
  * was under before.

@@ -2,7 +2,7 @@
 // from what a session has run, and what is said of it beside a chunk.
 import { describe, expect, it } from 'vitest';
 import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa-writer/page-kit';
-import { adviseChunk, behind, describeBehind, latestStep } from '../src/behind.js';
+import { adviseChunk, behind, describeBehind, keptHere, latestStep, standing, startsFrom } from '../src/behind.js';
 
 /** A stand-in for a chunk's code's hash: what matters is that two codes differ. */
 const hashText = (code: string) => `h:${code}`;
@@ -96,5 +96,50 @@ describe('what is said beside a chunk', () => {
     });
     // The session not known here (another engine's): nothing offered.
     expect(adviseChunk(state({ above: [a, edited], session: null }))).toBeNull();
+  });
+});
+
+describe('a chunk with keys (0842)', () => {
+  const a = { ...chunk(0, 'library(x)', 'libs'), key: 'k1' };
+  const b = { ...chunk(1, 'df <- read()'), key: 'k2' };
+  const c = { ...chunk(2, 'plot(df)'), key: 'k3' };
+  const state = (o: Partial<CodeChunkState>): CodeChunkState => ({
+    chunk: { ...c, engine: 'r' }, above: [a, b], outputAfter: [step(a), step(b)], session: [step(a), step(b)], from: 'k2', ...o,
+  });
+
+  it('says an output up to date where it was made with its key as it is, on the state above it', () => {
+    expect(adviseChunk(state({ output: { key: 'k3', from: 'k2', at: 'k2' }, state: { at: 'k3', kept: [], keeps: false } }))).toBeNull();
+  });
+
+  it('marks one that ran out of order, or after the chunks above changed in a way their steps do not show', () => {
+    expect(adviseChunk(state({ output: { key: 'k3', from: 'k2', at: null } }))?.marker?.text).toBe('ran out of order');
+    // Chunk 2's code is the same, but the key above it is another (a chunk deleted above, an option changed).
+    expect(adviseChunk(state({ from: 'k2b', output: { key: 'k3', from: 'k2', at: 'k2' } }))?.marker?.text).toBe('chunks above changed since');
+    expect(adviseChunk(state({ chunk: { ...c, key: 'k3b', engine: 'r' }, output: { key: 'k3', from: 'k2', at: 'k2' } }))?.marker?.text).toBe('options changed since');
+  });
+
+  it('rebuilds from the nearest state above that the session holds or keeps, and offers nothing where it holds the one above', () => {
+    expect(adviseChunk(state({ state: { at: 'k2', kept: [], keeps: false } }))).toBeNull();
+    // The session went on to chunk 3 and the data changed: from the state kept after the libraries.
+    expect(adviseChunk(state({ from: 'k2b', above: [a, { ...b, key: 'k2b' }], state: { at: 'k3', kept: ['k1'], keeps: true } }))?.runFirst).toEqual({
+      label: 'Rebuild above',
+      title: 'Run the chunk above again, from the state kept after chunk “libs”, so this chunk sees the code above as it now reads.',
+      chunks: [1],
+    });
+    // The state above it is kept: Run starts from it, nothing to run first.
+    expect(adviseChunk(state({ state: { at: 'k3', kept: ['k1', 'k2'], keeps: true } }))).toBeNull();
+    expect(startsFrom(state({ state: { at: 'k3', kept: ['k1', 'k2'], keeps: true } }))).toBe('Runs from the state kept after chunk 2: what ran after it is not kept.');
+    // Keeping nothing, and holding what no reading makes: as the steps say (0024).
+    expect(adviseChunk(state({ above: [a, { ...b, codeHash: 'h:other', key: 'k2b' }], from: 'k2b', state: { at: null, kept: [], keeps: false } }))?.runFirst?.chunks).toEqual([1]);
+  });
+
+  it('shows how its output stands, and whether the state after it is kept', () => {
+    const run = { id: 'r', chunk: { label: null, index: 2, codeHash: c.codeHash }, state: 'done' as const, outputs: [], by: { name: 'Ada', color: '#000' }, queuedAt: '', finishedAt: null, ms: null };
+    expect(standing({ last: null, stale: false }, undefined).is).toBe('none');
+    expect(standing({ last: run, stale: false }, undefined).is).toBe('fresh');
+    expect(standing({ last: run, stale: true }, undefined).is).toBe('old');
+    expect(standing({ last: { ...run, state: 'failed' }, stale: false }, undefined).is).toBe('old');
+    expect(standing({ last: run, stale: false }, { text: 'ran out of order', title: 'why' })).toEqual({ is: 'old', title: 'Out of date. why' });
+    expect(keptHere(state({ state: { at: 'k3', kept: ['k3'], keeps: true } }))).toEqual({ kept: true, here: true });
   });
 });

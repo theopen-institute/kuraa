@@ -17,7 +17,7 @@ import { contribute, defineHost, type PersonContext } from '../../packages/host-
 import { REFERENCE_SOURCES, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { pandocMarkdown } from '../../packages/format-pandoc/src/index.js';
 import { SettingsStore, startHost, startHub, type RunningHost } from '../../packages/host/test/kuraa-host.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { markdownToNote as toNote, noteTitle, noteToMarkdown as toMarkdown, roundTrip as tripOf, type NoteWriting } from '../../packages/references-zotero/src/note.js';
 import { KEYS } from './env.js';
 import { openComponents } from './settings.js';

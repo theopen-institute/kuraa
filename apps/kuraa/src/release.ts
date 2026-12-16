@@ -28,7 +28,7 @@ import { releaseTopics, serverTopics } from './help.js';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
-import { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
+import { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from '@kuraa-writer/server';
 
 declare const __KURAA_SERVER__: ServerBuild;
 const build = __KURAA_SERVER__;

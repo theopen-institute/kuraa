@@ -1,8 +1,9 @@
-// A code chunk's run controls and output (0322), drawn for the core's chunk view (CodeService.drawChunks): how a run
-// waiting or under way stands, Stop, Run and what to run first (behind.ts), and the latest output, with who ran it,
-// where, when and for how long, and whether it may be out of date. Moved here from the client (nodeviews.ts, runs.ts).
+// A code chunk's run controls and output (0322), drawn for the core's chunk view (CodeService.drawChunks): how its output
+// stands and whether the state after it is kept (0842), how a run waiting or under way stands, Stop, Run and what to
+// run first (behind.ts), and the latest output, with who ran it, where, when and for how long, and whether it may be
+// out of date. Moved here from the client (nodeviews.ts, runs.ts).
 import { CODE_RUN_KEYS, type CodeChunkView, type CodeOutput, type CodeRun } from '@kuraa-writer/page-kit';
-import { adviseChunk } from './behind.js';
+import { adviseChunk, keptHere, standing, startsFrom } from './behind.js';
 import { S } from './strings.js';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -46,6 +47,15 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     }
     const { last, pending, stale, unavailable, runsOn, askedHere, error } = st;
     const advice = adviseChunk(st.chunk);
+    // How its output stands, and whether the state after it is kept (0842): before Run.
+    const stands = standing(st, advice?.marker);
+    const { kept, here } = keptHere(st.chunk);
+    const mark = el('span', `code-chunk-standing code-chunk-standing-${stands.is}`);
+    mark.title = here ? `${stands.title} ${S.standing.here}` : stands.title;
+    mark.setAttribute('role', 'img');
+    mark.setAttribute('aria-label', mark.title);
+    const marks = [mark, ...(kept ? [Object.assign(el('span', 'code-chunk-kept', S.standing.kept), { title: S.standing.keptTitle })] : [])];
+    const starts = startsFrom(st.chunk);
 
     // How a run waiting or under way stands: here, or on another device (0062), which this one cannot stop.
     const status = pending ? el('span', 'code-chunk-status') : null;
@@ -60,18 +70,19 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     }
     // Stopped from here: a run here, or one this device asked another to run (0368).
     if (pending && status && (!pending.device || askedHere)) {
-      actions.replaceChildren(status, button(S.run.stop, S.run.stopTitle, () => chunk.interrupt(), 'stop'));
+      actions.replaceChildren(...marks, status, button(S.run.stop, S.run.stopTitle, () => chunk.interrupt(), 'stop'));
     } else if (unavailable) {
       // Where code runs is not there (Podman missing, say): Run is offered, but not to press, saying why as its tooltip.
       const run = button(S.run.run, unavailable, () => undefined, 'run');
       run.disabled = true;
-      actions.replaceChildren(...(status ? [status] : []), run);
+      actions.replaceChildren(...marks, ...(status ? [status] : []), run);
     } else {
       const first = advice?.runFirst;
       actions.replaceChildren(
+        ...marks,
         ...(status ? [status] : []),
         ...(first?.chunks.length ? [button(first.label, first.title, () => chunk.runFirst(first.chunks), 'rebuild')] : []),
-        button(S.run.run, (runsOn ? (runsOn.online ? S.run.runOn(runsOn.device) : S.run.waitsFor(runsOn.device)) + ' ' : '') + S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)), () => chunk.run(), 'run'),
+        button(S.run.run, (runsOn ? (runsOn.online ? S.run.runOn(runsOn.device) : S.run.waitsFor(runsOn.device)) + ' ' : '') + S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)) + (starts ? ` ${starts}` : ''), () => chunk.run(), 'run'),
       );
     }
 

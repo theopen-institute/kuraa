@@ -9,13 +9,12 @@
     "build": "node build.mjs"
   },
   "devDependencies": {
-    "@kuraa-writer/features": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
-    "@kuraa-writer/formats": "workspace:*",
     "@kuraa-writer/git-native": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
+    "@kuraa-writer/own-components": "workspace:*",
     "@kuraa-writer/render-pandoc": "workspace:*",
     "@kuraa-writer/session": "workspace:*",
     "@kuraa-writer/session-prosemirror": "workspace:*",

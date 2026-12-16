@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-281 not decided and 374 left for later, in 313 records.
+288 not decided and 378 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 99
+- [Reading and research](#reading-and-research): 103
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
-- [Running code](#running-code): 2
+- [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 45
+- [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -608,6 +608,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
 
+### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
+
+*Not decided* ([Not decided](0843-codes-arranged-safely-merges-asked-and-undone.md#not-decided)):
+
+- Code groups (ATLAS.ti's, MAXQDA's code sets): codes bundled without a hierarchy, one code in several.
+- An order of one's own: among codes under the same parent: they are in order of their names, as NVivo keeps them; a drop beside a code puts it under the same parent, not at that place.
+
+*Later* ([Later](0843-codes-arranged-safely-merges-asked-and-undone.md#later)):
+
+- The undo list kept: past the page: it goes when the page is closed (the codebook's history keeps every change).
+- Dragging on a touch screen: the boxes, the selection's buttons and the ⋯ menu do all of it there.
+
 ## The window
 
 ### [0096](0096-corkboard-and-outline.md) The corkboard and the outline
@@ -1151,6 +1163,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Runs have the record, but nothing in the app offers their files yet.
 - Making an output again from the zip is by hand: unzip, open, render.
+
+### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
+
+*Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
+
+- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
+- Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
+
+*Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
+
+- Kept states saved to disk, as knitr's cache does, so they outlive a restart.
+- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
 
 ## Sync, history and backups
 
@@ -2079,6 +2103,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A feature's part for you on the host (`PersonContext.settings`, 0417 §4) reads your default alone: it is not of one workspace, and this device's settings do not reach the host.
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per workspace (one for work, one for yourself) is the case for it; not done here.
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
+
+### [0841](0841-kuraas-own-components-made-from-their-manifests.md) Kuraa's own components made from their manifests
+
+*Not decided* ([Not decided](0841-kuraas-own-components-made-from-their-manifests.md#not-decided)):
+
+- Whether a server device should take the voices and the block renderers.
+- Whether a component in `packages/` that is not ready should be able to say so (`"carried": false`), now that every one with code is carried.
+- Whether what is shown in an order should say its place in its contribution (a menu item's, a Settings section's, a view's), rather than follow when its component was loaded; then `order.ts` could go, and a component…
 
 ## The desktop and phone apps
 

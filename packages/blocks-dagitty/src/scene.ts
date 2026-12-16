@@ -3,11 +3,15 @@
 // worked out apart from the page, so they can be tried without one; `drawScene` makes them SVG.
 import { kindOf, LINK, linkKey, roleOf, type Analysis, type Edge, type Graph, type Role } from './model.js';
 
-/** A variable's height, and its label's size, in CSS pixels. */
+/** A name field's height (a variable being named), and a label's size and line height, in CSS pixels. */
 export const NODE_H = 34;
 export const FONT_PX = 14;
+export const LINE_H = 17;
 /** The room a role's mark takes before the label (exposure's triangle, outcome's bar). */
 const MARK_W = 16;
+/** The smallest circle a variable is drawn as, and the room between its label's corners and its outline. */
+const MIN_D = 40;
+const PAD = 10;
 
 /** How wide a label is, in CSS pixels, at `FONT_PX`. */
 export type Measure = (label: string) => number;
@@ -22,7 +26,7 @@ export interface View {
   oy: number;
 }
 
-/** A variable as drawn: its centre in the drawing's pixels, its size, what it is. */
+/** A variable as drawn: its centre in the drawing's pixels, its size (a circle's: `w` = `h`), what it is. */
 export interface NodeShape {
   id: string;
   x: number;
@@ -30,14 +34,45 @@ export interface NodeShape {
   w: number;
   h: number;
   role: Role | null;
+  /** Its name as set in it, a line each, and the widest line's width. */
+  lines?: string[];
+  textW?: number;
 }
 
 export const toScreen = (v: View, x: number, y: number) => ({ x: x * v.scale + v.ox, y: y * v.scale + v.oy });
 export const toModel = (v: View, x: number, y: number) => ({ x: (x - v.ox) / v.scale, y: (y - v.oy) / v.scale });
 
-export function nodeWidth(label: string, role: Role | null, measure: Measure): number {
+/** A variable's circle: its diameter, its name's lines, and the widest line's width. */
+export interface NodeSize {
+  d: number;
+  lines: string[];
+  textW: number;
+}
+
+/**
+ * A variable's circle: as small as holds its name and its role's mark, the name broken at spaces onto up to three
+ * lines where that makes the circle smaller (a long name is a taller circle, not a wider one).
+ */
+export function nodeSize(label: string, role: Role | null, measure: Measure): NodeSize {
   const mark = role === 'exposure' || role === 'outcome' ? MARK_W : 0;
-  return Math.max(56, Math.ceil(measure(label)) + 28 + mark);
+  const size = (lines: string[]): NodeSize => {
+    const textW = Math.max(0, ...lines.map((l) => measure(l)));
+    return { d: Math.max(MIN_D, Math.ceil(Math.hypot(textW + mark, lines.length * LINE_H) + PAD)), lines, textW };
+  };
+  let best = size([label]);
+  const words = label.split(/\s+/).filter(Boolean);
+  const n = words.length;
+  if (n < 2 || n > 24) return best;
+  const part = (a: number, b: number) => words.slice(a, b).join(' ');
+  for (let i = 1; i < n; i++) {
+    const two = size([part(0, i), part(i, n)]);
+    if (two.d < best.d) best = two;
+    for (let j = i + 1; j < n; j++) {
+      const three = size([part(0, i), part(i, j), part(j, n)]);
+      if (three.d < best.d) best = three;
+    }
+  }
+  return best;
 }
 
 /**
@@ -49,13 +84,14 @@ export function fit(
   width: number,
   o: { minH: number; maxH: number; spread?: number },
 ): { view: View; height: number } {
-  const padY = NODE_H / 2 + 24;
   if (!points.length) return { view: { scale: 100, ox: width / 2, oy: o.minH / 2 }, height: o.minH };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // Circles: as high as they are wide.
   const half = Math.max(...points.map((p) => p.w)) / 2;
   const padX = half + 24;
+  const padY = half + 24;
   const dx = x1 - x0;
   const dy = y1 - y0;
   let scale = Infinity;
@@ -207,16 +243,16 @@ export function nodeShapes(g: Graph, view: View, measure: Measure): Map<string, 
   for (const v of g.getVertices()) {
     const role = roleOf(g, v);
     const p = toScreen(view, v.layout_pos_x ?? 0, v.layout_pos_y ?? 0);
-    shapes.set(v.id, { id: v.id, x: p.x, y: p.y, w: nodeWidth(v.id, role, measure), h: NODE_H, role });
+    const { d, lines, textW } = nodeSize(v.id, role, measure);
+    shapes.set(v.id, { id: v.id, x: p.x, y: p.y, w: d, h: d, role, lines, textW });
   }
   return shapes;
 }
 
-/** A variable drawn: its outline, its role's mark and its name. */
+/** A variable drawn: its circle, its role's mark and its name. */
 export function drawNode(n: NodeShape, p: Palette, o: { pending?: boolean } = {}): SVGElement {
   const g = svgEl('g', { transform: `translate(${round1(n.x)},${round1(n.y)})` });
-  const r = n.h / 2;
-  const box = { x: -n.w / 2, y: -r, width: n.w, height: n.h, rx: r, ry: r };
+  const r = n.w / 2;
   let fill = p.surface;
   let stroke = p.muted;
   let text = p.text;
@@ -241,15 +277,18 @@ export function drawNode(n: NodeShape, p: Palette, o: { pending?: boolean } = {}
     dash = '5 4';
     strokeWidth = 2;
   }
-  g.append(svgEl('rect', { ...box, fill, stroke, 'stroke-width': strokeWidth, 'stroke-dasharray': dash }));
+  g.append(svgEl('circle', { cx: 0, cy: 0, r: round1(r), fill, stroke, 'stroke-width': strokeWidth, 'stroke-dasharray': dash }));
   // Selection bias (DAGitty's "selected"): a second outline inside the first.
-  if (n.role === 'selected') g.append(svgEl('rect', { x: box.x + 3, y: box.y + 3, width: n.w - 6, height: n.h - 6, rx: r - 3, ry: r - 3, fill: 'none', stroke: p.text, 'stroke-width': 1 }));
+  if (n.role === 'selected') g.append(svgEl('circle', { cx: 0, cy: 0, r: round1(r - 3.5), fill: 'none', stroke: p.text, 'stroke-width': 1 }));
   const mark = n.role === 'exposure' || n.role === 'outcome';
-  const left = -n.w / 2 + 14;
-  if (n.role === 'exposure') g.append(svgEl('path', { d: `M${left},-5 L${left + 9},0 L${left},5 Z`, fill: text }));
-  if (n.role === 'outcome') g.append(svgEl('rect', { x: left + 2, y: -6, width: 3, height: 12, rx: 1, fill: text }));
-  g.append(svgEl('text', {
-    x: mark ? MARK_W / 2 : 0,
+  const lines = n.lines ?? [n.id];
+  // The mark before the name, the two centred together.
+  const left = -((n.textW ?? 0) + (mark ? MARK_W : 0)) / 2;
+  if (n.role === 'exposure') g.append(svgEl('path', { d: `M${round1(left)},-5 L${round1(left + 9)},0 L${round1(left)},5 Z`, fill: text }));
+  if (n.role === 'outcome') g.append(svgEl('rect', { x: round1(left + 2), y: -6, width: 3, height: 12, rx: 1, fill: text }));
+  const x = mark ? MARK_W / 2 : 0;
+  const label = svgEl('text', {
+    x,
     y: 0,
     'text-anchor': 'middle',
     'dominant-baseline': 'central',
@@ -257,7 +296,10 @@ export function drawNode(n: NodeShape, p: Palette, o: { pending?: boolean } = {}
     'font-weight': mark ? 600 : 500,
     'font-style': n.role === 'latent' ? 'italic' : undefined,
     fill: text,
-  }, n.id));
+  });
+  if (lines.length === 1) label.append(lines[0]!);
+  else lines.forEach((l, i) => label.append(svgEl('tspan', { x, y: round1((i - (lines.length - 1) / 2) * LINE_H) }, l)));
+  g.append(label);
   return g;
 }
 

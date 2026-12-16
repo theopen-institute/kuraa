@@ -12,7 +12,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { startHost } from '../../packages/host/test/kuraa-host.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { joinServer, startServer } from '../../packages/server/src/index.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { KEYS } from './env.js';
 import { openSettings } from './settings.js';
 

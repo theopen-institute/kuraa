@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { isShownType, type ShownType } from '@kuraa-writer/kernel';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { cleanBy, folderImageName, NO_CLEANER, safeImageName, sniffImage } from '../src/writing.js';
 import { writeAtomic, writeAtomicOver } from '../src/base/files.js';
 

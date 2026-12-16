@@ -4,6 +4,10 @@ area: run
 ---
 # 0024 · Outputs know what they were computed from
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0842](0842-a-sessions-state-named-and-kept.md).
+<!-- /made -->
+
 A chunk's output depends on the chunks above it as much as on its own code. Before this, an output
 was marked out of date only when its own chunk changed: edit chunk 2 and the output of chunk 3,
 computed from the old chunk 2, looked current. Now the host remembers what each session has run,

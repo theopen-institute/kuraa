@@ -7,8 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEYS } from './env.js';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/test/kuraa-host.js';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const LINES = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-lines', import.meta.url));

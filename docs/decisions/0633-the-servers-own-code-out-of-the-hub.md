@@ -4,6 +4,10 @@ area: servers
 ---
 # 0633 · The server's own code out of the hub, and the command line out of the host
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0838](0838-the-program-an-app-the-server-a-package.md).
+<!-- /made -->
+
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.5 ("The server's own code out of the hub into
 > `packages/server`"), by [0418](0418-the-core-the-shell-and-surfaces.md)'s line between the core and what plugs into
 > it; carries on [0311](0311-small-moves-out-of-the-core.md) (a server's part of the hub, `ServerRole`). Does the

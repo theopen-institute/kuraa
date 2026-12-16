@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa-writer/library';
 import { startHost, type RunningHost } from './kuraa-host.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org' };

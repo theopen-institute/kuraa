@@ -12,7 +12,9 @@
 // A device that cannot connect to another directly goes through one of the
 // relays its members offer. Relays run by someone (`kuraa relay`) can be
 // named too (`--relay <key>`): a workspace of two devices has no third to
-// relay through.
+// relay through. A server's relay keeps its key (0850), and its members name
+// it in invite links and in their answers to whoever connects, so that a
+// device joining gets through it.
 //
 // One relay for the process (0071), as there is one DHT node (dht.ts): every
 // workspace's node offers the same one, rather than each running its own.
@@ -37,8 +39,13 @@ export class Relay {
   private server: DhtServer | null = null;
   private relay: BlindRelay | null = null;
 
-  /** `keyPair`: kept (a relay run on its own, whose key people name); default, made anew. */
-  constructor(private readonly dht: HyperDHT, readonly keyPair: SecretPair = HyperDHT.keyPair()) {}
+  /** Whether its key is kept (a relay run on its own, or a server's, 0850), so people may name it: not made anew. */
+  readonly kept: boolean;
+
+  /** `keyPair`: kept, with `kept` (a relay run on its own, or a server's); default, made anew. */
+  constructor(private readonly dht: HyperDHT, readonly keyPair: SecretPair = HyperDHT.keyPair(), kept = false) {
+    this.kept = kept;
+  }
 
   get key(): string {
     return this.keyPair.publicKey.toString('hex');
@@ -72,6 +79,17 @@ export class Relay {
 const shared = new Map<string, { started: Promise<Relay>; users: number; dht: HyperDHT }>();
 
 /**
+ * The key the process's relay keeps (0850): a server's, so that its members name it in invite links and answers and it
+ * goes on working after a restart. Set before the relay is first used; none, a key made anew at each start.
+ */
+let keptPair: SecretPair | null = null;
+
+/** The process's relay keeps this key from now on (0850: a server, as it starts). */
+export function keepRelayKey(pair: SecretPair | null): void {
+  keptPair = pair;
+}
+
+/**
  * The process's relay on the DHT node for these bootstrap servers (useDht),
  * started on first use and closed when the last user lets go of it. Rejects if
  * it cannot be started (this network does not allow it); a later call tries again.
@@ -84,7 +102,7 @@ export async function useRelay(bootstrap: unknown[] | undefined, o: { port?: num
     e = shared.get(id);
     if (e) await dht.destroy();
     else {
-      const relay = new Relay(dht);
+      const relay = keptPair ? new Relay(dht, keptPair, true) : new Relay(dht);
       const entry = { started: relay.start().then(() => relay), users: 0, dht };
       shared.set(id, entry);
       entry.started.catch(() => {

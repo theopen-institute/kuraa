@@ -25,7 +25,7 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -235,6 +235,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   const unlock = await lockFolder(data);
   const signing = await serverKey(data);
   const key = signing.publicKey.toString('hex');
+  // Its relay keeps its key (0850): its members name it in invite links and their answers, so a device joining gets
+  // through it. Before any workspace's device starts, as they share the process's relay.
+  const relayKey = await keepServerRelayKey(join(data, 'relay.json'));
+  o.log?.(`relay: devices joining its workspaces get through it, by its key ${relayKey.slice(0, 8)}…`);
   // Where its web side will be, said to the members (0268: where its pages published are).
   let webAt: string | undefined;
   try {

@@ -78,7 +78,7 @@ In `.git/kuraa/` (see above).
 |---|---|
 | **Pairing words** | A new device of yours made yours, or your identity moved: of four words, the first two find the other device, the other two are the secret, never sent. Shown once they can be found; the device typing them looks for a minute, and says what failed: wrong words, the other reached but not paired with, found but not reachable (a code closed there, a VPN, Kuraa's Local Network permission turned off on a Mac, a router between), or not found; under *Details*, each try to reach the other device and why it failed, and how this computer stands on the network. The offering computer's log says how its code ended and whether any computer reached it ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md), [0748](../decisions/0748-pairing-words-found-when-typed.md), [0836](../decisions/0836-pairing-failures-say-what-was-seen.md)) |
 | **A server's pairing words** (`kuraa server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
-| **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, so the key people named goes on working |
+| **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, and a server its data folder's `relay.json` ([0850](../decisions/0850-joining-through-the-workspaces-server.md)), so the key people and links name goes on working |
 
 ## Servers
 

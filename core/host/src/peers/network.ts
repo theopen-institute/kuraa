@@ -30,7 +30,12 @@ export interface NetworkContext {
   tcp(): { port: number } | null;
   /** On the local network (lan.ts), once it is. */
   onLan(): boolean;
+  /** A device joining by a link (NodeOptions.joining): it names a relay its link names at once (0850). */
+  joining(): boolean;
 }
+
+/** One of `keys`, at random, as a relay's key; null if none. */
+const pick = (keys: string[]): Buffer | null => (keys.length ? Buffer.from(keys[Math.floor(Math.random() * keys.length)]!, 'hex') : null);
 
 export class NetworkView {
   /** The relay this device offers the other members (relay.ts): the process's, shared by its workspaces. */
@@ -58,17 +63,21 @@ export class NetworkView {
   }
 
   /**
-   * The relay to go through to a device that cannot be reached directly (relay.ts):
-   * when the last try failed in a way a relay helps with (`force`), or always
-   * when this computer's network is the kind that makes direct connections hard
-   * (Hyperswarm tries directly too, and keeps whichever works). One of those the
-   * members connected here offer, else one named in the settings; null if none.
+   * The relay to go through to a device that cannot be reached directly (relay.ts), as Hyperswarm asks for one: dialling
+   * (`force` true or false), or answering a device that came (no `force`: it does not say who came).
+   *
+   * - When the last try failed in a way a relay helps with (`force`), or always when this computer's network is the
+   *   kind that makes direct connections hard: one of those the members connected here offer, else one named.
+   * - Answering whoever came, or dialling as a device joining, from behind a router (0850): a relay that keeps its key
+   *   (a server's, or one named), never a member's own, whose key is told only to members (0112). HyperDHT tries the
+   *   direct way beside it, keeps whichever works first, and leaves the relay once the direct way works.
+   *
+   * Null where there is none, or none is wanted.
    */
-  relayFor(force: boolean): Buffer | null {
-    if (!force && !this.ctx.dht()?.randomized) return null;
-    const keys = this.relayCandidates();
-    if (!keys.length) return null;
-    return Buffer.from(keys[Math.floor(Math.random() * keys.length)]!, 'hex');
+  relayFor(force?: boolean): Buffer | null {
+    if (force || this.ctx.dht()?.randomized) return pick(this.relayCandidates());
+    if ((force === undefined || this.ctx.joining()) && this.ctx.dht()?.firewalled !== false) return pick(this.keptRelays());
+    return null;
   }
 
   /**
@@ -82,7 +91,26 @@ export class NetworkView {
     const open = offering.filter((l) => l.hello?.relayPublic).map((l) => l.hello!.relay!);
     if (open.length) return open;
     if (offering.length) return offering.map((l) => l.hello!.relay!);
-    return [...new Set([...(this.ctx.relays() ?? []), ...this.ctx.hints().relays])].filter(isRelayKey);
+    return this.keptRelays();
+  }
+
+  /**
+   * Relays that keep their key (0850), which anyone may be told: named in the settings, here or by a member (hello,
+   * relays: a server names its own), and the link's for a device joining. Never this device's own.
+   */
+  private keptRelays(): string[] {
+    const mine = this.relay?.key;
+    return [...new Set([...(this.ctx.relays() ?? []), ...this.ctx.hints().relays])].filter((k) => isRelayKey(k) && k !== mine);
+  }
+
+  /** This device's relay, where it keeps its key and is on a public address (a server's, 0850): named as relays in settings are. */
+  get relayKept(): string | null {
+    return this.relay?.kept && this.relayPublic ? this.relay.key : null;
+  }
+
+  /** The relays this device names to its members (hello, relays) and in invite links: its own kept one, and those named in its settings. */
+  named(): string[] {
+    return [...new Set([...(this.relayKept ? [this.relayKept] : []), ...(this.ctx.relays() ?? [])])].filter(isRelayKey);
   }
 
   /** The relay this device offers members, if it does (a network where it is of use: not randomized). */

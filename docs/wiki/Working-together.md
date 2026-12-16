@@ -167,7 +167,11 @@ device), when an offline one was last seen, and when this computer's network is 
 this computer: *synced*, *syncing…* for a moment after a change, *not synced since* a time where it has not taken it
 in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-when-it-last-synced.md)). A workspace on only two computers needs one run elsewhere: `pnpm host relay`
 runs one and prints its key, to name in Settings (Other computers › Advanced) or with
-`--relay`. Computers on the same local network find each other there too, with or without the
+`--relay`. A workspace's server runs a relay that keeps its key, and names it to the members, so that every invite link
+names it too. A device joining, which has none of the members' ways yet, gets through it: the device that answers it
+names that relay, as does the joining device from its link, and the words' offer from the link it carries, and each
+connection goes through the server until a direct one works
+([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
 nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
 without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
@@ -219,7 +223,9 @@ annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-c
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
 join right now*, the same link as four words to read out while both computers have Kuraa open, typed under Add a
 workspace… › Invite link
-([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Once they are typed,
+([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Where the link goes
+through the workspace's server, it is offered first as the surer way, now or later, and its words are made only when
+asked for, under **Show the words** ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Once they are typed,
 the words give way to *They have the link*, and then to the person's name once they are let in, while their computer
 copies the workspace; it copies from whichever device of the workspace let it in, another if that copy stops
 ([0518](../decisions/0518-a-join-copied-from-another.md)). Its **Links made here** opens the ones this computer made, under Still working, Used,

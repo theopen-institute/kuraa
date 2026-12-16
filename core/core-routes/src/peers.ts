@@ -149,12 +149,16 @@ export const PEERS = {
   status: coreRoute({ method: 'GET', path: '/api/peers', reply: wire<PeersInfo>() }),
   /** The invite links this device made. */
   links: coreRoute({ method: 'GET', path: '/api/peers/links', reply: wire<{ links: InviteLinkInfo[] }>() }),
-  /** An invite link (201): for one person (`once`) or anyone, lasting `hours` (null: no expiry); `place` (0738), whose place its holder is given. */
+  /**
+   * An invite link (201): for one person (`once`) or anyone, lasting `hours` (null: no expiry); `place` (0738), whose
+   * place its holder is given. `throughServer` (0850): it names a server of the workspace that takes TCP, which a
+   * device joining by it reaches whatever its network.
+   */
   createLink: coreRoute({
     method: 'POST',
     path: '/api/peers/links',
     body: wire<{ hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }>(),
-    reply: wire<InviteLinkInfo & { link: string }>(),
+    reply: wire<InviteLinkInfo & { link: string; throughServer?: boolean }>(),
   }),
   /** An invite link revoked. */
   revokeLink: coreRoute({ method: 'DELETE', path: '/api/peers/links/:id', params: { id: '[0-9a-f]{16}' }, reply: wire<{ ok: boolean }>() }),

@@ -25,8 +25,11 @@ declare module 'hyperswarm' {
       /**
        * A blind relay's key to connect through, when a direct connection cannot be
        * made (`force`: the last try failed in a way relaying helps with), or null.
+       * Asked with `force` true or false as it dials; with none as it answers a
+       * device that came (its DHT server's handshake), the key then named in its
+       * answer, which that device goes through too (0850).
        */
-      relayThrough?: (force: boolean) => Buffer | null;
+      relayThrough?: (force: boolean | undefined) => Buffer | null;
     });
     keyPair: KeyPair;
     destroyed: boolean;

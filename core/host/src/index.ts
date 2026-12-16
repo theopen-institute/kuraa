@@ -79,6 +79,17 @@ export function meetingPoint() {
 }
 export type { Met, MetAt, MeetingAnswer, MeetingPoint } from './peers/meeting.js';
 
+/**
+ * A server's relay keeps its key (0850): read from `file` (made there the first time), and kept by the process's relay
+ * from then on, so that members name it in invite links and their answers. Its key, hex.
+ */
+export async function keepServerRelayKey(file: string): Promise<string> {
+  const { keepRelayKey, keptRelayKey } = await import('./peers/relay.js');
+  const pair = await keptRelayKey(file);
+  keepRelayKey(pair);
+  return pair.publicKey.toString('hex');
+}
+
 /** Pairing words (0171): a line offered as four words, or fetched by them (loaded only when called). */
 export function pairingWords() {
   return import('./peers/pairing.js');

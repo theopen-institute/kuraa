@@ -5,7 +5,7 @@ area: people
 # 0171 · Pairing words: a line handed over by a short code
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md) and [0748](0748-pairing-words-found-when-typed.md).
+> Changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md), [0748](0748-pairing-words-found-when-typed.md) and [0850](0850-joining-through-the-workspaces-server.md).
 <!-- /made -->
 
 > Adds a way to carry the lines of [0035](0035-identities-and-signing-keys.md) (`kuraa-id:`) and

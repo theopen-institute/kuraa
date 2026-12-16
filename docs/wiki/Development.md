@@ -194,13 +194,14 @@ apps say as they say it.
 Kuraa's own packages are in four folders by what each is ([0844](../decisions/0844-packages-by-what-they-are.md)):
 
 - **`core/`**: what runs Kuraa, private to it: the kernel, the host, the page (`client`), the sessions, the server, the
-  host packed for Bare, libgit2's build, the core's routes and the editor's points.
+  host packed for Bare, libgit2's build, the core's routes, the editor's points and the check of what a block renderer
+  draws (`drawing-check`, which the host and the page run on every drawing).
 - **`contracts/`**: what a component is written against, published and kept compatible (`pnpm compat`): the kits, the
   type of lines (`text-type`) and the shared look (`feature-ui`). A component's own contract (its `/contract`) stays
   with it.
 - **`components/`**: every package with a manifest: the features, the formats, the providers, the English pack.
-- **`tools/`**: what a component's author builds and tests with: `component-test`, its fakes, and the check of what a
-  block renderer draws.
+- **`tools/`**: what a component's author builds and tests with, never in Kuraa itself: `component-test` (published,
+  with its command `kuraa-component`) and its fakes (`component-fakes`, published inside it).
 
 Beside them: the programs (`apps/`), Kuraa's own components as the programs carry them (`own-components/`), the
 example component from elsewhere and the test data (`fixtures/`), and the template for a new component (`templates/`).

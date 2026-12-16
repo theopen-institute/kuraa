@@ -18,20 +18,22 @@ the formats. What each was could be told only by reading it: a manifest made a c
 
 1. **Four folders at the root, by what each package is**, beside `apps/`, the programs, as one more division by role:
    - **`core/`**: what runs Kuraa, private to it: `kernel`, `host`, `client`, `session`, `session-prosemirror`,
-     `server`, `host-bare`, `git-native`, `core-routes`, `editor` (the editor's points, 0418 §3);
+     `server`, `host-bare`, `git-native`, `core-routes`, `editor` (the editor's points, 0418 §3), `drawing-check`
+     (what a block renderer draws, checked by the host and the page before it is kept or shown: 0196 §8, 0331);
    - **`contracts/`**: what a component is written against, published and held to compatibility (0434, 0808): the kits
      (`feature-kit`, `host-kit`, `page-kit`, `platform-kit`, `theme-kit`, `language-kit`, `format-kit`,
      `prosemirror-kit`, `run-kit`), `text-type` and `feature-ui`;
    - **`components/`**: every package with a manifest (`kuraa` in its package.json): the features, the formats, the
      providers, the English pack;
-   - **`tools/`**: what a component's author builds and tests with: `component-test`, `component-fakes` (published
-     inside it) and `drawing-check`.
+   - **`tools/`**: what a component's author builds and tests with, and nothing Kuraa runs: `component-test` and
+     `component-fakes` (published inside it). `drawing-check` was first put here by its name, and moved to `core/` once
+     it was seen that the host and the page depend on it.
 
    `packages/` goes. At the root rather than inside it: `packages` is pnpm's word for anything with a package.json,
    and would only have held the four; and each package keeps its depth, so that a path to one changes by a word, not
    by a level.
 2. **A package's group follows from what it is**: a manifest makes it a component; a kit, `text-type` or `feature-ui`,
-   a contract; the rest are the core's but for the three tools. A component's own contract (its `/contract`:
+   a contract; the rest are the core's but for the two tools, which no program depends on. A component's own contract (its `/contract`:
    annotations', coding's, format-pandoc's…) stays with its component: `contracts/` holds the packages that are
    contracts and nothing else.
 3. **Names do not change**: `@kuraa-writer/host` is in `core/host`. What imports a package by its name, the published

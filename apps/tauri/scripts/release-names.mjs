@@ -11,7 +11,7 @@
 // own amd64, x86_64, aarch64; Node's, darwin and win32).
 //
 // What people download has no version in its name, so that a link to the latest release's file
-// (releases/latest/download/Kuraa-mac-arm64.dmg, as the README has) stays good from one release to the next (0853).
+// (releases/latest/download/Kuraa-mac-arm64.dmg, as the README has) stays good from one release to the next (0855).
 // Windows' and Linux's builds are updates too, and are taken as the version their signed comment says (`version:`,
 // which Tauri's bundler writes), whatever their name. The rest keep the version between dashes: a Mac's update is
 // taken only as the version its signed comment's file name holds (0243, updates.rs signed_as).
@@ -25,7 +25,7 @@ export function platformName(target) {
   return `${named}-${arch}`;
 }
 
-/** What people download to install Kuraa, the same in every release (0853): `kind` is dmg, setup.exe, AppImage, deb or rpm. */
+/** What people download to install Kuraa, the same in every release (0855): `kind` is dmg, setup.exe, AppImage, deb or rpm. */
 export function downloadName(target, kind) {
   const ext = { dmg: '.dmg', 'setup.exe': '-setup.exe', AppImage: '.AppImage', deb: '.deb', rpm: '.rpm' }[kind];
   if (!ext) throw new Error(`No download of the kind ${kind}`);

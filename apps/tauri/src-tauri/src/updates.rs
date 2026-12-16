@@ -699,7 +699,7 @@ mod tests {
             assert!(names_version(file, "0.19.3"), "{file}");
         }
         // And as releases since 0852 name them (release-names.mjs): a Mac's update, signed under this name. (Windows' and
-        // Linux's have no version in their names since 0853: their signatures say it, `version:`.)
+        // Linux's have no version in their names since 0855: their signatures say it, `version:`.)
         for file in ["update-0.33.0-mac-arm64.app.tar.gz", "update-0.33.0-mac-x64.app.tar.gz"] {
             assert!(names_version(file, "0.33.0"), "{file}");
         }

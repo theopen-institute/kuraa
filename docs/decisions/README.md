@@ -973,8 +973,8 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
 | [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
 | [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
-| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done; changed by [0853](0853-download-links-to-the-latest-release.md) |
-| [0853](0853-download-links-to-the-latest-release.md) | Download links to the latest release, its files named without a version | done |
+| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done; changed by [0855](0855-download-links-to-the-latest-release.md) |
+| [0855](0855-download-links-to-the-latest-release.md) | Download links to the latest release, its files named without a version | done |
 
 ## How Kuraa is made
 

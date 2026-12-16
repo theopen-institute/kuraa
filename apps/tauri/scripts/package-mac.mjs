@@ -10,7 +10,7 @@
 //   and the ticket stapled to the app.
 //
 //   Downloads, in target/release/bundle/downloads, named as release-names.mjs says (0852):
-//     Kuraa-mac-<arch>.dmg                      for installing (no version: 0853)
+//     Kuraa-mac-<arch>.dmg                      for installing (no version: 0855)
 //     update-<version>-mac-<arch>.app.tar.gz    what this app's updater downloads, signed (Tauri's signer,
 //                                               TAURI_SIGNING_PRIVATE_KEY: its signature goes into
 //                                               latest-darwin-<arch>.json, this platform's part of the release's

@@ -143,7 +143,7 @@ describe('the updater manifest', () => {
     expect(() => run(['merge', dir])).toThrow(/versions/);
   });
 
-  it('names every file of a release one way: Kuraa-<os>-<arch> for people, the same in every release (0853), update-<version>-… for installed copies (0852)', () => {
+  it('names every file of a release one way: Kuraa-<os>-<arch> for people, the same in every release (0855), update-<version>-… for installed copies (0852)', () => {
     // Tauri's, Node's and the build targets' names for the same platforms.
     for (const [given, as] of [['mac-arm64', 'mac-arm64'], ['darwin-aarch64', 'mac-arm64'], ['mac-x64', 'mac-x64'], ['win-x64', 'windows-x64'], ['windows-x86_64', 'windows-x64'], ['linux-aarch64', 'linux-arm64'], ['linux-amd64', 'linux-x64']]) {
       expect(platformName(given)).toBe(as);

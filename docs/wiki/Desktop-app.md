@@ -145,7 +145,7 @@ installed copies update from); on Windows an NSIS installer; on Linux an AppImag
 A release names its files one way ([0852](../decisions/0852-a-releases-files-named-one-way.md),
 `apps/tauri/scripts/release-names.mjs`): `Kuraa-<os>-<arch>` for what people download (`mac`,
 `windows` or `linux`, then `arm64` or `x64`: `Kuraa-windows-x64-setup.exe`; no version, so the README's links to
-the latest release's files stay good: [0853](../decisions/0853-download-links-to-the-latest-release.md)), `update-<version>-…`
+the latest release's files stay good: [0855](../decisions/0855-download-links-to-the-latest-release.md)), `update-<version>-…`
 for what installed copies update from, `latest.json`, and the servers' `kuraa-server-<version>-<os>-<arch>.tar.gz`
 with their `.sig`. Below its notes, each release says which
 file to download.

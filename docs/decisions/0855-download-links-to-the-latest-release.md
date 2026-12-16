@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0852]
 ---
-# 0853 · Download links to the latest release, its files named without a version
+# 0855 · Download links to the latest release, its files named without a version
 
 **Status: built.** Changes [0852](0852-a-releases-files-named-one-way.md)'s names for what people download.
 

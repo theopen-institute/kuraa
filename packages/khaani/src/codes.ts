@@ -13,7 +13,7 @@ export interface CodeInTree extends ProjectCode {
   depth: number;
   color?: string;
   synonyms?: string[];
-  /** The codes merged into it, each of which may be separated again (0841). */
+  /** The codes merged into it, each of which may be separated again (0843). */
   merged?: { id: string; label: string }[];
 }
 
@@ -96,7 +96,7 @@ export function rowsShown(rows: readonly CodeRow[], o: { filter: CodeFilter; ord
   return rows.filter((r) => (!filtering || keep.has(r.code.id)) && (filtering || !above(r).some((up) => o.folded.has(up.code.id))));
 }
 
-// ── The codes arranged (0841) ───────────────────────────────────────────────
+// ── The codes arranged (0843) ───────────────────────────────────────────────
 
 /** Where on a row a code dragged to it is dropped: onto it (under it), or at its top or foot edge (beside it). */
 export type DropZone = 'into' | 'before' | 'after';
@@ -153,7 +153,7 @@ export function codeOut(codes: readonly CodeInTree[], id: string, root: string):
   return codes.find((c) => c.id === me.broader)?.broader ?? root;
 }
 
-/** Where codes grouped under a new one put it (0841): under the parent they all share, else at the project's top. */
+/** Where codes grouped under a new one put it (0843): under the parent they all share, else at the project's top. */
 export function sharedParent(codes: readonly CodeInTree[], ids: readonly string[], root: string): string {
   const parents = new Set(ids.map((id) => codes.find((c) => c.id === id)?.broader ?? root));
   return parents.size === 1 ? [...parents][0]! : root;
@@ -168,7 +168,7 @@ export function rangeOf(order: readonly string[], from: string, to: string): str
 }
 
 /**
- * The codes of `ids` that may be merged into `into` (0841): all but it, and none it is under (a code is never merged
+ * The codes of `ids` that may be merged into `into` (0843): all but it, and none it is under (a code is never merged
  * into one under it). Null where one of them it is under, so the merge is refused as a whole.
  */
 export function mergeable(codes: readonly CodeInTree[], ids: readonly string[], into: string): string[] | null {

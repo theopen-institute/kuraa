@@ -4,7 +4,7 @@
 // it) or by uses or by name, each with its uses (pressed: Retrieve), its synonyms, and its concept map (one, none to
 // write, several or named otherwise to put right). Concept maps naming no code, at the foot.
 //
-// Arranged as an outline is (0841): what changes nothing but where codes sit is done at once and undone at once (a code
+// Arranged as an outline is (0843): what changes nothing but where codes sit is done at once and undone at once (a code
 // dragged onto another goes under it, between two beside them; several chosen and moved together, or grouped under a
 // new code; ⌘] and ⌘[ from the keyboard), each said in the undo bar with Undo, and ⌘Z. What changes the coding is asked
 // first and said in full: a merge (dragged with ⌥, onto a row's Merge…, or chosen), beside it the way that changes
@@ -48,7 +48,7 @@ function toggle(id: string) {
 }
 const isOpen = (r: CodeRow) => !flat.value && r.children > 0 && !folded.value.has(r.code.id);
 
-// ── Undo (0841): what this page changed, latest last; each said in the undo bar, undone by its button or ⌘Z ──────────
+// ── Undo (0843): what this page changed, latest last; each said in the undo bar, undone by its button or ⌘Z ──────────
 interface Done { said: string; undo: () => Promise<unknown>; label: string }
 const history = ref<Done[]>([]);
 const last = computed(() => history.value[history.value.length - 1] ?? null);

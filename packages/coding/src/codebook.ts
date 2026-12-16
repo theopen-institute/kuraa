@@ -253,7 +253,7 @@ export function synonymsOf(book: Codebook, id: string): string[] {
 }
 
 /**
- * The codes merged into a code (and into those, all through), each by its id and name, in order of their names (0841):
+ * The codes merged into a code (and into those, all through), each by its id and name, in order of their names (0843):
  * each may be separated from it again, as nothing it coded was rewritten.
  */
 export function mergedInto(book: Codebook, id: string): { id: string; label: string }[] {

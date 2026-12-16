@@ -1,4 +1,4 @@
-// A merge and a delete undone (0841): nothing a code coded is rewritten by either, so a code merged into another is
+// A merge and a delete undone (0843): nothing a code coded is rewritten by either, so a code merged into another is
 // separated again, and one deleted brought back, each put where it was or where it is told.
 import { describe, expect, it } from 'vitest';
 import { callRoute } from '@kuraa-writer/host-kit';

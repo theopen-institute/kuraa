@@ -179,7 +179,7 @@ export const S = {
   mergeOk: 'Merge',
   merged: (from: string, into: string) => `“${from}” is now a synonym of “${into}”.`,
   mergedMany: (x: number, into: string) => `${plural(x, 'code', 'codes')} merged into “${into}”, now its synonyms.`,
-  // Arranging codes (0841): what a drop does, said as it is dragged; the selection's actions; Undo.
+  // Arranging codes (0843): what a drop does, said as it is dragged; the selection's actions; Undo.
   dragOne: (label: string) => `“${label}”`,
   dragMany: (x: number) => plural(x, 'code', 'codes'),
   dropInto: (what: string, into: string) => `Drop to put ${what} under “${into}”`,
@@ -217,7 +217,7 @@ export const S = {
   groupOk: 'Group',
   clearSelection: 'Clear',
   keysHelp: '↑↓ move · Space chooses · ⌘] under the code above · ⌘[ out a level · Enter renames · ⌘Z undoes',
-  // The merge's question (0841): what changes, said plainly, with the way that changes nothing beside it.
+  // The merge's question (0843): what changes, said plainly, with the way that changes nothing beside it.
   mergeTitle: (from: string[], into: string) => (from.length === 1 ? `Merge “${from[0]}” into “${into}”?` : `Merge ${plural(from.length, 'code', 'codes')} into “${into}”?`),
   mergeLead: (from: string[], into: string) => (from.length === 1 ? `“${from[0]}” stops being a code of its own and becomes a synonym of “${into}”. Nothing coded is deleted, but your coding changes:` : `${from.map((f) => `“${f}”`).join(', ')} stop being codes of their own and become synonyms of “${into}”. Nothing coded is deleted, but your coding changes:`),
   mergePassages: (passages: number, documents: number, into: string, one: boolean) => (passages ? `${one ? 'Its' : 'Their'} ${plural(passages, 'passage', 'passages')}, in ${plural(documents, 'document', 'documents')} (everyone’s), will be coded “${into}”.` : `${one ? 'It codes' : 'They code'} no passages yet.`),

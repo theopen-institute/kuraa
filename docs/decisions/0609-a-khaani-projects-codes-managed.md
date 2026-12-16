@@ -5,7 +5,7 @@ area: research
 # 0609 · A Khaani project's codes managed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0841](0841-codes-arranged-safely-merges-asked-and-undone.md).
+> Changed by [0843](0843-codes-arranged-safely-merges-asked-and-undone.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-10), of Kuraa Khaani (0570): *"I want a new subpage just for managing codes. At present,

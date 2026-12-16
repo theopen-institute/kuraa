@@ -218,7 +218,7 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   expect(errors).toEqual([]);
 });
 
-test('a project’s codes arranged: dragged under another and undone, moved by the keyboard, grouped, merged only once asked and separated again (0841)', async ({ page }) => {
+test('a project’s codes arranged: dragged under another and undone, moved by the keyboard, grouped, merged only once asked and separated again (0843)', async ({ page }) => {
   test.setTimeout(120_000);
   const run = Date.now().toString(36);
   const folder = `khaani-arrange-${run}`;

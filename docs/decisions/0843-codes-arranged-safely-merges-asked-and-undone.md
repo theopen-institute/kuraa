@@ -3,7 +3,7 @@ status: done
 area: research
 changes: [0609]
 ---
-# 0841 · A Khaani project's codes arranged safely, a merge asked first and undone
+# 0843 · A Khaani project's codes arranged safely, a merge asked first and undone
 
 **Status: asked for by the owner (2026-12-16); built.** It changes the Codes page of
 [0609](0609-a-khaani-projects-codes-managed.md), and Coding's contract (`coding.codebook` 1.3).

@@ -346,7 +346,7 @@ export const codingFeature = defineHost({
                 c.modified = now;
               }
             } else if (b.op === 'separate' || b.op === 'restore') {
-              // Undone (0841): a code merged into another made one of its own again, or one deleted brought back. Nothing it
+              // Undone (0843): a code merged into another made one of its own again, or one deleted brought back. Nothing it
               // coded was rewritten, so its codings, everyone's, are its own again. The codes moved from under it stay where
               // they went. It goes where it is told, else under what it was under (where that is still a code), else beside
               // the code it was merged into.

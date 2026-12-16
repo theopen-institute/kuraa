@@ -46,7 +46,7 @@ export type CodebookChange = z.input<typeof CodebookChange>;
  * mark taken off, 0798); name a code codings use that the codebook does not hold (`id`, and `label` for a new code of
  * that id, or `into` for one merged into a code here, 0798); separate one merged into another again, or restore one
  * deleted (`id`, and `broader` for where it goes: where not said, under what it was under, where that is still a code;
- * 0841). The code it made or changed, and the codebook.
+ * 0843). The code it made or changed, and the codebook.
  */
 export const CHANGE_CODEBOOK = defineRoute({
   method: 'POST',

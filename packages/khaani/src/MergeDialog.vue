@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A merge asked first (0841): what it changes, said plainly and counted (the passages and documents that will be coded
+// A merge asked first (0843): what it changes, said plainly and counted (the passages and documents that will be coded
 // as the code kept, the names that will find it, the codes that move, the concept maps folded or renamed), what can be
 // undone and what cannot, and beside it the way that changes nothing but where the codes sit: put under it instead.
 // Merge is pressed only once what it does is known; Cancel has focus.

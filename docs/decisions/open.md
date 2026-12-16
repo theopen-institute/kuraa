@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-283 not decided and 376 left for later, in 314 records.
-286 not decided and 376 left for later, in 315 records.
+288 not decided and 378 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -609,14 +608,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
 
-### [0841](0841-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
+### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
 
-*Not decided* ([Not decided](0841-codes-arranged-safely-merges-asked-and-undone.md#not-decided)):
+*Not decided* ([Not decided](0843-codes-arranged-safely-merges-asked-and-undone.md#not-decided)):
 
 - Code groups (ATLAS.ti's, MAXQDA's code sets): codes bundled without a hierarchy, one code in several.
 - An order of one's own: among codes under the same parent: they are in order of their names, as NVivo keeps them; a drop beside a code puts it under the same parent, not at that place.
 
-*Later* ([Later](0841-codes-arranged-safely-merges-asked-and-undone.md#later)):
+*Later* ([Later](0843-codes-arranged-safely-merges-asked-and-undone.md#later)):
 
 - The undo list kept: past the page: it goes when the page is closed (the codebook's history keeps every change).
 - Dragging on a touch screen: the boxes, the selection's buttons and the ⋯ menu do all of it there.

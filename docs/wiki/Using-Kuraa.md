@@ -685,7 +685,7 @@ the other; then deleted, which Undo in the file list brings back), or, where the
 Nothing coded is rewritten, so a merge can be undone: press the synonym (*= Women*) on the kept code's row and
 **Separate “Women” again**, and it is a code of its own again, where it was, its passages its own; the codes that moved
 stay where they went, and a folded concept map stays folded
-([0841](../decisions/0841-codes-arranged-safely-merges-asked-and-undone.md)). **Split…** makes new codes, under it (it becomes
+([0843](../decisions/0843-codes-arranged-safely-merges-asked-and-undone.md)). **Split…** makes new codes, under it (it becomes
 their category) or beside it, and lists its passages: each one of yours is sent to one of them with a click, or left
 where it is (others' are shown, theirs to recode; one in a document open here is left, to be closed or recoded there).
 Concept maps naming none of the project's codes are at the foot, with **Make its code**

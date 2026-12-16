@@ -111,7 +111,7 @@ pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromi
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
 
 pnpm test:unit                    # the unit tests without the host's network ones (about 20 s)
-pnpm test:integration             # those: hosts, servers, real network connections
+pnpm test:integration             # those: hosts, servers, real network connections; then the kits' builds, alone
 pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 pnpm compat                       # the kits against the last release's: what would break an old component

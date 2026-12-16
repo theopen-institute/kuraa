@@ -194,3 +194,7 @@ says a tenth of its runs twice and fails on a few: see *Not decided*.
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which
   needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
+- Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and
+  the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower and twice the
+  download, not for how it sounds. To weigh again, by listening as much as by measuring: the 16-bit model (`model_fp16`)
+  once an ONNX Runtime runs it without NaN, at least on computers, where its speed and size matter less.

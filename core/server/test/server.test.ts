@@ -420,7 +420,10 @@ describe('a server, run from its folder (0099)', () => {
     const w = await joinServer(await b.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
     expect(readFileSync(join(w.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     const list = await listServer(data);
-    expect(list.find((x) => x.id === gone.id)?.error).toContain('Its folder is gone');
+    // Once in CI (0.32.2's candidate) its folder was there again as the server opened it ("Not a git repository"), though
+    // nothing here was seen to make it again in 3 s after it was taken away: what it held then, said should it come again.
+    const there = () => (existsSync(gone.path) ? `its folder there again, holding: ${readdirSync(gone.path, { recursive: true }).join(', ') || 'nothing'}` : 'its folder gone');
+    expect(list.find((x) => x.id === gone.id)?.error, there()).toContain('Its folder is gone');
     expect(list.some((x) => x.id === w.id)).toBe(true);
     // And the git it runs, in how it stands.
     expect((await statusServer(data)).git).toMatch(/^(libgit2, |the git program \d+\.\d+)/);

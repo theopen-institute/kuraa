@@ -314,6 +314,7 @@ export class Peers {
         this.refsSaid.set(link, said);
         this.syncFrom(link);
         this.statusChanged();
+        this.saidClear(link);
         // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now.
         if (this.toldUnheld) void this.dropSpaces();
       }
@@ -323,6 +324,11 @@ export class Peers {
     sealed: (by, space) => void this.sync.bringSealed(by, space),
     // A server of a sealed workspace (0073, step 4): every space it held let go of.
     carrying: () => void this.dropSpaces(),
+    // A log it carries grew, where it kept plain history its carried packs were not known to hold (0832): asked again, as
+    // the packs may hold it now and the device that sealed them say no more heads (its refs said before its log grew).
+    carriedGrew: () => {
+      if (this.toldUnheld) this.dropSpacesAgain();
+    },
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
@@ -745,6 +751,38 @@ export class Peers {
   private toldUnheld = 0;
 
   /**
+   * What each device last said of its branches and spaces in the clear (0832): a member of a sealed workspace says this
+   * server none once it is sealed (0757: withholdsBranches), and the logs that hold them are carried only after, so
+   * what it said before is what its carried packs are known to hold. Kept while the server runs: after a restart, what
+   * it keeps it keeps (said so) until a device says its heads in the clear again.
+   */
+  private saidInClear = new Map<string, Set<string>>();
+
+  private saidClear(link: PeerLink): void {
+    const oids = [...Object.values(link.heads ?? {}), ...Object.values(link.spaces ?? {})];
+    if (oids.length) this.saidInClear.set(link.key, new Set(oids));
+  }
+
+  private droppingAgain: Promise<void> | null = null;
+  private dropAgain = false;
+
+  /** dropSpaces asked again as a carried log grows, once at a time: asked meanwhile, once more after (a log grows by many blocks). */
+  private dropSpacesAgain(): void {
+    if (this.droppingAgain) {
+      this.dropAgain = true;
+      return;
+    }
+    this.droppingAgain = this.dropSpaces().finally(() => {
+      this.droppingAgain = null;
+      if (this.dropAgain && this.toldUnheld) {
+        this.dropAgain = false;
+        this.dropSpacesAgain();
+      }
+      this.dropAgain = false;
+    });
+  }
+
+  /**
    * How many of the refs a carrier would let go of (its spaces', its branches, what it fetched of devices') hold commits
    * no member's sealed packs it carries are known to hold (0832): known by a device whose logs it carries having said a
    * head, or a space's tip, that has the ref's commit in its history. A device says its branches' heads in the clear as
@@ -755,11 +793,11 @@ export class Peers {
     const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))];
     if (!refs.length) return 0;
     const signers = await this.node.sealedPacks.carriedSigners();
+    for (const link of this.workspaceLinks()) this.saidClear(link);
     const said = new Set<string>();
-    for (const link of this.workspaceLinks()) {
-      const signer = await this.node.identity.signingKeyOf(link.key).catch(() => null);
-      if (!signer || !signers.has(signer)) continue;
-      for (const oid of [...Object.values(link.heads ?? {}), ...Object.values(link.spaces ?? {})]) said.add(oid);
+    for (const [device, oids] of this.saidInClear) {
+      const signer = await this.node.identity.signingKeyOf(device).catch(() => null);
+      if (signer && signers.has(signer)) for (const oid of oids) said.add(oid);
     }
     let unheld = 0;
     for (const r of refs) {

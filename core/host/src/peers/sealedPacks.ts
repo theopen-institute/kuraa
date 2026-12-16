@@ -285,6 +285,8 @@ export interface SealedPacksContext {
   versionsListed?(): void;
   /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0804). */
   wholeCopies?(): WholeCopies | null;
+  /** A carried log grew (0832): what this carrier keeps until its readers' sealed packs hold it, asked about again. */
+  carriedGrew?(): void;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -979,7 +981,10 @@ export class SealedPacks {
       await core.ready();
       open = { core, range: null };
       this.carriedOpen.set(key, open);
-      core.on('append', () => void this.budget(entry.binding.by));
+      core.on('append', () => {
+        void this.budget(entry.binding.by);
+        this.ctx.carriedGrew?.();
+      });
     }
     if (!open.range && !this.overBudget.has(entry.binding.by)) open.range = open.core.download({ start: 0, end: -1 });
     const from = entry.snapshots && entry.snapshots.length > 1 ? entry.snapshots[0]! : 0;

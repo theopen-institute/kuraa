@@ -179,6 +179,7 @@ export class NodeHistory {
       versionsListed: () => void this.pastVersions.round(),
       // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
       wholeCopies: () => this.transfer.versionSource(),
+      carriedGrew: () => ctx.events().carriedGrew?.(),
     });
   }
 

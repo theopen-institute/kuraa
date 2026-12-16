@@ -103,10 +103,12 @@ describe('how its syncing stands, as the light shows it (0662)', () => {
     expect(health(peers([device({ name: 'srv', online: false, server: true })]))).toBe('delayed');
     expect(health(null, [target({ error: 'fatal: no' })])).toBe('failing');
     expect(health(peers([device({ name: 'desk', kuraa: 'newer' })]))).toBe('failing');
+    // Another device to be updated: delayed here, failing there, where it is done (0858).
+    expect(health(peers([device({ name: 'desk', kuraa: 'older' })]))).toBe('delayed');
     expect(health(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]))).toBe('failing');
     expect(health(peers([], { removed: true }))).toBe('failing');
     // Each line says its own level: a failing one among delayed ones makes it red.
-    expect(troubleLinesOf(syncStateOf(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }), device({ name: 'desk', kuraa: 'older' })]), []), NOW).map((t) => t.level)).toEqual(['delayed', 'failing']);
+    expect(troubleLinesOf(syncStateOf(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }), device({ name: 'desk', kuraa: 'newer' })]), []), NOW).map((t) => t.level)).toEqual(['delayed', 'failing']);
   });
 });
 

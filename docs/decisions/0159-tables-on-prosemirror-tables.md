@@ -4,6 +4,10 @@ area: editor
 ---
 # 0159 · Tables on prosemirror-tables
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md).
+<!-- /made -->
+
 > Follows [0040](0040-writing-in-the-editor.md) (tables in the editor, and why prosemirror-tables
 > was not used then), [0102](0102-grid-tables.md) (grid tables) and
 > [0132](0132-deleting-several-rows-at-once.md) (deleting several rows at once).

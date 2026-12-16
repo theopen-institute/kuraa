@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 386 left for later, in 324 records.
+295 not decided and 387 left for later, in 325 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 104
-- [The window](#the-window): 142
+- [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 97
@@ -1122,6 +1122,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0857-the-iphones-keyboard-and-folds-as-it-starts.md#later)):
 
 - Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
+
+### [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) A tester's fourth round: syncing's words, a table's columns, pastes and folders
+
+*Later* ([Later](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md#later)):
+
+- A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
 
 ## Rendering, export and publishing
 

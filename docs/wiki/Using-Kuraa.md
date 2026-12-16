@@ -190,7 +190,8 @@ paragraphs left, centred, right or justified. The file keeps them as named class
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
 and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
 ([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
-makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
+makes a table (Tab between cells, right-click for rows and columns, and to make a column wider or narrower: its dashes in
+the file, which Pandoc makes the columns' relative widths, [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md); **Insert table** in the menu);
 `$$` then Enter starts display math, and `$x$` puts math in the line: each is typeset as you write (click a formula,
 or move into it, to change its TeX; double-click one in a line), and may use what the document defines with
 `\newcommand` in its math or its header's `header-includes`
@@ -515,7 +516,7 @@ the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)).
 ## Corkboard and outline
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
-where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
+where a document is; its icon opens and closes it, as does a double click on its row ([0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)) (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
@@ -964,7 +965,8 @@ of a workspace's row, where it syncs, syncs it now (with how many saves your bac
 says how it syncs with your other devices and online copies: green, all is well; grey, this computer is offline (your
 work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. A backup's sync that fails
 in a way that may pass (its site not reached, say) is yellow while it is tried again, and red once it has lasted ten
-minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). Yellow and red say why
+minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). Another device on an
+older Kuraa is yellow, as that one is to be updated, and red there ([0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

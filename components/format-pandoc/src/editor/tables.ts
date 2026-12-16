@@ -19,7 +19,7 @@
 // another cell keeps what they type. What is Pandoc's is ours: the first row is
 // always the header, the alignment keeps one letter per column, and a grid
 // table's widths one per column.
-import type { Spelling } from '@kuraa-writer/format-kit';
+import { displayWidth, type Spelling } from '@kuraa-writer/format-kit';
 import { placeBy } from '@kuraa-writer/feature-ui';
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import type { Fragment, Node as PMNode, NodeType, Schema } from 'prosemirror-model';
@@ -185,6 +185,50 @@ export const addColumn = (right: boolean): Command => withTable((state, at) => {
   tr.setNodeMarkup(at.pos, null, { ...at.table.attrs, align: alignWith(at.table, { add: c }), widths: widthsWith(at.table, { add: c }) });
   tidyTable(tr, at.pos);
   return tr.setSelection(cursorIn(tr.doc, at.pos, at.row, c));
+});
+
+/**
+ * The dashes a column needs (0858): its widest line as the editor has it (a cell's line break ending one), padding
+ * included; the grid table written never has it narrower (grid.ts).
+ */
+function needed(table: PMNode, col: number): number {
+  let most = 0;
+  table.forEach((row) => {
+    const cell = row.maybeChild(col);
+    if (!cell) return;
+    const text = cell.textBetween(0, cell.content.size, '\n', (leaf) => (leaf.type.name === 'hard_break' ? '\n' : ' '));
+    for (const line of text.split('\n')) most = Math.max(most, displayWidth(line));
+  });
+  return Math.max(3, most + 2);
+}
+
+/** Each column's width as the table would be written: as kept (a grid table's dashes), and never under what it needs. */
+function widthsNow(table: PMNode): number[] {
+  const kept = String(table.attrs.widths ?? '').split(' ').filter(Boolean).map(Number);
+  return Array.from({ length: TableMap.get(table).width }, (_, c) => Math.max(needed(table, c), kept[c] || 0));
+}
+
+/**
+ * The columns of the cells selected made wider, or narrower (0858), by a quarter of their width: their dashes, which
+ * Pandoc makes the columns' relative widths, so the table is written a grid table, its widths kept (0102). Narrower, never
+ * under what its words need. Null where nothing would change.
+ */
+function widthsChanged(table: PMNode, cols: [number, number], wider: boolean): string | null {
+  const widths = widthsNow(table);
+  const was = widths.join(' ');
+  for (let c = cols[0]; c <= cols[1]; c++) {
+    const w = widths[c]!;
+    const by = Math.max(2, Math.round(w / 4));
+    widths[c] = wider ? w + by : Math.max(needed(table, c), w - by);
+  }
+  const now = widths.join(' ');
+  return now === was ? null : now;
+}
+
+export const widenColumn = (wider: boolean): Command => withTable((state, at) => {
+  const widths = widthsChanged(at.table, at.cols, wider);
+  if (widths === null) return null;
+  return state.tr.setNodeMarkup(at.pos, null, { ...at.table.attrs, widths });
 });
 
 export const deleteTable: Command = (state, dispatch) => {
@@ -405,11 +449,13 @@ export const tableEnter: Command[] = [tableOnEnter, cellBelow];
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
-const MENU: { label: string | ((span: Span) => string); testid: string; run: Command; danger?: boolean }[] = [
+const MENU: { label: string | ((span: Span) => string); testid: string; run: Command; danger?: boolean; can?: Command }[] = [
   { label: 'Add a row above', testid: 'table:row-above', run: addRow(false) },
   { label: 'Add a row below', testid: 'table:row-below', run: addRow(true) },
   { label: 'Add a column to the left', testid: 'table:column-left', run: addColumn(false) },
   { label: 'Add a column to the right', testid: 'table:column-right', run: addColumn(true) },
+  { label: (s) => (count(s.cols) > 1 ? 'Make the columns wider' : 'Make the column wider'), testid: 'table:wider', run: widenColumn(true) },
+  { label: (s) => (count(s.cols) > 1 ? 'Make the columns narrower' : 'Make the column narrower'), testid: 'table:narrower', run: widenColumn(false), can: widenColumn(false) },
   { label: (s) => `Delete ${plural(count(s.rows), 'the row', 'rows')}`, testid: 'table:delete-row', run: deleteRow, danger: true },
   { label: (s) => `Delete ${plural(count(s.cols), 'the column', 'columns')}`, testid: 'table:delete-column', run: deleteColumn, danger: true },
   { label: 'Delete the table', testid: 'table:delete', run: deleteTable, danger: true },
@@ -496,7 +542,8 @@ function tableItems(view: EditorView, ask?: Ask): MenuItem[] {
   const span = spanAt(view.state);
   if (!span) return [];
   return [
-    ...MENU.map((item) => ({
+    // An item that would do nothing here left out (a column already as narrow as its words).
+    ...MENU.filter((item) => !item.can || item.can(view.state)).map(({ can: _can, ...item }) => ({
       ...item,
       label: typeof item.label === 'string' ? item.label : item.label(span),
       run: () => item.run(view.state, view.dispatch, view),

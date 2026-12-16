@@ -3,7 +3,7 @@
 // notices' listeners each time the hub looks (0628: whoever listens decides when it has lasted long enough to tell).
 // Only what the light shows red (0662): syncing that fails, not syncing delayed, which sees to itself or is seen when the
 // light is looked at. That is an online copy that fails while the network is there, this device removed from the
-// workspace, another device on a Kuraa it cannot sync with, a server whose disk is full. Being offline is not trouble
+// workspace, another device on a newer Kuraa (this one to be updated), a server whose disk is full. Being offline is not trouble
 // here: the person knows, and nothing is lost meanwhile; nor is an online copy's error while offline, which is only that.
 import type { SyncTrouble } from '@kuraa-writer/host-kit';
 import type { PeersStatus } from './peers/peers.js';
@@ -24,8 +24,10 @@ export function troubleOf(status: PeersStatus | null, errors: readonly string[])
   if (!status) return null;
   if (status.removed) return { line: 'This device was removed from the workspace.', since: null };
   const devices = status.devices.filter((d) => !d.related);
-  const other = devices.find((d) => d.kuraa === 'newer' || d.kuraa === 'older');
-  if (other) return { line: other.kuraa === 'newer' ? `${other.name} runs a newer Kuraa: update this one to sync with it.` : `${other.name} runs an older Kuraa: the two do not sync until it is updated.`, since: null };
+  // A device on a newer Kuraa: this one must be updated, and is told. One on an older Kuraa is that one's to update, and
+  // it is told there; here it is delayed syncing, yellow, which the light says (0858).
+  const other = devices.find((d) => d.kuraa === 'newer');
+  if (other) return { line: `${other.name} runs a newer Kuraa: update this one to sync with it.`, since: null };
   const full = devices.find((d) => d.server && d.online && d.health?.lowOnSpace);
   if (full) return { line: `${full.name} has stopped taking in work: its disk is nearly full.`, since: null };
   return null;

@@ -204,6 +204,27 @@ test('tasks: a box to tick by a click, "- [ ] " and "[x] " typed, a new one afte
   await expect.poll(saved, { timeout: 10_000 }).toMatch(/- \[x\] Dust\n- \[ \] Mop\n/);
 });
 
+test('pasted from Google Docs: bold only where it was, not the whole of it (0858)', async ({ page }) => {
+  const path = `runs/docs-paste-${Date.now().toString(36)}.md`;
+  await create(path, '---\ntitle: Pasted\n---\n\nStart.\n');
+  await openApp(page);
+  await openFile(page, path);
+  const saved = () => readFileSync(join(E2E.dir, path), 'utf8');
+  await page.getByTestId('editor').getByText('Start.').click();
+  await page.keyboard.press(key('Meta+ArrowRight', 'End'));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await page.keyboard.press('Enter');
+  // As Google Docs copies it: all in a <b> of normal weight, its bold words in spans of 700.
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr"><span style="font-weight:700;">Argentina</span></p><p dir="ltr"><span style="font-weight:400;">The coup of 1976.</span></p></b>');
+    data.setData('text/plain', 'Argentina\nThe coup of 1976.');
+    document.activeElement!.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  });
+  await expect.poll(saved, { timeout: 10_000 }).toMatch(/\*\*Argentina\*\*\n\nThe coup of 1976\.\n/);
+  expect(saved()).not.toContain('**The coup');
+});
+
 test('bullets inside a numbered item: Enter, Tab, "- "; ⌘⇧7 makes them numbers', async ({ page }) => {
   const path = `runs/lists-${Date.now().toString(36)}.md`;
   await create(path, '---\ntitle: Lists\n---\n\n1. First\n2. Second\n');

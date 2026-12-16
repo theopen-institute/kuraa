@@ -9,7 +9,7 @@
 import { defineBlockRenderer, type BlockDrawing, type BlockEditing, type BlockEditOptions, type BlockRenderOptions } from '@kuraa-writer/format-kit';
 import { openEditor } from './editor.js';
 import { analyse, ANALYSIS_MAX, type DagittyLibrary, type Graph } from './model.js';
-import { bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, nodeShapes, nodeWidth, palette, roughMeasure, svgEl, type Measure } from './scene.js';
+import { bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, nodeShapes, nodeSize, palette, roughMeasure, svgEl, type Measure } from './scene.js';
 import { roleOf } from './model.js';
 import { W } from './words.js';
 import sources from './sources.json' with { type: 'json' };
@@ -155,7 +155,7 @@ export function drawing(lib: DagittyLibrary, g: Graph, o: BlockRenderOptions): s
     root.append(svgEl('text', { x: width / 2, y: h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': FONT_PX, fill: p.muted }, W.empty));
     return new XMLSerializer().serializeToString(root);
   }
-  const pts = g.getVertices().map((v) => ({ x: v.layout_pos_x ?? 0, y: v.layout_pos_y ?? 0, w: nodeWidth(v.id, roleOf(g, v), measure) }));
+  const pts = g.getVertices().map((v) => ({ x: v.layout_pos_x ?? 0, y: v.layout_pos_y ?? 0, w: nodeSize(v.id, roleOf(g, v), measure).d }));
   const { view, height } = fit(pts, width, { minH: 96, maxH: 480, spread: 200 });
   const shapes = nodeShapes(g, view, measure);
   const a = g.getVertices().length <= ANALYSIS_MAX ? analyse(lib, g) : null;

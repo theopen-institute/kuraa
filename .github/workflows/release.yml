@@ -548,7 +548,9 @@ jobs:
           platforms="darwin-arm64 darwin-x64 win32-x64 win32-arm64 linux-x64 linux-arm64"
           test "$(ls server/*.tar.gz | wc -l)" -eq 6
           for p in $platforms; do
-            a="server/kuraa-server-$v-$p.tar.gz"
+            # Named mac-… and windows-… (0852); its native parts inside under Node's name.
+            named=$(sed -e 's/^darwin-/mac-/' -e 's/^win32-/windows-/' <<<"$p")
+            a="server/kuraa-server-$v-$named.tar.gz"
             test -f "$a" || { echo "no $a"; exit 1; }
             if tar -tzf "$a" | grep -v -E "^kuraa-server-$v/" | grep -q .; then echo "$a: entries outside kuraa-server-$v/"; exit 1; fi
             if tar -tzf "$a" | grep -q -E '(^|/)\.\.(/|$)'; then echo "$a: entries naming .."; exit 1; fi

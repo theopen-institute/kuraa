@@ -8,7 +8,8 @@
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
 //   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
-//                                         for each platform
+//                                         for each platform (mac, windows or linux, then arm64 or x64:
+//                                         0852; inside, its native parts under Node's name, native/darwin-arm64/)
 //                                         (and .sig for each, with SERVER_SIGNING_KEY)
 //
 // The version is the app's (apps/tauri/package.json). KURAA_UPDATES
@@ -168,7 +169,7 @@ for (const p of PLATFORMS) {
   rmSync(one, { recursive: true, force: true });
   mkdirSync(one);
   cpSync(dir, join(one, name), { recursive: true, filter: (f) => !f.startsWith(join(dir, 'native') + sep) || f.startsWith(join(dir, 'native', p)) });
-  pack(`${name}-${p}.tar.gz`, one);
+  pack(`${name}-${p.replace(/^darwin-/, 'mac-').replace(/^win32-/, 'windows-')}.tar.gz`, one);
 }
 rmSync(one, { recursive: true, force: true });
 for (const a of archives) process.stdout.write(`server: ${a}${key ? ' (signed)' : ''}\n`);

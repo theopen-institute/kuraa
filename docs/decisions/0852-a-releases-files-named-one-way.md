@@ -39,7 +39,7 @@ installed copies (`latest.json`, 2 Macs' whole apps, 5 platforms' code and its m
 | For | Named | v0.33.0, for example |
 |---|---|---|
 | people, to install | `Kuraa-<version>-<os>-<arch>.<kind>` | `Kuraa-0.33.0-mac-arm64.dmg`, `Kuraa-0.33.0-windows-x64-setup.exe`, `Kuraa-0.33.0-linux-arm64.deb` |
-| servers | `kuraa-server-<version>-<platform>-<arch>.tar.gz` and `.sig` | `kuraa-server-0.33.0-linux-x64.tar.gz` |
+| servers | `kuraa-server-<version>-<os>-<arch>.tar.gz` and `.sig` | `kuraa-server-0.33.0-linux-x64.tar.gz`, `kuraa-server-0.33.0-mac-arm64.tar.gz` |
 | installed copies | `latest.json`, `update-<version>-<os>-<arch>.<kind>` | `update-0.33.0-mac-arm64.app.tar.gz`, `update-0.33.0-linux-x64.code.tar.br` |
 
 - **One word for each system and processor:** `mac`, `windows`, `linux`; `arm64`, `x64`, whatever Tauri's bundler
@@ -50,9 +50,10 @@ installed copies (`latest.json`, 2 Macs' whole apps, 5 platforms' code and its m
   `Kuraa-0.33.0-…` did.
 - **`update-` for what is not to be opened**, so the files people want come first and those for installed copies
   together after them.
-- **The servers' names stay** (Node's `darwin` and `win32`): installed servers look for exactly those
-  (`apps/kuraa/src/release.ts`), and a Mac's or Windows' server would stop updating, saying nothing. The Linux ones
-  already read as the desktop builds do.
+- **The servers' archives say `mac` and `windows` too**, not Node's `darwin` and `win32`. Installed servers look for
+  their archive by name (`apps/kuraa/src/selfupdate.ts`), so one on a Mac or Windows would have stopped updating; the
+  owner said none runs there yet. The Linux ones keep their names. Inside, each archive's native parts stay under
+  Node's name (`native/darwin-arm64/`), where the program looks for them.
 - **`latest.json` stays where it is**: every installed copy asks for `releases/latest/download/latest.json`.
 
 Below its notes, each release's page says which file to download, for which computer (the `draft` job).
@@ -60,6 +61,7 @@ Below its notes, each release's page says which file to download, for which comp
 ## Not decided
 
 - Whether to keep building for Intel Macs: macOS 26 is the last for them. Dropping them takes 6 files (the `.dmg`,
-  the `update-…app.tar.gz`, the code and its manifest, a server archive and its `.sig`).
+  the `update-…app.tar.gz`, the code and its manifest, a server archive and its `.sig`). *Decided against: the owner
+  keeps building for Intel Macs (2026-12-16).*
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the
   release itself.

@@ -99,7 +99,7 @@ describe('what is said beside a chunk', () => {
   });
 });
 
-describe('a chunk with keys (0840)', () => {
+describe('a chunk with keys (0842)', () => {
   const a = { ...chunk(0, 'library(x)', 'libs'), key: 'k1' };
   const b = { ...chunk(1, 'df <- read()'), key: 'k2' };
   const c = { ...chunk(2, 'plot(df)'), key: 'k3' };

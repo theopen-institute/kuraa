@@ -2370,13 +2370,13 @@ interface CodeChunkKey {
     /** The hash of its code as it now reads. */
     codeHash: string;
     /**
-     * The state a session reaches by running the document from the top down to it, in order, from a fresh start (0840):
+     * The state a session reaches by running the document from the top down to it, in order, from a fresh start (0842):
      * a hash of the key above it and its code and options, as it now reads. Absent from steps a session ran.
      * @since kuraa.code 1.2
      */
     key?: string;
 }
-/** The state of a session where nothing has run (0840): the key above a document's first chunk. @since kuraa.code 1.2 */
+/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.code 1.2 */
 declare const CODE_FRESH_STATE = "fresh";
 /** A step a session ran: which version of which chunk, and whether in full. */
 interface CodeStep extends CodeChunkKey {
@@ -2393,10 +2393,10 @@ interface CodeChunkState {
     outputAfter: CodeStep[] | null;
     /** What its engine's session here will have run once the runs queued are done; null where that is not known here. */
     session: CodeStep[] | null;
-    /** The key of the state above it (0840): the last of `above`'s, or CODE_FRESH_STATE. @since kuraa.code 1.2 */
+    /** The key of the state above it (0842): the last of `above`'s, or CODE_FRESH_STATE. @since kuraa.code 1.2 */
     from?: string;
     /**
-     * How its output shown was made (0840): its chunk's key and the key above it as it ran, and the state its session held
+     * How its output shown was made (0842): its chunk's key and the key above it as it ran, and the state its session held
      * as it began (null: what no reading of the document makes). Null where there is no output, or one without keys.
      * @since kuraa.code 1.2
      */
@@ -2471,7 +2471,7 @@ interface CodeRun {
     id: string;
     /**
      * Which chunk it ran, as it read then, and whether only part of it (a line or a selection); its key and the key
-     * above it then (0840, @since kuraa.code 1.2).
+     * above it then (0842, @since kuraa.code 1.2).
      */
     chunk: {
         label: string | null;
@@ -2524,7 +2524,7 @@ interface CodeSession {
     /** Run every chunk, top to bottom. */
     runAll(): Promise<void>;
     /**
-     * Run the chunks whose output is not up to date (0840), from the first such to the last, each from the nearest state
+     * Run the chunks whose output is not up to date (0842), from the first such to the last, each from the nearest state
      * the session holds or keeps. @since kuraa.code 1.2
      */
     runOutOfDate?(): Promise<void>;
@@ -2555,7 +2555,7 @@ interface CodeSessionStatus {
     unavailable: string | null;
     /** Something is running or queued. */
     busy: boolean;
-    /** How many chunks this host runs have an output that is not up to date, or none (0840). @since kuraa.code 1.2 */
+    /** How many chunks this host runs have an output that is not up to date, or none (0842). @since kuraa.code 1.2 */
     outOfDate?: number;
     /** The document has chunks this host can run. */
     runnable: boolean;

@@ -5,7 +5,7 @@ area: run
 # 0011 · Running R chunks
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0840](0840-a-sessions-state-named-and-kept.md).
+> Changed by [0842](0842-a-sessions-state-named-and-kept.md).
 <!-- /made -->
 
 R chunks in R Markdown documents can be run from the editor, as in RStudio's or Positron's

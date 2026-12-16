@@ -81,7 +81,7 @@ export const S = {
           : `${name} did not run in full`;
       return `${reason[0]!.toUpperCase()}${reason.slice(1)}: run ${n === 1 ? 'it' : `it and the ${n - 1} below it`} again, so this chunk sees the code above as it now reads.`;
     },
-    /** Rebuild above from a state the session holds or keeps (0840): after a chunk (`after`), or a fresh session (null). */
+    /** Rebuild above from a state the session holds or keeps (0842): after a chunk (`after`), or a fresh session (null). */
     rebuildFromTitle: (n: number, after: string | null, kept: boolean) =>
       `Run ${n === 1 ? 'the chunk above' : `the ${n} chunks above`} again, ${after === null ? 'in a fresh session' : kept ? `from the state kept after ${after}` : `from where the session is, after ${after}`}, so this chunk sees the code above as it now reads.`,
     aboveChanged: 'chunks above changed since',
@@ -90,11 +90,11 @@ export const S = {
     optionsChangedTitle: 'Made before this chunk’s options were changed, in a way that changes what runs (eval, say): run it again.',
     outOfOrder: 'ran out of order',
     outOfOrderTitle: 'When this ran, its session did not hold just what the chunks above make as they read: chunks had run out of order, again, or had failed or been stopped. Rebuild above, then run it again.',
-    /** Where Run starts, where not on what the session holds (0840): said in Run's title. */
+    /** Where Run starts, where not on what the session holds (0842): said in Run's title. */
     startsFresh: 'Runs in a fresh session: nothing run since is kept.',
     startsKept: (name: string) => `Runs from the state kept after ${name}: what ran after it is not kept.`,
   },
-  /** How a chunk's output stands (0840), beside Run. */
+  /** How a chunk's output stands (0842), beside Run. */
   standing: {
     fresh: 'Up to date: made from the code above as it now reads, in order.',
     none: 'Not run yet.',

@@ -1,6 +1,6 @@
 // Whether code ran on the chunks above as they are now (0320: the code component's, moved from the client).
 //
-// Since 0840 each chunk has a key naming the state a session reaches by running the document down to it, in order, and
+// Since 0842 each chunk has a key naming the state a session reaches by running the document down to it, in order, and
 // the session says which state it holds and which its engine keeps: an output is up to date when it was made with its
 // chunk's key as it is now, on the state above it; what to run first starts at the nearest state above the session
 // holds or keeps. Without keys (an older host, an output from before), as below.
@@ -95,11 +95,11 @@ export function describeBehind(b: Behind): string {
   }
 }
 
-/** What a session holds and keeps, by key (0840): where the chunks below may start from. */
+/** What a session holds and keeps, by key (0842): where the chunks below may start from. */
 type SessionState = NonNullable<CodeChunkState['state']>;
 
 /**
- * Where to start, to reach the state above a chunk whose chunks above are `above` (0840): the place among them of the
+ * Where to start, to reach the state above a chunk whose chunks above are `above` (0842): the place among them of the
  * nearest whose state the session holds or keeps (-1: from the top, a fresh session, where it is fresh or the engine
  * goes back to that). Null where it holds none and keeps none, or a chunk above has no key.
  */
@@ -113,7 +113,7 @@ export function startFrom(above: readonly CodeChunkKey[], state: SessionState): 
 }
 
 /**
- * Why an output made with keys (0840) is not up to date, in a few words and a title; null where it is (its own code
+ * Why an output made with keys (0842) is not up to date, in a few words and a title; null where it is (its own code
  * changed is the core's to say: `stale`). First of: a chunk above changed (0024's words, from its steps); the chunks
  * above changed otherwise (one deleted, an option); its own options changed; it ran out of order.
  */
@@ -130,7 +130,7 @@ function keyedMarker(state: CodeChunkState, out: NonNullable<CodeChunkState['out
 
 /**
  * What is shown with a chunk: beside its output, why it may not match the code above; beside Run, the chunks above to
- * run first. Where the chunks have keys and the session says what it holds (0840), from those: what to run starts at
+ * run first. Where the chunks have keys and the session says what it holds (0842), from those: what to run starts at
  * the nearest state above that the session holds or keeps. Else as 0024 had it, from the steps the session ran.
  */
 export function adviseChunk(state: CodeChunkState): ChunkAdvice | null {
@@ -146,7 +146,7 @@ export function adviseChunk(state: CodeChunkState): ChunkAdvice | null {
   return { ...(marker ? { marker } : {}), ...(runFirst ? { runFirst } : {}) };
 }
 
-/** The chunks above to run first, from the `j`th's state (0840); none where the session holds the state above. */
+/** The chunks above to run first, from the `j`th's state (0842); none where the session holds the state above. */
 function keyedRunFirst(state: CodeChunkState, j: number): ChunkAdvice['runFirst'] | null {
   const now = state.state!;
   if (now.at === state.from || j === state.above.length - 1) return null;
@@ -174,7 +174,7 @@ function stepsRunFirst(state: CodeChunkState): ChunkAdvice['runFirst'] | null {
 }
 
 /**
- * Where a run of the chunk starts, where not on the state its session holds (0840): from the state kept after the
+ * Where a run of the chunk starts, where not on the state its session holds (0842): from the state kept after the
  * chunk above it, or a fresh session. Null where it runs on what the session holds, or that is not known.
  */
 export function startsFrom(state: CodeChunkState): string | null {
@@ -185,7 +185,7 @@ export function startsFrom(state: CodeChunkState): string | null {
   return now.kept.includes(state.from) ? S.behind.startsKept(chunkName(above)) : null;
 }
 
-/** How a chunk's output stands (0840), as its header shows it: up to date, out of date (and why), or not run. */
+/** How a chunk's output stands (0842), as its header shows it: up to date, out of date (and why), or not run. */
 export interface Standing {
   is: 'fresh' | 'old' | 'none';
   title: string;
@@ -201,7 +201,7 @@ export function standing(run: Pick<CodeChunkRun, 'last' | 'stale'>, marker: Chun
   return { is: 'fresh', title: S.standing.fresh };
 }
 
-/** Whether the state after the chunk is kept, and whether its session is there now (0840). */
+/** Whether the state after the chunk is kept, and whether its session is there now (0842). */
 export function keptHere(state: CodeChunkState): { kept: boolean; here: boolean } {
   const key = state.chunk.key;
   const now = state.state;

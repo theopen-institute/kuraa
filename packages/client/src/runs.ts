@@ -29,7 +29,7 @@ export type RunsMessage =
   /** A workspace's packages changed (installed, removed, restored). */
   | { type: 'packages'; engine: string; message: string };
 
-/** A chunk as the editor found it, with its code's hash, which runs name it by; and its key and the one above it (0840). */
+/** A chunk as the editor found it, with its code's hash, which runs name it by; and its key and the one above it (0842). */
 export interface Chunk extends CodeChunkFound {
   codeHash: string;
   key?: string;
@@ -264,7 +264,7 @@ export class ChunkRunner {
     return this.engineId(c.engine) ?? `?${c.engine.toLowerCase()}`;
   }
 
-  /** Each chunk's key and the key above it (0840), from the top, a chain for each engine's session. */
+  /** Each chunk's key and the key above it (0842), from the top, a chain for each engine's session. */
   private keyChunks(): void {
     const last = new Map<string, string>();
     this.chunks = this.chunks.map((c) => {
@@ -330,7 +330,7 @@ export class ChunkRunner {
   }
 
   /**
-   * What the engine's session here will hold once the runs queued for it are done, and what it keeps (0840): a session
+   * What the engine's session here will hold once the runs queued for it are done, and what it keeps (0842): a session
    * not yet started, or stopped, starts fresh. Null where it is another engine's, or the host does not say (an older one).
    */
   private stateOf(engine: string): SessionState | null {
@@ -348,19 +348,19 @@ export class ChunkRunner {
       .sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
   }
 
-  /** Whether the output of the chunk at `pos` is up to date (0840): false where there is none, or one from before keys. */
+  /** Whether the output of the chunk at `pos` is up to date (0842): false where there is none, or one from before keys. */
   private isUpToDate(c: Chunk): boolean {
     const last = this.state(c.pos).last;
     return !!last && !!c.key && !!c.from && upToDate(last, { key: c.key, from: c.from }) === true;
   }
 
-  /** How many chunks this device runs have an output that is not up to date (0840). */
+  /** How many chunks this device runs have an output that is not up to date (0842). */
   get outOfDate(): number {
     return this.chunks.filter((c) => this.canRun(c.engine) && !this.isUpToDate(c)).length;
   }
 
   /**
-   * Run what is out of date (0840): for each engine's chunks, from the first whose output is not up to date to the last,
+   * Run what is out of date (0842): for each engine's chunks, from the first whose output is not up to date to the last,
    * starting from the nearest state above it the session holds or keeps. Where it holds none and keeps none (an engine
    * that keeps nothing, after runs out of order), the session starts afresh, and runs from the top.
    */

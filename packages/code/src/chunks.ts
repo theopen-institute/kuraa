@@ -1,5 +1,5 @@
 // A code chunk's run controls and output (0322), drawn for the core's chunk view (CodeService.drawChunks): how its output
-// stands and whether the state after it is kept (0840), how a run waiting or under way stands, Stop, Run and what to
+// stands and whether the state after it is kept (0842), how a run waiting or under way stands, Stop, Run and what to
 // run first (behind.ts), and the latest output, with who ran it, where, when and for how long, and whether it may be
 // out of date. Moved here from the client (nodeviews.ts, runs.ts).
 import { CODE_RUN_KEYS, type CodeChunkView, type CodeOutput, type CodeRun } from '@kuraa-writer/page-kit';
@@ -47,7 +47,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     }
     const { last, pending, stale, unavailable, runsOn, askedHere, error } = st;
     const advice = adviseChunk(st.chunk);
-    // How its output stands, and whether the state after it is kept (0840): before Run.
+    // How its output stands, and whether the state after it is kept (0842): before Run.
     const stands = standing(st, advice?.marker);
     const { kept, here } = keptHere(st.chunk);
     const mark = el('span', `code-chunk-standing code-chunk-standing-${stands.is}`);

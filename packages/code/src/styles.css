@@ -14,7 +14,7 @@
 .code-chunk-meta .code-chunk-clear { margin-left: auto; padding: 0 var(--sp-5); }
 .code-chunk-stale { color: var(--warn); }
 .code-chunk-button.code-chunk-rebuild { color: var(--warn); }
-/* How its output stands (0840): a dot before Run, filled when up to date, hollow when not run; and "kept". */
+/* How its output stands (0842): a dot before Run, filled when up to date, hollow when not run; and "kept". */
 .code-chunk-standing { width: 7px; height: 7px; border-radius: 50%; flex: none; box-sizing: border-box; }
 .code-chunk-standing-fresh { background: var(--accent); }
 .code-chunk-standing-old { background: var(--warn); }

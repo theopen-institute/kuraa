@@ -1,4 +1,4 @@
-// A session's state named by the chunks' keys, and kept (0840): which state the host says its session holds as runs
+// A session's state named by the chunks' keys, and kept (0842): which state the host says its session holds as runs
 // come, in order or not, and how it starts a run from a state its engine keeps. With an engine that starts no process,
 // whose session is the list of codes it ran, and keeps copies of it.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -71,7 +71,7 @@ function setup(o: { keeps: boolean }) {
   return { runner, run, asked, text, at: () => runner.session('doc.Rmd').at };
 }
 
-describe('the state a session holds (0840)', () => {
+describe('the state a session holds (0842)', () => {
   it('is the key of the last chunk run in full on the state above it, in order', async () => {
     const t = setup({ keeps: false });
     await t.run(1);
@@ -108,7 +108,7 @@ describe('the state a session holds (0840)', () => {
   });
 });
 
-describe('a kept state (0840)', () => {
+describe('a kept state (0842)', () => {
   it('is where a chunk whose state above it is kept starts, its steps those the session had then', async () => {
     const t = setup({ keeps: true });
     await t.run(1);

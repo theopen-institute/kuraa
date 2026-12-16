@@ -120,16 +120,16 @@ interface ChunkRef {
     partial?: boolean;
     /**
      * The state a session reaches by running the document from the top down to this chunk, in order, from a fresh start
-     * (0840): a hash of `from` and the chunk's code and the options that change what runs. Absent from older pages.
+     * (0842): a hash of `from` and the chunk's code and the options that change what runs. Absent from older pages.
      * @since kuraa.run.engines 1.1
      */
     key?: string;
-    /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0840). @since kuraa.run.engines 1.1 */
+    /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0842). @since kuraa.run.engines 1.1 */
     from?: string;
 }
-/** The state of a session where nothing has run (0840): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
+/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
 declare const FRESH_STATE = "fresh";
-/** A state's key as pages make them (0840), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
+/** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
 declare const STATE_KEY: RegExp;
 type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
 /**
@@ -149,7 +149,7 @@ interface RunBasis {
     session: string;
     steps: RunStep[];
     /**
-     * The state its session held as it began (0840): FRESH_STATE, a chunk's key, or null where it held what no reading
+     * The state its session held as it began (0842): FRESH_STATE, a chunk's key, or null where it held what no reading
      * of the document makes. Absent from older hosts. @since kuraa.run.engines 1.1
      */
     at?: string | null;
@@ -417,19 +417,19 @@ interface RunRequest {
     /** The document's folder, on the host. */
     dir: string;
     /**
-     * Start from this kept state (0840: one `kept` names, or FRESH_STATE) in place of the state the session holds, for an
+     * Start from this kept state (0842: one `kept` names, or FRESH_STATE) in place of the state the session holds, for an
      * engine that keeps them (EngineSession.keeps). @since kuraa.run.engines 1.1
      */
     restore?: string;
-    /** Keep the state after this run under this key, if it runs in full and the engine judges it worth keeping (0840). @since kuraa.run.engines 1.1 */
+    /** Keep the state after this run under this key, if it runs in full and the engine judges it worth keeping (0842). @since kuraa.run.engines 1.1 */
     keep?: string;
 }
 interface RunResult {
     outputs: ChunkOutput[];
     interrupted: boolean;
-    /** Whether it started from the state `restore` named (0840); absent where none was asked. @since kuraa.run.engines 1.1 */
+    /** Whether it started from the state `restore` named (0842); absent where none was asked. @since kuraa.run.engines 1.1 */
     restored?: boolean;
-    /** The states the session keeps now, by key (0840): those an engine that keeps them still holds. @since kuraa.run.engines 1.1 */
+    /** The states the session keeps now, by key (0842): those an engine that keeps them still holds. @since kuraa.run.engines 1.1 */
     kept?: string[];
 }
 /**
@@ -456,7 +456,7 @@ interface EngineSession {
     /** Resolves when the session ends by itself (it exited, or crashed), with why. */
     ended: Promise<string>;
     /**
-     * Whether it keeps states and goes back to them (0840: RunRequest.keep and restore), asked once `ready` has resolved.
+     * Whether it keeps states and goes back to them (0842: RunRequest.keep and restore), asked once `ready` has resolved.
      * Absent: it does not. @since kuraa.run.engines 1.1
      */
     keeps?(): boolean;

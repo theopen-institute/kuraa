@@ -144,7 +144,7 @@ const RunChunkIn = z.object({
   codeHash: z.string({ error: 'Missing chunk' }),
   label: z.string().nullable().catch(null),
   partial: z.boolean().catch(false),
-  // The state it makes and the one above it (0840): kept where both are keys as pages make them, else left out.
+  // The state it makes and the one above it (0842): kept where both are keys as pages make them, else left out.
   key: z.string().regex(STATE_KEY).optional().catch(undefined),
   from: z.string().regex(STATE_KEY).optional().catch(undefined),
 }, { error: 'Missing chunk' }).transform((c) => {

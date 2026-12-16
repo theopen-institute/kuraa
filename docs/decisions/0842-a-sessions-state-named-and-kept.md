@@ -3,7 +3,7 @@ status: done
 area: run
 changes: [0011, 0024, 0320]
 ---
-# 0840 · A session's state named, and kept
+# 0842 · A session's state named, and kept
 
 **Status: decided by the owner (2026-12-16).** Asked whether chunks could say which are clean and which need running
 again, and whether the state after an expensive chunk (the libraries) could be kept while the chunks below change

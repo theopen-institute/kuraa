@@ -106,7 +106,7 @@ export const codeClient = definePage('code', (ctx) => {
           // Where code cannot run now (Podman missing, say): why, and what to do, instead of a Run that fails.
           if (st.unavailable) lines.push({ note: st.unavailable, testid: 'run-unavailable', className: 'code-run-unavailable' });
           lines.push({ label: S.runAll, title: S.runAllTitle, testid: 'menu-run-all', disabled: !!st.unavailable, run: () => swallow(session.runAll()) });
-          // What is out of date, run from the nearest state kept (0840), where the core offers it.
+          // What is out of date, run from the nearest state kept (0842), where the core offers it.
           if (session.runOutOfDate && st.outOfDate) lines.push({ label: S.runOutOfDate(st.outOfDate), title: S.runOutOfDateTitle, testid: 'menu-run-out-of-date', disabled: !!st.unavailable, run: () => swallow(session.runOutOfDate!()) });
           if (st.busy) lines.push({ label: S.interrupt, title: S.interruptTitle, testid: 'menu-interrupt', run: () => swallow(session.interrupt()) });
           if (st.state !== 'none') lines.push({ label: S.restart, title: S.restartTitle, testid: 'menu-restart', run: () => swallow(session.restart()) });

@@ -176,7 +176,7 @@ local({
   }
 
   # ---------------------------------------------------------------------------
-  # Kept states (0840). Where R can fork (not on Windows), this process is a
+  # Kept states (0842). Where R can fork (not on Windows), this process is a
   # supervisor that runs no chunk: a worker it forks runs them, and after a
   # chunk that ran in full the worker forks a copy of itself that waits, holding
   # the state, until it is asked to fork a new worker (going back to that state)

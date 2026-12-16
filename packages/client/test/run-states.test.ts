@@ -1,4 +1,4 @@
-// A session's state named by the chunks' keys (0840, run-states.ts): what a key covers, whether an output is up to
+// A session's state named by the chunks' keys (0842, run-states.ts): what a key covers, whether an output is up to
 // date, what a session will hold once its runs are done, and from where to run to reach a chunk.
 import { describe, expect, it } from 'vitest';
 import type { RunRecord } from '@kuraa-writer/run-kit';

@@ -80,7 +80,7 @@ function driver(env: Record<string, string> = {}): Driver {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe.skipIf(!READY)('the R driver', () => {
-  it('keeps the state after a chunk, and goes back to it, or to a fresh session (0840)', async () => {
+  it('keeps the state after a chunk, and goes back to it, or to a fresh session (0842)', async () => {
     const d = driver();
     expect(await d.next()).toMatchObject({ type: 'ready', keeps: true });
     const key = (n: number) => n.toString(16).padStart(16, '0');
@@ -108,7 +108,7 @@ describe.skipIf(!READY)('the R driver', () => {
     expect(d.exited()).toBe(false);
   }, 60_000);
 
-  it('keeps nothing larger than its budget (0840)', async () => {
+  it('keeps nothing larger than its budget (0842)', async () => {
     const d = driver({ KURAA_R_KEEP_MB: '64' });
     expect(await d.next()).toMatchObject({ type: 'ready', keeps: true });
     d.run('a', 'big <- numeric(2e7); 1', { keep: '0000000000000001' });

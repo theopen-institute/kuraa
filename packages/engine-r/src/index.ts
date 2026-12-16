@@ -54,7 +54,7 @@ const INTERRUPT_AGAIN = 5;
 
 interface Reply { type: 'result'; id: string; outputs?: unknown; interrupted?: boolean; fromEnvironment?: unknown; restored?: unknown; kept?: unknown }
 
-/** The most kept states R is believed to hold (0840: the driver keeps ten at most). */
+/** The most kept states R is believed to hold (0842: the driver keeps ten at most). */
 const MAX_KEPT = 100;
 
 /** Megabytes from a policy's memory (`4g`, `512m`), or null. */
@@ -66,7 +66,7 @@ export function megabytes(size: string): number | null {
 }
 
 /**
- * How R keeps states (0840), as its driver is told: within a quarter of the memory the session is given (1 GB of the
+ * How R keeps states (0842), as its driver is told: within a quarter of the memory the session is given (1 GB of the
  * default 4), and not at all where the workspace says `"keep": false` in its `r` section of .kuraa/run.json.
  */
 export function keepEnv(policyMemory: string, requirements: unknown): Record<string, string> {
@@ -86,7 +86,7 @@ class RSession implements EngineSession {
   private readonly stray = new Capped(MAX_STRAY);
   private waiting: { id: string; resolve: (r: Reply) => void; reject: (e: Error) => void } | null = null;
   private failure: string | null = null;
-  /** Whether R said, as it started, that it keeps states (0840: it forks; not on Windows). */
+  /** Whether R said, as it started, that it keeps states (0842: it forks; not on Windows). */
   private keeping = false;
   private pendingLog = '';
   private endedWith!: (why: string) => void;
@@ -237,7 +237,7 @@ class RSession implements EngineSession {
     const options = req.header.replace(/^\s*[A-Za-z][\w-]*\s*,?\s*/, '');
     const request = {
       id: req.id, code: req.code, options, dir: proc.view.inside(req.dir), out: proc.view.scratch,
-      // A state to start from, and one to keep (0840): only keys as pages make them, which name files in R's.
+      // A state to start from, and one to keep (0842): only keys as pages make them, which name files in R's.
       ...(this.keeping && req.restore !== undefined && STATE_KEY.test(req.restore) ? { restore: req.restore } : {}),
       ...(this.keeping && req.keep !== undefined && STATE_KEY.test(req.keep) ? { keep: req.keep } : {}),
     };

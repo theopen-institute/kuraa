@@ -20,7 +20,7 @@ export { versionParts, type PointVersion };
  * version, its kind (0468), and for a provider contract what passes it on.
  */
 export const POINTS = Object.freeze({
-  // kuraa.run.engines 1.1: a session's state named by the chunks' keys, kept and gone back to (0840).
+  // kuraa.run.engines 1.1: a session's state named by the chunks' keys, kept and gone back to (0842).
   'kuraa.run.engines': '1.1', // contribution point
   'kuraa.run.environments': '1.0', // contribution point
   'kuraa.run.tools': '1.0', // contribution point, partly passed on, by kuraa.tools (list())

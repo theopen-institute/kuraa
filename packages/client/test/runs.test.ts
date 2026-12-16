@@ -48,7 +48,7 @@ describe('ChunkRunner', () => {
     const edited = { ...b, code: 'y <- x + 2', codeHash: hashText('y <- x + 2') };
     runner.setChunks([a, edited, c]);
     expect(runner.chunkState(c.pos)).toMatchObject({ chunk: { ...ref(c), engine: 'r' }, above: [ref(a), ref(edited)], outputAfter: [step(a), step(b)], session: [] });
-    // Its output has no keys (0840): nothing said from them; a session not started will start fresh.
+    // Its output has no keys (0842): nothing said from them; a session not started will start fresh.
     expect(runner.chunkState(c.pos)).toMatchObject({ output: null, state: { at: 'fresh', kept: [], keeps: false } });
     // Outputs from before outputs were tracked: nothing said of what they ran after.
     runner.receive({ type: 'run', run: record('r2', ref(edited), 'done') });
@@ -67,7 +67,7 @@ describe('ChunkRunner', () => {
     expect(runner.chunkState(c.pos)?.session).toEqual([step(a), step(b), step(edited)]);
   });
 
-  it('sends each whole chunk’s key and the one above it, and runs what is out of date from the state the session holds (0840)', async () => {
+  it('sends each whole chunk’s key and the one above it, and runs what is out of date from the state the session holds (0842)', async () => {
     const asked: RunRecord['chunk'][] = [];
     const api = { run: async (req: { code: string; chunk: RunRecord['chunk'] }) => (asked.push(req.chunk), record(`q${asked.length}`, req.chunk, 'queued')) } as unknown as HostApi;
     const runner = new ChunkRunner(api, 'doc.Rmd', info, user);

@@ -24,7 +24,7 @@ const MAX_OUTPUTS = 1000;
 
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
-/** The most kept states a session is told an engine holds (0840): an engine keeps a few; more is not believed. */
+/** The most kept states a session is told an engine holds (0842): an engine keeps a few; more is not believed. */
 const MAX_KEPT = 100;
 /** How long an engine has, once a session has stopped or ended, to say how the run it was given ended (settled()). */
 const SETTLE_MS = 15_000;
@@ -91,7 +91,7 @@ interface Session {
   ready: boolean;
   history: RunStep[];
   /**
-   * The state it holds (0840): FRESH_STATE as it starts, a chunk's key once that chunk ran in full on the state its key
+   * The state it holds (0842): FRESH_STATE as it starts, a chunk's key once that chunk ran in full on the state its key
    * follows from, null once it holds what no reading of the document makes. A line or selection leaves it as it was.
    */
   at: string | null;
@@ -117,7 +117,7 @@ function addStep(history: RunStep[], step: RunStep, partial: boolean): void {
 }
 
 /**
- * The states a session's engine says it keeps now (0840): those already known keep the steps they were kept with; one
+ * The states a session's engine says it keeps now (0842): those already known keep the steps they were kept with; one
  * new is the state the run just made, whose steps are set once its step is added. Only keys as pages make them.
  */
 function keptNow(s: { kept: Map<string, RunStep[]> }, said: unknown[]): void {
@@ -479,7 +479,7 @@ export class RunSessions {
       s.keeps = session.keeps?.() === true;
       this.setInfo(s, 'ready', version);
     }
-    // The state it runs on (0840): a whole chunk whose state above is not what the session holds, but is kept (or is a
+    // The state it runs on (0842): a whole chunk whose state above is not what the session holds, but is kept (or is a
     // fresh session's), starts from that, where its engine goes back to kept states.
     const { from, key, partial } = record.chunk;
     const whole = !partial && from !== undefined && key !== undefined;
@@ -545,7 +545,7 @@ export class RunSessions {
       const { label, index, codeHash } = record.chunk;
       const complete = !partial && record.state === 'done';
       addStep(s.history, { label, index, codeHash, complete }, !!partial);
-      // What it holds now (0840): this chunk's state, where it ran in full on the state above it; else what no reading of
+      // What it holds now (0842): this chunk's state, where it ran in full on the state above it; else what no reading of
       // the document makes. A line or selection run by hand is taken as looking, not changing.
       if (!partial) s.at = whole && complete && record.basis?.at === from ? key! : null;
       if (s.at !== null && s.kept.has(s.at) && s.at === key) s.kept.set(s.at, [...s.history]);

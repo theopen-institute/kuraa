@@ -5,7 +5,7 @@ area: run
 # 0024 · Outputs know what they were computed from
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0840](0840-a-sessions-state-named-and-kept.md).
+> Changed by [0842](0842-a-sessions-state-named-and-kept.md).
 <!-- /made -->
 
 A chunk's output depends on the chunks above it as much as on its own code. Before this, an output

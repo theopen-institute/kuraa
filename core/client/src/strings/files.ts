@@ -150,6 +150,9 @@ export const filesStrings = {
     more: (n: number) => `and ${n.toLocaleString()} more`,
     unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
+    /** Many files being added (0853): how far it has come, and then that it is done. */
+    adding: (done: number, of: number) => (done ? `Adding files: ${done.toLocaleString()} of ${of.toLocaleString()}…` : `Adding ${of.toLocaleString()} files…`),
+    added: (n: number) => (n === 1 ? 'Added 1 file.' : `Added ${n.toLocaleString()} files.`),
     /** The very file added was there already (0678): kept once, and shown in the file list. */
     already: (paths: string[]) => (paths.length === 1
       ? `${paths[0]} is in the workspace already, the same file: it was not added again.`

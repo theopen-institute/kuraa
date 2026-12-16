@@ -83,14 +83,17 @@ export async function droppedTree(items: readonly DroppedItem[]): Promise<{ file
   const files: DroppedFile[] = [];
   const emptyFolders: string[] = [];
   const walk = async (dir: FileSystemDirectoryEntry, path: string): Promise<void> => {
-    let held = false;
-    for (const e of await entriesOf(dir)) {
+    const entries = (await entriesOf(dir)).filter((e) => !e.name.startsWith('.') && (e.isDirectory || e.isFile));
+    // A folder's own files asked for together (0853), not one after another: a folder of hundreds took seconds, and
+    // the drop seemed to have done nothing meanwhile. In its order still, its folders' files after them.
+    const own = entries.filter((e) => e.isFile).slice(0, Math.max(0, MOST_DROPPED + 1 - files.length));
+    const got = await Promise.all(own.map((e) => fileOf(e as FileSystemFileEntry)));
+    own.forEach((e, i) => files.push({ file: got[i]!, path: `${path}/${e.name}` }));
+    let held = own.length > 0;
+    for (const e of entries) {
       if (files.length > MOST_DROPPED) return;
-      if (e.name.startsWith('.')) continue;
-      const at = `${path}/${e.name}`;
-      if (e.isDirectory) await walk(e as FileSystemDirectoryEntry, at);
-      else if (e.isFile) files.push({ file: await fileOf(e as FileSystemFileEntry), path: at });
-      else continue;
+      if (!e.isDirectory) continue;
+      await walk(e as FileSystemDirectoryEntry, `${path}/${e.name}`);
       held = true;
     }
     if (!held) emptyFolders.push(path);

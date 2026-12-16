@@ -149,6 +149,31 @@ test('an empty folder dropped on the file list is added as a folder, and a dropp
   expect(errors).toEqual([]);
 });
 
+test('files dropped on a folder\'s corkboard, below its cards, are added to the folder, and counted there; how far it has come said', async ({ page }) => {
+  // 0853: the corkboard took only its own cards, and said "0 documents · 0 words" of a folder of other files.
+  const tag = Date.now().toString(36);
+  const folder = `board-${tag}`;
+  write(`${folder}/notes.md`, '# Notes\n\nA few words.\n');
+  const errors = await open(page);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  const board = page.getByTestId('corkboard');
+  await expect(page.getByTestId('cork-title')).toHaveText(folder, { timeout: 15_000 });
+  // As tall as the pane: its empty room below the one card takes the drop.
+  const box = (await board.boundingBox())!;
+  expect(box.height).toBeGreaterThan(400);
+
+  // Twenty or more: how far it has come is said, and then that they were added. Of a kind the app does not open, so
+  // none is opened in place of the board.
+  const names = Array.from({ length: 24 }, (_, i) => `reading ${String(i + 1).padStart(2, '0')}.dat`);
+  await give(page, names.map((name) => ({ name, text: `${name}\n` })), { drop: { x: box.x + box.width / 2, y: box.y + box.height - 30 } });
+  await expect(page.getByTestId('notice')).toContainText('Added 24 files.');
+  expect(readFileSync(join(E2E.dir, folder, 'reading 24.dat'), 'utf8')).toBe('reading 24.dat\n');
+  await expect(page.getByTestId('cork-summary')).toContainText('1 document');
+  await expect(page.getByTestId('cork-summary')).toContainText('24 files');
+  expect(errors).toEqual([]);
+});
+
 test('files and a folder pasted on a folder\'s row are added to it; pasted outside the text, where ＋ makes a document', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `pasted-${tag}`;

@@ -175,7 +175,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
     }
     case 'relay': {
       const dht = await useDht(values.bootstrap?.map((b) => ({ host: b.slice(0, b.lastIndexOf(':')), port: Number(b.slice(b.lastIndexOf(':') + 1)) })));
-      const relay = new Relay(dht, await keptRelayKey());
+      const relay = new Relay(dht, await keptRelayKey(), true);
       await relay.start();
       await dht.ready();
       say(`Relaying. Its key, to name in Preferences (or kuraa --relay):\n${relay.key}`);

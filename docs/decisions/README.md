@@ -47,13 +47,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 172 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 121 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 122 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 49 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
-- [Open](#open): 44 records proposed, decided or in progress
+- [Open](#open): 45 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -506,7 +506,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0048](0048-shared-workspaces-always-sync.md) | A shared workspace always syncs; syncing is not a setting | done |
 | [0049](0049-joining-on-slow-networks.md) | Joining keeps its connection, devices find each other again by events, and joining says how it is going | done; changed by [0050](0050-networking-review.md) |
 | [0050](0050-networking-review.md) | Devices connect through each other's relays, on the local network, and on one DHT node per computer; links carry no secret, which is made anew on a removal; membership is what the records say | done; changed by [0517](0517-the-secret-by-the-order.md), [0518](0518-a-join-copied-from-another.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0659](0659-links-after-a-removal.md), [0677](0677-a-device-key-of-the-week.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
-| [0053](0053-reaching-each-other.md) | Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected | done |
+| [0053](0053-reaching-each-other.md) | Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected | done; changed by [0850](0850-joining-through-the-workspaces-server.md) |
 | [0057](0057-opening-files-quickly.md) | Opening a file does not wait behind the host's other work | done |
 | [0059](0059-online-copy-is-a-component.md) | The online copy is a component | done; changed by [0076](0076-a-quieter-sidebar.md), [0115](0115-a-personal-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
 | [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md) |
@@ -615,6 +615,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
+| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | in progress |
 
 ## Identity, keys and permissions
 
@@ -651,7 +652,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
 | [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
 | [0163](0163-legacy-gone-and-libraries.md) | Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries | done |
-| [0171](0171-pairing-words.md) | Pairing words: a line handed over by a short code | done; changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md), [0748](0748-pairing-words-found-when-typed.md) |
+| [0171](0171-pairing-words.md) | Pairing words: a line handed over by a short code | done; changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md), [0748](0748-pairing-words-found-when-typed.md), [0850](0850-joining-through-the-workspaces-server.md) |
 | [0172](0172-sign-in-codes-as-words.md) | The sign-in code is words, as pairing words are | replaced by [0702](0702-one-holder-and-devices.md) |
 | [0174](0174-keys-a-server-holds-change-no-one.md) | Keys a server holds change nothing about the workspace | done; changed by [0384](0384-a-seat-keeps-your-settings.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0206](0206-credentials-and-the-version-timing.md) | Credentials, and how soon a version is saved | done; changed by [0440](0440-credentials-on-all-your-computers-by-default.md), [0454](0454-one-place-holds-your-identity.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0661](0661-what-a-seat-writes-said-by-your-computers.md) |
@@ -677,7 +678,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
 | [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0749](0749-a-base-begun-again-chosen-by-its-key.md), [0751](0751-a-device-that-settles-writes-once.md) |
 | [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
-| [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md), [0837](0837-pairing-words-sooner-and-seen-coming.md) |
+| [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md), [0837](0837-pairing-words-sooner-and-seen-coming.md), [0850](0850-joining-through-the-workspaces-server.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
 | [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0554](0554-the-accounts-menu.md) | The Accounts menu, and its Sign Out signs out | done |
@@ -784,7 +785,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0079](0079-host-not-server.md) | Host, not server | done; changed by [0762](0762-the-command-is-kuraa.md) |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md) |
 | [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0741](0741-the-workspace-shown-opened-first.md) |
-| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0849](0849-a-sealed-server-says-it-holds-your-work.md) |
+| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0849](0849-a-sealed-server-says-it-holds-your-work.md), [0850](0850-joining-through-the-workspaces-server.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md) |
@@ -1080,3 +1081,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
+| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | in progress |

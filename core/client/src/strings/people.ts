@@ -36,6 +36,9 @@ export const peopleStrings = {
     /** The link made, for someone to join whenever they like (0515). */
     later: 'To join later: send them this link',
     laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Invite link.`,
+    /** The link made, where it goes through the workspace's server (0850): the surer way, offered first. */
+    laterServer: 'Send them this link: the surer way, now or later',
+    throughServer: 'It goes through the workspace’s server, which gets their computer in where yours and theirs cannot connect directly.',
     howToUse: 'They add it under Add a workspace… › Invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -60,6 +63,9 @@ export const peopleStrings = {
     /** Once the words were stopped. */
     nowAbout: 'Four words to read out, for someone with Kuraa open now.',
     showWords: 'Show the words',
+    /** The words, where the link goes through the workspace's server (0850): offered second, made only when asked for. */
+    nowServer: 'Or, to join right now: four words to read out',
+    nowServerAbout: 'Where sending the link is awkward: four words to read out, for someone with Kuraa open now.',
     /** The words used (0518): said in their place, then who was let in, once the link's record says. */
     handed: 'They have the link',
     handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',

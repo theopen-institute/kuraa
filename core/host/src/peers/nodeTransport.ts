@@ -130,6 +130,7 @@ export class NodeTransport {
       serveDht: () => this.o.serveDht,
       tcp: () => this.tcp,
       onLan: () => !!this.lan,
+      joining: () => !!this.o.joining,
     });
     // Finding the devices again, and what it reaches.
     this.reaching = new Reaching({
@@ -537,7 +538,7 @@ export class NodeTransport {
 
   /**
    * What an invite link made here says about reaching the workspace, besides
-   * the DHT (invite.ts, hints): relays named (here or by members), and servers
+   * the DHT (invite.ts, hints): relays named (here or by members: a server names its own, 0850), and servers
    * that take TCP, this one's or members', as `key@host:port`. A device joining
    * from a network the DHT cannot cross, or both ends on hard networks, gets in
    * through them.
@@ -548,7 +549,8 @@ export class NodeTransport {
     if (publicAddress) tcp.push(`${this.ctx.myKey()}@${publicAddress}`);
     const members = new Set((await this.ctx.identity.members()).map((m) => m.key));
     for (const [key, addresses] of Object.entries(this.hints.tcp)) if (members.has(key)) for (const a of addresses) tcp.push(`${key}@${a}`);
-    return { relays: [...new Set([...(this.o.relays ?? []), ...this.hints.relays])].filter(isRelayKey).slice(0, 4), tcp: tcp.slice(0, 4) };
+    // Its own kept relay (a server's) and those named first (0850), then those members named.
+    return { relays: [...new Set([...this.net.named(), ...this.hints.relays])].filter(isRelayKey).slice(0, 4), tcp: tcp.slice(0, 4) };
   }
 
   /** The swarm destroyed, as the node closes last (its notices taken back unless quitting: swarmTransport). */

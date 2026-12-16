@@ -705,7 +705,9 @@ const peerRoutes: Route[] = [
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
     const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}) }));
-    return withStatus(201, { link, ...(await peers.links()).at(-1)! });
+    // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
+    const throughServer = !!(await import('./peers/invite.js')).decodeLink(link).hints?.tcp.length;
+    return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
   }),
 
   served(PEERS.revokeLink, async ({ host, params }) => {

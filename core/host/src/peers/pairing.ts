@@ -39,6 +39,7 @@ import crypto from 'hypercore-crypto';
 import { NAMEPLATE_WORDS, PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { hereLines, triesLines, watchedConnects } from './pair-diagnosis.js';
+import { isHexKey } from './shapes.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
@@ -154,6 +155,14 @@ export interface PairOptions {
   opaque?: OpaqueRunner;
 }
 
+/**
+ * What an offer is made with besides (0850): relays that keep their key, by key, named in its answer to whoever comes
+ * (an invite link's: its workspace's server's), who then goes through one too where the two cannot connect directly.
+ */
+export interface OfferOptions extends PairOptions {
+  relays?: string[];
+}
+
 /** How an offer ended: the line taken, no one in time, too many wrong tries, or called off. */
 export type OfferEnd = 'paired' | 'expired' | 'refused' | 'cancelled';
 
@@ -180,13 +189,19 @@ const AHEAD_MS = 3 * 60_000;
 const ahead = new Map<string, { made: Promise<Listening | null>; timer: ReturnType<typeof setTimeout> }>();
 const dhtOf = (bootstrap: unknown[] | undefined) => (bootstrap ? JSON.stringify(bootstrap.map(bootstrapNode)) : 'public');
 
-/** A swarm listening, and its handle on the process's DHT node (what the offer says it saw of the network, 0836). */
-interface Listening { swarm: Hyperswarm; dht: HyperDHT }
+/**
+ * A swarm listening, and its handle on the process's DHT node (what the offer says it saw of the network, 0836); `via`,
+ * the relays named in its answers (0850), set by the offer that takes it.
+ */
+interface Listening { swarm: Hyperswarm; dht: HyperDHT; via: { relays: string[] } }
 
 /** A swarm on the process's DHT node, listening: its own key announced, found by whoever comes to its topic. */
 async function listening(bootstrap: unknown[] | undefined): Promise<Listening> {
   const dht = await useDht(bootstrap?.map(bootstrapNode));
-  const swarm = new Hyperswarm({ dht });
+  const via = { relays: [] as string[] };
+  // A relay named in its answer to whoever comes (0850): they go through it too, while HyperDHT tries the direct way
+  // beside it and keeps whichever works first.
+  const swarm = new Hyperswarm({ dht, relayThrough: () => (via.relays.length ? Buffer.from(via.relays[Math.floor(Math.random() * via.relays.length)]!, 'hex') : null) });
   // No offer's yet: no one knows a topic of it, and whoever connects is let go of.
   swarm.on('connection', (conn) => conn.destroy());
   try {
@@ -195,7 +210,7 @@ async function listening(bootstrap: unknown[] | undefined): Promise<Listening> {
     await swarm.destroy().catch(() => undefined);
     throw e;
   }
-  return { swarm, dht };
+  return { swarm, dht, via };
 }
 
 /**
@@ -248,7 +263,7 @@ async function swarmFor(bootstrap: unknown[] | undefined): Promise<Listening> {
  * without it being taken. A kind answered (0454): `answer` takes the reply and
  * gives the last word; the offer is taken once it has, and stands if it throws.
  */
-export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms?: number; answer?: (reply: string) => Promise<string> } = {}): PairOffer {
+export function offerPairing(kind: PairKind, line: string, o: OfferOptions & { ms?: number; answer?: (reply: string) => Promise<string> } = {}): PairOffer {
   if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : kind === 'server' ? 'a server’s line' : 'a device’s request'} (it starts with ${PREFIX[kind]})`);
   if (isAnswered(kind) !== !!o.answer) throw new Error(isAnswered(kind) ? 'A device’s request is answered' : 'Only a device’s request is answered');
   const code = makeCode();
@@ -288,8 +303,9 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       void listened.then((m) => m.swarm.destroy()).catch(() => undefined);
       throw e;
     }
-    const { swarm: made, dht } = await listened;
+    const { swarm: made, dht, via } = await listened;
     if (ended) return void (await made.destroy().catch(() => undefined));
+    via.relays = (o.relays ?? []).filter(isHexKey).slice(0, 4);
     swarm = made;
     swarm.on('connection', (conn) => {
       if (ended) return void conn.destroy();

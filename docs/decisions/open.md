@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-291 not decided and 383 left for later, in 320 records.
+293 not decided and 384 left for later, in 321 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 140
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 93
+- [Sync, history and backups](#sync-history-and-backups): 96
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
@@ -1554,6 +1554,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Health says it: A device whose history is the workspace's, waiting on another that began one of its own, says so in its log alone: the workspace's Health (0744) could say not in step with that device: no history in…
 - Why the local network did not carry the first copy: The case above was two computers on one network; the first fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no…
+
+### [0850](0850-joining-through-the-workspaces-server.md) Joining through the workspace's server
+
+*Not decided* ([Not decided](0850-joining-through-the-workspaces-server.md#not-decided)):
+
+- A relay known to the app (the owner's servers, named by default), for workspaces with no server and for the words of a workspace with none.
+- A waiting room: a joining device leaves its request at the workspace's server, and an admin's device lets it in the next time it is online, so that the two need not be online at once.
+
+*Later* ([Later](0850-joining-through-the-workspaces-server.md#later)):
+
+- The relay's limit of 128 connections at once, for a server with many members, once it is seen to be reached.
 
 ## Identity, keys and permissions
 

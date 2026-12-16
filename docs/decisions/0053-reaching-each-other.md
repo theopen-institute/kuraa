@@ -4,6 +4,10 @@ area: sync
 ---
 # 0053 · Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0850](0850-joining-through-the-workspaces-server.md).
+<!-- /made -->
+
 A second review of the peer layer, setup by setup: two devices on one network, on different
 networks, behind routers that change ports for each connection (phone hotspots, carrier CGNAT,
 many offices), on networks that block UDP (many companies and universities), with an always-on

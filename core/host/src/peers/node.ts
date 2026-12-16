@@ -230,7 +230,8 @@ export class PeerNode {
       merges: () => this.o.merges,
       rooms: () => this.o.rooms !== false,
       dataRefs: () => this.dataRefs(),
-      relays: () => this.o.relays,
+      // Those named in its settings, and its own where it keeps its key (a server's, 0850).
+      relays: () => this.transport.net.named(),
       sealed: () => !!this.membership.access.policy?.sealed,
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),

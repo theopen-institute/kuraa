@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-294 not decided and 385 left for later, in 323 records.
+295 not decided and 386 left for later, in 324 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 104
-- [The window](#the-window): 140
+- [The window](#the-window): 142
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 97
@@ -1112,6 +1112,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0847-a-folder-called-by-its-workspaces-name.md#not-decided)):
 
 - Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
+
+### [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
+
+*Not decided* ([Not decided](0854-the-iphones-keyboard-and-folds-as-it-starts.md#not-decided)):
+
+- Whether a phone's early file list should say it is not whole (`/api/tree`), so that a view can tell.
+
+*Later* ([Later](0854-the-iphones-keyboard-and-folds-as-it-starts.md#later)):
+
+- Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
 
 ## Rendering, export and publishing
 

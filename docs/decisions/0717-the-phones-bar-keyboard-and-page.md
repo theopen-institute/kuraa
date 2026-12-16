@@ -5,6 +5,10 @@ changes: [0653, 0314]
 ---
 # 0717 · The phone's bar, its keyboard, and its page on coming back
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md).
+<!-- /made -->
+
 > Amends [0653](0653-typed-in-as-it-opens.md) (its bar over the preview, a computer's alone until now) and
 > [0314](0314-the-keyboard-and-the-notch.md) (the page fitted to what the keyboard leaves seen, by the visual viewport).
 

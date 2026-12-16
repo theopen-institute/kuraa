@@ -74,6 +74,22 @@ const READ_ONLY_KEY = 'kuraa:you-read-only';
 const featureKey = (id: string) => `kuraa:you-feature:${id}`;
 /** A component's settings for you set otherwise on this device (0669), by component: what differs from your default. */
 const FEATURES_HERE_KEY = 'kuraa:you-features-here';
+/**
+ * Components' settings for you as the hub last kept them (0854), in this browser: read in their place until it answers
+ * again, so that a component is drawn as you left it from its start (the file tree's folders closed), not first as with
+ * none and then again a moment later, as they come (on a phone, a second or more after the files).
+ */
+const KNOWN_KEY = 'kuraa:you-features-known';
+type Known = Pick<YouSettings, 'features' | 'featuresIn'>;
+
+function loadKnown(): Known | null {
+  try {
+    const v = JSON.parse(browserStorage().local.get(KNOWN_KEY) ?? 'null') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Known) : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadFeaturesHere(): Record<string, Differences> {
   try {
@@ -139,6 +155,8 @@ export function useYou(o: YouOptions) {
   const featuresHere = ref<Record<string, Differences>>(loadFeaturesHere());
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
   const featureListeners = new Set<(id: string) => void>();
+  /** Until the hub answers: components' settings as it last kept them (KNOWN_KEY); null once it has, or where none were. */
+  let known = loadKnown();
   const told = (ids: Iterable<string>) => {
     for (const id of ids) for (const fn of [...featureListeners]) fn(id);
   };
@@ -152,12 +170,15 @@ export function useYou(o: YouOptions) {
   }
 
   function take(s: YouSettings) {
-    // Each feature whose settings for you changed, told.
-    const was = yours.features ?? {};
+    // Each feature whose settings for you changed, told: from those last kept, where they were read until now.
+    const before: Known = known ?? yours;
+    known = null;
+    browserStorage().local.set(KNOWN_KEY, JSON.stringify({ features: s.features ?? {}, featuresIn: s.featuresIn ?? {} }));
+    const was = before.features ?? {};
     const now = s.features ?? {};
     const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id] ?? null) !== JSON.stringify(now[id] ?? null));
     // And each whose settings set otherwise in a workspace changed (0669).
-    const [wasIn, nowIn] = [inByFeature(yours), inByFeature(s)];
+    const [wasIn, nowIn] = [inByFeature(before as YouSettings), inByFeature(s)];
     for (const id of new Set([...wasIn.keys(), ...nowIn.keys()])) if (wasIn.get(id) !== nowIn.get(id) && !changed.includes(id)) changed.push(id);
     yours = s;
     everywhere.value = s;
@@ -198,6 +219,15 @@ export function useYou(o: YouOptions) {
     browserStorage().local.set(HERE_KEY, JSON.stringify(here.value));
   }
 
+  /** Not kept by the hub: components' settings as last kept there no longer read, but those of this browser (0205). */
+  function forgetKnown() {
+    if (!known) return;
+    const ids = new Set([...Object.keys(known.features ?? {}), ...inByFeature(known as YouSettings).keys()]);
+    known = null;
+    browserStorage().local.remove(KNOWN_KEY);
+    told(ids);
+  }
+
   /** Ask the hub for your settings; `fill`: first sending what this browser kept (not what is this device's alone). */
   async function load(fill = false): Promise<void> {
     const hub = hubApi.value;
@@ -213,6 +243,7 @@ export function useYou(o: YouOptions) {
       if (!r) {
         kept.value = false;
         readOnly.value = false;
+        forgetKnown();
         return;
       }
       kept.value = true;
@@ -226,6 +257,7 @@ export function useYou(o: YouOptions) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) {
         kept.value = false;
         readOnly.value = false;
+        forgetKnown();
       }
     }
   }
@@ -271,8 +303,10 @@ export function useYou(o: YouOptions) {
   /** A feature's settings for you (ctx.you): your default, with what is set otherwise in the open workspace and here over it (0669). */
   function featureSettings(id: string): FeatureSettings {
     const dflt = defaultSettings(id);
-    if (!placed()) return dflt;
     const ws = openWorkspace();
+    // Before the hub answers: as it last kept them (0854).
+    if (known && !kept.value) return layered(dflt, ws ? ((known.featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined) : undefined, hereOf(id));
+    if (!placed()) return dflt;
     return layered(dflt, ws ? inOf(ws, id) : undefined, hereOf(id));
   }
 
@@ -334,6 +368,7 @@ export function useYou(o: YouOptions) {
   /** Your default for a feature's settings: the store's where the hub keeps your settings, else this browser's. */
   function defaultSettings(id: string): FeatureSettings {
     if (kept.value) return (yours.features?.[id] ?? {}) as FeatureSettings;
+    if (known) return (known.features?.[id] ?? {}) as FeatureSettings;
     try {
       const v = JSON.parse(browserStorage().local.get(featureKey(id)) ?? '{}') as unknown;
       return v && typeof v === 'object' && !Array.isArray(v) ? (v as FeatureSettings) : {};

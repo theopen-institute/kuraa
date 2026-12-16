@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
 import { testShellState, withShellState } from '../src/shellState.js';
@@ -122,6 +122,43 @@ describe('your settings in the page (0205)', () => {
     await you.load();
     expect(heard).toEqual(['words', 'words', 'other']);
     expect(you.featureSettings('words')).toEqual({ target: 900 });
+  });
+
+  it('reads a feature’s settings as the hub last kept them until it answers again, then as it does (0854)', async () => {
+    // A browser's storage, for this test alone.
+    const kept = new Map<string, string>();
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+    Object.assign(globalThis, { localStorage: storage });
+    onTestFinished(() => void Reflect.deleteProperty(globalThis, 'localStorage'));
+    // Kept once: the file tree's folders closed in a workspace.
+    const first = fakeHub({ name: 'Ada', features: { files: { w1: ['drafts'] } } });
+    youOn(first.hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    await settle();
+
+    // The page again, its hub not answering yet: the folders closed as they were kept, not all open.
+    let answer: (v: { settings: YouSettings; readOnly: boolean } | null) => void = () => undefined;
+    const slow = { yourSettings: { youAsKept: () => new Promise((r) => (answer = r)) } } as unknown as HubApi;
+    const you = youOn(slow, { owner: () => true, local: () => ({}), apply: () => undefined });
+    await settle();
+    expect(you.kept.value).toBe(false);
+    expect(you.featureSettings('files')).toEqual({ w1: ['drafts'] });
+    const heard: string[] = [];
+    you.onFeatureSettings((id) => heard.push(id));
+
+    // It answers as it was: nothing to tell.
+    answer({ settings: { name: 'Ada', features: { files: { w1: ['drafts'] } } }, readOnly: false });
+    await settle();
+    expect(heard).toEqual([]);
+    expect(you.featureSettings('files')).toEqual({ w1: ['drafts'] });
+
+    // A hub that keeps none: what was kept last is read no more, and the feature told.
+    const again = { yourSettings: { youAsKept: async () => null } } as unknown as HubApi;
+    const none = youOn(again, { owner: () => true, local: () => ({}), apply: () => undefined });
+    const told: string[] = [];
+    none.onFeatureSettings((id) => told.push(id));
+    await settle();
+    expect(told).toEqual(['files']);
+    expect(none.featureSettings('files')).toEqual({});
   });
 
   it('lays a feature’s settings set otherwise in the open workspace and on this device over yours (0669)', async () => {

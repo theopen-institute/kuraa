@@ -21,7 +21,7 @@ import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type 
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
 import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
-import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
+import { firstShown, folderSeen, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
 
 const props = defineProps<{ ctx: PageContext; navigation: ViewNavigation }>();
@@ -38,6 +38,8 @@ const workspaceName = ref(nav.workspaceName());
 const workspaceId = ref(nav.workspaceId());
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
+/** The folders seen in this workspace's trees on this page (folds.ts: a fold let go of only once its folder has gone). */
+let seenFolders = new Set<string>();
 /**
  * The files told edited alone since the tree was built (0834: a title, an icon, conflicts as they are typed in an open
  * document), by path: a row draws its file from here (`rowNow`), so a title typed draws its own row and no other. Let go
@@ -57,6 +59,7 @@ const stopChange = nav.onChange((file) => {
     // Another workspace: what this one's folds were waiting to keep, kept first.
     saveNow();
     workspaceId.value = nav.workspaceId();
+    seenFolders = new Set();
     collapsed.value = loaded = readFolds(ctx.you, workspaceId.value);
   }
   if (nav.selected() !== selected.value) {
@@ -128,7 +131,9 @@ function click(e: MouseEvent, path: string, folder: boolean, open: (how: OpenIn)
 
 const tree = computed(() => {
   void changes.value;
-  return buildTree(files.value, (folder) => nav.order(folder), (folder, names) => ctx.files.folderText(folder, names));
+  const built = buildTree(files.value, (folder) => nav.order(folder), (folder, names) => ctx.files.folderText(folder, names));
+  folderSeen(seenFolders, built);
+  return built;
 });
 /** A folder of the tree, by its path ('' the top). */
 function folderAt(path: string): Folder | null {
@@ -184,7 +189,7 @@ function saveNow() {
 watch(collapsed, (c) => {
   if (c === loaded) return;
   if (waiting) clearTimeout(waiting.timer);
-  waiting = { id: workspaceId.value, kept: foldsToKeep(c, tree.value), timer: setTimeout(saveNow, SAVE_AFTER) };
+  waiting = { id: workspaceId.value, kept: foldsToKeep(c, tree.value, seenFolders), timer: setTimeout(saveNow, SAVE_AFTER) };
 });
 // Changed on another device of yours (or your settings first come from the host): its folds here, unless a change made
 // here is waiting to be kept, which is the later.

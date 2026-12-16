@@ -5,6 +5,10 @@ changes: [0128, 0205]
 ---
 # 0379 · The folders you closed follow you
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md).
+<!-- /made -->
+
 > Changes [0128](0128-folders-stay-as-they-were-left.md) (folds kept on each device, *"not something to sync between
 > their devices"*) and [0205](0205-your-settings-kept-in-step.md)'s part 4 (a feature's settings for you merged whole);
 > moves `kuraa:files-collapsed` out of 0205's *this device* row.

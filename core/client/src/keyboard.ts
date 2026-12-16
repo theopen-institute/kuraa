@@ -13,6 +13,8 @@
 
 /** Less than this covered is the browser's own bars moving, not a keyboard. */
 const KEYBOARD_FROM = 80;
+/** How long after it comes up the keyboard is still coming to rest (its last look again is at 700 ms). */
+const SETTLES_MS = 1000;
 
 /**
  * Told by an app that knows where the keyboard comes to rest (the iPhone app: the system's own frame, as it is about to
@@ -48,7 +50,9 @@ function caretInView(view: VisualViewport) {
   const margin = 24;
   const below = top + rect.height - (foot - margin);
   const above = margin - top;
-  const by = below > 0 ? below : above > 0 ? -above : 0;
+  // Brought up from under the keyboard: with room under it to write on, a third of what is seen (0854), not on its edge.
+  const room = Math.max(margin, Math.round(Math.min(view.height, foot) / 3));
+  const by = below > 0 ? below + room - margin : above > 0 ? -above : 0;
   if (by) box?.scrollBy({ top: by });
 }
 
@@ -59,14 +63,21 @@ export function keyboardFit(win: Window = window): () => void {
   const root = win.document.documentElement;
   let frame = 0;
   let up = false;
+  /** Since when the keyboard has been up, and where the root's foot was last put: the caret followed while it settles. */
+  let upSince = 0;
+  let foot = '';
   /** What the app last said the keyboard covers; null where no app says (a browser). */
   let told: number | null = null;
 
   function fit() {
     frame = 0;
-    const seen = Math.max(0, Math.round(win.innerHeight - view!.height - view!.offsetTop));
-    const covered = told ?? seen;
-    const now = covered >= KEYBOARD_FROM;
+    const offset = Math.max(0, Math.round(view!.offsetTop));
+    const seen = Math.max(0, Math.round(win.innerHeight - view!.height - offset));
+    // What the app says is the screen's: the keyboard's top so far from the web view's foot. The pinned root's foot is
+    // the page's, which the web view has scrolled up by the visual viewport's offset to show the field typed in: as far
+    // above the keyboard, a gap under the formatting bar, unless taken off (0854).
+    const covered = told === null ? seen : Math.max(0, told - offset);
+    const now = (told ?? seen) >= KEYBOARD_FROM;
     if (now) {
       root.style.setProperty('--keyboard', `${covered}px`);
       root.style.setProperty('--viewport-top', `${Math.round(view!.offsetTop)}px`);
@@ -75,8 +86,12 @@ export function keyboardFit(win: Window = window): () => void {
       root.style.removeProperty('--viewport-top');
     }
     root.classList.toggle('keyboard', now);
-    // Coming up (or the page shrinking under it): the caret where it can be seen, once the page is laid out again.
-    if (now && !up) requestAnimationFrame(() => caretInView(view!));
+    // Coming up, and as it comes to rest (its row of suggestions shown after it, the page scrolled under it): the caret
+    // where it can be seen, once the page is laid out again. Only while it settles, not as the text is scrolled after.
+    const at = `${covered}/${offset}`;
+    if (now && !up) upSince = Date.now();
+    if (now && (!up || (at !== foot && Date.now() - upSince < SETTLES_MS))) requestAnimationFrame(() => caretInView(view!));
+    foot = now ? at : '';
     up = now;
   }
   // Looked at again a little after each change: WebKit's web views do not always say where the keyboard came to rest

@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 49 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
-- [Open](#open): 45 records proposed, decided or in progress
+- [Open](#open): 44 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -615,7 +615,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
-| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | in progress |
+| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done |
 
 ## Identity, keys and permissions
 
@@ -1081,4 +1081,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
-| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | in progress |

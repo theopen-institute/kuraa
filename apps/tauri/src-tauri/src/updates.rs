@@ -698,8 +698,9 @@ mod tests {
         for file in ["Kuraa-0.19.3-mac-arm64.app.tar.gz", "Kuraa-0.19.3-mac-x64.app.tar.gz", "Kuraa_0.19.3_aarch64.AppImage", "Kuraa_0.19.3_arm64.deb", "Kuraa-0.19.3-1.aarch64.rpm", "Kuraa_0.19.3_amd64.AppImage", "Kuraa_0.19.3_amd64.deb", "Kuraa-0.19.3-1.x86_64.rpm", "Kuraa_0.19.3_x64-setup.exe"] {
             assert!(names_version(file, "0.19.3"), "{file}");
         }
-        // And as releases since 0852 name them (release-names.mjs): a Mac's update, signed under this name.
-        for file in ["update-0.33.0-mac-arm64.app.tar.gz", "update-0.33.0-mac-x64.app.tar.gz", "Kuraa-0.33.0-windows-x64-setup.exe", "Kuraa-0.33.0-linux-arm64.AppImage"] {
+        // And as releases since 0852 name them (release-names.mjs): a Mac's update, signed under this name. (Windows' and
+        // Linux's have no version in their names since 0853: their signatures say it, `version:`.)
+        for file in ["update-0.33.0-mac-arm64.app.tar.gz", "update-0.33.0-mac-x64.app.tar.gz"] {
             assert!(names_version(file, "0.33.0"), "{file}");
         }
     }

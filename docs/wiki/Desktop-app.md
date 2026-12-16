@@ -139,12 +139,13 @@ its path.
 ## Package the desktop app
 
 `pnpm --filter @kuraa-writer/tauri build` makes this platform's downloads, each needing nothing else, not
-even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and `update-<version>-mac-<arch>.app.tar.gz`, which
+even git: on a Mac `Kuraa-mac-<arch>.dmg` (and `update-<version>-mac-<arch>.app.tar.gz`, which
 installed copies update from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
 
 A release names its files one way ([0852](../decisions/0852-a-releases-files-named-one-way.md),
-`apps/tauri/scripts/release-names.mjs`): `Kuraa-<version>-<os>-<arch>` for what people download (`mac`,
-`windows` or `linux`, then `arm64` or `x64`: `Kuraa-0.33.0-windows-x64-setup.exe`), `update-<version>-…`
+`apps/tauri/scripts/release-names.mjs`): `Kuraa-<os>-<arch>` for what people download (`mac`,
+`windows` or `linux`, then `arm64` or `x64`: `Kuraa-windows-x64-setup.exe`; no version, so the README's links to
+the latest release's files stay good: [0853](../decisions/0853-download-links-to-the-latest-release.md)), `update-<version>-…`
 for what installed copies update from, `latest.json`, and the servers' `kuraa-server-<version>-<os>-<arch>.tar.gz`
 with their `.sig`. Below its notes, each release says which
 file to download.

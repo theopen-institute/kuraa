@@ -117,7 +117,7 @@ if (command === 'part') {
   const downloads = join(BUNDLE, 'downloads');
   mkdirSync(downloads, { recursive: true });
   const signed = (path, kind) => {
-    const name = downloadName(version, target, kind);
+    const name = downloadName(target, kind);
     copyFileSync(path, join(downloads, name));
     return { signature: readFileSync(`${path}.sig`, 'utf8').trim(), url: addressOf(name) };
   };

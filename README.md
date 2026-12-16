@@ -34,9 +34,18 @@ computer, with every version kept, so it is never locked inside the app.
 
 ## Get it
 
-Download Kuraa for Mac, Windows or Linux from the
-[latest release](https://github.com/theopen-institute/kuraa/releases/latest). It keeps itself up to
-date.
+Download the latest Kuraa for your computer:
+
+- **Mac:** [with Apple silicon](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-mac-arm64.dmg)
+  (M1 or later) or [with an Intel processor](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-mac-x64.dmg).
+  Not sure which? Choose **About This Mac** in the Apple menu: a chip named "Apple M…" is Apple silicon.
+- **Windows:** [Kuraa for Windows](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-windows-x64-setup.exe)
+- **Linux:** for [Ubuntu or Debian](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-linux-x64.deb),
+  for [Fedora](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-linux-x64.rpm), or
+  for [any other](https://github.com/theopen-institute/kuraa/releases/latest/download/Kuraa-linux-x64.AppImage)
+
+Every other download is on the [latest release](https://github.com/theopen-institute/kuraa/releases/latest)'s
+page. Kuraa keeps itself up to date.
 
 Kuraa is new and changing quickly. So far it has been tested only on the Mac.
 

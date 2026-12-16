@@ -13,6 +13,7 @@ import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { leads, type RoomRecord, type RoomTable } from './room-records.js';
+import { blobId } from './git.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
 import type { Turn } from './base/serial.js';
@@ -101,10 +102,26 @@ export class Integrator {
     if (head && head !== theirs) {
       // Rooms are kept by branch, HEAD for none (where no room is: 0243).
       const branch = (await this.host.branchName()) ?? 'HEAD';
+      const here = head;
       await commitInTheWay(turn, this.host, head, theirs, {
         first: async (path) => {
           const rec = this.port.rooms().at(branch, path);
           if (!rec) return;
+          // What this device wrote of a session it then handed on, unable to commit it (0851: its git busy), and the
+          // file as it wrote it: the session's, which its next holder commits, and which what comes may hold already.
+          // Put back as committed rather than committed again here, beside that commit, as a change of this device's
+          // own (the same words twice, once each side of a merge). The room holds it still.
+          if (!leads(rec) && rec.handedOnUncommitted) {
+            const committed = await this.host.textAt(here, path);
+            const abs = this.host.resolvePath(path);
+            if (committed !== null && (await exists(abs)) && blobId(await readText(abs, path)) === rec.lastHash) {
+              await writeAtomic(abs, committed);
+              rec.fileSeen(committed);
+              rec.allCommitted();
+              this.host.log(`${path}: what this device wrote of its session before handing it on, its next holder's to commit, put back as committed`);
+              return;
+            }
+          }
           // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
           await this.port.checkOutside(turn, rec);
           if (leads(rec)) {

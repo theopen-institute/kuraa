@@ -17,7 +17,7 @@
   before the page was closed are not carried across a reload.
 - Edits not yet committed when the network parts are in both sides' rooms, and committed on both.
   Where one side then types on beside them, they come in once
-  ([0851](../decisions/0851-words-put-in-alike-merge-once.md)); where both sides type beside them at
+  ([0851](../decisions/0851-what-a-busy-device-typed-comes-in-once.md)); where both sides type beside them at
   the same place, the merge keeps a conflict block ([0077](../decisions/0077-one-leader-per-room.md)).
   A device that does not lead a room renders the file as last committed.
 - The corpus does not yet include real working files from the project's first users.

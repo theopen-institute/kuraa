@@ -183,7 +183,12 @@ export class RoomSessions {
         rec.timers.lead = setTimeout(() => void this.takeOver(rec).catch((e) => this.host.log(`could not take ${rec.path}'s room over: ${e}`)), 200);
       };
       const st = await this.host.readGitState();
-      if (pausedBecause(st) || st.branch !== rec.branch) return again();
+      if (pausedBecause(st) || st.branch !== rec.branch) {
+        // Nothing is brought in while git is busy here (0851): the last commit of the one before, to build on, may come
+        // only once it is done, so the wait for it is counted from then, not from before.
+        rec.waitFromNow();
+        return again();
+      }
       const head = await this.host.git.head();
       // The newest commit here that the room holds (0246): one whose edits have not all come here is not built on, or
       // what it changed, missing from the room, would be taken away by the room's text written over it.

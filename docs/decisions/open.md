@@ -1566,11 +1566,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The relay's limit of 128 connections at once, for a server with many members, once it is seen to be reached.
 
-### [0851](0851-words-put-in-alike-merge-once.md) Words both sides put in alike come in once: merge version 11
+### [0851](0851-what-a-busy-device-typed-comes-in-once.md) What a busy device typed comes in once
 
-*Later* ([Later](0851-words-put-in-alike-merge-once.md#later)):
+*Later* ([Later](0851-what-a-busy-device-typed-comes-in-once.md#later)):
 
-- The fork could wait for the other side's commit of its own edits, or take it as its base once it comes, rather than commit them again.
+- Four seeds still time out, as they did before this record.
 
 ## Identity, keys and permissions
 

@@ -935,7 +935,8 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
           console.log(`SESSIONS ${devices.map((d) => `${d.key.slice(0, 6)}=${session(d)}:${d.host.host.liveRooms().map((r) => `${r.key.replace(/\0/g, '|')} lead=${r.leading}`)}`).join(' ')}`);
           throw e;
         });
-        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        // (As for a split: a device with the document not open has no room to commit, 0851.)
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
         net.cut(d, devices[k]!);
       }
       cutOne = !apart && !cutOne;
@@ -989,8 +990,9 @@ describe('one leader per session, at random (0077)', () => {
 });
 
 describe('the lead of a session, at random (0246)', () => {
-  // Seed 77, and two more; KURAA_SESSION_SEEDS="5,6" runs others.
-  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2').split(',').map(Number);
+  // Seed 77, and three more (15: a word typed on a device whose git went busy, committed twice before 0851);
+  // KURAA_SESSION_SEEDS="5,6" runs others.
+  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2,15').split(',').map(Number);
   for (const seed of SEEDS) {
     it(`the same, with single links cut and a device's git busy a while (seed ${seed})`, async () => {
       await atRandom(seed, true);

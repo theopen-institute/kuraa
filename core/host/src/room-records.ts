@@ -130,6 +130,15 @@ export class RoomRecord {
   get uncommitted(): boolean {
     return this.#uncommitted;
   }
+
+  #handedOnUncommitted = false;
+  /**
+   * The lead handed on while its file held what this device wrote of it and no commit did (0851: git busy here): the
+   * session's, which its next holder commits; not to be committed here beside that (Integrator.integrate).
+   */
+  get handedOnUncommitted(): boolean {
+    return this.#handedOnUncommitted;
+  }
   #committedHash: string | null = null;
   /**
    * The hash of the file's text (as `lastHash`) when it was known to be the
@@ -305,12 +314,14 @@ export class RoomRecord {
   /** This device leads the room's session now (takeOver): waiting for nothing more. */
   takeLead(): void {
     this.#leading = true;
+    this.#handedOnUncommitted = false;
     this.#waitingSince = null;
   }
 
   /** The lead of the room's session handed on (0246): nothing more to write or commit here. */
   handOver(): void {
     this.#leading = false;
+    this.#handedOnUncommitted = this.#uncommitted;
     stopTimers(this, ['flush', 'commit', 'max', 'retry']);
     this.#editingSince = null;
   }
@@ -319,6 +330,7 @@ export class RoomRecord {
   leaveSession(): void {
     this.#session = null;
     this.#leading = true;
+    this.#handedOnUncommitted = false;
     this.#flushedSv = null;
     this.#waitingSince = null;
     stopTimers(this, ['lead']);
@@ -350,6 +362,14 @@ export class RoomRecord {
   /** Waiting to lead its session (takeOver), since the first time it was asked to. */
   waitToLead(): void {
     this.#waitingSince ??= Date.now();
+  }
+
+  /**
+   * Waiting to lead its session from now on, whenever it began (0851): what it waits for could not come meanwhile (git
+   * busy here, bringing nothing in), so the wait is counted from when it can.
+   */
+  waitFromNow(): void {
+    if (this.#waitingSince !== null) this.#waitingSince = Date.now();
   }
 
   /** No longer waiting to lead its session (the lead not this device's to take now). */
@@ -434,6 +454,7 @@ export class RoomRecord {
   /** What its file holds is in a commit now (one made, or nothing to commit). */
   allCommitted(): void {
     this.#uncommitted = false;
+    this.#handedOnUncommitted = false;
   }
 
   /**

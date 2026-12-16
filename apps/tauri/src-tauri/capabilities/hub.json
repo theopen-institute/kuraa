@@ -12,6 +12,7 @@
     "allow-leave",
     "allow-home",
     "allow-choose-folder",
+    "allow-open-in-browser",
     "allow-update-ready",
     "allow-update-held",
     "allow-update-anyway",

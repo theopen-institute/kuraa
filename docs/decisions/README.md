@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 48 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 49 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
 - [Open](#open): 44 records proposed, decided or in progress
 
@@ -966,7 +966,8 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0734](0734-the-go-menu-always-there.md) | The Go menu always in the menu bar | done |
 | [0774](0774-quitting-leaves-the-dht-at-once.md) | Quitting leaves the DHT at once, and says what it waited for | done |
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
-| [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done |
+| [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
+| [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
 
 ## How Kuraa is made
 

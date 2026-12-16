@@ -338,14 +338,16 @@ fn browser_link(url: &str, token: &str) -> Result<Url, String> {
     Ok(link)
 }
 
-async fn open_in_browser(app: &AppHandle) -> Result<(), String> {
+/// Your workspaces in a browser: the default one (`with` None), or the browser at that path (the page's Open in Your
+/// Browser, where the window's engine is too old for it: 0848, browsers.rs).
+pub async fn open_in_browser(app: &AppHandle, with: Option<String>) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     let hub = shell.start_hub(app).await?;
     let url = hub["url"].as_str().ok_or("The host gave no address.")?;
     let token = hub["token"].as_str().unwrap_or_default();
     let link = browser_link(url, token)?;
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_url(link.as_str(), None::<&str>).map_err(|e| e.to_string())
+    app.opener().open_url(link.as_str(), with).map_err(|e| e.to_string())
 }
 
 fn set_login(app: &AppHandle) -> Result<bool, String> {
@@ -366,7 +368,7 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
         ids::OPEN => show_window(&app),
         ids::BROWSER => {
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = open_in_browser(&app).await {
+                if let Err(e) = open_in_browser(&app, None).await {
                     shell::error_box(&app, T::BROWSER_FAILED, &e).await;
                 }
             });

@@ -67,7 +67,7 @@ interface CodebookService {
         open: string[];
     }>;
     /**
-     * A code merged into another made a code of its own again (0841): nothing it coded was rewritten, so its codings,
+     * A code merged into another made a code of its own again (0843): nothing it coded was rewritten, so its codings,
      * everyone's, are its own again. Put under `broader` where given (null: the codebook's top), else under what it was
      * under, where that is still a code. The codes once under it stay where the merge put them. Whether it was separated
      * (said why where not). @since coding.codebook 1.3
@@ -76,7 +76,7 @@ interface CodebookService {
         broader?: string | null;
     }): Promise<boolean>;
     /**
-     * A code deleted (0841): kept in the codebook, marked deleted, so the codings that name it (everyone's own, never
+     * A code deleted (0843): kept in the codebook, marked deleted, so the codings that name it (everyone's own, never
      * rewritten) still say what they were; the codes under it move up. Whether it was (said why where not). @since coding.codebook 1.3
      */
     remove(id: string): Promise<boolean>;

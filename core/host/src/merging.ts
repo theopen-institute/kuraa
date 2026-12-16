@@ -44,7 +44,8 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    to; prose rewrapped on one side merges by its words with words changed on the other.
 // 10: two names one disk takes for one (the same but for case or Unicode form), one of them new on a side: the one
 //    the first side has keeps its name, the other goes beside it (0832, sameOnSomeDisk).
-export const MERGE_VERSION = 10;
+// 11: words both sides put in at one place, one side with more beside them, put in once, not a conflict (0851).
+export const MERGE_VERSION = 11;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,

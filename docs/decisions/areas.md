@@ -80,7 +80,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 A shared workspace syncs from device to device, with no server in between. Devices find each other on the DHT under a
 key that changes each week, on the local network, or through each other and relays. Each workspace syncs by itself,
 with nothing to press, and a light says how it is going. Work done apart meets in git: Kuraa makes its own merges
-(version 9) through libgit2, the host's only git. A document open on several devices is one live session, with one
+(version 11) through libgit2, the host's only git. A document open on several devices is one live session, with one
 device holding the lead. A workspace's git folder is kept beside its folder, in `~/.kuraa/repositories`. A personal
 backup is the person's own git remote, pushed to after each save, fetched from every few minutes, and never shared.
 What is true now: [Working together](../wiki/Working-together.md) and [A personal backup](../wiki/Personal-backup.md).

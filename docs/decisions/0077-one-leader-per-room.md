@@ -6,7 +6,7 @@ changes: [0027, 0028]
 # 0077 · A room is one session, with one leader
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0246](0246-the-lead-of-a-session.md) and [0809](0809-edits-kept-on-the-disk-as-they-come.md).
+> Changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md) and [0851](0851-what-a-busy-device-typed-comes-in-once.md).
 <!-- /made -->
 
 > Replaces how rooms start and combine across devices ([0027](0027-room-seeds.md), the rooms of
@@ -93,7 +93,8 @@ patching or starting again rooms no one was in; resuming a room's state from `.g
 ## Not done
 
 - Edits not yet committed when the network parts are in both sides' rooms, and both sides commit
-  them. Where both sides then edit the same paragraph beside them, git keeps a conflict block.
+  them. Where both sides then edit the same paragraph beside them, git keeps a conflict block. (Where only one side
+  types on beside them, they come in once since [0851](0851-what-a-busy-device-typed-comes-in-once.md).)
 - A device that does not lead a room renders its file as last committed, not as being typed.
 - The app forgets its copy of a room when it next opens a file whose session is new: edits made
   offline and not sent before the page was closed are not carried across a reload. *Done in [0136](0136-what-a-review-of-the-whole-application-found.md): kept in the browser's cache until carried into the next room.*

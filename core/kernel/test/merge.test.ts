@@ -28,6 +28,19 @@ describe('words to merge by', () => {
     expect(mergeWords('东京大', '东京很大', '东京太大')).toBeNull();
   });
 
+  it('puts in once words both sides put in alike at one place, with what one side put in beside them (0851)', () => {
+    const base = 'We counted birds.';
+    // The same words committed on both sides of a fork, one side typing on beside them.
+    expect(mergeWords(base, 'H2 H1 We counted birds.', 'H1 We counted birds.')).toBe('H2 H1 We counted birds.');
+    expect(mergeWords(base, 'H1 We counted birds.', 'H1 H2 We counted birds.')).toBe('H1 H2 We counted birds.');
+    expect(mergeWords(base, 'H0 H1 H2 We counted birds.', 'H1 We counted birds.')).toBeNull();
+    expect(mergeWords(base, 'We counted many small birds.', 'We counted many birds.')).toBe('We counted many small birds.');
+    // Each side's own words at one place still clash, as do words put in where words were taken away.
+    expect(mergeWords(base, 'H2 H1 We counted birds.', 'H3 H1 We counted birds.')).toBeNull();
+    expect(mergeWords('a red boat', 'a big blue boat', 'a blue boat')).toBeNull();
+    expect(mergeWords('东京大', '东京很太大', '东京太大')).toBe('东京很太大');
+  });
+
   it('merges as before in scripts with spaces', () => {
     const p = 'The samples were collected in spring. They were dried.';
     expect(mergeWords(p, p.replace('spring', 'early spring'), p.replace('dried', 'frozen'))).toBe('The samples were collected in early spring. They were frozen.');

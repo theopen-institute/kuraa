@@ -97,7 +97,7 @@ release it runs, beside its name there and in the list
 ([0155](../decisions/0155-each-device-says-its-release.md)). One that has
 not for a while is marked *behind*, and members stop relying on it to pass work on. A server of a
 sealed workspace holds no branches, so it says instead how far it holds each member's device's sealed
-log of the workspace's history ([0846](../decisions/0846-a-sealed-server-says-it-holds-your-work.md)).
+log of the workspace's history ([0849](../decisions/0849-a-sealed-server-says-it-holds-your-work.md)).
 A server of a release before it says nothing of this, and members see no line either way. The same view
 says how the server says it stands: the room left on its disk, and when it last took in work, and
 warns when it has stopped taking work in for want of room. If that happens, see that it runs

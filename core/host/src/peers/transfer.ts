@@ -84,7 +84,7 @@ export interface SealedVersions {
   auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<{ asked: number; wrong: number; unanswered: number }>;
   versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
   proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
-  /** How far this carrier holds each log of the workspace's own history (0846): said with how it stands. */
+  /** How far this carrier holds each log of the workspace's own history (0849): said with how it stands. */
   heldLogs(): Promise<Record<string, number>>;
 }
 
@@ -272,7 +272,7 @@ export class GitTransfer {
     }
     const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => null);
     const web = this.ctx.webOrigin();
-    // A server of a sealed workspace (0846): how far it holds each member's device's log of the workspace's history, as
+    // A server of a sealed workspace (0849): how far it holds each member's device's log of the workspace's history, as
     // it holds no branch to say (0757): each member's device holds its latest work held by it from there.
     const logs = (await this.ctx.sealed?.()?.heldLogs().catch(() => null)) ?? {};
     const m: ControlMessage = {
@@ -390,7 +390,7 @@ export class GitTransfer {
   }
 
   /**
-   * Blocks of a log this server carries came (0846): work taken in, as a fetch that went through is, though sealed;
+   * Blocks of a log this server carries came (0849): work taken in, as a fetch that went through is, though sealed;
    * said at once to the members, with how far it holds their logs now.
    */
   carriedTaken(): void {

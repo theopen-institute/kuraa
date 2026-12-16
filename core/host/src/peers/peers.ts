@@ -329,7 +329,7 @@ export class Peers {
     carriedGrew: () => {
       if (this.toldUnheld) this.dropSpacesAgain();
     },
-    // Sealed work taken in (0846): `server status` says when work last came in by it too, as by a fetch.
+    // Sealed work taken in (0849): `server status` says when work last came in by it too, as by a fetch.
     carriedTaken: () => {
       this.sync.lastBrought = Date.now();
     },
@@ -599,7 +599,7 @@ export class Peers {
     const mine = head === undefined ? await this.myHead() : head;
     // A server of a sealed workspace holds no branch, and is said none (0757): it holds this device's latest work once
     // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
-    // (0846). One that has not said (a release before) is said neither to hold it nor to lack it.
+    // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
     if (mine && this.node.withholdsBranches(link.key)) {
       if (!link.heldLogs) {
         if (this.behind.delete(link.key)) this.statusChanged();

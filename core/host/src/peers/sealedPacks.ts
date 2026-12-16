@@ -287,7 +287,7 @@ export interface SealedPacksContext {
   wholeCopies?(): WholeCopies | null;
   /** A carried log grew (0832): what this carrier keeps until its readers' sealed packs hold it, asked about again. */
   carriedGrew?(): void;
-  /** Blocks of a carried log came (0846): work taken in, said to the members with how it stands. Once a second at most. */
+  /** Blocks of a carried log came (0849): work taken in, said to the members with how it stands. Once a second at most. */
   carriedTaken?(): void;
 }
 
@@ -1021,7 +1021,7 @@ export class SealedPacks {
   }
 
   /**
-   * How far a carrier holds each log of the workspace's own history it carries (0846: the everyone-space's, one for
+   * How far a carrier holds each log of the workspace's own history it carries (0849: the everyone-space's, one for
    * each member's device): its key → the length up to which every block it keeps is here, from the older of the two
    * snapshots its device said on. Said to the members with how it stands: a member's device holds its latest work held
    * once its log is held to where the pack with it ends. Empty where this device carries none, or the workspace is
@@ -1043,7 +1043,7 @@ export class SealedPacks {
   }
 
   /**
-   * Where this device's log of the workspace's own history (0846, the everyone-space's) must be held to for a carrier
+   * Where this device's log of the workspace's own history (0849, the everyone-space's) must be held to for a carrier
    * to hold `commit`, its latest on `branch`: the log's key and its length, where its last pack has the commit in it;
    * null where it has not (not packed yet: on its way), or the workspace is not sealed.
    */

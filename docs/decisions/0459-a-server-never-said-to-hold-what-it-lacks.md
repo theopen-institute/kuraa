@@ -6,7 +6,7 @@ changes: [0112, 0121]
 # 0459 · A server never said to hold what it lacks
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0846](0846-a-sealed-server-says-it-holds-your-work.md).
+> Changed by [0849](0849-a-sealed-server-says-it-holds-your-work.md).
 <!-- /made -->
 
 > Reported to the owner (2026-12-07): *"This 'Holds your latest work' thing is lying to me. For example, it says

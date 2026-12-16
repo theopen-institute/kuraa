@@ -53,7 +53,7 @@ export class ServerWord {
     if (this.ctx.can(link.key, 'exposed')) {
       const web = webOriginOf(m.web);
       link.health = { freeBytes: m.freeBytes ?? null, lastFetch: m.lastFetch ?? null, lowOnSpace: m.lowOnSpace === true, web };
-      // How far a sealed workspace's server holds each log of its history (0846): logs by their key alone, as many as a
+      // How far a sealed workspace's server holds each log of its history (0849): logs by their key alone, as many as a
       // workspace could have devices; none said, from a release before or a server of a workspace not sealed, null.
       link.heldLogs = m.logs ? new Map(Object.entries(m.logs).filter(([k]) => HEX64.test(k)).slice(0, 10_000)) : null;
       this.ctx.shown(link);

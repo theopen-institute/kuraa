@@ -107,7 +107,7 @@ interface Device {
   /** The policy as this device knows it: the world's, unless it holds an older view (one taken out, going on). */
   view: Policy | null;
   carrier: boolean;
-  /** How many times blocks of a log it carries came, as it says them (0846). */
+  /** How many times blocks of a log it carries came, as it says them (0849). */
   carriedTaken: number;
 }
 
@@ -439,7 +439,7 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
   }, 60_000);
 });
 
-describe('a sealed workspace\'s server holding a member\'s latest work (0846)', () => {
+describe('a sealed workspace\'s server holding a member\'s latest work (0849)', () => {
   it('says how far it holds each log of the workspace\'s history, and a member\'s latest commit is held once its log is held to where the pack with it ends', async () => {
     world.policy = policyWith([ada, bo], { sealed: true });
     const a = device('ada', ada);

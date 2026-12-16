@@ -501,7 +501,7 @@ export type ControlMessage =
   /** The devices of the workspace this one is connected to now: sent whenever that changes (node.ts, reach). */
   | { type: 'present'; keys: string[] }
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
-  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0846): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number> }
+  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0849): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number> }
   /**
    * Asking a device that offers it to do some work for this one (0368, work.ts): a chunk run. Named, never code to run
    * as such: the device doing it runs the code only where its own copy of the document holds it.
@@ -603,7 +603,7 @@ export class PeerLink {
   data: Record<string, string> | null = null;
   /** How it stands, a server, as it last said (0121); null: not said. */
   health: ServerHealth | null = null;
-  /** A sealed workspace's server's, as it last said with its health (0846): how far it holds each log of the workspace's history, by its key; null, never said. */
+  /** A sealed workspace's server's, as it last said with its health (0849): how far it holds each log of the workspace's history, by its key; null, never said. */
   heldLogs: Map<string, number> | null = null;
   /** When the link was made: one never let in is closed after a while (node.ts). */
   readonly opened = Date.now();

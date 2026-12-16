@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0112, 0459]
 ---
-# 0846 · A sealed workspace's server says it holds your work
+# 0849 · A sealed workspace's server says it holds your work
 
 > Seen by the owner (2026-12-16): a sealed workspace's server, online and up to date, said in red under People *Has not
 > taken in your latest work since 12:11 PM*, and `server status` said *work last brought in not since it started* for

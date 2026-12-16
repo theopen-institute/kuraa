@@ -162,10 +162,10 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// What `open_in_browser` answers where a Mac has no browser but Safari: the page then says to install one (0846).
+/// What `open_in_browser` answers where a Mac has no browser but Safari: the page then says to install one (0848).
 pub const NO_OTHER_BROWSER: &str = "no-other-browser";
 
-/// Your workspaces in a browser other than the system's engine, from the page that says it is too old for Kuraa (0846:
+/// Your workspaces in a browser other than the system's engine, from the page that says it is too old for Kuraa (0848:
 /// unsupported.js): the menu bar icon's Open in Browser, in a browser of its own (browsers.rs). The main window's page
 /// alone: a person's window beside it (0479) is their hub's, which the icon's item does not open either.
 #[tauri::command]

@@ -19,7 +19,7 @@
   // The desktop app's window: its bridge (apps/tauri/src/bridge.ts, built for Safari 15, so it runs here) has already
   // taken the connection out of the address's fragment and made window.kuraa; the fragment is checked too, should the
   // bridge not have run. There the engine is the system's, updated with it, not a browser to change; and the app opens
-  // your workspaces in another browser on this computer instead, one with an engine of its own (0846).
+  // your workspaces in another browser on this computer instead, one with an engine of its own (0848).
   var app = !!window.kuraa || String(window.location.hash).indexOf('kuraa-config=') >= 0;
   var elsewhere = app && typeof window.kuraaOpenInBrowser === 'function' ? window.kuraaOpenInBrowser : null;
   var title = app ? 'Kuraa needs a newer version of this system' : 'This browser is too old for Kuraa';

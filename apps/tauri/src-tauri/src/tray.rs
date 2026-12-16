@@ -339,7 +339,7 @@ fn browser_link(url: &str, token: &str) -> Result<Url, String> {
 }
 
 /// Your workspaces in a browser: the default one (`with` None), or the browser at that path (the page's Open in Your
-/// Browser, where the window's engine is too old for it: 0846, browsers.rs).
+/// Browser, where the window's engine is too old for it: 0848, browsers.rs).
 pub async fn open_in_browser(app: &AppHandle, with: Option<String>) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     let hub = shell.start_hub(app).await?;

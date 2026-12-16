@@ -92,7 +92,7 @@ objc2 = { version = "0.6", features = ["exception"] }
 objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime", "NSProcessInfo", "NSNotification", "NSOperation", "NSUserActivity", "NSError", "NSAttributedString", "NSGeometry", "NSURL", "NSData", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSFont", "NSFontDescriptor", "NSColor", "NSAttributedString", "NSResponder", "NSView", "NSControl", "NSButton", "NSWindow", "NSWorkspace"] }
 # (NSWindow, NSView, NSButton: the window's buttons placed, src/window_buttons.rs, 0568. NSWorkspace: a browser other
-# than Safari, src/browsers.rs, 0846.)
+# than Safari, src/browsers.rs, 0848.)
 # (The system's voices and the player, a Mac's and an iPhone's alike: above.)
 # Memory short (src/memory.rs, decision 0401): the system's memory-pressure source (already built for objc2's crates).
 dispatch2 = "0.3"

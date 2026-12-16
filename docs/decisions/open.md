@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-290 not decided and 381 left for later, in 318 records.
-290 not decided and 382 left for later, in 319 records.
+291 not decided and 383 left for later, in 320 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -2260,14 +2259,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, a library calling what Safari 16.4 lacks), the test in `unsupported.js` and its words, or `polyfills.ts`, move…
 
-### [0846](0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) Open Kuraa in your browser when the system's engine is too old
+### [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) Open Kuraa in your browser when the system's engine is too old
 
-*Not decided* ([Not decided](0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
+*Not decided* ([Not decided](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
 
 - Opening the browser by itself, with no click, where the engine is too old: left for the person to choose, as the browser then holds the access code in its tab and Kuraa runs in two places.
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
 
-*Later* ([Later](0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#later)):
+*Later* ([Later](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#later)):
 
 - Browsers drop old systems too (Chromium plans to drop macOS 12): where none here runs, this way out goes with it, and only updating is left.
 

@@ -8,7 +8,7 @@
   latest macOS update first. Where the engine is older, the page says so in place of opening
   ([0845](../decisions/0845-a-browser-too-old-says-so.md)), and the desktop app offers **Open Kuraa in Your Browser**:
   Chrome, Firefox or another browser on the Mac, never Safari, with the app kept open, as it runs the workspaces
-  ([0846](../decisions/0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md)).
+  ([0848](../decisions/0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md)).
 - The Windows and Linux packages have not yet been run on Windows or Linux; only the macOS one has
   been tested. On Windows the desktop app cannot serve its workspaces' git over HTTP (`git clone` from
   a host's `/git`): the git it ships has no `git-http-backend`.

@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0845]
 ---
-# 0846 · Open Kuraa in your browser when the system's engine is too old
+# 0848 · Open Kuraa in your browser when the system's engine is too old
 
 **Status: decided by the owner (2026-12-16); built.** Told that on a Mac whose system engine is too old for Kuraa's page
 (0845) only the drawing of the page fails, its host running well, and that the host already serves the whole app to a

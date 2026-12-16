@@ -966,8 +966,8 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0734](0734-the-go-menu-always-there.md) | The Go menu always in the menu bar | done |
 | [0774](0774-quitting-leaves-the-dht-at-once.md) | Quitting leaves the DHT at once, and says what it waited for | done |
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
-| [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0846](0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
-| [0846](0846-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
+| [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
+| [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
 
 ## How Kuraa is made
 

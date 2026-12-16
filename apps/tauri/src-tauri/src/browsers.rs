@@ -1,4 +1,4 @@
-// A browser other than the system's own engine, for Kuraa's page where that engine is too old for it (0846): on a Mac
+// A browser other than the system's own engine, for Kuraa's page where that engine is too old for it (0848): on a Mac
 // the window draws with the system's WebKit, which is Safari's, so Safari is no way out; another browser on the same Mac
 // (Chrome, Firefox, Edge…) brings an engine of its own, kept up to date by itself. Elsewhere the default browser is it:
 // on Windows the window's engine (WebView2) updates itself, on Linux the default browser is seldom WebKitGTK's.

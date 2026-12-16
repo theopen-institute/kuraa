@@ -37,7 +37,11 @@ describe('joining, and staying connected', () => {
     git(dirB, 'config', 'user.email', 'bo@example.org');
     const b = await start(dirB, { node });
     expect(b.host.peers!.node).toBe(node);
-    expect((await b.host.peers!.status()).devices.find((d) => d.key === a.host.peers!.node.myKey)?.online).toBe(true);
+    // Online again in a moment, not a join's wait: going on as a member, it is under its key of the week on the DHT (0677),
+    // so the connection the join made through it is made again as the two dial each other. Polled, not read at once: how
+    // soon that is depends on the machine (a busy one had not let it in yet when asked).
+    const online = async () => (await b.host.peers!.status()).devices.find((d) => d.key === a.host.peers!.node.myKey)?.online === true;
+    await until(online, 5000, 'Ada’s device online to bee, once it goes on as a member');
     // It now says how it merges (the join's hello did not), so neither takes the other for another version.
     await until(() => !a.host.peers!.node.mergesDiffer(node.myKey), 5000, 'Ada’s device knows how bee merges');
     // A full device: its work reaches Ada's, and Ada's reaches it.

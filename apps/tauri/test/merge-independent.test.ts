@@ -18,18 +18,18 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 
 const FILES: Record<string, string> = {
   'package.json': '{ "name": "t", "private": true, "type": "module" }\n',
-  'vitest.config.mjs': "export default { test: { include: ['packages/*/test/*.test.ts'] } };\n",
+  'vitest.config.mjs': "export default { test: { include: ['core/*/test/*.test.ts'] } };\n",
   '.gitignore': 'node_modules\n',
   'docs/notes.md': 'Notes.\n',
-  'packages/core/package.json': '{ "name": "core", "version": "1.0.0" }\n',
-  'packages/core/src/a.ts': 'export const a = 1;\n',
-  'packages/core/src/b.ts': 'export const b = 2;\n',
-  'packages/core/test/a.test.ts': "import { expect, it } from 'vitest';\nimport { a } from '../src/a';\nit('a', () => expect(a).toBe(1));\n",
-  'packages/core/test/b.test.ts': "import { expect, it } from 'vitest';\nimport { b } from '../src/b';\nit('b', () => expect(b).toBe(2));\n",
-  'packages/core/test/run.test.ts': "import { it } from 'vitest';\n// Runs scripts/run.mjs as a program.\nit('runs', () => {});\n",
+  'core/core/package.json': '{ "name": "core", "version": "1.0.0" }\n',
+  'core/core/src/a.ts': 'export const a = 1;\n',
+  'core/core/src/b.ts': 'export const b = 2;\n',
+  'core/core/test/a.test.ts': "import { expect, it } from 'vitest';\nimport { a } from '../src/a';\nit('a', () => expect(a).toBe(1));\n",
+  'core/core/test/b.test.ts': "import { expect, it } from 'vitest';\nimport { b } from '../src/b';\nit('b', () => expect(b).toBe(2));\n",
+  'core/core/test/run.test.ts': "import { it } from 'vitest';\n// Runs scripts/run.mjs as a program.\nit('runs', () => {});\n",
   'scripts/run.mjs': 'console.log(1);\n',
-  'packages/web/src/login.ts': 'export const login = \'<form data-testid="login-form"></form>\';\n',
-  'packages/web/src/list.ts': 'export const list = \'<ul data-testid="file-list"></ul>\';\n',
+  'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form"></form>\';\n',
+  'core/web/src/list.ts': 'export const list = \'<ul data-testid="file-list"></ul>\';\n',
   'tests/e2e/login.spec.ts': "// page.getByTestId('login-form')\n",
   'tests/e2e/list.spec.ts': "// page.getByTestId('file-list')\n",
 };
@@ -64,7 +64,7 @@ function merged(main: Record<string, string | null>, branch: Record<string, stri
   spawnMerge(dir, ours);
   // The scripts, and what they import, not committed.
   mkdirSync(join(dir, 'scripts'), { recursive: true });
-  for (const s of ['merge-independent.mjs', 'e2e-for.mjs']) cpSync(join(SCRIPTS, s), join(dir, 'scripts', s));
+  for (const s of ['merge-independent.mjs', 'e2e-for.mjs', 'package-folders.mjs']) cpSync(join(SCRIPTS, s), join(dir, 'scripts', s));
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   return { dir, base, main: ours, branch: theirs };
 }
@@ -83,54 +83,54 @@ const independent = ({ dir, base, main, branch }: ReturnType<typeof merged>) =>
 
 describe('merge-independent', () => {
   it('takes apart changes whose tests and specs are apart', async () => {
-    const r = await independent(merged({ 'packages/core/src/a.ts': 'export const a = 1; // more\n' }, { 'packages/core/src/b.ts': 'export const b = 2; // more\n' }));
+    const r = await independent(merged({ 'core/core/src/a.ts': 'export const a = 1; // more\n' }, { 'core/core/src/b.ts': 'export const b = 2; // more\n' }));
     expect(r.said).toContain('no test in common');
     expect(r.status).toBe(0);
-    const docs = await independent(merged({ 'docs/notes.md': 'More notes.\n' }, { 'packages/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }));
+    const docs = await independent(merged({ 'docs/notes.md': 'More notes.\n' }, { 'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }));
     expect(docs.status).toBe(0);
   });
 
   it('does not when both reach one test', async () => {
-    const r = await independent(merged({ 'packages/core/src/a.ts': 'export const a = 1; // more\n' }, { 'packages/core/test/a.test.ts': `${FILES['packages/core/test/a.test.ts']}// more\n` }));
-    expect(r.said).toContain('both reach 1 test file: packages/core/test/a.test.ts');
+    const r = await independent(merged({ 'core/core/src/a.ts': 'export const a = 1; // more\n' }, { 'core/core/test/a.test.ts': `${FILES['core/core/test/a.test.ts']}// more\n` }));
+    expect(r.said).toContain('both reach 1 test file: core/core/test/a.test.ts');
     expect(r.status).toBe(1);
   });
 
   it('does not when both reach one browser spec', async () => {
-    const r = await independent(merged({ 'packages/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }, { 'tests/e2e/login.spec.ts': "// page.getByTestId('login-form').click()\n" }));
+    const r = await independent(merged({ 'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }, { 'tests/e2e/login.spec.ts': "// page.getByTestId('login-form').click()\n" }));
     expect(r.said).toContain('both reach the browser spec tests/e2e/login.spec.ts');
     expect(r.status).toBe(1);
   });
 
   it('counts a script by the tests that name it', async () => {
-    const r = await independent(merged({ 'scripts/run.mjs': 'console.log(2);\n' }, { 'packages/core/test/run.test.ts': `${FILES['packages/core/test/run.test.ts']}// more\n` }));
-    expect(r.said).toContain('packages/core/test/run.test.ts');
+    const r = await independent(merged({ 'scripts/run.mjs': 'console.log(2);\n' }, { 'core/core/test/run.test.ts': `${FILES['core/core/test/run.test.ts']}// more\n` }));
+    expect(r.said).toContain('core/core/test/run.test.ts');
     expect(r.status).toBe(1);
   });
 
   it('does not when a file is deleted, both change one, or what every test stands on changes', async () => {
-    const gone = await independent(merged({ 'packages/core/src/b.ts': null }, { 'packages/core/src/a.ts': 'export const a = 3;\n' }));
-    expect(gone.said).toContain('main deletes or moves packages/core/src/b.ts');
+    const gone = await independent(merged({ 'core/core/src/b.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
+    expect(gone.said).toContain('main deletes or moves core/core/src/b.ts');
     expect(gone.status).toBe(1);
-    const same = await independent(merged({ 'packages/core/src/a.ts': 'export const a = 1; // main\n' }, { 'packages/core/src/a.ts': 'export const a = 1;\n// branch\n' }));
-    expect(same.said).toContain('both change packages/core/src/a.ts');
+    const same = await independent(merged({ 'core/core/src/a.ts': 'export const a = 1; // main\n' }, { 'core/core/src/a.ts': 'export const a = 1;\n// branch\n' }));
+    expect(same.said).toContain('both change core/core/src/a.ts');
     expect(same.status).toBe(1);
-    const deps = await independent(merged({ 'package.json': '{ "name": "t", "private": true, "type": "module", "dependencies": { "x": "1" } }\n' }, { 'packages/core/src/a.ts': 'export const a = 3;\n' }));
+    const deps = await independent(merged({ 'package.json': '{ "name": "t", "private": true, "type": "module", "dependencies": { "x": "1" } }\n' }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
     expect(deps.said).toContain('main changes what every test stands on: package.json');
     expect(deps.status).toBe(1);
   });
 
   it('passes over prose both change (the decision records’ index), but not a test’s fixture', async () => {
-    const r = await independent(merged({ 'docs/notes.md': 'Main.\n\nNotes.\n', 'packages/core/src/a.ts': 'export const a = 3;\n' }, { 'docs/notes.md': 'Notes.\n\nBranch.\n', 'packages/core/src/b.ts': 'export const b = 3;\n' }));
+    const r = await independent(merged({ 'docs/notes.md': 'Main.\n\nNotes.\n', 'core/core/src/a.ts': 'export const a = 3;\n' }, { 'docs/notes.md': 'Notes.\n\nBranch.\n', 'core/core/src/b.ts': 'export const b = 3;\n' }));
     expect(r.said).toContain('no test in common');
     expect(r.status).toBe(0);
-    const fixture = await independent(merged({ 'packages/core/test/fixture.md': 'Main.\n\nFixture.\n' }, { 'packages/core/test/fixture.md': 'Fixture.\n\nBranch.\n' }));
-    expect(fixture.said).toContain('both change packages/core/test/fixture.md');
+    const fixture = await independent(merged({ 'core/core/test/fixture.md': 'Main.\n\nFixture.\n' }, { 'core/core/test/fixture.md': 'Fixture.\n\nBranch.\n' }));
+    expect(fixture.said).toContain('both change core/core/test/fixture.md');
     expect(fixture.status).toBe(1);
   });
 
   it('passes over a package.json whose version alone changed (a release merged into main)', async () => {
-    const r = await independent(merged({ 'packages/core/package.json': '{ "name": "core", "version": "1.1.0" }\n' }, { 'packages/core/src/a.ts': 'export const a = 3;\n' }));
+    const r = await independent(merged({ 'core/core/package.json': '{ "name": "core", "version": "1.1.0" }\n' }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
     expect(r.status).toBe(0);
   });
 });

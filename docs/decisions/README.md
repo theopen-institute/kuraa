@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 123 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 129 records, 7 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 51 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
@@ -818,7 +818,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0633](0633-the-servers-own-code-out-of-the-hub.md) | The server's own code out of the hub, and the command line out of the host | done; changed by [0838](0838-the-program-an-app-the-server-a-package.md) |
 | [0638](0638-a-servers-settings-from-the-app.md) | A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning | done; changed by [0722](0722-settings-in-parts-under-headings.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0795](0795-each-server-device-in-a-process-of-its-own.md) |
 | [0642](0642-people-added-by-a-servers-owner.md) | People added by a server's owner, and mail whose links open Kuraa filled in | done; changed by [0643](0643-passkeys-not-passwords.md) |
-| [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done |
+| [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done; changed by [0856](0856-a-servers-device-named-as-the-server.md) |
 | [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done; changed by [0722](0722-settings-in-parts-under-headings.md) |
 | [0649](0649-a-seat-keeps-your-workspaces-listed.md) | A seat keeps your workspaces listed | done |
 | [0661](0661-what-a-seat-writes-said-by-your-computers.md) | What a seat writes, said by your computers | done; changed by [0673](0673-every-setting-said-by-you.md) |
@@ -834,6 +834,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0795](0795-each-server-device-in-a-process-of-its-own.md) | Each server device in a process of its own | done |
 | [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 | [0838](0838-the-program-an-app-the-server-a-package.md) | The program an app, the server a package | done |
+| [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done |
 
 ## Components and the core
 

@@ -14,8 +14,7 @@
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
+import { standardFormatServices, standardTypes } from '@kuraa-writer/own-components/bare';
 import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa-writer/host';
 import { useBareHostHalves } from './host-halves.js';
 

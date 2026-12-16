@@ -9,17 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 283 not decided and 376 left for later, in 314 records.
+286 not decided and 376 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 103
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
-- [Running code](#running-code): 2
+- [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 45
+- [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -1164,6 +1165,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Runs have the record, but nothing in the app offers their files yet.
 - Making an output again from the zip is by hand: unzip, open, render.
 
+### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
+
+*Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
+
+- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
+- Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
+
+*Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
+
+- Kept states saved to disk, as knitr's cache does, so they outlive a restart.
+- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
+
 ## Sync, history and backups
 
 ### [0028](0028-peers.md) Devices of one workspace sync with each other, without a server
@@ -2091,6 +2104,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A feature's part for you on the host (`PersonContext.settings`, 0417 §4) reads your default alone: it is not of one workspace, and this device's settings do not reach the host.
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per workspace (one for work, one for yourself) is the case for it; not done here.
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
+
+### [0841](0841-kuraas-own-components-made-from-their-manifests.md) Kuraa's own components made from their manifests
+
+*Not decided* ([Not decided](0841-kuraas-own-components-made-from-their-manifests.md#not-decided)):
+
+- Whether a server device should take the voices and the block renderers.
+- Whether a component in `packages/` that is not ready should be able to say so (`"carried": false`), now that every one with code is carried.
+- Whether what is shown in an order should say its place in its contribution (a menu item's, a Settings section's, a view's), rather than follow when its component was loaded; then `order.ts` could go, and a component…
 
 ## The desktop and phone apps
 

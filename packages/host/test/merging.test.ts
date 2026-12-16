@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isShownType, TypeRegistry, type DocumentType } from '@kuraa-writer/kernel';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
 import { DeviceBudget, startHost, type RunningHost } from './kuraa-host.js';

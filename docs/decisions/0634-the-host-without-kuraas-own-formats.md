@@ -4,6 +4,10 @@ area: formats
 ---
 # 0634 · The host without Kuraa's own formats
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0841](0841-kuraas-own-components-made-from-their-manifests.md).
+<!-- /made -->
+
 > Does the rest of [0474](0474-what-the-core-still-held-of-components.md) §5 ("the host without Kuraa's own formats"),
 > left by [0633](0633-the-servers-own-code-out-of-the-hub.md), and with it 0474 §2's last part (PDF.js out of the core's
 > acknowledgments). Answers [0613](0613-what-the-core-review-of-10-december-found.md) §5's bullet "The host's default

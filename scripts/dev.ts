@@ -35,7 +35,7 @@ import { hostname } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gitIdentity, startHub } from '../packages/host/src/index.js';
-import { standardTypes } from '../packages/formats/src/index.js';
+import { standardTypes } from '../own-components/src/formats.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const { values } = parseArgs({

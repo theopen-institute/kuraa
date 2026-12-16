@@ -25,7 +25,7 @@ interface Driver {
   send(message: object): void;
   /** The next line the driver says to the host; { type: 'exit' } once R has gone. */
   next(): Promise<Message>;
-  run(id: string, code: string): void;
+  run(id: string, code: string, more?: object): void;
   exited(): boolean;
 }
 
@@ -36,11 +36,11 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function driver(): Driver {
+function driver(env: Record<string, string> = {}): Driver {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-driver-'));
   dirs.push(dir);
   writeFileSync(join(dir, 'driver.R'), R_DRIVER);
-  const proc = spawn('Rscript', ['--no-save', '--no-restore', join(dir, 'driver.R')], { cwd: dir, stdio: ['pipe', 'pipe', 'ignore'] });
+  const proc = spawn('Rscript', ['--no-save', '--no-restore', join(dir, 'driver.R')], { cwd: dir, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ...env } });
   procs.push(proc);
   const said: Message[] = [];
   const waiting: ((m: Message) => void)[] = [];
@@ -73,13 +73,48 @@ function driver(): Driver {
       if (m) resolve(m);
       else waiting.push(resolve);
     }),
-    run: (id, code) => send({ id, code, options: '', dir, out: dir }),
+    run: (id, code, more = {}) => send({ id, code, options: '', dir, out: dir, ...more }),
   };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe.skipIf(!READY)('the R driver', () => {
+  it('keeps the state after a chunk, and goes back to it, or to a fresh session (0842)', async () => {
+    const d = driver();
+    expect(await d.next()).toMatchObject({ type: 'ready', keeps: true });
+    const key = (n: number) => n.toString(16).padStart(16, '0');
+    d.run('a', 'library(tools); x <- 1', { keep: key(1) });
+    expect(await d.next()).toMatchObject({ id: 'a', kept: [key(1)] });
+    d.run('b', 'x <- x + 1; x', { keep: key(2) });
+    expect(await d.next()).toMatchObject({ id: 'b', outputs: [{ text: '[1] 2\n' }], kept: [key(1), key(2)] });
+    // Run again on top of itself: 3. From the state kept after the first chunk: 2, its package still attached.
+    d.run('c', 'x <- x + 1; x');
+    expect(await d.next()).toMatchObject({ id: 'c', outputs: [{ text: '[1] 3\n' }] });
+    d.run('d', 'x <- x + 1; c(x, "package:tools" %in% search())', { restore: key(1), keep: key(2) });
+    expect(await d.next()).toMatchObject({ id: 'd', restored: true, outputs: [{ text: '[1] 2 1\n' }] });
+    d.run('e', 'exists("x")', { restore: 'fresh' });
+    expect(await d.next()).toMatchObject({ id: 'e', restored: true, outputs: [{ text: '[1] FALSE\n' }] });
+    // One not kept: it runs on what there is, saying so.
+    d.run('f', 'exists("x")', { restore: key(9) });
+    expect(await d.next()).toMatchObject({ id: 'f', restored: false, outputs: [{ text: '[1] FALSE\n' }] });
+    // Stop still reaches the worker that runs the chunk, and the session goes on.
+    d.run('g', 'Sys.sleep(30)');
+    await sleep(500);
+    d.proc.kill('SIGINT');
+    expect(await d.next()).toEqual({ type: 'result', id: 'g', interrupted: true, outputs: [], fromEnvironment: [] });
+    d.run('h', 'x <- 5; x');
+    expect(await d.next()).toMatchObject({ id: 'h', outputs: [{ text: '[1] 5\n' }] });
+    expect(d.exited()).toBe(false);
+  }, 60_000);
+
+  it('keeps nothing larger than its budget (0842)', async () => {
+    const d = driver({ KURAA_R_KEEP_MB: '64' });
+    expect(await d.next()).toMatchObject({ type: 'ready', keeps: true });
+    d.run('a', 'big <- numeric(2e7); 1', { keep: '0000000000000001' });
+    expect(await d.next()).toMatchObject({ id: 'a', kept: [] });
+  }, 30_000);
+
   it('interrupted while it puts a chunk’s answer together still answers, and R goes on (0136)', async () => {
     const d = driver();
     expect(await d.next()).toMatchObject({ type: 'ready' });

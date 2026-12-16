@@ -1,6 +1,6 @@
 import { ContributionPoint, AnyTranslation } from '../feature-kit/index.js';
 import { E as Engine, a as Environment, T as Tool, R as Renderer } from './shared-code.d.js';
-export { A as APT_UPDATE, C as ChunkOutput, b as ChunkRef, c as ComponentContext, d as ConvertRequest, e as ConvertResult, f as ConvertedComment, D as DEFAULT_POLICY, g as DocumentRenderer, h as EngineContext, i as EngineSession, j as EnvironmentStatus, I as ImageRecipe, J as JobFiles, M as MADE_FROM_NAMED, k as MadeFrom, l as Mount, P as PackageContext, m as PackageInfo, n as PackageManager, o as PackageResult, p as PathView, q as Policy, r as ProgramJob, s as ProgramRun, t as RUNS_SERVICE, u as RenderContext, v as RenderDrawing, w as RenderFormat, x as RenderFormatInfo, y as RenderLinks, z as RenderPageFile, B as RenderRequest, F as RenderResult, G as RenderTools, H as RendererContext, K as RendererPage, L as ResolvedLinks, N as RunBasis, O as RunRecord, Q as RunRequest, S as RunResult, U as RunState, V as RunStep, W as RunsService, X as STANDARD_FORMATS, Y as SandboxProcess, Z as SentComment, _ as SharedRuns, $ as StartRequest, a0 as TOOL_REPLY_PREFIX, a1 as ToolCommand, a2 as ToolParts, a3 as ToolUse, a4 as WebAssemblyJobs, a5 as checkMadeFrom, a6 as commentMarks, a7 as renderDrawingText } from './shared-code.d.js';
+export { A as APT_UPDATE, C as ChunkOutput, b as ChunkRef, c as ComponentContext, d as ConvertRequest, e as ConvertResult, f as ConvertedComment, D as DEFAULT_POLICY, g as DocumentRenderer, h as EngineContext, i as EngineSession, j as EnvironmentStatus, F as FRESH_STATE, I as ImageRecipe, J as JobFiles, M as MADE_FROM_NAMED, k as MadeFrom, l as Mount, P as PackageContext, m as PackageInfo, n as PackageManager, o as PackageResult, p as PathView, q as Policy, r as ProgramJob, s as ProgramRun, t as RUNS_SERVICE, u as RenderContext, v as RenderDrawing, w as RenderFormat, x as RenderFormatInfo, y as RenderLinks, z as RenderPageFile, B as RenderRequest, G as RenderResult, H as RenderTools, K as RendererContext, L as RendererPage, N as ResolvedLinks, O as RunBasis, Q as RunRecord, S as RunRequest, U as RunResult, V as RunState, W as RunStep, X as RunsService, Y as STANDARD_FORMATS, Z as STATE_KEY, _ as SandboxProcess, $ as SentComment, a0 as SharedRuns, a1 as StartRequest, a2 as TOOL_REPLY_PREFIX, a3 as ToolCommand, a4 as ToolParts, a5 as ToolUse, a6 as WebAssemblyJobs, a7 as checkMadeFrom, a8 as commentMarks, a9 as renderDrawingText } from './shared-code.d.js';
 import 'node:stream';
 import '@kuraa-writer/host-kit';
 
@@ -37,7 +37,7 @@ declare function versionParts(version: PointVersion): {
  * version, its kind (0468), and for a provider contract what passes it on.
  */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.run.engines': "1.0";
+    readonly 'kuraa.run.engines': "1.1";
     readonly 'kuraa.run.environments': "1.0";
     readonly 'kuraa.run.tools': "1.0";
     readonly 'kuraa.run.renderers': "1.0";

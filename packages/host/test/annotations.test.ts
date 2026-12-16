@@ -14,7 +14,7 @@ import { codingFeature, readCodebook, writeCodebook } from '@kuraa-writer/coding
 import { ASKED_BY, type Json } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { pdfFile } from '@kuraa-writer/format-pdf';
 import { pagesPdf } from '../../../tests/e2e/pdfs.js';
 

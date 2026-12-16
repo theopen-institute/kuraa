@@ -196,14 +196,14 @@ export interface HostOptions extends PortOptions {
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
    * them on (0201: no host turns one off). Clients must load the same ones. Given by whoever starts the host
-   * (0634: Kuraa's programs give @kuraa-writer/formats' `standardTypes`, with the formats' manifests among `manifests`);
+   * (0634: Kuraa's programs give @kuraa-writer/own-components' `standardTypes`, with the formats' manifests among `manifests`);
    * none where none are given.
    */
   types?: FormatType[];
   /**
    * Shown types' services (0428 §6: a format's host half's `service`), by the type each serves: what the host does for
    * their files beyond serving their bytes. Given with the types (0634: Kuraa's programs give `standardFormatServices`
-   * from @kuraa-writer/formats/host, office's LibreOffice), with those of the formats components bring; none where none
+   * from @kuraa-writer/own-components/node, office's LibreOffice), with those of the formats components bring; none where none
    * are given.
    */
   formatServices?: [type: string, service: FormatService][];
@@ -214,7 +214,7 @@ export interface HostOptions extends PortOptions {
   run?: RunOptions;
   /**
    * Features (0082): their host halves, passed by whoever starts the host (the
-   * standard list is @kuraa-writer/features). None by default: the host imports none.
+   * standard list is @kuraa-writer/own-components). None by default: the host imports none.
    */
   features?: HostFeature[];
   /**
@@ -228,7 +228,7 @@ export interface HostOptions extends PortOptions {
    */
   deviceFeatureOn?: (id: string) => boolean;
   /**
-   * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/features gives them,
+   * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/own-components gives them,
    * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
    * provides and may do. A feature no manifest brings is given nothing a manifest would name.
    */

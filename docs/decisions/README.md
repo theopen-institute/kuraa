@@ -46,11 +46,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Reading and research](#reading-and-research): 63 records
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
-- [Running code](#running-code): 16 records
+- [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
-- [Components and the core](#components-and-the-core): 64 records, 4 replaced
+- [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
 - [Open](#open): 44 records proposed, decided or in progress
@@ -171,7 +171,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) | A linked notebook's document read by a Markdown reader | done |
 | [0543](0543-an-image-copied.md) | An image copied | done |
 | [0571](0571-import-adds-any-file-and-create-in-plus.md) | Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu | done; changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) |
-| [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done |
+| [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done; changed by [0841](0841-kuraas-own-components-made-from-their-manifests.md) |
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
 | [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done |
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
@@ -460,22 +460,23 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 
 | # | Decision | Where it stands |
 |---|---|---|
-| [0011](0011-running-chunks.md) | Running R chunks | done |
+| [0011](0011-running-chunks.md) | Running R chunks | done; changed by [0842](0842-a-sessions-state-named-and-kept.md) |
 | [0013](0013-run-plugins-and-sandboxing.md) | Running code through plugins, sandboxed by default | done; changed by [0018](0018-untrusted-users.md), [0019](0019-engine-and-environment-components.md) |
 | [0014](0014-packages.md) | Packages: declared per workspace, stored once per host | done |
 | [0018](0018-untrusted-users.md) | People using the app are not trusted; code runs only in Podman | done; changed by [0019](0019-engine-and-environment-components.md), [0047](0047-browser-equals-desktop.md) |
 | [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done; changed by [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) |
-| [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done |
+| [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done; changed by [0842](0842-a-sessions-state-named-and-kept.md) |
 | [0045](0045-tools.md) | Tools: downloaded on demand, stored once per computer, used only where code runs | done |
 | [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done |
 | [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done |
 | [0081](0081-what-outputs-were-made-from.md) | What an output was made from | done |
 | [0092](0092-running-code-is-a-component.md) | Running code is a component | done |
-| [0320](0320-behind-the-code-components.md) | Whether a chunk is behind, the code component's | done; changed by [0322](0322-a-chunks-run-controls-the-code-components.md) |
+| [0320](0320-behind-the-code-components.md) | Whether a chunk is behind, the code component's | done; changed by [0322](0322-a-chunks-run-controls-the-code-components.md), [0842](0842-a-sessions-state-named-and-kept.md) |
 | [0322](0322-a-chunks-run-controls-the-code-components.md) | A chunk's run controls, the code component's | done |
 | [0326](0326-run-4-a-version-for-each-kind.md) | Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's | done; changed by [0403](0403-one-manifest-versioned-points.md), [0427](0427-run-kits-kinds-become-brokers-points.md) |
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
 | [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
+| [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done |
 
 ## Sync, history and backups
 
@@ -880,7 +881,7 @@ and [0586](0586-shapes.md).
 | [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md) |
 | [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done; changed by [0835](0835-a-title-typed-told-of-its-file-alone.md) |
 | [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
-| [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md) |
+| [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md) |
 | [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done; changed by [0808](0808-every-published-contract-held-to-the-last-release.md) |
 | [0468](0468-points-of-two-kinds-contributed-to-and-called.md) | Points of two kinds: contribution points and service points | done |
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
@@ -907,6 +908,7 @@ and [0586](0586-shapes.md).
 | [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
 | [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | done |
 | [0839](0839-the-example-component-among-the-fixtures.md) | The example component among the fixtures | done |
+| [0841](0841-kuraas-own-components-made-from-their-manifests.md) | Kuraa's own components made from their manifests | done |
 
 ## The desktop and phone apps
 

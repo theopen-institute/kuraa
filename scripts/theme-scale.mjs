@@ -15,6 +15,7 @@ import console from 'node:console';
 import process from 'node:process';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
+import { workspacePackages } from './package-folders.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 // postcss from the drawing checker's package, where it is a dependency (0331 moved it out of format-kit).
@@ -36,8 +37,8 @@ function sources() {
       else if (name.endsWith('.vue')) out.push(p);
     }
   };
-  for (const pkg of readdirSync(join(ROOT, 'packages'))) {
-    const src = join(ROOT, 'packages', pkg, 'src');
+  for (const { dir } of workspacePackages(ROOT)) {
+    const src = join(dir, 'src');
     try {
       if (statSync(src).isDirectory()) walk(src);
     } catch { /* no sources */ }

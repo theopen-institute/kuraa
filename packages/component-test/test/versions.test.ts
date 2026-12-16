@@ -2,12 +2,13 @@
 // `@since`, read with TypeScript's checker), what its built halves import against what is shared, and Kuraa's own
 // components held to it, so that a member added in a minor and used by a component still saying less fails before it merges.
 import { afterAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { checkComponent, checkSources, importProblems, pointsUsed, sourceFiles, versionProblems } from '../src/index.js';
 import { vueAwareHost, vueScript } from '../src/sources.js';
+import { workspacePackages } from '../../../scripts/package-folders.mjs';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const FIXTURE = join(import.meta.dirname, 'fixtures/acme-versions');
@@ -239,9 +240,9 @@ describe('the packages its points are declared in (0426, H3)', () => {
 
 describe('Kuraa’s own components', () => {
   it('each say in their manifests the versions their sources use', () => {
-    const packages = readdirSync(join(ROOT, 'packages'))
-      .map((d) => join(ROOT, 'packages', d))
-      .filter((d) => existsSync(join(d, 'package.json')))
+    // And the example component, as from elsewhere, in fixtures/ (0839).
+    const packages = workspacePackages(ROOT)
+      .map(({ dir }) => dir)
       .map((dir) => ({ dir, pkg: JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; kuraa?: object } }))
       .filter((x) => x.pkg.kuraa !== undefined);
     expect(packages.length).toBeGreaterThan(40);

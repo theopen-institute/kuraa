@@ -20,6 +20,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { PACKAGE_FOLDERS } from './package-folders.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const E2E = 'tests/e2e';
@@ -99,12 +100,12 @@ const uses = (id) => specs.filter((s) => specIds.get(s).has(id)).length;
 const telling = (ids) => [...ids].filter((id) => { const n = uses(id); return n > 0 && n <= COMMON; });
 const specsFor = (ids) => specs.filter((s) => telling(ids).some((id) => specIds.get(s).has(id)));
 
-// Which package a path belongs to: packages/<name>/… or apps/<name>/….
-const pkgOf = (path) => path.match(/^(?:packages|apps)\/([^/]+)\//)?.[1];
+// Which package a path belongs to: packages/<name>/…, fixtures/<name>/… (0839) or apps/<name>/….
+const pkgOf = (path) => path.match(/^(?:packages|fixtures|apps)\/([^/]+)\//)?.[1];
 const pkgIds = new Map();
 function idsOfPackage(pkg) {
   if (!pkgIds.has(pkg)) {
-    const dir = ['packages', 'apps'].map((d) => `${d}/${pkg}/src`).find((d) => {
+    const dir = [...PACKAGE_FOLDERS, 'apps'].map((d) => `${d}/${pkg}/src`).find((d) => {
       try { return statSync(join(ROOT, d)).isDirectory(); } catch { return false; }
     });
     const ids = new Set();

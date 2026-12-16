@@ -230,4 +230,5 @@ apps say as they say it.
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
 | `apps/kuraa` | The `kuraa` program ([0838](../decisions/0838-the-program-an-app-the-server-a-package.md)): the release's entry, which picks the role (`release.ts`, built by `scripts/build-server.mjs`); the host's command line (`host-cli.ts`, `pnpm host`) and the server's (`cli.ts`, `pnpm server`); their help, and installing and updating a release (`selfupdate.ts`) |
+| `fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `scripts/package-folders.mjs` |
 | `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

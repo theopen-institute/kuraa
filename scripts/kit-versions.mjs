@@ -20,6 +20,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
+import { PACKAGE_FOLDERS } from './package-folders.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -94,7 +95,7 @@ export function kitVersions(read, since, at) {
  * and the templates', each as `<file>: "<range>"`.
  */
 export function rangesNotTaking(read, at, kit, version) {
-  const files = ['packages', 'templates'].filter((top) => existsSync(join(ROOT, top))).flatMap((top) => readdirSync(join(ROOT, top), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${top}/${d.name}/package.json`));
+  const files = [...PACKAGE_FOLDERS, 'templates'].filter((top) => existsSync(join(ROOT, top))).flatMap((top) => readdirSync(join(ROOT, top), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${top}/${d.name}/package.json`));
   return files.flatMap((file) => {
     const text = read(at, file);
     const range = text ? JSON.parse(text).peerDependencies?.[kit] : undefined;

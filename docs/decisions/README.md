@@ -50,7 +50,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
-- [Components and the core](#components-and-the-core): 63 records, 4 replaced
+- [Components and the core](#components-and-the-core): 64 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
 - [Open](#open): 44 records proposed, decided or in progress
@@ -904,6 +904,7 @@ and [0586](0586-shapes.md).
 | [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
 | [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
 | [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | done |
+| [0839](0839-the-example-component-among-the-fixtures.md) | The example component among the fixtures | done |
 
 ## The desktop and phone apps
 

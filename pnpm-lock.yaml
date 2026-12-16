@@ -361,13 +361,50 @@ importers:
     devDependencies:
       '@kuraa-writer/feature-example':
         specifier: workspace:*
-        version: link:../../packages/feature-example
+        version: link:../../fixtures/feature-example
       '@vitejs/plugin-vue':
         specifier: ^6.0.11
         version: 6.0.11(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  fixtures/feature-example:
+    dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../../packages/feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../../packages/host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../../packages/page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../../packages/prosemirror-kit
+      '@kuraa-writer/text-type':
+        specifier: workspace:*
+        version: link:../../packages/text-type
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../../packages/component-fakes
 
   packages/annotations:
     dependencies:
@@ -1102,43 +1139,6 @@ importers:
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
-
-  packages/feature-example:
-    dependencies:
-      '@kuraa-writer/editor':
-        specifier: workspace:*
-        version: link:../editor
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
-      '@kuraa-writer/host-kit':
-        specifier: workspace:*
-        version: link:../host-kit
-      '@kuraa-writer/page-kit':
-        specifier: workspace:*
-        version: link:../page-kit
-      '@kuraa-writer/prosemirror-kit':
-        specifier: workspace:*
-        version: link:../prosemirror-kit
-      '@kuraa-writer/text-type':
-        specifier: workspace:*
-        version: link:../text-type
-      prosemirror-model:
-        specifier: ^1.25.13
-        version: 1.25.13
-      prosemirror-state:
-        specifier: ^1.4.4
-        version: 1.4.4
-      prosemirror-view:
-        specifier: ^1.42.9
-        version: 1.42.9
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@kuraa-writer/component-fakes':
-        specifier: workspace:*
-        version: link:../component-fakes
 
   packages/feature-kit:
     devDependencies:
@@ -1928,7 +1928,7 @@ importers:
         version: link:../env-podman
       '@kuraa-writer/feature-example':
         specifier: workspace:*
-        version: link:../feature-example
+        version: link:../../fixtures/feature-example
       '@kuraa-writer/features':
         specifier: workspace:*
         version: link:../features

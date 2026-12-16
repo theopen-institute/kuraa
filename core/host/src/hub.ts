@@ -40,7 +40,7 @@ import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { keepToOwner, reservedName, writeAtomic, isThereFollowing } from './base/files.js';
+import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { redeemed } from './pairing-routes.js';
@@ -65,7 +65,7 @@ import { HubNodes } from './hub-nodes.js';
 import { HubMeeting } from './hub-meeting.js';
 import { HubServers } from './hub-servers.js';
 import { HubJoins } from './hub-joins.js';
-import { HubFolders } from './hub-folders.js';
+import { HubFolders, slugOf } from './hub-folders.js';
 import { HubSettings } from './hub-settings.js';
 
 export { FoundedAgainHere } from './hub-joins.js';
@@ -133,12 +133,7 @@ export const OWNER_OFF = 'This host is open to other computers on the network, s
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
 export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server: its settings and folders are for whoever runs it, and your identity is managed on your own computer.';
 
-/** An id and folder name from a name: lowercase letters, digits and hyphens. */
-export function slugOf(name: string): string {
-  const slug = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
-  // A folder Windows could not make (con, nul, …) gets a word more.
-  return !slug ? 'workspace' : reservedName(slug) ? `${slug}-workspace` : slug;
-}
+export { slugOf } from './hub-folders.js';
 
 export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
@@ -250,7 +245,7 @@ export class Hub implements HubServed, HubParts {
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
-      mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
+      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
@@ -860,7 +855,8 @@ export class Hub implements HubServed, HubParts {
     ]).then(() => undefined));
   }
 
-  private async openNow(e: Entry, init: boolean, joined?: PeerNode, after?: Promise<void>): Promise<void> {
+  private async openNow(e: Entry, init: boolean, joinedNode?: PeerNode, after?: Promise<void>): Promise<void> {
+    let joined = joinedNode;
     // Its steps timed, in the hub (slowSteps.ts); its host times its own.
     const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
     try {
@@ -873,6 +869,10 @@ export class Hub implements HubServed, HubParts {
       if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.places.repositoryChecked(e);
+      // Its folder called by its name (0847), before anything opens in it: a node that has just joined it, open in it,
+      // let go of first (its host connects anew).
+      steps.begin('calling its folder by its name');
+      if (!init && (await this.places.followName(e, joined ? () => joined!.close() : undefined))) joined = undefined;
       await this.places.claimFolder(e.dir);
       // TRANSITION(0705, until 0.31): goes with historyMovedHome
       steps.begin('keeping its history beside it');
@@ -1056,6 +1056,14 @@ export class Hub implements HubServed, HubParts {
     if (!this.table.holds(e)) return;
     void this.table.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
     void this.here.tell({ kind: 'renamed', workspace: e.id, name });
+    // Its folder called by its new name (0847): closed and opened again for it, where it follows its name.
+    if (this.places.folderForName(e, name)) void this.places.reopenForName(e.id).catch((err: Error) => this.log(`[${e.id}] its folder could not follow its name: ${err.message}`));
+  }
+
+  /** Whether a folder is one a workspace being joined or copied here is made in, not on the list yet (0847). */
+  private folderBeingMade(dir: string): boolean {
+    const at = resolve(dir);
+    return [...this.joining.reserved].some((id) => resolve(join(this.root, id)) === at) || [...this.joining.copying.values()].some((c) => resolve(c.dir) === at);
   }
 
   /**

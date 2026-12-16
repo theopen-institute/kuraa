@@ -348,6 +348,9 @@ export class Host implements HostPorts, HostServed {
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
     saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
+    policyTrailer: () => this.commits.policyTrailer(),
+    signRaw: (raw) => this.commits.signRaw(raw),
+    historyCame: () => void (this.historyLanded = true),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
@@ -1273,6 +1276,14 @@ export class Host implements HostPorts, HostServed {
     return this.sharedName ?? this.options.label ?? this.workspace;
   }
 
+  /** Some of a copy's history come (0846), before git is followed again: no longer said to wait for it. */
+  private historyLanded = false;
+
+  /** A copy still waiting for its history (0846: git-state.ts), as git was last followed: nothing is written in it until it comes. */
+  get awaitingHistory(): boolean {
+    return !!this.following.gitState.awaiting && !this.historyLanded;
+  }
+
   /** Read the workspace's name again (a rename here, from another device, or made outside the app), saying so if it changed. */
   async refreshName(): Promise<string | null> {
     const name = await readWorkspaceName(this.dir);
@@ -1752,6 +1763,11 @@ export class Host implements HostPorts, HostServed {
   /** Bring a commit into a branch, as every device merges. */
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
     return this.integrator.bringBranch(turn, branch, ref);
+  }
+
+  /** A copy's own history carried onto the workspace's (0846): the checked-out branch moved to a commit holding both. */
+  carryOnto(turn: Turn, theirs: string): Promise<{ outcome: MergeOutcome; carried: string[]; beside: string[] }> {
+    return this.integrator.carryOnto(turn, theirs);
   }
 
   /** Bring a personal backup's branches in, as fetched (backups.ts, `bringIn`): what the merge into the open branch kept, to say. */

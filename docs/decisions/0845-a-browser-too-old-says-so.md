@@ -31,8 +31,25 @@ not a newer system.
    *Built.*
 3. **In English only**: the app's languages are in the code that cannot run. *Built.*
 4. The wiki's [Known limits](../wiki/Known-limits.md) says what Kuraa needs. *Built.*
+5. **Safari 16.4 for everything, PDFs and books too** (the owner, of supporting an older Safari still: *"add the
+   polyfills"*). The page itself started on 16.4, but a PDF called what only Safari 18.4 has (pdf.js's modern build:
+   `Promise.try`, `URL.parse`, `RegExp.escape`, Uint8Array's base64, `Math.sumPrecise`), and an EPUB what 17.4 has
+   (foliate-js: `Object.groupBy`, `Map.groupBy`), so below those they opened to nothing. The PDF view takes pdf.js's
+   legacy build, as its text already did (`components/format-pdf/src/view/pdfjs.ts`), which carries polyfills for all
+   but `Promise.withResolvers` and `AbortSignal.any`; those two and the groupBys the page fills in before anything
+   loads (`apps/web/src/polyfills.ts`), each only where the browser has none. pdf.js's worker code has them too: the
+   page lets no worker start (`worker-src 'none'`), so pdf.js runs it on the page. *Built.*
+
+## Not decided
+
+- Supporting Safari before 16.4 (macOS 11 and 12 as they came): the page's code would be built for it (a static
+  block), one regular expression of Kuraa's own written without lookbehind, Safari 15.4's `Array.at`, `Object.hasOwn`,
+  `structuredClone` and `<dialog>` polyfilled, and 27 style rules with `:has()` would still be lost. Weighed against
+  it: every Mac that runs Kuraa takes Safari 16.4 or later from Software Update, free, and nothing here can test an
+  old engine (Playwright carries only today's WebKit). Not done for now.
 
 ## Later
 
-- Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, say), the test
-  in `unsupported.js` and its words move with it; nothing checks that they do.
+- Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, a library
+  calling what Safari 16.4 lacks), the test in `unsupported.js` and its words, or `polyfills.ts`, move with it;
+  nothing checks that they do.

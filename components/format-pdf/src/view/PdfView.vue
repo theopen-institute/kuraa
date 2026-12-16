@@ -25,8 +25,8 @@ import { MoveHorizontal, Search, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import { pdfjsLib } from './pdfjs.js';
 // The viewer's module touches the page as it loads: loaded as a PDF is shown, so a module importing this one loads
 // without a page (a test under Node), and the viewer comes in its own chunk.
-import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PageLayer } from '@kuraa-writer/format-kit';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
 import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
@@ -645,7 +645,7 @@ onMounted(async () => {
     }
     pages.value = pdf.numPages;
     if (!box.value || !inner.value) return;
-    const { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } = await import('pdfjs-dist/web/pdf_viewer.mjs');
+    const { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } = await import('pdfjs-dist/legacy/web/pdf_viewer.mjs');
     if (gone || !box.value || !inner.value) return;
     // pdf.js's own class for the box its pages go in, which its stylesheet (pdf-viewer.css, the format's) styles: its
     // name, not the view's, so put there as the viewer is made rather than drawn with the view's classes.

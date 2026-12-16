@@ -124,7 +124,7 @@ describe('your settings in the page (0205)', () => {
     expect(you.featureSettings('words')).toEqual({ target: 900 });
   });
 
-  it('reads a feature’s settings as the hub last kept them until it answers again, then as it does (0854)', async () => {
+  it('reads a feature’s settings as the hub last kept them until it answers again, then as it does (0857)', async () => {
     // A browser's storage, for this test alone.
     const kept = new Map<string, string>();
     const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };

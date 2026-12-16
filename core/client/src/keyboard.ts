@@ -50,7 +50,7 @@ function caretInView(view: VisualViewport) {
   const margin = 24;
   const below = top + rect.height - (foot - margin);
   const above = margin - top;
-  // Brought up from under the keyboard: with room under it to write on, a third of what is seen (0854), not on its edge.
+  // Brought up from under the keyboard: with room under it to write on, a third of what is seen (0857), not on its edge.
   const room = Math.max(margin, Math.round(Math.min(view.height, foot) / 3));
   const by = below > 0 ? below + room - margin : above > 0 ? -above : 0;
   if (by) box?.scrollBy({ top: by });
@@ -75,7 +75,7 @@ export function keyboardFit(win: Window = window): () => void {
     const seen = Math.max(0, Math.round(win.innerHeight - view!.height - offset));
     // What the app says is the screen's: the keyboard's top so far from the web view's foot. The pinned root's foot is
     // the page's, which the web view has scrolled up by the visual viewport's offset to show the field typed in: as far
-    // above the keyboard, a gap under the formatting bar, unless taken off (0854).
+    // above the keyboard, a gap under the formatting bar, unless taken off (0857).
     const covered = told === null ? seen : Math.max(0, told - offset);
     const now = (told ?? seen) >= KEYBOARD_FROM;
     if (now) {

@@ -5,7 +5,7 @@ area: interface
 # 0205 · Your settings kept in step: a workspace of your own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) and [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md).
+> Changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) and [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md).
 <!-- /made -->
 
 **Status: going ahead; parts 1, 2 and 4 built** (see *Parts 1 and 2, as built* and *Part 4, as built*;

@@ -1113,13 +1113,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
 
-### [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
+### [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
 
-*Not decided* ([Not decided](0854-the-iphones-keyboard-and-folds-as-it-starts.md#not-decided)):
+*Not decided* ([Not decided](0857-the-iphones-keyboard-and-folds-as-it-starts.md#not-decided)):
 
 - Whether a phone's early file list should say it is not whole (`/api/tree`), so that a view can tell.
 
-*Later* ([Later](0854-the-iphones-keyboard-and-folds-as-it-starts.md#later)):
+*Later* ([Later](0857-the-iphones-keyboard-and-folds-as-it-starts.md#later)):
 
 - Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
 

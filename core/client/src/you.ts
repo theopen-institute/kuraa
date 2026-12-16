@@ -75,7 +75,7 @@ const featureKey = (id: string) => `kuraa:you-feature:${id}`;
 /** A component's settings for you set otherwise on this device (0669), by component: what differs from your default. */
 const FEATURES_HERE_KEY = 'kuraa:you-features-here';
 /**
- * Components' settings for you as the hub last kept them (0854), in this browser: read in their place until it answers
+ * Components' settings for you as the hub last kept them (0857), in this browser: read in their place until it answers
  * again, so that a component is drawn as you left it from its start (the file tree's folders closed), not first as with
  * none and then again a moment later, as they come (on a phone, a second or more after the files).
  */
@@ -304,7 +304,7 @@ export function useYou(o: YouOptions) {
   function featureSettings(id: string): FeatureSettings {
     const dflt = defaultSettings(id);
     const ws = openWorkspace();
-    // Before the hub answers: as it last kept them (0854).
+    // Before the hub answers: as it last kept them (0857).
     if (known && !kept.value) return layered(dflt, ws ? ((known.featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined) : undefined, hereOf(id));
     if (!placed()) return dflt;
     return layered(dflt, ws ? inOf(ws, id) : undefined, hereOf(id));

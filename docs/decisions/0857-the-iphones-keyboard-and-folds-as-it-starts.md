@@ -3,7 +3,7 @@ status: in progress
 area: interface
 changes: [0128, 0205, 0379, 0717]
 ---
-# 0854 · The iPhone's keyboard, and its folders as the app starts
+# 0857 · The iPhone's keyboard, and its folders as the app starts
 
 **Status: asked for by the owner (2026-12-16), from a tester's fourth round (0853 has the rest of it); built, not yet
 tried on an iPhone.**

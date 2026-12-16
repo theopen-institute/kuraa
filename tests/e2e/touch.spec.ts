@@ -191,7 +191,7 @@ test('the keyboard where the app says it rests (0717): taken over a visual viewp
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height - 336);
 
   // The page scrolled up under the keyboard by the web view (the visual viewport 90 from the top): what the app says is
-  // the screen's, the root's foot the page's, so as much less is covered of it, and no gap is left under the bar (0854).
+  // the screen's, the root's foot the page's, so as much less is covered of it, and no gap is left under the bar (0857).
   const keyboardVar = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard'));
   await page.evaluate(() => {
     const view = window.visualViewport!;

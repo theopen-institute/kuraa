@@ -38,7 +38,7 @@ describe('folders closed, remembered for each workspace with your settings (0128
     expect(you.sets).toBe(sets);
   });
 
-  it('lets go of folders seen in the tree and gone from it, but not of those not seen yet (0854)', () => {
+  it('lets go of folders seen in the tree and gone from it, but not of those not seen yet (0857)', () => {
     const seen = new Set<string>();
     folderSeen(seen, tree);
     // Nothing seen yet (no files come, or a list without a space's files as a phone's workspace opens): all kept.

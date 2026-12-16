@@ -6,7 +6,7 @@ changes: [0128, 0205]
 # 0379 · The folders you closed follow you
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0854](0854-the-iphones-keyboard-and-folds-as-it-starts.md).
+> Changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md).
 <!-- /made -->
 
 > Changes [0128](0128-folders-stay-as-they-were-left.md) (folds kept on each device, *"not something to sync between

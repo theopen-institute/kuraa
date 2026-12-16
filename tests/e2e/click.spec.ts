@@ -80,6 +80,19 @@ test('below a document that ends with a table, a click starts a new paragraph', 
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
 });
 
+test('below a document that ends with a callout, a click starts a new paragraph after it', async ({ page }) => {
+  const path = `runs/click-${Date.now().toString(36)}.md`;
+  const start = '# Another\n\n::: {.callout-tip}\nUse judgment\n:::\n';
+  await openNew(page, path, start);
+  const editor = page.getByTestId('editor');
+
+  await clickBlank(page, 0.5, 40);
+  await page.keyboard.type('More text');
+  await expect(editor.locator('.format-pandoc-div')).not.toContainText('More text');
+  await expect(editor.locator('.format-pandoc-div')).toContainText('Use judgment');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
+});
+
 /** Click halfway down the space between two blocks, a little in from their left edge. */
 async function clickBetween(page: Page, above: Locator, below: Locator): Promise<void> {
   const a = (await above.boundingBox())!;

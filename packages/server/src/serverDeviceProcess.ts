@@ -1,7 +1,7 @@
 // Each server device's hub in a process of its own (docs/decisions/0795-each-server-device-in-a-process-of-its-own.md):
 // started by the server as its person signs in, stopped as it was (serverDevices.ts), reached by the same proxy (web.ts)
 // at the address it listens on, with its access code. Its own heap, its own LibreOffice (format-office's is one to a
-// process), its own signer where the release carries one (release.ts), and its own memory limit; one that dies takes no
+// process), its own signer where the release carries one (apps/kuraa's release.ts), and its own memory limit; one that dies takes no
 // one else's with it.
 //
 // Started by the server alone, with an IPC channel (fork): its command line and environment say nothing secret (its
@@ -37,7 +37,7 @@ import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
 import type { RunCode } from './index.js';
 
-/** The program's first word that makes it a server device's process (release.ts), and what tells one in a list of processes. */
+/** The program's first word that makes it a server device's process (apps/kuraa's release.ts), and what tells one in a list of processes. */
 export const SERVER_DEVICE_COMMAND = 'server-device-process';
 /** The lock a server device's process holds in its folder while it runs: never two on one folder, one left by a crash found. */
 export const PROCESS_LOCK = 'process.lock';
@@ -97,7 +97,7 @@ export function deviceEnvironment(dir: string, env: NodeJS.ProcessEnv = process.
   return out;
 }
 
-/** What starts a server device's process: from the repository, its entry by tsx; released, the program itself, told by its first word (release.ts). */
+/** What starts a server device's process: from the repository, its entry by tsx; released, the program itself, told by its first word (apps/kuraa's release.ts). */
 function program(): { file: string; execArgv: string[] } {
   const self = fileURLToPath(import.meta.url);
   if (self.endsWith('.ts')) return { file: join(dirname(self), 'serverDeviceMain.ts'), execArgv: ['--import', import.meta.resolve('tsx')] };
@@ -364,7 +364,7 @@ export const serverDeviceKey = (file: string): Promise<SecretPair> => storedPair
 export const storePrefix = (id: string): string => `seat/${id}/`;
 
 /**
- * A server device's process (release.ts: `kuraa server-device-process <id>`; serverDeviceMain.ts from the repository):
+ * A server device's process (apps/kuraa's release.ts: `kuraa server-device-process <id>`; serverDeviceMain.ts from the repository):
  * its hub, started as the server says, over the IPC channel the server started it with. Settled, with the code to exit
  * with, once it has stopped.
  */

@@ -494,7 +494,7 @@ export default tseslint.config(
   },
   {
     // The host core knows no language, no format, no place to run code and no online copy: the features and formats that
-    // give them are passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the
+    // give them are passed in by whoever starts it (the command line, apps/kuraa's host-cli.ts since 0633 and 0838; the
     // desktop app, the phone, the server and its server devices; tests, through packages/host/test/kuraa-host.ts: 0634).
     files: ['packages/host/src/**'],
     ignores: ['packages/host/src/base/crypto.ts', 'packages/host/src/programs.ts'],
@@ -581,7 +581,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/server/src/host-cli.ts'],
+    files: ['apps/kuraa/src/host-cli.ts'],
     rules: merge(restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'), noYjs),
   },
   {
@@ -635,13 +635,13 @@ export default tseslint.config(
     // The one place a secret key signs, opens what was sealed to it or seals with a space's key (0743, step 1): the
     // signer (signerCore.ts in the host; signer.ts asks it), which reads each ask before it answers, and which the
     // later steps move out of the host's process. With the rule above.
-    files: ['packages/host/src/**', 'packages/server/src/**'],
+    files: ['packages/host/src/**', 'packages/server/src/**', 'apps/kuraa/src/**'],
     ignores: ['packages/host/src/signerCore.ts'],
     rules: { 'no-restricted-properties': ['error', ...BROWSER_STORAGE, ...SECRET_KEY_USE] },
   },
   {
-    // Files written whole (0818): the host's and the server's, all but their tests.
-    files: ['packages/host/src/**/*.ts', 'packages/server/src/**/*.ts'],
+    // Files written whole (0818): the host's, the server's and the program's, all but their tests.
+    files: ['packages/host/src/**/*.ts', 'packages/server/src/**/*.ts', 'apps/kuraa/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     plugins: { kuraa: kuraaRules },
     rules: { 'kuraa/write-whole': 'error', 'kuraa/read-not-absent': 'error' },

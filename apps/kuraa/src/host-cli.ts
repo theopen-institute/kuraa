@@ -27,7 +27,7 @@
 //                 [--no-serve-dht]             never serve the public DHT (a public address does, by default)
 //                 (see @kuraa-writer/host's peers/cli.ts for invite, join, devices, backup, fork)
 //   saving:       [--flush-ms N] [--commit-ms N]
-//   updating:     [--auto-update]   a release (@kuraa-writer/server, release.ts) updates itself and restarts (0052);
+//   updating:     [--auto-update]   a release (apps/kuraa's release.ts) updates itself and restarts (0052);
 //                                   whatever protocol it speaks (0284); --auto-update-all, once
 //                                   for a protocol change at once, is the same now
 //

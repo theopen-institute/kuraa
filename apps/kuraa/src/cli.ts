@@ -71,8 +71,7 @@ import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
-import { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
-import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
+import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
@@ -190,14 +189,12 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     if (command === 'accounts' && rest[0] === 'new-recovery-key') {
       // A recovery key for the accounts (0709), written where its owner says, outside the data folder.
       if (!rest[1]) fail(`${name} accounts new-recovery-key <file>: where to keep it, outside the data folder and what backs it up`);
-      const { newAccountsRecoveryKey } = await import('./accountsKey.js');
       const at = await newAccountsRecoveryKey(data, rest[1]!);
       say(`a recovery key for the accounts written to ${at}: start the server with --accounts-recovery-key-file ${at}, keep a copy apart from its backups, and leave the file out of them`);
       process.exit(0);
     }
     if (command === 'accounts') {
       // The accounts kept here (0611), for whoever runs the server: never their keys or passkeys.
-      const { Accounts } = await import('./accounts.js');
       const accounts = new Accounts({ file: join(data, 'accounts.json'), mail: async () => undefined, serverKey: '', name: '', origin: '' });
       const list = await accounts.list();
       if (!list.length) say('no accounts here (--accounts keeps them)');
@@ -294,7 +291,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const dhtPort = whole('dht-port', values['dht-port'], 0) ?? PEER_PORT;
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
-  const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
+  const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist'));
   const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);

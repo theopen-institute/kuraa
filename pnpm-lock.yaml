@@ -251,6 +251,27 @@ importers:
 
   apps/ios: {}
 
+  apps/kuraa:
+    dependencies:
+      '@kuraa-writer/features':
+        specifier: workspace:*
+        version: link:../../packages/features
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../../packages/formats
+      '@kuraa-writer/host':
+        specifier: workspace:*
+        version: link:../../packages/host
+      '@kuraa-writer/language-en':
+        specifier: workspace:*
+        version: link:../../packages/language-en
+      '@kuraa-writer/run-components':
+        specifier: workspace:*
+        version: link:../../packages/run-components
+      '@kuraa-writer/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+
   apps/tauri:
     devDependencies:
       '@kuraa-writer/client':

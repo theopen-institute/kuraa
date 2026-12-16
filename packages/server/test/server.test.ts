@@ -246,7 +246,7 @@ describe('a server, run from its folder (0099)', () => {
       });
     });
     const bootstrap = (testnet.bootstrap as { host: string; port: number }[]).map((b) => `${b.host}:${b.port}`);
-    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/server/src/main.ts', '--data', data, '--port', '0', '--peer-port', String(port), '--dht-port', '0', ...bootstrap.flatMap((b) => ['--bootstrap', b])], {
+    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['apps/kuraa/src/main.ts', '--data', data, '--port', '0', '--peer-port', String(port), '--dht-port', '0', ...bootstrap.flatMap((b) => ['--bootstrap', b])], {
       cwd: join(import.meta.dirname, '../../..'), stdio: 'ignore',
     });
     running.push({ close: () => new Promise<void>((done) => { child.once('exit', () => done()); child.kill('SIGTERM'); }) });

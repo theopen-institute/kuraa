@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureSettings, NavigationFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
-import { foldsIn, foldsToKeep, readFolds, saveFolds, type FoldSettings } from '../src/folds.js';
+import { folderSeen, foldsIn, foldsToKeep, readFolds, saveFolds, type FoldSettings } from '../src/folds.js';
 
 function settings(): FoldSettings & { now: FeatureSettings; sets: number } {
   const s = {
@@ -38,9 +38,15 @@ describe('folders closed, remembered for each workspace with your settings (0128
     expect(you.sets).toBe(sets);
   });
 
-  it('lets go of folders no longer in the tree, but not while the tree is empty', () => {
-    expect(foldsToKeep(new Set(['drafts', 'gone']), tree)).toEqual(['drafts']);
-    expect(foldsToKeep(new Set(['drafts', 'gone']), buildTree([]))).toEqual(['drafts', 'gone']);
+  it('lets go of folders seen in the tree and gone from it, but not of those not seen yet (0857)', () => {
+    const seen = new Set<string>();
+    folderSeen(seen, tree);
+    // Nothing seen yet (no files come, or a list without a space's files as a phone's workspace opens): all kept.
+    expect(foldsToKeep(new Set(['drafts', 'spaced']), buildTree([]), new Set())).toEqual(['drafts', 'spaced']);
+    expect(foldsToKeep(new Set(['drafts', 'spaced']), buildTree([file('drafts/c.md')]), new Set(['drafts']))).toEqual(['drafts', 'spaced']);
+    // Seen, then gone (deleted, or moved away by someone else): let go of.
+    folderSeen(seen, buildTree([file('gone/x.md')]));
+    expect(foldsToKeep(new Set(['drafts', 'gone', 'spaced']), tree, seen)).toEqual(['drafts', 'spaced']);
   });
 
   it('reads a change from another device as it comes', () => {

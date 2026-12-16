@@ -46,13 +46,22 @@ function folderPaths(root: Folder, out = new Set<string>()): Set<string> {
 }
 
 /**
- * The folders to keep closed in a workspace: those no longer in the tree (deleted, or moved away by someone else) let
- * go of, so what is kept does not grow; but not while the tree is still empty, before its files have come.
+ * The folders seen in a workspace's trees as this page has had them (`seen`, added to here), so that a fold is let go
+ * of only once its folder has been seen and is gone.
  */
-export function foldsToKeep(collapsed: ReadonlySet<string>, tree: Folder): string[] {
-  const empty = tree.folders.size === 0 && tree.files.length === 0;
+export function folderSeen(seen: Set<string>, tree: Folder): void {
+  for (const p of folderPaths(tree)) seen.add(p);
+}
+
+/**
+ * The folders to keep closed in a workspace: those no longer in the tree (deleted, or moved away by someone else) let
+ * go of, so what is kept does not grow; but only those this page has seen in it (`seen`, folderSeen) and seen go. A
+ * tree is not always whole: while a workspace opens on a phone its list leaves its spaces' files out (0741), and
+ * the folds of every folder not in it were let go of by a fold made then, kept so on every device of yours (0857).
+ */
+export function foldsToKeep(collapsed: ReadonlySet<string>, tree: Folder, seen: ReadonlySet<string>): string[] {
   const exist = folderPaths(tree);
-  return [...collapsed].filter((p) => empty || exist.has(p)).sort();
+  return [...collapsed].filter((p) => exist.has(p) || !seen.has(p)).sort();
 }
 
 /**

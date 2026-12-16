@@ -190,6 +190,22 @@ test('the keyboard where the app says it rests (0717): taken over a visual viewp
   await expect.poll(barFoot).toBe(height - 336);
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height - 336);
 
+  // The page scrolled up under the keyboard by the web view (the visual viewport 90 from the top): what the app says is
+  // the screen's, the root's foot the page's, so as much less is covered of it, and no gap is left under the bar (0857).
+  const keyboardVar = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard'));
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'offsetTop', { configurable: true, get: () => 90 });
+    view.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(keyboardVar).toBe('246px');
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'offsetTop', { configurable: true, get: () => 0 });
+    view.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(keyboardVar).toBe('336px');
+
   // Hidden, as the app says: the page whole again, whatever the visual viewport was left saying.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('kuraa-keyboard', { detail: { covered: 0 } })));
   await expect(page.locator('html')).not.toHaveClass(/\bkeyboard\b/);

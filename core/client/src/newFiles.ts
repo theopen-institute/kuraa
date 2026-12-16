@@ -8,6 +8,7 @@ import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
+import type { Notice } from './types.js';
 
 /** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -19,6 +20,8 @@ const MAX_FILES = 2000;
 /** What one request to the host carries at most: a commit's worth (the host takes a little more than a largest file). */
 const LOT_BYTES = 40 * 1024 * 1024;
 const LOT_FILES = 200;
+/** Added files come to this many, or to ASK_BYTES: how far it has come is said as it goes (0853). */
+const PROGRESS_FILES = 20;
 
 /**
  * The window's shared state (0635) gives the rest: the host, its files, whether the workspace is open and whether your
@@ -197,6 +200,14 @@ export function useNewFiles(ctx: NewFilesContext) {
       tell();
       return [];
     }
+    // Many, or large: how far it has come said as it goes (0853), as each lot is read, sent and kept; a drop of a large
+    // folder seemed to do nothing for a while. Replaced by what came of it once done.
+    const saysProgress = asIs.length >= PROGRESS_FILES || total >= ASK_BYTES;
+    let progress: Notice | null = null;
+    const progressed = (done: number) => {
+      if (saysProgress) notice.value = progress = { kind: 'info', text: S.addFiles.adding(done, asIs.length) };
+    };
+    progressed(0);
     // Sent a lot at a time: one commit each. The empty folders go with the first (on their own, where no file is sent).
     const folders = empties.map((x) => x.path);
     for (let at = 0; at < asIs.length || folders.length;) {
@@ -227,6 +238,7 @@ export function useNewFiles(ctx: NewFilesContext) {
         for (const f of [...lot, ...these.map((path) => ({ path }))]) said(f.path, e instanceof Error ? e.message : String(e));
       }
       if (asked !== api.value) return added.map((a) => a.path);
+      progressed(at);
     }
     const chosen = images.length ? await chooseImages(images.map((x) => ({ file: x.file, name: x.file.name, alt: '' })), ctx.shownTypes(), storage, { described: false }) : null;
     if (asked !== api.value) return added.map((a) => a.path);
@@ -247,6 +259,8 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (opened) state.select(opened);
     // One there already that the app does not open: shown in the file list, where it is.
     else if (already.length) ctx.reveal?.(already[0]!);
+    // The progress said ends in what came of it: added, or what was not (tell), which then replaces it.
+    if (progress && notice.value === progress) notice.value = added1.length ? { kind: 'info', text: S.addFiles.added(added1.length) } : null;
     tell();
     return added1;
   }

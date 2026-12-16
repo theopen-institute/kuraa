@@ -4,6 +4,10 @@ area: interface
 ---
 # 0167 · The way back from a document in a set
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md).
+<!-- /made -->
+
 > Adds to [0142](0142-document-sets.md) (document sets) and [0164](0164-a-set-only-in-its-list.md)
 > (a set shown only as its list).
 

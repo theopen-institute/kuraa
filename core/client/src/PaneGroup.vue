@@ -4,7 +4,7 @@
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
-import { computed, onBeforeUnmount } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import type { FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
@@ -155,6 +155,18 @@ const viewReady = computed(() => !!props.app.documentView(props.v.id));
 /** Its document's menu at its top right (⋯, or the monogram in its place): a document shown, its tabs not in the row. */
 const docMenuHere = computed(() => !props.v.pane.viewing && !props.inRow);
 
+/**
+ * Its document scrolled from its top (0853), by path: what floats over the top (Back and Forward, the crumbs, the ⋯)
+ * then has a band of its own, as the text goes under it. Only a scroller that scrolls up and down tells (a table or a
+ * block of code scrolls sideways on its own).
+ */
+const topScrolledAt = ref<string | null>(null);
+function topScrolled(e: Event) {
+  const el = e.target;
+  if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight + 1) return;
+  topScrolledAt.value = el.scrollTop > 4 ? props.v.path : null;
+}
+
 /** Its grip made to drag the pane by (0489), while it is drawn. */
 let gripDown: (() => void) | null = null;
 let gripAt: HTMLElement | null = null;
@@ -290,6 +302,9 @@ onBeforeUnmount(() => gripDown?.());
       </div>
       <!-- A kind Kuraa does not open (0301): one button, to open it in this computer's own app (else download it). -->
       <OpenElsewhere v-else-if="v.path && !v.type && v.known" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" :platform="app.shell.platform ?? NO_PLATFORM" />
+      <!-- A file's tab before the file list has come (0853: as the app starts), what it is not known yet: said, not left
+           blank. Tabs of files gone since are closed as the list comes. -->
+      <div v-else-if="v.path && !v.type && !v.known && !app.editingSettings" class="pane-opening" role="status" data-testid="pane-opening">{{ S.panes.opening }}</div>
       <template v-if="v.mismatch && v.type">
         <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
         <details class="banner-details">
@@ -297,7 +312,7 @@ onBeforeUnmount(() => gripDown?.());
           {{ S.app.versionMismatchDetails(v.type.label, v.type.version, v.hostVersion ?? 0) }}
         </details>
       </template>
-      <div v-if="v.path && v.type && !v.mismatch && !app.editingSettings" class="centre-stack">
+      <div v-if="v.path && v.type && !v.mismatch && !app.editingSettings" :class="['centre-stack', { 'top-scrolled': topScrolledAt === v.path }]" @scroll.capture="topScrolled">
         <!-- The way back to the set (0167) or the documents (0574) it is in, at its top left. -->
         <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
           <template v-for="(c, i) in v.crumbs" :key="c.path">

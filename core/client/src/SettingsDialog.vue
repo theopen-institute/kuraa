@@ -6,8 +6,8 @@
 // call the device too (0332), suggested from your name. Where the host keeps
 // your identity (0047), the welcome offers signing in from another device of
 // yours instead (0386): your name and settings come from it. Where the device keeps others too (0402: someone signed
-// out), they are offered last, as a fallback: Use an identity already on this computer. Choosing yourself signs you in
-// again, as you left it.
+// out), they are offered last, as a fallback. Those ways in are a part of the welcome of their own (0854), reached by
+// I already use Kuraa beneath Start writing, each said plainly. Choosing yourself signs you in again, as you left it.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi } from './api.js';
 import type { HubApi, PersonHere, YourWorkspace } from './hubApi.js';
@@ -54,6 +54,11 @@ const signingIn = ref<'device' | 'account' | 'recovery' | null>(props.accountSer
 watch(() => props.accountServer, (g) => {
   if (g) signingIn.value = 'account';
 });
+/**
+ * The welcome's two parts (0854): making your identity here, the first; or the ways in for someone who already uses
+ * Kuraa, each said plainly, reached beneath Start writing.
+ */
+const existing = ref(!!props.accountServer);
 /** The others kept on this device (0402), by name: whoever is using it may be one of them. */
 const others = shallowRef<(PersonHere & { name: string })[]>([]);
 /** The one chosen, while their hub starts in this one's place. */
@@ -113,7 +118,7 @@ function onEscape() {
     <div class="modal settings-dialog" data-testid="settings">
       <template v-if="welcome">
         <h2 id="settings-title">{{ S.settings.welcome }}</h2>
-        <template v-if="!signingIn">
+        <template v-if="!signingIn && !existing">
           <!-- What Kuraa is where this device keeps your work (0640): no one else to be asking. -->
           <p v-if="shell.managesHost" class="muted" data-testid="welcome-about">{{ S.settings.welcomeAbout }}</p>
           <p v-if="recoveryOnlyHere" class="muted" data-testid="welcome-recovery">{{ S.settings.welcomeRecovery }}</p>
@@ -132,18 +137,10 @@ function onEscape() {
         @save="(s, device, workspaces) => emit('save', s, device, workspaces)"
         @back="signingIn = null"
       />
-      <template v-else>
-        <SettingsForm
-          :initial="initial"
-          :shell="shell"
-          :part="welcome ? part : 'all'"
-          :cancellable="cancellable"
-          :submit-label="welcome ? S.settings.start : undefined"
-          :ask-device="askDevice"
-          auto-focus
-          @save="(s, device) => emit('save', s, device)"
-          @cancel="emit('cancel')"
-        />
+      <!-- Someone who already uses Kuraa (0854): the ways in, each said plainly, and back to making an identity here. -->
+      <template v-else-if="welcome && existing">
+        <p class="welcome-question">{{ S.settings.existingQuestion }}</p>
+        <p class="muted">{{ S.settings.existingHow }}</p>
         <SubpanelLink
           v-if="person"
           class="welcome-other-device"
@@ -154,7 +151,7 @@ function onEscape() {
         />
         <!-- Your recovery key alone (0806, step 3): every other device of yours lost, your servers give back the rest. -->
         <SubpanelLink
-          v-if="person && welcome && shell.managesHost"
+          v-if="person && shell.managesHost"
           class="welcome-other-device"
           :title="S.settings.haveRecoveryKey"
           :about="S.settings.haveRecoveryKeyAbout"
@@ -170,10 +167,10 @@ function onEscape() {
           testid="welcome-server-account"
           @open="signingIn = 'account'"
         />
-        <!-- Others kept on this device (0402), each signed in again by choosing them: last, a fallback, as the welcome
-             shows only on a new device or when a new identity is asked for. -->
-        <fieldset v-if="welcome && others.length" class="pref-group who-is" data-testid="who-is">
+        <!-- Others kept on this device (0402), each signed in again by choosing them: last, a fallback. -->
+        <fieldset v-if="others.length" class="pref-group who-is" data-testid="who-is">
           <legend>{{ S.onDevice.whoIs }}</legend>
+          <p class="muted">{{ S.onDevice.whoIsAbout }}</p>
           <div class="menu-actions">
             <span v-for="p in others" :key="p.folder" class="who-is-person">
               <button type="button" :disabled="!!switching || !!forgetting" :data-testid="`who-is:${p.name}`" @click="choose(p)">
@@ -193,6 +190,31 @@ function onEscape() {
           </div>
           <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
         </fieldset>
+        <div class="modal-actions">
+          <button type="button" data-testid="welcome-new" @click="existing = false">{{ S.settings.newHere }}</button>
+        </div>
+      </template>
+      <template v-else>
+        <SettingsForm
+          :initial="initial"
+          :shell="shell"
+          :part="welcome ? part : 'all'"
+          :cancellable="cancellable"
+          :submit-label="welcome ? S.settings.start : undefined"
+          :ask-device="askDevice"
+          auto-focus
+          @save="(s, device) => emit('save', s, device)"
+          @cancel="emit('cancel')"
+        />
+        <!-- Beneath Start writing, for someone who already uses Kuraa (0854): the ways in, on a part of their own. -->
+        <SubpanelLink
+          v-if="welcome && (person || others.length)"
+          class="welcome-other-device"
+          :title="S.settings.existing"
+          :about="S.settings.existingAbout"
+          testid="welcome-existing"
+          @open="existing = true"
+        />
       </template>
     </div>
   </ModalDialog>

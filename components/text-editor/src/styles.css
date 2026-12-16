@@ -22,7 +22,8 @@
   .editor-prose h1.editor-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
 }
 
-.editor-loading { padding: var(--sp-24); color: var(--muted); }
+/* Below what floats over the document's top (Back and Forward, the ⋯: 0853), not drawn through them. */
+.editor-loading { padding: calc(var(--page-top-clear, 0px) + var(--sp-24)) var(--sp-24) var(--sp-24); color: var(--muted); }
 .editor-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-10);
   border-bottom: 1px solid var(--border); background: var(--surface);

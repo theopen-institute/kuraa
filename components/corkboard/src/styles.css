@@ -1,5 +1,7 @@
 /* The corkboard's and the outline's look (0096; sealed, 0426 §3): every class starting "corkboard-". */
-.corkboard-view { padding: var(--sp-14) var(--sp-20) var(--sp-30); }
+/* As tall as the pane at least: its empty room takes files dragged in from the computer too (0853), marked while they are over it. */
+.corkboard-view { box-sizing: border-box; min-height: 100%; padding: var(--sp-14) var(--sp-20) var(--sp-30); border-radius: var(--r-6); }
+.corkboard-view.corkboard-files-over { outline: 2px dashed var(--accent); outline-offset: -6px; background: var(--accent-soft); }
 .corkboard-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 14px; }
 .corkboard-head h2 { margin: 0; font-size: var(--fs-18); }
 /* The folders above, from the workspace down: each shown here when clicked. */

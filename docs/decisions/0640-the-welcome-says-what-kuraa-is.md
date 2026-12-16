@@ -5,7 +5,7 @@ area: people
 # 0640 · The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0672](0672-a-quieter-welcome.md).
+> Changed by [0672](0672-a-quieter-welcome.md) and [0854](0854-the-welcome-in-two-parts.md).
 <!-- /made -->
 
 > Rewords [0044](0044-polish.md)'s welcome and [0386](0386-welcome-signs-you-in-from-another-device.md)'s way in for

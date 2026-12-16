@@ -147,8 +147,8 @@ function start() {
       </template>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
       <div class="modal-actions">
-        <!-- Back to the welcome: "I am new" only beside the words, as someone making a server's account is new too. -->
-        <button type="button" data-testid="welcome-new" @click="emit('back')">{{ way === 'device' ? S.settings.newHere : S.common.back }}</button>
+        <!-- Back to the ways in (0854), where I am new to Kuraa leads back to making an identity here. -->
+        <button type="button" data-testid="welcome-back" @click="emit('back')">{{ S.common.back }}</button>
       </div>
     </div>
     <form v-else class="settings-form" @submit.prevent="start">

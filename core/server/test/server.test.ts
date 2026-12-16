@@ -100,6 +100,22 @@ describe('a server, run from its folder (0099)', () => {
     expect((await listServer(data)).length).toBe(1);
   });
 
+  it('is called in the workspace by its own name, not the computer’s, and by a new one once it starts with it (0855)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const named = (name: string) => startServer({ data, name, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never });
+    const s = await named('kuraa.example.org');
+    running.push(s);
+    await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    const nameThere = async () => (await a.host.peers!.people()).servers[0]?.name;
+    await until(async () => (await nameThere()) === 'kuraa.example.org', 20_000, 'the server called by its name');
+    // Renamed (from its settings, or --name), its device there is called so as the workspace opens again.
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    running.push(await named('writing.example.org'));
+    await until(async () => (await nameThere()) === 'writing.example.org', 30_000, 'the server called by its new name');
+  });
+
   it('says how it stands: since when it runs, how it updates, each workspace’s members, latest work and size (0112)', async () => {
     const a = await owner();
     const data = tmp('data');

@@ -163,7 +163,7 @@ to its owner and its admins, each in a card of its own:
 
 - **Its settings**, which its owner changes, in four cards saved together (**Settings**, **Server devices**,
   **Accounts**, **Mail**; their **Save** beneath them stays at the window's foot while there are changes): its **name** (in pairing words, on its sign-in page and in the app, on
-  its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
+  its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **server devices** may keep (people's personal backups, their credentials) and how much memory
   each may take (`--device-memory`, below), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,

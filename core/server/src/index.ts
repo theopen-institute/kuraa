@@ -246,9 +246,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   } catch {
     webAt = undefined;
   }
+  // What it is called (0645): its `--name` or the name set in its settings, else its domain or address. Its pairing words,
+  // its sign-in page and the app say it, and its device in each workspace takes it too (0855), so People there names the
+  // server as Your servers does, not by the computer's name.
+  const pairedName = o.name ?? o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
   const peers: PeerOptions = Object.fromEntries(Object.entries({
     signing,
     person: null,
+    deviceName: pairedName,
     // No local network to find devices on (a VPS): members reach it by its address or the DHT (0099).
     lan: false,
     // A workspace's whole history, copied as it joins, may be large: not cut off at a desktop's 2 GiB.
@@ -315,7 +320,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
-  const pairedName = o.name ?? o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
   // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
   const settings = new ServerSettingsFile({
     data,

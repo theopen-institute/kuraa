@@ -15,6 +15,7 @@ import type { HostApi, RunInfo, RunSessionInfo } from './api.js';
 import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkDrawer, onChunkDrawers } from './code.js';
 import { S } from './strings.js';
+import { after, chainKey, FRESH, startFrom, upToDate, type SessionState } from './run-states.js';
 
 /** The channel the host's run broker speaks on in rooms: the runs service's name (run-kit's RUNS_SERVICE). */
 export const RUNS_WORD = 'kuraa.runs';
@@ -28,9 +29,11 @@ export type RunsMessage =
   /** A workspace's packages changed (installed, removed, restored). */
   | { type: 'packages'; engine: string; message: string };
 
-/** A chunk as the editor found it, with its code's hash, which runs name it by. */
+/** A chunk as the editor found it, with its code's hash, which runs name it by; and its key and the one above it (0842). */
 export interface Chunk extends CodeChunkFound {
   codeHash: string;
+  key?: string;
+  from?: string;
 }
 
 /** A chunk found, its hash made (one that has one already kept as it is). */
@@ -50,7 +53,7 @@ export interface ChunkState {
 
 const EMPTY: ChunkState = { last: null, pending: null, stale: false };
 
-const key = (c: Chunk) => ({ label: c.label, index: c.index, codeHash: c.codeHash });
+const key = (c: Chunk) => ({ label: c.label, index: c.index, codeHash: c.codeHash, ...(c.key ? { key: c.key } : {}) });
 
 export class ChunkRunner {
   private readonly runs = new Map<string, RunRecord>();
@@ -180,6 +183,7 @@ export class ChunkRunner {
 
   private emit(): void {
     this.stepsCache.clear();
+    this.keyChunks();
     this.assign();
     this.version++;
     for (const fn of this.listeners) fn();
@@ -255,8 +259,36 @@ export class ChunkRunner {
     }
   }
 
+  /** The engine whose session runs a chunk, or its language where none does: the chunks sharing a session share a chain. */
+  private sessionOf(c: CodeChunkFound): string {
+    return this.engineId(c.engine) ?? `?${c.engine.toLowerCase()}`;
+  }
+
+  /** Each chunk's key and the key above it (0842), from the top, a chain for each engine's session. */
+  private keyChunks(): void {
+    const last = new Map<string, string>();
+    this.chunks = this.chunks.map((c) => {
+      const engine = this.sessionOf(c);
+      const from = last.get(engine) ?? FRESH;
+      const key = chainKey(from, c.header, c.code);
+      last.set(engine, key);
+      return c.key === key && c.from === from ? c : { ...c, key, from };
+    });
+    this.byPos = new Map(this.chunks.map((c) => [c.pos, c]));
+  }
+
+  /** The key of a chunk and the one above it: as last worked out, or, for one just made, from the chunks above it. */
+  private keyOf(c: Chunk): { key: string; from: string } {
+    const known = this.byPos.get(c.pos);
+    if (known?.key && known.from && known.code === c.code && known.header === c.header) return { key: known.key, from: known.from };
+    const engine = this.sessionOf(c);
+    const above = this.chunks.filter((a) => a.pos < c.pos && this.sessionOf(a) === engine).at(-1);
+    const from = above?.key ?? FRESH;
+    return { key: chainKey(from, c.header, c.code), from };
+  }
+
   private ref(c: Chunk, code: string, partial: boolean): ChunkRef {
-    return { label: c.label, index: c.index, codeHash: partial ? c.codeHash : hashText(code), partial };
+    return { label: c.label, index: c.index, codeHash: partial ? c.codeHash : hashText(code), partial, ...(partial ? {} : this.keyOf({ ...c, code })) };
   }
 
   /** Run a chunk, or part of it (a line or a selection). */
@@ -283,13 +315,71 @@ export class ChunkRunner {
     if (!c || !engine) return null;
     const last = this.state(pos).last;
     const ran = last?.basis && last.engine ? last : null;
+    const keys = this.keyOf(c);
+    const made = ran?.chunk.key && ran.chunk.from && ran.basis && 'at' in ran.basis ? { key: ran.chunk.key, from: ran.chunk.from, at: ran.basis.at ?? null } : null;
     return {
-      chunk: { ...key(c), engine },
+      chunk: { ...key(c), key: keys.key, engine },
       above: this.above(c, engine).map(key),
       outputAfter: ran ? ran.basis!.steps : null,
       // The session known here is another engine's (a document with R and Python chunks): not known.
       session: this.session.id && this.session.engine !== engine ? null : this.stepsOf(engine),
+      from: keys.from,
+      output: made,
+      state: this.stateOf(engine),
     };
+  }
+
+  /**
+   * What the engine's session here will hold once the runs queued for it are done, and what it keeps (0842): a session
+   * not yet started, or stopped, starts fresh. Null where it is another engine's, or the host does not say (an older one).
+   */
+  private stateOf(engine: string): SessionState | null {
+    const s = this.session;
+    if (s.id && s.engine !== engine) return null;
+    const now: SessionState | null = !s.id ? { at: FRESH, kept: [], keeps: false } : s.at === undefined ? null : { at: s.at, kept: s.kept ?? [], keeps: !!s.keeps };
+    return now && after(now, this.queuedFor(engine));
+  }
+
+  /** This device's runs waiting or under way for an engine's session, in order. */
+  private queuedFor(engine: string): RunRecord[] {
+    // This device's session's: another device's runs go to a session of its own.
+    return [...this.runs.values()]
+      .filter((r) => !r.device && PENDING.has(r.state) && r.engine === engine)
+      .sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+  }
+
+  /** Whether the output of the chunk at `pos` is up to date (0842): false where there is none, or one from before keys. */
+  private isUpToDate(c: Chunk): boolean {
+    const last = this.state(c.pos).last;
+    return !!last && !!c.key && !!c.from && upToDate(last, { key: c.key, from: c.from }) === true;
+  }
+
+  /** How many chunks this device runs have an output that is not up to date (0842). */
+  get outOfDate(): number {
+    return this.chunks.filter((c) => this.canRun(c.engine) && !this.isUpToDate(c)).length;
+  }
+
+  /**
+   * Run what is out of date (0842): for each engine's chunks, from the first whose output is not up to date to the last,
+   * starting from the nearest state above it the session holds or keeps. Where it holds none and keeps none (an engine
+   * that keeps nothing, after runs out of order), the session starts afresh, and runs from the top.
+   */
+  async runOutOfDate(): Promise<void> {
+    if (this.unavailable) return;
+    const engines = [...new Set(this.chunks.filter((c) => this.canRun(c.engine)).map((c) => this.sessionOf(c)))];
+    for (const engine of engines) {
+      const chunks = this.chunks.filter((c) => this.sessionOf(c) === engine);
+      const first = chunks.findIndex((c) => !this.isUpToDate(c));
+      if (first < 0) continue;
+      const keyed = chunks.map((c) => ({ key: c.key!, from: c.from! }));
+      const state = this.stateOf(engine);
+      let start = state ? startFrom(keyed, first, state) : first - 1;
+      if (start === null) {
+        await this.restart();
+        start = -1;
+      }
+      for (const c of chunks.slice(start + 1)) await this.run(c);
+    }
   }
 
   /** What the engine's session will have run once the runs queued for it are done. */

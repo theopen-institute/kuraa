@@ -23,7 +23,7 @@ import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import {
-  ENGINES,
+  ENGINES, STATE_KEY,
   type ChunkOutput, type Engine, type EngineContext, type EngineSession, type RunRequest, type RunResult, type SandboxProcess,
 } from '@kuraa-writer/run-kit';
 import { R_DRIVER, REPLY_PREFIX } from './driver.js';
@@ -52,7 +52,28 @@ const PLOT = /^[A-Za-z0-9._-]+\.png$/;
 const INTERRUPT_AGAIN_MS = 1000;
 const INTERRUPT_AGAIN = 5;
 
-interface Reply { type: 'result'; id: string; outputs?: unknown; interrupted?: boolean; fromEnvironment?: unknown }
+interface Reply { type: 'result'; id: string; outputs?: unknown; interrupted?: boolean; fromEnvironment?: unknown; restored?: unknown; kept?: unknown }
+
+/** The most kept states R is believed to hold (0842: the driver keeps ten at most). */
+const MAX_KEPT = 100;
+
+/** Megabytes from a policy's memory (`4g`, `512m`), or null. */
+export function megabytes(size: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*([kmgt]?)i?b?$/i.exec(size.trim());
+  if (!m) return null;
+  const scale = { '': 1 / (1024 * 1024), k: 1 / 1024, m: 1, g: 1024, t: 1024 * 1024 }[m[2]!.toLowerCase() as '' | 'k' | 'm' | 'g' | 't'];
+  return Number(m[1]) * scale;
+}
+
+/**
+ * How R keeps states (0842), as its driver is told: within a quarter of the memory the session is given (1 GB of the
+ * default 4), and not at all where the workspace says `"keep": false` in its `r` section of .kuraa/run.json.
+ */
+export function keepEnv(policyMemory: string, requirements: unknown): Record<string, string> {
+  if ((requirements as { keep?: unknown } | null | undefined)?.keep === false) return { KURAA_R_KEEP: '0' };
+  const mb = megabytes(policyMemory);
+  return mb ? { KURAA_R_KEEP_MB: String(Math.max(64, Math.floor(mb / 4))) } : {};
+}
 
 class RSession implements EngineSession {
   ready: Promise<string>;
@@ -65,6 +86,8 @@ class RSession implements EngineSession {
   private readonly stray = new Capped(MAX_STRAY);
   private waiting: { id: string; resolve: (r: Reply) => void; reject: (e: Error) => void } | null = null;
   private failure: string | null = null;
+  /** Whether R said, as it started, that it keeps states (0842: it forks; not on Windows). */
+  private keeping = false;
   private pendingLog = '';
   private endedWith!: (why: string) => void;
   private readyWith!: { resolve: (v: string) => void; reject: (e: Error) => void };
@@ -93,7 +116,10 @@ class RSession implements EngineSession {
       mounts: where.mounts('read-only'),
       image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options, ctx.allowInstalls === true),
       // In the workspace root, so a project's .Rprofile (renv, for instance) applies.
-      command: (view) => ({ argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/driver.R`], cwd: view.workspace, env: { R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib) } }),
+      command: (view) => ({
+        argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/driver.R`], cwd: view.workspace,
+        env: { R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib), ...keepEnv(ctx.policy.memory, ctx.requirements) },
+      }),
       log: ctx.log,
       status: ctx.status,
       // Stopped, or the host closing, while its image is still being built: the build is not waited out (0136).
@@ -144,6 +170,7 @@ class RSession implements EngineSession {
     if (msg.type === 'ready' && !this.started) {
       clearTimeout(timer);
       this.started = true;
+      this.keeping = msg.keeps === true;
       // What R said while starting (a project's .Rprofile, say) is for the log, not the first run.
       if (!this.stray.empty) this.ctx.log(`R: ${this.stray.toString().trim()}`);
       this.stray.clear();
@@ -208,7 +235,12 @@ class RSession implements EngineSession {
     this.stray.clear();
     // knitr's options are everything after the engine name: `r label, fig.width = 6`.
     const options = req.header.replace(/^\s*[A-Za-z][\w-]*\s*,?\s*/, '');
-    const request = { id: req.id, code: req.code, options, dir: proc.view.inside(req.dir), out: proc.view.scratch };
+    const request = {
+      id: req.id, code: req.code, options, dir: proc.view.inside(req.dir), out: proc.view.scratch,
+      // A state to start from, and one to keep (0842): only keys as pages make them, which name files in R's.
+      ...(this.keeping && req.restore !== undefined && STATE_KEY.test(req.restore) ? { restore: req.restore } : {}),
+      ...(this.keeping && req.keep !== undefined && STATE_KEY.test(req.keep) ? { keep: req.keep } : {}),
+    };
     const reply = await new Promise<Reply>((resolve, reject) => {
       this.waiting = { id: req.id, resolve, reject };
       this.send(proc, request);
@@ -233,7 +265,16 @@ class RSession implements EngineSession {
     const used = Array.isArray(reply.fromEnvironment) ? (reply.fromEnvironment as ({ name?: unknown; version?: unknown } | null)[]) : [];
     const fromEnvironment = used.filter(isUsed).slice(0, MAX_USED).map(({ name, version }) => ({ name, version }));
     if (fromEnvironment.length) this.ctx.usedFromEnvironment(fromEnvironment);
-    return { outputs, interrupted: reply.interrupted === true };
+    const kept = Array.isArray(reply.kept) ? reply.kept.filter((k): k is string => typeof k === 'string' && STATE_KEY.test(k)).slice(0, MAX_KEPT) : undefined;
+    return {
+      outputs, interrupted: reply.interrupted === true,
+      ...('restore' in request ? { restored: reply.restored === true } : {}),
+      ...(kept ? { kept } : {}),
+    };
+  }
+
+  keeps(): boolean {
+    return this.keeping;
   }
 
   /** The host file of a plot the driver says it wrote: only a plain name in scratch itself. */

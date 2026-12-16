@@ -8,14 +8,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-284 not decided and 374 left for later, in 314 records.
+286 not decided and 376 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 99
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
-- [Running code](#running-code): 2
+- [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
@@ -1151,6 +1151,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Runs have the record, but nothing in the app offers their files yet.
 - Making an output again from the zip is by hand: unzip, open, render.
+
+### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
+
+*Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
+
+- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
+- Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
+
+*Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
+
+- Kept states saved to disk, as knitr's cache does, so they outlive a restart.
+- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
 
 ## Sync, history and backups
 

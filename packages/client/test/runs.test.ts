@@ -47,7 +47,9 @@ describe('ChunkRunner', () => {
     runner.receive({ type: 'run', run: record('r1', ref(c), 'done', [step(a), step(b)]) });
     const edited = { ...b, code: 'y <- x + 2', codeHash: hashText('y <- x + 2') };
     runner.setChunks([a, edited, c]);
-    expect(runner.chunkState(c.pos)).toEqual({ chunk: { ...ref(c), engine: 'r' }, above: [ref(a), ref(edited)], outputAfter: [step(a), step(b)], session: [] });
+    expect(runner.chunkState(c.pos)).toMatchObject({ chunk: { ...ref(c), engine: 'r' }, above: [ref(a), ref(edited)], outputAfter: [step(a), step(b)], session: [] });
+    // Its output has no keys (0842): nothing said from them; a session not started will start fresh.
+    expect(runner.chunkState(c.pos)).toMatchObject({ output: null, state: { at: 'fresh', kept: [], keeps: false } });
     // Outputs from before outputs were tracked: nothing said of what they ran after.
     runner.receive({ type: 'run', run: record('r2', ref(edited), 'done') });
     expect(runner.chunkState(edited.pos)?.outputAfter).toBeNull();
@@ -65,10 +67,35 @@ describe('ChunkRunner', () => {
     expect(runner.chunkState(c.pos)?.session).toEqual([step(a), step(b), step(edited)]);
   });
 
+  it('sends each whole chunk’s key and the one above it, and runs what is out of date from the state the session holds (0842)', async () => {
+    const asked: RunRecord['chunk'][] = [];
+    const api = { run: async (req: { code: string; chunk: RunRecord['chunk'] }) => (asked.push(req.chunk), record(`q${asked.length}`, req.chunk, 'queued')) } as unknown as HostApi;
+    const runner = new ChunkRunner(api, 'doc.Rmd', info, user);
+    runner.setChunks([a, b, c]);
+    const keyOf = (x: Chunk) => runner.chunkState(x.pos)!.chunk.key!;
+    await runner.run(a);
+    await runner.run(b, 'y');
+    expect(asked[0]).toMatchObject({ from: 'fresh', key: keyOf(a) });
+    expect(asked[1]).toMatchObject({ partial: true });
+    expect(asked[1]!.key).toBeUndefined();
+    expect(runner.chunkState(c.pos)!.from).toBe(keyOf(b));
+    // Chunk 1 up to date in a session that holds it: Run out of date runs chunks 2 and 3, from there.
+    const done = { ...record('r1', { ...ref(a), from: 'fresh', key: keyOf(a) }, 'done'), basis: { session: 's1', steps: [step(a)], at: 'fresh' } };
+    const other = new ChunkRunner(api, 'doc.Rmd', info, user);
+    other.setChunks([a, b, c]);
+    other.receive({ type: 'run', run: done });
+    other.receive({ type: 'run-session', session: { ...session([step(a)]), at: keyOf(a), kept: [], keeps: false } });
+    expect(other.outOfDate).toBe(2);
+    asked.length = 0;
+    await other.runOutOfDate();
+    expect(asked.map((x) => x.index)).toEqual([1, 2]);
+    expect(asked[0]).toMatchObject({ from: keyOf(a) });
+  });
+
   it('leaves chunks another engine runs out of it, and the session out where it is another engine’s', () => {
     const py = chunk(1, 'z = 1', null, 'python');
     const { runner } = setup([a, py, c]);
-    expect(runner.chunkState(c.pos)?.above).toEqual([ref(a)]);
+    expect(runner.chunkState(c.pos)?.above).toMatchObject([ref(a)]);
     runner.receive({ type: 'run-session', session: { ...session([step(a)]), engine: 'python' } });
     expect(runner.chunkState(c.pos)?.session).toBeNull();
   });

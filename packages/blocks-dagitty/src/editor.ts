@@ -11,7 +11,7 @@ import {
   type Analysis, type DagittyLibrary, type Edge, type Graph, type LinkKind, type Role,
 } from './model.js';
 import {
-  bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, NODE_H, nodeShapes, nodeWidth, palette,
+  bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, NODE_H, nodeShapes, nodeSize, palette,
   ROLE_FILL, svgEl, toModel, toScreen, type Measure, type NodeShape, type Palette, type View,
 } from './scene.js';
 import { W } from './words.js';
@@ -64,6 +64,13 @@ class DiagramEditor implements BlockEditing {
   private lastTap: { t: number; x: number; y: number } | null = null;
   private panelShown = true;
   private gone = false;
+  /**
+   * A press being handled: the drawing is not drawn anew until its mouse events have gone by. WebKit sends the press's
+   * mousedown to the element pressed even when it has been taken out of the page, and so moves the focus out of the
+   * block, which closes the editor.
+   */
+  private pressing = false;
+  private drawLater = false;
   private readonly pal: Palette;
   private readonly measure: Measure;
   private shapes = new Map<string, NodeShape>();
@@ -339,7 +346,7 @@ class DiagramEditor implements BlockEditing {
   private fitView(again: boolean): void {
     const g = this.g;
     if (!g) return;
-    const pts = g.getVertices().map((v) => ({ x: v.layout_pos_x ?? 0, y: v.layout_pos_y ?? 0, w: nodeWidth(v.id, roleOf(g, v), this.measure) }));
+    const pts = g.getVertices().map((v) => ({ x: v.layout_pos_x ?? 0, y: v.layout_pos_y ?? 0, w: nodeSize(v.id, roleOf(g, v), this.measure).d }));
     // Fitted again: within the height it has. As it opens: a height that holds it.
     const h = again ? this.stage.clientHeight || STAGE_MIN_H : null;
     const f = fit(pts, this.width(), { minH: h ?? STAGE_MIN_H, maxH: h ?? STAGE_MAX_H, spread: 220 });
@@ -357,6 +364,11 @@ class DiagramEditor implements BlockEditing {
 
   private render(): void {
     if (this.gone) return;
+    if (this.pressing) {
+      this.drawLater = true;
+      return;
+    }
+    this.drawLater = false;
     const g = this.g;
     const w = this.width();
     const h = this.stage.clientHeight || STAGE_MIN_H;
@@ -391,10 +403,7 @@ class DiagramEditor implements BlockEditing {
         const chosen = this.sel?.kind === 'node' && this.sel.id === n.id;
         const target = this.gesture?.kind === 'join' && this.gesture.over === n.id;
         if (chosen || target) {
-          over.append(svgEl('rect', {
-            x: n.x - n.w / 2 - 4, y: n.y - n.h / 2 - 4, width: n.w + 8, height: n.h + 8, rx: n.h / 2 + 4,
-            fill: 'none', stroke: p.accent, 'stroke-width': 2, 'pointer-events': 'none',
-          }));
+          over.append(svgEl('circle', { cx: n.x, cy: n.y, r: n.w / 2 + 4, fill: 'none', stroke: p.accent, 'stroke-width': 2, 'pointer-events': 'none' }));
         }
       }
       // The dots a link is drawn from: on the variable under the pointer, and on the one selected.
@@ -445,7 +454,7 @@ class DiagramEditor implements BlockEditing {
   }
 
   private nameWidth(): number {
-    return Math.max(140, nodeWidth(this.input.value || W.newName, null, this.measure) + 24);
+    return Math.max(140, Math.ceil(this.measure(this.input.value || W.newName)) + 52);
   }
 
   private placeName(): void {
@@ -687,7 +696,7 @@ class DiagramEditor implements BlockEditing {
   private newAtCentre(): void {
     const w = this.width();
     const h = this.stage.clientHeight || STAGE_MIN_H;
-    const free = this.freePlace(w / 2, h / 2, 0, NODE_H + 18);
+    const free = this.freePlace(w / 2, h / 2, 0, 64);
     this.newAt(free.x, free.y);
   }
 
@@ -696,13 +705,13 @@ class DiagramEditor implements BlockEditing {
     const n = this.shapes.get(id);
     if (!n) return;
     const step = n.w / 2 + 130;
-    const free = this.freePlace(n.x + (before ? -step : step), n.y, 0, NODE_H + 18);
+    const free = this.freePlace(n.x + (before ? -step : step), n.y, 0, n.h + 24);
     this.newAt(free.x, free.y, before ? { to: id } : { from: id });
   }
 
   /** The nearest place from (x, y), stepping by (dx, dy), where no variable is. */
   private freePlace(x: number, y: number, dx: number, dy: number): { x: number; y: number } {
-    const taken = (px: number, py: number) => [...this.shapes.values()].some((n) => Math.abs(n.x - px) < n.w / 2 + 70 && Math.abs(n.y - py) < NODE_H + 8);
+    const taken = (px: number, py: number) => [...this.shapes.values()].some((n) => Math.abs(n.x - px) < n.w / 2 + 70 && Math.abs(n.y - py) < n.h / 2 + 26);
     for (let i = 0; i < 12; i++) {
       const sign = i % 2 ? -1 : 1;
       const k = Math.ceil(i / 2);
@@ -870,12 +879,16 @@ class DiagramEditor implements BlockEditing {
   // --- The pointer --------------------------------------------------------------------------------------------------------
 
   private nodeAt(x: number, y: number): string | null {
-    for (const n of [...this.shapes.values()].reverse()) if (Math.abs(x - n.x) <= n.w / 2 && Math.abs(y - n.y) <= n.h / 2) return n.id;
+    for (const n of [...this.shapes.values()].reverse()) if (Math.hypot(x - n.x, y - n.y) <= n.w / 2) return n.id;
     return null;
   }
 
   private down(ev: PointerEvent): void {
     if (ev.button !== 0 || !this.g) return;
+    // Drawn again once the press's mousedown has reached the element pressed, still in the page (`pressing`): as it
+    // goes by, or as the pointer moves or lifts, whichever is first.
+    this.pressing = true;
+    setTimeout(() => this.pressed(), 0);
     if (this.naming) this.finishNaming(false);
     const t = ev.target as Element;
     const p = this.point(ev);
@@ -901,7 +914,15 @@ class DiagramEditor implements BlockEditing {
     this.render();
   }
 
+  /** A press's mouse events gone by: the drawing drawn as it now is. */
+  private pressed(): void {
+    if (!this.pressing) return;
+    this.pressing = false;
+    if (this.drawLater) this.render();
+  }
+
   private move(ev: PointerEvent): void {
+    this.pressed();
     const p = this.point(ev);
     const gs = this.gesture;
     if (!gs) {
@@ -939,6 +960,7 @@ class DiagramEditor implements BlockEditing {
   }
 
   private up(ev: PointerEvent): void {
+    this.pressed();
     const gs = this.gesture;
     this.gesture = null;
     if (this.svg.hasPointerCapture(ev.pointerId)) this.svg.releasePointerCapture(ev.pointerId);
@@ -977,6 +999,7 @@ class DiagramEditor implements BlockEditing {
   }
 
   private cancelGesture(): void {
+    this.pressing = false;
     const gs = this.gesture;
     this.gesture = null;
     // A move given up mid-way: back where the text has it.

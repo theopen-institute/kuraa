@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { dagittyFile } from '../src/host.js';
 import { analyse, freeName, link, linkKey, nameProblem, relink, roleOf, setRole, type DagittyLibrary } from '../src/model.js';
-import { boundary, fit, linkShape, nodeWidth, roughMeasure, toModel, toScreen } from '../src/scene.js';
+import { boundary, fit, linkShape, nodeSize, roughMeasure, toModel, toScreen } from '../src/scene.js';
 
 describe('the drawing’s numbers', () => {
   it('finds where a line leaves a variable’s outline, on its flat sides and its round ends', () => {
@@ -30,7 +30,8 @@ describe('the drawing’s numbers', () => {
     const a = toScreen(view, 0, 0);
     const b = toScreen(view, 1, 0);
     expect((a.x + b.x) / 2).toBe(400);
-    expect(height).toBe(100);
+    // High enough for its circles.
+    expect(height).toBe(128);
     expect(toModel(view, b.x, b.y)).toEqual({ x: 1, y: 0 });
     // A wide model is made to fit the width, its widest variable inside.
     const wide = fit([{ x: 0, y: 0, w: 100 }, { x: 10, y: 0, w: 100 }, { x: 20, y: 0, w: 100 }], 600, { minH: 100, maxH: 400 });
@@ -47,9 +48,15 @@ describe('the drawing’s numbers', () => {
     expect(s.d).toBe('M40,0 L152,0');
   });
 
-  it('makes room in a variable for its name and its role’s mark', () => {
-    expect(nodeWidth('x', null, roughMeasure)).toBe(56);
-    expect(nodeWidth('a much longer name', 'exposure', roughMeasure)).toBeGreaterThan(nodeWidth('a much longer name', null, roughMeasure));
+  it('makes a variable a circle with room for its name and its role’s mark, a long name set on lines', () => {
+    expect(nodeSize('x', null, roughMeasure)).toEqual({ d: 40, lines: ['x'], textW: roughMeasure('x') });
+    expect(nodeSize('smoking', 'exposure', roughMeasure).d).toBeGreaterThan(nodeSize('smoking', null, roughMeasure).d);
+    const long = nodeSize('socioeconomic status at birth', null, roughMeasure);
+    expect(long.lines.length).toBeGreaterThan(1);
+    expect(long.lines.join(' ')).toBe('socioeconomic status at birth');
+    expect(long.d).toBeLessThan(nodeSize('socioeconomicstatusatbirth', null, roughMeasure).d);
+    // The circle holds the lines' block: its corners within it.
+    expect(Math.hypot(long.textW, long.lines.length * 17)).toBeLessThanOrEqual(long.d);
   });
 });
 

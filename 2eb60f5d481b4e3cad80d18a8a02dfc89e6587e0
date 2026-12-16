@@ -1,0 +1,14 @@
+Kuraa-Release: v0.32.4
+
+Devices on 0.32.0 to this version work together, live and through sync. This version merges in a slightly different way (merge version 11): where your devices run different versions, only one of them makes the merges between them until all are updated. Servers update themselves within hours.
+
+## Changed
+
+- **Joining a workspace that has a server is much more reliable** (0850). The first connection, between the device joining and one already in, now goes through the workspace's server where the two computers cannot connect directly, as on phone hotspots and many campus and carrier networks. The server only passes on what it cannot read, and steps aside as soon as a direct connection works. Joining by words goes through it too.
+- **The invite dialog recommends the link where the workspace has a server** (0850): *Send them this link* comes first, as the surer way. The words are still there, behind **Show the words**.
+
+## Fixed
+
+- A word typed on a device whose git was busy (in the middle of a rebase, say) could end up in the document twice, in a conflict block, once that device and the others had both saved it and someone typed beside it (0851). Kuraa now saves such words once, and where both sides of a merge put in the same words at one place, one side with more beside them, they come in once rather than as a conflict.
+- ⌃⌘← (Back) at the start of a paragraph just after a horizontal rule goes back, rather than selecting the rule. Clicking below a callout that ends a document starts a paragraph after it, not inside it.
+- A server's workspace whose folder was removed is no longer made again, empty, by the server.

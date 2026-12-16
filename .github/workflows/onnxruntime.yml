@@ -3,7 +3,7 @@
 # checksums src/sources.json then pins (onnxruntime-release.mjs --pin): onnxruntime-node's binding
 # and library for each platform the app is released for, a Mac's signed with the Developer ID and
 # notarized (the app's Node runs under the hardened runtime, which loads no library of another
-# team's), each Brotli-compressed (packages/voice-kokoro/build/onnxruntime-release.mjs).
+# team's), each Brotli-compressed (components/voice-kokoro/build/onnxruntime-release.mjs).
 #
 # Before it publishes, each platform's files are tried on a runner of that platform, loaded as the
 # app's bundle loads them and run on a small model; a Mac's also under the hardened runtime.
@@ -68,11 +68,11 @@ jobs:
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: node packages/voice-kokoro/build/onnxruntime-release.mjs
+        run: node components/voice-kokoro/build/onnxruntime-release.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: onnxruntime
-          path: packages/voice-kokoro/build/out/
+          path: components/voice-kokoro/build/out/
           retention-days: 7
 
   try:
@@ -96,7 +96,7 @@ jobs:
         with:
           name: onnxruntime
           path: packed
-      - run: node packages/voice-kokoro/build/onnxruntime-release.mjs --try packed
+      - run: node components/voice-kokoro/build/onnxruntime-release.mjs --try packed
 
   publish:
     needs: [pack, try]
@@ -114,8 +114,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(node -p "require('./packages/voice-kokoro/src/sources.json').onnxruntime.release")
-          v=$(node -p "require('./packages/voice-kokoro/src/sources.json').onnxruntime.version")
+          tag=$(node -p "require('./components/voice-kokoro/src/sources.json').onnxruntime.release")
+          v=$(node -p "require('./components/voice-kokoro/src/sources.json').onnxruntime.version")
           if gh release view "$tag" >/dev/null 2>&1; then
             if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
               echo "$tag is published, and a published release does not change. Give sources.json's release a new name (…-kuraa.<n>) to publish another."
@@ -124,7 +124,7 @@ jobs:
           else
             gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "ONNX Runtime $v for Kokoro's voices" \
-              --notes "ONNX Runtime $v (onnxruntime-node's binding and library, as npm has them) for each platform Kuraa's desktop app is released for, fetched with Kokoro's model when its voices are first wanted (decision 0271). A Mac's signed with Kuraa's Developer ID and notarized; each file Brotli-compressed. Made by packages/voice-kokoro/build/onnxruntime-release.mjs. Not a release of Kuraa. ONNX Runtime is Microsoft's, under the MIT License (LICENSE), its third parties under theirs (ThirdPartyNotices.txt). Pin onnxruntime.json's checksums in packages/voice-kokoro/src/sources.json (onnxruntime-release.mjs --pin)."
+              --notes "ONNX Runtime $v (onnxruntime-node's binding and library, as npm has them) for each platform Kuraa's desktop app is released for, fetched with Kokoro's model when its voices are first wanted (decision 0271). A Mac's signed with Kuraa's Developer ID and notarized; each file Brotli-compressed. Made by components/voice-kokoro/build/onnxruntime-release.mjs. Not a release of Kuraa. ONNX Runtime is Microsoft's, under the MIT License (LICENSE), its third parties under theirs (ThirdPartyNotices.txt). Pin onnxruntime.json's checksums in components/voice-kokoro/src/sources.json (onnxruntime-release.mjs --pin)."
           fi
           gh release upload "$tag" packed/* --clobber
           gh release edit "$tag" --draft=false --prerelease --latest=false

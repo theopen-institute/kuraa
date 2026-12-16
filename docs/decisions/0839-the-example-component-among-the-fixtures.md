@@ -4,6 +4,10 @@ area: components
 ---
 # 0839 · The example component among the fixtures
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0844](0844-packages-by-what-they-are.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16), built.** Told that the example component is a test fixture that only
 `pnpm test:e2e` loads, and what moving it out of `packages/` would cost the tools: *"The fact that it's a demo of a third
 party component is all the more reason to move it."*

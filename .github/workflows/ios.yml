@@ -62,15 +62,15 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
           # The image's Xcode in the key: libgit2 built again with a new iOS SDK, not one built with the last.
-          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-ios-xcode-27-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         run: |
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
       # The app is the Tauri crate's (apps/tauri/src-tauri) iOS entry (0399), which the build makes a static library
       # for an iPhone, the desktop's own parts left out: a change to the desktop that breaks the phone's build is seen.
       - name: Rust for iOS

@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const need = createRequire(resolve(import.meta.dirname, '../../../packages/voice-kokoro/package.json'));
+const need = createRequire(resolve(import.meta.dirname, '../../../components/voice-kokoro/package.json'));
 const misaki = need('misaki-js') as typeof import('misaki-js');
 const cache = join(homedir(), 'Library', 'Caches', 'kuraa', 'render-tools');
 const dir = process.env.KURAA_KOKORO ?? join(cache, readdirSync(cache).find((d) => d.startsWith('kokoro-'))!);

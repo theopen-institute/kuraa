@@ -7,8 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
-import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { pandocRenderer } from '../../components/render-pandoc/src/index.js';
+import { pandocWasm } from '../../components/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 import { openComponents } from './settings.js';
 

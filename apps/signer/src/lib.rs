@@ -1,8 +1,8 @@
 // Kuraa's signer (decision 0743): every secret key the host would otherwise read, held here, apart from it, and each ask
 // read before it is answered. The host asks by a key's public half (a space's epoch key by the epoch's name) and never
-// gets a secret back. The same asks as the signer inside the host (packages/host/src/signerCore.ts), checked against it
+// gets a secret back. The same asks as the signer inside the host (core/host/src/signerCore.ts), checked against it
 // by shared test vectors (fixtures/signer/vectors.json); the same rules of what each role's key signs
-// (packages/host/src/signerRoles.json).
+// (core/host/src/signerRoles.json).
 //
 // `signer` holds the keys and answers; `wire`, the asks as the host sends them, one frame each, over a channel it blocks
 // on (Hypercore seals a block without waiting, so each ask is answered at once); `channel`, that channel, given to the

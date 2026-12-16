@@ -43,8 +43,8 @@ function checkout(): string {
     'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium',
     'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code\n',
     'apps/tauri/src-tauri/staged/host/web/index.html': '<!doctype html>\n',
-    'packages/client/src/shell.ts': 'export interface ShellBridge {}\n',
-    'packages/client/src/App.vue': '<template />\n',
+    'core/client/src/shell.ts': 'export interface ShellBridge {}\n',
+    'core/client/src/App.vue': '<template />\n',
     'apps/web/src/shell.ts': '// the web shell\n',
   });
   execFileSync('git', ['add', '-A'], { cwd: root });
@@ -63,10 +63,10 @@ describe("the shell's fingerprint", () => {
     write(root, {
       'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code, changed\n',
       'apps/tauri/src-tauri/staged/host/shared/vue.mjs': '// a new part of the code\n',
-      'packages/client/src/App.vue': '<template><main /></template>\n',
+      'core/client/src/App.vue': '<template><main /></template>\n',
       'apps/tauri/package.json': '{ "version": "0.14.2" }\n',
       'apps/tauri/src/host.ts': '// the host, with a new flag\n',
-      'packages/client/src/shell.ts': 'export interface ShellBridge { more?(): void }\n',
+      'core/client/src/shell.ts': 'export interface ShellBridge { more?(): void }\n',
       'apps/web/src/shell.ts': '// the web shell, signed in\n',
       'apps/tauri/scripts/stage.mjs': '// stages the host, laid out anew\n',
       // The native addons, the code's since 0280: a new build of one is not a new shell.

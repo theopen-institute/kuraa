@@ -12,7 +12,7 @@
 //   node scripts/transitions.mjs           every transition, by the version it may go in, those due marked
 //   node scripts/transitions.mjs --due     those that may go now (their version reached by the app's, apps/tauri)
 //   node scripts/transitions.mjs --check   each marker well formed, naming a record there is (pnpm lint, lint-made); and
-//                                          the carries (packages/host/src/carries/), each listed once, as it says
+//                                          the carries (core/host/src/carries/), each listed once, as it says
 //
 // `pnpm release` names those due as it drafts a release's notes: dropping them is a branch of its own, merged as any.
 import { execFileSync } from 'node:child_process';
@@ -74,7 +74,7 @@ export function dueAt(version) {
   return transitions().found.filter((t) => due(t, { major, minor }));
 }
 
-const CARRIES = 'packages/host/src/carries';
+const CARRIES = 'core/host/src/carries';
 /** What makes a carry, not a carry: its kind, its list, its runner. */
 const NOT_CARRIES = new Set(['carry.ts', 'index.ts', 'run.ts']);
 const SCOPES = ['device', 'workspace', 'settings', 'holder'];

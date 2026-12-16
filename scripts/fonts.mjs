@@ -1,6 +1,6 @@
 // Fetches the faces Kuraa bundles (decision 0274): IBM Plex Mono, a document's default and its code's, and the faces
 // for writing and reading of step 8. Each from a package on npm, checked against its checksum, copied as it is with
-// @font-face rules (faces.css) made from the package's own and each licence, into packages/client/src/fonts/, where
+// @font-face rules (faces.css) made from the package's own and each licence, into core/client/src/fonts/, where
 // they are committed: a build needs no network. A new release of one is new values below, a run of this, and a commit.
 //
 //   node scripts/fonts.mjs
@@ -78,7 +78,7 @@ const ADOBE_FILES = [
 ];
 
 const ROOT = join(import.meta.dirname, '..');
-const OUT = join(ROOT, 'packages', 'client', 'src', 'fonts');
+const OUT = join(ROOT, 'core', 'client', 'src', 'fonts');
 
 function cacheDir() {
   if (env.KURAA_FONTS_CACHE) return resolve(env.KURAA_FONTS_CACHE);

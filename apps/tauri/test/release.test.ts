@@ -21,8 +21,10 @@ const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-note
 const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../scripts/ci-main.mjs');
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
 const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/transitions.mjs');
-const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
-const LIBGIT2_SECURITY_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/libgit2-security.mjs');
+/** Where the packages are (0839, 0844), which kit-versions.mjs imports. */
+const FOLDERS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/package-folders.mjs');
+const PINS_SCRIPT = resolve(import.meta.dirname, '../../../core/git-native/build/pins.mjs');
+const LIBGIT2_SECURITY_SCRIPT = resolve(import.meta.dirname, '../../../core/git-native/build/libgit2-security.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
 /** sources.json pinning libgit2 built from `patch` (PATCH: the fixture's es-git.patch), for every platform. */
@@ -51,21 +53,22 @@ function repository(): { dir: string; origin: string; other: string } {
   git(base, 'init', '-q', '-b', 'main', dir);
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'apps/tauri'), { recursive: true });
-  mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
+  mkdirSync(join(dir, 'core/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
   cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
   cpSync(CI_MAIN_SCRIPT, join(dir, 'scripts/ci-main.mjs'));
   cpSync(KITS_SCRIPT, join(dir, 'scripts/kit-versions.mjs'));
+  cpSync(FOLDERS_SCRIPT, join(dir, 'scripts/package-folders.mjs'));
   // The transitions due once the release is out, said with the notes' draft (0754).
   cpSync(TRANSITIONS_SCRIPT, join(dir, 'scripts/transitions.mjs'));
   // libgit2 pinned for its es-git.patch, every platform (0408).
-  mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
-  cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
+  mkdirSync(join(dir, 'core/git-native/build'), { recursive: true });
+  cpSync(PINS_SCRIPT, join(dir, 'core/git-native/build/pins.mjs'));
   // The carried libgit2 against its line's security releases (0825): this PATCH names no libgit2-sys and es-git's
   // commit `abc` has no lock to read, so it finds no version and stands in the way of nothing.
-  cpSync(LIBGIT2_SECURITY_SCRIPT, join(dir, 'packages/git-native/build/libgit2-security.mjs'));
-  writeFileSync(join(dir, 'packages/git-native/build/es-git.patch'), PATCH);
-  writeFileSync(join(dir, 'packages/git-native/build/sources.json'), pinnedSources());
+  cpSync(LIBGIT2_SECURITY_SCRIPT, join(dir, 'core/git-native/build/libgit2-security.mjs'));
+  writeFileSync(join(dir, 'core/git-native/build/es-git.patch'), PATCH);
+  writeFileSync(join(dir, 'core/git-native/build/sources.json'), pinnedSources());
   // The kits' check against the last release (0434 §7), standing in for scripts/compat.ts: it says what it was
   // asked, and finds a break where the commit has Breaks.md.
   writeFileSync(join(dir, 'scripts/compat.ts'), COMPAT_STUB);
@@ -73,7 +76,7 @@ function repository(): { dir: string; origin: string; other: string } {
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n.claude/worktrees/\n');
   writeFileSync(join(dir, 'apps/tauri/package.json'), `${JSON.stringify({ name: 'app', version: '0.1.0' }, null, 2)}\n`);
-  writeFileSync(join(dir, 'packages/host/src/peers/link.ts'), 'export const PROTOCOL = 1;\n');
+  writeFileSync(join(dir, 'core/host/src/peers/link.ts'), 'export const PROTOCOL = 1;\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'Initial');
   git(dir, 'remote', 'add', 'origin', origin);
@@ -143,42 +146,42 @@ describe('pnpm release', () => {
   it('sets the kits’ versions from their tables of points since the last release, in the release commit (0403, step 7)', async () => {
     const { dir, origin } = repository();
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
-    mkdirSync(join(dir, 'packages/page-kit/src'), { recursive: true });
-    mkdirSync(join(dir, 'packages/format-kit/src'), { recursive: true });
-    writeFileSync(join(dir, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.0.0' }, null, 2)}\n`);
-    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.0',\n  'shell.views': '1.0',"));
-    writeFileSync(join(dir, 'packages/format-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/format-kit', version: '3.0.0' }, null, 2)}\n`);
-    writeFileSync(join(dir, 'packages/format-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
+    mkdirSync(join(dir, 'contracts/page-kit/src'), { recursive: true });
+    mkdirSync(join(dir, 'contracts/format-kit/src'), { recursive: true });
+    writeFileSync(join(dir, 'contracts/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'contracts/page-kit/src/points.ts'), table("  'kuraa.page': '5.0',\n  'shell.views': '1.0',"));
+    writeFileSync(join(dir, 'contracts/format-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/format-kit', version: '3.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'contracts/format-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
     commit(dir, 'Kits', true);
     git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(dir, 'push', '-q', 'origin', 'v0.1.0');
     // page-kit's points move a minor (since 0434 feature-kit has none); format-kit's stay.
-    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',\n  'shell.views': '1.1',"));
+    writeFileSync(join(dir, 'contracts/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',\n  'shell.views': '1.1',"));
     const tested = commit(dir, 'Points', true);
     const r = await release(dir, '0.2.0');
     expect(r.said).toContain("@kuraa-writer/page-kit's 4.0.0 → 4.1.0 (kuraa.page 5.0 → 5.1, shell.views 1.0 → 1.1)");
     expect(r.status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
-    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/page-kit/package.json']);
-    expect((JSON.parse(git(origin, 'show', `${released}:packages/page-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
+    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'contracts/page-kit/package.json']);
+    expect((JSON.parse(git(origin, 'show', `${released}:contracts/page-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
     // Still a commit of versions alone, which Tauri and Browsers skip.
     expect(versionOnly(join(dir, '.claude/worktrees/candidate-v0.2.0'))).toBe(0);
 
     // A point's new major is the kit's: refused while the repository's peer ranges of it do not take it.
     const { dir: next } = repository();
-    mkdirSync(join(next, 'packages/page-kit/src'), { recursive: true });
-    mkdirSync(join(next, 'packages/acme'), { recursive: true });
-    writeFileSync(join(next, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.1.0' }, null, 2)}\n`);
-    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',"));
-    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/page-kit': '^4.0.0' } }, null, 2)}\n`);
+    mkdirSync(join(next, 'contracts/page-kit/src'), { recursive: true });
+    mkdirSync(join(next, 'components/acme'), { recursive: true });
+    writeFileSync(join(next, 'contracts/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.1.0' }, null, 2)}\n`);
+    writeFileSync(join(next, 'contracts/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',"));
+    writeFileSync(join(next, 'components/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/page-kit': '^4.0.0' } }, null, 2)}\n`);
     commit(next, 'Kits', true);
     git(next, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(next, 'push', '-q', 'origin', 'v0.1.0');
-    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '6.0',"));
+    writeFileSync(join(next, 'contracts/page-kit/src/points.ts'), table("  'kuraa.page': '6.0',"));
     commit(next, 'Page 6', true);
     const refused = await release(next, '0.2.0');
     expect(refused.status).not.toBe(0);
-    expect(refused.said).toContain('@kuraa-writer/page-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+    expect(refused.said).toContain('@kuraa-writer/page-kit 5.0.0: components/acme/package.json: "^4.0.0"');
   });
 
   it('holds the kits to the last release’s, and stops at a break (0434 §7)', async () => {
@@ -247,7 +250,7 @@ describe('pnpm release', () => {
 
   it('releases no commit that would carry no libgit2; makes its candidate, saying how to pin it there (0408)', async () => {
     const { dir, origin } = repository();
-    const build = join(dir, 'packages/git-native/build');
+    const build = join(dir, 'core/git-native/build');
     const pushCommit = (message: string) => {
       git(dir, 'add', '-A');
       git(dir, 'commit', '-q', '-m', message);
@@ -282,7 +285,7 @@ describe('pnpm release', () => {
     expect(c.said).toContain('commit the pin on candidate/v0.2.0 before releasing');
     // Pinned there: released.
     const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
-    writeFileSync(join(tree, 'packages/git-native/build/sources.json'), pinnedSources(`${PATCH}+more\n`));
+    writeFileSync(join(tree, 'core/git-native/build/sources.json'), pinnedSources(`${PATCH}+more\n`));
     git(tree, 'commit', '-q', '-am', 'libgit2 pinned');
     git(tree, 'push', '-q', 'origin', 'candidate/v0.2.0');
     const r = await release(dir, '0.2.0');
@@ -530,7 +533,7 @@ describe('pnpm release, its notes (0261)', () => {
   it('drafts them on a first run, releasing nothing; refuses the draft; releases with them once written, in the tag', async () => {
     const { dir, origin } = repository();
     expect((await release(dir, '0.2.0')).status).toBe(0);
-    writeFileSync(join(dir, 'packages/host/src/peers/link.ts'), 'export const PROTOCOL = 2;\n');
+    writeFileSync(join(dir, 'core/host/src/peers/link.ts'), 'export const PROTOCOL = 2;\n');
     mkdirSync(join(dir, 'docs/decisions'), { recursive: true });
     writeFileSync(join(dir, 'docs/decisions/0001-a-thing.md'), '# 0001 · A thing\n\n**Status: built.** Done.\n');
     git(dir, 'add', '-A');

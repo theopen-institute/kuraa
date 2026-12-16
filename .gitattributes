@@ -3,8 +3,8 @@ fixtures/corpus/windows-line-endings.md -text
 # Signed test fixtures (0145): their bytes are what was signed, so never converted (CRLF on a Windows checkout).
 apps/tauri/src-tauri/test-keys/** -text
 # es-git's patch, applied to its files as they are (with LF line ends): never converted on a Windows checkout.
-packages/git-native/build/es-git.patch -text
-packages/git-native/build/libgit2.patch -text
+core/git-native/build/es-git.patch -text
+core/git-native/build/libgit2.patch -text
 # The decision records' index is made from the records (0703): both sides' rows kept, then made again (lint, merge-to-main).
 docs/decisions/README.md merge=union
 docs/decisions/open.md merge=union

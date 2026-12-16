@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Page, type BrowserContext } from '@pla
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { podmanWorks } from '../../packages/env-podman/src/index.js';
+import { podmanWorks } from '../../components/env-podman/src/index.js';
 import { E2E } from './env.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.

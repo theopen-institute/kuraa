@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPerson, createPersonFor, readRecoveryLine, recoverPerson, recoveryLine as lineOnComputer } from '../../../packages/host/src/peers/person.js';
+import { createPerson, createPersonFor, readRecoveryLine, recoverPerson, recoveryLine as lineOnComputer } from '../../../core/host/src/peers/person.js';
 import { backupOf, newRecoveryKey, recoveryLine } from '../src/recoveryKey.js';
 import { readRecoveryKeyLine } from '@kuraa-writer/kernel';
-import { backupNamed, backupOf as backupOnComputer } from '../../../packages/host/src/peers/backupKey.js';
+import { backupNamed, backupOf as backupOnComputer } from '../../../core/host/src/peers/backupKey.js';
 
 const dirs: string[] = [];
 afterEach(() => {

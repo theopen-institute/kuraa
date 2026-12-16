@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/where.js';
+import { pandocWasm, typstParts } from '../../components/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';

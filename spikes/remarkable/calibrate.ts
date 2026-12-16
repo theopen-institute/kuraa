@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { parseRm } from './node_modules/rmapi-js/dist/raw.js';
 
-const FIX = 'packages/device-remarkable/test/fixtures/field-note/554d7afd-2e5d-47a5-a558-8f78acaba934';
+const FIX = 'components/device-remarkable/test/fixtures/field-note/554d7afd-2e5d-47a5-a558-8f78acaba934';
 const DPI = 229;
 const K = DPI / 72;
 

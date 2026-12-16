@@ -30,7 +30,7 @@ import { argv, env, exit, pid, platform, stderr, stdout } from 'node:process';
 
 // What is fetched, and its checksums: @kuraa-writer/render-pandoc's sources.json, which the app fetches from too
 // when it is first needed (0135).
-const SOURCES = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'packages', 'render-pandoc', 'src', 'sources.json'), 'utf8'));
+const SOURCES = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'components', 'render-pandoc', 'src', 'sources.json'), 'utf8'));
 export const PANDOC = SOURCES.pandoc;
 /** The fonts Typst comes with, as typst-assets has them at this tag (Typst's version). */
 export const FONTS_TAG = SOURCES.fonts.tag;
@@ -107,7 +107,7 @@ export async function fetchFonts(cache = cacheDir()) {
 
 /** typst.ts's module and glue, as installed (the lockfile pins them). */
 export function typstCompiler() {
-  const require = createRequire(join(import.meta.dirname, '..', 'packages', 'render-pandoc', 'package.json'));
+  const require = createRequire(join(import.meta.dirname, '..', 'components', 'render-pandoc', 'package.json'));
   return join(dirname(require.resolve('@myriaddreamin/typst-ts-web-compiler/package.json')), 'pkg');
 }
 
@@ -117,7 +117,7 @@ export function typstCompiler() {
  * checkout's host, `pnpm dev`'s and the tests', draws diagrams without asking. Nothing fetched.
  */
 export function placeMermaid(cache = cacheDir()) {
-  const require = createRequire(join(import.meta.dirname, '..', 'packages', 'blocks-mermaid', 'package.json'));
+  const require = createRequire(join(import.meta.dirname, '..', 'components', 'blocks-mermaid', 'package.json'));
   const pkg = dirname(require.resolve('mermaid/package.json'));
   const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
   const dir = join(cache, `mermaid-${version}`);

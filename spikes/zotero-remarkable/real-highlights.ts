@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { pdfFile } from '../../packages/format-pdf/src/index.ts';
-import { highlightAsDrawn } from '../../packages/host/src/pdf-marks.ts';
+import { pdfFile } from '../../components/format-pdf/src/index.ts';
+import { highlightAsDrawn } from '../../core/host/src/pdf-marks.ts';
 
 const key = (JSON.parse(readFileSync(join(homedir(), '.kuraa/references/zotero.json'), 'utf8')) as { credential: string }).credential;
 const H = { 'Zotero-API-Key': key, 'Zotero-API-Version': '3' };

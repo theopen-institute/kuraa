@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { E2E } from './tests/e2e/env.js';
 
-// Never the keys of whoever runs the tests (packages/host/src/peers/person.ts): a folder of their own.
+// Never the keys of whoever runs the tests (core/host/src/peers/person.ts): a folder of their own.
 process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json');
 // Nor their Keychain: git asked by a test to reach a host with its token in the address would keep the token in the
 // credential helper the system's git names (Homebrew's and Apple's: osxkeychain), one item per test host. Turned off for

@@ -59,8 +59,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
-import { PIN_HOW, sha256, unpinned } from '../packages/git-native/build/pins.mjs';
-import { refusal as libgit2Refusal, said as libgit2Said, standing as libgit2Standing } from '../packages/git-native/build/libgit2-security.mjs';
+import { PIN_HOW, sha256, unpinned } from '../core/git-native/build/pins.mjs';
+import { refusal as libgit2Refusal, said as libgit2Said, standing as libgit2Standing } from '../core/git-native/build/libgit2-security.mjs';
 import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 import { dueAt } from './transitions.mjs';
@@ -99,15 +99,15 @@ const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git
  * How the libgit2 a commit carries stands against its line's security releases (0825): from its es-git.patch and the
  * es-git commit its sources.json names; `unknown` where the network could not say.
  */
-const libgit2Security = (c) => libgit2Standing(git('show', `${c}:packages/git-native/build/es-git.patch`), undefined, JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)).esGit.commit);
+const libgit2Security = (c) => libgit2Standing(git('show', `${c}:core/git-native/build/es-git.patch`), undefined, JSON.parse(git('show', `${c}:core/git-native/build/sources.json`)).esGit.commit);
 const libgit2Unpinned = (c) => {
-  const at = (file) => execFileSync('git', ['show', `${c}:packages/git-native/build/${file}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
+  const at = (file) => execFileSync('git', ['show', `${c}:core/git-native/build/${file}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
   // libgit2.patch since 0832; a commit before it has none.
   let libgit2Patch = null;
   try {
     libgit2Patch = sha256(at('libgit2.patch'));
   } catch { /* none at that commit */ }
-  return unpinned(JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)), { patch: sha256(at('es-git.patch')), libgit2Patch });
+  return unpinned(JSON.parse(git('show', `${c}:core/git-native/build/sources.json`)), { patch: sha256(at('es-git.patch')), libgit2Patch });
 };
 
 const args = process.argv.slice(2);

@@ -1,7 +1,7 @@
 // node apps/ios/build.mjs [--device | --check | --archive [--upload]]: Kuraa for iOS (0221's step 8, 0275, 0291; a
 // Tauri app, 0399), into apps/ios/build/:
 //
-//   1. the host for iOS (packages/host-bare/build.mjs --ios): the phone's hub and libgit2's thread as Bare bundles, and
+//   1. the host for iOS (core/host-bare/build.mjs --ios): the phone's hub and libgit2's thread as Bare bundles, and
 //      every native addon they load made a framework (bare-link);
 //   2. the page (apps/web's build);
 //   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
@@ -45,7 +45,7 @@
 //
 // Needs Xcode (with an iOS Simulator runtime), Rust with its targets for iOS (rustup target add aarch64-apple-ios
 // aarch64-apple-ios-sim; on a Mac with Apple silicon, an arm64 cargo first on PATH), and libgit2 built for iOS (node
-// packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then
+// core/git-native/build/build-es-git.mjs --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then
 // --xcframework).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -127,13 +127,13 @@ if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exac
 const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation', 'AVFAudio', 'MediaPlayer', 'CoreML'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
-  if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
-    throw new Error(`libgit2 is not built for ${host}: node packages/git-native/build/build-es-git.mjs --target ${host === 'ios-arm64' ? 'aarch64-apple-ios' : 'aarch64-apple-ios-sim'}`);
+  if (!existsSync(join(ROOT, 'core/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
+    throw new Error(`libgit2 is not built for ${host}: node core/git-native/build/build-es-git.mjs --target ${host === 'ios-arm64' ? 'aarch64-apple-ios' : 'aarch64-apple-ios-sim'}`);
   }
 }
 
 say('the host for iOS');
-run(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--ios']);
+run(execPath, [join(ROOT, 'core/host-bare/build.mjs'), '--ios']);
 say('the page');
 // Carrying Mermaid, which other pages download when asked (0492): an iPhone app may download no code.
 run('pnpm', ['--filter', '@kuraa-writer/web', 'build'], { cwd: ROOT, env: { ...env, KURAA_CARRY_MERMAID: '1' } });
@@ -141,7 +141,7 @@ run('pnpm', ['--filter', '@kuraa-writer/web', 'build'], { cwd: ROOT, env: { ...e
 say('the app’s resources');
 rmSync(RES, { recursive: true, force: true });
 mkdirSync(RES, { recursive: true });
-const ios = join(ROOT, 'packages/host-bare/dist/ios');
+const ios = join(ROOT, 'core/host-bare/dist/ios');
 cpSync(join(ios, 'phone.bundle'), join(RES, 'host.bundle'));
 cpSync(join(ios, 'git-worker.bundle'), join(RES, 'git-worker.bundle'));
 cpSync(join(ROOT, 'apps/web/dist'), join(RES, 'web'), { recursive: true });

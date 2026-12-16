@@ -13,13 +13,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RENDERERS, type Renderer } from '../../packages/run-kit/src/index.js';
-import { DEVICE_KINDS, type DeviceConnection, type PdfPage, type SentDocument, type SentItem } from '../../packages/devices/src/contract.js';
-import { contribute, defineHost } from '../../packages/host-kit/src/index.js';
-import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
-import { lineText, originOf, remarkableDevice, withComments, withOrigin, type RemarkableContext } from '../../packages/device-remarkable/src/index.js';
-import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
-import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
+import { RENDERERS, type Renderer } from '../../contracts/run-kit/src/index.js';
+import { DEVICE_KINDS, type DeviceConnection, type PdfPage, type SentDocument, type SentItem } from '../../components/devices/src/contract.js';
+import { contribute, defineHost } from '../../contracts/host-kit/src/index.js';
+import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
+import { lineText, originOf, remarkableDevice, withComments, withOrigin, type RemarkableContext } from '../../components/device-remarkable/src/index.js';
+import { TestCloud } from '../../components/device-remarkable/test/cloud.js';
+import { pdfLayout as pdfText } from '../../components/format-pdf/src/text.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
@@ -38,7 +38,7 @@ const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z
  * component itself from a cloud of the tests' own: the tablet's library has them as 'drawn-nb' and 'drawn-pdf', their
  * pages as the tablet draws them (0252, step 2).
  */
-const FIXTURES = new URL('../../packages/device-remarkable/test/fixtures/', import.meta.url);
+const FIXTURES = new URL('../../components/device-remarkable/test/fixtures/', import.meta.url);
 const NOTE_PDF = readFileSync(new URL('field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf', FIXTURES));
 const DRAWN = new Map<string, string>();
 /** Folders made on the tablet from the Devices view, and what was moved to its trash (0390). */

@@ -4,10 +4,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pandocRenderer, pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.ts';
-import { withComments } from '../../packages/device-remarkable/src/comments.ts';
-import { pdfLayout } from '../../packages/format-pdf/src/text.ts';
-import { remarkableDevice } from '../../packages/device-remarkable/src/index.ts';
+import { pandocRenderer, pandocWasm, typstParts } from '../../components/render-pandoc/src/index.ts';
+import { withComments } from '../../components/device-remarkable/src/comments.ts';
+import { pdfLayout } from '../../components/format-pdf/src/text.ts';
+import { remarkableDevice } from '../../components/device-remarkable/src/index.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
 if (!pandocWasm() || !typstParts()) throw new Error('pandoc and Typst are not fetched here.');

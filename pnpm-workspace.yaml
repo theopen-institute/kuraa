@@ -1,5 +1,9 @@
 packages:
-  - packages/*
+  # Kuraa's own, by what each is (0844).
+  - core/*
+  - contracts/*
+  - components/*
+  - tools/*
   # The example component, as from elsewhere (0839); the other fixtures have no package.json.
   - fixtures/*
   - apps/*
@@ -13,7 +17,7 @@ allowBuilds:
   onnxruntime-node: false
   # @tanstack/vue-query's (0363): its script only switches it to Vue 2's files; what it ships is Vue 3's.
   vue-demi: false
-# Bare's modules where any package finds them: the host packed for Bare (packages/host-bare, 0265) asks for Node's
+# Bare's modules where any package finds them: the host packed for Bare (core/host-bare, 0265) asks for Node's
 # modules by Node's names, mapped to Bare's by name (bare-node-runtime's map), as a flat node_modules would find them.
 publicHoistPattern:
   - bare-*

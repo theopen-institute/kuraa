@@ -1,4 +1,4 @@
-// node apps/notes-mac/scripts/sync-check.mjs [<folder>] (0601's spike), after `node packages/host-bare/build.mjs`: a Kuraa
+// node apps/notes-mac/scripts/sync-check.mjs [<folder>] (0601's spike), after `node core/host-bare/build.mjs`: a Kuraa
 // host under Node (folder A, `pnpm host --dir`) and the notes host under Bare (folder B, joined by A's invite link), each
 // with keys of its own, on this one computer (the public DHT and the local network; NO_DHT=1: the local network alone,
 // the DHT pointed nowhere). Files written straight into each folder, as the Swift app writes them; how long each takes to
@@ -44,8 +44,8 @@ kuraa.stderr.on('data', (d) => kuraaLog.push(String(d)));
 // Started once it has committed what was written into A before it: a copy asked for sooner finds no commit to take.
 if (!(await until('Kuraa host started on A, its files committed', () => execFileSync('git', ['-C', A, 'rev-parse', '-q', '--verify', 'HEAD'], { stdio: 'pipe' }).length > 0))) process.exit(1);
 
-const bare = createRequire(join(worktree, 'packages/host-bare/package.json'))('bare-runtime')();
-const notes = spawn(bare, [join(worktree, 'packages/host-bare/dist/notes.bundle'), `KURAA_NOTES_DIR=${B}`, `KURAA_NOTES_DATA=${notesData}`, `KURAA_INVITE=${link}`, ...(process.env.NO_DHT ? ['KURAA_BOOTSTRAP=127.0.0.1:9'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] });
+const bare = createRequire(join(worktree, 'core/host-bare/package.json'))('bare-runtime')();
+const notes = spawn(bare, [join(worktree, 'core/host-bare/dist/notes.bundle'), `KURAA_NOTES_DIR=${B}`, `KURAA_NOTES_DATA=${notesData}`, `KURAA_INVITE=${link}`, ...(process.env.NO_DHT ? ['KURAA_BOOTSTRAP=127.0.0.1:9'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] });
 const notesLog = [];
 notes.stdout.on('data', (d) => {
   for (const line of String(d).split('\n').filter(Boolean)) {

@@ -1,15 +1,16 @@
-// The table of what the host and the page share with components (packages/host/shared-modules.json, 0403 step 1; the
+// The table of what the host and the page share with components (core/host/shared-modules.json, 0403 step 1; the
 // host's since 0434), as the repository's builds read it: the host's list, the page's, the kits whose declarations are built, and
 // each shared module of Kuraa's own as its source file (from its package's `exports`), so that a build that meets the
 // file, imported from within its package, takes the shared module for it.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { packageDir } from './package-folders.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 
 /** @typedef {{ name: string; host?: boolean; page?: boolean; range?: string; published?: boolean; why?: string }} SharedModule */
 
-const TABLE = JSON.parse(readFileSync(join(ROOT, 'packages/host/shared-modules.json'), 'utf8'));
+const TABLE = JSON.parse(readFileSync(join(ROOT, 'core/host/shared-modules.json'), 'utf8'));
 
 /** @type {SharedModule[]} Every module shared, as the table has it. */
 export const SHARED = TABLE.modules;
@@ -29,8 +30,8 @@ export function kuraaModule(name) {
   return at ? { pkg: at[1], sub: at[2] ? `./${at[2]}` : '.' } : null;
 }
 
-/** A package of Kuraa's own's folder: packages/<its name without the scope>. */
-export const packageDir = (pkg) => join(ROOT, 'packages', pkg.replace(/^@kuraa-writer\//, ''));
+/** A package of Kuraa's own's folder, in core/, contracts/, components/ or tools/ (0844). */
+export { packageDir };
 
 /** A shared module of Kuraa's own's source file, from its package's `exports` (absolute); null for one from elsewhere. */
 export function sourceOf(name) {

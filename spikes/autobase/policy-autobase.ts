@@ -9,9 +9,9 @@ import Corestore from 'corestore';
 import crypto from 'hypercore-crypto';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
-import { WORKSPACE } from '../../packages/host/src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../../packages/host/src/peers/policyOps.js';
-import { evaluateInOrder, type PolicyContext } from '../../packages/host/src/peers/judging.js';
+import { WORKSPACE } from '../../core/host/src/peers/policy.js';
+import { makeOp, type PolicyEntry, type PolicyOp } from '../../core/host/src/peers/policyOps.js';
+import { evaluateInOrder, type PolicyContext } from '../../core/host/src/peers/judging.js';
 
 const ROOT = '/private/tmp/claude-502/s/034016229828/scratchpad/autobase';
 mkdirSync(ROOT, { recursive: true });

@@ -1,8 +1,8 @@
 # libgit2 for the desktop app and the server (0221 step 3, 0248), published as a release of its own (sources.json's
 # release.tag, es-git-<commit>-kuraa.<n>: not a version of Kuraa, release.yml looks only at v* tags), whose checksums
-# packages/git-native/build/sources.json then pins (release.mjs --pin): es-git with Kuraa's additions
+# core/git-native/build/sources.json then pins (release.mjs --pin): es-git with Kuraa's additions
 # (build-es-git.mjs), built on a runner of each platform the app and the server are released for, each build with
-# the licences of what is in it, Brotli-compressed (packages/git-native/build/release.mjs). The app's and the server's
+# the licences of what is in it, Brotli-compressed (core/git-native/build/release.mjs). The app's and the server's
 # builds carry the pinned builds (carry.mjs): the same bytes from release to release.
 #
 # A Mac's is not signed here: the desktop app signs every library it carries as it is packed (package-mac.mjs), and
@@ -18,7 +18,7 @@
 #
 # A try that failed for the host's code or its tests, not the builds: run it again with `builds` set to that run's
 # id, and its builds are tried (and published, if they pass) without building them again, half an hour less. Published
-# only where nothing under packages/git-native/build/ changed since that run: what is published is what it pins.
+# only where nothing under core/git-native/build/ changed since that run: what is published is what it pins.
 name: "Dependency: libgit2"
 
 on:
@@ -68,8 +68,8 @@ jobs:
         with:
           node-version: 24
       # es-git's rust-toolchain.toml picks Rust's version (rustup, which the runners have); corepack, its Yarn.
-      - run: node packages/git-native/build/build-es-git.mjs
-      - run: node packages/git-native/build/release.mjs --collect collected
+      - run: node core/git-native/build/build-es-git.mjs
+      - run: node core/git-native/build/release.mjs --collect collected
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: es-git-${{ matrix.platform }}
@@ -91,11 +91,11 @@ jobs:
           pattern: es-git-*
           path: collected
           merge-multiple: true
-      - run: node packages/git-native/build/release.mjs --pack collected
+      - run: node core/git-native/build/release.mjs --pack collected
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: git-native
-          path: packages/git-native/build/out/
+          path: core/git-native/build/out/
           retention-days: 7
 
   try:
@@ -124,10 +124,10 @@ jobs:
           run-id: ${{ inputs.builds || github.run_id }}
           github-token: ${{ github.token }}
       # Unpacked, checked and loaded; KURAA_GIT_NATIVE set to it for the steps after.
-      - run: node packages/git-native/build/release.mjs --try packed --into "${{ runner.temp }}/git-native"
+      - run: node core/git-native/build/release.mjs --try packed --into "${{ runner.temp }}/git-native"
         shell: bash
       - name: The host's libgit2 tests, against this build
-        run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
+        run: pnpm exec vitest run core/host/test/repository-libgit.test.ts core/host/test/packs.test.ts core/host/test/housekeeping.test.ts
         env:
           KURAA_GIT: libgit2
           KURAA_TEST_SLOW: '2'
@@ -158,9 +158,9 @@ jobs:
         run: |
           sha=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.builds }}" --jq .head_sha)
           git fetch --quiet --depth=1 origin "$sha"
-          if ! git diff --quiet "$sha" HEAD -- packages/git-native/build; then
-            echo "packages/git-native/build/ changed since run ${{ inputs.builds }} (${sha:0:8}): its builds are not this checkout's. Run this without builds."
-            git diff --stat "$sha" HEAD -- packages/git-native/build
+          if ! git diff --quiet "$sha" HEAD -- core/git-native/build; then
+            echo "core/git-native/build/ changed since run ${{ inputs.builds }} (${sha:0:8}): its builds are not this checkout's. Run this without builds."
+            git diff --stat "$sha" HEAD -- core/git-native/build
             exit 1
           fi
       # Each build said to be this workflow's, from this commit (0804): `gh attestation verify <file> --repo <this>` checks
@@ -172,8 +172,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(node -p "require('./packages/git-native/build/sources.json').release.tag")
-          commit=$(node -p "require('./packages/git-native/build/sources.json').esGit.commit")
+          tag=$(node -p "require('./core/git-native/build/sources.json').release.tag")
+          commit=$(node -p "require('./core/git-native/build/sources.json').esGit.commit")
           if gh release view "$tag" >/dev/null 2>&1; then
             if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
               echo "$tag is published, and a published release does not change. Give sources.json's release.tag a new name (…-kuraa.<n>) to publish another."
@@ -182,7 +182,7 @@ jobs:
           else
             gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "libgit2 (es-git ${commit:0:7} with Kuraa's additions)" \
-              --notes "libgit2, through es-git (toss/es-git, MIT) at ${commit} with Kuraa's additions (packages/git-native/build/es-git.patch), built for each platform Kuraa's desktop app and server are released for, which carry it (decisions 0227, 0248). Each file Brotli-compressed; each platform's LICENSES.txt has the licences of everything built into it (libgit2 is GPLv2 with its linking exception; OpenSSL, libssh2, zlib and the Rust crates under theirs). Made by packages/git-native/build/release.mjs. Not a release of Kuraa. Pin git-native.json's checksums in packages/git-native/build/sources.json (release.mjs --pin)."
+              --notes "libgit2, through es-git (toss/es-git, MIT) at ${commit} with Kuraa's additions (core/git-native/build/es-git.patch), built for each platform Kuraa's desktop app and server are released for, which carry it (decisions 0227, 0248). Each file Brotli-compressed; each platform's LICENSES.txt has the licences of everything built into it (libgit2 is GPLv2 with its linking exception; OpenSSL, libssh2, zlib and the Rust crates under theirs). Made by core/git-native/build/release.mjs. Not a release of Kuraa. Pin git-native.json's checksums in core/git-native/build/sources.json (release.mjs --pin)."
           fi
           gh release upload "$tag" packed/* --clobber
           gh release edit "$tag" --draft=false --prerelease --latest=false

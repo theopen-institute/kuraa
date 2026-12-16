@@ -13,7 +13,7 @@
 // keys, 0576; the recovery key, 0577) are read from it too; keys made here stay in their files (identityUnderApp: no app).
 // The identity's own item is never read from here (0578: only the app reads it, once the person confirms it is them).
 import { AsyncEntry } from '@napi-rs/keyring';
-import { useKeyStore } from '../packages/host/src/credentials.js';
+import { useKeyStore } from '../core/host/src/credentials.js';
 
 /** The service the desktop app keeps each secret under (apps/tauri/src-tauri/src/keystore.rs). */
 const SERVICE = 'Kuraa';

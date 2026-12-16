@@ -1,4 +1,4 @@
-// The shell's side of the ShellBridge (packages/client/src/shell.ts), which
+// The shell's side of the ShellBridge (core/client/src/shell.ts), which
 // bridge.ts offers the page as window.kuraa: the commands it calls. Each answers
 // only the pages it is for (as the Electron app's answered only its own pages):
 // the app's own and this app's hub's; a joined host's page (not this app's code)

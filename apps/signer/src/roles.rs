@@ -30,7 +30,7 @@ struct Read {
 fn rules() -> &'static Read {
     static RULES: OnceLock<Read> = OnceLock::new();
     RULES.get_or_init(|| {
-        let r: Rules = serde_json::from_str(include_str!("../../../packages/host/src/signerRoles.json")).expect("signerRoles.json");
+        let r: Rules = serde_json::from_str(include_str!("../../../core/host/src/signerRoles.json")).expect("signerRoles.json");
         let set = |role: &str| r.roles.get(role).map(|v| v.iter().cloned().collect()).unwrap_or_default();
         Read {
             identity: set("identity"),

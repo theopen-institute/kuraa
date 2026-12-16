@@ -27,10 +27,10 @@ const ROOT = resolve(import.meta.dirname, '..');
 /** Each kit's package, and the file its table of points (`POINTS`) is in. */
 export const KITS = [
   // Each part's kit (0434), its points moved from feature-kit's table.
-  ...['host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit'].map((k) => ({ name: `@kuraa-writer/${k}`, pkg: `packages/${k}/package.json`, table: `packages/${k}/src/points.ts` })),
+  ...['host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit'].map((k) => ({ name: `@kuraa-writer/${k}`, pkg: `contracts/${k}/package.json`, table: `contracts/${k}/src/points.ts` })),
   // editor-kit until 0428 step 3: read where it was at a release before the rename.
-  { name: '@kuraa-writer/format-kit', pkg: 'packages/format-kit/package.json', table: 'packages/format-kit/src/points.ts', former: { pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' } },
-  { name: '@kuraa-writer/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
+  { name: '@kuraa-writer/format-kit', pkg: 'contracts/format-kit/package.json', table: 'contracts/format-kit/src/points.ts', former: { pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' } },
+  { name: '@kuraa-writer/run-kit', pkg: 'contracts/run-kit/package.json', table: 'contracts/run-kit/src/base.ts' },
 ];
 
 /** A table of points as its source writes it (`'kuraa.page': '5.1',` in `export const POINTS = Object.freeze({ … })`). */
@@ -67,11 +67,16 @@ export function pointsChange(before, after) {
   return { change, why };
 }
 
+/** Where a path of Kuraa's own was before 0844, which moved packages/ into core/, contracts/, components/ and tools/. */
+export const beforeGroups = (path) => path.replace(/^(core|contracts|components|tools)\//, 'packages/');
+
 /**
  * Each kit's version to release at: `from` (its package's now), `to`, and why. `read(rev, path)` gives a file at a
  * revision, or null where it is not there; `since` is the last release's tag (null: none). A kit not there is passed over.
  */
-export function kitVersions(read, since, at) {
+export function kitVersions(readThere, since, at) {
+  // A revision before 0844 has Kuraa's own in packages/: a file read there where it is not where it is now.
+  const read = (rev, path) => readThere(rev, path) ?? readThere(rev, beforeGroups(path));
   return KITS.filter((kit) => read(at, kit.pkg) !== null).map((kit) => {
     const now = JSON.parse(read(at, kit.pkg)).version;
     // A kit new since the last release: at its own version, as made.

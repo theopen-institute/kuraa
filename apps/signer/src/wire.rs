@@ -1,4 +1,4 @@
-// The asks as the host sends them (0743, step 2: packages/host/src/signerPipe.ts), over a channel it blocks on: a socket
+// The asks as the host sends them (0743, step 2: core/host/src/signerPipe.ts), over a channel it blocks on: a socket
 // given to it as it starts (a Mac's, Linux's), a named pipe (Windows'). Each ask a frame, each answer a frame:
 //
 //   frame:  its length (u32, little-endian), then its body

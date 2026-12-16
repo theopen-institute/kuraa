@@ -52,7 +52,7 @@ const SHARED = [
   /(^|\/)(vitest|vite|playwright)\.config\.[cm]?[jt]s$/,
   /^eslint\.config\./,
   /^\.github\/workflows\/check\.yml$/,
-  /^packages\/git-native\/build\//,
+  /^core\/git-native\/build\//,
 ];
 const paths = files.map(([, p]) => p).filter((p) => !(p.endsWith('package.json') && versionOnly(p)));
 const shared = paths.filter((p) => SHARED.some((re) => re.test(p)));

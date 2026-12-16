@@ -1,6 +1,6 @@
 // swift-tools-version: 6.1
 // The notes app on a Mac (0601's spike): the notes in a folder of their own, shown and searched as soon as the app starts,
-// and Kuraa's host for them (packages/host-bare's notes.bundle) in a Bare worklet (bare-kit-swift, pinned as the iOS
+// and Kuraa's host for them (core/host-bare's notes.bundle) in a Bare worklet (bare-kit-swift, pinned as the iOS
 // app pins it: the version whose Bare the addons are built for), started once the window is up.
 //
 // KURAA_NOTES_ENGINE=jsc builds it with BareKit's JavaScriptCore build (the system's engine, 1.7 MB) in place of its V8

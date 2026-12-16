@@ -1,6 +1,6 @@
 // The marks example tested as a component's author would, with the fakes of its contexts (0417 §12): its host part's
 // routes on a workspace in memory, its page part's contributions given what each point gives them. A real host drives
-// it end to end in the host's own tests (packages/host/test/features.test.ts).
+// it end to end in the host's own tests (core/host/test/features.test.ts).
 import { describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { callRoute } from '@kuraa-writer/host-kit';

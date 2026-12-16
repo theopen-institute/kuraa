@@ -5,10 +5,10 @@
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { phonemeIds, MAX_IDS } from '../../../packages/voice-kokoro/src/marks.js';
-import vocab from '../../../packages/voice-kokoro/src/vocab.json' with { type: 'json' };
+import { phonemeIds, MAX_IDS } from '../../../components/voice-kokoro/src/marks.js';
+import vocab from '../../../components/voice-kokoro/src/vocab.json' with { type: 'json' };
 
-const need = createRequire(resolve(import.meta.dirname, '../../../packages/voice-kokoro/package.json'));
+const need = createRequire(resolve(import.meta.dirname, '../../../components/voice-kokoro/package.json'));
 const misaki = need('misaki-js') as typeof import('misaki-js');
 const ort = need('onnxruntime-node') as typeof import('onnxruntime-node');
 const [dirArg, countArg, ...configs] = process.argv.slice(2);

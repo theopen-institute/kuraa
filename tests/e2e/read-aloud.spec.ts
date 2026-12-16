@@ -10,7 +10,7 @@ import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
 import { menuOnSelection, rightClickSelection } from './shownMenu.js';
 import { openComponents } from './settings.js';
-import { tinyDocx } from '../../packages/format-office/test/files.js';
+import { tinyDocx } from '../../components/format-office/test/files.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -634,7 +634,7 @@ test('a Word document read aloud from a passage selected: the word being said ma
  * The reader's host half stood in for (its routes: `voices`, `fetch`, `say`), as a person's own host with Kokoro
  * answers them: Kokoro not yet on this computer, then downloading, then ready with one voice; each passage said as a
  * quiet tone, `per` seconds a word, a mark at each. (The routes themselves: voices-routes.test.ts; Kokoro itself:
- * packages/voice-kokoro's test, with its model.)
+ * components/voice-kokoro's test, with its model.)
  */
 async function fakeHostVoices(page: Page, per = 0.2) {
   const state = { phase: 'absent' as 'absent' | 'downloading' | 'ready', polls: 0, said: [] as { voice: string; text: string }[] };

@@ -9,7 +9,7 @@ that settle the order have a part of it, that part is settled and never changes 
 late, on a device long offline, can take back nothing that was settled before it. This page explains how. How
 the app shows the policy (People, Permissions, invite links) is in [Working together](Working-together.md);
 the operations in full are in [docs/policy.md](../policy.md), with the code in
-`packages/host/src/peers/judging.ts` (`evaluateInOrder`) and `packages/host/src/peers/who.ts` (`policyInOrder`).
+`core/host/src/peers/judging.ts` (`evaluateInOrder`) and `core/host/src/peers/who.ts` (`policyInOrder`).
 
 ## What the policy says
 
@@ -78,13 +78,13 @@ longer made (`held`, `witness`, `add`, `remove`) are no longer read
 ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
-reaches every device through any other ([records.ts](../../packages/host/src/peers/records.ts)).
+reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
 
 1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of
    all the records it holds. The same records give the same hash, in any order.
 2. **Different hashes: asked for.** A device whose hash differs sends a `want`, listing what it holds; the
    other sends the records it lacks, and asks once in turn for any it lacks itself
-   ([gossip.ts](../../packages/host/src/peers/gossip.ts)).
+   ([gossip.ts](../../core/host/src/peers/gossip.ts)).
 3. **Each record judged as it comes.** A record signed through and through by its maker (a policy
    operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
    An invite link or a secret is taken only from a device already in. From a stranger, only the records
@@ -97,8 +97,8 @@ reaches every device through any other ([records.ts](../../packages/host/src/pee
 
 **The base puts them in one order.** Each workspace has one **base**, an
 [Autobase](https://github.com/holepunchto/autobase) kept in the git folder's `kuraa/base/` beside the records
-([policyBase.ts](../../packages/host/src/peers/policyBase.ts),
-[baseKeeper.ts](../../packages/host/src/peers/baseKeeper.ts)). Each device that writes to it appends to a log
+([policyBase.ts](../../core/host/src/peers/policyBase.ts),
+[baseKeeper.ts](../../core/host/src/peers/baseKeeper.ts)). Each device that writes to it appends to a log
 of its own, and Autobase puts all the logs in one order, the same on every device. Into it go the policy's
 operations and the records that say who is who as the policy reads them (`key-event`, `vouch`,
 `revoke-key`, `signs`), and the marks of secrets made (`rekey`). Invite links, acknowledgements and
@@ -114,7 +114,7 @@ secret must never go into it. Which secret counts is the one the last mark in th
   where it has none, the owner's devices in the order they came. Always an odd number: one while there are
   one or two to choose from (the owner's laptop and phone: whichever made the workspace), three from three
   on. Never admins as such, who are many and often away. Who writes and who settles follows from the order
-  itself, never from a setting ([policyOrder.ts](../../packages/host/src/peers/policyOrder.ts)).
+  itself, never from a setting ([policyOrder.ts](../../core/host/src/peers/policyOrder.ts)).
 - **Settled** is what most of the indexers have signed. It never changes again: no later change, however old
   its parents, is put before it.
 - **Settling is not deciding.** Indexers make no change and judge none: every device still judges each one
@@ -194,7 +194,7 @@ made at the same time the one giving less counted). Once it holds the base's ord
 
 ## What the policy is used for
 
-- **Commits coming in** ([gate.ts](../../packages/host/src/peers/gate.ts)). Each new commit is judged by who
+- **Commits coming in** ([gate.ts](../../core/host/src/peers/gate.ts)). Each new commit is judged by who
   signed it, against the rules. A file changed by someone who may not change it keeps this device's
   version in the merge; the change stays in the history, listed as *not kept*. A commit by someone taken
   out, or by a key revoked, counts only if it is among the commits their removal named. A server's commits
@@ -234,7 +234,7 @@ The version of the protocol devices speak to each other, which each says in its 
 
 ## What always holds
 
-`packages/host/test/policy-properties.test.ts` checks these over histories made at random, honest and with
+`core/host/test/policy-properties.test.ts` checks these over histories made at random, honest and with
 adversaries (strangers' keys, people taken out who keep going, operations made on an old view of the policy,
 parents no one holds, a rival genesis). For the policy in one order, it checks them on every device whatever
 each holds, in any order Autobase might settle on (parents first):

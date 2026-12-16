@@ -3,7 +3,7 @@
 // just typed; Word is saved as a file, and the files it was made from as a zip. Skipped where Podman is not installed and running.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { podmanWorks } from '../../packages/env-podman/src/index.js';
+import { podmanWorks } from '../../components/env-podman/src/index.js';
 import { E2E } from './env.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';

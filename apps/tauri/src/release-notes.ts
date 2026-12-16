@@ -1,5 +1,5 @@
 // A release's notes as the updates window shows them (0262), the shell's own (0280): the notes change with every
-// release, and the client's renderer (packages/client's releaseNotes.ts, its update notice's) with the client, so the
+// release, and the client's renderer (core/client's releaseNotes.ts, its update notice's) with the client, so the
 // window bundling that one made either a new shell. This one changes only when it, or the markdown-it apps/tauri pins
 // exactly, does. They are the Markdown `pnpm release` had written (0261), in the release's latest.json, which is not
 // signed: made HTML that is safe to put in a page. Any HTML of their own is shown as text, an image as its description

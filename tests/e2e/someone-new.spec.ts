@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
-import { createPerson, readPerson, severalPeople } from '../../packages/host/src/peers/person.js';
+import { DeviceHub, DevicePeople, FIRST, startHub } from '../../core/host/test/kuraa-host.js';
+import { createPerson, readPerson, severalPeople } from '../../core/host/src/peers/person.js';
 import { standardFeatures } from '../../own-components/src/node.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));

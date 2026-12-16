@@ -2,7 +2,7 @@
 // document…, written by the id the document carries, shown as its title as it is now, followed by ⌘-click wherever it
 // is, listed in Linked from, and in a render the document's title.
 import { expect, test, type Page } from '@playwright/test';
-import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { pandocWasm } from '../../components/render-pandoc/src/where.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';

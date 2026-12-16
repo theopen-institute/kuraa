@@ -26,7 +26,7 @@ import { pageRuns, rects, type Run } from './calibrate.ts';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out', 'write');
 const TOKEN = join(homedir(), '.config', 'kuraa-spike', 'remarkable-token');
-const FIX = join(HERE, '..', '..', 'packages', 'device-remarkable', 'test', 'fixtures');
+const FIX = join(HERE, '..', '..', 'components', 'device-remarkable', 'test', 'fixtures');
 const NOTEBOOK = { name: 'Write test notebook', dir: join(FIX, 'notebook'), id: 'b2d78592-a1cd-4a80-91f7-380e54c5f48e' };
 const PDF = { name: 'Write test PDF', dir: join(FIX, 'field-note'), id: '554d7afd-2e5d-47a5-a558-8f78acaba934' };
 /** Kuraa's author, as `.content` names it; the page files hold the same 16 bytes with the first three fields swapped. */

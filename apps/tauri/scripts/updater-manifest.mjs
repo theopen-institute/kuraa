@@ -93,10 +93,10 @@ function history(folder) {
 
 /** How the release's devices speak to each other (link.ts's PROTOCOL), and the oldest they still sync in (MIN_PROTOCOL): 0293. */
 export function protocols() {
-  const link = readFileSync(join(ROOT, 'packages/host/src/peers/link.ts'), 'utf8');
+  const link = readFileSync(join(ROOT, 'core/host/src/peers/link.ts'), 'utf8');
   const read = (name) => {
     const n = new RegExp(`export const ${name} = (\\d+);`).exec(link)?.[1];
-    if (!n) throw new Error(`No ${name} in packages/host/src/peers/link.ts`);
+    if (!n) throw new Error(`No ${name} in core/host/src/peers/link.ts`);
     return Number(n);
   };
   return { protocol: read('PROTOCOL'), minProtocol: read('MIN_PROTOCOL') };

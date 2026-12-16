@@ -4,6 +4,6 @@
 // built in its own repository, never reads it.
 //
 // - KaTeX's stylesheet scoped to the editor's typeset math (0426 §3, 0523): text-editor's build/katexStyles.mjs.
-import { katexScoped } from './packages/text-editor/build/katexStyles.mjs';
+import { katexScoped } from './components/text-editor/build/katexStyles.mjs';
 
 export default { plugins: [katexScoped()] };

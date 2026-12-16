@@ -28,7 +28,7 @@ import console from 'node:console';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
-import { PACKAGE_FOLDERS } from './package-folders.mjs';
+import { OWN_FOLDERS, PACKAGE_FOLDERS } from './package-folders.mjs';
 
 const ROOT = process.env.KURAA_STALE_SPECS_ROOT ?? resolve(import.meta.dirname, '..');
 const E2E = 'tests/e2e';
@@ -47,11 +47,11 @@ const read = (f) => {
 };
 
 // The app's sources: the packages' (Kuraa's own, and the example component in fixtures/, 0839) and the apps', not their
-// tests; the English pack among them. A folder of packages/ or apps/ counts whole; one of fixtures/ only where it is a
+// tests; the English pack among them. A folder of core/, contracts/, components/, tools/ (0844) or apps/ counts whole; one of fixtures/ only where it is a
 // package (the corpus, a platform's ids are fixtures of another kind). What is no source is told within the package (a
 // test's fixtures/ there).
 const ROOTS = new RegExp(`^(${[...PACKAGE_FOLDERS, 'apps'].join('|')})/[^/]+/`);
-const WHOLE = new Set(['packages', 'apps']);
+const WHOLE = new Set([...OWN_FOLDERS, 'apps']);
 const SOURCE = /\.(vue|ts|tsx|js|mjs|cjs|json|html|css|rs|swift)$/;
 const NOT_SOURCE = /(^|\/)(test|tests|e2e|frozen|fixtures|dist|built|node_modules|target|gen)\/|\.(test|spec)\.ts$|\.d\.ts$|(^|\/)package\.json$/;
 const isSource = (f) => {
@@ -62,7 +62,7 @@ const isSource = (f) => {
 const sources = files.filter(isSource);
 // The specs and their helpers; and what they bring (fixtures: documents, components of their own).
 const specFiles = files.filter((f) => f.startsWith(`${E2E}/`) && f.endsWith('.ts') && !f.startsWith(`${E2E}/fixtures/`));
-const fixtures = files.filter((f) => f.startsWith(`${E2E}/fixtures/`) || f.startsWith('tests/fixtures/') || /^(packages|apps)\/[^/]+\/test\/fixtures\//.test(f));
+const fixtures = files.filter((f) => f.startsWith(`${E2E}/fixtures/`) || f.startsWith('tests/fixtures/') || /^(core|contracts|components|tools|apps)\/[^/]+\/test\/fixtures\//.test(f));
 
 // --- String literals -------------------------------------------------------------------------------------------------
 

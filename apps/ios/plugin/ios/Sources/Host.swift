@@ -1,5 +1,5 @@
 // Kuraa on iOS (0221's step 8, 0275, 0291; on Tauri, 0399): the host in a Bare worklet (bare-kit), as the desktop app
-// runs it in Node. The host says on Bare's channel to it, a JSON object a line (packages/host-bare/src/phone.ts): where
+// runs it in Node. The host says on Bare's channel to it, a JSON object a line (core/host-bare/src/phone.ts): where
 // its page is and its access code, or why it could not start; each line of its log; that it has saved and let its
 // devices go, once the app is going to the background. The plugin (KuraaPlugin.swift) shows what it says: its page in
 // Tauri's web view, its render page (render.html, 0300) beside it. Now and then, while it is in the background, the

@@ -10,9 +10,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { podmanWorks } from '../../packages/env-podman/src/index.js';
-import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/where.js';
-import { ASKED_BY } from '../../packages/feature-kit/src/routes.js';
+import { podmanWorks } from '../../components/env-podman/src/index.js';
+import { pandocWasm, typstParts } from '../../components/render-pandoc/src/where.js';
+import { ASKED_BY } from '../../contracts/feature-kit/src/routes.js';
 import { E2E } from './env.js';
 
 const api = (path: string, init: RequestInit = {}) =>

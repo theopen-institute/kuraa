@@ -1,4 +1,4 @@
-// The Tauri app's side of the ShellBridge (packages/client/src/shell.ts), as
+// The Tauri app's side of the ShellBridge (core/client/src/shell.ts), as
 // window.kuraa: what the Electron app's preload offers, run in every page the
 // main window shows, before the page's own scripts (the shell's initialization
 // script, bundled into build/bridge.js). The launcher page uses home and openFolder

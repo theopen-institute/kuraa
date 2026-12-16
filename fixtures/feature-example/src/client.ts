@@ -7,7 +7,7 @@
 //
 // Sealed (0426), as a component from elsewhere is: it imports only what the page shares (the kit, the editor's
 // contract, ProseMirror) and its own files, and every class it draws starts with its id, "marks-" (0426 §3).
-// packages/component-test/test/sealed.test.ts builds and checks it so.
+// tools/component-test/test/sealed.test.ts builds and checks it so.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/page-kit';

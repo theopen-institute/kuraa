@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFName, PDFString, rgb } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { crdtKey, register, remarkable, type DocumentEntry, type Entry, type Remarkable, type RmPage } from 'rmapi-js';
-import { pandocRenderer, pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.ts';
+import { pandocRenderer, pandocWasm, typstParts } from '../../components/render-pandoc/src/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');

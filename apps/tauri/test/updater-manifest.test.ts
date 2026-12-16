@@ -92,7 +92,7 @@ describe('the updater manifest', () => {
     const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', dir, '--os', 'windows']);
     run(['merge', dir]);
-    const link = readFileSync(resolve(import.meta.dirname, '../../../packages/host/src/peers/link.ts'), 'utf8');
+    const link = readFileSync(resolve(import.meta.dirname, '../../../core/host/src/peers/link.ts'), 'utf8');
     const said = (name: string) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(link)![1]);
     expect(read(dir, 'latest.json')).toMatchObject({ protocol: said('PROTOCOL'), minProtocol: said('MIN_PROTOCOL') });
   });

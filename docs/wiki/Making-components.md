@@ -664,7 +664,7 @@ The template's test uses them.
 Kuraa's own components pass the same check as anyone's ([decision 0426](../decisions/0426-every-component-sealed.md)):
 every package with a component's manifest is sealed, its imports kept by the lint to what is shared with every
 component (another component only through its shared contract), and built by the template's `build.mjs` and checked by
-`checkComponent` in `packages/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). The client
+`checkComponent` in `tools/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). The client
 styles and draws none of their classes. A new component is held to this from its first commit, with nothing to list.
 
 ## The contracts' versions

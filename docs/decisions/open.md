@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 387 left for later, in 325 records.
+295 not decided and 389 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 97
+- [Sync, history and backups](#sync-history-and-backups): 99
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
@@ -1587,6 +1587,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0851-what-a-busy-device-typed-comes-in-once.md#later)):
 
 - Four seeds still time out, as they did before this record.
+
+### [0859](0859-a-rotated-key-packs-in-a-new-log.md) A rotated key packs in a new log
+
+*Later* ([Later](0859-a-rotated-key-packs-in-a-new-log.md#later)):
+
+- The old log stays in the device's own store, and on its carriers, while its person reads the space.
+- The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to a new log.
 
 ## Identity, keys and permissions
 

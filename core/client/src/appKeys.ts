@@ -96,10 +96,6 @@ export function useAppKeys(ctx: AppKeysContext) {
       // The active pane split right, or down (0489).
       e.preventDefault();
       ctx.splitPane(k(APP_KEYS.beside) ? 'right' : 'down');
-    } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
-      // Back and forward in the active pane's tab (0192).
-      e.preventDefault();
-      ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
     } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && state.fileOps().undo(!k(APP_KEYS.undo))) {
       // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
       e.preventDefault();
@@ -114,6 +110,18 @@ export function useAppKeys(ctx: AppKeysContext) {
     }
   };
 
+  // Back and forward in the active pane's tab (0192), before anything in the page has the keys: they are never a
+  // component's, and an editor took ⌃⌘← for a step left (ProseMirror selected a horizontal line just before the
+  // cursor, and the tab stayed where it was). While a dialog is open they wait, as the page's keys do.
+  const onGoKey = (e: KeyboardEvent) => {
+    if (handedOn(e) || !ready.value || dialogOpen()) return;
+    const back = keyMatches(e, APP_KEYS.back);
+    if (!back && !keyMatches(e, APP_KEYS.forward)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ctx.goTab(back ? -1 : 1);
+  };
+
   /** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
   function onMouseBack(e: MouseEvent) {
     if ((e.button !== 3 && e.button !== 4) || !ready.value || dialogOpen()) return;
@@ -125,6 +133,7 @@ export function useAppKeys(ctx: AppKeysContext) {
   onMounted(() => {
     window.addEventListener('keydown', onBackspace);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onGoKey, true);
     window.addEventListener('mouseup', onMouseBack);
     const shell = ctx.shell();
     // The desktop app's own menus: Settings… (its menu bar icon's, 0244) is the page's, as in a browser. New Document,
@@ -163,6 +172,7 @@ export function useAppKeys(ctx: AppKeysContext) {
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onBackspace);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', onGoKey, true);
     window.removeEventListener('mouseup', onMouseBack);
   });
   /** The page's keys, for a key that reaches them another way (0526: one an editor gave away, kept from it). */

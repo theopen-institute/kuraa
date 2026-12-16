@@ -367,3 +367,25 @@ test('panes of any shape (0489): split down and along an edge by dragging; a pan
   await expect(page.locator('h1.editor-title')).toHaveCount(3);
   await expect.poll(() => shape(page)).toEqual(swapped);
 });
+
+test('Back and Forward by their keys from the text, the cursor just after a horizontal rule', async ({ page }) => {
+  const folder = `runs/rule-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'At the quay.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Above.\n\n---\n\nBelow the rule.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const title = page.getByTestId('pane').first().locator('h1.editor-title');
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await expect(title).toHaveText('Arrival');
+  await page.getByTestId(`file:${folder}/b.md`).click();
+  await expect(title).toHaveText('Boats');
+
+  // The cursor at the start of the paragraph after the rule: the editor would take the key as a step left, onto the
+  // rule; the app's keys are had first.
+  const below = page.getByTestId('editor').locator('p', { hasText: 'Below the rule.' });
+  await below.click();
+  await page.keyboard.press(KEYS.lineStart);
+  await page.keyboard.press(MAC ? 'Control+Meta+ArrowLeft' : 'Alt+ArrowLeft');
+  await expect(title).toHaveText('Arrival');
+  await page.keyboard.press(MAC ? 'Control+Meta+ArrowRight' : 'Alt+ArrowRight');
+  await expect(title).toHaveText('Boats');
+});

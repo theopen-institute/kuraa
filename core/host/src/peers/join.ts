@@ -163,8 +163,6 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
-  // Nothing written in it until some of the workspace's history is here (0846): what was would begin a history of its own.
-  if (!o.inPlace) await awaitHistory(stateDir);
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -343,6 +341,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     // link (Members.historyKeyed) or by a member's device sealing it for this one.
     if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`))) {
       await writeAtomic(join(await git.gitDir(), 'HEAD'), `ref: refs/heads/${branch}\n`);
+      // Nothing written in it until some of the workspace's history is here (0846): what was would begin a history of its own.
+      await awaitHistory(stateDir);
       log(`joined: ${dir} on ${branch}, let in by ${from}: its history comes from the workspace's devices${(await node.identity.policy()).sealed ? ' or its sealed packs' : ''}`);
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
@@ -549,8 +549,6 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
-  // Nothing written in it until some of the workspace's history is here (0846), as a join's.
-  await awaitHistory(stateDir);
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
@@ -655,6 +653,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     let sealedWait = false;
     if (o.keep && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
       log(`copied: ${dir} on ${branch}, from ${fromName}, which carries the workspace sealed: its history comes from the sealed packs`);
+      // Nothing written in it until some of its history is here (0846), as a join's.
+      await awaitHistory(stateDir);
       sealedWait = true;
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);

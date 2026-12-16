@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 389 left for later, in 326 records.
+293 not decided and 389 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,9 +16,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 99
+- [Sync, history and backups](#sync-history-and-backups): 98
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1345,7 +1345,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done here](0383-a-phone-keeps-a-personal-backup.md#not-done-here)):
 
-- A background round that fetches from the backup: as well as from devices (0327's `round`).
 - A key the phone makes (way 4), for someone who wants no token.
 
 ### [0400](0400-waking-a-phone-to-sync.md) Waking a phone to sync
@@ -1365,13 +1364,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Left](0421-one-object-database-per-repository.md#left)):
 
 - Why `odb()` is never collected is es-git's, as 0404's was; another of its methods returning a wrapper per call (`index()`, `config()`, `revwalk()`) may hold memory alike.
-
-### [0422](0422-the-personal-backup-a-persons-feature.md) The personal backup, a person's feature on the core's copying
-
-*Not decided* ([Not decided here](0422-the-personal-backup-a-persons-feature.md#not-decided-here)):
-
-- Restoring a workspace from a backup (0418's "places to get a workspace from", on the welcome).
-- A background round that fetches from a backup on a phone (0383): as before.
 
 ### [0461](0461-your-workspaces-say-how-far-heard.md) Your workspaces offered where one is added, saying how far this device has heard
 
@@ -1594,6 +1586,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The old log stays in the device's own store, and on its carriers, while its person reads the space.
 - The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to a new log.
+
+### [0861](0861-a-phones-round-syncs-with-its-backup.md) A phone's round in the background syncs with its backup too
+
+*Not decided* ([Not decided](0861-a-phones-round-syncs-with-its-backup.md#not-decided)):
+
+- Whether a round should reach the backup before the devices where none of them has been seen for a long while (the laptop shut for the weekend): the devices are waited on until the last eight seconds now.
+
+*Later* ([Later](0861-a-phones-round-syncs-with-its-backup.md#later)):
+
+- Tried on the iPhone over days: how often a round reaches the backup in its time, from the round lines.
 
 ## Identity, keys and permissions
 
@@ -1998,7 +2000,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0726-workspaces-opened-in-turn.md#not-decided)):
 
 - Whether a workspace is served before it starts syncing with its devices (the 1.1 s), which a document opened meanwhile would then join live editing without: to measure on the phone with the steps' times first.
-- Two workspaces on the owner's iPhone began settling in a new base and stopped for good, again and again every second or two (`peers: settling begun again … stopped for good`), work that never ends while the app runs:…
 
 ### [0742](0742-disk-use-in-settings-host.md) Disk use in Settings › Host
 

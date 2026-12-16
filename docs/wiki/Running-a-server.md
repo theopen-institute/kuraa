@@ -48,6 +48,10 @@ neither publishes nor unpublishes, and a page unpublished is gone from every ser
 - **Its key**, `~/.kuraa/server-data/signing.json`, and the device keys, `devices/`. The key **is**
   the server: copied to a new computer, the server is the same server there, in every workspace.
   Whoever has a copy of it can act as the server, so keep the backup encrypted.
+- **Its relay's key**, `relay.json` beside it. Its members name the server's relay in invite links and in their
+  answers to devices that come, so a device joining gets through the server where it cannot connect to them directly
+  ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Lost, a new one is made; links made before name
+  the old one, and devices joining by them connect without it, as before.
 - **Not the workspaces.** Every member has a copy, and the owner's computers have all of it. A server
   whose disk is lost copies each workspace again when it is invited back.
 

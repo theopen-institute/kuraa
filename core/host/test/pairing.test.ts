@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import HyperDHT from 'hyperdht';
 import crypto from 'hypercore-crypto';
+import { Relay } from '../src/peers/relay.js';
 import { ATTEMPTS, PAIR_PROTOCOL, PairError, WORDS, dropAhead, formatCode, localOpaque, makeCode, offerAhead, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
 
 let testnet: Testnet;
@@ -52,6 +53,23 @@ describe('pairing', () => {
     const got = await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 });
     expect(got).toEqual({ kind: 'invite', line: invite });
     expect(await offer.done).toBe('paired');
+  }, 40_000);
+
+  it('names the link’s relay in its answer (0850), gone through by whoever types the words', async () => {
+    const relayDht = new HyperDHT({ bootstrap: bootstrap() });
+    const relay = new Relay(relayDht, HyperDHT.keyPair(), true);
+    await relay.start();
+    try {
+      const offer = offerPairing('invite', invite, { bootstrap: bootstrap(), relays: [relay.key] });
+      await offer.ready;
+      expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await offer.done).toBe('paired');
+      const stats = (relay as unknown as { relay: { stats: { pairings: { matched: number } } } }).relay.stats;
+      expect(stats.pairings.matched).toBeGreaterThan(0);
+    } finally {
+      await relay.close();
+      await relayDht.destroy();
+    }
   }, 40_000);
 
   it('hands the line over from a swarm made ahead (0837), which nothing reaches before it is taken', async () => {

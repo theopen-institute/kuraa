@@ -92,6 +92,15 @@ export async function redeemed(host: Pick<PersonHere, 'options'> | import('./pee
   return got.line;
 }
 
+/** The relays an invite link names (0053, 0850), none where it cannot be read. */
+async function linkRelays(link: string): Promise<string[]> {
+  try {
+    return (await import('./peers/invite.js')).decodeLink(link).hints?.relays ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Words typed where a device's own are shown now (0454): where they go instead. */
 export const WORDS_SHOWN_HERE = 'Words are shown here now: on the device holding your identity, type them under Settings › You › Add a device…';
 
@@ -161,7 +170,10 @@ export const pairingRoutes: Route<PersonHere>[] = [
     for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
     const { OFFER_MS, offerAhead, offerPairing } = await pairing();
     const bootstrap = bootstrapOf(host);
-    const offer = offerPairing(kind, shown, { bootstrap, opaque: host.options.opaque, ...(answer ? { answer } : {}) });
+    // An invite link's relays (0850: its workspace's server's), named in the offer's answer, so that the computer
+    // typing the words gets through one where the two cannot connect directly.
+    const relays = kind === 'invite' ? await linkRelays(shown) : [];
+    const offer = offerPairing(kind, shown, { bootstrap, opaque: host.options.opaque, relays, ...(answer ? { answer } : {}) });
     // Shown only once it can be found by them (0748): words typed before the offer was announced found no one. Until
     // then the page says it is making a code.
     let late: NodeJS.Timeout | undefined;

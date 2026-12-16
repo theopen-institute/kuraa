@@ -14,7 +14,9 @@
 // someone to join later, and the same link as four words (0171), made at once,
 // to read out to someone joining now. Once the words are used, that is said
 // plainly in their place (0518): they have the link and are joining, then who
-// was let in by it, as the link's record says.
+// was let in by it, as the link's record says. A link that goes through the
+// workspace's server (0850) is the surer way in, now as well as later: it is
+// offered first, saying so, and its words are made only when asked for.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
@@ -48,7 +50,7 @@ const offersReading = computed(() => notSyncing.value || (admin.value && changer
 const reading = computed(() => offersReading.value && may.value === 'read');
 /** Whether you may invite people as admins: the owner (0070). */
 const assignsAdmins = ref(false);
-const made = shallowRef<{ id: string; code: string; once: boolean; expires: number } | null>(null);
+const made = shallowRef<{ id: string; code: string; once: boolean; expires: number; throughServer: boolean } | null>(null);
 const links = shallowRef<InviteLinkInfo[]>([]);
 const busy = ref(false);
 const copied = ref(false);
@@ -122,8 +124,9 @@ async function create() {
   try {
     const r = await props.api.createLink({ hours: EXPIRY[expiry.value]!.hours, once: forWhom.value === 'one', role: asAdmin.value && forWhom.value === 'one' && !reading.value ? 'admin' : 'member', changes: !reading.value });
     if (reading.value) changers.value = 'chosen';
-    made.value = { id: r.id, code: r.link, once: r.once, expires: r.expires };
-    words.value = true;
+    made.value = { id: r.id, code: r.link, once: r.once, expires: r.expires, throughServer: !!r.throughServer };
+    // Its words at once (0515), unless the link goes through a server (0850): the surer way then, words only if asked.
+    words.value = !r.throughServer;
     await loadLinks();
   } catch (e) {
     error.value = e;
@@ -239,8 +242,9 @@ function escape() {
       <!-- Two ways in (0515): the link, sent for later; its words, read out for now. -->
       <template v-else>
         <section class="invite-way" data-testid="invite-later" aria-labelledby="invite-later-title">
-          <h3 id="invite-later-title">{{ S.invite.later }}</h3>
+          <h3 id="invite-later-title">{{ made.throughServer ? S.invite.laterServer : S.invite.later }}</h3>
           <p class="naming-hint">{{ S.invite.laterAbout(made.once, until) }}</p>
+          <p v-if="made.throughServer" class="naming-hint" data-testid="invite-through-server">{{ S.invite.throughServer }}</p>
           <textarea :value="made.code" readonly rows="3" spellcheck="false" aria-labelledby="invite-later-title" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
           <div class="menu-actions">
             <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>
@@ -248,7 +252,7 @@ function escape() {
           </div>
         </section>
         <section class="invite-way" data-testid="invite-now" aria-labelledby="invite-now-title">
-          <h3 id="invite-now-title">{{ S.invite.now }}</h3>
+          <h3 id="invite-now-title">{{ made.throughServer ? S.invite.nowServer : S.invite.now }}</h3>
           <!-- The words used (0518): said in their place, unmistakably, then who was let in. -->
           <template v-if="handed">
             <div class="invite-handed" role="status" data-testid="invite-handed" :data-state="joinedBy ? 'in' : 'joining'">
@@ -264,7 +268,7 @@ function escape() {
           </template>
           <PairingCode v-else-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" @paired="wordsUsed" />
           <template v-else>
-            <p class="naming-hint">{{ S.invite.nowAbout }}</p>
+            <p class="naming-hint">{{ made.throughServer ? S.invite.nowServerAbout : S.invite.nowAbout }}</p>
             <div class="menu-actions">
               <button type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
             </div>

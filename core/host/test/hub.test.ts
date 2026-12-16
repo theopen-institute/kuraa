@@ -754,7 +754,7 @@ describe('a hub', () => {
     const { workspace } = (await res.json()) as { workspace: { id: string; path: string; peers: boolean; name: string } };
     // Called what it calls itself: nobody joining names it.
     expect(workspace).toMatchObject({ id: 'shared-workspace', name: 'Ada’s notes', peers: true });
-    // Its folder called by that name (0846), not by the id it was joined under, which stays.
+    // Its folder called by that name (0847), not by the id it was joined under, which stays.
     expect(basename(workspace.path)).toBe('ada-s-notes');
     expect(existsSync(join(dirname(workspace.path), 'shared-workspace'))).toBe(false);
     expect(await (await call(h, `/w/${workspace.id}/api/workspace`)).json()).toMatchObject({ name: 'Ada’s notes', named: true });
@@ -766,7 +766,7 @@ describe('a hub', () => {
     // Renamed here, for everyone: a commit crediting who did it, which reaches Ada's device.
     const renamed = await call(h, `/w/${workspace.id}/api/workspace/name`, { method: 'PATCH', body: JSON.stringify({ name: '  Field   notes ', by: { name: 'Bo', email: 'bo@example.org' } }) });
     expect(await renamed.json()).toEqual({ name: 'Field notes' });
-    // Its folder follows (0846): closed, moved and opened again, its history with it.
+    // Its folder follows (0847): closed, moved and opened again, its history with it.
     const row = async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { path: string; opening?: boolean }[] }).workspaces[0]!;
     const folderCalled = (name: string) => until(async () => {
       const r = await row();
@@ -790,7 +790,7 @@ describe('a hub', () => {
     expect((await call(h, `/w/${workspace.id}/api/workspace/name`, { method: 'PATCH', body: JSON.stringify({ name: 'x'.repeat(101) }) })).status).toBe(400);
   });
 
-  it('calls a folder it named by its workspace’s name, as it opens and as it is renamed; leaves one the person chose (0846)', async () => {
+  it('calls a folder it named by its workspace’s name, as it opens and as it is renamed; leaves one the person chose (0847)', async () => {
     const root = temp('kuraa-hub-');
     const repo = (dir: string, name: string) => {
       mkdirSync(join(dir, '.kuraa'), { recursive: true });
@@ -800,7 +800,7 @@ describe('a hub', () => {
       git(dir, 'add', '-A');
       git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initialise workspace');
     };
-    // Joined before 0846: called by the id it was joined under. Beside it, one the person put there and opened as it was,
+    // Joined before 0847: called by the id it was joined under. Beside it, one the person put there and opened as it was,
     // and one they renamed themselves, found again where they put it.
     repo(join(root, 'shared-workspace'), 'App Testing');
     repo(join(root, 'My Thesis'), 'Thesis');

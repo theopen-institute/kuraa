@@ -3,7 +3,7 @@
 // moved (its bookmark, or Find it…: step 3); a folder opened as a workspace (Open a folder…), a copy of another
 // device's or a duplicate asked about first (0696); the computer's folders listed for the owner to choose one; and a
 // workspace moved out of a folder a cloud storage service keeps (0103); a folder Kuraa named called by its workspace's
-// name, and moved as it is renamed (0846).
+// name, and moved as it is renamed (0847).
 import { existsSync, realpathSync } from 'node:fs';
 import { isThereFollowing, reservedName } from './base/files.js';
 import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
@@ -182,7 +182,7 @@ export class HubFolders {
     e.dir = found.path;
     // Made again once it is open (notePlace), for where it is now.
     delete e.bookmark;
-    // Where the person put it, called what they called it: no longer by its name (0846).
+    // Where the person put it, called what they called it: no longer by its name (0847).
     e.follows = false;
     await this.p.table.save();
     this.p.log(`[${e.id}] its folder was moved, from ${from} to ${found.path}: found by its bookmark, and followed`);
@@ -211,7 +211,7 @@ export class HubFolders {
       await this.p.table.closeHost(id).catch(() => undefined);
       const from = e.dir;
       delete e.bookmark;
-      // Where the person put it, called what they called it: no longer by its name (0846).
+      // Where the person put it, called what they called it: no longer by its name (0847).
       e.follows = false;
       await this.p.table.relocate(id, dir);
       this.p.log(`[${e.id}] its folder was moved, from ${from} to ${dir}: found, and followed`);
@@ -432,7 +432,7 @@ export class HubFolders {
   }
 
   /**
-   * Where a workspace's folder goes for its name (0846): one that follows it (Entry.follows; not said, one Kuraa named, in
+   * Where a workspace's folder goes for its name (0847): one that follows it (Entry.follows; not said, one Kuraa named, in
    * the folder new workspaces go in and called by its id) is called by its name, as a new one is (slugOf), or by it and a
    * number where another has that. Null where it stays: one the person chose or moved, one elsewhere, a server's, one
    * whose workspace says no name yet, one called so already (by its name, or by it and a number).
@@ -452,7 +452,7 @@ export class HubFolders {
   }
 
   /**
-   * A listed workspace's folder called by its name (0846, folderForName) as it opens, before anything opens in it: renamed
+   * A listed workspace's folder called by its name (0847, folderForName) as it opens, before anything opens in it: renamed
    * where it is, its history told where it is now (0700), its bookmark made again, its entry following. `letGo`: what has it
    * open already (a node that has just joined it), let go of first; whether it was. A folder that cannot be renamed is
    * left as it is, saying why, and tried again as it next opens.
@@ -480,7 +480,7 @@ export class HubFolders {
   }
 
   /**
-   * An open workspace renamed (0846), here or on another device: where its folder is to follow, closed (its edits written
+   * An open workspace renamed (0847), here or on another device: where its folder is to follow, closed (its edits written
    * and committed) and opened again, its opening calling its folder by its new name (followName). In the list's turn once
    * it is not opening, as a move out of a cloud is.
    */

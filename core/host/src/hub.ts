@@ -869,7 +869,7 @@ export class Hub implements HubServed, HubParts {
       if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.places.repositoryChecked(e);
-      // Its folder called by its name (0846), before anything opens in it: a node that has just joined it, open in it,
+      // Its folder called by its name (0847), before anything opens in it: a node that has just joined it, open in it,
       // let go of first (its host connects anew).
       steps.begin('calling its folder by its name');
       if (!init && (await this.places.followName(e, joined ? () => joined!.close() : undefined))) joined = undefined;
@@ -1056,11 +1056,11 @@ export class Hub implements HubServed, HubParts {
     if (!this.table.holds(e)) return;
     void this.table.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
     void this.here.tell({ kind: 'renamed', workspace: e.id, name });
-    // Its folder called by its new name (0846): closed and opened again for it, where it follows its name.
+    // Its folder called by its new name (0847): closed and opened again for it, where it follows its name.
     if (this.places.folderForName(e, name)) void this.places.reopenForName(e.id).catch((err: Error) => this.log(`[${e.id}] its folder could not follow its name: ${err.message}`));
   }
 
-  /** Whether a folder is one a workspace being joined or copied here is made in, not on the list yet (0846). */
+  /** Whether a folder is one a workspace being joined or copied here is made in, not on the list yet (0847). */
   private folderBeingMade(dir: string): boolean {
     const at = resolve(dir);
     return [...this.joining.reserved].some((id) => resolve(join(this.root, id)) === at) || [...this.joining.copying.values()].some((c) => resolve(c.dir) === at);

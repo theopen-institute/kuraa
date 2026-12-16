@@ -121,7 +121,7 @@ workspaces follows. A workspace made before then goes by what each device calls 
 first shared (its first invite link names it, as that device calls it) or renamed. Two renames at
 once keep the first of them, the same on every device, until someone renames it again.
 
-**Its folder is called by its name** ([0846](../decisions/0846-a-folder-called-by-its-workspaces-name.md)):
+**Its folder is called by its name** ([0847](../decisions/0847-a-folder-called-by-its-workspaces-name.md)):
 `Field notes` is in `field-notes` (or `field-notes-2`, where that folder is taken), a joined workspace
 as soon as it is copied, and a renamed one is moved with its name, on every device it is on (closed
 and opened again for it, a moment's wait). Only folders Kuraa named, in the folder new workspaces go

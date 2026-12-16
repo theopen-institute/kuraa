@@ -1108,9 +1108,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
 - The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
 
-### [0846](0846-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
+### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
 
-*Not decided* ([Not decided](0846-a-folder-called-by-its-workspaces-name.md#not-decided)):
+*Not decided* ([Not decided](0847-a-folder-called-by-its-workspaces-name.md#not-decided)):
 
 - Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
 

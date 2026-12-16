@@ -321,7 +321,7 @@ export interface Entry {
   /** A bookmark of its folder (0700 step 3: the platform's `bookmarks`, on a Mac), by which a folder moved or renamed on its disk is found again. */
   bookmark?: string;
   /**
-   * Whether its folder follows its name (0846): called by it, and moved as the workspace is renamed. Not said: one Kuraa
+   * Whether its folder follows its name (0847): called by it, and moved as the workspace is renamed. Not said: one Kuraa
    * named (in the folder new workspaces go in, called by its id), as every one made, joined or copied is at first. False
    * once the person has moved or renamed the folder themselves, found again where they put it.
    */

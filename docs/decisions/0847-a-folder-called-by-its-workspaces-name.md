@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0061]
 ---
-# 0846 · A folder called by its workspace's name
+# 0847 · A folder called by its workspace's name
 
 **Status: decided by the owner (2026-12-16); built.** Seeing `shared-workspace`, `shared-workspace-2` and
 `shared-workspace-3` in their Kuraa Workspaces folder, holding *App Testing*, *Notes* and *Past Papers*: *"why are

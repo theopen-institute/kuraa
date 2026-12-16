@@ -98,7 +98,7 @@ In the server's data folder, unless said otherwise. See [Servers](Servers.md).
 | **Certificates** | Let's Encrypt's, renewed in the folder; or your own files (`--tls-cert`, `--tls-key`) | HTTPS for the server's page |
 
 The data folder holds the workspaces a server keeps, and the policy, in plain: encrypt the server's disk
-([Running a server](../running-a-server.md)).
+([Running a server](Running-a-server.md)).
 
 ## Releasing Kuraa
 

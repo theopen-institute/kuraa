@@ -1,6 +1,6 @@
 // A workspace's policy: who is in it, in which groups, as admins or members
 // (docs/decisions/0066-permissions-without-a-centre.md; how it is worked out:
-// docs/policy.md; the code that does it: judging.ts; the operations as signed
+// docs/wiki/Policy-in-full.md; the code that does it: judging.ts; the operations as signed
 // and as they travel: policyOps.ts).
 //
 // The policy is a history of signed operations, each naming the operations its

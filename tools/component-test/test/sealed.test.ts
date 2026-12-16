@@ -2,7 +2,7 @@
 // component's manifest (a host or a page half), read from the packages themselves, as the lint reads them, so a new one
 // is sealed from its first commit. For each:
 //
-// - its halves are built by the template's build (templates/component/build.mjs: with Vite and Vue's plugin, what
+// - its halves are built by the template's build (tools/component-template/build.mjs: with Vite and Vue's plugin, what
 //   feature-kit's table shares left out by exact name, everything else built in), so what is checked is what an
 //   author gets;
 // - the bundle brings no stylesheet (its look is its page part's `styles`, from its styles.css) and its page half
@@ -23,12 +23,12 @@ import { KITS } from '../src/kits.js';
 import { packageDir } from '../../../scripts/package-folders.mjs';
 
 const PACKAGES = join(import.meta.dirname, '../../../components');
-const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
+const TEMPLATE = join(import.meta.dirname, '../../../tools/component-template/build.mjs');
 
 interface Manifest { id: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
 interface Package { name: string; version: string; kuraa?: Manifest; dependencies?: { [name: string]: string }; optionalDependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
 
-/** The template's build (templates/component/build.mjs), as an author runs it. */
+/** The template's build (tools/component-template/build.mjs), as an author runs it. */
 type BuildComponent = (root: string, o: { outDir: string; host?: string; page?: string }) => Promise<void>;
 
 /** A package of Kuraa's own by its folder's name, in whichever of core/, contracts/, components/, tools/ it is (0844). */

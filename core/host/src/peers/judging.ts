@@ -1,4 +1,4 @@
-// How a workspace's policy is worked out from its operations (0066; docs/policy.md): from the fresh start it is pinned
+// How a workspace's policy is worked out from its operations (0066; docs/wiki/Policy-in-full.md): from the fresh start it is pinned
 // to (0712), in one order, the base's (0504), or where there is none parents first, then by hash (linearOrder, 0616),
 // each operation judged by everything before it (refusal), by one set of rules, and applied if it counts (effect). A
 // workspace pinned to a genesis with no start is judged no more (0712, step 5): it waits for its owner. What each
@@ -26,7 +26,7 @@ export interface PolicyContext {
 }
 
 /**
- * The policy (see the top of this file, and docs/policy.md), in one order (0504): each operation judged by everything
+ * The policy (see the top of this file, and docs/wiki/Policy-in-full.md), in one order (0504): each operation judged by everything
  * before it in `order` (the base's, the same on every device; where there is none, linearOrder's: 0616), not by its own
  * past; none made at the same time as another, so no restrictive wins (0078) and nothing narrowed together: one not
  * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin, the spaces

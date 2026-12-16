@@ -1,7 +1,7 @@
 // The identity's acts as the signer reads them (0743, step 5; changes 0578): an act the person starts is declared with
 // the ask for the identity's key (`keyStore.unlockHold`), and the app's signer words the dialog asking that it is them
 // from it, not from the host's words, then signs with that key, for that act, only what the act signs. The same rules
-// in apps/signer's acts.rs, checked against these by the shared vectors (fixtures/signer/vectors.json, `acts`); here,
+// in core/signer's acts.rs, checked against these by the shared vectors (fixtures/signer/vectors.json, `acts`); here,
 // every signature of the identity's in an act is checked by them too (signer.ts), so that an act declared wrongly is
 // found in the host's own tests, and not first by a person whose app refuses it.
 //

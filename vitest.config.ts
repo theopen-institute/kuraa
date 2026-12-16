@@ -6,7 +6,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const TESTS = ['core/*/test/**/*.test.ts', 'contracts/*/test/**/*.test.ts', 'components/*/test/**/*.test.ts', 'tools/*/test/**/*.test.ts', 'fixtures/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'templates/*/test/**/*.test.ts'];
+const TESTS = ['core/*/test/**/*.test.ts', 'contracts/*/test/**/*.test.ts', 'components/*/test/**/*.test.ts', 'tools/*/test/**/*.test.ts', 'fixtures/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts'];
 
 // Two projects (0193), and a third for builds (below): integration, the tests that start a host or a server or open real network
 // connections (the slow ones: most of the suite's time), and unit, the rest. Told apart by what a

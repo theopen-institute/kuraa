@@ -51,7 +51,7 @@ browser: the core cannot tell them apart from what it remembers.
 The store 0201 called "likeliest" is a **workspace**, a git repository, kept beside your identity
 (`~/.kuraa/you/`, by `person.json`), whose policy has you as its owner and no one else. Your
 computers are in it as your devices are in any workspace: by a signing key your identity vouches for
-([policy](../policy.md), *Which devices are in*). Everything a workspace already does, it does:
+([policy](../wiki/Policy-in-full.md), *Which devices are in*). Everything a workspace already does, it does:
 
 - **Kept in step by the code that syncs workspaces**: found by a topic from its secret, connections
   encrypted, only fetching, merges the same on every device (0025, 0028, 0050).

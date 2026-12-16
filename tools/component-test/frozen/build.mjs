@@ -1,4 +1,4 @@
-// The frozen test components (0434 §7), each built once by the template's build (templates/component/build.mjs), as an
+// The frozen test components (0434 §7), each built once by the template's build (tools/component-template/build.mjs), as an
 // author builds one, into its built/, which is committed and never made again: frozen.test.ts runs each against today's
 // host and page, so that the major it was built against still working is a tested claim.
 //
@@ -9,7 +9,7 @@ import console from 'node:console';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { buildComponent } from '../../../templates/component/build.mjs';
+import { buildComponent } from '../../../tools/component-template/build.mjs';
 
 const names = process.argv.slice(2);
 if (!names.length) throw new Error('Which? node tools/component-test/frozen/build.mjs <folder> (one of its folders without built/)');

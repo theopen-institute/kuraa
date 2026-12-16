@@ -11,7 +11,7 @@ changes: [0066, 0072]
 
 *Since [0078](0078-restrictive-wins.md):* legacy geneses and seals count for nothing: a workspace from before is worked out the one last time and founded again by its owner. There are no attestations to expire.
 
-> Changes how the policy counts geneses, seals and joins ([docs/policy.md](../policy.md),
+> Changes how the policy counts geneses, seals and joins ([Policy in full](../wiki/Policy-in-full.md),
 > [0066](0066-permissions-without-a-centre.md), [0072](0072-ranks-devices-and-changes-not-kept.md)),
 > how rooms start again from a changed file ([0027](0027-room-seeds.md), [0057](0057-opening-files-quickly.md)),
 > how merges run ([0025](0025-merging.md)), how footnotes are kept ([0008](0008-markdown-cues.md))

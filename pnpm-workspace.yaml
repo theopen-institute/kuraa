@@ -9,7 +9,6 @@ packages:
   - apps/*
   # Kuraa's own components, as the programs pass them: made from their manifests at install (0841).
   - own-components
-  - templates/*
 allowBuilds:
   core-js: false
   esbuild: true

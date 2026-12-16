@@ -1,5 +1,5 @@
 {
-  "$comment": "What each role's key signs (0743): the kinds of signed text, by their first field. Read by the host's signer (signerCore.ts) and the app's (apps/signer): change it here, for both. ownKey: kinds a device's key signs only for itself (their second field is the key they speak of). serverAdd: what a server-add proof is, by its second field, for each role. opens: what the signer opens and gives the host, by what it was sealed for (0802, xwing-2: its purpose, bound to it as it was sealed); an epoch's lockbox is opened into the signer alone, never by such an ask.",
+  "$comment": "What each role's key signs (0743): the kinds of signed text, by their first field. Read by the host's signer (signerCore.ts) and the app's (core/signer): change it here, for both. ownKey: kinds a device's key signs only for itself (their second field is the key they speak of). serverAdd: what a server-add proof is, by its second field, for each role. opens: what the signer opens and gives the host, by what it was sealed for (0802, xwing-2: its purpose, bound to it as it was sealed); an epoch's lockbox is opened into the signer alone, never by such an ask.",
   "roles": {
     "identity": [
       "kuraa-identity",

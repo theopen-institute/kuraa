@@ -1,4 +1,4 @@
-// What a signer was asked to sign (0743, step 5): the signer inside the host keeps it as the app's does (apps/signer's
+// What a signer was asked to sign (0743, step 5): the signer inside the host keeps it as the app's does (core/signer's
 // signed.rs, tested there with the same cases): counted by role, kind and key, the last few hundred kept, refused or not.
 import crypto from 'hypercore-crypto';
 import { describe, expect, it } from 'vitest';

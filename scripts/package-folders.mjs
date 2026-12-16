@@ -1,10 +1,11 @@
 // Where the repository's packages of code are, for the tools that go through all of them (0839, 0844): Kuraa's own by
 // what each is, in core/ (what runs Kuraa: the kernel, the host, the page, the sessions, the server), contracts/ (what a
 // component is written against: the kits, the shared lines and look), components/ (every one with a manifest: the
-// features, the formats, the providers, the language pack) and tools/ (what a component's author builds and tests
-// with); and in fixtures/ a component as from elsewhere, the example authors copy (feature-example), held to every rule
+// features, the formats, the providers, the language pack) and tools/ (what a component's author starts from, builds
+// and tests with: the template, the test kit); the signer in core/, a Rust program, is no package of these (no
+// package.json); and in fixtures/ a component as from elsewhere, the example authors copy (feature-example), held to every rule
 // Kuraa's own are. A folder in fixtures/ without a package.json is a fixture of another kind (the corpus, a platform's
-// ids), not a package. The apps (apps/), the templates (templates/) and own-components/ are not among them.
+// ids), not a package. The apps (apps/) and own-components/ are not among them.
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 

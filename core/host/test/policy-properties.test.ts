@@ -1,4 +1,4 @@
-// The policy's properties, over histories made at random (docs/policy.md; decisions 0072, 0078).
+// The policy's properties, over histories made at random (docs/wiki/Policy-in-full.md; decisions 0072, 0078).
 //
 // Several devices make operations, each on the policy as it knows it, and pass
 // what they hold to one another now and then, so operations are made at the
@@ -13,7 +13,7 @@
 // A second key of Bo's, acting as any of his, on old views too.
 // Whatever happens,
 // every device that holds the same operations must come to the same policy, and
-// that policy must keep the rules docs/policy.md sets out.
+// that policy must keep the rules docs/wiki/Policy-in-full.md sets out.
 //
 // The seeds are fixed (KURAA_FUZZ_SEED changes them), so a failure is found again.
 import { describe, expect, it } from 'vitest';
@@ -355,7 +355,7 @@ function causalOrder(entries: PolicyEntry[], seed: number): PolicyEntry[] {
   return out;
 }
 
-/** The rules of docs/policy.md as they read in one order (0504): what breaks them. */
+/** The rules of docs/wiki/Policy-in-full.md as they read in one order (0504): what breaks them. */
 function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): string[] {
   const out: string[] = [];
   const ws = p.groups.get(WORKSPACE)!;

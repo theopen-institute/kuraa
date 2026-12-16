@@ -7,7 +7,7 @@ changes: [0078]
 
 > Supersedes in part [0078](0078-restrictive-wins.md) (workspaces from before 0066 founded again,
 > and the operations retired then read so a history that has them stays whole) and
-> [0066](0066-permissions-without-a-centre.md) (trustees). [docs/policy.md](../policy.md) says what
+> [0066](0066-permissions-without-a-centre.md) (trustees). [Policy in full](../wiki/Policy-in-full.md) says what
 > is read now.
 
 **Status: built.** The owner: *"it's fine to drop legacy.ts — we're in active prototyping and nobody

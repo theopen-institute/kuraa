@@ -1,5 +1,5 @@
 // The signer inside the host answers the shared vectors as libsodium does (0743, step 2), as the app's signer is checked
-// to (apps/signer/tests/vectors.rs): what one signs, the other signs alike; what one opens, the other opens.
+// to (core/signer/tests/vectors.rs): what one signs, the other signs alike; what one opens, the other opens.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { InHostSigner, lockboxPurpose, xwingSeal, type OpenedFor, type Role } from '../src/signerCore.js';

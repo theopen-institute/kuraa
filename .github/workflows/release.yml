@@ -434,11 +434,11 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.target }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --release --locked --manifest-path apps/signer/Cargo.toml --target ${{ matrix.target }} --bin kuraa-signer
+      - run: cargo build --release --locked --manifest-path core/signer/Cargo.toml --target ${{ matrix.target }} --bin kuraa-signer
       - shell: bash
         run: |
           mkdir -p "signer/${{ matrix.platform }}"
-          cp apps/signer/target/${{ matrix.target }}/release/kuraa-signer${{ runner.os == 'Windows' && '.exe' || '' }} "signer/${{ matrix.platform }}/"
+          cp core/signer/target/${{ matrix.target }}/release/kuraa-signer${{ runner.os == 'Windows' && '.exe' || '' }} "signer/${{ matrix.platform }}/"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: signer-${{ matrix.platform }}

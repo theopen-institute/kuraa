@@ -1,5 +1,5 @@
 // The signers' shared test vectors (0743, step 2): asks and their answers as libsodium makes them, which the signer inside
-// the host (core/host/test/signerVectors.test.ts) and the app's (apps/signer/tests/vectors.rs) are each checked
+// the host (core/host/test/signerVectors.test.ts) and the app's (core/signer/tests/vectors.rs) are each checked
 // against. Made again only where an ask is added: `pnpm exec tsx core/host/scripts/signer-vectors.ts` writes
 // fixtures/signer/vectors.json. What is random in it (a sealed box's own key, a nonce) is made once and kept.
 import { writeFileSync, mkdirSync } from 'node:fs';

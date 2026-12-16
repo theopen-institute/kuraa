@@ -1,13 +1,13 @@
-// The host asking a signer apart from it (0743, step 2): the signer as a program (apps/signer) starts a host-like child
+// The host asking a signer apart from it (0743, step 2): the signer as a program (core/signer) starts a host-like child
 // with its channel, which asks it everything the shared vectors say. Needs the program built
-// (`cargo build --manifest-path apps/signer/Cargo.toml`, or KURAA_SIGNER_BIN): the Tauri workflow builds it and runs this.
+// (`cargo build --manifest-path core/signer/Cargo.toml`, or KURAA_SIGNER_BIN): the Tauri workflow builds it and runs this.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const bin = process.env.KURAA_SIGNER_BIN ?? `${root}apps/signer/target/debug/kuraa-signer${process.platform === 'win32' ? '.exe' : ''}`;
+const bin = process.env.KURAA_SIGNER_BIN ?? `${root}core/signer/target/debug/kuraa-signer${process.platform === 'win32' ? '.exe' : ''}`;
 const child = fileURLToPath(new URL('./fixtures/signer-pipe-child.ts', import.meta.url));
 
 describe.skipIf(!existsSync(bin))('the signer apart from the host (0743, step 2)', () => {

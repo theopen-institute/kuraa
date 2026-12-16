@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkComponent, classPrefixes, drawnClasses, stylesProblems } from '../src/index.js';
 
-const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
+const TEMPLATE = join(import.meta.dirname, '../../../tools/component-template/build.mjs');
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 let out: string;
 

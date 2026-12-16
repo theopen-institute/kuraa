@@ -208,8 +208,11 @@ const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed c
 const SEALED = COMPONENTS.map(({ dir, at, p }) => {
   const root = fileURLToPath(new URL(`./${at}/`, import.meta.url));
   const rel = (files) => [...files].map((f) => `${at}/${relative(root, f)}`);
-  const page = p.kuraa.page ? reachedFrom(root, p.kuraa.page) : new Set();
-  const host = p.kuraa.host ? reachedFrom(root, p.kuraa.host) : new Set();
+  // A manifest that names what its build makes (the template's `./dist/host.js`, as one from elsewhere publishes it) is
+  // read from what the build starts from, `src/host.ts`, `src/client.ts` (tools/component-template/build.mjs).
+  const source = (entry) => entry.replace(/^(\.\/)?dist\/(.*)\.js$/, './src/$2.ts');
+  const page = p.kuraa.page ? reachedFrom(root, source(p.kuraa.page)) : new Set();
+  const host = p.kuraa.host ? reachedFrom(root, source(p.kuraa.host)) : new Set();
   // Its contract held to the sides the table shares it on (0426 H3: a contract of the page's points the page's alone);
   // one not in the table, to both.
   const shared = SHARED.find((m) => m.name === `@kuraa-writer/${dir}/contract`);

@@ -10,7 +10,7 @@ changes: [0078]
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); the spike done (its findings below); built in four steps (below).** It interprets how changes made at the same
-time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
+time are settled ([0078](0078-restrictive-wins.md), [Policy in full](../wiki/Policy-in-full.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
 

@@ -48,10 +48,18 @@ export const settingsStrings = {
      * (0386), and a way of its own to a server's account (0611, 0620), signed in to or made, as anyone may make one.
      */
     haveKuraa: 'Sign in from another device',
-    haveKuraaAbout: 'With four words from it.',
+    haveKuraaAbout: 'Kuraa is on another computer or phone of yours, and you have it with you. It shows you four words to type here.',
+    /**
+     * The welcome in two parts (0854): making your identity here, and beneath Start writing, the way to the part for
+     * someone who already uses Kuraa, where each way in is said plainly.
+     */
+    existing: 'I already use Kuraa',
+    existingAbout: 'Sign in with another device, your recovery key or a server account.',
+    existingQuestion: 'Use Kuraa as you already do',
+    existingHow: 'Bring your identity to this device in one of these ways. Your name, settings and workspaces come with it.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
-    useServerAbout: 'With a passkey, on a server that keeps your identity key.',
+    useServerAbout: 'You made an account on a Kuraa server, and it keeps your identity key for you. You sign in on its page with a passkey.',
     useServerHow: 'A server that offers accounts keeps your identity key for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
     signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
     /**
@@ -59,7 +67,7 @@ export const settingsStrings = {
      * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0828).
      */
     haveRecoveryKey: 'I have my recovery key',
-    haveRecoveryKeyAbout: 'Every other device of yours is lost: your servers, or the people you work with, give back the rest.',
+    haveRecoveryKeyAbout: 'None of your other devices is at hand, but you saved your recovery key. Your work comes back from your servers, or from the people you share workspaces with.',
     recoverQuestion: 'Recover with your recovery key',
     recoverHow: 'Paste your recovery key. Your servers, and those keeping a device of yours, are found with it; your identity is recovered from what they keep, and your workspaces are copied from them.',
     recoverAddressLabel: 'Where to look (optional)',

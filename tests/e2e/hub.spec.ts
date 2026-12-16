@@ -699,11 +699,13 @@ test('the welcome on a hub with no workspace shows its words for another device 
     await page.goto(`${hub.url}/?token=tok`);
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     await expect(welcome.getByLabel('Your name')).toBeVisible();
+    await welcome.getByTestId('welcome-existing').click();
     await welcome.getByTestId('welcome-other-device').click();
     // This hub's words, for the device holding your identity to type (pairing's own tests pair two hosts).
     await expect(welcome.getByTestId('pairing-code')).toHaveText(/^\S+ \S+ \S+ \S+$/);
     await expect(welcome.getByTestId('welcome-paste')).toHaveCount(0);
     expect(await readPerson(process.env.KURAA_PERSON)).toBeNull();
+    await welcome.getByTestId('welcome-back').click();
     await welcome.getByTestId('welcome-new').click();
     await expect(welcome.getByLabel('Your name')).toBeVisible();
   } finally {

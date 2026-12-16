@@ -197,6 +197,9 @@ test('the first run signs you in from another device of yours instead, with no i
   await page.goto('/');
   const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
   await expect(welcome.getByLabel('Your name')).toBeVisible();
+  // The ways in for someone who already uses Kuraa, a part of their own beneath Start writing (0854).
+  await welcome.getByTestId('welcome-existing').click();
+  await expect(welcome.getByLabel('Your name')).toHaveCount(0);
   await welcome.getByTestId('welcome-other-device').click();
   // In place of the questions: the words, and a way back to them.
   await expect(welcome.getByLabel('Your name')).toHaveCount(0);
@@ -204,8 +207,10 @@ test('the first run signs you in from another device of yours instead, with no i
   // This device's words shown, asking to be vouched for: not typed here.
   await expect(welcome.getByTestId('pairing-code')).toHaveText('maple guitar sunset');
   expect(asked).toEqual([{ kind: 'device' }]);
+  await welcome.getByTestId('welcome-back').click();
   await welcome.getByTestId('welcome-new').click();
   await expect(welcome.getByLabel('Your name')).toBeVisible();
+  await welcome.getByTestId('welcome-existing').click();
   await welcome.getByTestId('welcome-other-device').click();
 
   // No line to paste (0702: the identity's key is never copied).

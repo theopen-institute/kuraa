@@ -5,6 +5,10 @@ changes: [0442]
 ---
 # 0645 · A paired server's name follows the server
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0856](0856-a-servers-device-named-as-the-server.md).
+<!-- /made -->
+
 > Changes [0442](0442-your-servers-take-your-new-workspaces.md)'s entry for a server of yours: its name is the
 > server's to say each time it answers, not only its pairing words'. Builds on [0520](0520-your-servers-said-reached.md)'s
 > status check and [0638](0638-a-servers-settings-from-the-app.md)'s settings, whose name takes effect as the server

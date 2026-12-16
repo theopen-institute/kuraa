@@ -48,10 +48,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 123 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 129 records, 7 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 50 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 51 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
 - [Open](#open): 45 records proposed, decided or in progress
 
@@ -693,7 +693,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0616](0616-one-evaluator-where-there-is-no-base.md) | One evaluator: the policy in one order where there is no base too | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md) |
 | [0620](0620-a-vault-the-server-cannot-open.md) | A third way to keep your identity: in a vault the server cannot open | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
-| [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md) |
+| [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md), [0854](0854-the-welcome-in-two-parts.md) |
 | [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0805](0805-a-passkey-added-by-mail-waits.md) |
 | [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0766](0766-fields-and-settings-for-every-file.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) |
@@ -702,7 +702,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0660](0660-the-settings-key-kept.md) | The settings key kept | done |
 | [0665](0665-the-keys-small-fixes.md) | The keys' small fixes | done |
 | [0670](0670-the-removals-gaps.md) | The removals' gaps | done; changed by [0799](0799-a-device-held-back-under-load.md) |
-| [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done |
+| [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done; changed by [0854](0854-the-welcome-in-two-parts.md) |
 | [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) | A hello names its workspace only to its own | done |
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
@@ -765,6 +765,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
+| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
 
 ## Hosts, hubs and servers
 
@@ -818,7 +819,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0633](0633-the-servers-own-code-out-of-the-hub.md) | The server's own code out of the hub, and the command line out of the host | done; changed by [0838](0838-the-program-an-app-the-server-a-package.md) |
 | [0638](0638-a-servers-settings-from-the-app.md) | A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning | done; changed by [0722](0722-settings-in-parts-under-headings.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0795](0795-each-server-device-in-a-process-of-its-own.md) |
 | [0642](0642-people-added-by-a-servers-owner.md) | People added by a server's owner, and mail whose links open Kuraa filled in | done; changed by [0643](0643-passkeys-not-passwords.md) |
-| [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done |
+| [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done; changed by [0856](0856-a-servers-device-named-as-the-server.md) |
 | [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done; changed by [0722](0722-settings-in-parts-under-headings.md) |
 | [0649](0649-a-seat-keeps-your-workspaces-listed.md) | A seat keeps your workspaces listed | done |
 | [0661](0661-what-a-seat-writes-said-by-your-computers.md) | What a seat writes, said by your computers | done; changed by [0673](0673-every-setting-said-by-you.md) |
@@ -834,6 +835,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0795](0795-each-server-device-in-a-process-of-its-own.md) | Each server device in a process of its own | done |
 | [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 | [0838](0838-the-program-an-app-the-server-a-package.md) | The program an app, the server a package | done |
+| [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done |
 
 ## Components and the core
 
@@ -973,7 +975,8 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
 | [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
 | [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
-| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done |
+| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done; changed by [0855](0855-download-links-to-the-latest-release.md) |
+| [0855](0855-download-links-to-the-latest-release.md) | Download links to the latest release, its files named without a version | done |
 
 ## How Kuraa is made
 

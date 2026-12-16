@@ -40,12 +40,12 @@ describe('the updater manifest', () => {
     const part = read(dir, `latest-linux-${cpu}.json`);
     expect(part.version).toBe(version);
     expect(part.platforms).toEqual({
-      [`linux-${cpu}`]: { signature: 'signature of Kuraa_1_amd64.AppImage', url: at(`Kuraa-${version}-linux-${named}.AppImage`) },
-      [`linux-${cpu}-deb`]: { signature: 'signature of Kuraa_1_amd64.deb', url: at(`Kuraa-${version}-linux-${named}.deb`) },
-      [`linux-${cpu}-rpm`]: { signature: 'signature of Kuraa-1-1.x86_64.rpm', url: at(`Kuraa-${version}-linux-${named}.rpm`) },
+      [`linux-${cpu}`]: { signature: 'signature of Kuraa_1_amd64.AppImage', url: at(`Kuraa-linux-${named}.AppImage`) },
+      [`linux-${cpu}-deb`]: { signature: 'signature of Kuraa_1_amd64.deb', url: at(`Kuraa-linux-${named}.deb`) },
+      [`linux-${cpu}-rpm`]: { signature: 'signature of Kuraa-1-1.x86_64.rpm', url: at(`Kuraa-linux-${named}.rpm`) },
     });
     // Each copied for the release under that name; no signature beside them: latest.json has it (0852).
-    expect(readdirSync(join(dir, 'downloads')).sort()).toEqual([`Kuraa-${version}-linux-${named}.AppImage`, `Kuraa-${version}-linux-${named}.deb`, `Kuraa-${version}-linux-${named}.rpm`]);
+    expect(readdirSync(join(dir, 'downloads')).sort()).toEqual([`Kuraa-linux-${named}.AppImage`, `Kuraa-linux-${named}.deb`, `Kuraa-linux-${named}.rpm`]);
   });
 
   it('makes no part while a package is missing or unsigned: its copies would never update', () => {
@@ -58,8 +58,8 @@ describe('the updater manifest', () => {
   it('lists the Windows installer, and merges every platform\'s part into one', () => {
     const win = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', win, '--os', 'windows']);
-    expect(read(win, `latest-windows-${cpu}.json`).platforms).toEqual({ [`windows-${cpu}`]: { signature: 'signature of Kuraa_1_x64-setup.exe', url: at(`Kuraa-${version}-windows-${named}-setup.exe`) } });
-    expect(existsSync(join(win, 'downloads', `Kuraa-${version}-windows-${named}-setup.exe`))).toBe(true);
+    expect(read(win, `latest-windows-${cpu}.json`).platforms).toEqual({ [`windows-${cpu}`]: { signature: 'signature of Kuraa_1_x64-setup.exe', url: at(`Kuraa-windows-${named}-setup.exe`) } });
+    expect(existsSync(join(win, 'downloads', `Kuraa-windows-${named}-setup.exe`))).toBe(true);
     const linux = bundle({ appimage: ['Kuraa_1_amd64.AppImage'], deb: ['Kuraa_1_amd64.deb'], rpm: ['Kuraa-1-1.x86_64.rpm'] });
     run(['part', '--bundle', linux, '--os', 'linux']);
     writeFileSync(join(win, `latest-linux-${cpu}.json`), readFileSync(join(linux, `latest-linux-${cpu}.json`)));
@@ -143,15 +143,15 @@ describe('the updater manifest', () => {
     expect(() => run(['merge', dir])).toThrow(/versions/);
   });
 
-  it('names every file of a release one way: Kuraa-<version>-<os>-<arch> for people, update-… for installed copies (0852)', () => {
+  it('names every file of a release one way: Kuraa-<os>-<arch> for people, the same in every release (0855), update-<version>-… for installed copies (0852)', () => {
     // Tauri's, Node's and the build targets' names for the same platforms.
     for (const [given, as] of [['mac-arm64', 'mac-arm64'], ['darwin-aarch64', 'mac-arm64'], ['mac-x64', 'mac-x64'], ['win-x64', 'windows-x64'], ['windows-x86_64', 'windows-x64'], ['linux-aarch64', 'linux-arm64'], ['linux-amd64', 'linux-x64']]) {
       expect(platformName(given)).toBe(as);
     }
     expect(() => platformName('plan9-mips')).toThrow(/No release name/);
-    expect(downloadName('1.2.3', 'mac-arm64', 'dmg')).toBe('Kuraa-1.2.3-mac-arm64.dmg');
-    expect(downloadName('1.2.3', 'windows-x86_64', 'setup.exe')).toBe('Kuraa-1.2.3-windows-x64-setup.exe');
-    expect(downloadName('1.2.3', 'linux-aarch64', 'rpm')).toBe('Kuraa-1.2.3-linux-arm64.rpm');
+    expect(downloadName('mac-arm64', 'dmg')).toBe('Kuraa-mac-arm64.dmg');
+    expect(downloadName('windows-x86_64', 'setup.exe')).toBe('Kuraa-windows-x64-setup.exe');
+    expect(downloadName('linux-aarch64', 'rpm')).toBe('Kuraa-linux-arm64.rpm');
     expect(updateName('1.2.3', 'mac-x64', 'app.tar.gz')).toBe('update-1.2.3-mac-x64.app.tar.gz');
     expect(updateName('1.2.3', 'win-x64', 'code.tar.br')).toBe('update-1.2.3-windows-x64.code.tar.br');
     expect(() => updateName('1.2.3', 'mac-x64', 'zip')).toThrow(/No update/);

@@ -125,8 +125,14 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
     return ((await r.json()) as { session: { state: string } }).session.state;
   };
   await expect.poll(sessionState, { timeout: 30_000 }).toBe('busy');
-  await chunk(ada, 0).getByRole('button', { name: 'Stop' }).click();
-  await expect(output(ada, 0)).toContainText('Interrupted.', { timeout: 10_000 });
+  // Stop pressed until the host has it: on WebKit a click once landed as the button was drawn again and asked nothing
+  // (no "stop asked" in the host's log), and the run slept on past the wait. Asked again, a Stop finds nothing to stop.
+  await expect(async () => {
+    if ((await output(ada, 0).textContent())?.includes('Interrupted.')) return;
+    await chunk(ada, 0).getByRole('button', { name: 'Stop' }).click({ timeout: 2_000 });
+    await expect(output(ada, 0)).toContainText('Interrupted.', { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(output(ada, 0)).toContainText('Interrupted.');
   await ada.getByTestId('document-menu-button').click();
   await expect(ada.getByTestId('r-state')).toHaveText('R ready · in a Podman container');
   // Escape closes the document's menu.

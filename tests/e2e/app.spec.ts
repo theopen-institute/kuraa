@@ -442,7 +442,8 @@ test('a named version is committed; a past version reads as rendered or source',
   await page.getByTestId('ask').locator('input').fill('Checkpoint');
   await page.getByTestId('ask').getByRole('button', { name: 'Save version' }).click();
   await expect(page.getByTestId('notice')).toContainText('Saved version “Checkpoint”.');
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe('Checkpoint');
+  // Read until it is there: the notice can come before git says it (WebKit on CI read the edit's commit before it).
+  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe('Checkpoint');
 
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('document-menu').getByRole('menuitemcheckbox', { name: 'History' }).click();

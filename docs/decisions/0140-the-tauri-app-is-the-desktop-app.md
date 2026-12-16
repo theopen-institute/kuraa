@@ -5,6 +5,10 @@ changes: [0051]
 ---
 # 0140 · The Tauri app is the desktop app, and installed copies of the Electron app become it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0852](0852-a-releases-files-named-one-way.md).
+<!-- /made -->
+
 > Completes [0127](0127-a-tauri-shell.md): the Tauri app is released, and the Electron app is gone.
 > Changes [0051](0051-the-app-updates-itself.md) (what a release builds and how it updates).
 

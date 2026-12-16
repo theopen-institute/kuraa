@@ -212,10 +212,10 @@ jobs:
           B=apps/tauri/src-tauri/target/release/bundle
           mkdir -p manifests
           if [ "$RUNNER_OS" = macOS ]; then
-            cp "$B"/downloads/latest-*.json "$B"/downloads/electron-*.json manifests/
+            cp "$B"/downloads/latest-*.json manifests/
           else
             node apps/tauri/scripts/updater-manifest.mjs part
-            cp "$B"/latest-*.json "$B"/electron-*.json manifests/
+            cp "$B"/latest-*.json manifests/
           fi
           # Its code on its own, signed with the run's key (code-package.mjs, 0145).
           cp "$B"/code/code-*.json manifests/
@@ -228,12 +228,8 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kuraa-tauri-${{ matrix.name }}
-          path: |
-            apps/tauri/src-tauri/target/release/bundle/downloads/*.dmg
-            apps/tauri/src-tauri/target/release/bundle/nsis/*.exe
-            apps/tauri/src-tauri/target/release/bundle/deb/*.deb
-            apps/tauri/src-tauri/target/release/bundle/rpm/*.rpm
-            apps/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
+          # The downloads, named as a release names them (release-names.mjs, 0852).
+          path: apps/tauri/src-tauri/target/release/bundle/downloads/Kuraa-*
           retention-days: 7
 
   # What the release would tell installed copies, from every platform's part (as release.yml's manifests job).
@@ -254,4 +250,4 @@ jobs:
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
           KURAA_UPDATES: github:${{ github.repository }}
-      - run: head -n 40 manifests/latest.json manifests/latest*.yml
+      - run: head -n 40 manifests/latest.json

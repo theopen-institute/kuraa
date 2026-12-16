@@ -2,7 +2,7 @@
 // not, what in the shell changed: so a release that is a whole-app update for everyone is never a
 // surprise. It compares this build's shell (shell-fingerprint.mjs) with the one the last release's
 // code was made for (its latest.json's `code`), and names the files that differ, from the list each
-// release publishes beside its code (`Kuraa-<version>-code-<target>.shell.json`, code-package.mjs).
+// release's code manifest carries (its `shellFiles`, code-package.mjs; 0852).
 //
 //   node scripts/shell-changes.mjs [target]     once staged (pnpm --filter @kuraa-writer/tauri gather)
 //
@@ -79,15 +79,17 @@ async function getJson(url) {
   return res.json();
 }
 
+// TRANSITION(0852, until 0.34): a release before 0852 listed its shell's files in a file of their own beside its
+// code's manifest (Kuraa-<version>-code-<target>.shell.json), not in the manifest.
+const shellJsonBeside = (manifest) => getJson(manifest.replace(/\.json$/, '.shell.json')).then((l) => l.files, () => null);
+
 export async function shellChanges(target = hereTarget()) {
   const { version } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'));
   const files = shellFiles(target);
   const shell = shellFingerprint(target);
   const last = await getJson(latestJson());
   const manifest = last?.code?.[UPDATER_KEY[target]]?.manifest;
-  const listed = manifest
-    ? await getJson(manifest.replace(/\.json$/, '.shell.json')).then((l) => l.files, () => null)
-    : null;
+  const listed = manifest ? await getJson(manifest).then((m) => m.shellFiles ?? shellJsonBeside(manifest), () => null) : null;
   return report({ target, version, shell, files, last, listed });
 }
 

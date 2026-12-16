@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 49 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 50 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
 - [Open](#open): 44 records proposed, decided or in progress
 
@@ -868,7 +868,7 @@ and [0586](0586-shapes.md).
 | [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done |
 | [0211](0211-templates.md) | Templates | in progress |
 | [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done |
-| [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md) |
+| [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md), [0852](0852-a-releases-files-named-one-way.md) |
 | [0242](0242-what-leaves-the-core-for-components.md) | What leaves the core for components | done |
 | [0245](0245-new-majors-of-the-contracts.md) | New majors of the contracts: run 2.0, feature 3.0, format 2.0 | done |
 | [0269](0269-languages-as-components.md) | Languages as components | in progress |
@@ -927,9 +927,9 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0127](0127-a-tauri-shell.md) | A Tauri shell | done; changed by [0135](0135-a-smaller-desktop-download.md), [0288](0288-the-desktop-app-brings-no-git-program.md), [0296](0296-an-update-catches-up.md) |
 | [0131](0131-closing-says-so.md) | Closing says so, and waits less | done; changed by [0244](0244-kept-in-the-menu-bar.md), [0774](0774-quitting-leaves-the-dht-at-once.md) |
 | [0135](0135-a-smaller-desktop-download.md) | A smaller desktop download: pandoc and Typst when first needed, and a Node of our own | done |
-| [0140](0140-the-tauri-app-is-the-desktop-app.md) | The Tauri app is the desktop app, and installed copies of the Electron app become it | done |
+| [0140](0140-the-tauri-app-is-the-desktop-app.md) | The Tauri app is the desktop app, and installed copies of the Electron app become it | done; changed by [0852](0852-a-releases-files-named-one-way.md) |
 | [0143](0143-an-updates-release-notes.md) | An update's release notes | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
-| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md) |
+| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md), [0852](0852-a-releases-files-named-one-way.md) |
 | [0155](0155-each-device-says-its-release.md) | Each device says its release | done |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
 | [0244](0244-kept-in-the-menu-bar.md) | Kept in the menu bar | done |
@@ -971,6 +971,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
 | [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
 | [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
+| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done |
 
 ## How Kuraa is made
 

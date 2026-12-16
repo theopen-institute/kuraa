@@ -346,9 +346,13 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
     }
     let frame = if cfg!(target_os = "macos") { "\"overlay\"" } else { "null" };
     let own = label.to_string();
+    // Opened filling the screen (zoomed, not a full-screen space): at 1280 wide, with the folder column open, a
+    // set's table only just failed to fit and came up as its narrow list (0546). 1280×820 is the size it is
+    // restored to, by Window › Zoom.
     let window = window
         .title("Kuraa")
         .inner_size(1280.0, 820.0)
+        .maximized(true)
         .min_inner_size(640.0, 480.0)
         .visible(visible)
         .devtools(true)

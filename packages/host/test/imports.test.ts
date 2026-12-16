@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { linksFeature } from '@kuraa-writer/links';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { startHub, type RunningHub } from './kuraa-host.js';

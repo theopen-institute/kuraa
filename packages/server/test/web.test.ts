@@ -21,8 +21,7 @@ import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
 import { carriable, spaceKeyRecordKey } from '../../host/src/peers/spaceKeys.js';
 import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
 import { hashText } from '../../kernel/src/index.js';
-import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
-import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { codeFeatures, codeManifests, standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 import type { Mail } from '../src/mail.js';
 

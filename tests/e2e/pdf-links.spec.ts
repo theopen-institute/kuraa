@@ -15,7 +15,7 @@ import { DEVICE_KINDS, type DeviceConnection, type DeviceHighlight, type DeviceI
 import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type PdfMarkWrite, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { showView } from './sidebar.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../packages/host/test/fixtures/field-note.pdf', import.meta.url)));

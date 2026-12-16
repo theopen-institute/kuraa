@@ -33,7 +33,7 @@ export interface AppProps {
   /** Features' page parts (definePage), by id (0082, 0417 §3): used where the host has the feature on for the workspace. */
   features?: Record<string, Page>;
   /**
-   * Their manifests (each package's `kuraa`, 0403: `@kuraa-writer/features/manifests`), for the parts started before the
+   * Their manifests (each package's `kuraa`, 0403: `@kuraa-writer/own-components`), for the parts started before the
    * host has said how features stand (`navigation: true`: the editor's, 0423 step 4), whose context gives what its
    * manifest names from the start.
    */

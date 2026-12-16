@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { isShownType, TypeRegistry } from '@kuraa-writer/kernel';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, type GateContext } from '../src/peers/gate.js';

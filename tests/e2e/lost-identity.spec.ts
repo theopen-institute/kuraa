@@ -13,7 +13,7 @@ import { joinWorkspace, startHost, startHub } from '../../packages/host/test/kur
 import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/base/keys.js';
 import { claimOwnership, openSettings } from './settings.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 
 const contexts: BrowserContext[] = [];
 test.afterEach(async () => {

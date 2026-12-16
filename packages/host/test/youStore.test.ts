@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { createPerson, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { bootedAt } from '../src/processLock.js';

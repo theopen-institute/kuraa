@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { defineHost, servicePoint, WORKSPACES_SERVICE, type PersonContext, type WorkspacesChange, type WorkspacesService } from '@kuraa-writer/host-kit';
 import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';

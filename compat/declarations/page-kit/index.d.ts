@@ -2369,7 +2369,15 @@ interface CodeChunkKey {
     index: number;
     /** The hash of its code as it now reads. */
     codeHash: string;
+    /**
+     * The state a session reaches by running the document from the top down to it, in order, from a fresh start (0842):
+     * a hash of the key above it and its code and options, as it now reads. Absent from steps a session ran.
+     * @since kuraa.code 1.2
+     */
+    key?: string;
 }
+/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.code 1.2 */
+declare const CODE_FRESH_STATE = "fresh";
 /** A step a session ran: which version of which chunk, and whether in full. */
 interface CodeStep extends CodeChunkKey {
     complete: boolean;
@@ -2385,6 +2393,28 @@ interface CodeChunkState {
     outputAfter: CodeStep[] | null;
     /** What its engine's session here will have run once the runs queued are done; null where that is not known here. */
     session: CodeStep[] | null;
+    /** The key of the state above it (0842): the last of `above`'s, or CODE_FRESH_STATE. @since kuraa.code 1.2 */
+    from?: string;
+    /**
+     * How its output shown was made (0842): its chunk's key and the key above it as it ran, and the state its session held
+     * as it began (null: what no reading of the document makes). Null where there is no output, or one without keys.
+     * @since kuraa.code 1.2
+     */
+    output?: {
+        key: string;
+        from: string;
+        at: string | null;
+    } | null;
+    /**
+     * The state its engine's session here will hold once the runs queued are done (`at`, as `output`'s), the states its
+     * engine keeps (`kept`, by key) and whether it keeps any (`keeps`): a run whose `from` is kept starts from it. Null
+     * where not known here. @since kuraa.code 1.2
+     */
+    state?: {
+        at: string | null;
+        kept: string[];
+        keeps: boolean;
+    } | null;
 }
 /**
  * A runnable code chunk, for a component to draw its run controls and output (CodeService.drawChunks). What its run
@@ -2439,12 +2469,17 @@ interface CodeChunkRun {
 /** A run of a code chunk (CodeChunkRun), as the host reports it. */
 interface CodeRun {
     id: string;
-    /** Which chunk it ran, as it read then, and whether only part of it (a line or a selection). */
+    /**
+     * Which chunk it ran, as it read then, and whether only part of it (a line or a selection); its key and the key
+     * above it then (0842, @since kuraa.code 1.2).
+     */
     chunk: {
         label: string | null;
         index: number;
         codeHash: string;
         partial?: boolean;
+        key?: string;
+        from?: string;
     };
     state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
     /** What it produced, in order. */
@@ -2488,6 +2523,11 @@ interface CodeSession {
     onChange(fn: () => void): () => void;
     /** Run every chunk, top to bottom. */
     runAll(): Promise<void>;
+    /**
+     * Run the chunks whose output is not up to date (0842), from the first such to the last, each from the nearest state
+     * the session holds or keeps. @since kuraa.code 1.2
+     */
+    runOutOfDate?(): Promise<void>;
     /** Interrupt, and drop queued runs. */
     interrupt(): Promise<unknown>;
     /** A fresh session: everything defined so far is gone. */
@@ -2515,6 +2555,8 @@ interface CodeSessionStatus {
     unavailable: string | null;
     /** Something is running or queued. */
     busy: boolean;
+    /** How many chunks this host runs have an output that is not up to date, or none (0842). @since kuraa.code 1.2 */
+    outOfDate?: number;
     /** The document has chunks this host can run. */
     runnable: boolean;
     /** The engine whose packages the workspace keeps (null: none). */
@@ -2859,7 +2901,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.documents': "1.0";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
-    readonly 'kuraa.code': "1.1";
+    readonly 'kuraa.code': "1.2";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.1";
     readonly 'kuraa.rooms': "2.0";
@@ -3668,5 +3710,5 @@ declare function matchInText(text: string, target: MatchTarget): {
     offset: number;
 } | null;
 
-export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
+export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
 export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

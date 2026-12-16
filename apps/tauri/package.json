@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/tauri",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Kuraa's desktop app as a Tauri shell: the web client in the system's webview, the hub in a Node of its own (decision 0127).",
@@ -14,11 +14,9 @@
   },
   "devDependencies": {
     "@kuraa-writer/client": "workspace:*",
-    "@kuraa-writer/features": "workspace:*",
-    "@kuraa-writer/formats": "workspace:*",
-    "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
-    "@kuraa-writer/run-components": "workspace:*",
+    "@kuraa-writer/language-en": "workspace:*",
+    "@kuraa-writer/own-components": "workspace:*",
     "@tauri-apps/cli": "2.12.4",
     "@types/markdown-it": "14.2.0",
     "markdown-it": "14.3.3"

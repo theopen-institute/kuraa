@@ -27,7 +27,7 @@
     },
     "uses": {
       "kuraa.runs": "1.0",
-      "kuraa.code": "1.0"
+      "kuraa.code": "1.2"
     }
   },
   "exports": {

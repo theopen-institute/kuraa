@@ -1,37 +1,43 @@
-// Kuraa's own components through the check a component from elsewhere goes through (0333): each package in the
-// standard lists has a manifest ("kuraa" in its package.json), and is loaded by its folder as one from elsewhere is
-// (loadComponents, as `--component <path>` names one): its manifest read and checked (its points against this host's,
-// 0403), its host module imported and found to give what its `brings` says, each id it brings claimed, its page module
-// found. What they bring together is what the standard lists give the hosts.
-import { readFileSync } from 'node:fs';
+// Kuraa's own components through the check a component from elsewhere goes through (0333): each package of packages/
+// with a manifest ("kuraa" in its package.json) is loaded by its folder as one from elsewhere is (loadComponents, as
+// `--component <path>` names one): its manifest read and checked (its points against this host's, 0403), its host
+// module imported and found to give what its `brings` says, each id it brings claimed, its page module found. What they
+// bring together is what the lists made from their manifests (0841) give the hosts.
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { standardFeatures } from '@kuraa-writer/features';
-import { standardTypes } from '@kuraa-writer/formats';
-import { nodeFeatures } from '@kuraa-writer/run-components';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
+import { nodeFeatures, standardFeatures } from '@kuraa-writer/own-components/node';
 import { loadComponents } from '../src/component-packages.js';
+import { manifests } from '../../../own-components/made/manifests.js';
+import { ORDER } from '../../../own-components/src/order.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
 const dirOf = (name: string) => fileURLToPath(new URL(`../../${name.slice('@kuraa-writer/'.length)}`, import.meta.url));
-const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { runtimes?: string[]; page?: string } };
+const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { kuraa?: { runtimes?: string[]; host?: string; page?: string } };
 
-/** What the standard lists are made of: the packages each list's package depends on, and the page's block renderer. */
-const LISTS = ['@kuraa-writer/features', '@kuraa-writer/run-components', '@kuraa-writer/formats'];
-const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).dependencies ?? {})), '@kuraa-writer/blocks-mermaid', '@kuraa-writer/language-en'])].filter((n) => n.startsWith('@kuraa-writer/'));
-/** Contracts and the kernel, which the lists' packages depend on and which are no components. */
-const KITS = ['@kuraa-writer/format-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit', ...['host', 'page', 'theme', 'language', 'platform', 'prosemirror'].map((k) => `@kuraa-writer/${k}-kit`)];
+/** Every package of packages/ with a manifest: Kuraa's own components, the language pack among them. */
+const named = readdirSync(fileURLToPath(new URL('../../', import.meta.url))).sort().map((f) => `@kuraa-writer/${f}`).filter((n) => {
+  try { return !!packageJson(n).kuraa; } catch { return false; }
+});
 
 describe('Kuraa’s own components, as components from elsewhere (0333)', () => {
-  it('each has a manifest, but the contracts and the kernel', () => {
-    expect(named.filter((n) => !packageJson(n).kuraa).sort()).toEqual(KITS.filter((k) => named.includes(k)).sort());
+  it('the lists are made of every one with code (a host or a page half), as its manifest says now', () => {
+    expect(manifests.map((m) => `@kuraa-writer/${m.folder}`)).toEqual(named.filter((n) => packageJson(n).kuraa?.host || packageJson(n).kuraa?.page));
+  });
+
+  it('their order names each once, and only those there are', () => {
+    expect(new Set(ORDER).size).toBe(ORDER.length);
+    const ids = new Set(manifests.map((m) => m.manifest.id));
+    expect(ORDER.filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it('loads through the same checks, bringing what the standard lists give the hosts', async () => {
-    const components = named.filter((n) => packageJson(n).kuraa).map(dirOf);
+    const components = named.map(dirOf);
     // Not tolerant: one that is not what its manifest says stops it, saying which and why.
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
-    // The features for every host, and those that run under Node alone (run-components' nodeFeatures: R, Podman, Pandoc,
+    // The features for every host, and those that run under Node alone (nodeFeatures, the providers: R, Podman, Pandoc,
     // TinyTeX, Zotero, Kokoro, Cloud voices, reMarkable).
     expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
     expect(loaded.formats.map((t) => t.id).sort()).toEqual(standardTypes.map((t) => t.id).sort());

@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub } from '../../packages/host/test/kuraa-host.js';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { openComponents } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));

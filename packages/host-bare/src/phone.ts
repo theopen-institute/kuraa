@@ -20,16 +20,8 @@
 import '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { standardFeatures, standardManifests } from '@kuraa-writer/features';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
+import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import pandocFeature from '@kuraa-writer/render-pandoc';
-import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
-import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
-import cloudVoicesPackage from '@kuraa-writer/voice-cloud/package.json' with { type: 'json' };
-import kokoroFeature from '@kuraa-writer/voice-kokoro';
-import kokoroPackage from '@kuraa-writer/voice-kokoro/package.json' with { type: 'json' };
 import { deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
@@ -186,8 +178,8 @@ async function main(): Promise<void> {
           // Kuraa's formats (0634: the host has none of its own), their services and manifests.
           types: standardTypes,
           formatServices: standardFormatServices,
-          features: [...standardFeatures, pandocFeature, cloudVoicesFeature, kokoroFeature],
-          manifests: [...standardManifests, pandocPackage.kuraa, cloudVoicesPackage.kuraa, kokoroPackage.kuraa, ...standardFormatManifests],
+          features: [...standardFeatures, ...bareFeatures],
+          manifests: [...standardManifests, ...bareManifests, ...standardFormatManifests],
           languages: standardLanguages,
           ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
         },

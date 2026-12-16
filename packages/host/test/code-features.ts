@@ -2,7 +2,7 @@
 // environment, a tool, a renderer), as a device's feature with its manifest, and Kuraa's own, for host options.
 import { contribute, defineHost, type HostFeature } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, RENDERERS, TOOLS, type Engine, type Environment, type Renderer, type Tool } from '@kuraa-writer/run-kit';
-import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
+import { codeFeatures, codeManifests } from '@kuraa-writer/own-components/node';
 import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
 import { manifestOf } from './manifest-of.js';
@@ -29,7 +29,7 @@ export function codeFeature(id: string, c: { engines?: Engine[]; environments?: 
   return { feature: defineHost({ id, contributes }), manifest: manifestOf(id, { requires, scope: 'device', onByDefault: true }) };
 }
 
-/** Kuraa's own: R, Podman, Pandoc and TinyTeX (@kuraa-writer/run-components' `codeFeatures`). */
+/** Kuraa's own: R, Podman, Pandoc and TinyTeX (@kuraa-writer/own-components/node' `codeFeatures`). */
 export const STANDARD_CODE: CodeFeature[] = codeFeatures.map((feature, i) => ({ feature, manifest: codeManifests[i] }));
 
 /** Pandoc alone (render-pandoc): Markdown rendered with no environment, and files imported. */

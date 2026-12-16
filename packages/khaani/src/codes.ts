@@ -13,6 +13,8 @@ export interface CodeInTree extends ProjectCode {
   depth: number;
   color?: string;
   synonyms?: string[];
+  /** The codes merged into it, each of which may be separated again (0843). */
+  merged?: { id: string; label: string }[];
 }
 
 /** A code's row on the codes' page. */
@@ -92,6 +94,87 @@ export function rowsShown(rows: readonly CodeRow[], o: { filter: CodeFilter; ord
   const keep = new Set<string>();
   if (filtering) for (const r of rows) if (asked(r)) for (const x of [r, ...above(r)]) keep.add(x.code.id);
   return rows.filter((r) => (!filtering || keep.has(r.code.id)) && (filtering || !above(r).some((up) => o.folded.has(up.code.id))));
+}
+
+// ── The codes arranged (0843) ───────────────────────────────────────────────
+
+/** Where on a row a code dragged to it is dropped: onto it (under it), or at its top or foot edge (beside it). */
+export type DropZone = 'into' | 'before' | 'after';
+
+/** The zone a point `y` within a row of `top` and `height` is in: its quarter at each edge beside it, else onto it. */
+export function zoneAt(y: number, top: number, height: number, beside: boolean): DropZone {
+  if (!beside) return 'into';
+  const at = (y - top) / Math.max(1, height);
+  return at < 0.25 ? 'before' : at > 0.75 ? 'after' : 'into';
+}
+
+/** The code the codes dropped on a row go under: it, onto it; beside it, its parent (`root`, the project's, at its top). */
+export const dropParent = (target: Pick<CodeInTree, 'id' | 'broader'>, zone: DropZone, root: string): string => (zone === 'into' ? target.id : (target.broader ?? root));
+
+/** The codes under any of `ids`, all through (not they). */
+function below(codes: readonly CodeInTree[], ids: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of codes) if (!out.has(c.id) && c.broader && (ids.includes(c.broader) || out.has(c.broader))) {
+      out.add(c.id);
+      grew = true;
+    }
+  }
+  return out;
+}
+
+/** Whether `ids` may all go under `parent`: none of them is it, nor is it under one of them; and one at least moves. */
+export function mayGoUnder(codes: readonly CodeInTree[], ids: readonly string[], parent: string): boolean {
+  if (!ids.length || ids.includes(parent) || below(codes, ids).has(parent)) return false;
+  return ids.some((id) => codes.find((c) => c.id === id)?.broader !== parent);
+}
+
+/** The codes `ids` taken as they are moved: those under another of them go with it, so only the highest are moved. */
+export function highest(codes: readonly CodeInTree[], ids: readonly string[]): string[] {
+  const under = below(codes, ids);
+  return codes.filter((c) => ids.includes(c.id) && !under.has(c.id)).map((c) => c.id);
+}
+
+/** The code a code goes under when moved in a level (⌘]): the one before it with the same parent, in the tree's order; null for none. */
+export function codeBefore(codes: readonly CodeInTree[], id: string): string | null {
+  const at = codes.findIndex((c) => c.id === id);
+  const me = codes[at];
+  if (!me) return null;
+  for (let k = at - 1; k >= 0; k--) if (codes[k]!.broader === me.broader) return codes[k]!.id;
+  return null;
+}
+
+/** Where a code goes when moved out a level (⌘[): beside its parent, under that one's parent; null at the project's top. */
+export function codeOut(codes: readonly CodeInTree[], id: string, root: string): string | null {
+  const me = codes.find((c) => c.id === id);
+  if (!me || !me.broader || me.broader === root) return null;
+  return codes.find((c) => c.id === me.broader)?.broader ?? root;
+}
+
+/** Where codes grouped under a new one put it (0843): under the parent they all share, else at the project's top. */
+export function sharedParent(codes: readonly CodeInTree[], ids: readonly string[], root: string): string {
+  const parents = new Set(ids.map((id) => codes.find((c) => c.id === id)?.broader ?? root));
+  return parents.size === 1 ? [...parents][0]! : root;
+}
+
+/** The codes from one to another in the order shown, both with them (a range chosen by ⇧). */
+export function rangeOf(order: readonly string[], from: string, to: string): string[] {
+  const a = order.indexOf(from);
+  const b = order.indexOf(to);
+  if (a < 0 || b < 0) return [to];
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+/**
+ * The codes of `ids` that may be merged into `into` (0843): all but it, and none it is under (a code is never merged
+ * into one under it). Null where one of them it is under, so the merge is refused as a whole.
+ */
+export function mergeable(codes: readonly CodeInTree[], ids: readonly string[], into: string): string[] | null {
+  const from = ids.filter((id) => id !== into);
+  if (!from.length || below(codes, from).has(into)) return null;
+  return from;
 }
 
 // ── A concept map named as its code ─────────────────────────────────────────

@@ -345,6 +345,20 @@ export const codingFeature = defineHost({
                 c.broader = into.id;
                 c.modified = now;
               }
+            } else if (b.op === 'separate' || b.op === 'restore') {
+              // Undone (0843): a code merged into another made one of its own again, or one deleted brought back. Nothing it
+              // coded was rewritten, so its codings, everyone's, are its own again. The codes moved from under it stay where
+              // they went. It goes where it is told, else under what it was under (where that is still a code), else beside
+              // the code it was merged into.
+              if (b.op === 'separate' ? !code.replacedBy : !code.deleted) throw routeError('bad-request', b.op === 'separate' ? 'That code is not merged into another' : 'That code is not deleted');
+              const into = b.op === 'separate' ? resolveCode(book, code.id) : null;
+              if (b.op === 'separate') delete code.replacedBy;
+              else delete code.deleted;
+              const was = code.broader ? resolveCode(book, code.broader) : null;
+              const where = [b.broader, was && !was.deleted ? was.id : undefined, into && into.id !== code.id ? into.broader : undefined];
+              const parent = where.find((p) => p !== undefined && (p === null || (p !== code.id && parentOk(p, code.id))));
+              if (parent) code.broader = parent;
+              else delete code.broader;
             } else {
               for (const c of book.codes) if (c.broader === code.id) {
                 if (code.broader) c.broader = code.broader;

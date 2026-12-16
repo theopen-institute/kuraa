@@ -11,7 +11,7 @@ import { createRenderer, defineComponent, h, ref, shallowRef } from 'vue';
 import { focusManager, VueQueryPlugin } from '@tanstack/vue-query';
 import { ApiError, type FileAccess, type HostApi, type PeersInfo } from '../src/api.js';
 import { makeQueryClient } from '../src/forApi.js';
-import { useFileQueries, useWorkspaceLink } from '../src/hostQueries.js';
+import { useFileQueries, useMayMakeQueries, useWorkspaceLink } from '../src/hostQueries.js';
 
 afterEach(() => {
   focusManager.setFocused(undefined);
@@ -160,6 +160,37 @@ describe('who may change each file shown', () => {
     files.load();
     await vi.waitFor(() => expect(files.accessOf('c.md')).toBeNull());
     expect(files.accessOf('b.md')?.canWrite).toBe(false);
+    app.unmount();
+  });
+});
+
+describe('whether you may make a file in a folder', () => {
+  it('is asked again of every folder once where ＋ is says otherwise: the rules changed (only-read.spec, 0.32.1)', async () => {
+    // Timers alone: ＋'s folder read again as the interval comes, while a folder's answer is still within its keeping.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    let may = false;
+    const api = { baseUrl: 'http://h', mayMake: vi.fn(async (_folder: string) => may) };
+    let queries!: ReturnType<typeof useMayMakeQueries>;
+    const app = mountBare(() => {
+      queries = useMayMakeQueries({ api: shallowRef(api as unknown as HostApi), folder: ref(''), shared: ref(true), savingBattery: () => false });
+    });
+    const asked = async (folder: string) => {
+      const answer = queries.mayMakeIn(folder);
+      await vi.advanceTimersByTimeAsync(0);
+      return answer;
+    };
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queries.here.value).toBe(false);
+    expect(await asked('drafts')).toBe(false);
+    // Kept a while: not asked again at once.
+    expect(await asked('drafts')).toBe(false);
+    expect(api.mayMake.mock.calls.filter(([f]) => f === 'drafts')).toHaveLength(1);
+    // Another device changed the rules (no feed says so): ＋'s folder, read again, says otherwise; the folder's kept answer
+    // is let go of, though not yet as old as it is kept for.
+    may = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(queries.here.value).toBe(true);
+    expect(await asked('drafts')).toBe(true);
     app.unmount();
   });
 });

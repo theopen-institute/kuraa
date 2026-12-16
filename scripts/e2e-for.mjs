@@ -40,7 +40,6 @@ const AREAS = {
   'format-kit': ['cues', 'click', 'find', 'notes', 'tables'],
   'render-pandoc': ['render-builtin', 'export'],
   'run-kit': ['run', 'render', 'tools', 'components'],
-  'run-components': ['run', 'render', 'tools', 'components'],
   'engine-r': ['run', 'render'],
   'env-podman': ['run', 'render', 'components'],
   'tool-tinytex': ['tools', 'export'],
@@ -52,7 +51,8 @@ const AREAS = {
   'platform-kit': ['features', 'touch'],
   'prosemirror-kit': ['cues', 'click', 'find', 'notes', 'tables'],
   'feature-example': ['features', 'feature-hooks', 'feature-contexts'],
-  features: ['features', 'feature-hooks', 'feature-contexts'],
+  // Kuraa's own components as the programs pass them (0841).
+  'own-components': ['features', 'feature-hooks', 'feature-contexts', 'run', 'render', 'tools', 'components'],
 };
 
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
@@ -100,8 +100,8 @@ const uses = (id) => specs.filter((s) => specIds.get(s).has(id)).length;
 const telling = (ids) => [...ids].filter((id) => { const n = uses(id); return n > 0 && n <= COMMON; });
 const specsFor = (ids) => specs.filter((s) => telling(ids).some((id) => specIds.get(s).has(id)));
 
-// Which package a path belongs to: packages/<name>/…, fixtures/<name>/… (0839) or apps/<name>/….
-const pkgOf = (path) => path.match(/^(?:packages|fixtures|apps)\/([^/]+)\//)?.[1];
+// Which package a path belongs to: packages/<name>/…, fixtures/<name>/… (0839), apps/<name>/…, or own-components/… (0841).
+const pkgOf = (path) => (path.startsWith('own-components/') ? 'own-components' : path.match(/^(?:packages|fixtures|apps)\/([^/]+)\//)?.[1]);
 const pkgIds = new Map();
 function idsOfPackage(pkg) {
   if (!pkgIds.has(pkg)) {

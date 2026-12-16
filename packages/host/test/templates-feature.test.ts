@@ -7,7 +7,7 @@
 // nothing on disk until something is typed; the name following the template
 // renamed, forgotten when it is deleted.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

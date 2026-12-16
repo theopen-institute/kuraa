@@ -7,7 +7,7 @@
 // citations read with format-pandoc's published contract.
 //
 // Sealed (0426 §3): it imports only what the host shares, and its own files and dependencies. It runs under Node only
-// (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components), not the phone's.
+// (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/own-components/node), not the phone's.
 import { contribute, defineHost, DOCUMENT_TYPES_SERVICE, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_SOURCES, type ReferenceAccount, type ReferenceLibraryInfo, type ReferenceSource } from '@kuraa-writer/references/contract';
 import { ZoteroApi, type ApiOptions } from './api.js';

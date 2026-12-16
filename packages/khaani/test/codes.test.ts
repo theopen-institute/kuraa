@@ -1,7 +1,7 @@
 // A project's codes managed (0609): their rows, a concept map renamed with its code, one folded into another, links to
 // it pointed at the other.
 import { describe, expect, it } from 'vitest';
-import { codeRows, foldMap, linksPointed, pathRetitled, rowsShown, type CodeInTree } from '../src/codes.js';
+import { codeBefore, codeOut, codeRows, dropParent, foldMap, highest, linksPointed, mayGoUnder, mergeable, pathRetitled, rangeOf, rowsShown, sharedParent, zoneAt, type CodeInTree } from '../src/codes.js';
 import type { KhaaniDocument } from '../src/method.js';
 
 const map = (path: string, title: string, code: string | null) => ({ path, title, code, kind: 'concept-map' }) as KhaaniDocument;
@@ -30,6 +30,62 @@ describe('the codes’ rows', () => {
     expect(rowsShown(rows, { filter: 'no-map', order: 'uses', folded: new Set() }).map((r) => r.code.id)).toEqual(['b', 'c']);
     expect(rowsShown(rows, { filter: 'mismatched', order: 'tree', folded: new Set() }).map((r) => r.code.id)).toEqual(['d']);
     expect(rowsShown(rows, { filter: 'all', order: 'name', folded: new Set(), text: 'respect' }).map((r) => r.code.id)).toEqual(['d']);
+  });
+});
+
+describe('the codes arranged (0843)', () => {
+  // The project's code R; Gender with Women and Men under it, Mothers under Women; Age beside Gender.
+  const codes: CodeInTree[] = [
+    { id: 'age', label: 'Age', broader: 'R', depth: 0 },
+    { id: 'gender', label: 'Gender', broader: 'R', depth: 0 },
+    { id: 'men', label: 'Men', broader: 'gender', depth: 1 },
+    { id: 'women', label: 'Women', broader: 'gender', depth: 1 },
+    { id: 'mothers', label: 'Mothers', broader: 'women', depth: 2 },
+  ];
+
+  it('drops onto a row under it, at its edges beside it; in a flat list only onto it', () => {
+    expect([zoneAt(100, 100, 20, true), zoneAt(110, 100, 20, true), zoneAt(118, 100, 20, true)]).toEqual(['before', 'into', 'after']);
+    expect(zoneAt(100, 100, 20, false)).toBe('into');
+    expect(dropParent(codes[3]!, 'into', 'R')).toBe('women');
+    expect(dropParent(codes[3]!, 'after', 'R')).toBe('gender');
+    expect(dropParent(codes[0]!, 'before', 'R')).toBe('R');
+  });
+
+  it('never puts a code under itself or one inside it, and moves nothing to where it is', () => {
+    expect(mayGoUnder(codes, ['gender'], 'mothers')).toBe(false);
+    expect(mayGoUnder(codes, ['gender'], 'gender')).toBe(false);
+    expect(mayGoUnder(codes, ['women'], 'gender')).toBe(false);
+    expect(mayGoUnder(codes, ['women', 'age'], 'gender')).toBe(true);
+    expect(mayGoUnder(codes, ['women'], 'age')).toBe(true);
+  });
+
+  it('moves the highest of those chosen, the codes inside them going with them', () => {
+    expect(highest(codes, ['mothers', 'gender', 'age'])).toEqual(['age', 'gender']);
+  });
+
+  it('moves a code in a level under the one before it, and out a level beside its parent', () => {
+    expect(codeBefore(codes, 'women')).toBe('men');
+    expect(codeBefore(codes, 'men')).toBeNull();
+    expect(codeOut(codes, 'mothers', 'R')).toBe('gender');
+    expect(codeOut(codes, 'women', 'R')).toBe('R');
+    expect(codeOut(codes, 'gender', 'R')).toBeNull();
+  });
+
+  it('groups codes under a new one where they all were, else at the top', () => {
+    expect(sharedParent(codes, ['men', 'women'], 'R')).toBe('gender');
+    expect(sharedParent(codes, ['men', 'age'], 'R')).toBe('R');
+  });
+
+  it('chooses a range in the order shown, either way', () => {
+    expect(rangeOf(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c']);
+    expect(rangeOf(['a', 'b'], 'x', 'b')).toEqual(['b']);
+  });
+
+  it('merges into a code all but it, never into one inside them', () => {
+    expect(mergeable(codes, ['women', 'men'], 'women')).toEqual(['men']);
+    expect(mergeable(codes, ['women'], 'gender')).toEqual(['women']);
+    expect(mergeable(codes, ['gender'], 'mothers')).toBeNull();
+    expect(mergeable(codes, ['women'], 'women')).toBeNull();
   });
 });
 

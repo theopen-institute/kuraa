@@ -24,6 +24,14 @@ export interface RunSessionInfo {
   id: string | null;
   /** What the live session has run, in order: none without one. */
   steps: RunStep[];
+  /**
+   * The state it holds (0842): `fresh`, a chunk's key, or null where it holds what no reading of the document makes (or
+   * there is none). Absent from older hosts.
+   */
+  at?: string | null;
+  /** The states its engine keeps, by key (0842), and whether it keeps any at all (`keeps`). Absent from older hosts. */
+  kept?: string[];
+  keeps?: boolean;
 }
 
 /** What the run broker says. Outputs are never written into the file: every client with the document open sees the same runs. */

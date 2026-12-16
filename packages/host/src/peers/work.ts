@@ -57,7 +57,7 @@ export interface WorkRun {
   language: string;
   /** The code: the chunk's, or a line or selection of it (`chunk.partial`). Run only where the doer's copy holds it. */
   code: string;
-  chunk: { label: string | null; index: number; codeHash: string; partial?: boolean };
+  chunk: { label: string | null; index: number; codeHash: string; partial?: boolean; key?: string; from?: string };
   /** The asking person's colour, to show beside the run. */
   color?: string;
   /** The id the asker shows it under (a run that waited there): taken where it is a run id and new here. */
@@ -107,6 +107,9 @@ const MOST_PATH = 4096;
 const MOST_CODE = 1_000_000;
 
 /** A run asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
+/** A state's key as pages make them (0842: run-kit's STATE_KEY, written again: this layer takes only types from run-kit). */
+const STATE_KEY = /^(fresh|[0-9a-f]{16})$/;
+
 export function readWorkRun(v: unknown): WorkRun | null {
   if (!v || typeof v !== 'object') return null;
   const x = v as Record<string, unknown>;
@@ -119,7 +122,11 @@ export function readWorkRun(v: unknown): WorkRun | null {
     path: x.path,
     language: x.language.toLowerCase(),
     code: x.code,
-    chunk: { label: (c.label as string | null)?.slice(0, 256) ?? null, index: c.index as number, codeHash: c.codeHash, ...(c.partial === true ? { partial: true } : {}) },
+    chunk: {
+      label: (c.label as string | null)?.slice(0, 256) ?? null, index: c.index as number, codeHash: c.codeHash, ...(c.partial === true ? { partial: true } : {}),
+      // The state it makes and the one above it (0842), as pages make their keys (run-kit's STATE_KEY).
+      ...(typeof c.key === 'string' && STATE_KEY.test(c.key) && typeof c.from === 'string' && STATE_KEY.test(c.from) ? { key: c.key, from: c.from } : {}),
+    },
     ...(typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? { color: x.color } : {}),
     ...(typeof x.id === 'string' && /^[0-9a-z]{1,12}-[0-9a-f]{6}$/.test(x.id) ? { id: x.id } : {}),
   };

@@ -11,7 +11,7 @@ import { lstat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { ChunkOutput, Engine, EngineSession, Environment, RunResult, SandboxProcess } from '@kuraa-writer/run-kit';
 import { emptiedDir } from '@kuraa-writer/run-kit/node';
-import type { ChunkRef, MadeFrom, RunRecord, RunStep } from '@kuraa-writer/run-kit';
+import { FRESH_STATE, STATE_KEY, type ChunkRef, type MadeFrom, type RunRecord, type RunStep } from '@kuraa-writer/run-kit';
 import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage, type RunSessionInfo } from './run-messages.js';
 import type { RunEnvironment, RunOptions } from './run-environment.js';
@@ -24,6 +24,8 @@ const MAX_OUTPUTS = 1000;
 
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
+/** The most kept states a session is told an engine holds (0842): an engine keeps a few; more is not believed. */
+const MAX_KEPT = 100;
 /** How long an engine has, once a session has stopped or ended, to say how the run it was given ended (settled()). */
 const SETTLE_MS = 15_000;
 
@@ -88,9 +90,18 @@ interface Session {
   info: RunSessionInfo;
   ready: boolean;
   history: RunStep[];
+  /**
+   * The state it holds (0842): FRESH_STATE as it starts, a chunk's key once that chunk ran in full on the state its key
+   * follows from, null once it holds what no reading of the document makes. A line or selection leaves it as it was.
+   */
+  at: string | null;
+  /** Whether its engine keeps states and goes back to them (EngineSession.keeps), once it is ready. */
+  keeps: boolean;
+  /** The states its engine keeps now, by key, and the steps the session had run when each was kept. */
+  kept: Map<string, RunStep[]>;
 }
 
-const NO_SESSION = (path: string, message: string | null = null): RunSessionInfo => ({ path, engine: null, environment: null, state: 'none', message, id: null, steps: [] });
+const NO_SESSION = (path: string, message: string | null = null): RunSessionInfo => ({ path, engine: null, environment: null, state: 'none', message, id: null, steps: [], at: null, kept: [], keeps: false });
 
 /**
  * Add a run to a history. An earlier run of the same chunk and code adds nothing
@@ -103,6 +114,15 @@ function addStep(history: RunStep[], step: RunStep, partial: boolean): void {
   if (same >= 0) history.splice(same, 1);
   history.push(step);
   if (history.length > MAX_STEPS) history.splice(0, history.length - MAX_STEPS);
+}
+
+/**
+ * The states a session's engine says it keeps now (0842): those already known keep the steps they were kept with; one
+ * new is the state the run just made, whose steps are set once its step is added. Only keys as pages make them.
+ */
+function keptNow(s: { kept: Map<string, RunStep[]> }, said: unknown[]): void {
+  const keys = said.filter((k): k is string => typeof k === 'string' && STATE_KEY.test(k) && k !== FRESH_STATE).slice(0, MAX_KEPT);
+  s.kept = new Map(keys.map((k) => [k, s.kept.get(k) ?? []]));
 }
 
 /** A run's id, as this host makes them: its time, then six random hex digits. */
@@ -208,7 +228,7 @@ export class RunSessions {
   /** Tell everyone how a live session is doing; nothing once it has been dropped. */
   private setInfo(s: Session, state: 'starting' | 'ready' | 'busy', message: string | null = s.info.message): void {
     if (this.sessions.get(s.key) !== s) return;
-    s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message, id: s.id, steps: [...s.history] };
+    s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message, id: s.id, steps: [...s.history], at: s.at, kept: [...s.kept.keys()], keeps: s.keeps };
     this.o.broadcast(s.path, runsMessage(s.path, { type: 'run-session', session: s.info }));
   }
 
@@ -217,7 +237,7 @@ export class RunSessions {
     if (this.sessions.get(s.key) !== s) return false;
     this.sessions.delete(s.key);
     this.drop(s);
-    s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message: why, id: null, steps: [] };
+    s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message: why, id: null, steps: [], at: null, kept: [], keeps: false };
     this.o.broadcast(s.path, runsMessage(s.path, { type: 'run-session', session: s.info }));
     return true;
   }
@@ -289,7 +309,8 @@ export class RunSessions {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.environment.env!,
-      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, processes: [], lastRun: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, processes: [], lastRun: null, usedAt: ++this.uses, ready: false, history: [],
+      at: FRESH_STATE, keeps: false, kept: new Map(), info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -455,9 +476,18 @@ export class RunSessions {
     const version = await this.unlessCancelled(job, session.ready);
     if (!s.ready) {
       s.ready = true;
+      s.keeps = session.keeps?.() === true;
       this.setInfo(s, 'ready', version);
     }
-    record.basis = { session: s.id, steps: [...s.history] };
+    // The state it runs on (0842): a whole chunk whose state above is not what the session holds, but is kept (or is a
+    // fresh session's), starts from that, where its engine goes back to kept states.
+    const { from, key, partial } = record.chunk;
+    const whole = !partial && from !== undefined && key !== undefined;
+    const restore = whole && s.keeps && s.at !== from && (from === FRESH_STATE || s.kept.has(from)) ? from : undefined;
+    const keep = whole && s.keeps ? key : undefined;
+    record.basis = restore !== undefined
+      ? { session: s.id, steps: [...(s.kept.get(restore) ?? [])], at: restore }
+      : { session: s.id, steps: [...s.history], at: s.at };
     // What its code can read, as it starts: kept with its outputs, so they can be made again from it.
     const made = await this.unlessCancelled(job, Promise.resolve(this.o.madeFrom?.(path).catch((e: Error) => {
       this.o.log(`could not say what ${path} was run from: ${e.message}`);
@@ -488,10 +518,21 @@ export class RunSessions {
     }, longest) : undefined;
     limit?.unref();
     try {
-      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) })).catch((e: unknown) => {
+      const result = await this.settled(s, session.run({
+        id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)),
+        ...(restore !== undefined ? { restore } : {}), ...(keep !== undefined ? { keep } : {}),
+      })).catch((e: unknown) => {
         if (overran) return { outputs: [], interrupted: true } as RunResult;
         throw e;
       });
+      if (restore !== undefined) {
+        // Gone back: the session holds what it held when that state was kept. Not (a kept state lost): as it was.
+        if (result.restored === true) {
+          s.history = [...(s.kept.get(restore) ?? [])];
+          s.at = restore;
+        } else record.basis = { session: s.id, steps: [...s.history], at: s.at };
+      }
+      if (Array.isArray(result.kept)) keptNow(s, result.kept);
       record.outputs = tidy(result.outputs);
       if (overran) record.outputs.push({ type: 'error', text: `Stopped after ${minutes(longest)}, the longest a run may take here.` });
       if (afresh) record.outputs.unshift({ type: 'note', text: `Started afresh for this run: ${afresh}. Nothing run before it is defined now.` });
@@ -501,8 +542,13 @@ export class RunSessions {
       clearTimeout(limit);
       clearTimeout(grace);
       s.lastRun = { ended: Date.now() };
-      const { label, index, codeHash, partial } = record.chunk;
-      addStep(s.history, { label, index, codeHash, complete: !partial && record.state === 'done' }, !!partial);
+      const { label, index, codeHash } = record.chunk;
+      const complete = !partial && record.state === 'done';
+      addStep(s.history, { label, index, codeHash, complete }, !!partial);
+      // What it holds now (0842): this chunk's state, where it ran in full on the state above it; else what no reading of
+      // the document makes. A line or selection run by hand is taken as looking, not changing.
+      if (!partial) s.at = whole && complete && record.basis?.at === from ? key! : null;
+      if (s.at !== null && s.kept.has(s.at) && s.at === key) s.kept.set(s.at, [...s.history]);
       this.setInfo(s, 'ready');
     }
   }

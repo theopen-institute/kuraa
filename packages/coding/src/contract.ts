@@ -17,6 +17,8 @@ export interface CodebookCode {
   color?: string;
   /** Its synonyms: the names of the codes merged into it (0609), by which a tag or a name typed finds it. @since coding.codebook 1.2 */
   synonyms?: string[];
+  /** The codes merged into it, each by its id and name: each may be separated from it again (`separate`). @since coding.codebook 1.3 */
+  merged?: { id: string; label: string }[];
 }
 
 /** `coding.codebook` 1.x: the workspace's codebook, as the page has it, kept up to date. @since coding.codebook 1.0 */
@@ -58,6 +60,20 @@ export interface CodebookService {
    * rooms as they are edited: `open`, to recode there). @since coding.codebook 1.2
    */
   recode(items: { path: string; id: string }[], into: string): Promise<{ recoded: number; open: string[] }>;
+  /**
+   * A code merged into another made a code of its own again (0843): nothing it coded was rewritten, so its codings,
+   * everyone's, are its own again. Put under `broader` where given (null: the codebook's top), else under what it was
+   * under, where that is still a code. The codes once under it stay where the merge put them. Whether it was separated
+   * (said why where not). @since coding.codebook 1.3
+   */
+  separate(id: string, o?: { broader?: string | null }): Promise<boolean>;
+  /**
+   * A code deleted (0843): kept in the codebook, marked deleted, so the codings that name it (everyone's own, never
+   * rewritten) still say what they were; the codes under it move up. Whether it was (said why where not). @since coding.codebook 1.3
+   */
+  remove(id: string): Promise<boolean>;
+  /** A code deleted brought back, as `separate` places it. Whether it was (said why where not). @since coding.codebook 1.3 */
+  restore(id: string, o?: { broader?: string | null }): Promise<boolean>;
 }
 
 /** A coding, as `CodebookService.passages` gives it. @since coding.codebook 1.2 */

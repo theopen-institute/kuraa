@@ -2,7 +2,7 @@
 // pandoc, in Podman containers, to HTML, Word and PDF (Typst). Skipped unless
 // Podman is installed and running; the first render builds the R image.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

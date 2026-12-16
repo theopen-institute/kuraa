@@ -1,6 +1,6 @@
 // A feature's host part (0417 §4, `kuraa.host` 6.0; its own kit since 0434): what it brings to every host that loads
 // it, and what it does for each workspace where it is on. The host imports no feature: whoever starts it passes them
-// (the command line, the desktop app, `pnpm dev`: the standard list in @kuraa-writer/features). This kit gives a host
+// (the command line, the desktop app, `pnpm dev`: the standard list in @kuraa-writer/own-components). This kit gives a host
 // half all it needs: its context (defineHost), person parts, credentials, downloads, kept files, the core's host points
 // and the host's services, with what every half shares (@kuraa-writer/feature-kit, re-exported). Person parts,
 // credentials and downloads are points of their own (`kuraa.host.person`, `.credentials`, `.downloads`, 0434 §5): the

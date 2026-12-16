@@ -38,3 +38,6 @@ packages/voice-kokoro/build/out/
 apps/ios/build/
 # The notes app for iPhone's build (apps/notes-ios/build.mjs): the same
 apps/notes-ios/build/
+
+# Kuraa's own components' lists, made from their manifests at install (0841).
+/own-components/made/

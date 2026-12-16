@@ -20,7 +20,7 @@ import { startHost, type RunningHost } from './kuraa-host.js';
 import { codeFeature, withCode } from './code-features.js';
 import { devicesFeature, sentStamp } from '@kuraa-writer/devices';
 import { personFile } from '../src/peers/person.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const CODE = 'abcdefgh';

@@ -6,7 +6,7 @@
 // - A provider of References (0427 §3): a person's feature whose person part contributes the file as a source. Its
 //   "credential" is the file's path on this computer (absolute), kept as any key is, the person's alone: a file of
 //   theirs, never one in a workspace. Its one library is the file, read only: it has no notes and takes none.
-// - Shipped since 0426's eleventh question was taken up (7 December 2026): passed by @kuraa-writer/run-components
+// - Shipped since 0426's eleventh question was taken up (7 December 2026): passed by @kuraa-writer/own-components/node
 //   beside Zotero, under Node alone. Its credential stays on the computer it was given to (no `travels`, no `serverDevice`): a
 //   path means nothing on another computer, and server devices never name a file on the server. Still the host
 //   test's second source (packages/host/test/references.test.ts), with its manifest, package.json's `kuraa`.

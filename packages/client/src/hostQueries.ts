@@ -5,7 +5,7 @@
 // on the one open (no "asked !== api" guards); read again as the host's change feed says it changed (0622: the feed's
 // `told` asks again whatever is kept under its topic, these too) and every few seconds only where it does not; and not
 // at all while the window is hidden (a query's interval waits for the page to be seen again).
-import { computed, type Ref } from 'vue';
+import { computed, watch, type Ref } from 'vue';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { FileAccess, HostApi, ImportStanding, OutsideLinkView } from './api.js';
 import type { FeedTopic } from './changes.js';
@@ -182,6 +182,14 @@ export function useMayMakeQueries(o: MayMakeQueryOptions) {
   const every = () => (o.savingBattery() ? FILE_SAVING_MS : FILE_MS);
   const options = (api: HostApi, folder: string) => ({ queryKey: keyOf(api, 'may-make', folder), queryFn: () => api.mayMake(folder) });
   const q = useQuery(() => ({ ...options(o.api.value, o.folder.value), enabled: o.shared.value, refetchInterval: every }));
+  // What ＋'s folder is said changed: the rules did (another device's, which no feed tells), so what was said of any other
+  // folder is let go of too, asked again as it is next asked; not left for as long as it is kept (a folder's menu, opened
+  // as ＋ came back, offered nothing to make).
+  watch(() => q.data.value, (now, before) => {
+    if (before !== undefined && now !== undefined && now !== before) {
+      void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'may-make'), refetchType: 'none' });
+    }
+  });
   return {
     here: computed(() => (q.isError.value ? undefined : q.data.value)),
     /** Asked of the host, what it said kept a while; refused where it does not answer. */

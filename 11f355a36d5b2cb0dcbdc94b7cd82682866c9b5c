@@ -1,0 +1,22 @@
+Kuraa-Release: v0.32.2
+
+Devices on 0.32.0, 0.32.1 and this version work together as before, live and through sync. Servers update themselves within hours.
+
+## New
+
+- **Code chunks say whether their output is up to date** (0842). Each chunk's header shows, before you run it, whether its output still matches the document: up to date, out of date (and why), or not run. Running a chunk twice, running chunks out of order, or deleting a chunk above now marks the outputs below. The document's ⋯ menu offers **Run out of date** beside Run all: it runs from the first chunk that needs it, without running again what is still up to date above it.
+- **R keeps its state after each chunk** (0842). Run a chunk below your libraries and data, and R starts from where they left it rather than from the top, so slow setup chunks are not run again. Kept states use at most a quarter of the session's memory. A workspace whose R uses database connections or threaded libraries can turn this off with `"keep": false` in the `r` section of `.kuraa/run.json`.
+- **Organising codes in Khaani** (0843):
+  - Drag a code onto another to put it under it, or to the edge of a row to place it beside. A bar says what the drop will do. Moves happen at once and can be undone.
+  - Choose several codes and move them together, or group them under a new code.
+  - The codes list works from the keyboard, like an outline.
+  - Merging a code into another is a separate step. Kuraa asks first, saying in full what will change, and offers **Put under** instead. A merge can be undone at any time with **Separate again**.
+
+## Changed
+
+- **Causal diagrams draw variables as circles** (0840), not ovals. A long name breaks onto up to three lines.
+
+## Fixed
+
+- In the desktop app on a Mac (and in Safari), clicking inside a causal diagram's editor no longer closes it.
+- A server of a sealed workspace now lets go of its readable copy once the members' sealed copies it carries hold that history. Before, it could keep the readable copy indefinitely.

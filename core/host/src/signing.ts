@@ -145,7 +145,11 @@ export async function commitSigner(git: Repository, commit: string): Promise<str
  */
 export async function writeAllowedSigners(git: Repository, file: string, devices: { name: string; key: string }[]): Promise<void> {
   const lines = devices.map((d) => `${d.name.replace(/\s/g, '-')} namespaces="git" ${sshPublicKey(Buffer.from(d.key, 'hex'))}`);
-  await mkdir(dirname(file), { recursive: true });
+  // Its own folder alone, in the repository's: a workspace whose folder was taken away meanwhile is not made again by it
+  // (a server's, once, its folder there again holding .git/kuraa/allowed_signers alone: "Not a git repository").
+  await mkdir(dirname(file)).catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EEXIST') throw e;
+  });
   await writeAtomic(file, `${lines.join('\n')}\n`);
   // Written once: the config is not rewritten on every change to the members.
   if ((await git.setting('gpg.ssh.allowedSignersFile')) !== file) await git.setSetting('gpg.ssh.allowedSignersFile', file);

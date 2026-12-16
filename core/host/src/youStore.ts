@@ -23,6 +23,7 @@ import type { HostTimings } from './host-ports.js';
 import type { Device } from './device.js';
 import type { PastVersionsSetting } from './peers/letGo.js';
 import { startHost, type KeptHost } from './host-start.js';
+import type { Turn } from './base/serial.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/personKeys.js';
@@ -156,6 +157,17 @@ export class YouKeeper {
     if (text === null) return '';
     if (!youReadable(text)) throw new Error(`Your settings file (${YOU_FILE}) cannot be read as it is, so it is not written over: it is kept as it is, and in its history.`);
     return text;
+  }
+
+  /**
+   * The store's file written and committed. Not written where nothing may be committed (git in the middle of an
+   * operation, or a copy still waiting for its history, 0846): written and not committed, it would stand in the way of
+   * that history as it comes, its checkout refused for good.
+   */
+  private async commitFile(r: KeptHost, turn: Turn, text: string, message: string): Promise<void> {
+    await r.host.requireWritable();
+    await writeAtomic(join(this.o.dir, YOU_FILE), text);
+    await r.host.commitPaths(turn, [YOU_FILE], message);
   }
 
   private fileText(): Promise<string> {
@@ -402,8 +414,7 @@ export class YouKeeper {
       if (after === before) return false;
       if (byItself) this.byItself.count(byItself);
       if (signing) after = entriesText(signChanged(before, after, signing));
-      await writeAtomic(file, after);
-      await r.host.commitPaths(turn, [YOU_FILE], message);
+      await this.commitFile(r, turn, after, message);
       return true;
     });
   }
@@ -436,8 +447,7 @@ export class YouKeeper {
       }
       if (!moved) return { text: now, moved };
       const after = entriesText(e);
-      await writeAtomic(file, after);
-      await r.host.commitPaths(turn, [YOU_FILE], message);
+      await this.commitFile(r, turn, after, message);
       return { text: after, moved };
     });
   }
@@ -544,8 +554,7 @@ export class YouKeeper {
       await keepTaken(t.kept, owner, person);
       if (after === before) return;
       this.byItself.count('signing');
-      await writeAtomic(file, after);
-      await r.host.commitPaths(turn, [YOU_FILE], 'Sign what your computers write in your settings');
+      await this.commitFile(r, turn, after, 'Sign what your computers write in your settings');
     });
   }
 
@@ -576,8 +585,7 @@ export class YouKeeper {
       const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
       this.byItself.count('key-asked');
-      await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
-      await r.host.commitPaths(turn, [YOU_FILE], 'Ask your computers for a new settings key');
+      await this.commitFile(r, turn, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at), 'Ask your computers for a new settings key');
     });
   }
 
@@ -596,8 +604,7 @@ export class YouKeeper {
       const before = await this.textToChange(file);
       const after = changeKeys(before, change, Date.now());
       if (after === before) return;
-      await writeAtomic(file, after);
-      await r.host.commitPaths(turn, [YOU_FILE], 'Change the key your computers seal your settings with');
+      await this.commitFile(r, turn, after, 'Change the key your computers seal your settings with');
     });
   }
 
@@ -611,8 +618,7 @@ export class YouKeeper {
       const before = await this.textToChange(file);
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
-      await writeAtomic(file, after);
-      await r.host.commitPaths(turn, [YOU_FILE], 'Change which servers your computers know of');
+      await this.commitFile(r, turn, after, 'Change which servers your computers know of');
     });
   }
 

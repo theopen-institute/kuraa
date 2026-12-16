@@ -1,5 +1,5 @@
 // The asks answered as libsodium answers them (0743, step 2): the vectors the host's own signer is checked against too
-// (packages/host/test/signerVectors.test.ts), made by packages/host/scripts/signer-vectors.ts.
+// (core/host/test/signerVectors.test.ts), made by core/host/scripts/signer-vectors.ts.
 use std::sync::Mutex;
 
 use kuraa_signer::signer::{hex, unhex};

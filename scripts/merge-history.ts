@@ -16,10 +16,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { isShownType, matchesBy, TypeRegistry } from '../packages/kernel/src/index.js';
+import { isShownType, matchesBy, TypeRegistry } from '../core/kernel/src/index.js';
 import { standardTypes } from '../own-components/src/formats.js';
-import { MERGE_VERSION, conflictsIn, mergeCommits } from '../packages/host/src/merging.js';
-import { repositoryAt } from '../packages/host/src/repositoryAt.js';
+import { MERGE_VERSION, conflictsIn, mergeCommits } from '../core/host/src/merging.js';
+import { repositoryAt } from '../core/host/src/repositoryAt.js';
 
 const { values: o } = parseArgs({ options: { repo: { type: 'string' }, ref: { type: 'string', default: 'main' }, limit: { type: 'string' }, save: { type: 'string' }, against: { type: 'string' } } });
 

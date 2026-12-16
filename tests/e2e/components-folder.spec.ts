@@ -6,12 +6,12 @@ import { cpSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SettingsStore, startHub } from '../../packages/host/test/kuraa-host.js';
+import { SettingsStore, startHub } from '../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { openComponents } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
-const fixture = (name: string) => fileURLToPath(new URL(`../../packages/host/test/fixtures/${name}`, import.meta.url));
+const fixture = (name: string) => fileURLToPath(new URL(`../../core/host/test/fixtures/${name}`, import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test('components from elsewhere: one that failed listed with why, one added from a folder', async ({ page }) => {

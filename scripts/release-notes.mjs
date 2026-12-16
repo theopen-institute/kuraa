@@ -21,7 +21,7 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 
 export const DRAFT_MARK = '<!-- Drafted by pnpm release';
-const LINK = 'packages/host/src/peers/link.ts';
+const LINK = 'core/host/src/peers/link.ts';
 const DECISIONS = 'docs/decisions/';
 /** Kuraa Notes' apps (0601), for its section. */
 const NOTES_APPS = ['apps/notes-mac', 'apps/notes-ios'];

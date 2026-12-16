@@ -2,8 +2,8 @@
 // Shows where Pandoc's syntax tree for the input differs from our canonical output.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { pandocMarkdown } from '../packages/format-pandoc/src/index.js';
-import { rmarkdown } from '../packages/format-rmarkdown/src/index.js';
+import { pandocMarkdown } from '../components/format-pandoc/src/index.js';
+import { rmarkdown } from '../components/format-rmarkdown/src/index.js';
 
 const [file, which] = process.argv.slice(2);
 if (!file) throw new Error('usage: oracle-diff <file>');

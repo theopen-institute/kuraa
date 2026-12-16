@@ -2,7 +2,7 @@
 // tsx report.ts [file.pdf ...] [--kinds] [--hyphens] [--text=N] [--examples]
 import { load, path, SAMPLES } from './load.ts';
 import { classify, speak, toSource, toSpeech, hit, wordAt, type Kind } from './speech.ts';
-import { pageAt } from '../../../packages/feature-ui/src/pdfText.ts';
+import { pageAt } from '../../../contracts/feature-ui/src/pdfText.ts';
 
 const args = process.argv.slice(2);
 const names = args.filter((a) => !a.startsWith('--'));

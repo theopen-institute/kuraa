@@ -5,7 +5,7 @@
 // notes by, or another notes workspace joined by one (Host.swift). Its settings, for development, from its environment:
 //   KURAA_NOTES_DIR      the notes (default: ~/Library/Application Support/Kuraa Notes/Notes)
 //   KURAA_NOTES_DATA     its own data: its keys, apart from Kuraa's (default: … /Kuraa Notes/Data)
-//   KURAA_NOTES_BUNDLES  where notes.bundle is (packages/host-bare/dist); unset, the app's own (Resources/host, put
+//   KURAA_NOTES_BUNDLES  where notes.bundle is (core/host-bare/dist); unset, the app's own (Resources/host, put
 //                        there by scripts/make-app.mjs), else no sync
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
 //   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)

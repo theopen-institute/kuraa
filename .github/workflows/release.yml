@@ -622,16 +622,16 @@ jobs:
         if: env.IOS_SKIP != '1'
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
           # The image's Xcode in the key: libgit2 built again with a new iOS SDK, not one built with the last.
-          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-ios-xcode-27-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         if: env.IOS_SKIP != '1'
         run: |
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
       # The app is the Tauri crate's iOS entry (0399), built by apps/ios/build.mjs for an iPhone.
       - name: Rust for iOS
         if: env.IOS_SKIP != '1'
@@ -843,7 +843,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # As pnpm install does, but failing where there is none: the notes host's git.
       - name: libgit2, as pinned
-        run: node packages/git-native/build/use-pin.mjs
+        run: node core/git-native/build/use-pin.mjs
       - name: The Developer ID certificate, in a keychain
         env:
           MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
@@ -928,15 +928,15 @@ jobs:
         if: env.NOTES_IOS_SKIP != '1'
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-ios-xcode-27-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         if: env.NOTES_IOS_SKIP != '1'
         run: |
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
-          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios
+          node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
       - name: The Apple Distribution certificate and Kuraa Notes' App Store profile
         if: env.NOTES_IOS_SKIP != '1'
         env:

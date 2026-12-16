@@ -68,13 +68,13 @@ execFileSync('pnpm', ['install', '--frozen-lockfile'], inherit);
 
 // libgit2 for iOS (the iPhone's and the Simulator's, which the app's build both asks for), built again where its
 // sources, its patch, its build or Xcode changed since, as the iOS workflow's cache is keyed.
-const gitBuild = join(dir, 'packages/git-native/build');
+const gitBuild = join(dir, 'core/git-native/build');
 const stamp = join(gitBuild, 'work/ios-edge-built-from');
 const from = createHash('sha256')
   .update(['sources.json', 'es-git.patch', 'build-es-git.mjs'].map((f) => readFileSync(join(gitBuild, f), 'utf8')).join('\0'))
   .update(run('xcodebuild', ['-version']))
   .digest('hex');
-const prebuilt = ['ios-arm64', 'ios-arm64-simulator'].every((host) => existsSync(join(dir, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare')));
+const prebuilt = ['ios-arm64', 'ios-arm64-simulator'].every((host) => existsSync(join(dir, 'core/git-native/prebuilds', host, 'kuraa-writer__git-native.bare')));
 if (!prebuilt || !existsSync(stamp) || readFileSync(stamp, 'utf8') !== from) {
   say('building libgit2 for iOS (a few minutes, the first time)');
   for (const target of ['aarch64-apple-ios', 'aarch64-apple-ios-sim']) {

@@ -16,9 +16,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { crdtKey, remarkable, rmBrushes, rmColors } from '../../packages/device-remarkable/node_modules/rmapi-js/dist/index.js';
-import { DPI, KuraaFolder, strokesOf, type Stroke } from '../../packages/device-remarkable/src/index.ts';
-import { getDocument, OPS } from '../../packages/format-pdf/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
+import { crdtKey, remarkable, rmBrushes, rmColors } from '../../components/device-remarkable/node_modules/rmapi-js/dist/index.js';
+import { DPI, KuraaFolder, strokesOf, type Stroke } from '../../components/device-remarkable/src/index.ts';
+import { getDocument, OPS } from '../../components/format-pdf/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');
@@ -610,7 +610,7 @@ async function fonts() {
 
 /** Each font's cap height, from its descriptor, by the font's name (as pdf.js names it), in its size's units. */
 async function capHeights(bytes: Uint8Array): Promise<Map<string, number>> {
-  const { PDFDocument, PDFDict, PDFName, PDFNumber } = await import('../../packages/device-remarkable/node_modules/pdf-lib/cjs/index.js');
+  const { PDFDocument, PDFDict, PDFName, PDFNumber } = await import('../../components/device-remarkable/node_modules/pdf-lib/cjs/index.js');
   const pdf = await PDFDocument.load(bytes);
   const out = new Map<string, number>();
   for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
@@ -643,7 +643,7 @@ async function inks() {
 
 /** The font descriptors as the PDF writes them (Ascent, Descent, CapHeight, XHeight, FontBBox). */
 async function descriptors() {
-  const { PDFDocument, PDFDict, PDFName } = await import('../../packages/device-remarkable/node_modules/pdf-lib/cjs/index.js');
+  const { PDFDocument, PDFDict, PDFName } = await import('../../components/device-remarkable/node_modules/pdf-lib/cjs/index.js');
   const pdf = await PDFDocument.load(readFileSync(join(OUT, 'tablet.pdf')));
   for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFDict) || obj.get(PDFName.of('Type'))?.toString() !== '/FontDescriptor') continue;

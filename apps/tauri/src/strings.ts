@@ -1,5 +1,5 @@
 // The words of the updates window (pages/updates.html, drawn by update-view.ts),
-// apart from the client's (packages/client/src/strings.ts) and in the same plain
+// apart from the client's (core/client/src/strings.ts) and in the same plain
 // words. The rest of the app's own words (its menus, its dialogs) are the shell's:
 // src-tauri/src/strings.rs. British spelling.
 

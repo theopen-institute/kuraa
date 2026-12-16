@@ -30,7 +30,7 @@ function packageFrom(from, pkg) {
 
 /** Where a native package is, as the host finds it. */
 export function nativePackageDir(pkg) {
-  let dir = join(ROOT, 'packages/host');
+  let dir = join(ROOT, 'core/host');
   for (const step of [...THROUGH[pkg], pkg]) dir = packageFrom(createRequire(join(dir, 'package.json')), step);
   return dir;
 }

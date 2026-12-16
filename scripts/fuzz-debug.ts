@@ -1,6 +1,6 @@
 // Usage: tsx scripts/fuzz-debug.ts [pandoc|rmarkdown] — replays the fuzz test and shows the first divergence per file.
-import { pandocMarkdown } from '../packages/format-pandoc/src/index.js';
-import { rmarkdown } from '../packages/format-rmarkdown/src/index.js';
+import { pandocMarkdown } from '../components/format-pandoc/src/index.js';
+import { rmarkdown } from '../components/format-rmarkdown/src/index.js';
 import { corpusFiles, normalise, randomEdit, rng } from '../tests/format-helpers.js';
 
 const which = process.argv[2] ?? 'pandoc';

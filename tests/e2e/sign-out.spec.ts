@@ -6,9 +6,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
-import { createPerson, readPerson, recoveryLine, severalPeople } from '../../packages/host/src/peers/person.js';
-import { youDir } from '../../packages/host/src/youStore.js';
+import { DeviceHub, DevicePeople, FIRST, startHub } from '../../core/host/test/kuraa-host.js';
+import { createPerson, readPerson, recoveryLine, severalPeople } from '../../core/host/src/peers/person.js';
+import { youDir } from '../../core/host/src/youStore.js';
 import { standardFeatures } from '../../own-components/src/node.js';
 import { openYourSettings } from './sidebar.js';
 

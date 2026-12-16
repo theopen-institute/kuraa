@@ -19,7 +19,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
+import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { NOTES } from './env.js';
 import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, watchApp, type Launched } from './tauri-app.js';

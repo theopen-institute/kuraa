@@ -16,7 +16,7 @@ for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: ENV, stdio: 'pipe' }).trim();
 
 const FILES: Record<string, string> = {
-  'packages/client/src/Files.vue': [
+  'core/client/src/Files.vue': [
     '<template>',
     '  <ul data-testid="files-list" class="files-tree">',
     '    <li v-for="f in files" :key="f" :data-testid="`file:${f}`">{{ f }}</li>',
@@ -25,10 +25,10 @@ const FILES: Record<string, string> = {
     '  <button type="button" data-testid="add-device">{{ S.addDevice }}</button>',
     '</template>',
   ].join('\n'),
-  'packages/client/src/YoursOffered.vue': '<template><p :data-testid="`${testid}-sync`">{{ line }}</p></template>\n',
-  'packages/client/src/images.ts': "export const button = (align: string) => make(`image-align-${align}`);\nexport const node = (type: string) => `editor-code-node-${type}`;\n",
-  'packages/client/src/run.css': '.code-out-na { color: grey; }\n',
-  'packages/client/src/strings.ts': [
+  'core/client/src/YoursOffered.vue': '<template><p :data-testid="`${testid}-sync`">{{ line }}</p></template>\n',
+  'core/client/src/images.ts': "export const button = (align: string) => make(`image-align-${align}`);\nexport const node = (type: string) => `editor-code-node-${type}`;\n",
+  'core/client/src/run.css': '.code-out-na { color: grey; }\n',
+  'core/client/src/strings.ts': [
     'export const S = {',
     "  addDevice: 'Add a device…',",
     '  copyHere: (name: string, device: string) => `Copy “${name}” here from ${device}`,',
@@ -91,8 +91,8 @@ describe('scripts/stale-specs.mjs', () => {
 
   it('says a test id or a class the sources no longer have, wherever they lost it', async () => {
     const dir = repository();
-    edit(dir, 'packages/client/src/Files.vue', 'data-testid="files-list"', 'data-testid="file-list"');
-    edit(dir, 'packages/client/src/run.css', '.code-out-na', '.code-na');
+    edit(dir, 'core/client/src/Files.vue', 'data-testid="files-list"', 'data-testid="file-list"');
+    edit(dir, 'core/client/src/run.css', '.code-out-na', '.code-na');
     git(dir, 'commit', '-q', '-am', 'Renamed');
     // On main too, with no change to read: ids and classes are the whole repository's.
     git(dir, 'checkout', '-q', 'main');
@@ -109,12 +109,12 @@ describe('scripts/stale-specs.mjs', () => {
 
   it('says wording this change took out that a spec still reads, whole or in what it makes, and not where nothing changed', async () => {
     const dir = repository();
-    edit(dir, 'packages/client/src/strings.ts', "'Add a device…'", "'Add device…'");
-    edit(dir, 'packages/client/src/strings.ts', '`Copy “${name}” here from ${device}`', '`Copy “${name}” from ${device}`');
-    edit(dir, 'packages/client/src/strings.ts', "'Saved'", "'Saved just now'");
+    edit(dir, 'core/client/src/strings.ts', "'Add a device…'", "'Add device…'");
+    edit(dir, 'core/client/src/strings.ts', '`Copy “${name}” here from ${device}`', '`Copy “${name}” from ${device}`');
+    edit(dir, 'core/client/src/strings.ts', "'Saved'", "'Saved just now'");
     const r = await run(dir);
     expect(r.status).toBe(1);
-    expect(r.said).toContain('tests/e2e/files.spec.ts:12: wording "Add a device" has “add a device…”, which this change took out of packages/client/src/strings.ts');
+    expect(r.said).toContain('tests/e2e/files.spec.ts:12: wording "Add a device" has “add a device…”, which this change took out of core/client/src/strings.ts');
     expect(r.said).toContain('tests/e2e/files.spec.ts:15: wording "Copy “Notes” here from MacBook" has');
     // 'Saved' is still a stretch of the new wording: no spec reads it anyway; and the typed text is the spec's own.
     expect(r.said).toContain('2 names the specs look for');

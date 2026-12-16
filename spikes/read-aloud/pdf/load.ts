@@ -1,9 +1,9 @@
-// Loading a PDF the way the app does (packages/format-pdf/src/text.ts), keeping each item's geometry too, and the
-// app's own pdfTextOf (packages/feature-ui/src/pdfText.ts) for the offset space places in a PDF are counted in.
+// Loading a PDF the way the app does (components/format-pdf/src/text.ts), keeping each item's geometry too, and the
+// app's own pdfTextOf (contracts/feature-ui/src/pdfText.ts) for the offset space places in a PDF are counted in.
 import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-import { pdfTextOf, type PdfText } from '../../../packages/feature-ui/src/pdfText.ts';
+import { pdfTextOf, type PdfText } from '../../../contracts/feature-ui/src/pdfText.ts';
 
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker ??= pdfjsWorker;
 

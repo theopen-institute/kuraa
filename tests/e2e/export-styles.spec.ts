@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { pandocWasm } from '../../components/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 
 test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');

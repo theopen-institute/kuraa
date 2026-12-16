@@ -1,7 +1,7 @@
 // Tools (decision 0045): the Components dialog lists the tools the host knows,
 // what each downloads, and offers to download and remove them where installs
 // are allowed; the preview offers a tool a PDF needs, and renders again once it
-// is there. Downloads here are of a fake tool (packages/host/test/fixtures/tools):
+// is there. Downloads here are of a fake tool (core/host/test/fixtures/tools):
 // nothing is fetched.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -9,12 +9,12 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
+import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { E2E } from './env.js';
 import { componentsTab, openSettings } from './settings.js';
 
-const TOOLS = fileURLToPath(new URL('../../packages/host/test/fixtures/tools', import.meta.url));
+const TOOLS = fileURLToPath(new URL('../../core/host/test/fixtures/tools', import.meta.url));
 
 async function fakeHost(): Promise<RunningHost> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-tools-'));

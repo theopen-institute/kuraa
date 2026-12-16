@@ -8,7 +8,7 @@
 //   node build.mjs --watch    again at each change, for a host started with --component-dev <this folder>, which
 //                             loads it again as its build changes (reload the page for its page part)
 //
-// Kuraa's own components are built by this same function in their test (packages/component-test/test/sealed.test.ts),
+// Kuraa's own components are built by this same function in their test (tools/component-test/test/sealed.test.ts),
 // so what is checked there is what an author gets here.
 import { existsSync, readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';

@@ -3,7 +3,7 @@
 // listed by fresh clients (empty caches), each listing given a time limit. Run from the repository's top:
 //   node_modules/.bin/tsx spikes/remarkable/repro-hang.ts [items] [runs]
 import { register, remarkable } from 'rmapi-js';
-import { FakeCloud } from '../../packages/device-remarkable/test/fake-cloud.ts';
+import { FakeCloud } from '../../components/device-remarkable/test/fake-cloud.ts';
 
 const items = Number(process.argv[2] ?? 400);
 const runs = Number(process.argv[3] ?? 20);

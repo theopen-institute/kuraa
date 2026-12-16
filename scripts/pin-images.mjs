@@ -24,7 +24,7 @@ const fetch = globalThis.fetch;
 
 const ROOT = join(import.meta.dirname, '..');
 /** The files with pins, and what each pins: `image` (an image name with its digest), `pak`. */
-export const PIN_FILES = ['packages/engine-r/src/pins.json', 'packages/tool-tinytex/src/pins.json'];
+export const PIN_FILES = ['components/engine-r/src/pins.json', 'components/tool-tinytex/src/pins.json'];
 
 const INDEX_TYPES = ['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json'];
 /** Architectures an image must have: Macs with Apple chips (Podman's machine is arm64), and Intel and most servers. */
@@ -91,7 +91,7 @@ const records = (text) => text.split(/\n\s*\n/).filter((r) => r.trim()).map((r) 
 /**
  * pak as pinned: CRAN's release and its source's SHA-256, and the SHA-256 of
  * each Linux build pak's own repository has of it, by architecture and R
- * version (packages/engine-r/src/pak.ts names the files as that repository
+ * version (components/engine-r/src/pak.ts names the files as that repository
  * does). Each file is downloaded and summed here; a build whose sum is not what
  * the repository's index says stops this.
  */

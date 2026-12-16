@@ -31,7 +31,7 @@
 // break freely ("merit over compatibility", 0434 §4): its breaks are told, not refused, unless --strict.
 //
 // Not the kits alone (0792 R7): every contract shared with components and published, as the table of what is shared
-// says (packages/host/shared-modules.json, the same list the contracts' declarations are built from): the type of
+// says (core/host/shared-modules.json, the same list the contracts' declarations are built from): the type of
 // lines, the editor's `/contract`, feature-ui (its Vue components' declarations among it), and each component's
 // `/contract` others import, each declared and compared as a kit is, its points those its manifest provides (the
 // editor's, its contract's `POINTS`). The kernel is not among them: it is published in none of them but built into each
@@ -46,8 +46,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { servedBy, versionParts, type PointVersion, type ServedPoints } from '../packages/feature-kit/src/index.js';
+import { servedBy, versionParts, type PointVersion, type ServedPoints } from '../contracts/feature-kit/src/index.js';
+import { packageDir } from './package-folders.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 /** Where the declarations are committed. */
@@ -60,7 +62,7 @@ export const POINT_KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', '
  * lists them.
  */
 export const KITS: readonly string[] = (() => {
-  const table = JSON.parse(readFileSync(join(ROOT, 'packages/host/shared-modules.json'), 'utf8')) as { modules: { name: string; published?: boolean }[] };
+  const table = JSON.parse(readFileSync(join(ROOT, 'core/host/shared-modules.json'), 'utf8')) as { modules: { name: string; published?: boolean }[] };
   const shared = table.modules.flatMap((m) => {
     const at = /^@kuraa-writer\/([^/]+)/.exec(m.name);
     return at && m.published !== false ? [at[1]!] : [];
@@ -81,7 +83,7 @@ export type KitPackages = { [kit: string]: { version: string; private: boolean }
 /** Each kit's package as the working tree has it. */
 export function packagesNow(): KitPackages {
   return Object.fromEntries(KITS.map((kit) => {
-    const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', kit, 'package.json'), 'utf8')) as { version: string; private?: boolean };
+    const pkg = JSON.parse(readFileSync(join(packageDir(kit), 'package.json'), 'utf8')) as { version: string; private?: boolean };
     return [kit, { version: pkg.version, private: pkg.private === true }];
   }));
 }
@@ -90,7 +92,10 @@ export function packagesNow(): KitPackages {
 export function packagesAt(rev: string, git: (...args: string[]) => string = gitHere): KitPackages {
   return Object.fromEntries(KITS.flatMap((kit) => {
     try {
-      const pkg = JSON.parse(git('show', `${rev}:packages/${kit}/package.json`)) as { version: string; private?: boolean };
+      // Where it is now, or before 0844 (packages/).
+      const at = relative(ROOT, packageDir(kit));
+      const text = (() => { try { return git('show', `${rev}:${at}/package.json`); } catch { return git('show', `${rev}:packages/${kit}/package.json`); } })();
+      const pkg = JSON.parse(text) as { version: string; private?: boolean };
       return [[kit, { version: pkg.version, private: pkg.private === true }]];
     } catch {
       return [];
@@ -153,13 +158,13 @@ export async function writeDeclarations(dir: string): Promise<void> {
  */
 async function pointsOf(pkg: string): Promise<KitRecord> {
   if ((POINT_KITS as readonly string[]).includes(pkg)) {
-    const mod = (await import(`../packages/${pkg}/src/index.ts`)) as { POINTS?: { [point: string]: PointVersion }; SERVED?: ServedPoints };
+    const mod = (await import(pathToFileURL(join(packageDir(pkg), 'src/index.ts')).href)) as { POINTS?: { [point: string]: PointVersion }; SERVED?: ServedPoints };
     return { points: { ...mod.POINTS }, served: { ...mod.SERVED } };
   }
-  const manifest = JSON.parse(readFileSync(join(ROOT, 'packages', pkg, 'package.json'), 'utf8')) as { exports?: { [sub: string]: unknown }; kuraa?: { provides?: { [point: string]: PointVersion } } };
+  const manifest = JSON.parse(readFileSync(join(packageDir(pkg), 'package.json'), 'utf8')) as { exports?: { [sub: string]: unknown }; kuraa?: { provides?: { [point: string]: PointVersion } } };
   if (manifest.kuraa) return { points: { ...manifest.kuraa.provides }, served: {} };
   if (typeof manifest.exports?.['./contract'] !== 'string') return { points: {}, served: {} };
-  const mod = (await import(`../packages/${pkg}/${manifest.exports['./contract']}`)) as { POINTS?: { [point: string]: PointVersion } };
+  const mod = (await import(pathToFileURL(join(packageDir(pkg), manifest.exports['./contract'])).href)) as { POINTS?: { [point: string]: PointVersion } };
   return { points: { ...mod.POINTS }, served: {} };
 }
 
@@ -313,7 +318,7 @@ function optionsFor(dirs: string[]): ts.CompilerOptions {
   for (const name of externals) {
     for (const from of KITS) {
       try {
-        const pkgFile = createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(`${name}/package.json`);
+        const pkgFile = createRequire(join(packageDir(from), 'package.json')).resolve(`${name}/package.json`);
         paths[name] = [dirname(pkgFile)];
         break;
       } catch {

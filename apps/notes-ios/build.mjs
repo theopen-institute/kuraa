@@ -1,7 +1,7 @@
 // node apps/notes-ios/build.mjs [--device | --check | --archive [--upload]] [--run]: the notes app for iPhone (0601 §5.9), into
 // apps/notes-ios/build/:
 //
-//   1. its host for iOS (packages/host-bare/build.mjs --ios --notes): the notes bundle, every native addon it loads made
+//   1. its host for iOS (core/host-bare/build.mjs --ios --notes): the notes bundle, every native addon it loads made
 //      a framework (bare-link);
 //   2. the Xcode project written (XcodeGen, pinned as apps/ios/build.mjs pins it): its own Swift (App/), the Mac app's
 //      that it shares (the notes, their cache, conflicts, the host, sync's dialogs: apps/notes-mac/Sources), the notes
@@ -30,7 +30,7 @@
 //                      the keychain, and sent by xcodebuild as it exports, where no account is signed in to Xcode
 //   KURAA_NOTES_BUILD  the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //
-// Needs Xcode with an iOS Simulator runtime, and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
+// Needs Xcode with an iOS Simulator runtime, and libgit2 built for iOS (node core/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, and --target aarch64-apple-ios-sim; Rust's arm64 toolchain first on PATH on a Mac whose
 // rustup is Intel's).
 import { execFileSync, spawn } from 'node:child_process';
@@ -85,14 +85,14 @@ if (!kuraas.includes(`version: '${XCODEGEN.version}', sha256: '${XCODEGEN.sha256
 const SHARED_FILES = ['Notes.swift', 'NoteCache.swift', 'Conflicts.swift', 'Host.swift', 'Sheets.swift'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
-  if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
-    throw new Error(`libgit2 is not built for ${host}: node packages/git-native/build/build-es-git.mjs --target ${host === 'ios-arm64' ? 'aarch64-apple-ios' : 'aarch64-apple-ios-sim'}`);
+  if (!existsSync(join(ROOT, 'core/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
+    throw new Error(`libgit2 is not built for ${host}: node core/git-native/build/build-es-git.mjs --target ${host === 'ios-arm64' ? 'aarch64-apple-ios' : 'aarch64-apple-ios-sim'}`);
   }
 }
 
 say('its host for iOS');
-run(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--ios', '--notes']);
-const host = join(ROOT, 'packages/host-bare/dist/ios-notes');
+run(execPath, [join(ROOT, 'core/host-bare/build.mjs'), '--ios', '--notes']);
+const host = join(ROOT, 'core/host-bare/dist/ios-notes');
 const addons = readdirSync(join(host, 'addons')).filter((f) => f.endsWith('.xcframework')).sort();
 
 const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30'];

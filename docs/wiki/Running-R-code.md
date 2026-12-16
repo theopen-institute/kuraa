@@ -148,8 +148,8 @@ computer. Installs are allowed unless Settings (or `--no-allow-installs`) turn t
 ([decision 0014](../decisions/0014-packages.md)). A language, a place code runs or a tool is a feature's, a device's,
 contributed to the core's point for it (`contribute(ENGINES, …)`, `ENVIRONMENTS`, `TOOLS`, `RENDERERS` from
 `@kuraa-writer/run-kit`; [decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) §6), in a package:
-examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
-[environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
+examples of [an engine](../../core/host/test/fixtures/echo-engine/),
+[environments](../../core/host/test/fixtures/environments/) and [a tool](../../core/host/test/fixtures/tools/),
 loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
 (`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › Host, and
 Settings › Components lists them, each on or off for this device (an environment not available is listed under
@@ -180,7 +180,7 @@ manifest's `may` and only to the hosts it declares: its manifest's `hosts` and i
 any below one). The platform's own `fetch`, or a socket opened with Node's modules, the host cannot see in its own
 process: `kuraa-component check` says where a component's code uses one without `"network"` (0417, the credentials
 step). A component from elsewhere has ids with its
-publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
+publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../core/host/test/fixtures/acme-cloud/).
 
 ```json
 "kuraa": { "id": "acme.cloud", "label": "Cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.host": "6.0" } }
@@ -210,8 +210,8 @@ as each change is made; colours too hard to read are kept as a draft beside the 
 the theme keeping the colours it could read meanwhile, and **Edit…** goes on from the draft ([0559](../decisions/0559-a-theme-too-hard-to-read-kept-as-a-draft.md)). Where your settings follow you (the desktop app,
 a computer of yours), your own themes, with their fonts, and the theme you chose follow you to your other computers
 too ([0471](../decisions/0471-export-styles.md), step 5); light or dark stays each device's. Examples:
-[Sepia](../../packages/host/test/fixtures/acme-sepia/theme.json), and
-[Fraktur](../../packages/host/test/fixtures/acme-fraktur/theme.json), which brings a font.
+[Sepia](../../core/host/test/fixtures/acme-sepia/theme.json), and
+[Fraktur](../../core/host/test/fixtures/acme-fraktur/theme.json), which brings a font.
 
 ```json
 { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
@@ -226,7 +226,7 @@ A style is CSS of the host's owner's: a package whose manifest names a `style` (
 not checked, as nothing in CSS can be made safe: it can change anything on the page, hide the app's warnings and
 send what is shown elsewhere. So only the owner adds one, Settings says so plainly, and it is shown only to those
 who choose it in Settings › You. It may rely on the page's tokens (`var(--accent)`), not its class names. An
-example: [Compact](../../packages/host/test/fixtures/acme-compact).
+example: [Compact](../../core/host/test/fixtures/acme-compact).
 
 ```json
 "kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css" }
@@ -238,8 +238,8 @@ for the app's own) and key, in ICU MessageFormat. A pack may give only some: the
 translation is checked against the English (the same values, none dropped) and the English shown where it fails.
 Everyone using the host chooses their language in Settings › You › Language, where anyone can also add a pack of their
 own from a file. Kuraa's own English is such a component, built in: start a translation from a copy of
-[its pack](../../packages/language-en/en.json) (written from the code by `pnpm english`). An example:
-[some French](../../packages/host/test/fixtures/acme-french/fr.json).
+[its pack](../../components/language-en/en.json) (written from the code by `pnpm english`). An example:
+[some French](../../core/host/test/fixtures/acme-french/fr.json).
 
 ```json
 "kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "requires": { "kuraa.language": "1.0" } }

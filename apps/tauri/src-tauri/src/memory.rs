@@ -1,7 +1,7 @@
 // Memory short on the device (decision 0401): on a Mac, the system's memory-pressure source (Grand Central Dispatch's,
 // *warning* and *critical*), told to the app's own host (its `memory` request), which lets go of what it can make
 // again. What is free on a Mac says little (the system keeps memory full of caches), so the host does not look itself
-// there, as it does on Windows and Linux (packages/host/src/memory.ts): elsewhere this app says nothing.
+// there, as it does on Windows and Linux (core/host/src/memory.ts): elsewhere this app says nothing.
 use serde_json::json;
 use tauri::AppHandle;
 

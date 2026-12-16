@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-const pdf = new Uint8Array(readFileSync('packages/device-remarkable/test/fixtures/field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf'));
+const pdf = new Uint8Array(readFileSync('components/device-remarkable/test/fixtures/field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf'));
 const doc = await getDocument({ data: pdf }).promise;
 const tc = await (await doc.getPage(1)).getTextContent();
 const items = tc.items.filter((i) => 'str' in i) as { str: string; hasEOL: boolean; transform: number[] }[];

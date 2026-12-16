@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SettingsStore, startHub, type RunningHub } from '../../packages/host/test/kuraa-host.js';
+import { SettingsStore, startHub, type RunningHub } from '../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { componentsTab, openSettings } from './settings.js';
 

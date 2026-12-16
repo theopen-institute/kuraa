@@ -7,10 +7,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost } from '../../packages/host/test/kuraa-host.js';
+import { startHost } from '../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
-import { giveWorkspaceId, memoryBackups } from '../../packages/host/test/backupStore.js';
-import { readBackups } from '../../packages/host/src/you.js';
+import { giveWorkspaceId, memoryBackups } from '../../core/host/test/backupStore.js';
+import { readBackups } from '../../core/host/src/you.js';
 import { openSettings } from './settings.js';
 
 test('a backup added from its panel is kept in your settings, pushed to, and removed there; one refusing a sign-in asks for a token', async ({ page }) => {

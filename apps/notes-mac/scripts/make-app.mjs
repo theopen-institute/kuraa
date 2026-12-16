@@ -1,11 +1,11 @@
 // node apps/notes-mac/scripts/make-app.mjs [--no-build] [--adhoc | --sign <identity>] [--notarize] [--install]
 //
 // The notes app (0601) as a Mac app: apps/notes-mac/dist/Kuraa Notes.app, opened like any other. It carries its host
-// (packages/host-bare's notes.bundle, in Contents/Resources/host, with the 40-odd native addons the bundle loads from
+// (core/host-bare's notes.bundle, in Contents/Resources/host, with the 40-odd native addons the bundle loads from
 // beside it, as its header names them) and BareKit (Contents/Frameworks), so that it needs nothing of this repository
 // to run.
 //
-//   --no-build   the bundles and the Swift build as they are (else: node packages/host-bare/build.mjs, swift build -c release)
+//   --no-build   the bundles and the Swift build as they are (else: node core/host-bare/build.mjs, swift build -c release)
 //   --sign <id>  signed by that identity; by default this Mac's first "Developer ID Application" one, with the hardened
 //                runtime (V8 needs its JIT: entitlements.plist), each addon and the framework signed first
 //   --adhoc      signed by no one (`codesign -s -`): runs on this Mac, not elsewhere; no hardened runtime, which would
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(APP_DIR, '../..');
-const DIST = join(ROOT, 'packages/host-bare/dist');
+const DIST = join(ROOT, 'core/host-bare/dist');
 const NAME = 'Kuraa Notes';
 const ID = 'org.kuraa.notes';
 const OUT = join(APP_DIR, 'dist', `${NAME}.app`);
@@ -36,7 +36,7 @@ const read = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
 // —— Built ——
 if (!has('--no-build')) {
   say('building the host for Bare');
-  run(execPath, [join(ROOT, 'packages/host-bare/build.mjs')]);
+  run(execPath, [join(ROOT, 'core/host-bare/build.mjs')]);
   say('building the app');
   run('swift', ['build', '-c', 'release'], { cwd: APP_DIR });
 }

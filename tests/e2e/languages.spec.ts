@@ -6,14 +6,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SettingsStore, startHub, type RunningHub } from '../../packages/host/test/kuraa-host.js';
+import { SettingsStore, startHub, type RunningHub } from '../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
-import { standardLanguages } from '../../packages/language-en/src/index.js';
+import { standardLanguages } from '../../components/language-en/src/index.js';
 import { openSettings } from './settings.js';
 import { chooseFiles } from './choose.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
-const FRENCH = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-french', import.meta.url));
+const FRENCH = fileURLToPath(new URL('../../core/host/test/fixtures/acme-french', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 /** A hub with Kuraa's own English and a French pack its owner added (the fixture, a package with only fr.json). */

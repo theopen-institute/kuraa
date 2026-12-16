@@ -22,7 +22,7 @@ concurrency:
 env:
   # What the libgit2 jobs on macOS and Windows run (and, on macOS, the host under Bare): the repository through libgit2
   # against the git program, packs between devices, housekeeping.
-  PLATFORM_TESTS: packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
+  PLATFORM_TESTS: core/host/test/repository-libgit.test.ts core/host/test/packs.test.ts core/host/test/housekeeping.test.ts
 
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
@@ -74,7 +74,7 @@ jobs:
       # The libgit2 carried, against its line's security releases (0825): a warning on the run where one is out, to take
       # before the next release (pnpm release refuses it then, where a libgit2-sys carries the fix).
       - name: libgit2's security releases
-        run: node packages/git-native/build/libgit2-security.mjs --ci
+        run: node core/git-native/build/libgit2-security.mjs --ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # A release commit: the release's latest.json names the version (scripts/updater-manifest.mjs), the one test that
@@ -83,7 +83,7 @@ jobs:
         run: pnpm exec vitest run apps/tauri/test/updater-manifest.test.ts
 
   # The tests, with the host asking libgit2 in its own process (its only git since 0346), the pinned es-git with Kuraa's
-  # additions where it is this checkout's, else built here (packages/git-native/build/build-es-git.mjs), its build kept
+  # additions where it is this checkout's, else built here (core/git-native/build/build-es-git.mjs), its build kept
   # between runs. Twice: with the git program beside libgit2, as computers and servers have it (0248); and with libgit2
   # alone, as a phone has it (0260: what needs the program says NotHere, and the tests of serving /git to git are
   # skipped). Devices fetch from each other by packs of Kuraa's own alone (peers/packs.ts, 0804). The tests across devices wait
@@ -116,19 +116,19 @@ jobs:
       # pin, or with es-git.patch changed since), es-git built here, its build kept between runs (0295).
       - id: libgit2
         shell: bash
-        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+        run: node core/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
       - if: steps.libgit2.outputs.pinned == 'true'
-        run: node packages/git-native/build/use-pin.mjs
+        run: node core/git-native/build/use-pin.mjs
       - if: steps.libgit2.outputs.pinned != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - if: steps.libgit2.outputs.pinned != 'true'
-        run: node packages/git-native/build/build-es-git.mjs
+        run: node core/git-native/build/build-es-git.mjs
       # A test process that crashes (a worker's SIGSEGV in the server's tests, 2026-12-08 and -10, no stack said): its
       # core kept, and every thread's native stack told below, to say which addon it was in.
       - run: sudo mkdir -p /tmp/cores && sudo chmod 1777 /tmp/cores && sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
@@ -179,7 +179,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             read -ra tests <<< "$PLATFORM_TESTS"
-            node scripts/reaches-tests.mjs "$BASE" "${tests[@]}" packages/host-bare/test/bare.test.ts >> "$GITHUB_OUTPUT"
+            node scripts/reaches-tests.mjs "$BASE" "${tests[@]}" core/host-bare/test/bare.test.ts >> "$GITHUB_OUTPUT"
           fi
 
   # libgit2 on a Mac and on Windows, which the app carries it to (0281): the pinned build on each (or es-git built there,
@@ -217,19 +217,19 @@ jobs:
       # pin, or with es-git.patch changed since), es-git built here, its build kept between runs (0295).
       - id: libgit2
         shell: bash
-        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+        run: node core/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
       - if: steps.libgit2.outputs.pinned == 'true'
-        run: node packages/git-native/build/use-pin.mjs
+        run: node core/git-native/build/use-pin.mjs
       - if: steps.libgit2.outputs.pinned != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - if: steps.libgit2.outputs.pinned != 'true'
-        run: node packages/git-native/build/build-es-git.mjs
+        run: node core/git-native/build/build-es-git.mjs
       - run: pnpm exec vitest run ${{ env.PLATFORM_TESTS }}
         env:
           KURAA_GIT: libgit2
@@ -240,7 +240,7 @@ jobs:
       # (continue-on-error) until it has passed; then this is to hold it up as on a Mac.
       # A hang a failure too, not six hours of Check held (candidate 0.24.1: Windows' stayed after its backup test failed).
       - id: bare
-        run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
+        run: pnpm exec vitest run core/host-bare/test/bare.test.ts
         continue-on-error: ${{ matrix.name != 'macos' }}
         timeout-minutes: 15
         env:

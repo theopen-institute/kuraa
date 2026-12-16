@@ -2,7 +2,7 @@
 // release.ts: one program, a host or, with `server`, a server, 0099) bundled into
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:
-// packages/git-native/build/carry.mjs), in one folder that needs only Node 24
+// core/git-native/build/carry.mjs), in one folder that needs only Node 24
 // and git; then that folder as an archive for each platform it ships on, with
 // only that platform's native parts (0492), and, with the release key, their
 // signatures. (Their checksums are the ones GitHub lists for them.)
@@ -25,7 +25,7 @@ import { join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from './host-shared.mjs';
-import { carryGitNative } from '../packages/git-native/build/carry.mjs';
+import { carryGitNative } from '../core/git-native/build/carry.mjs';
 import { BINDING, NATIVE, nativePackageDir } from './native-addons.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -112,7 +112,7 @@ for (const pkg of NATIVE) {
   }
 }
 // The signer (0743, step 3), each platform's program beside its native parts, which the host starts as it starts and
-// asks for every signature (packages/host/src/signerProgram.ts): built by the release (release.yml's signer job) into
+// asks for every signature (core/host/src/signerProgram.ts): built by the release (release.yml's signer job) into
 // KURAA_SIGNER_BUILDS/<platform>/. Every platform's is carried where that is given; none without it (a build here: the
 // host then signs itself, as before 0743).
 const signers = process.env.KURAA_SIGNER_BUILDS;
@@ -130,11 +130,11 @@ if (signers) {
 cpSync(web, join(dir, 'web'), { recursive: true });
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).
-cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(dir, 'assets'), { recursive: true });
+cpSync(join(ROOT, 'components/device-remarkable/assets'), join(dir, 'assets'), { recursive: true });
 // And rmapi-js's core (0277), which the component loads from there too: the package's own loader looks for it by a path
 // relative to itself, which the bundle does not keep.
 mkdirSync(join(dir, 'assets', 'rmapi'), { recursive: true });
-cpSync(createRequire(join(ROOT, 'packages/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(dir, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
+cpSync(createRequire(join(ROOT, 'components/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(dir, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
 // pandoc.wasm, with its licence, and Typst's (typst.ts) with its fonts, where @kuraa-writer/render-pandoc looks
 // beside the bundle (render/): Markdown rendered without Podman (0107, 0113), the same on every platform.
 const fetched = (p) => !p.endsWith('.kuraa-fetched');
@@ -145,10 +145,10 @@ writeFileSync(join(dir, 'VERSION'), `${version}\n`);
 // How its devices speak to each other (link.ts, PROTOCOL), and the oldest they still sync with (MIN_PROTOCOL): a server
 // waits to take a release that would no longer sync with its devices until a device of its workspaces runs it
 // (selfupdate.ts, 0112); one that changes the protocol but still speaks the server's, it takes at once (0264).
-const link = readFileSync(join(ROOT, 'packages/host/src/peers/link.ts'), 'utf8');
+const link = readFileSync(join(ROOT, 'core/host/src/peers/link.ts'), 'utf8');
 for (const name of ['PROTOCOL', 'MIN_PROTOCOL']) {
   const n = new RegExp(`export const ${name} = (\\d+);`).exec(link)?.[1];
-  if (!n) throw new Error(`No ${name} in packages/host/src/peers/link.ts`);
+  if (!n) throw new Error(`No ${name} in core/host/src/peers/link.ts`);
   writeFileSync(join(dir, name), `${n}\n`);
 }
 // The Node it needs: a server does not switch to a release its Node cannot run (selfupdate.ts).

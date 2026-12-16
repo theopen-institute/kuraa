@@ -27,9 +27,9 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
-import { carryGitNative } from '../../../packages/git-native/build/carry.mjs';
+import { carryGitNative } from '../../../core/git-native/build/carry.mjs';
 import { BINDING, NATIVE, nativePackageDir } from '../../../scripts/native-addons.mjs';
-import { binDir, bindingPlugin, runtimeFiles } from '../../../packages/voice-kokoro/build/onnxruntime.mjs';
+import { binDir, bindingPlugin, runtimeFiles } from '../../../components/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const APP = resolve(import.meta.dirname, '..');
@@ -78,7 +78,7 @@ const nativeAddons = {
 // with it (the hardened runtime lets Node load no library of another team's), where onnxruntime-node has a build (not
 // for an Intel Mac: Kokoro says it cannot run there).
 const native = `${NODE_OS[os]}-${cpu}`;
-const ortPinned = Object.keys(JSON.parse(readFileSync(join(ROOT, 'packages/voice-kokoro/src/sources.json'), 'utf8')).onnxruntime.platforms[native] ?? {}).length > 0;
+const ortPinned = Object.keys(JSON.parse(readFileSync(join(ROOT, 'components/voice-kokoro/src/sources.json'), 'utf8')).onnxruntime.platforms[native] ?? {}).length > 0;
 const ortCarried = !ortPinned && existsSync(join(binDir(native), 'onnxruntime_binding.node'));
 await build({
   entryPoints: [join(APP, 'src/host.ts')],
@@ -131,10 +131,10 @@ if (ortCarried) {
 cpSync(web, join(host, 'web'), { recursive: true });
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).
-cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(host, 'assets'), { recursive: true });
+cpSync(join(ROOT, 'components/device-remarkable/assets'), join(host, 'assets'), { recursive: true });
 // And rmapi-js's core (0277), which the component loads from there too: the package's own loader looks for it by a path
 // relative to itself, which the bundle does not keep.
 mkdirSync(join(host, 'assets', 'rmapi'), { recursive: true });
-cpSync(createRequire(join(ROOT, 'packages/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(host, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
+cpSync(createRequire(join(ROOT, 'components/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(host, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
 // Not pandoc or Typst (and its fonts): the app fetches them when they are first needed (0135).
 stdout.write(`stage: ${STAGED} (kuraa ${version}, native ${native}, ${target})\n`);

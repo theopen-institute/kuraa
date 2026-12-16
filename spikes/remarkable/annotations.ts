@@ -12,10 +12,10 @@ import {
   beginText, endText, fill, moveText, popGraphicsState, pushGraphicsState, rectangle, setFillingRgbColor,
   setFontAndSize, setGraphicsState, setStrokingRgbColor, setLineWidth, showText, stroke, type PDFOperator,
 } from 'pdf-lib';
-import { pandocRenderer, pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.ts';
-import { lineText } from '../../packages/device-remarkable/src/place.ts';
-import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.ts';
-import { remarkableDevice } from '../../packages/device-remarkable/src/index.ts';
+import { pandocRenderer, pandocWasm, typstParts } from '../../components/render-pandoc/src/index.ts';
+import { lineText } from '../../components/device-remarkable/src/place.ts';
+import { pdfLayout as pdfText } from '../../components/format-pdf/src/text.ts';
+import { remarkableDevice } from '../../components/device-remarkable/src/index.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
 

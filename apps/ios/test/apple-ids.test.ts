@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { personTag } from '../../../packages/host/src/person-word.js';
+import { personTag } from '../../../core/host/src/person-word.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const FIXTURE = join(ROOT, 'fixtures/platform/apple-ids.json');

@@ -131,7 +131,7 @@ statement asked for once) is marked where it begins, `// TRANSITION(<record>, un
 by default two minor versions after the one it comes in, so it can be dropped then
 ([0754](docs/decisions/0754-transitions-marked-to-go.md)); `node scripts/transitions.mjs --due` lists those that may go.
 What changes a device's state to how a new version has it (files, keys, records, statements) is a *carry*: a file of its
-own in `packages/host/src/carries/`, listed in its `index.ts`, saying its record, version, scope (device, workspace,
+own in `core/host/src/carries/`, listed in its `index.ts`, saying its record, version, scope (device, workspace,
 settings, holder), whether it is `needed()` from the state alone, and an idempotent `carry()`; its test sets up the old
 state and carries twice.
 The README at the top is a short introduction for writers, not coders, with screenshots: leave details and technical terms (git, Markdown, servers) out

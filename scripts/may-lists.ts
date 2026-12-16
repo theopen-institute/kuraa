@@ -1,6 +1,6 @@
 // Kuraa's own manifests' "may" (0417 §9), written from what each component's code uses: the kits' members that say
 // what a component must be allowed to do (`@may` in feature-kit), read as `kuraa-component check` reads them
-// (component-test's pointsUsed). packages/component-test/test/versions.test.ts fails while one says more or less.
+// (component-test's pointsUsed). tools/component-test/test/versions.test.ts fails while one says more or less.
 // Each manifest is also checked as the host checks it (manifestProblem): one it would refuse fails here, in lint, and
 // not first in the browsers' server as it starts (a description over 300 characters did, on v0.27.0's candidate).
 //
@@ -11,8 +11,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
-import { pointsUsed, sourceFiles, vueAwareHost } from '../packages/component-test/src/sources.js';
-import { MAY, manifestProblem } from '../packages/host/src/manifest-schema.js';
+import { pointsUsed, sourceFiles, vueAwareHost } from '../tools/component-test/src/sources.js';
+import { MAY, manifestProblem } from '../core/host/src/manifest-schema.js';
 import { workspacePackages } from './package-folders.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');

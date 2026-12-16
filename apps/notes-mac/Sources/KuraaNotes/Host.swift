@@ -1,4 +1,4 @@
-// Kuraa's host for the notes (0601): packages/host-bare's notes.bundle in a Bare worklet, started once the window is up,
+// Kuraa's host for the notes (0601): core/host-bare's notes.bundle in a Bare worklet, started once the window is up,
 // so that nothing the app shows waits for it. Once it is ready the app saves through it, so that a save is never written
 // over what came meanwhile (merged with it); it commits what the app writes, syncs, and writes what other devices made,
 // which the app sees by watching the folder. On Bare's channel it says, a JSON object a line, that it is ready, how its
@@ -110,7 +110,7 @@ final class NotesHost: ObservableObject {
 
   /**
    * Started with the folder, the app's own data folder, and where the bundles are (in the app, its Resources/host; else
-   * packages/host-bare/dist); an invite link joins the workspace where the folder is not there yet.
+   * core/host-bare/dist); an invite link joins the workspace where the folder is not there yet.
    */
   func start(folder: URL, data: URL, bundles: URL, invite: String? = nil) {
     guard worklet == nil else { return }

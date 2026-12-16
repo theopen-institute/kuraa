@@ -5,16 +5,16 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SettingsStore, startHub, type RunningHub } from '../../packages/host/test/kuraa-host.js';
+import { SettingsStore, startHub, type RunningHub } from '../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
-import { BUNDLED_FONTS } from '../../packages/theme-kit/src/index.js';
+import { BUNDLED_FONTS } from '../../contracts/theme-kit/src/index.js';
 import { openSettings } from './settings.js';
 import { chooseFiles } from './choose.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
-const SEPIA = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-sepia', import.meta.url));
-const FRAKTUR = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-fraktur', import.meta.url));
-const COMPACT = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-compact', import.meta.url));
+const SEPIA = fileURLToPath(new URL('../../core/host/test/fixtures/acme-sepia', import.meta.url));
+const FRAKTUR = fileURLToPath(new URL('../../core/host/test/fixtures/acme-fraktur', import.meta.url));
+const COMPACT = fileURLToPath(new URL('../../core/host/test/fixtures/acme-compact', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test.use({ colorScheme: 'light' });
@@ -676,7 +676,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
   }
 });
 
-const FONTS = fileURLToPath(new URL('../../packages/client/src/fonts', import.meta.url));
+const FONTS = fileURLToPath(new URL('../../core/client/src/fonts', import.meta.url));
 
 /** The faces by a family the page has loaded, each with the characters it is used for. */
 const rangesOf = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').map((x) => x.unicodeRange), family);

@@ -2,12 +2,12 @@
 // same through a room (as collaborators and the host see a document: Yjs).
 import { describe, expect, it } from 'vitest';
 import { Transform } from 'prosemirror-transform';
-import type { DocumentType } from '../packages/kernel/src/index.js';
-import type { NodeLook } from '../packages/prosemirror-kit/src/index.js';
-import { decodeDoc, encodeDoc, patchState } from '../packages/session-prosemirror/src/server.js';
+import type { DocumentType } from '../core/kernel/src/index.js';
+import type { NodeLook } from '../contracts/prosemirror-kit/src/index.js';
+import { decodeDoc, encodeDoc, patchState } from '../core/session-prosemirror/src/server.js';
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
-import { collectChunks } from '../packages/text-editor/src/chunks.js';
-import { blockLanguage } from '../packages/format-kit/src/blocks.js';
+import { collectChunks } from '../components/text-editor/src/chunks.js';
+import { blockLanguage } from '../contracts/format-kit/src/blocks.js';
 import type { Node as PMNode } from 'prosemirror-model';
 
 export { corpusFiles } from './format-helpers.js';

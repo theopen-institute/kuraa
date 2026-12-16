@@ -12,14 +12,15 @@ import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rollup } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
+import { packageDir } from './package-folders.mjs';
 import { kits } from './shared-table.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-// The kits and their modules, from the table of what is shared (packages/host/shared-modules.json, 0403, 0434): the
+// The kits and their modules, from the table of what is shared (core/host/shared-modules.json, 0403, 0434): the
 // contracts, the type of lines (text-type, 0245) and the look (feature-ui, its Vue components' declarations written
 // by vue-tsc). And the test kit (step 11), not shared: its own API alone (the host it carries is built in).
 const TABLE = kits();
@@ -33,9 +34,9 @@ const KITS = {
  */
 const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/, /^zod$/];
 /** What is not published: its declarations taken in, from its package's source; the kernel's entry and its parts (0601). */
-const KERNEL_EXPORTS = JSON.parse(readFileSync(join(ROOT, 'packages/kernel/package.json'), 'utf8')).exports;
+const KERNEL_EXPORTS = JSON.parse(readFileSync(join(ROOT, 'core/kernel/package.json'), 'utf8')).exports;
 const UNPUBLISHED = Object.fromEntries(
-  Object.entries(KERNEL_EXPORTS).map(([at, file]) => [`@kuraa-writer/kernel${at.slice(1)}`, `kernel/${file.slice(2).replace(/\.ts$/, '.d.ts')}`]),
+  Object.entries(KERNEL_EXPORTS).map(([at, file]) => [`@kuraa-writer/kernel${at.slice(1)}`, `core/kernel/${file.slice(2).replace(/\.ts$/, '.d.ts')}`]),
 );
 
 /**
@@ -44,9 +45,11 @@ const UNPUBLISHED = Object.fromEntries(
  * src/header-form/index.d.ts, bundled as header-form/index.d.ts, where its package's publishConfig says its types are).
  */
 function entryOf(emitted, kit, e) {
-  const file = join(emitted, kit, 'src', `${e}.d.ts`);
+  // Written where its package is in the repository (core/, contracts/, components/ or tools/: 0844).
+  const at = relative(ROOT, packageDir(kit));
+  const file = join(emitted, at, 'src', `${e}.d.ts`);
   if (existsSync(file)) return [e, file];
-  const index = join(emitted, kit, 'src', e, 'index.d.ts');
+  const index = join(emitted, at, 'src', e, 'index.d.ts');
   if (existsSync(index)) return [`${e}/index`, index];
   throw new Error(`${kit}'s entry ${e}: its declarations were not written (${file}, nor ${index})`);
 }
@@ -63,7 +66,7 @@ export async function bundleDeclarations(kitNames, outDirOf, o = {}) {
   try {
     execFileSync(join(ROOT, 'node_modules/.bin', kitNames.includes('feature-ui') ? 'vue-tsc' : 'tsc'), [
       '-p', join(ROOT, 'tsconfig.contracts.json'),
-      '--declaration', '--emitDeclarationOnly', '--noEmit', 'false', '--outDir', emitted, '--rootDir', join(ROOT, 'packages'),
+      '--declaration', '--emitDeclarationOnly', '--noEmit', 'false', '--outDir', emitted, '--rootDir', ROOT,
     ], { stdio: 'inherit' });
     for (const kit of kitNames) {
       const bundle = await rollup({
@@ -99,5 +102,5 @@ export async function bundleDeclarations(kitNames, outDirOf, o = {}) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const kit = process.argv[2];
   if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', ')}`);
-  await bundleDeclarations([kit], (k) => join(ROOT, 'packages', k, 'dist'));
+  await bundleDeclarations([kit], (k) => join(packageDir(k), 'dist'));
 }

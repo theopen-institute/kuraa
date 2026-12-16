@@ -31,7 +31,7 @@ from their version.
 
 ## Components
 
-Kuraa's kits (`packages/*-kit`), through which components are built, are under the same licence, with no exception for
+Kuraa's kits (`contracts/*-kit`), through which components are built, are under the same licence, with no exception for
 the components built on them: for now, a component made for Kuraa is meant to be licensed under the GNU AGPL too. An
 exception letting components carry other licences may be added later; the agreement in CONTRIBUTING.md keeps that
 possible for code others contribute.

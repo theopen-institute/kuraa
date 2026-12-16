@@ -10,10 +10,10 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { phonemeIds, wordStarts, MAX_IDS } from '../../../packages/voice-kokoro/src/marks.js';
-import vocab from '../../../packages/voice-kokoro/src/vocab.json' with { type: 'json' };
+import { phonemeIds, wordStarts, MAX_IDS } from '../../../components/voice-kokoro/src/marks.js';
+import vocab from '../../../components/voice-kokoro/src/vocab.json' with { type: 'json' };
 
-const kokoro = resolve(import.meta.dirname, '../../../packages/voice-kokoro/package.json');
+const kokoro = resolve(import.meta.dirname, '../../../components/voice-kokoro/package.json');
 const need = createRequire(kokoro);
 const misaki = need('misaki-js') as typeof import('misaki-js');
 const ort = need('onnxruntime-node') as typeof import('onnxruntime-node');

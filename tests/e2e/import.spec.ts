@@ -6,8 +6,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
-import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { pandocRenderer } from '../../components/render-pandoc/src/index.js';
+import { pandocWasm } from '../../components/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 import { chooseFiles } from './choose.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */

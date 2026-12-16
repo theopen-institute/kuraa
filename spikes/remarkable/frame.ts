@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { parseRm } from './node_modules/rmapi-js/dist/raw.js';
-import { drawnPage } from '../../packages/device-remarkable/src/pages.ts';
+import { drawnPage } from '../../components/device-remarkable/src/pages.ts';
 
 const [rmFile, pdfFile, mode] = process.argv.slice(2) as [string, string, string | undefined];
 const scene = parseRm(new Uint8Array(readFileSync(rmFile)));

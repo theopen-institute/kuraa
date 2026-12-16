@@ -2,21 +2,21 @@
 // elsewhere.md, step 6), for the desktop app's build (apps/tauri/scripts/stage.mjs) and the server's
 // (scripts/build-server.mjs):
 //
-//   shared/<module>.mjs   each module the host shares (packages/host/shared-modules.json, 0403), its own file, the
+//   shared/<module>.mjs   each module the host shares (core/host/shared-modules.json, 0403), its own file, the
 //                         others left out of it, so that each is in one file only
-//   shared-hook.mjs       Node's resolve hook that gives each by its name (packages/host/src/shared-hook.mjs)
+//   shared-hook.mjs       Node's resolve hook that gives each by its name (core/host/src/shared-hook.mjs)
 //   <entry>.mjs           the entry: the hook registered, then the bundle, which leaves them out too (HOST_SHARED
 //                         its externals) and imports them by name, as components do: one copy of each
 //
 // And libgit2's thread (0266): kuraa-git-worker.mjs, beside the bundle, which the entry names (KURAA_GIT_WORKER); the
-// module itself in native/<platform>/ (packages/git-native/build/carry.mjs).
+// module itself in native/<platform>/ (core/git-native/build/carry.mjs).
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { HOST_SHARED, sourceOf } from './shared-table.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const HOST = join(ROOT, 'packages/host');
+const HOST = join(ROOT, 'core/host');
 
 /** CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect (as the hosts' bundles have). */
 export const NODE_BANNER = [
@@ -75,7 +75,7 @@ export async function buildHostShared(dir) {
     // Found from a package of the host's that depends on it (the host, or the kit that takes it in: page-kit for
     // ProseMirror's editor, 0434).
     const pkg = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
-    const from = [HOST, ...['feature-kit', 'host-kit', 'page-kit'].map((k) => join(ROOT, 'packages', k))].find((d) => existsSync(join(d, 'node_modules', pkg)));
+    const from = [HOST, ...['feature-kit', 'host-kit', 'page-kit'].map((k) => join(ROOT, 'contracts', k))].find((d) => existsSync(join(d, 'node_modules', pkg)));
     if (!from) throw new Error(`The shared module ${name} is not found from the host's packages`);
     await build({
       stdin: { contents: [name, ...(REEXPORTS[name] ?? [])].map((n) => `export * from ${JSON.stringify(n)};\n`).join(''), resolveDir: from, sourcefile: `${name} (shared)`, loader: 'js' },
@@ -110,7 +110,7 @@ export async function buildHostShared(dir) {
 export const GIT_WORKER = 'kuraa-git-worker.mjs';
 
 /**
- * libgit2's thread (packages/host/src/libgitWorker.ts, 0266) bundled beside a host's bundle, in `dir`: where libgit2 is
+ * libgit2's thread (core/host/src/libgitWorker.ts, 0266) bundled beside a host's bundle, in `dir`: where libgit2 is
  * the host's git, every call of it is made there. Whole: it shares nothing with components.
  */
 export async function bundleGitWorker(dir) {

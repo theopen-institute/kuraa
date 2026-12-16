@@ -11,8 +11,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
-import { cloudFeature, defineProvider } from '../../packages/voice-cloud/src/index.js';
+import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
+import { cloudFeature, defineProvider } from '../../components/voice-cloud/src/index.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { openComponents } from './settings.js';
 

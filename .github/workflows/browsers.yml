@@ -80,17 +80,17 @@ jobs:
       # not (es-git.patch changed since the pin), es-git built here, its build kept between runs.
       - id: libgit2
         shell: bash
-        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+        run: node core/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
       - if: steps.libgit2.outputs.pinned != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            packages/git-native/build/work/es-git/target
+            core/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/git-native/build/sources.json', 'core/git-native/build/es-git.patch', 'core/git-native/build/libgit2.patch', 'core/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - if: steps.libgit2.outputs.pinned != 'true'
-        run: node packages/git-native/build/build-es-git.mjs
+        run: node core/git-native/build/build-es-git.mjs
       # The tests make commits: git needs someone to make them as.
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
       # The browser this job runs, with what it needs from the system.

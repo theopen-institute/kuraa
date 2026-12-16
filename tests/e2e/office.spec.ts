@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
-import { tinyDocx, tinyOdp, tinyXlsx } from '../../packages/format-office/test/files.js';
+import { tinyDocx, tinyOdp, tinyXlsx } from '../../components/format-office/test/files.js';
 
 const status = async (page: Page) => {
   const r = await page.request.get(`${E2E.url}/api/formats/office/status`, { headers: { authorization: `Bearer ${E2E.token}` } });

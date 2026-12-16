@@ -4,7 +4,7 @@ Whether Kokoro can be rendered by the iPhone app's own Rust, with ONNX Runtime l
 memory, size, the Core ML provider, and the phone locked. The findings are in
 [0812](../../../docs/decisions/0812-kokoro-on-an-iphone.md#step-1-the-spike-on-a-phone); the reports in `results/`.
 
-- `make-fixture.ts`: pronounces the passages with misaki-js as Kuraa does (packages/voice-kokoro's `phonemeIds`), runs
+- `make-fixture.ts`: pronounces the passages with misaki-js as Kuraa does (components/voice-kokoro's `phonemeIds`), runs
   them through onnxruntime-node for the reference, and writes `fixture.json`, `reference.json` and the voice's `.bin`:
   `pnpm exec tsx spikes/read-aloud/kokoro-ios/make-fixture.ts <folder>`. Put the model(s) beside them
   (`model_fp16.onnx` from Kuraa's render-tools cache; `model_q8f16.onnx`, `model_quantized.onnx` from

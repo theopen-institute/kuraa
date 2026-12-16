@@ -1,4 +1,4 @@
-// The lists made from the table of what is shared (packages/host/shared-modules.json, 0403 step 1, 0434) that are
+// The lists made from the table of what is shared (core/host/shared-modules.json, 0403 step 1, 0434) that are
 // files of their own, not read from it as a build runs: the reference's entry points (typedoc.json), the kits the
 // root's build:contracts builds (package.json), and component-test's copy of the table, which it publishes for an
 // author's build (the component template's build.mjs reads it there: 0434 §1).
@@ -40,8 +40,8 @@ export const buildContracts = () => `pnpm ${[...kits().keys()].map((pkg) => `--f
 
 const TYPEDOC = join(ROOT, 'typedoc.json');
 const PACKAGE = join(ROOT, 'package.json');
-const TABLE = join(ROOT, 'packages/host/shared-modules.json');
-const TABLE_COPY = join(ROOT, 'packages/component-test/shared-modules.json');
+const TABLE = join(ROOT, 'core/host/shared-modules.json');
+const TABLE_COPY = join(ROOT, 'tools/component-test/shared-modules.json');
 
 /** What differs from the table: one line each. */
 export function drift() {
@@ -69,7 +69,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   else {
     const off = drift();
     if (off.length) {
-      console.error(`Not as packages/host/shared-modules.json makes them: ${off.join(', ')}. Run node scripts/shared-lists.mjs --write.`);
+      console.error(`Not as core/host/shared-modules.json makes them: ${off.join(', ')}. Run node scripts/shared-lists.mjs --write.`);
       process.exit(1);
     }
   }

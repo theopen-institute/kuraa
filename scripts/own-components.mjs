@@ -1,5 +1,5 @@
 // node scripts/own-components.mjs [--check]: Kuraa's own components as the programs carry them, made from their
-// manifests (0841) into own-components/made/, which git ignores: every component in packages/ with code (a `host` or a
+// manifests (0841) into own-components/made/, which git ignores: every component in components/ with code (a `host` or a
 // `page` in its `kuraa` manifest), in its folder's order. `pnpm install` runs it (postinstall); with --check (lint), it
 // says whether what is there is as the manifests make it now.
 //
@@ -22,8 +22,8 @@ const HEAD = '// Made by scripts/own-components.mjs from the manifests of Kuraa\
 
 /** Every component of Kuraa's own with code, in its folder's order. */
 function components() {
-  return readdirSync(join(ROOT, 'packages')).sort().flatMap((folder) => {
-    const file = join(ROOT, 'packages', folder, 'package.json');
+  return readdirSync(join(ROOT, 'components')).sort().flatMap((folder) => {
+    const file = join(ROOT, 'components', folder, 'package.json');
     if (!existsSync(file)) return [];
     const manifest = JSON.parse(readFileSync(file, 'utf8')).kuraa;
     return manifest && (manifest.host || manifest.page) ? [{ folder, manifest }] : [];
@@ -31,12 +31,12 @@ function components() {
 }
 
 /** A module's path from made/, as TypeScript and every bundler here take it (`.js` for a `.ts`). */
-const from = (folder, entry) => `../../packages/${folder}/${entry.replace(/^\.\//, '').replace(/\.ts$/, '.js')}`;
+const from = (folder, entry) => `../../components/${folder}/${entry.replace(/^\.\//, '').replace(/\.ts$/, '.js')}`;
 const name = (prefix, i) => `${prefix}${i}`;
 
 function made() {
   const all = components();
-  for (const c of all) if (c.manifest.host && !Array.isArray(c.manifest.runtimes)) throw new Error(`packages/${c.folder}: its manifest has a host half but no "runtimes": say where it runs`);
+  for (const c of all) if (c.manifest.host && !Array.isArray(c.manifest.runtimes)) throw new Error(`components/${c.folder}: its manifest has a host half but no "runtimes": say where it runs`);
   const runsOn = (rt) => all.filter((c) => c.manifest.host && c.manifest.runtimes.includes(rt));
   const hostModule = (list) => [
     HEAD,
@@ -51,7 +51,7 @@ function made() {
     'manifests.ts': [
       HEAD,
       "import type { OwnManifest } from '../src/manifest.js';\n",
-      ...all.map((c, i) => `import ${name('p', i)} from '../../packages/${c.folder}/package.json' with { type: 'json' };\n`),
+      ...all.map((c, i) => `import ${name('p', i)} from '../../components/${c.folder}/package.json' with { type: 'json' };\n`),
       '\n/** Each component of Kuraa\'s own with code: its folder, and its manifest. */\n',
       'export const manifests: readonly { readonly folder: string; readonly manifest: OwnManifest }[] = [\n',
       ...all.map((c, i) => `  { folder: '${c.folder}', manifest: ${name('p', i)}.kuraa },\n`),

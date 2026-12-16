@@ -1,5 +1,5 @@
 // The signer started by a host (0743, step 3: a server's, the command line's, where there is no app), its channel made
-// by the host (packages/host/src/signerProgram.ts): two FIFOs on a Mac and Linux, which it opens, the asks to read and
+// by the host (core/host/src/signerProgram.ts): two FIFOs on a Mac and Linux, which it opens, the asks to read and
 // then the answers to write; on Windows a named pipe of one instance it makes, by the name the host gave, which the host
 // then opens, its first ask the token the host gave it (KURAA_SIGNER_TOKEN). It answers until the host is gone (its asks
 // end), then exits.

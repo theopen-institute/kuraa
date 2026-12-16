@@ -4,9 +4,9 @@
 // names another commit to compare with. It has changed where, between that commit and this one:
 //
 //   - a file of the notes apps changed (apps/notes-mac, apps/notes-ios), or of what builds their host or carries its
-//     libgit2 (packages/host-bare, packages/git-native), their tests aside;
+//     libgit2 (core/host-bare, core/git-native), their tests aside;
 //   - a file the notes host is made of changed: each file of this repository's that esbuild put in its bundle
-//     (packages/host-bare/build.mjs --reach: dist/notes.meta.json, its inputs);
+//     (core/host-bare/build.mjs --reach: dist/notes.meta.json, its inputs);
 //   - a package the bundle is made of is at a version the lockfile there did not have (each input's folder in
 //     node_modules/.pnpm names its package and version).
 //
@@ -24,7 +24,7 @@ const say = (m) => stdout.write(`notes-changed: ${m}\n`);
 const after = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
 
 /** Always part of Kuraa Notes, whatever the bundle holds: the apps, their host's build, libgit2's build and pins. */
-const ALWAYS = ['apps/notes-mac/', 'apps/notes-ios/', 'packages/host-bare/', 'packages/git-native/'];
+const ALWAYS = ['apps/notes-mac/', 'apps/notes-ios/', 'core/host-bare/', 'core/git-native/'];
 /** Of those, what no build carries. */
 const NEVER = [/\/test\//, /\.test\.ts$/, /\.md$/];
 
@@ -45,8 +45,8 @@ export function packageOf(id) {
 
 /** What the notes host's bundle is made of: this repository's files, and the packages (name@version). */
 function reach() {
-  execFileSync(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--reach'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
-  const meta = JSON.parse(readFileSync(join(ROOT, 'packages/host-bare/dist/notes.meta.json'), 'utf8'));
+  execFileSync(execPath, [join(ROOT, 'core/host-bare/build.mjs'), '--reach'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const meta = JSON.parse(readFileSync(join(ROOT, 'core/host-bare/dist/notes.meta.json'), 'utf8'));
   const files = new Set();
   const packages = new Set();
   for (const input of Object.keys(meta.inputs)) {

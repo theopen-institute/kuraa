@@ -1,7 +1,7 @@
 // The identity's acts as the signer reads them (0743, step 5; changes 0578): an act the person starts is declared with
 // the ask for the identity's key (the app's `keyStore.unlockHold`); the dialog asking that it is them is worded from it
 // here, not by the host, and the key read for it signs, for that act, only what the act signs. The same rules as the
-// host's (packages/host/src/signerActs.ts), checked against them by the shared vectors (fixtures/signer/vectors.json).
+// host's (core/host/src/signerActs.ts), checked against them by the shared vectors (fixtures/signer/vectors.json).
 //
 // What an act may sign with the identity's key, besides this device's own word (a statement, a vouch or a key's name
 // for one of this device's own signing keys, which any act may renew): `add` a device, those for the key added; `move`

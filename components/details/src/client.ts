@@ -1,0 +1,73 @@
+// Document details' page part (0094, 0210; 0417 §3): its parts of the inspector (a document's synopsis; its label,
+// status and keywords, keywords as coloured tags; the workspace's own fields), a label's colour by each document in the
+// file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), and its settings
+// (`shell.settings`): the workspace's statuses, fields and keywords' colours.
+//
+// Sealed (0426): it imports only what the page shares (the kit, the inspector's and sets' contracts, feature-ui, Vue) and
+// its own files; its look is its own (`styles`, from styles.css, every class it draws starting "details-"), the classes
+// its sections share its own too (`details-section-field`, `-quiet`, `-link`, with the inspector's rules for its own).
+// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
+// details from its header, as its type reads it (`header.read`), never its nodes.
+import { createApp, type Component } from 'vue';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
+import DetailsSection from './DetailsSection.vue';
+import DetailsSettings from './DetailsSettings.vue';
+import FieldsSection from './FieldsSection.vue';
+import { hasDetails, labelColour } from './details.js';
+import { forget, known, load } from './store.js';
+import { S } from './strings.js';
+import STYLES from './styles.css?inline';
+
+/** A section drawn by a Vue component of its own, given this component's context and where it is. */
+const drawn = (ctx: PageContext, component: Component, more: Record<string, unknown> = {}) => (element: HTMLElement, here: InspectorHere) => {
+  const app = createApp(component, { ctx, here, ...more });
+  app.mount(element);
+  return () => app.unmount();
+};
+
+/** Its sections of the inspector, each about a document whose type keeps a header (0123), the only ones with details. */
+function sections(ctx: PageContext): InspectorSection[] {
+  const shows = (path: string) => hasDetails(ctx.files.typeOf(path));
+  return [
+    { id: 'synopsis', label: S.synopsisSection, about: 'document', order: 10, shows, mount: drawn(ctx, DetailsSection, { part: 'synopsis' }) },
+    { id: 'details', label: S.detailsSection, about: 'document', order: 20, shows, mount: drawn(ctx, DetailsSection, { part: 'details' }) },
+    { id: 'fields', label: S.fieldsSection, about: 'document', order: 30, shows, mount: drawn(ctx, FieldsSection) },
+  ];
+}
+
+export const detailsPage = definePage('details', (ctx) => {
+  forget();
+  void load(ctx);
+  ctx.onMessage(() => void load(ctx));
+  return {
+    // A document's header set by its path (0136): what was typed in a section for a document no longer the open one.
+    contributes: [
+      ...sections(ctx).map((s) => contribute(SECTIONS, s)),
+      // A document's label, as a fact about its file (0417 §6): its colour, its label and status in words.
+      contribute(KURAA_FILE_MARKS, {
+        mark(path): FileMark | null {
+          const d = known.value[path];
+          if (!d?.label) return null;
+          return { label: S.mark(d.label, d.status), color: labelColour(d.label), testid: `mark:label:${path}` };
+        },
+      }),
+      // The workspace's statuses, fields and keywords' colours, in Settings.
+      contribute(SHELL_SETTINGS, {
+        place: 'workspace',
+        label: S.settings,
+        inline: true,
+        mount(root) {
+          const app = createApp(DetailsSettings, { ctx });
+          app.mount(root);
+          return () => app.unmount();
+        },
+      }),
+    ],
+    styles: STYLES,
+    close: forget,
+  };
+});
+
+// Its manifest's page module (0333): the feature's page part.
+export default detailsPage;

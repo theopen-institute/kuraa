@@ -163,6 +163,12 @@ if (isAppPage || config) {
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }
 
+// Your workspaces in a browser of its own, for the page that says the system's engine is too old for Kuraa (0846:
+// apps/web/public/unsupported.js, a classic script that cannot import): the hub's page alone, as the shell answers it.
+if (!isAppPage && config?.managesHost === true) {
+  Object.defineProperty(window, 'kuraaOpenInBrowser', { value: () => invoke('open_in_browser'), configurable: false, writable: false });
+}
+
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
 // device's, in every page the window shows (a joined host's too), but a folder by its path, which is for the host on
 // this computer, the system's notifications, which speak for its workspaces, and files dragged out, which are this

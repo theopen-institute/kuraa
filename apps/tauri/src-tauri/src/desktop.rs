@@ -584,6 +584,7 @@ pub fn run() {
             bridge::leave,
             bridge::home,
             bridge::choose_folder,
+            bridge::open_in_browser,
             bridge::update_ready,
             bridge::update_held,
             bridge::update_anyway,

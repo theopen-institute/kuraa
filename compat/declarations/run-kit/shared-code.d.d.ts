@@ -118,7 +118,19 @@ interface ChunkRef {
     codeHash: string;
     /** Only part of the chunk ran (a line or a selection). */
     partial?: boolean;
+    /**
+     * The state a session reaches by running the document from the top down to this chunk, in order, from a fresh start
+     * (0840): a hash of `from` and the chunk's code and the options that change what runs. Absent from older pages.
+     * @since kuraa.run.engines 1.1
+     */
+    key?: string;
+    /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0840). @since kuraa.run.engines 1.1 */
+    from?: string;
 }
+/** The state of a session where nothing has run (0840): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
+declare const FRESH_STATE = "fresh";
+/** A state's key as pages make them (0840), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
+declare const STATE_KEY: RegExp;
 type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
 /**
  * A chunk's run as a session remembers it. A session's steps, in the order they
@@ -136,6 +148,11 @@ interface RunBasis {
     /** The session it ran in. */
     session: string;
     steps: RunStep[];
+    /**
+     * The state its session held as it began (0840): FRESH_STATE, a chunk's key, or null where it held what no reading
+     * of the document makes. Absent from older hosts. @since kuraa.run.engines 1.1
+     */
+    at?: string | null;
 }
 /**
  * What an output was made from (0081): the commit of each history its code could read, and the files it
@@ -399,10 +416,21 @@ interface RunRequest {
     header: string;
     /** The document's folder, on the host. */
     dir: string;
+    /**
+     * Start from this kept state (0840: one `kept` names, or FRESH_STATE) in place of the state the session holds, for an
+     * engine that keeps them (EngineSession.keeps). @since kuraa.run.engines 1.1
+     */
+    restore?: string;
+    /** Keep the state after this run under this key, if it runs in full and the engine judges it worth keeping (0840). @since kuraa.run.engines 1.1 */
+    keep?: string;
 }
 interface RunResult {
     outputs: ChunkOutput[];
     interrupted: boolean;
+    /** Whether it started from the state `restore` named (0840); absent where none was asked. @since kuraa.run.engines 1.1 */
+    restored?: boolean;
+    /** The states the session keeps now, by key (0840): those an engine that keeps them still holds. @since kuraa.run.engines 1.1 */
+    kept?: string[];
 }
 /**
  * A running session. The host calls run() one request at a time, and may call
@@ -427,6 +455,11 @@ interface EngineSession {
     stop(): Promise<void>;
     /** Resolves when the session ends by itself (it exited, or crashed), with why. */
     ended: Promise<string>;
+    /**
+     * Whether it keeps states and goes back to them (0840: RunRequest.keep and restore), asked once `ready` has resolved.
+     * Absent: it does not. @since kuraa.run.engines 1.1
+     */
+    keeps?(): boolean;
 }
 interface Engine {
     id: string;
@@ -917,5 +950,5 @@ interface SharedRuns {
     cleared(ids: string[]): void;
 }
 
-export { APT_UPDATE as A, DEFAULT_POLICY as D, MADE_FROM_NAMED as M, STANDARD_FORMATS as X, TOOL_REPLY_PREFIX as a0, checkMadeFrom as a5, commentMarks as a6, renderDrawingText as a7, RUNS_SERVICE as t };
-export type { StartRequest as $, RenderRequest as B, ChunkOutput as C, Engine as E, RenderResult as F, RenderTools as G, RendererContext as H, ImageRecipe as I, JobFiles as J, RendererPage as K, ResolvedLinks as L, RunBasis as N, RunRecord as O, PackageContext as P, RunRequest as Q, Renderer as R, RunResult as S, Tool as T, RunState as U, RunStep as V, RunsService as W, SandboxProcess as Y, SentComment as Z, SharedRuns as _, Environment as a, ToolCommand as a1, ToolParts as a2, ToolUse as a3, WebAssemblyJobs as a4, ChunkRef as b, ComponentContext as c, ConvertRequest as d, ConvertResult as e, ConvertedComment as f, DocumentRenderer as g, EngineContext as h, EngineSession as i, EnvironmentStatus as j, MadeFrom as k, Mount as l, PackageInfo as m, PackageManager as n, PackageResult as o, PathView as p, Policy as q, ProgramJob as r, ProgramRun as s, RenderContext as u, RenderDrawing as v, RenderFormat as w, RenderFormatInfo as x, RenderLinks as y, RenderPageFile as z };
+export { APT_UPDATE as A, DEFAULT_POLICY as D, FRESH_STATE as F, MADE_FROM_NAMED as M, STANDARD_FORMATS as Y, STATE_KEY as Z, TOOL_REPLY_PREFIX as a2, checkMadeFrom as a7, commentMarks as a8, renderDrawingText as a9, RUNS_SERVICE as t };
+export type { SentComment as $, RenderRequest as B, ChunkOutput as C, Engine as E, RenderResult as G, RenderTools as H, ImageRecipe as I, JobFiles as J, RendererContext as K, RendererPage as L, ResolvedLinks as N, RunBasis as O, PackageContext as P, RunRecord as Q, Renderer as R, RunRequest as S, Tool as T, RunResult as U, RunState as V, RunStep as W, RunsService as X, SandboxProcess as _, Environment as a, SharedRuns as a0, StartRequest as a1, ToolCommand as a3, ToolParts as a4, ToolUse as a5, WebAssemblyJobs as a6, ChunkRef as b, ComponentContext as c, ConvertRequest as d, ConvertResult as e, ConvertedComment as f, DocumentRenderer as g, EngineContext as h, EngineSession as i, EnvironmentStatus as j, MadeFrom as k, Mount as l, PackageInfo as m, PackageManager as n, PackageResult as o, PathView as p, Policy as q, ProgramJob as r, ProgramRun as s, RenderContext as u, RenderDrawing as v, RenderFormat as w, RenderFormatInfo as x, RenderLinks as y, RenderPageFile as z };

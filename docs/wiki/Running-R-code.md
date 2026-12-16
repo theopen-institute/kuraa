@@ -1,12 +1,30 @@
 # Running R chunks
 
 Where the host runs code, each R chunk has **Run** in its header. ⇧⌘↩ runs the chunk; ⌘↩ runs
-the current line or the selection. An output computed before a chunk above it changed is dimmed
-and says so ("chunk 2 changed since"); when the session does not have the chunks above as they now
-read, the chunk also offers **Rebuild above**, which runs them again from the first that changed. Output appears under the chunk for everyone with the document
+the current line or the selection. Output appears under the chunk for everyone with the document
 open: text, messages, warnings, errors, data frames as tables, and plots at the chunk's
 `fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
-runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in the workspace's git folder (`kuraa/`, beside the workspace since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)), never in the `.Rmd`.
+runs; **Interrupt**, **Restart**, **Run all** and **Run out of date** are in the menu, which also says where code runs. Outputs are kept in the workspace's git folder (`kuraa/`, beside the workspace since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)), never in the `.Rmd`.
+
+**Up to date or not** ([0840](../decisions/0840-a-sessions-state-named-and-kept.md)). A chunk's output depends on the
+chunks above it as much as on its own code. A dot before Run says how its output stands: filled when it is up to date
+(made from the code above as it now reads, run in order), orange when it is not, hollow when the chunk has not run; its
+tooltip says why. An output that is not up to date is dimmed and says why: "code changed since", "chunk 2 changed
+since", "chunks above changed since" (one added, deleted or moved, or an option such as `eval` changed), or "ran out
+of order" (its session held something else when it ran: a chunk run again after those below it, or one that failed).
+Options that only change how output is shown (`echo`, `fig.width`, …) change nothing. Where the session does not hold
+what the chunks above make, the chunk offers **Rebuild above**; **Run out of date** in the menu runs every chunk from
+the first one out of date to the last.
+
+**Kept states.** After a chunk runs in full, R keeps the session as it is then, in a copy of its process that waits: a
+**kept** mark beside the dot says so. A chunk run again after the chunk above it is kept starts from that copy, not on
+top of what ran since, and Rebuild above and Run out of date start from the nearest kept chunk above: the libraries
+loaded at the top are not loaded again when the data below them changes. Copies share memory with the session until
+either changes it, so in time each costs about what R held when it was kept; they are kept within a quarter of the
+session's memory, ten at most, letting go of the quickest to make again first. They last as long as the session:
+Restart, an hour without runs, or restarting the host lets them go. Connections to databases and libraries that run
+threads of their own may not survive being copied: a workspace that meets that turns keeping off with
+`{ "r": { "keep": false } }` in `.kuraa/run.json`. R on Windows keeps nothing.
 
 Every code block, a chunk or not, has **Copy** at the right of its header. A click on the header (not on its
 language) selects the whole block: Delete or Backspace then takes it away, and typing puts what is typed in its place

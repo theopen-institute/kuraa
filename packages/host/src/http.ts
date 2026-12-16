@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants } from 'node:fs';
 import { lstat, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
+import { STATE_KEY, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
@@ -144,7 +144,13 @@ const RunChunkIn = z.object({
   codeHash: z.string({ error: 'Missing chunk' }),
   label: z.string().nullable().catch(null),
   partial: z.boolean().catch(false),
-}, { error: 'Missing chunk' });
+  // The state it makes and the one above it (0840): kept where both are keys as pages make them, else left out.
+  key: z.string().regex(STATE_KEY).optional().catch(undefined),
+  from: z.string().regex(STATE_KEY).optional().catch(undefined),
+}, { error: 'Missing chunk' }).transform((c) => {
+  const { key, from, ...rest } = c;
+  return key !== undefined && from !== undefined ? { ...rest, key, from } : rest;
+});
 
 /** A list of names some people, groups or admins, as a permission or a rule names them. */
 const whom = (message: string) => z.array(z.string({ error: message }), { error: message });

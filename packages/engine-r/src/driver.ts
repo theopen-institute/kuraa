@@ -112,7 +112,8 @@ local({
     list(outputs = outputs)
   }
 
-  con <- file("stdin", open = "r")
+  # Where requests come from: standard input, or, where states are kept (below), the worker's own FIFO.
+  con <- NULL
 
   # The workspace's library comes first; the environment's own packages after it.
   ws_lib <- Sys.getenv("KURAA_R_LIB")
@@ -174,56 +175,340 @@ local({
     used
   }
 
+  # ---------------------------------------------------------------------------
+  # Kept states (0840). Where R can fork (not on Windows), this process is a
+  # supervisor that runs no chunk: a worker it forks runs them, and after a
+  # chunk that ran in full the worker forks a copy of itself that waits, holding
+  # the state, until it is asked to fork a new worker (going back to that state)
+  # or to end. Going back to a fresh session forks the supervisor. Copies share
+  # memory until written, so a kept state costs about what R held when it was
+  # kept: they are kept within KURAA_R_KEEP_MB, and KURAA_R_KEEP_MOST at most.
+  #
+  # The supervisor talks to the host through a reader it forks (R defers an
+  # interrupt while it waits on standard input, and the supervisor must pass
+  # Stop on at once), and to each worker and kept state through a FIFO of its
+  # own, which the supervisor holds open: when it goes, they read the end, and
+  # end too. Each kept state is a file in the folder of kept states, saying its
+  # process, its size and how long its chunk took; the worker writes them, the
+  # supervisor reads them.
+  KEY <- "^(fresh|[0-9a-f]{16})$"
+  keeping <- .Platform$OS.type == "unix" && !identical(Sys.getenv("KURAA_R_KEEP"), "0") &&
+    requireNamespace("parallel", quietly = TRUE)
+  budget <- suppressWarnings(as.numeric(Sys.getenv("KURAA_R_KEEP_MB", "1024")))
+  if (is.na(budget) || budget <= 0) keeping <- FALSE
+  most <- suppressWarnings(as.integer(Sys.getenv("KURAA_R_KEEP_MOST", "10")))
+  if (is.na(most) || most < 1L) most <- 10L
+  jit <- compiler::enableJIT(-1)
+  fork <- function() parallel:::mcfork(estranged = TRUE)
+  forked <- function(p) inherits(p, "masterProcess")
+  # A forked process ends here, at once: none of R's ending (the session's temporary folder is the supervisor's).
+  end_now <- function() parallel:::mcexit(0L)
+  alive <- function(pid) isTRUE(tryCatch(tools::pskill(pid, 0L), error = function(e) FALSE))
+  kept_dir <- file.path(tempdir(), "kuraa-kept")
+  # A FIFO made (opening one to read and write makes it).
+  make_fifo <- function(path) {
+    unlink(path)
+    close(fifo(path, "w+"))
+  }
+  entry_file <- function(key) file.path(kept_dir, paste0("k-", key))
+  # The states kept, from their files: key, process, MB, ms, when.
+  kept_states <- function() {
+    files <- list.files(kept_dir, pattern = "^k-")
+    rows <- lapply(files, function(f) {
+      v <- tryCatch(scan(file.path(kept_dir, f), quiet = TRUE), error = function(e) numeric())
+      if (length(v) != 4L) return(NULL)
+      list(key = substring(f, 3L), pid = as.integer(v[1]), mb = v[2], ms = v[3], at = v[4])
+    })
+    Filter(Negate(is.null), rows)
+  }
+
+  # In a worker: what the supervisor said before the request it passes on (whether it went back to a kept state), and
+  # its writers to the kept states it made, held so each can open its FIFO; a kept state lets them go.
+  was <- NULL
+  holds <- list()
+  # In the supervisor: every connection it holds, let go of in a worker it forks.
+  held <- list()
+
   # A line from the host, read as a request to run code: NULL for anything else
-  # (an answer to install.packages() that came after its chunk was interrupted).
+  # (an answer to install.packages() that came after its chunk was interrupted,
+  # or the supervisor's word before one).
   request <- function(line) {
     req <- tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
-    if (!is.list(req) || identical(req$type, "done")) NULL else req
+    if (!is.list(req) || identical(req$type, "done")) return(NULL)
+    if (identical(req$type, "exit")) end_now()
+    if (identical(req$type, "was")) {
+      was <<- isTRUE(req$restored)
+      return(NULL)
+    }
+    req
+  }
+
+  # Keep the state after a chunk, under its key: a copy of this worker, forked, waiting. Within the budget: past it, the
+  # state kept whose chunk ran quickest goes first, and one larger than all of it is not kept.
+  keep_state <- function(key, ms) {
+    mb <- sum(gc(full = FALSE)[, 2])
+    if (mb > budget) return(invisible())
+    states <- kept_states()
+    if (any(vapply(states, function(s) identical(s$key, key) && alive(s$pid), logical(1)))) return(invisible())
+    repeat {
+      states <- Filter(function(s) alive(s$pid), states)
+      if (length(states) < most && sum(vapply(states, function(s) s$mb, 0)) + mb <= budget) break
+      if (!length(states)) return(invisible())
+      quickest <- states[[which.min(vapply(states, function(s) s$ms, 0))]]
+      let_go(quickest)
+      states <- Filter(function(s) !identical(s$key, quickest$key), states)
+    }
+    path <- file.path(kept_dir, paste0(key, ".fifo"))
+    make_fifo(path)
+    # Held before it forks, so the copy lets go of its own writer with the others.
+    holds[[key]] <<- fifo(path, "w+", blocking = TRUE)
+    p <- fork()
+    if (forked(p)) kept_state(path)
+    writeLines(paste(p$pid, mb, ms, as.numeric(Sys.time())), entry_file(key))
+    invisible()
+  }
+
+  # Ask a kept state to end, and forget it.
+  let_go <- function(s) {
+    unlink(entry_file(s$key))
+    w <- tryCatch(fifo(file.path(kept_dir, paste0(s$key, ".fifo")), "w", blocking = FALSE), error = function(e) NULL, warning = function(w) NULL)
+    if (!is.null(w)) {
+      tryCatch({ writeLines("exit", w); flush(w) }, error = function(e) NULL)
+      close(w)
+    } else tools::pskill(s$pid, tools::SIGKILL)
+    h <- holds[[s$key]]
+    if (!is.null(h)) {
+      close(h)
+      holds[[s$key]] <<- NULL
+    }
+  }
+
+  # A kept state: it waits on its FIFO, and forks a worker when asked; it ends when asked, or when no one holds its
+  # FIFO any more (the supervisor gone).
+  kept_state <- function(path) {
+    for (h in holds) try(close(h), silent = TRUE)
+    holds <<- list()
+    try(close(con), silent = TRUE)
+    tryCatch({
+      mine <- fifo(path, "r", blocking = TRUE)
+      repeat {
+        line <- tryCatch(readLines(mine, n = 1L, warn = FALSE), interrupt = function(e) "")
+        if (!length(line) || identical(line, "exit")) break
+        if (startsWith(line, "spawn ")) {
+          q <- fork()
+          if (forked(q)) {
+            try(close(mine), silent = TRUE)
+            worker(substring(line, 7L))
+          }
+        }
+      }
+    }, error = function(e) NULL)
+    end_now()
   }
 
   # Run a request and send its answer.
   answer <- function(req) {
+    began <- proc.time()[["elapsed"]]
     reply <- tryCatch(run(req),
       error = function(e) list(outputs = list(list(type = "error", text = paste("The runner failed:", conditionMessage(e))))))
+    failed <- any(vapply(reply$outputs, function(o) identical(o$type, "error"), logical(1)))
+    asked <- keeping && ((is.character(req$keep) && grepl(KEY, req$keep)) || is.character(req$restore))
+    if (keeping && !failed && is.character(req$keep) && grepl(KEY, req$keep) && req$keep != "fresh")
+      tryCatch(keep_state(req$keep, (proc.time()[["elapsed"]] - began) * 1000), error = function(e) NULL)
     reply$type <- "result"
     reply$id <- req$id
     reply$fromEnvironment <- tryCatch(used_from_environment(), error = function(e) list())
+    if (asked) reply$kept <- I(vapply(Filter(function(s) alive(s$pid), kept_states()), function(s) s$key, ""))
+    if (!is.null(was)) {
+      reply$restored <- was
+      was <<- NULL
+    }
     send(reply)
   }
 
-  send(list(type = "ready", r = R.version.string))
-  repeat {
-    line <- NULL
-    tryCatch(line <- readLines(con, n = 1L, warn = FALSE), interrupt = function(e) NULL)
-    if (is.null(line)) next
-    if (!length(line)) break
-    if (is.na(line) || !nzchar(line)) next
-    # An interrupt R has yet to act on came too late for the request before
-    # (Stop pressed as its chunk finished): it is not this request's.
-    tryCatch(Sys.sleep(0), interrupt = function(e) NULL)
-    # All of a request is under the interrupt handler, to the sending of its
-    # answer: an interrupt nothing catches ends R, and with it the session
-    # (Stop arrives while the answer is put together, too). Interrupted, it
-    # still answers, so the host is not left waiting.
-    req <- NULL
-    begun <- FALSE
+  # Read requests from con and answer them, until it ends.
+  serve <- function() {
     repeat {
-      answered <- tryCatch({
-        if (!begun) {
-          begun <- TRUE
-          req <- request(line)
-          if (!is.null(req)) answer(req)
-        } else {
-          if (is.null(req)) req <- request(line)
-          if (!is.null(req)) {
-            # On a line of its own, whatever of the answer was written before.
-            cat("\n", file = out)
-            send(list(type = "result", id = req$id, interrupted = TRUE, outputs = list(), fromEnvironment = list()))
+      line <- NULL
+      tryCatch(line <- readLines(con, n = 1L, warn = FALSE), interrupt = function(e) NULL)
+      if (is.null(line)) next
+      if (!length(line)) break
+      if (is.na(line) || !nzchar(line)) next
+      # An interrupt R has yet to act on came too late for the request before
+      # (Stop pressed as its chunk finished): it is not this request's.
+      tryCatch(Sys.sleep(0), interrupt = function(e) NULL)
+      # All of a request is under the interrupt handler, to the sending of its
+      # answer: an interrupt nothing catches ends R, and with it the session
+      # (Stop arrives while the answer is put together, too). Interrupted, it
+      # still answers, so the host is not left waiting.
+      req <- NULL
+      begun <- FALSE
+      repeat {
+        answered <- tryCatch({
+          if (!begun) {
+            begun <- TRUE
+            req <- request(line)
+            if (!is.null(req)) answer(req)
+          } else {
+            if (is.null(req)) req <- request(line)
+            if (!is.null(req)) {
+              # On a line of its own, whatever of the answer was written before.
+              cat("\n", file = out)
+              send(list(type = "result", id = req$id, interrupted = TRUE, outputs = list(), fromEnvironment = list()))
+            }
           }
+          TRUE
+        }, interrupt = function(e) FALSE)
+        if (answered) break
+      }
+    }
+  }
+
+  # A worker, forked: it reads its requests from its FIFO, which the supervisor holds, and ends with it.
+  worker <- function(path) {
+    tryCatch({
+      for (h in held) try(close(h), silent = TRUE)
+      held <<- list()
+      compiler::enableJIT(jit)
+      # An interrupt pending in what it was forked from is not this worker's.
+      tryCatch(Sys.sleep(0), interrupt = function(e) NULL)
+      con <<- fifo(path, "r", blocking = TRUE)
+      writeLines(as.character(Sys.getpid()), paste0(path, ".pid"))
+      serve()
+    }, error = function(e) cat("R's worker failed: ", conditionMessage(e), "\n", sep = "", file = stderr()), interrupt = function(e) NULL)
+    end_now()
+  }
+
+  if (!keeping) {
+    con <- file("stdin", open = "r")
+    send(list(type = "ready", r = R.version.string, keeps = FALSE))
+    serve()
+  } else {
+    dir.create(kept_dir, showWarnings = FALSE)
+    # The reader: the host's lines, passed on as they come, then "eof".
+    from_host <- file.path(kept_dir, "in.fifo")
+    make_fifo(from_host)
+    inp <- fifo(from_host, "w+", blocking = FALSE)
+    held <- list(inp)
+    reader <- fork()
+    if (forked(reader)) {
+      tryCatch({
+        to <- fifo(from_host, "w", blocking = TRUE)
+        stdin_con <- file("stdin", open = "r")
+        repeat {
+          line <- tryCatch(readLines(stdin_con, n = 1L, warn = FALSE), interrupt = function(e) NULL)
+          if (is.null(line)) next
+          if (!length(line)) break
+          writeLines(line, to)
+          flush(to)
         }
-        TRUE
-      }, interrupt = function(e) FALSE)
-      if (answered) break
+        writeLines('{"type":"eof"}', to)
+        flush(to)
+      }, error = function(e) NULL)
+      end_now()
+    }
+
+    spawned <- 0L
+    # A new worker's FIFO, held by the supervisor.
+    next_fifo <- function() {
+      spawned <<- spawned + 1L
+      path <- file.path(kept_dir, paste0("w", spawned, ".fifo"))
+      make_fifo(path)
+      list(path = path, con = fifo(path, "w+", blocking = TRUE))
+    }
+    # The supervisor's writers to the kept states' FIFOs, by key, with the process each was opened for: opened before
+    # the worker that made them may go, so that they do not read the end of it.
+    writers <- list()
+    held_now <- function() c(list(inp), lapply(unname(writers), function(w) w$con), if (!is.null(live)) list(live$con))
+    hold_kept <- function() {
+      states <- kept_states()
+      pids <- setNames(vapply(states, function(s) s$pid, 0L), vapply(states, function(s) s$key, ""))
+      for (k in names(writers)) {
+        if (identical(unname(pids[k]), writers[[k]]$pid)) next
+        try(close(writers[[k]]$con), silent = TRUE)
+        writers[[k]] <<- NULL
+      }
+      for (k in setdiff(names(pids), names(writers))) {
+        w <- tryCatch(fifo(file.path(kept_dir, paste0(k, ".fifo")), "w+", blocking = TRUE), error = function(e) NULL, warning = function(w) NULL)
+        if (!is.null(w)) writers[[k]] <<- list(con = w, pid = unname(pids[k]))
+      }
+      held <<- held_now()
+    }
+    live <- NULL
+    # A worker from the supervisor itself: a fresh session.
+    fresh_worker <- function() {
+      f <- next_fifo()
+      held <<- c(held, list(f$con))
+      p <- fork()
+      if (forked(p)) worker(f$path)
+      list(pid = p$pid, con = f$con, path = f$path)
+    }
+    # A worker forked from a kept state (or a fresh one), in place of the worker there is: whether it went back.
+    restore <- function(key) {
+      hold_kept()
+      if (identical(key, "fresh")) {
+        w <- fresh_worker()
+      } else {
+        s <- Filter(function(s) identical(s$key, key), kept_states())
+        if (!length(s) || !alive(s[[1]]$pid) || is.null(writers[[key]])) return(FALSE)
+        f <- next_fifo()
+        writeLines(paste("spawn", f$path), writers[[key]]$con)
+        flush(writers[[key]]$con)
+        pid_file <- paste0(f$path, ".pid")
+        for (i in 1:1000) {
+          if (file.exists(pid_file) || !alive(s[[1]]$pid)) break
+          Sys.sleep(0.01)
+        }
+        pid <- suppressWarnings(as.integer(tryCatch(readLines(pid_file, warn = FALSE)[1], error = function(e) NA)))
+        if (is.na(pid)) {
+          try(close(f$con), silent = TRUE)
+          return(FALSE)
+        }
+        w <- list(pid = pid, con = f$con, path = f$path)
+      }
+      if (!is.null(live)) {
+        tryCatch({ writeLines('{"type":"exit"}', live$con); flush(live$con) }, error = function(e) NULL)
+        try(close(live$con), silent = TRUE)
+      }
+      live <<- w
+      held <<- held_now()
+      TRUE
+    }
+    tell <- function(line) {
+      writeLines(line, live$con)
+      flush(live$con)
+    }
+    # Every process of the session ended, and the supervisor with them.
+    finish <- function(status) {
+      pids <- c(reader$pid, if (!is.null(live)) live$pid, vapply(kept_states(), function(s) s$pid, 0L))
+      for (pid in pids) tools::pskill(pid, tools::SIGKILL)
+      quit(save = "no", status = status)
+    }
+    handle <- function(line) {
+      req <- tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
+      if (is.list(req) && identical(req$type, "eof")) finish(0L)
+      if (is.list(req) && is.character(req$restore) && grepl(KEY, req$restore)) {
+        ok <- restore(req$restore)
+        tell(if (ok) '{"type":"was","restored":true}' else '{"type":"was","restored":false}')
+      }
+      tell(line)
+    }
+
+    live <- fresh_worker()
+    send(list(type = "ready", r = R.version.string, keeps = TRUE))
+    repeat {
+      tryCatch({
+        line <- readLines(inp, n = 1L, warn = FALSE)
+        if (length(line)) suspendInterrupts(handle(line))
+        else Sys.sleep(0.02)
+        # Kept states whose worker went before them are this process's, where it is the container's first: ended,
+        # they are let go of here.
+        parallel:::readChildren(0)
+        if (!alive(live$pid)) {
+          cat("R's session ended.\n", file = stderr())
+          finish(1L)
+        }
+      }, interrupt = function(e) tools::pskill(live$pid, tools::SIGINT))
     }
   }
 })

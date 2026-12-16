@@ -98,7 +98,8 @@ export const POINTS = Object.freeze({
   'kuraa.documents': '1.0', // service point
   'kuraa.renders': '1.1', // service point
   'kuraa.tools': '1.0', // service point
-  'kuraa.code': '1.1', // service point
+  // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0840).
+  'kuraa.code': '1.2', // service point
   'kuraa.publications': '1.0', // service point
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name.
   'kuraa.sync-state': '1.1', // service point

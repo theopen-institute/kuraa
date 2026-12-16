@@ -22,6 +22,14 @@ export interface RunSessionInfo {
   id: string | null;
   /** What the live session has run, in order: none without one. */
   steps: RunStep[];
+  /**
+   * The state it holds (0840): `fresh`, a chunk's key, or null where it holds what no reading of the document makes (or
+   * there is none). Absent from older hosts.
+   */
+  at?: string | null;
+  /** The states its engine keeps, by key (0840), and whether it keeps any at all (`keeps`). Absent from older hosts. */
+  kept?: string[];
+  keeps?: boolean;
 }
 
 /** A chunk to run: its document, its engine and code, its header's language, where it is, and who asks. */

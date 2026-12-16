@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { annotationsFeature, writePage } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 import { similarity, message } from '../src/outside-moves.js';

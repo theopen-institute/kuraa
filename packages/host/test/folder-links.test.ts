@@ -14,7 +14,7 @@ import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type LibraryEntry } from '@kuraa-writer/devices/contract';
 import { devicesFeature } from '@kuraa-writer/devices';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { withCode } from './code-features.js';
 

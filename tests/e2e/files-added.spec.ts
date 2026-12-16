@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/test/kuraa-host.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 import { E2E } from './env.js';
 
 const write = (path: string, bytes: Buffer | string) => {

@@ -16,7 +16,7 @@ import { createPerson, identityKeyOf } from '../../packages/host/src/peers/perso
 import { keptKey } from '../../packages/host/src/base/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../packages/host/src/peers/records.js';
 import { claimOwnership, openSettings } from './settings.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];

@@ -17,7 +17,7 @@ import { searchFeature, type PropertyList, type SearchResult } from '@kuraa-writ
 import { annotationsFeature, writePage, type Item } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
 import { codingFeature, writeCodebook } from '@kuraa-writer/coding';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { manifestOf } from './manifest-of.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

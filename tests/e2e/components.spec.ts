@@ -8,11 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../own-components/src/node.js';
 import { E2E } from './env.js';
 import { componentsTab, openSettings } from './settings.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { standardTypes } from '../../packages/formats/src/index.js';
 
 const RMD = '# Chunks\n\n```{r}\n1 + 1\n```\n';
 

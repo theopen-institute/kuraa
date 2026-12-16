@@ -23,7 +23,7 @@ import type { RunOptions } from '../src/run-environment.js';
 import type { HostTimings } from '../src/host.js';
 import type { PeerNode } from '../src/peers/node.js';
 import type { HostFeature } from '@kuraa-writer/host-kit';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 
 /** A 1×1 PNG: an image to add (0109). */
 export const PIXEL = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');

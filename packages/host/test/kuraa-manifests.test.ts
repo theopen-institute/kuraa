@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
 import { broughtBy, manifestProblem, manifestSchema } from '../src/manifest-schema.js';
 
 const PACKAGES = join(import.meta.dirname, '../..');

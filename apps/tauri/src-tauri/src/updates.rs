@@ -578,7 +578,7 @@ pub fn start(app: &AppHandle) {
 /// Whether a full update's files are, by their signature, the version said (0243). The version latest.json says is not
 /// signed; the comment signed with the files is. Tauri's bundler writes `version:` in it (Windows, Linux:
 /// `timestamp:…\tfile:Kuraa_1.2.3_x64-setup.exe\tversion:1.2.3`), and that is taken where it is there; `tauri signer
-/// sign` writes only the file's name (the Mac's: `file:Kuraa-1.2.3-mac-arm64.app.tar.gz`), and a release names its files
+/// sign` writes only the file's name (the Mac's: `file:update-1.2.3-mac-arm64.app.tar.gz`), and a release names its files
 /// by its version.
 pub fn signed_as(bytes: &[u8], signature: &str, key: &str, version: &semver::Version) -> Result<(), String> {
     use base64::Engine;
@@ -698,33 +698,38 @@ mod tests {
         for file in ["Kuraa-0.19.3-mac-arm64.app.tar.gz", "Kuraa-0.19.3-mac-x64.app.tar.gz", "Kuraa_0.19.3_aarch64.AppImage", "Kuraa_0.19.3_arm64.deb", "Kuraa-0.19.3-1.aarch64.rpm", "Kuraa_0.19.3_amd64.AppImage", "Kuraa_0.19.3_amd64.deb", "Kuraa-0.19.3-1.x86_64.rpm", "Kuraa_0.19.3_x64-setup.exe"] {
             assert!(names_version(file, "0.19.3"), "{file}");
         }
+        // And as releases since 0852 name them (release-names.mjs): a Mac's update, signed under this name.
+        for file in ["update-0.33.0-mac-arm64.app.tar.gz", "update-0.33.0-mac-x64.app.tar.gz", "Kuraa-0.33.0-windows-x64-setup.exe", "Kuraa-0.33.0-linux-arm64.AppImage"] {
+            assert!(names_version(file, "0.33.0"), "{file}");
+        }
     }
 
-    /// A published release's own files, checked as an update would be: `KURAA_RELEASE_DIR` holding a bundle, its
-    /// `.sig` and the updater's public key (`kuraa-updater.key.pub`), with `KURAA_RELEASE_VERSION` (0243). Run by hand:
-    /// `cargo test --bins -- --ignored a_published_release`.
+    /// A published release's own files, checked as an update would be: `KURAA_RELEASE_DIR` holding its latest.json,
+    /// the bundles it names that were downloaded, and the updater's public key (`kuraa-updater.key.pub`), with
+    /// `KURAA_RELEASE_VERSION` (0243). Each bundle's signature is latest.json's (0852: no .sig beside it). Run by
+    /// hand: `cargo test --bins -- --ignored a_published_release`.
     #[test]
     #[ignore]
     fn a_published_release_is_taken() {
         let dir = std::path::PathBuf::from(std::env::var("KURAA_RELEASE_DIR").expect("KURAA_RELEASE_DIR"));
         let version = semver::Version::parse(&std::env::var("KURAA_RELEASE_VERSION").expect("KURAA_RELEASE_VERSION")).unwrap();
         let key = std::fs::read_to_string(dir.join("kuraa-updater.key.pub")).unwrap();
+        let latest: Value = serde_json::from_slice(&std::fs::read(dir.join("latest.json")).unwrap()).unwrap();
         let mut checked = 0;
-        for entry in std::fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().to_string();
-            let sig = dir.join(format!("{name}.sig"));
-            if name.ends_with(".sig") || name.ends_with(".pub") || !sig.exists() {
+        for entry in latest["platforms"].as_object().expect("latest.json's platforms").values() {
+            let name = entry["url"].as_str().unwrap().rsplit('/').next().unwrap().to_string();
+            let path = dir.join(&name);
+            if !path.exists() {
                 continue;
             }
-            let signature = std::fs::read_to_string(&sig).unwrap();
-            assert_eq!(signed_as(&std::fs::read(&path).unwrap(), &signature, &key, &version), Ok(()), "{name}");
+            let signature = entry["signature"].as_str().unwrap();
+            assert_eq!(signed_as(&std::fs::read(&path).unwrap(), signature, &key, &version), Ok(()), "{name}");
             let older = semver::Version::parse("0.0.1").unwrap();
-            assert!(signed_as(&std::fs::read(&path).unwrap(), &signature, &key, &older).is_err(), "{name} taken as another version");
+            assert!(signed_as(&std::fs::read(&path).unwrap(), signature, &key, &older).is_err(), "{name} taken as another version");
             eprintln!("taken as {version}: {name}");
             checked += 1;
         }
-        assert!(checked > 0, "no bundle with its signature in {}", dir.display());
+        assert!(checked > 0, "no bundle latest.json names in {}", dir.display());
     }
 
     #[test]

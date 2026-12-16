@@ -18,7 +18,8 @@
 //   kuraa [server] --auto-update [...]   updating itself (selfupdate.ts, here)
 //
 // Its names (the archive kuraa-server-<version>-<platform>-<arch>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
-// service org.kuraa.server) are what installed computers look for and run: they stay.
+// service org.kuraa.server) are what installed computers look for and run: they stay. (The archives of Macs and
+// Windows became mac-… and windows-… in 0852, before any server ran there.)
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';

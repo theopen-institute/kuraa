@@ -5,7 +5,7 @@ area: components
 # 0223 · The shell is what it is made from
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0226](0226-what-the-audit-found-next.md).
+> Changed by [0226](0226-what-the-audit-found-next.md) and [0852](0852-a-releases-files-named-one-way.md).
 <!-- /made -->
 
 Interprets [0145](0145-code-only-updates.md) (code-only updates): which files the shell's fingerprint

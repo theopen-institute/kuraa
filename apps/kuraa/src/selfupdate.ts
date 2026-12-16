@@ -54,8 +54,11 @@ export interface Release {
   checksum: string | null;
 }
 
-/** The archive's name in a release: this platform's (0492). */
-export const archiveName = (version: string, platform = `${process.platform}-${process.arch}`) => `kuraa-server-${version}-${platform}.tar.gz`;
+/** A platform as a release names it (0852): Node's darwin and win32 as mac and windows, as the desktop app's files are. */
+export const releasePlatform = (platform: string) => platform.replace(/^darwin-/, 'mac-').replace(/^win32-/, 'windows-');
+
+/** The archive's name in a release: this platform's (0492, 0852). */
+export const archiveName = (version: string, platform = `${process.platform}-${process.arch}`) => `kuraa-server-${version}-${releasePlatform(platform)}.tar.gz`;
 
 /** The latest published release on GitHub (pre-releases are never latest), or null if there is none. */
 export async function latestRelease(repo: string): Promise<Release | null> {

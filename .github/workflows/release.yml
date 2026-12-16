@@ -9,17 +9,19 @@
 #   tag     the commit's version tag, if it has one (none: nothing to do), and
 #           that it is the app's version
 #   draft   a draft GitHub release for the tag, with the notes pnpm release put
-#           in the tag's message (0261; none there: GitHub's, from pull requests)
+#           in the tag's message (0261; none there: GitHub's, from pull requests),
+#           and below them which file to download (0852)
 #           (a pre-release for a tag like v1.2.0-beta.1, which installed apps
 #           never update to)
 #   build   the desktop app (apps/tauri, decision 0140) for macOS (Apple silicon,
 #           Intel), Windows and Linux (x64, Arm), each signed, in the `release`
 #           environment, which holds the signing secrets; started once (the job
-#           fails if its hub does not come up), then added to the draft
+#           fails if its hub does not come up), then added to the draft, named as
+#           apps/tauri/scripts/release-names.mjs says (0852)
 #   manifests  what the release tells installed copies: latest.json (the app's
-#           updater, with where the release's notes are, its page here, and the
-#           notes themselves from the tag, which the app shows: 0262) and the .yml files copies of the Electron app read, which
-#           name the same builds, so they update to this app
+#           updater, with each update's signature, where the release's notes are,
+#           its page here, and the notes themselves from the tag, which the app
+#           shows: 0262)
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
 #   ios     the iOS app, archived, signed for the App Store and sent to App Store
@@ -142,8 +144,26 @@ jobs:
             # From a file, not a pipe: the script read its input at once, and a pipe not yet written to failed it (EAGAIN, v0.26.5).
             node scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
           fi
-          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${notes[@]}" --title "Kuraa ${TAG#v}" $pre
+          if [ -s notes.md ]; then generated=(); printf '\n' >> notes.md; else generated=(--generate-notes); fi
+          # Which file to download (0852), below the notes, just above the files themselves. (With GitHub's notes, above
+          # them: gh puts what it generates after the notes given.)
+          v="${TAG#v}"
+          cat >> notes.md <<EOF
+          ## Which file to download
+
+          | To run Kuraa on | Download |
+          |---|---|
+          | a Mac with Apple silicon (M1 or later) | \`Kuraa-$v-mac-arm64.dmg\` |
+          | a Mac with an Intel processor | \`Kuraa-$v-mac-x64.dmg\` |
+          | Windows | \`Kuraa-$v-windows-x64-setup.exe\` |
+          | Debian, Ubuntu, Mint and the like | \`Kuraa-$v-linux-x64.deb\` |
+          | Fedora, openSUSE and the like | \`Kuraa-$v-linux-x64.rpm\` |
+          | any other Linux | \`Kuraa-$v-linux-x64.AppImage\` |
+          | a server | \`kuraa-server-$v-linux-x64.tar.gz\`, or another system's: see [Servers]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/Servers) |
+
+          On Linux, \`arm64\` in place of \`x64\` is for Arm processors. Kuraa updates itself once installed: \`latest.json\`, the \`update-…\` files and each server's \`.sig\` are what installed copies and servers update from, not to open.
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --notes-file notes.md "${generated[@]}" --title "Kuraa ${TAG#v}" $pre
       # The release's deployment, in progress until publish (or failed) says otherwise: what the repository's
       # Deployments show while the builds go on.
       - name: The release's deployment, in progress
@@ -281,9 +301,9 @@ jobs:
         shell: bash
         run: node apps/tauri/scripts/shell-changes.mjs ${{ matrix.target }}
 
-      # The downloads, for the draft; and this platform's parts of what the release says to installed copies
-      # (updater-manifest.mjs), for the manifests job to merge: latest.json (the Tauri app's updater) and the .yml
-      # files copies of the Electron app read, which name these same builds (0140).
+      # The downloads, for the draft, as release-names.mjs names them; and this platform's part of latest.json
+      # (updater-manifest.mjs), for the manifests job to merge. No .sig: each update's signature is in latest.json,
+      # where the updater reads it (0852).
       - name: What it made, gathered
         shell: bash
         run: |
@@ -291,19 +311,15 @@ jobs:
           B=apps/tauri/src-tauri/target/release/bundle
           mkdir -p out manifests
           if [ "$RUNNER_OS" = macOS ]; then
-            cp "$B"/downloads/*.dmg "$B"/downloads/*.zip "$B"/downloads/*.app.tar.gz "$B"/downloads/*.app.tar.gz.sig out/
-            cp "$B"/downloads/latest-*.json "$B"/downloads/electron-*.json manifests/
+            cp "$B"/downloads/Kuraa-*.dmg "$B"/downloads/update-*.app.tar.gz out/
+            cp "$B"/downloads/latest-*.json manifests/
           else
             node apps/tauri/scripts/updater-manifest.mjs part
-            if [ "$RUNNER_OS" = Windows ]; then
-              cp "$B"/nsis/*-setup.exe "$B"/nsis/*-setup.exe.sig out/
-            else
-              cp "$B"/appimage/*.AppImage "$B"/appimage/*.AppImage.sig "$B"/deb/*.deb "$B"/deb/*.deb.sig "$B"/rpm/*.rpm "$B"/rpm/*.rpm.sig out/
-            fi
-            cp "$B"/latest-*.json "$B"/electron-*.json manifests/
+            cp "$B"/downloads/Kuraa-* out/
+            cp "$B"/latest-*.json manifests/
           fi
           # Its code on its own, signed (code-package.mjs, 0145): the files for the draft, its part of latest.json.
-          cp "$B"/code/Kuraa-*-code-* out/
+          cp "$B"/code/update-*.code.json "$B"/code/update-*.code.tar.br out/
           cp "$B"/code/code-*.json manifests/
           ls -l out manifests
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -318,8 +334,7 @@ jobs:
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/*
 
   # What the release says to installed copies, from every platform's part, once all are built: latest.json, which the
-  # app's updater reads, and latest-mac.yml, latest.yml, latest-linux.yml and latest-linux-arm64.yml, which copies of
-  # the Electron app (Kuraa before 0.14) read, naming the same builds: each takes the Tauri app as its update (0140).
+  # app's updater reads.
   manifests:
     needs: [tag, build]
     runs-on: ubuntu-latest
@@ -385,7 +400,7 @@ jobs:
       - name: Add them to the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/latest.json manifests/latest*.yml
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/latest.json
 
   # The server's release key is used in jobs of its own (0112), with no checkout and nothing installed: no dependency's
   # code runs where the key is. One says the public key, which the build (no secret) puts in the server; another
@@ -533,7 +548,9 @@ jobs:
           platforms="darwin-arm64 darwin-x64 win32-x64 win32-arm64 linux-x64 linux-arm64"
           test "$(ls server/*.tar.gz | wc -l)" -eq 6
           for p in $platforms; do
-            a="server/kuraa-server-$v-$p.tar.gz"
+            # Named mac-… and windows-… (0852); its native parts inside under Node's name.
+            named=$(sed -e 's/^darwin-/mac-/' -e 's/^win32-/windows-/' <<<"$p")
+            a="server/kuraa-server-$v-$named.tar.gz"
             test -f "$a" || { echo "no $a"; exit 1; }
             if tar -tzf "$a" | grep -v -E "^kuraa-server-$v/" | grep -q .; then echo "$a: entries outside kuraa-server-$v/"; exit 1; fi
             if tar -tzf "$a" | grep -q -E '(^|/)\.\.(/|$)'; then echo "$a: entries naming .."; exit 1; fi

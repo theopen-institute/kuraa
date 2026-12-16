@@ -2,17 +2,18 @@
 // (src-tauri/staged/host: kuraa-desktop.mjs, web/, and its native addons, native/,
 // since 0280: on a Mac those the app was signed with, from its bundle), for copies
 // whose shell is this one to take without downloading the whole app. In
-// target/release/bundle/code/:
+// target/release/bundle/code/, named as release-names.mjs says (0852):
 //
-//   Kuraa-<version>-code-<target>.tar.br      the files: a tar, Brotli-compressed (0280: a quarter
+//   update-<version>-<platform>.code.tar.br    the files: a tar, Brotli-compressed (0280: a quarter
 //                                              smaller than gzip's)
-//   Kuraa-<version>-code-<target>.json        what they are: version, the shell's fingerprint
-//                                              (shell-fingerprint.mjs), each file's path, size, sha256
-//   Kuraa-<version>-code-<target>.json.sig    its signature (`tauri signer sign`, TAURI_SIGNING_PRIVATE_KEY:
-//                                              the key full updates are signed with)
-//   Kuraa-<version>-code-<target>.shell.json  what the shell's fingerprint took in, each file with its sha256
-//                                              (0223): for the next release to say what in the shell it changed
-//                                              (shell-changes.mjs); read by nothing installed
+//   update-<version>-<platform>.code.json      what they are: version, the shell's fingerprint
+//                                              (shell-fingerprint.mjs), each file's path, size, sha256;
+//                                              and shellFiles, what the fingerprint took in, each file with
+//                                              its sha256 (0223), for the next release to say what in the
+//                                              shell it changed (shell-changes.mjs; the app reads past it)
+//   update-<version>-<platform>.code.json.sig  its signature (`tauri signer sign`, TAURI_SIGNING_PRIVATE_KEY:
+//                                              the key full updates are signed with), which latest.json
+//                                              carries: the file itself stays out of the release
 //   code-<target>.json                         this platform's part of latest.json's `code`, which
 //                                              updater-manifest.mjs merges
 //
@@ -27,6 +28,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, platform, stdout } from 'node:process';
 import { hereTarget, shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
+import { updateName } from './release-names.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const HOST = join(APP, 'src-tauri/staged/host');
@@ -115,18 +117,18 @@ export function codePackage(target = hereTarget(), out = join(APP, 'src-tauri/ta
   if (!env.TAURI_SIGNING_PRIVATE_KEY) throw new Error('The code is signed with TAURI_SIGNING_PRIVATE_KEY, which is not given');
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const base = `Kuraa-${version}-code-${target}`;
+  const archiveName = updateName(version, target, 'code.tar.br');
+  const manifestName = updateName(version, target, 'code.json');
   const from = packedFrom(target);
   const files = codeFiles(from);
   const shell = shellFingerprint(target);
-  writeFileSync(join(out, `${base}.shell.json`), `${JSON.stringify({ version, shell, files: shellFiles(target) })}\n`);
-  const archive = join(out, `${base}.tar.br`);
+  const archive = join(out, archiveName);
   packBrotli(from, files, archive);
-  const manifest = join(out, `${base}.json`);
-  writeFileSync(manifest, `${JSON.stringify(codeManifest(files, shell), null, 2)}\n`);
+  const manifest = join(out, manifestName);
+  writeFileSync(manifest, `${JSON.stringify({ ...codeManifest(files, shell), shellFiles: shellFiles(target) }, null, 2)}\n`);
   execFileSync('pnpm', ['exec', 'tauri', 'signer', 'sign', manifest], { cwd: APP, stdio: ['ignore', 'ignore', 'inherit'], shell: platform === 'win32' });
   const signature = readFileSync(`${manifest}.sig`, 'utf8').trim();
-  const part = { version, code: { [key]: { shell, manifest: addressOf(`${base}.json`), signature, archive: addressOf(`${base}.tar.br`) } } };
+  const part = { version, code: { [key]: { shell, manifest: addressOf(manifestName), signature, archive: addressOf(archiveName) } } };
   writeFileSync(join(out, `code-${target}.json`), `${JSON.stringify(part, null, 2)}\n`);
   const kb = (p) => `${Math.round(lstatSync(p).size / 1024)} KB`;
   stdout.write(`code: ${archive} (${kb(archive)}, ${files.length} files), for the shell ${shell.slice(0, 12)}…\n`);

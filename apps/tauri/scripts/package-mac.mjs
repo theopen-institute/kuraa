@@ -9,24 +9,21 @@
 //   Notarized when Apple's credentials are in the environment (build.mjs names them),
 //   and the ticket stapled to the app.
 //
-//   Downloads, in target/release/bundle/downloads:
-//     Kuraa-<version>-mac-<arch>.dmg          for installing
-//     Kuraa-<version>-mac-<arch>.zip          what the Electron app's updater downloads (as electron-builder
-//                                             makes it), with electron-darwin-<arch>.json, this platform's part
-//                                             of the release's latest-mac.yml (updater-manifest.mjs): copies of
-//                                             the Electron app take this app as their update (decision 0140)
-//     Kuraa-<version>-mac-<arch>.app.tar.gz   what this app's updater downloads, with its .sig (Tauri's
-//                                             signer, TAURI_SIGNING_PRIVATE_KEY) and latest-darwin-<arch>.json,
-//                                             this platform's part of the release's latest.json (updater-manifest.mjs)
+//   Downloads, in target/release/bundle/downloads, named as release-names.mjs says (0852):
+//     Kuraa-<version>-mac-<arch>.dmg            for installing
+//     update-<version>-mac-<arch>.app.tar.gz    what this app's updater downloads, signed (Tauri's signer,
+//                                               TAURI_SIGNING_PRIVATE_KEY: its signature goes into
+//                                               latest-darwin-<arch>.json, this platform's part of the release's
+//                                               latest.json, updater-manifest.mjs, not into the release)
 //
 //   node scripts/package-mac.mjs [--test | --app]   (--test: the app the tests drive; --app: the app alone, as
 //                                                   pnpm edge wants it: either signed, nothing more)
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { argv, arch, env, exit, stdout } from 'node:process';
 import { Buffer } from 'node:buffer';
+import { downloadName, updateName } from './release-names.mjs';
 
 const APP_DIR = resolve(import.meta.dirname, '..');
 const TAURI = join(APP_DIR, 'src-tauri');
@@ -89,13 +86,13 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 // The version in the name: the updater takes a Mac's update only as the version its signed comment's file name holds
 // (`tauri signer sign` writes `file:<name>` and no version; 0243, updates.rs signed_as).
-const base = `Kuraa-${version}-mac-${cpu}`;
-const zip = join(out, `${base}.zip`);
-const ditto = () => execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip]);
+const target = `mac-${cpu}`;
 
 const notary = notaryArgs();
 if (notary && identity !== '-') {
-  ditto();
+  // What notarytool takes: the app, zipped (and only for that: 0852).
+  const zip = join(out, '..', 'notarize.zip');
+  execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip]);
   stdout.write('package: notarizing (this takes a few minutes)…\n');
   execFileSync('xcrun', ['notarytool', 'submit', zip, ...notary, '--wait'], { stdio: 'inherit' });
   execFileSync('xcrun', ['stapler', 'staple', app], { stdio: 'inherit' });
@@ -103,8 +100,7 @@ if (notary && identity !== '-') {
 } else stdout.write(`package: not notarized (${identity === '-' ? 'not signed with a Developer ID' : 'no Apple credentials'})\n`);
 
 // The downloads, from the app as signed (and stapled).
-ditto();
-const dmg = join(out, `${base}.dmg`);
+const dmg = join(out, downloadName(version, target, 'dmg'));
 // hdiutil fails now and then on CI's Macs ("Resource busy": something still has the volume it made), so it
 // is tried again, after a pause; what it said is shown when it fails (-quiet would hide that too).
 for (let attempt = 1; ; attempt++) {
@@ -120,23 +116,21 @@ for (let attempt = 1; ; attempt++) {
   }
 }
 if (identity !== '-') sign(dmg);
-const tarball = join(out, `${base}.app.tar.gz`);
+const tarballName = updateName(version, target, 'app.tar.gz');
+const tarball = join(out, tarballName);
 execFileSync('tar', ['-czf', tarball, '-C', join(app, '..'), 'Kuraa.app']);
 
-// The Electron app's updater: the zip, as latest-mac.yml will list it (updater-manifest.mjs merges both processors').
-const target = `darwin-${cpu === 'arm64' ? 'aarch64' : 'x86_64'}`;
-const sha512 = (p) => createHash('sha512').update(readFileSync(p)).digest('base64');
-const now = new Date().toISOString();
-writeFileSync(join(out, `electron-${target}.json`), `${JSON.stringify({ version, releaseDate: now, files: [{ url: `${base}.zip`, sha512: sha512(zip), size: statSync(zip).size }] }, null, 2)}\n`);
-
-// This app's updater: the tarball's signature, and this platform's part of latest.json.
+// This app's updater: the tarball's signature, and this platform's part of latest.json (as Tauri's updater names it).
+// The signature is in latest.json alone: the .sig beside the tarball stays here, out of the release (0852).
 if (env.TAURI_SIGNING_PRIVATE_KEY) {
   execFileSync('pnpm', ['exec', 'tauri', 'signer', 'sign', tarball], { cwd: APP_DIR, stdio: 'inherit' });
   const where = (env.KURAA_UPDATES || '').trim();
   const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec(where);
-  const url = gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/download/v${version}/${base}.app.tar.gz` : `${where.replace(/\/$/, '')}/${base}.app.tar.gz`;
-  writeFileSync(join(out, `latest-${target}.json`), `${JSON.stringify({ version, pub_date: now, platforms: { [target]: { signature: readFileSync(`${tarball}.sig`, 'utf8').trim(), url } } }, null, 2)}\n`);
+  const url = gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/download/v${version}/${tarballName}` : `${where.replace(/\/$/, '')}/${tarballName}`;
+  const key = `darwin-${cpu === 'arm64' ? 'aarch64' : 'x86_64'}`;
+  const now = new Date().toISOString();
+  writeFileSync(join(out, `latest-${key}.json`), `${JSON.stringify({ version, pub_date: now, platforms: { [key]: { signature: readFileSync(`${tarball}.sig`, 'utf8').trim(), url } } }, null, 2)}\n`);
 } else stdout.write('package: the update not signed for the updater (no TAURI_SIGNING_PRIVATE_KEY)\n');
 
 const mb = (p) => `${(statSync(p).size / 1048576).toFixed(1)} MB`;
-stdout.write(`package:\n  ${dmg} (${mb(dmg)})\n  ${zip} (${mb(zip)})\n  ${tarball} (${mb(tarball)})\n`);
+stdout.write(`package:\n  ${dmg} (${mb(dmg)})\n  ${tarball} (${mb(tarball)})\n`);

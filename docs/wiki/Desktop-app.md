@@ -139,8 +139,15 @@ its path.
 ## Package the desktop app
 
 `pnpm --filter @kuraa-writer/tauri build` makes this platform's downloads, each needing nothing else, not
-even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and the `.zip` and `.app.tar.gz` updates are made
-from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
+even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and `update-<version>-mac-<arch>.app.tar.gz`, which
+installed copies update from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
+
+A release names its files one way ([0852](../decisions/0852-a-releases-files-named-one-way.md),
+`apps/tauri/scripts/release-names.mjs`): `Kuraa-<version>-<os>-<arch>` for what people download (`mac`,
+`windows` or `linux`, then `arm64` or `x64`: `Kuraa-0.33.0-windows-x64-setup.exe`), `update-<version>-…`
+for what installed copies update from, `latest.json`, and the servers' `kuraa-server-<version>-<os>-<arch>.tar.gz`
+with their `.sig`. Below its notes, each release says which
+file to download.
 
 Its git is libgit2, built into it ([0281](../decisions/0281-libgit2-carried-by-the-app-and-the-server.md)):
 the app brings no git program ([0288](../decisions/0288-the-desktop-app-brings-no-git-program.md)), and
@@ -174,7 +181,7 @@ Kuraa was before 0.14, it uninstalls that first (`src-tauri/windows/hooks.nsh`).
 **Linux.** x64 and Arm, three ways, each updating itself:
 
 - **`.deb`** (Debian, Ubuntu, Mint, Pop!_OS, …) and **`.rpm`** (Fedora, RHEL and its rebuilds,
-  openSUSE, …): installed with the system's own tool (`sudo apt install ./Kuraa_….deb`,
+  openSUSE, …): installed with the system's own tool (`sudo apt install ./Kuraa-….deb`,
   `sudo dnf install ./Kuraa-….rpm`), with Kuraa in the app menu. An update asks for an
   administrator's password when you choose **Restart now**, not when Kuraa quits.
 - **AppImage**, for anything else: `chmod +x` it and run it. Some distributions need FUSE
@@ -205,8 +212,9 @@ built does not update itself.
 
 **Code-only updates** ([0145](../decisions/0145-code-only-updates.md)): a release whose changes are
 all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
-Mac). Each release publishes, for each platform, its code (`Kuraa-<version>-code-<target>.tar.gz`), a
-manifest of it signed with the same key, and the fingerprint of the shell it runs on: the Rust program,
+Mac). Each release publishes, for each platform, its code (`update-<version>-<platform>.code.tar.br`), a
+manifest of it (`.code.json`) signed with the same key (the signature in `latest.json`), and the fingerprint of the
+shell it runs on: the Rust program,
 its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
 whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
 start, checking it again each time (its manifest's signature, and its files' sizes and times against those it kept as
@@ -215,6 +223,5 @@ anything else (a change to the shell, a new Node) is the whole app.
 Code that does not start (it stops, or does not answer within two minutes, or its hub has not started five minutes
 after it was asked for) is marked bad: the app starts again with its own, and takes that release whole.
 
-Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
-`latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this
-app, with its data ([0140](../decisions/0140-the-tauri-app-is-the-desktop-app.md)).
+Copies of the Electron app (Kuraa before 0.14) no longer update: releases since
+[0852](../decisions/0852-a-releases-files-named-one-way.md) carry none of the files electron-updater reads.

@@ -17,6 +17,14 @@ async function settingsSave(page: Page, testid: string, on: boolean, url: string
   expect((await saved).status()).toBe(200);
 }
 
+// Each test turns Khaani and what it needs on, and off again at its end; one that fails before then must not leave them on
+// for the specs after it (the sidebar's menu, the file list), so they are turned off here too.
+test.afterEach(async () => {
+  for (const f of ['khaani', 'coding', 'annotations']) {
+    await api(`/api/features/${f}`, { method: 'PATCH', body: JSON.stringify({ on: false, by: { name: 'Ada', email: 'ada@example.org' } }) });
+  }
+});
+
 test('a new observation from the Quick start opens with the cursor in its text (0570)', async ({ page }) => {
   const run = Date.now().toString(36);
   const folder = `khaani-${run}`;
@@ -265,6 +273,8 @@ test('a project’s codes arranged: dragged under another and undone, moved by t
   await row('Women').click({ position: { x: 300, y: 8 } });
   await page.keyboard.press('ControlOrMeta+BracketRight');
   await expect.poll(() => concept(women)?.broader).toBe(gender);
+  // Undoable once the page has it to undo: the move is written before it is offered, and ⌘Z before then does nothing.
+  await expect(page.getByTestId('khaani-undo-bar')).toContainText(`“Women ${run}” put under “Gender ${run}”`);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => concept(women)?.broader).toBe(root);
 

@@ -161,4 +161,6 @@ export interface NodeEvents {
   sealed?(by: string, space: string): void;
   /** This device is a server of a sealed workspace: it reads no space, and lets go of those it held (0073, step 4). */
   carrying?(): void;
+  /** A log this server carries grew (0832): the plain history it keeps until its members' sealed packs hold it may be held now. */
+  carriedGrew?(): void;
 }

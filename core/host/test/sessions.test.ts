@@ -792,7 +792,8 @@ describe('a holder that writes nothing (0246)', () => {
     await until(() => [x, y].every((d) => file(d).includes('X1 ') && file(d).includes('Y1 ') && clean(d)), 30_000, 'what was typed committed by the others');
     for (const d of [x, y]) expect(local(d)?.passedOver.has(h.key)).toBe(true);
     for (const t of [file(x), file(y)]) for (const token of ['X1 ', 'Y1 ']) expect(count(t, token), token).toBe(1);
-  });
+    // Its waits alone may take 80 s on a busy runner (passed over after a minute's stall, then committed): not the default 60.
+  }, 120_000 * SLOW);
 
   it('a key made to sort first joins a session under way and does not take the lead; the next, as the holder leaves, is the session’s own first', async () => {
     const { devices } = await workspace(3, { dropMs: 300 }, 2);

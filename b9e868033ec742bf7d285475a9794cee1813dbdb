@@ -1,0 +1,32 @@
+Kuraa-Release: v0.32.5
+
+Devices on 0.32.0 to this version work together, live and through sync. Servers update themselves within hours.
+
+## New
+
+- **A new welcome** (0854). Someone new now sees only the questions for a new start: your name, email, this device's name and cursor colour, then **Start writing**. Below that, **I already use Kuraa** shows each way in, explained plainly: sign in from another device, use your recovery key, use a server account, or carry on as someone already on this computer.
+- **Make a table's column wider or narrower** from the table's right-click menu (0858). The editor now draws a table's columns at the widths the file gives them.
+- **Double-click a closed folder in the sidebar to open it** (0858).
+- **Drop files from the Finder onto the corkboard or outline** to add them to the folder shown (0853). A large drop now shows its progress (*Adding 240 files…*). A folder's summary counts files that are not documents too (*3 files*).
+
+## Changed
+
+- **Another device on an older Kuraa now shows yellow here, not red** (0858). Only the older device has anything to do, so it alone shows red and sends a notification.
+- **The closing page says what quitting does** (0858). It sends your last changes to the devices connected now, for a few seconds at most. Anything not sent goes the next time Kuraa opens, so nothing is lost by quitting.
+- **A server is called by its own name in your workspaces** (0856), as Your servers names it, rather than by its computer's name.
+- **A server's copy of a workspace explains its size** when you point at it (0858). It holds every version of the files as well as the changes it passes on, so it is several times larger than the files themselves.
+- **The desktop window opens filling the screen**, so a set's table fits from the start.
+- **On a phone**, once you scroll, Back and Forward at the top of a document sit on a band of their own, and *Opening…* no longer shows through them (0853). A document no longer shows a blank page while the app starts.
+- **The download files have clearer names** (0852): one file per computer, named *Kuraa-0.32.5-mac-arm64.dmg* and so on. Each release's page says which one to download.
+
+## Fixed
+
+- **After you changed your recovery key, your servers stopped taking in new work in sealed workspaces**, and so did others' devices, unless they were connected to yours directly (0859). Your device now starts afresh with its new key, so its work reaches them again. Servers also keep the work you wrote before the change.
+- **On iPhone**, the gap that sometimes appeared between the formatting bar and the keyboard is gone. When you tap into the text, the cursor now moves up well clear of the keyboard (0857).
+- **On iPhone, every folder in the sidebar opened as the app started.** Folders now stay as you left them (0857).
+- **Text pasted from Google Docs came in bold throughout.** Now only the words that were bold there are bold (0858).
+
+## Kuraa Notes
+
+- Your notes keep syncing to your servers after you change your recovery key (0859).
+- Text pasted from Google Docs is bold only where it was bold there.

@@ -39,6 +39,8 @@ export interface HubWorkspace {
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
   cloud?: string;
+  /** A copy that holds none of the workspace's history yet, and waits for it: nothing is written in it meanwhile (0846). */
+  awaiting?: true;
   /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
   workspace?: string;
   /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */

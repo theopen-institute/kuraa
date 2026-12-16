@@ -1,6 +1,6 @@
 // Joining by invite link and staying connected, and a shared room with a third device (peers-setup.ts, 0684).
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type RunningHost } from './kuraa-host.js';
@@ -48,6 +48,50 @@ describe('joining, and staying connected', () => {
     // Let in on the connection the join made; once more at most where that was a DHT one: a device that has joined goes
     // on under its key of the week (0677), its DHT connections made again (on the local network, never connected anew).
     expect(accepted.filter((k) => k === node.myKey).length).toBeLessThanOrEqual(2);
+  });
+
+  it('a copy that began a history of its own before the workspace’s came carries its work onto it, and the device that let it in takes none of it apart (0846)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const invitation = await inviteFrom(a);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    git(dirB, 'config', 'user.name', 'Bo');
+    git(dirB, 'config', 'user.email', 'bo@example.org');
+    // As an older Kuraa left a copy none of whose history came, written in: a history of its own.
+    const workspace = head(dirA);
+    git(dirB, 'checkout', '-q', '--orphan', 'apart');
+    git(dirB, 'rm', '-rqf', '.');
+    writeFileSync(join(dirB, 'visit.md'), '# Visit\n');
+    writeFileSync(join(dirB, 'notes.md'), '# My notes\n');
+    git(dirB, 'add', '-A');
+    git(dirB, 'commit', '-q', '-m', 'Bo, apart');
+    git(dirB, 'branch', '-M', 'apart', 'main');
+    const own = head(dirB);
+    await start(dirB);
+    const has = (dir: string, c: string) => {
+      try {
+        git(dir, 'merge-base', '--is-ancestor', c, 'HEAD');
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // Bo's device: the workspace's history, his work carried onto it, his notes beside the workspace's.
+    await until(() => has(dirB, workspace) && has(dirB, own), 30_000, 'Bo’s work carried onto the workspace’s history');
+    expect(file(dirB)).toBe(NOTES);
+    expect(readFileSync(join(dirB, 'visit.md'), 'utf8')).toBe('# Visit\n');
+    // Named by the copy's tip as it was carried (its host may have committed on it as it started).
+    const besides = readdirSync(dirB).filter((f) => /^notes\.conflict-[0-9a-f]{7}\.md$/.test(f));
+    expect(besides).toHaveLength(1);
+    expect(readFileSync(join(dirB, besides[0]!), 'utf8')).toBe('# My notes\n');
+    // Ada's: none of it merged apart, then all of it, as Bo's device carried it: one merge, Bo's.
+    await until(() => head(dirA) === head(dirB), 30_000, 'Ada’s device at Bo’s');
+    expect(file(dirA)).toBe(NOTES);
+    expect(existsSync(join(dirA, 'visit.md'))).toBe(true);
+    expect(git(dirA, 'rev-list', '--count', '--merges', `${workspace}..HEAD`)).toBe('1');
   });
 
   /** Ada's device, and bee's joined to it, both online. */

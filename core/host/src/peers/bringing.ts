@@ -6,6 +6,7 @@
 // each set of records. Device data fetched beside them, in a queue of its own. Peers' (peers.ts), which starts each
 // sync as its links say what they hold.
 import type { SyncHost } from './sync-host.js';
+import type { Turn } from '../base/serial.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { digestOf } from './gossip.js';
@@ -17,6 +18,8 @@ import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';
 import { isHexKey } from './shapes.js';
+import { decodeLink } from './invite.js';
+import { awaitingHistory } from '../base/historyAwaited.js';
 import type { MemberRecord } from './records.js';
 
 /** How long a server may not hold this device's work before it is no longer relied on to pass work on (0112). */
@@ -110,6 +113,11 @@ export class Bringing {
   private readonly retryMs = new Map<string, number>();
   /** The latest link to each device: a sync under way reads it each round (one that reconnected meanwhile said other heads). */
   private readonly linkTo = new Map<string, PeerLink>();
+  /** Work from a device with a history of its own (0846, apart), already logged: `remote/branch/commit`. */
+  private readonly apartSaid = new Set<string>();
+  /** The tip of the link this device joined by (joinedTip), once read; and whether it joined by one. */
+  private joinedTipRead: string | null | undefined;
+  private joinedByLink = false;
   /** Spaces from a device not brought in as they were (NotBrought), already logged: `remote/ref` → commit. */
   private readonly notBrought = new Map<string, string>();
   /** The workspace's policy and what goes with it for judging work, as of a set of records (gate). */
@@ -705,6 +713,14 @@ export class Bringing {
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       const from = source.name;
+      // A copy waiting for its history (0846): its first from a device of someone in the workspace, or the sealed packs;
+      // never a server's plain copy, unjudged, which a join judges (firstCopyRefused) and a fast-forward would not.
+      if (!mine && this.node.isServerDevice(source.key) && !this.node.sealed && (await awaitingHistory(await this.host.git.gitDir(), branch))) return true;
+      // Two histories with no commit in common (0846): a copy that began one of its own before the workspace's came.
+      if (mine && !(await this.host.git.mergeBase(mine, oid))) {
+        const apart = await this.apart(turn, branch, current, mine, oid, source);
+        if (apart !== null) return apart;
+      }
       // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made; what it said, fetched,
       // or sealed (0757: its packs of the workspace's own history, by the key it signs with).
       const everyone = (await this.node.identity.policy()).everyone;
@@ -744,6 +760,49 @@ export class Bringing {
       }
       return false;
     });
+  }
+
+  /**
+   * Work from a device whose history shares no commit with this one's (0846). Which is the workspace's is told by the
+   * tip of the link this device joined by, which the link's maker signed; where it joined by none (the founder's device,
+   * or one copied from another of its person's), by the links it made: each made from its own history, which no device
+   * let in by one began apart from. Where this device's is the workspace's, the other's is not brought in (said once):
+   * that device carries its work onto this history as it takes it. Where the other's holds the tip, and the other is a
+   * device of someone in the workspace, this device's own work is carried onto it (carryOnto), whichever of the two
+   * merges. Not told (no link either way, or one with no tip, or neither history holding it): null, and the two merged
+   * as any two histories are. Whether to try again.
+   */
+  private async apart(turn: Turn, branch: string, current: string | null, mine: string, oid: string, source: From): Promise<boolean | null> {
+    const tip = await this.joinedTip();
+    const holds = async (c: string) => !!tip && (c === tip || (await this.host.git.isAncestor(tip, c)));
+    const ours = tip ? await holds(mine) : !this.joinedByLink && (await this.node.identity.links()).length > 0;
+    const said = `${source.name}/${branch}/${oid}`;
+    if (ours) {
+      if (!this.apartSaid.has(said)) this.host.log(`peers: ${source.name}'s history of ${branch} has none of this workspace's: not brought in. It began a history of its own before the workspace's came to it, and carries its work onto the workspace's once it has it`);
+      this.apartSaid.add(said);
+      return false;
+    }
+    if (!this.host.carryOnto || branch !== current || this.node.isServerDevice(source.key) || !(await holds(oid))) return null;
+    const { carried, beside } = await this.host.carryOnto(turn, oid);
+    this.node.historyBrought();
+    this.lastBrought = Date.now();
+    const n = carried.length + beside.length;
+    this.host.log(`peers: the workspace's history came from ${source.name}, and what was written here before it came carried onto it (${n} file${n === 1 ? '' : 's'}${beside.length ? `, ${beside.length} kept beside the workspace's of the same name` : ''})`);
+    return false;
+  }
+
+  /** The tip of the link this device joined by (0846), which the link's maker signed; null where it joined by none, or it has none. */
+  private async joinedTip(): Promise<string | null> {
+    if (this.joinedTipRead === undefined) {
+      const code = await this.node.identity.joinedLink().catch(() => null);
+      this.joinedByLink = !!code;
+      try {
+        this.joinedTipRead = (code ? decodeLink(code).tip : undefined) ?? null;
+      } catch {
+        this.joinedTipRead = null;
+      }
+    }
+    return this.joinedTipRead;
   }
 
   /** A link closed: no longer the latest to its device, whose sync is not tried again by it. */

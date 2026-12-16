@@ -150,6 +150,14 @@ are connected to: a device reached through another shows as "online, through" it
 you that way, and while one is missing the workspace is looked up again, less and less often
 ([0049](../decisions/0049-joining-on-slow-networks.md)).
 
+A join copies the workspace's history from a computer of someone in it. Where none of it comes (the copy stopped, or
+only a sealed workspace's server was there, which holds it sealed), you are in the workspace all the same, and its
+history comes as soon as one of its computers is online, after a restart too. Until then the app says the workspace is
+*still being copied*, and nothing can be written in it, so that nothing written there starts apart from the
+workspace. A copy an older Kuraa left that way, written in, is mended as it updates: what was written in it is carried
+onto the workspace's history, a document of the same name kept beside the workspace's
+([0846](../decisions/0846-a-copy-holds-the-workspaces-history.md)).
+
 Two computers whose networks keep them from connecting directly (some office, campus and phone
 networks) connect through another device of the workspace that reaches both, which passes on what
 it cannot read, or through a relay: the workspace's other computers on ordinary networks offer one.

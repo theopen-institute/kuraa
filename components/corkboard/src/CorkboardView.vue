@@ -8,7 +8,7 @@
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
-import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, droppedTree, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
@@ -94,7 +94,7 @@ const summary = computed(() => {
   const subs = items.value.filter((i) => i.kind === 'folder');
   const count = docs.length + subs.reduce((n, f) => n + ((f.card as FolderCard | null)?.documents ?? 0), 0);
   const words = docs.reduce((n, d) => n + ((d.card as DocumentCard | null)?.words ?? 0), 0) + subs.reduce((n, f) => n + ((f.card as FolderCard | null)?.words ?? 0), 0);
-  return S.summary(count, words);
+  return S.summary(count, words, items.value.filter((i) => i.kind === 'file').length);
 });
 const title = computed(() => (folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead (the whole workspace first). */
@@ -219,6 +219,30 @@ const vBoard: Directive<HTMLElement> = {
     stops.get(el)?.();
   },
 };
+/**
+ * The whole view, its empty room too, takes files and folders dragged in from the computer (0853), into the folder
+ * shown, as the file tree's row of that folder would (0209, 0301): nothing took them here, and they were refused.
+ */
+const filesOver = ref(false);
+const vTakesFiles: Directive<HTMLElement> = {
+  mounted(el) {
+    stops.set(el, page.drag.target(el, {
+      outside: true,
+      accepts: (d) => d.outside,
+      over: (where, d) => (filesOver.value = !!where && !!d?.outside),
+      drop: (d) => {
+        filesOver.value = false;
+        if (!d.outside || !d.items.length) return;
+        void droppedTree(d.items).then(({ files: found, emptyFolders }) => {
+          if (found.length || emptyFolders.length) void nav.addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
+        });
+      },
+    }));
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
 function shown(at: { path: string; side: 'before' | 'after' } | null) {
   if (at?.path !== dropAt.value?.path || at?.side !== dropAt.value?.side) dropAt.value = at;
 }
@@ -280,7 +304,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 </script>
 
 <template>
-  <div ref="root" :class="['corkboard-view', `corkboard-mode-${mode}`]" data-testid="corkboard">
+  <div ref="root" v-takes-files :class="['corkboard-view', `corkboard-mode-${mode}`, { 'corkboard-files-over': filesOver }]" data-testid="corkboard">
     <header class="corkboard-head">
       <nav class="corkboard-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">

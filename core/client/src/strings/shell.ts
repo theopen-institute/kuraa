@@ -108,6 +108,8 @@ export const shellStrings = {
     forward: 'Forward',
     history: 'Back and forward in this tab',
     empty: 'Nothing open here. Open a file from the file tree, or drag one here.',
+    /** A file's tab before the file list has come (0853), what it is not known yet: said, not left blank. */
+    opening: 'Opening…',
     chosen: (n: number) => `${n.toLocaleString()} chosen`,
     /** A new document's tab, before it has a title or a file (0097). */
     untitled: 'New document',

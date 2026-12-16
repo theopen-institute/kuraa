@@ -8,7 +8,12 @@ export const S = {
   top: 'Workspace',
   crumbs: 'The folders above it',
   empty: 'Nothing in this folder yet.',
-  summary: (documents: number, words: number) => `${n(documents)} ${documents === 1 ? 'document' : 'documents'} · ${n(words)} ${words === 1 ? 'word' : 'words'}`,
+  /** Its documents and their words; and the other files in it (0853: PDFs, pictures), which have no words to count. */
+  summary: (documents: number, words: number, files = 0) =>
+    [
+      ...(documents || !files ? [`${n(documents)} ${documents === 1 ? 'document' : 'documents'} · ${n(words)} ${words === 1 ? 'word' : 'words'}`] : []),
+      ...(files ? [`${n(files)} ${files === 1 ? 'file' : 'files'}`] : []),
+    ].join(' · '),
   noSynopsis: 'Synopsis…',
   synopsisPlaceholder: 'Synopsis…',
   folderCard: (documents: number, words: number) => `Folder · ${n(documents)} ${documents === 1 ? 'document' : 'documents'} · ${n(words)} ${words === 1 ? 'word' : 'words'}`,

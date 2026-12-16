@@ -61,6 +61,7 @@ Below its notes, each release's page says which file to download, for which comp
 ## Not decided
 
 - Whether to keep building for Intel Macs: macOS 26 is the last for them. Dropping them takes 6 files (the `.dmg`,
-  the `update-…app.tar.gz`, the code and its manifest, a server archive and its `.sig`).
+  the `update-…app.tar.gz`, the code and its manifest, a server archive and its `.sig`). *Decided against: the owner
+  keeps building for Intel Macs (2026-12-16).*
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the
   release itself.

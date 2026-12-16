@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 385 left for later, in 323 records.
+294 not decided and 385 left for later, in 323 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 35
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -2291,7 +2291,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0852-a-releases-files-named-one-way.md#not-decided)):
 
-- Whether to keep building for Intel Macs: macOS 26 is the last for them.
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
 
 ## How Kuraa is made

@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 172 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 120 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 121 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
@@ -613,8 +613,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
-| [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done |
+| [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
 
 ## Identity, keys and permissions
 

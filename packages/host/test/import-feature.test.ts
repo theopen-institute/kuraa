@@ -3,7 +3,7 @@
 // made into folders of the workspace in one commit each, converted by the
 // host's convert (pandoc.wasm), added by its create (new files only).
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

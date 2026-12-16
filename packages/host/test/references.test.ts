@@ -23,7 +23,7 @@ import { libraryFeature } from '@kuraa-writer/library';
 import { fileFeature } from '@kuraa-writer/references-file';
 import filePackage from '@kuraa-writer/references-file/package.json' with { type: 'json' };
 import { createPerson, personFile } from '../src/peers/person.js';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

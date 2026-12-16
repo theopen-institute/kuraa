@@ -1,7 +1,7 @@
 // A file's fields wherever it keeps them (0766): beside it in its own files' folder (a PDF's, a text file's), in it (an
 // Office file's custom properties), or in its header (a document's: its format's form, not these routes).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa-writer/features';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

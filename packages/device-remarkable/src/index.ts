@@ -15,7 +15,7 @@
 // page it was made on (place.ts), the PDF's text read by the format the host shows PDFs with (`shownType('sent.pdf')`).
 //
 // Sealed (0426 §3): it imports only what the host shares, Devices' contract, and its own files. It runs under Node only
-// (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components).
+// (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/own-components/node).
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chmod, readFile, rm, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';

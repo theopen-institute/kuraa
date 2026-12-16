@@ -13,7 +13,7 @@ import { joinWorkspace, startHost } from '../../packages/host/test/kuraa-host.js
 import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/base/keys.js';
 import { openSettings } from './settings.js';
-import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 
 const contexts: BrowserContext[] = [];
 test.afterEach(async () => {

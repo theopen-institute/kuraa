@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ShownType } from '@kuraa-writer/kernel';
-import { standardTypes } from '@kuraa-writer/formats';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import type { FormatDownload, FormatService, FormatServiceContext } from '@kuraa-writer/format-kit/host';
 import { startHost, type RunningHost } from './kuraa-host.js';
 

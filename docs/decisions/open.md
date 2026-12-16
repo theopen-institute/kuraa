@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 283 not decided and 376 left for later, in 314 records.
+284 not decided and 374 left for later, in 314 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -19,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 45
+- [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -2091,6 +2092,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A feature's part for you on the host (`PersonContext.settings`, 0417 §4) reads your default alone: it is not of one workspace, and this device's settings do not reach the host.
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per workspace (one for work, one for yourself) is the case for it; not done here.
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
+
+### [0841](0841-kuraas-own-components-made-from-their-manifests.md) Kuraa's own components made from their manifests
+
+*Not decided* ([Not decided](0841-kuraas-own-components-made-from-their-manifests.md#not-decided)):
+
+- Whether a server device should take the voices and the block renderers.
+- Whether a component in `packages/` that is not ready should be able to say so (`"carried": false`), now that every one with code is carried.
+- Whether what is shown in an order should say its place in its contribution (a menu item's, a Settings section's, a view's), rather than follow when its component was loaded; then `order.ts` could go, and a component…
 
 ## The desktop and phone apps
 

@@ -2,8 +2,7 @@
 // program gives them (their types, services and manifests), and the tests that start a host or a hub take startHost and
 // startHub from here, which give them where a test names none, as those programs do. Everything else is the host's own
 // entry, re-exported: a test imports from here what it imported from ../src/index.js.
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
+import { standardFormatManifests, standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
 import * as host from '../src/index.js';
 import type { HostOptions, HubOptions } from '../src/index.js';
 

@@ -47,7 +47,9 @@ on its page in Settings › Components). The iPhone app, which may download no c
 it, and draws Mermaid diagrams without asking.
 
 A `dagitty` block is drawn as its causal diagram ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md),
-[0784](../decisions/0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md)): the exposure green, the outcome blue,
+[0784](../decisions/0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md),
+[0840](../decisions/0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md)): each variable a circle
+with its name in it, the exposure green, the outcome blue,
 an unobserved variable dashed, and the arrows on a causal path green, those on a biasing path left open red. A click on
 it opens it to be changed there, and each change is written into the block's text (DAGitty's own form of it, with each
 variable's place):

@@ -33,8 +33,8 @@
 //
 // Flags only, because they choose what code runs with your rights (0046, 0047):
 //   --component <path or package>...   more components, of any kind: a package with a manifest (0196, 0403);
-//                                      Kuraa's own features always load (@kuraa-writer/features, and under Node
-//                                      @kuraa-writer/run-components' nodeFeatures: what runs code among them)
+//                                      Kuraa's own always load (@kuraa-writer/own-components/node, made from their
+//                                      manifests, 0841: under Node its providers too, what runs code among them)
 //   --without-components               none from elsewhere: neither those named nor the Components folder's (0196)
 //   --component-dev <folder>...        a component you are making: loaded again, every workspace opened again with it,
 //                                      as its build changes (with its build's --watch); one that fails is listed
@@ -50,10 +50,7 @@
 //   --render-for nobody|own|members    whom it renders for without running code (0368; default own: its person's devices)
 
 import { existsSync, mkdirSync } from 'node:fs';
-import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { standardFeatures, standardManifests } from '@kuraa-writer/features';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
+import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';

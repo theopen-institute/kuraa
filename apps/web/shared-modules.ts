@@ -72,12 +72,25 @@ const ENTRY = '\0kuraa-shared:';
  * folder's long name for its short one: RUNNER~1), so an entry looked up by it was not found there, and each shared
  * module was built as only its own import, which the import map gives back to itself: an empty page.
  */
+/**
+ * A module of a package of this repository's, by its name, from the package's own exports: a component's contract
+ * (`@kuraa-writer/coding/contract`), which no package the app depends on names (0841: Kuraa's own components are
+ * reached by their manifests' modules, not by name).
+ */
+function ownExport(packages: string, id: string): string | undefined {
+  const named = /^@kuraa-writer\/([^/]+)(?:\/(.+))?$/.exec(id);
+  const file = named && join(packages, named[1]!, 'package.json');
+  if (!file || !existsSync(file)) return undefined;
+  const to = (JSON.parse(readFileSync(file, 'utf8')) as { exports?: Record<string, string | { import?: string; default?: string }> }).exports?.[named[2] ? `./${named[2]}` : '.'];
+  const path = typeof to === 'string' ? to : (to?.import ?? to?.default);
+  return path ? resolve(packages, named[1]!, path) : undefined;
+}
+
 async function buildShared(root: string, outDir: string, mode: string): Promise<void> {
   const files = entryFiles(root);
   // The shared libraries (CodeMirror's, Lezer's, ProseMirror's) from the client, whose package.json lists them for
-  // this alone (its "//" says so); Kuraa's components' contracts (0426, H3) from the features' list, which depends on
-  // each component, but not on what each depends on.
-  const anchors = ['client/src/index.ts', 'session/src/index.ts', 'session-prosemirror/src/index.ts', 'formats/src/index.ts', 'features/src/client.ts'].map((p) => resolve(root, '../../packages', p));
+  // this alone (its "//" says so); Kuraa's components' contracts (0426, H3) from each component's own exports (`ownExport`).
+  const anchors = ['client/src/index.ts', 'session/src/index.ts', 'session-prosemirror/src/index.ts'].map((p) => resolve(root, '../../packages', p));
   const shared = new Map(SHARED.map((s) => [s.name, s]));
   await build({
     configFile: false,
@@ -102,6 +115,8 @@ async function buildShared(root: string, outDir: string, mode: string): Promise<
               const r = await this.resolve(id, anchor, { skipSelf: true });
               if (r) return r;
             }
+            const exported = ownExport(resolve(root, '../../packages'), id);
+            if (exported) return exported;
             throw new Error(`The shared module ${id} is not found from the app's packages`);
           }
           // Any other shared module, imported by its name: the shared one.

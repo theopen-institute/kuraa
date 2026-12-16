@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/run-kit",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "license": "AGPL-3.0-or-later",
   "description": "The kit for running programs in Kuraa: the points engines, environments, tools and renderers contribute to.",
   "private": true,

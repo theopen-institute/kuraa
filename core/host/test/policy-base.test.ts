@@ -158,7 +158,15 @@ describe('a workspace’s base (0504)', () => {
     pt();
     await laptop.append({ op: 'phone away' });
     await laptop.append({ drop: phone.writerKey });
-    await roundsUntil([laptop, tablet], () => laptop.settled === laptop.length, 'the two settle on, the drop with it');
+    // Timed out once on CI (20 s) and twice in 25 under load here (10 s): slow, or stuck with the tablet's acknowledgement
+    // passed over? Given longer, and where it still times out, how each stood, and whether the tablet writing frees it.
+    const stood = (d: PolicyBase) => ({ indexer: d.isIndexer, settled: d.settled, of: d.length, wrote: d.wrote, settlers: d.settlers.map((k) => k.slice(0, 6)) });
+    await roundsUntil([laptop, tablet], () => laptop.settled === laptop.length, 'the two settle on, the drop with it', 20_000).catch(async (e: Error) => {
+      const was = { laptop: stood(laptop), tablet: stood(tablet), phone: phone.writerKey.slice(0, 6) };
+      await tablet.nudge();
+      const freed = await roundsUntil([laptop, tablet], () => laptop.settled === laptop.length, 'a nudge', 5_000).then(() => true, () => false);
+      throw new Error(`${e.message}: ${JSON.stringify(was)}; the tablet writing ${freed ? 'freed it' : 'did not free it'}`);
+    });
     expect(laptop.settled).toBe(laptop.length);
     expect(laptop.settled).toBeGreaterThan(together);
 

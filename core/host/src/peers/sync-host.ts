@@ -50,6 +50,11 @@ export interface SyncHost {
 
   /** Bring a device's branch into the working tree (0066: judged by `gate`). */
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
+  /**
+   * A copy's own history carried onto the workspace's, `theirs` (0846): the checked-out branch moved to a commit holding
+   * both. A host without it (the notes app's) merges the two as any two histories are.
+   */
+  carryOnto?(turn: Turn, theirs: string): Promise<{ outcome: MergeOutcome; carried: string[]; beside: string[] }>;
   /** Bring a device's work in a space into this one's. */
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   /** Let go of every space held, their files and refs (`also`: other prefixes of theirs): a carrier's (0073, step 4). */

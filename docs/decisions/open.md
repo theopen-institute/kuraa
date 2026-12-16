@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-289 not decided and 380 left for later, in 317 records.
+289 not decided and 382 left for later, in 318 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 91
+- [Sync, history and backups](#sync-history-and-backups): 93
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
@@ -1541,6 +1541,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0834-what-differs-between-two-trees-by-libgit2s-diff.md#later)):
 
 - libgit2's cache of trees (`GIT_OPT_SET_CACHE_OBJECT_LIMIT`, 4 KiB for trees by default) raised, so that a large folder is not inflated again at each read: what both ways of reading spent most of their time on.
+
+### [0846](0846-a-copy-holds-the-workspaces-history.md) A copy holds the workspace's history, or waits for it
+
+*Later* ([Later](0846-a-copy-holds-the-workspaces-history.md#later)):
+
+- Health says it: A device whose history is the workspace's, waiting on another that began one of its own, says so in its log alone: the workspace's Health (0744) could say not in step with that device: no history in…
+- Why the local network did not carry the first copy: The case above was two computers on one network; the first fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no…
 
 ## Identity, keys and permissions
 

@@ -26,12 +26,13 @@ describe('Kuraa’s own manifests', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('each say what the feature they bring does for the writer (0585, step 4), but the example, listed under Other', () => {
+  // The example, which says none and is listed under Other, is no longer among them: it is in fixtures/ (0839).
+  it('each say what the feature they bring does for the writer (0585, step 4)', () => {
     const unsaid = kuraas.flatMap((pkg) => {
       const m = manifestSchema.parse(pkg.kuraa);
       return m.brings?.features?.length && m.category === undefined ? [m.id] : [];
     });
-    expect(unsaid).toEqual(['marks']);
+    expect(unsaid).toEqual([]);
   });
 
   it('refuse a category not on the list, saying the list', () => {

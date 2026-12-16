@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-289 not decided and 380 left for later, in 317 records.
+291 not decided and 383 left for later, in 320 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 104
-- [The window](#the-window): 139
+- [The window](#the-window): 140
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 91
+- [Sync, history and backups](#sync-history-and-backups): 93
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 34
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -1107,6 +1107,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
 - The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
 
+### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
+
+*Not decided* ([Not decided](0847-a-folder-called-by-its-workspaces-name.md#not-decided)):
+
+- Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1541,6 +1547,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0834-what-differs-between-two-trees-by-libgit2s-diff.md#later)):
 
 - libgit2's cache of trees (`GIT_OPT_SET_CACHE_OBJECT_LIMIT`, 4 KiB for trees by default) raised, so that a large folder is not inflated again at each read: what both ways of reading spent most of their time on.
+
+### [0846](0846-a-copy-holds-the-workspaces-history.md) A copy holds the workspace's history, or waits for it
+
+*Later* ([Later](0846-a-copy-holds-the-workspaces-history.md#later)):
+
+- Health says it: A device whose history is the workspace's, waiting on another that began one of its own, says so in its log alone: the workspace's Health (0744) could say not in step with that device: no history in…
+- Why the local network did not carry the first copy: The case above was two computers on one network; the first fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no…
 
 ## Identity, keys and permissions
 
@@ -2242,13 +2255,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0845](0845-a-browser-too-old-says-so.md) A browser too old says so
 
-*Not decided* ([Not decided](0845-a-browser-too-old-says-so.md#not-decided)):
-
-- Supporting Safari before 16.4 (macOS 11 and 12 as they came): the page's code would be built for it (a static block), one regular expression of Kuraa's own written without lookbehind, Safari 15.4's `Array.at`,…
-
 *Later* ([Later](0845-a-browser-too-old-says-so.md#later)):
 
 - Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, a library calling what Safari 16.4 lacks), the test in `unsupported.js` and its words, or `polyfills.ts`, move…
+
+### [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) Open Kuraa in your browser when the system's engine is too old
+
+*Not decided* ([Not decided](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
+
+- Opening the browser by itself, with no click, where the engine is too old: left for the person to choose, as the browser then holds the access code in its tab and Kuraa runs in two places.
+- The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
+
+*Later* ([Later](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#later)):
+
+- Browsers drop old systems too (Chromium plans to drop macOS 12): where none here runs, this way out goes with it, and only updating is left.
 
 ## How Kuraa is made
 

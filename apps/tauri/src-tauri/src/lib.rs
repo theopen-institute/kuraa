@@ -12,6 +12,8 @@
 #[cfg(desktop)]
 mod bridge;
 #[cfg(desktop)]
+mod browsers;
+#[cfg(desktop)]
 mod code;
 #[cfg(desktop)]
 mod desktop;

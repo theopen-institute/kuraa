@@ -114,7 +114,7 @@ export class FollowGit {
     if (this.port.closed()) return false;
     const was = this.gitState;
     const st = await this.host.readGitState();
-    if (st.branch !== was.branch || st.operation !== was.operation || (st.format ?? null) !== (was.format ?? null) || st.branch !== this.onBranch) return true;
+    if (st.branch !== was.branch || st.operation !== was.operation || (st.format ?? null) !== (was.format ?? null) || !!st.awaiting !== !!was.awaiting || st.branch !== this.onBranch) return true;
     return (await this.host.git.head()) !== this.tip;
   }
 

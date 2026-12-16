@@ -4,6 +4,10 @@ area: apps
 ---
 # 0845 · A browser too old says so
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Shown that a new person's Mac stayed on "Opening your
 workspaces…" for good, its host answering everything and its log saying nothing wrong: *"yes, do it"*, of a page that
 says the engine is too old in place of one that never starts.
@@ -46,7 +50,8 @@ not a newer system.
   block), one regular expression of Kuraa's own written without lookbehind, Safari 15.4's `Array.at`, `Object.hasOwn`,
   `structuredClone` and `<dialog>` polyfilled, and 27 style rules with `:has()` would still be lost. Weighed against
   it: every Mac that runs Kuraa takes Safari 16.4 or later from Software Update, free, and nothing here can test an
-  old engine (Playwright carries only today's WebKit). Not done for now.
+  old engine (Playwright carries only today's WebKit). Not done for now. *Settled by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md): the owner, weighed again
+  for older Macs: "we're sticking with safari 16.4"; where the engine is older, Kuraa opens in another browser.*
 
 ## Later
 

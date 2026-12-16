@@ -2,9 +2,10 @@
 // history kept beside its folder (0700), checked, moved home and noted as it opens; its folder found again where it
 // moved (its bookmark, or Find it…: step 3); a folder opened as a workspace (Open a folder…), a copy of another
 // device's or a duplicate asked about first (0696); the computer's folders listed for the owner to choose one; and a
-// workspace moved out of a folder a cloud storage service keeps (0103).
+// workspace moved out of a folder a cloud storage service keeps (0103); a folder Kuraa named called by its workspace's
+// name, and moved as it is renamed (0847).
 import { existsSync, realpathSync } from 'node:fs';
-import { isThereFollowing } from './base/files.js';
+import { isThereFollowing, reservedName } from './base/files.js';
 import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
@@ -33,10 +34,17 @@ function folderKey(dir: string): string {
   }
 }
 
+/** An id and folder name from a name: lowercase letters, digits and hyphens. */
+export function slugOf(name: string): string {
+  const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
+  // A folder Windows could not make (con, nul, …) gets a word more.
+  return !slug ? 'workspace' : reservedName(slug) ? `${slug}-workspace` : slug;
+}
+
 /** What a hub's folders are given of it. */
 export interface HubFoldersPort {
   /** What kind of hub (hub-profile.ts): whether it keeps the histories of those it makes beside them, and uses bookmarks. */
-  readonly profile: Pick<HubProfile, 'keepsHistoryApart' | 'usesDeviceServices'>;
+  readonly profile: Pick<HubProfile, 'keepsHistoryApart' | 'usesDeviceServices' | 'isServer' | 'oneFolder'>;
   /** Where the git folders of the workspaces this hub makes are kept, on the computer's own disk (0700). */
   readonly repositories: string;
   /** Whose keys (person.ts): whose a folder held by another hub is, and whether a copy is of a workspace you are in. */
@@ -60,6 +68,8 @@ export interface HubFoldersPort {
   /** A workspace's row once it has opened, outside the list's turn (Hub.whenOpen, 0831 R10d). */
   whenOpen(id: string): Promise<HubWorkspace>;
   freeId(name: string): string;
+  /** The folders of workspaces being joined or copied here, not on the list yet (HubJoins: `reserved`, `copying`). */
+  folderBeingMade(dir: string): boolean;
   mayOwn(): void;
   mayAdd(): void;
   peerOptions(): PeerOptions;
@@ -172,6 +182,8 @@ export class HubFolders {
     e.dir = found.path;
     // Made again once it is open (notePlace), for where it is now.
     delete e.bookmark;
+    // Where the person put it, called what they called it: no longer by its name (0847).
+    e.follows = false;
     await this.p.table.save();
     this.p.log(`[${e.id}] its folder was moved, from ${from} to ${found.path}: found by its bookmark, and followed`);
     return true;
@@ -199,6 +211,8 @@ export class HubFolders {
       await this.p.table.closeHost(id).catch(() => undefined);
       const from = e.dir;
       delete e.bookmark;
+      // Where the person put it, called what they called it: no longer by its name (0847).
+      e.follows = false;
       await this.p.table.relocate(id, dir);
       this.p.log(`[${e.id}] its folder was moved, from ${from} to ${dir}: found, and followed`);
       void this.p.open(e);
@@ -415,6 +429,74 @@ export class HubFolders {
       }
     });
     return this.p.whenOpen(id);
+  }
+
+  /**
+   * Where a workspace's folder goes for its name (0847): one that follows it (Entry.follows; not said, one Kuraa named, in
+   * the folder new workspaces go in and called by its id) is called by its name, as a new one is (slugOf), or by it and a
+   * number where another has that. Null where it stays: one the person chose or moved, one elsewhere, a server's, one
+   * whose workspace says no name yet, one called so already (by its name, or by it and a number).
+   */
+  folderForName(e: Entry, name: string | null): string | null {
+    if (!name || this.p.profile.isServer || this.p.profile.oneFolder) return null;
+    const root = this.p.root();
+    if (!sameFolder(dirname(e.dir), root)) return null;
+    if (!(e.follows ?? basename(e.dir) === e.id)) return null;
+    const base = slugOf(name);
+    const now = basename(e.dir).toLowerCase();
+    if (now === base || (now.startsWith(`${base}-`) && /^\d+$/.test(now.slice(base.length + 1)))) return null;
+    const taken = (dir: string) => isThereFollowing(dir) || this.p.folderBeingMade(dir) || this.p.table.entries().some((x) => x !== e && sameFolder(x.dir, dir));
+    let to = join(root, base);
+    for (let i = 2; taken(to); i++) to = join(root, `${base}-${i}`);
+    return to;
+  }
+
+  /**
+   * A listed workspace's folder called by its name (0847, folderForName) as it opens, before anything opens in it: renamed
+   * where it is, its history told where it is now (0700), its bookmark made again, its entry following. `letGo`: what has it
+   * open already (a node that has just joined it), let go of first; whether it was. A folder that cannot be renamed is
+   * left as it is, saying why, and tried again as it next opens.
+   */
+  async followName(e: Entry, letGo?: () => Promise<void>): Promise<boolean> {
+    const to = this.folderForName(e, await readWorkspaceName(e.dir));
+    if (!to) return false;
+    await letGo?.();
+    const from = e.dir;
+    try {
+      await rename(from, to);
+    } catch (err) {
+      this.p.log(`[${e.id}] its folder could not be called by its name, ${e.name}: it stays ${from} (${(err as Error).message})`);
+      return !!letGo;
+    }
+    e.follows = true;
+    delete e.bookmark;
+    await this.p.table.relocate(e.id, to);
+    this.p.log(`[${e.id}] its folder called by its name, ${e.name}: from ${from} to ${to}`);
+    // Its history told it is here now; else, where that fails, as it next opens (repositoryChecked).
+    if ((await repositoryState(to, this.p.repositories)).kind === 'moved') {
+      await followMove(to).catch((err: Error) => this.p.log(`[${e.id}] its history could not be told where its folder is now: ${err.message}`));
+    }
+    return !!letGo;
+  }
+
+  /**
+   * An open workspace renamed (0847), here or on another device: where its folder is to follow, closed (its edits written
+   * and committed) and opened again, its opening calling its folder by its new name (followName). In the list's turn once
+   * it is not opening, as a move out of a cloud is.
+   */
+  async reopenForName(id: string): Promise<void> {
+    await this.p.table.inTurnOnceOpen(this.p.serial, id, async () => {
+      const e = this.p.table.get(id);
+      if (!e || this.p.closing() || !this.p.table.hostOf(id) || !this.folderForName(e, e.name)) return;
+      const reopened = this.p.reopening([id]);
+      try {
+        await this.p.table.closeHost(id);
+        // Its opening takes its reopening's place, which reopened.all() then leaves as it is.
+        void this.p.open(e);
+      } finally {
+        reopened.all();
+      }
+    });
   }
 
   /** Its folders no longer held by it (0613 L22): the module's list keeps no closed hub reachable. */

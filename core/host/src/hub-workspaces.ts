@@ -146,10 +146,11 @@ export class WorkspaceTable {
     try {
       const list = JSON.parse(text) as Entry[];
       if (!Array.isArray(list)) throw new Error('not a list');
-      return list.map(({ id, name, dir, added, repository, bookmark }) => ({
+      return list.map(({ id, name, dir, added, repository, bookmark, follows }) => ({
         id, name, dir, added,
         ...(typeof repository === 'string' ? { repository } : {}),
         ...(typeof bookmark === 'string' ? { bookmark } : {}),
+        ...(typeof follows === 'boolean' ? { follows } : {}),
       }));
     } catch (e) {
       const aside = `${registry}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
@@ -298,6 +299,7 @@ export class WorkspaceTable {
       ...(this.errors.get(e.id)?.startsWith(GONE) ? { gone: true as const } : {}),
       ...(this.openings.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
+      ...(this.open.get(e.id)?.host.awaitingHistory ? { awaiting: true as const } : {}),
       ...(this.ownIds.has(e.id) ? { workspace: this.ownIds.get(e.id) } : {}),
     }));
   }

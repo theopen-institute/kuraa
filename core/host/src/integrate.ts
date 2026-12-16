@@ -6,7 +6,8 @@ import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
-import { needed } from './committer.js';
+import { needed, withTrailers } from './committer.js';
+import { carriedTree } from './apart.js';
 import { absent, exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
@@ -30,11 +31,17 @@ export interface IntegratorPort {
   keepAside(paths: readonly string[], o?: { why?: string }): Promise<KeptAside | null>;
   /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
   saveUnsaved(rec: RoomRecord): Promise<void>;
+  /** The policy a commit made here is made under, as its trailer (Committer.policyTrailer). */
+  policyTrailer(): Promise<string[]>;
+  /** A commit object signed with this device's key (Committer.signRaw). */
+  signRaw(raw: Buffer): Promise<Buffer>;
+  /** The first of a copy's history come (0846): said before its name is read again, which tells the pages. */
+  historyCame(): void;
 }
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'readGitState' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
   private judged(): JudgedMerge {
@@ -81,9 +88,11 @@ export class Integrator {
    * (0077) take nothing: their file is git's, as it comes, and the device that
    * leads them brings the change in, once, when it has the commit.
    */
-  async integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
-    // Not into the middle of someone's rebase or merge: it comes in once that is done.
-    await this.host.requireWritable();
+  async integrate(turn: Turn, ref: string, made?: MergeOutcome): Promise<MergeOutcome> {
+    // Not into the middle of someone's rebase or merge: it comes in once that is done. A copy waiting for its history
+    // (0846) waits for this: what comes is that history.
+    const at = await this.host.readGitState();
+    await this.host.requireWritable({ ...at, awaiting: false });
     await this.host.commitAll(turn);
     const theirs = needed(await this.host.git.commitAt(ref), ref);
     let head = await this.host.git.head();
@@ -106,7 +115,8 @@ export class Integrator {
       });
       head = await this.host.git.head();
     }
-    const outcome = head ? await this.host.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
+    // Made already (0846, carryOnto): the commit that holds both, which this branch moves to as it would by a merge.
+    const outcome = made ?? (head ? await this.host.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] });
     if (outcome.commit !== head) {
       // A file the workspace's own branch takes the path of, kept for those who read it where it was (0066).
       await this.port.makeWayForOwn(turn, head, outcome.commit);
@@ -148,6 +158,7 @@ export class Integrator {
         throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
       }
       if (aside && head) await this.putAside(aside, head, outcome.commit).catch((e) => this.host.log(`could not put away what another device deleted: ${(e as Error).message}`));
+      if (!head) this.port.historyCame();
       // And a path it gave up that a space holds, the space's (a space brought in before the change that moved its file).
       await this.port.showWhatOwnGaveUp(head, outcome.commit);
       for (const rec of members) {
@@ -179,7 +190,8 @@ export class Integrator {
         await this.host.seedOpenRooms();
       }
       // What a Kuraa must know to change it (0208), as it came: saving may pause.
-      if (diff?.includes(FORMAT_FILE)) void this.host.checkGit();
+      // Its first history come (0846): no longer waiting for it, saving goes on.
+      if (diff?.includes(FORMAT_FILE) || !head) void this.host.checkGit();
       await this.followRenamedDocuments(turn, changed).catch((e) => this.host.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.host.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
       // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
@@ -198,6 +210,25 @@ export class Integrator {
       if (st?.isFile()) there.push(p);
     }
     return this.host.git.ignoredOf(there);
+  }
+
+  /**
+   * A copy's own history carried onto the workspace's (0846, apart.ts): the checked-out branch, a history none of whose
+   * commits `theirs` shares, moved to a commit that has both for parents, the workspace's files and the copy's beside
+   * them, signed as this device's work. Taken as a first copy is, unjudged: the workspace's history is what the link
+   * this device joined by vouches for, and the rest this device's own. Says what of the copy's it holds where.
+   */
+  async carryOnto(turn: Turn, theirs: string): Promise<{ outcome: MergeOutcome; carried: string[]; beside: string[] }> {
+    const own = needed(await this.host.git.head(), 'HEAD');
+    const { tree, carried, beside } = await carriedTree(this.host.git, own, theirs, this.host.tmpDir);
+    const message = withTrailers(
+      `Carry the work written here before the workspace's history came onto it\n\nThis copy began with none of the workspace's history, and what was written in it began a history of its own: carried onto the workspace's, its files beside the workspace's (0846).${beside.length ? `\n\nKept beside the workspace's files of the same name: ${beside.join(', ')}.` : ''}`,
+      [],
+      await this.port.policyTrailer(),
+    );
+    const commit = await this.host.git.writeCommit({ tree, parents: [theirs, own], message, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
+    const outcome = await this.integrate(turn, commit, { commit, kind: 'fast-forward', conflicts: [], copies: [] });
+    return { outcome, carried, beside };
   }
 
   /**

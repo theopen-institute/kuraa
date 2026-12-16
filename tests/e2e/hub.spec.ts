@@ -112,7 +112,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     // switching to it, and no warning is on its row, in step with Bo's device.
     const made = await fetch(`${other.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${other.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shore.md', content: '# Shore\n' }) });
     expect(made.status).toBe(201);
-    await expect.poll(() => existsSync(join(root, 'shared-workspace', 'shore.md')), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => existsSync(join(root, 'dune-and-shore-survey', 'shore.md')), { timeout: 30_000 }).toBe(true);
     await page.getByTestId('workspace-switcher').click();
     await expect(page.getByTestId('workspace:shared-workspace')).toBeVisible();
     await expect(page.getByTestId('workspace-trouble:shared-workspace')).toHaveCount(0);

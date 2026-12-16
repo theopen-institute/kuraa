@@ -16,9 +16,12 @@
   }
   if (lookbehind && typeof window.structuredClone === 'function') return;
 
-  // The desktop app's window is given its connection in the address's fragment (apps/tauri, shell.rs): there the
-  // engine is the system's, updated with it, not a browser to change.
-  var app = String(window.location.hash).indexOf('kuraa-config=') >= 0;
+  // The desktop app's window: its bridge (apps/tauri/src/bridge.ts, built for Safari 15, so it runs here) has already
+  // taken the connection out of the address's fragment and made window.kuraa; the fragment is checked too, should the
+  // bridge not have run. There the engine is the system's, updated with it, not a browser to change; and the app opens
+  // your workspaces in another browser on this computer instead, one with an engine of its own (0848).
+  var app = !!window.kuraa || String(window.location.hash).indexOf('kuraa-config=') >= 0;
+  var elsewhere = app && typeof window.kuraaOpenInBrowser === 'function' ? window.kuraaOpenInBrowser : null;
   var title = app ? 'Kuraa needs a newer version of this system' : 'This browser is too old for Kuraa';
   var lines = app
     ? [
@@ -47,6 +50,42 @@
     p.style.cssText = 'margin:0 0 8px;' + (dark ? 'color:#a5a198;' : 'color:#635f58;');
     p.appendChild(document.createTextNode(lines[i]));
     main.appendChild(p);
+  }
+  if (elsewhere) {
+    var or = document.createElement('p');
+    or.style.cssText = 'margin:18px 0 10px;' + (dark ? 'color:#a5a198;' : 'color:#635f58;');
+    or.appendChild(document.createTextNode('Or use Kuraa in another browser on this computer, such as Chrome or Firefox, while this app stays open:'));
+    main.appendChild(or);
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'unsupported-open-in-browser';
+    button.style.cssText = 'font:inherit;font-weight:600;padding:7px 16px;border-radius:7px;border:0;cursor:pointer;' +
+      (dark ? 'background:#e8e6e1;color:#171716;' : 'background:#1d1c1a;color:#fbfaf8;');
+    button.appendChild(document.createTextNode('Open Kuraa in Your Browser'));
+    var said = document.createElement('p');
+    said.setAttribute('aria-live', 'polite');
+    said.style.cssText = 'margin:10px 0 0;min-height:1.5em;' + (dark ? 'color:#a5a198;' : 'color:#635f58;');
+    var say = function (text) {
+      said.textContent = text;
+    };
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      say('Opening…');
+      elsewhere().then(
+        function () {
+          button.disabled = false;
+          say('Kuraa is open in your browser. Keep this app open while you use it there: it looks after your workspaces.');
+        },
+        function (e) {
+          button.disabled = false;
+          say(String(e) === 'no-other-browser'
+            ? 'There is no browser here but Safari, whose engine is this one. Install Chrome or Firefox, then try again.'
+            : 'Kuraa could not be opened in a browser: ' + String(e && e.message ? e.message : e));
+        }
+      );
+    });
+    main.appendChild(button);
+    main.appendChild(said);
   }
   body.appendChild(main);
   // The page's own code, should it start after all, finds no root to mount in, rather than drawing over the message.

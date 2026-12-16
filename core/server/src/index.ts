@@ -247,7 +247,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     webAt = undefined;
   }
   // What it is called (0645): its `--name` or the name set in its settings, else its domain or address. Its pairing words,
-  // its sign-in page and the app say it, and its device in each workspace takes it too (0855), so People there names the
+  // its sign-in page and the app say it, and its device in each workspace takes it too (0856), so People there names the
   // server as Your servers does, not by the computer's name.
   const pairedName = o.name ?? o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
   const peers: PeerOptions = Object.fromEntries(Object.entries({

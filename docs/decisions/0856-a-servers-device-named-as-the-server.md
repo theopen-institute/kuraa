@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0645]
 ---
-# 0855 · A server's device in a workspace is named as the server is
+# 0856 · A server's device in a workspace is named as the server is
 
 **Status: asked for by the owner (2026-12-16); built.** It carries [0645](0645-a-servers-name-follows-the-server.md)'s
 name, the server's to say, into the workspaces it holds.

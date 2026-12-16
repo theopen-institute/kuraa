@@ -100,7 +100,7 @@ describe('a server, run from its folder (0099)', () => {
     expect((await listServer(data)).length).toBe(1);
   });
 
-  it('is called in the workspace by its own name, not the computer’s, and by a new one once it starts with it (0855)', async () => {
+  it('is called in the workspace by its own name, not the computer’s, and by a new one once it starts with it (0856)', async () => {
     const a = await owner();
     const data = tmp('data');
     const named = (name: string) => startServer({ data, name, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never });

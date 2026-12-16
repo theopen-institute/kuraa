@@ -6,7 +6,7 @@ changes: [0442]
 # 0645 · A paired server's name follows the server
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0855](0855-a-servers-device-named-as-the-server.md).
+> Changed by [0856](0856-a-servers-device-named-as-the-server.md).
 <!-- /made -->
 
 > Changes [0442](0442-your-servers-take-your-new-workspaces.md)'s entry for a server of yours: its name is the

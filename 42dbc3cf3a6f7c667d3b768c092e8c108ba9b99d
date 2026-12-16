@@ -1,0 +1,14 @@
+Kuraa-Release: v0.32.3
+
+Devices on 0.32.0 to this version work together as before, live and through sync. Servers update themselves within hours.
+
+## Changed
+
+- **Workspace folders are named after their workspaces** (0847). A joined workspace is no longer kept in a folder called `shared-workspace`, `shared-workspace-2` and so on: its folder takes the workspace's name (`app-testing`), and is renamed whenever the workspace is, on this device or another. Workspaces you joined before are renamed as they open. A folder you chose yourself is left as it is.
+- **A Mac too old for Kuraa says so** (0845, 0848). Kuraa needs a Mac with Safari 16.4 or later. On an older one, such as macOS 12 as it came, the desktop app used to stay on "Opening your workspaces…". It now says to update macOS from Software Update, and offers **Open Kuraa in Your Browser**, which opens your workspaces in Chrome, Firefox or another browser on the Mac, never Safari, while the app keeps running. An older browser reaching a server says it is too old in the same way.
+
+## Fixed
+
+- Safari 16.4 to 18.3, and the desktop app on Macs with those versions, now open PDFs and books.
+- Joining a workspace can no longer end with an empty copy you might write in (0846). Kuraa copies the workspace's history from another device, waits for it if none can give it yet, and pauses saving until it has come. A copy that had already started a history of its own, with an earlier version, carries its work onto the workspace's when it updates, keeping a file whose name the workspace already uses beside the workspace's file.
+- A sealed workspace's server no longer says under People that it "has not taken in your latest work" while it has (0849). It now says how much of each member's sealed work it holds, and `server status` says when it last took work in.

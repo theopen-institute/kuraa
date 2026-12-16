@@ -663,12 +663,29 @@ code says how often it is used (pressed: Retrieve), its synonyms (*= …*), and 
 (opened at a click), **Write one** where there is none, or a warning where it has several or one named otherwise (**Name
 it as the code**, **Name the code as it**). A code and its map go together: double-click a code's name (or **Rename…**
 in its ⋯ menu) and its map is renamed with it, its filename following where it followed the title; rename the map, or
-the code in Coding's Codes, and a Khaani page that sees it renames the other. **Put under…** (or drag one code onto
-another; onto the column heads for the project's top) arranges them. **Merge into…** makes a code a **synonym** of
-another: its passages, everyone's, count as the other's, the codes under it go under it, its name finds the other when
-typed after # or written as a #tag, and its concept map is folded into the other's (each section's content added to the
-same section, its loose locations under a category of its name, links to it pointed at the other; then deleted, which
-Undo brings back), or, where the other has none, becomes its map. **Split…** makes new codes, under it (it becomes
+the code in Coding's Codes, and a Khaani page that sees it renames the other.
+
+Arranging codes changes nothing but where they sit, so it is done at once and said in a bar at the table's foot with
+**Undo** (⌘Z undoes the page's changes one after another): drag a code onto another to put it under it, to the top or
+foot edge of a row to put it beside that code (a line shows the level), or onto the column heads for the project's top;
+while you drag, the bar says what the drop will do. The ⋯ menu has **Put under…**, **Put under the code above**, **Move
+out a level** and **New code under it…**, and the keyboard works as in an outline: ↑↓ move, ←→ fold, Space or ⌘-click
+chooses a code, ⇧ a range, ⌘] puts it under the code above, ⌘[ moves it out a level, Enter renames. Codes chosen
+together are dragged together, put under one, merged into one, or **grouped under a new code** (a bundle: the new code
+made where they were, they under it; it can have its own concept map, as a code at any level can). **Delete…** deletes a
+code at once where it codes nothing and explains nothing (Undo brings it back), and asks first otherwise.
+
+**Merge into…** (or a code dragged with ⌥, or dropped on a row's **Merge…** while dragging) is always asked first: the
+question counts the passages and documents that will be coded as the other code, names the codes that move and each
+concept map folded in, and offers **Put under … instead**, which keeps the code as one of its own. Merged, a code
+becomes a **synonym** of the other: its passages, everyone's, count as the other's, the codes under it go under it, its
+name finds the other when typed after # or written as a #tag, and its concept map is folded into the other's (each
+section's content added to the same section, its loose locations under a category of its name, links to it pointed at
+the other; then deleted, which Undo in the file list brings back), or, where the other has none, becomes its map.
+Nothing coded is rewritten, so a merge can be undone: press the synonym (*= Women*) on the kept code's row and
+**Separate “Women” again**, and it is a code of its own again, where it was, its passages its own; the codes that moved
+stay where they went, and a folded concept map stays folded
+([0841](../decisions/0841-codes-arranged-safely-merges-asked-and-undone.md)). **Split…** makes new codes, under it (it becomes
 their category) or beside it, and lists its passages: each one of yours is sent to one of them with a click, or left
 where it is (others' are shown, theirs to recode; one in a document open here is left, to be closed or recoded there).
 Concept maps naming none of the project's codes are at the foot, with **Make its code**

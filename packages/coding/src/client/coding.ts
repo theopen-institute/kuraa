@@ -17,7 +17,7 @@ import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Js
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
-import { CODEBOOK, codeTree, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
+import { CODEBOOK, codeTree, mergedInto, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
 import { BRING, CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, MISSING, RECODE, RETRIEVE, type CodebookChange } from '../routes.js';
@@ -1398,7 +1398,8 @@ function codebookService(ctx: PageContext): CodebookService {
   const codes = codesOf(ctx);
   const live = (c: Code): CodebookCode => {
     const synonyms = synonymsOf(codes.book, c.id);
-    return { id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}), ...(synonyms.length ? { synonyms } : {}) };
+    const merged = mergedInto(codes.book, c.id);
+    return { id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}), ...(synonyms.length ? { synonyms } : {}), ...(merged.length ? { merged } : {}) };
   };
   /** A change to the codebook (0609), the codebook kept and everyone told; whether it was made (said why where not). */
   const changed = async (body: CodebookChange, failed: string): Promise<boolean> => {
@@ -1438,6 +1439,9 @@ function codebookService(ctx: PageContext): CodebookService {
     merge: (id, into) => changed({ op: 'merge', id, into }, 'The codes were not merged'),
     passages: async (id) => (await ctx.route(RETRIEVE, { query: { code: id, below: '0' } })).map((r) => ({ path: r.path, id: r.id, by: r.by, quote: r.quote, at: r.at, whole: r.whole, mine: !!r.mine })),
     recode: (items, into) => ctx.route(RECODE, { body: { items, into } }),
+    separate: (id, o) => changed({ op: 'separate', id, ...(o?.broader !== undefined ? { broader: o.broader } : {}) }, 'The code was not separated'),
+    remove: (id) => changed({ op: 'delete', id }, 'The code was not deleted'),
+    restore: (id, o) => changed({ op: 'restore', id, ...(o?.broader !== undefined ? { broader: o.broader } : {}) }, 'The code was not brought back'),
   };
 }
 

@@ -180,10 +180,10 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   // Respect merged into Dignity: its synonym, its map folded into Dignity's (its location and argument added there), the
   // link to it pointed at Dignity's, and it deleted.
   await row(`Respect ${run}`).getByTestId('khaani-code-actions').click();
-  await page.getByRole('menuitem', { name: 'Merge into… (a synonym)' }).click();
+  await page.getByTestId('khaani-code-merge').click();
   await page.getByRole('menuitem', { name: `Dignity ${run}` }).click();
-  await expect(page.getByTestId('ask')).toContainText('folded into');
-  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect(page.getByTestId('khaani-merge-map')).toContainText('folded into');
+  await page.getByTestId('khaani-merge-ok').click();
   await expect.poll(() => concepts().find((c) => c.id === respect)?.isReplacedBy).toBe(dignity);
   await expect.poll(() => read(`${maps}/respect-${run}.md`)).toBeNull();
   const folded = read(`${maps}/dignity-${run}.md`)!;
@@ -216,4 +216,96 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
+});
+
+test('a project’s codes arranged: dragged under another and undone, moved by the keyboard, grouped, merged only once asked and separated again (0841)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const run = Date.now().toString(36);
+  const folder = `khaani-arrange-${run}`;
+  const read = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(E2E.dir, p), 'utf8') : null);
+  const concept = (id: string) => (JSON.parse(read('.kuraa/codebook.jsonld') ?? '{"@graph":[]}')['@graph'] as { id: string; prefLabel: string; broader?: string; isReplacedBy?: string }[]).find((c) => c.id === id);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+
+  // The project's code; Gender with Men under it, and Women, Age and Elders beside it.
+  const add = async (label: string, broader?: string) => ((await (await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ op: 'add', label, ...(broader ? { broader } : {}) }) })).json()) as { id: string }).id;
+  const root = await add(`Study ${run}`);
+  const gender = await add(`Gender ${run}`, root);
+  await add(`Men ${run}`, gender);
+  const women = await add(`Women ${run}`, root);
+  const age = await add(`Age ${run}`, root);
+  const elders = await add(`Elders ${run}`, root);
+  const map = `${folder}/Concept maps/gender-${run}.md`;
+  for (const [path, content] of [
+    [`${folder}/.kuraa-khaani.yml`, `# Kuraa Khaani project\ncode: ${root}\n`],
+    [map, `---\ntitle: Gender ${run}\nkhaani-type: concept-map\ncode: ${gender}\n---\n\n## Observations\n\n## Arguments\n\n## Next steps\n`],
+  ]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  }
+
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:concepts').click();
+  await page.getByTestId('khaani-manage-codes').click();
+  const row = (label: string) => page.getByTestId(`khaani-code-row:${label} ${run}`);
+  await expect(row('Women')).toBeVisible();
+
+  // Dragged onto Gender: under it at once, nothing asked; Undo puts it back.
+  await row('Women').dragTo(row('Gender'));
+  await expect.poll(() => concept(women)?.broader).toBe(gender);
+  await expect(page.getByTestId('khaani-undo-bar')).toContainText(`“Women ${run}” put under “Gender ${run}”`);
+  await page.getByTestId('khaani-undo').click();
+  await expect.poll(() => concept(women)?.broader).toBe(root);
+
+  // From the keyboard: ⌘] under the code above it (Gender), ⌘Z back.
+  await row('Women').click({ position: { x: 300, y: 8 } });
+  await page.keyboard.press('ControlOrMeta+BracketRight');
+  await expect.poll(() => concept(women)?.broader).toBe(gender);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => concept(women)?.broader).toBe(root);
+
+  // Age and Elders chosen together, grouped under a new code made where they were.
+  await row('Age').click({ position: { x: 300, y: 8 } });
+  await row('Elders').click({ position: { x: 300, y: 8 }, modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('khaani-codes-chosen')).toContainText('2 codes chosen');
+  await page.getByTestId('khaani-chosen-group').click();
+  await page.getByTestId('khaani-group-name').fill(`Life stage ${run}`);
+  await page.getByTestId('khaani-group-name').press('Enter');
+  await expect.poll(() => concept(age)?.broader).not.toBe(root);
+  const stage = concept(age)!.broader!;
+  expect(concept(stage)).toMatchObject({ prefLabel: `Life stage ${run}`, broader: root });
+  await expect.poll(() => concept(elders)?.broader).toBe(stage);
+
+  // A merge is asked first, with the way that changes nothing beside it: taken, Women is only put under Gender.
+  await row('Women').getByTestId('khaani-code-actions').click();
+  await page.getByTestId('khaani-code-merge').click();
+  await page.getByRole('menuitem', { name: `Gender ${run}` }).click();
+  await expect(page.getByTestId('khaani-merge-ask')).toContainText(`Merge “Women ${run}” into “Gender ${run}”?`);
+  await page.getByTestId('khaani-merge-under').click();
+  await expect.poll(() => concept(women)?.broader).toBe(gender);
+  expect(concept(women)?.isReplacedBy).toBeUndefined();
+
+  // Merged when Merge is pressed: a synonym of Gender; separated again from its synonym, a code of its own again.
+  await row('Women').getByTestId('khaani-code-actions').click();
+  await page.getByTestId('khaani-code-merge').click();
+  await page.getByRole('menuitem', { name: `Gender ${run}` }).click();
+  await page.getByTestId('khaani-merge-ok').click();
+  await expect.poll(() => concept(women)?.isReplacedBy).toBe(gender);
+  await expect(row('Gender').getByTestId('khaani-code-synonyms')).toHaveText(`= Women ${run}`);
+  await row('Gender').getByTestId('khaani-code-synonyms').click();
+  await page.getByTestId(`khaani-separate:Women ${run}`).click();
+  await page.getByTestId('ask').getByRole('button', { name: 'Separate' }).click();
+  await expect.poll(() => concept(women)?.isReplacedBy).toBeUndefined();
+  await expect(row('Women')).toBeVisible();
+  expect(concept(women)?.broader).toBe(gender);
+
+  await openComponents(page, 'workspace');
+  for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
+  for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });

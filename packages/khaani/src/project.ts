@@ -10,6 +10,7 @@ import { codeSteps, KIND, KINDS, latestFirst, LINES, makeStep, mapCode, stepKind
 import { FOLD_MAP, MAP_CODE, MAP_NAME, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
+import { highest, mayGoUnder, sharedParent } from './codes.js';
 import { S } from './strings.js';
 import { dayString } from './words.js';
 
@@ -41,6 +42,17 @@ export function forgetNames() {
   followed.clear();
 }
 export interface LineArg { folder: string; line: LineId; title: string }
+/** A code moved (0841), and what it was under (null: the codebook's top), so it can be put back. */
+export interface Moved { id: string; was: string | null }
+/** What a merge would do (0841), as its question says it: each code merged, with its passages, documents and maps. */
+export interface MergeFacts {
+  into: CodebookCode;
+  each: { code: CodebookCode; passages: number; documents: number; maps: string[] }[];
+  /** The codes under those merged (not merged themselves), which go under the code kept. */
+  children: string[];
+  /** The code kept's concept maps, by title. */
+  intoMaps: string[];
+}
 export interface KindArg { folder: string; kind: Kind; title: string }
 
 export function useProject(ctx: PageContext, folder: string, nav: TabNavigation) {
@@ -331,30 +343,102 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     void load();
     return true;
   }
-  /** A code put under another of the project's (or at its top: under the project's code). */
-  async function moveCode(c: CodebookCode, under: string | null) {
-    if (!codebook || !root.value) return;
+  /** A code put under another of the project's (or at its top: under the project's code). Whether it was moved. */
+  async function moveCode(c: CodebookCode, under: string | null): Promise<boolean> {
+    if (!codebook || !root.value) return false;
     const to = under ?? root.value.id;
-    if (to === c.broader || to === c.id) return;
-    await codebook.change(c.id, { broader: to });
+    if (to === c.broader || to === c.id) return false;
+    return codebook.change(c.id, { broader: to });
+  }
+  /**
+   * Codes put under one (0841: dragged together, or chosen): those under another of them go with it, so only the highest
+   * move. Each moved, with what it was under, for Undo.
+   */
+  async function moveCodes(ids: string[], under: string | null): Promise<Moved[]> {
+    if (!codebook || !root.value) return [];
+    const to = under ?? root.value.id;
+    if (!mayGoUnder(codes.value, ids, to)) return [];
+    const moved: Moved[] = [];
+    for (const id of highest(codes.value, ids)) {
+      const c = codes.value.find((x) => x.id === id);
+      if (c && c.broader !== to && (await codebook.change(id, { broader: to }))) moved.push({ id, was: c.broader ?? null });
+    }
+    return moved;
+  }
+  /** Codes put back under what each was under (Undo of a move, 0841). */
+  async function moveBack(moved: readonly Moved[]) {
+    if (!codebook) return;
+    for (const m of [...moved].reverse()) await codebook.change(m.id, { broader: m.was });
+  }
+  /**
+   * Codes bundled under a new one (0841): made under the parent they share (else the project's top), they then put
+   * under it. Its id, and what each was under, for Undo; null where it was not made.
+   */
+  async function groupCodes(ids: string[], label: string): Promise<{ id: string; moved: Moved[] } | null> {
+    const name = label.replace(/\s+/g, ' ').trim();
+    if (!codebook || !root.value || !name) return null;
+    const top = highest(codes.value, ids);
+    const id = await codebook.add(name, { broader: sharedParent(codes.value, top, root.value.id) });
+    if (!id) return null;
+    const moved: Moved[] = [];
+    for (const x of top) {
+      const was = codes.value.find((c) => c.id === x)?.broader ?? null;
+      if (await codebook.change(x, { broader: id })) moved.push({ id: x, was });
+    }
+    return { id, moved };
+  }
+  /** What a merge would do (0841: said before it is made): each code's passages and documents, the codes under them, the maps. */
+  async function mergeFacts(from: CodebookCode[], into: CodebookCode): Promise<MergeFacts> {
+    const ids = new Set(from.map((c) => c.id));
+    const each = await Promise.all(from.map(async (c) => {
+      const ps = await passagesOf(c.id).catch((): CodedPassage[] => []);
+      return { code: c, passages: ps.length, documents: new Set(ps.map((x) => x.path)).size, maps: mapsNaming(c).map((m) => m.title) };
+    }));
+    return {
+      into, each,
+      children: codes.value.filter((c) => c.broader && ids.has(c.broader) && !ids.has(c.id)).map((c) => c.label),
+      intoMaps: mapsNaming(into).map((m) => m.title),
+    };
+  }
+  /** A code merged into another made one of its own again (0841): back where it was, else beside the one it was merged into. */
+  async function separateCode(id: string): Promise<boolean> {
+    if (!codebook) return false;
+    const ok = await codebook.separate(id);
+    if (ok) void load();
+    return ok;
+  }
+  /** A code deleted (0841), those under it moving up: their ids, for Undo; null where it was not deleted. */
+  async function deleteCode(c: CodebookCode): Promise<string[] | null> {
+    if (!codebook) return null;
+    const children = codes.value.filter((x) => x.broader === c.id).map((x) => x.id);
+    return (await codebook.remove(c.id)) ? children : null;
+  }
+  /** A code deleted brought back where it was, the codes once under it put back under it (Undo, 0841). */
+  async function restoreCode(id: string, children: readonly string[]): Promise<boolean> {
+    if (!codebook || !(await codebook.restore(id))) return false;
+    for (const k of children) await codebook.change(k, { broader: id });
+    void load();
+    return true;
   }
   /**
    * A code merged into another, as its synonym (0609): its passages counted as the other's, the codes under it under the
    * other; its concept map folded into the other's (the other's kept), or, where the other has none, made the other's
-   * (named as it). What was done, in words.
+   * (named as it). What was done, in words, and where the other's map is now: `kept` says it where it is known better
+   * than this view's data (codes merged one after another, 0841).
    */
-  async function mergeCode(c: CodebookCode, into: CodebookCode): Promise<string | null> {
+  async function mergeCode(c: CodebookCode, into: CodebookCode, kept?: string | null): Promise<{ said: string; kept: string | null } | null> {
     if (!codebook) return null;
     const mine = mapsNaming(c);
-    const theirs = mapsNaming(into);
+    const theirs = kept !== undefined ? (kept ? [kept] : []) : mapsNaming(into).map((m) => m.path);
     if (!(await codebook.merge(c.id, into.id))) return null;
     let said = S.merged(c.label, into.label);
+    let map = theirs.length === 1 ? theirs[0]! : null;
     try {
       if (mine.length === 1 && theirs.length === 1) {
-        const r = await ctx.route(FOLD_MAP, { body: { from: mine[0]!.path, into: theirs[0]!.path } });
+        const r = await ctx.route(FOLD_MAP, { body: { from: mine[0]!.path, into: theirs[0]! } });
         said = S.mergedMaps(c.label, into.label, r.pointed, r.left.length);
       } else if (mine.length === 1 && !theirs.length) {
-        await nameMap(mine[0]!.path, into.label, into.id);
+        map = await nameMap(mine[0]!.path, into.label, into.id);
         said = S.mergedMapKept(c.label, into.label);
       }
     } catch (e) {
@@ -362,7 +446,21 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     }
     ctx.files.changed();
     void load();
-    return said;
+    return { said, kept: map };
+  }
+  /** Codes merged into one (0841), one after another, their maps folded into the one kept. What was done, in words; those merged. */
+  async function mergeCodes(from: CodebookCode[], into: CodebookCode): Promise<{ said: string; merged: string[] }> {
+    const merged: string[] = [];
+    let said = '';
+    let kept: string | null | undefined;
+    for (const c of from) {
+      const r = await mergeCode(c, into, kept);
+      if (!r) break;
+      merged.push(c.id);
+      said = r.said;
+      kept = r.kept;
+    }
+    return { said: merged.length > 1 ? S.mergedMany(merged.length, into.label) : said, merged };
   }
   /** New codes a code is split into (0609), under it (it becomes their category) or beside it: their ids, in order. */
   async function splitCode(c: CodebookCode, labels: string[], under: boolean): Promise<string[]> {
@@ -472,7 +570,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
-    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, mergeCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, moveCodes, moveBack, groupCodes, mergeFacts, mergeCodes, separateCode, deleteCode, restoreCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }
 

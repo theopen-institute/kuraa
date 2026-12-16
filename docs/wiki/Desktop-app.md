@@ -145,8 +145,8 @@ installed copies update from); on Windows an NSIS installer; on Linux an AppImag
 A release names its files one way ([0852](../decisions/0852-a-releases-files-named-one-way.md),
 `apps/tauri/scripts/release-names.mjs`): `Kuraa-<version>-<os>-<arch>` for what people download (`mac`,
 `windows` or `linux`, then `arm64` or `x64`: `Kuraa-0.33.0-windows-x64-setup.exe`), `update-<version>-…`
-for what installed copies update from, `latest.json`, and the servers' `kuraa-server-<version>-<platform>-<arch>.tar.gz`
-with their `.sig` (Node's names, which installed servers look for). Below its notes, each release says which
+for what installed copies update from, `latest.json`, and the servers' `kuraa-server-<version>-<os>-<arch>.tar.gz`
+with their `.sig`. Below its notes, each release says which
 file to download.
 
 Its git is libgit2, built into it ([0281](../decisions/0281-libgit2-carried-by-the-app-and-the-server.md)):

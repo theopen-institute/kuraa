@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, archiveName, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 const temps: string[] = [];
@@ -383,7 +383,11 @@ describe('a released server', () => {
     const answer = (names: string[]) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ tag_name: 'v0.2.0', assets: names.map(asset) })));
     const mine = archiveName('0.2.0');
     const every = 'kuraa-server-0.2.0.tar.gz';
-    expect(mine).toBe(`kuraa-server-0.2.0-${process.platform}-${process.arch}.tar.gz`);
+    expect(mine).toBe(`kuraa-server-0.2.0-${releasePlatform(`${process.platform}-${process.arch}`)}.tar.gz`);
+    // Named as the desktop app's files are (0852).
+    expect(archiveName('0.2.0', 'darwin-arm64')).toBe('kuraa-server-0.2.0-mac-arm64.tar.gz');
+    expect(archiveName('0.2.0', 'win32-x64')).toBe('kuraa-server-0.2.0-windows-x64.tar.gz');
+    expect(archiveName('0.2.0', 'linux-arm64')).toBe('kuraa-server-0.2.0-linux-arm64.tar.gz');
     try {
       answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });

@@ -1,0 +1,29 @@
+Kuraa-Release: v0.32.1
+
+Devices on 0.32.0 and this version work together as before, live and through sync. Servers update themselves within hours.
+
+## New
+
+- **Pairing words come sooner** (0837). The code for adding a device, inviting someone or moving your identity now shows in about two and a half seconds, not seven. A box shows where the words will appear while they are made.
+- **Pairing that fails says what it saw** (0836). When two computers can't reach each other, the message says what to check: the code still shown on the other computer, no VPN, and Kuraa allowed the local network on both. *Details* lists each try and how this computer stands on the network. On a Mac, the app now says why it asks for the local network.
+
+## Changed
+
+- **Nothing is lost on a guess** (0832). A review of how Kuraa reads and writes your files closed the places where a failed step could lose work:
+  - A file that can't be read for a moment (a disk error, too many files open, a permission) is no longer treated as missing, so it is never deleted for everyone or written over.
+  - New files are on the disk before anything points to them, so a crash or power cut between the two leaves nothing half-done.
+  - On a Mac, Kuraa's history is written to the disk itself, not only to the drive's cache.
+  - Two files whose names differ only by capitals or accents (`Chapter.md` and `chapter.md`), which a Mac or Windows treats as one, are both kept: the second goes beside the first.
+  - A file kept out of the history on this computer is put in the Trash, never written over, when another device adds a file with its name.
+- **A workspace that is slow to open holds nothing else up** (0833). Saving settings, renaming the device or making another workspace no longer waits for it.
+- **Typing a title is lighter** (0835). The file tree redraws only that document's row as you type, and other views wait for the title to be saved.
+- **Kokoro on a computer** uses a smaller model: a 123 MB download instead of 200 MB. It no longer reads some passages as silence.
+- **Claims of ownership use plainer words**. *Join the claim* is now *Move my copy over*.
+- **Settings shows the version of Kuraa beside its heading**, not at the foot of the list.
+
+## Fixed
+
+- On a computer with several people signed in, each person's choices for saving and past versions are now kept separately. Before, the last person's choices applied to everyone.
+- A workspace you left on one computer no longer goes out and back in between your computers.
+- On an iPhone, a passage that takes read aloud longer than a minute to prepare is no longer lost if the page is suspended.
+- Behind all this, an audit of Kuraa's core (0831) made its parts simpler and its file checks no longer hold up the app.

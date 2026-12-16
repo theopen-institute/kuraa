@@ -765,6 +765,34 @@ describe('a holder that writes nothing (0246)', () => {
     for (const t of [ph.text(), po.text(), file(h), file(o)]) for (const token of ['H1 ', 'O1 ']) expect(count(t, token), token).toBe(1);
   });
 
+  it('one that cannot save hands the lead on, and is cut off while its git is still busy, before the next’s commit of what it typed reaches it: its fork commits that again, and, typed on beside apart, it comes in once (0851)', async () => {
+    const { net, devices } = await workspace(2);
+    const [first_, second] = devices as [Device, Device];
+    const p1 = await person(first_, ADA);
+    const p2 = await person(second, BO);
+    await settled(devices, [p1, p2]);
+    const [h, o, ph, po] = leading(first_) ? [first_, second, p1, p2] : [second, first_, p2, p1];
+    const rebase = join(h.dir, '.git', 'rebase-merge');
+    mkdirSync(rebase);
+    ph.type('We counted', 'H1 ');
+    await until(() => leading(o) && !leading(h), 20_000, 'the lead handed on');
+    await until(() => file(o).includes('H1 ') && clean(o), 20_000, 'committed by the one it was handed to');
+    // Apart while its git is busy: a fork of its own, led once its git is free, on its own last commit (the other's is
+    // not here): what it typed, in its room, committed there again (0077's *Not done*).
+    net.split([h]);
+    await until(() => session(h) !== session(o), 10_000, 'two sessions, after rejoinMs');
+    rmSync(rebase, { recursive: true });
+    await until(() => leading(h), 30_000, 'leading its fork once its git is free');
+    // Typed on beside it, apart: the paragraph changed on both sides, the same words put in on both.
+    ph.type('We counted', 'H2 ');
+    po.type('The tide', 'O2 ');
+    await until(() => file(h).includes('H2 ') && file(h).includes('H1 ') && clean(h), 20_000, 'its fork committed');
+    net.heal();
+    await settled(devices, [ph, po], 40_000);
+    for (const t of [ph.text(), po.text(), file(h), file(o)]) for (const token of ['H1 ', 'H2 ', 'O2 ']) expect(count(t, token), token).toBe(1);
+    expect(file(h)).not.toContain('.conflict');
+  }, 120_000 * SLOW);
+
   it('one that writes nothing and will not hand the lead on: the others go on without it in a fork, commit what was typed, and pass it over there', async () => {
     // Passed over after maxCommitMs and twice idleCommitMs, not the least a host gives (a minute: load in other tests).
     const { devices } = await workspace(3, { stallMs: (FAST.maxCommitMs ?? 0) + 2 * (FAST.idleCommitMs ?? 0) });

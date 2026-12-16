@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 172 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 122 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 123 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
@@ -484,7 +484,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 A shared workspace syncs from device to device, with no server in between. Devices find each other on the DHT under a
 key that changes each week, on the local network, or through each other and relays. Each workspace syncs by itself,
 with nothing to press, and a light says how it is going. Work done apart meets in git: Kuraa makes its own merges
-(version 9) through libgit2, the host's only git. A document open on several devices is one live session, with one
+(version 11) through libgit2, the host's only git. A document open on several devices is one live session, with one
 device holding the lead. A workspace's git folder is kept beside its folder, in `~/.kuraa/repositories`. A personal
 backup is the person's own git remote, pushed to after each save, fetched from every few minutes, and never shared.
 What is true now: [Working together](../wiki/Working-together.md) and [A personal backup](../wiki/Personal-backup.md).
@@ -509,7 +509,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0053](0053-reaching-each-other.md) | Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected | done; changed by [0850](0850-joining-through-the-workspaces-server.md) |
 | [0057](0057-opening-files-quickly.md) | Opening a file does not wait behind the host's other work | done |
 | [0059](0059-online-copy-is-a-component.md) | The online copy is a component | done; changed by [0076](0076-a-quieter-sidebar.md), [0115](0115-a-personal-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
-| [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md) |
+| [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0851](0851-words-put-in-alike-merge-once.md) |
 | [0080](0080-tester-fixes.md) | What a tester found: rooms of files gone, case renames, syncing on quit, and smaller things | done; changed by [0086](0086-plus-makes-files-and-folders.md), [0131](0131-closing-says-so.md), [0250](0250-a-link-shown-beside-the-cursor.md), [0378](0378-a-new-document-where-you-are.md) |
 | [0101](0101-syncing-any-workspace.md) | Syncing any workspace from the workspaces' menu | done; changed by [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md), [0377](0377-sync-with-nothing-to-press.md) |
 | [0115](0115-a-personal-backup.md) | The online copy is a personal backup | done; changed by [0382](0382-a-seat-keeps-its-persons-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
@@ -521,7 +521,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done |
 | [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
-| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md) |
+| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-words-put-in-alike-merge-once.md) |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
 | [0255](0255-libgit2-keeps-settings-and-remotes.md) | libgit2 keeps settings and remotes, and makes repositories | done |
@@ -616,6 +616,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
 | [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done |
+| [0851](0851-words-put-in-alike-merge-once.md) | Words both sides put in alike come in once: merge version 11 | done |
 
 ## Identity, keys and permissions
 

@@ -171,6 +171,25 @@ function settled<T>(o: readonly T[], x: readonly T[], y: readonly T[], key: Merg
 }
 
 /**
+ * Words both sides put in at one place where there was nothing, one side with more beside them (0851): what both put
+ * in alike at the start or end is put in once, and what one side alone put in beside it is kept, as git's merges take
+ * lines both sides added alike at a conflict's edges out of it. So the same words committed on both sides of a fork,
+ * and typed beside on one of them, come in once. Null where each side still puts in words of its own there: those
+ * clash, rather than interleave.
+ */
+function addedOnce<T>(x: readonly T[], y: readonly T[], key: MergeKey<T>): T[] | null {
+  const n = Math.min(x.length, y.length);
+  let start = 0;
+  while (start < n && key(x[start]!) === key(y[start]!)) start++;
+  let end = 0;
+  while (end < n - start && key(x[x.length - 1 - end]!) === key(y[y.length - 1 - end]!)) end++;
+  if (start + end === 0) return null;
+  // What is left of the shorter is nothing: the longer holds all of it, in its order.
+  if (start + end < n) return null;
+  return [...(x.length >= y.length ? x : y)];
+}
+
+/**
  * Merge two versions of `base`, chunk by chunk (diff3), items told apart by
  * `key`. Changes that touch, with nothing unchanged between them, are one
  * conflict, as git has them; a conflict where both sides came to the same is
@@ -321,8 +340,13 @@ export function mergeWords(base: string, a: string, b: string, options: WordMerg
     const xs = x.slice(...r.a);
     const ys = y.slice(...r.b);
     const side = settled(o.slice(...r.o), xs, ys, key);
-    if (!side) return null;
-    out += (side === 'a' ? xs : ys).join('');
+    if (side) {
+      out += (side === 'a' ? xs : ys).join('');
+      continue;
+    }
+    const added = r.o[0] === r.o[1] ? addedOnce(xs, ys, key) : null;
+    if (!added) return null;
+    out += added.join('');
   }
   return out;
 }

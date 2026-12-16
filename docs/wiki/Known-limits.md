@@ -15,10 +15,11 @@
 - Edits made while disconnected are kept and sent on reconnect; if the room's session ended
   meanwhile, they are carried into the new one, but only while the page stays open: edits not sent
   before the page was closed are not carried across a reload.
-- Edits not yet committed when the network parts are in both sides' rooms; where both sides then
-  edit the same paragraph beside them, the merge keeps a conflict block
-  ([0077](../decisions/0077-one-leader-per-room.md)). A device that does not lead a room renders
-  the file as last committed.
+- Edits not yet committed when the network parts are in both sides' rooms, and committed on both.
+  Where one side then types on beside them, they come in once
+  ([0851](../decisions/0851-words-put-in-alike-merge-once.md)); where both sides type beside them at
+  the same place, the merge keeps a conflict block ([0077](../decisions/0077-one-leader-per-room.md)).
+  A device that does not lead a room renders the file as last committed.
 - The corpus does not yet include real working files from the project's first users.
 - A repository with sha256 ids cannot be a workspace: libgit2, the host's git, reads only sha1 repositories as
   Kuraa carries it ([0346](../decisions/0346-libgit2-the-hosts-only-git.md)).

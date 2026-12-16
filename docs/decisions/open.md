@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-293 not decided and 384 left for later, in 321 records.
+293 not decided and 385 left for later, in 322 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 140
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 96
+- [Sync, history and backups](#sync-history-and-backups): 97
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
@@ -1565,6 +1565,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0850-joining-through-the-workspaces-server.md#later)):
 
 - The relay's limit of 128 connections at once, for a server with many members, once it is seen to be reached.
+
+### [0851](0851-words-put-in-alike-merge-once.md) Words both sides put in alike come in once: merge version 11
+
+*Later* ([Later](0851-words-put-in-alike-merge-once.md#later)):
+
+- The fork could wait for the other side's commit of its own edits, or take it as its base once it comes, rather than commit them again.
 
 ## Identity, keys and permissions
 

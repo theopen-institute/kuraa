@@ -630,6 +630,8 @@ export const identityStrings = {
       `${release ? `Kuraa ${release}` : 'From the repository'}, started ${since}${service ? '' : ' by hand'}`,
     disk: (free: string, total: string) => `${free} free of ${total}`,
     noWorkspaces: 'It holds no workspaces.',
+    /** What its size counts (0858): more than the files, by design (0073). */
+    sizeAbout: 'All this server keeps of the workspace: every version of its files, and the sealed copies it passes on to its members’ devices, which hold the work whole as well as its changes. Several times the size of the files themselves is usual.',
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
       [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size].filter(Boolean).join(' · '),
     /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */

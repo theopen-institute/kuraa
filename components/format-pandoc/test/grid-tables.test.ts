@@ -6,7 +6,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, readGrid, writeGrid } from '../src/grid.js';
-import { addColumn, deleteColumn } from '../src/editor/index.js';
+import { addColumn, deleteColumn, widenColumn } from '../src/editor/index.js';
 import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
 
 const n = md.schema.nodes;
@@ -76,6 +76,31 @@ describe('a grid table read', () => {
     let gone = s;
     deleteColumn(s, (tr) => (gone = s.apply(tr)));
     expect(gone.doc.firstChild!.attrs.widths).toBe('20');
+  });
+
+  it('has a column made wider or narrower by its dashes, never narrower than its words (0858)', () => {
+    const parsed = md.parse(GRID);
+    let s = EditorState.create({ doc: parsed.doc, selection: TextSelection.create(parsed.doc, at(parsed.doc, 'Coring', 1)) });
+    const run = (wider: boolean) => widenColumn(wider)(s, (tr) => (s = s.apply(tr)));
+    expect(run(true)).toBe(true);
+    expect(s.doc.firstChild!.attrs.widths).toBe('19 20');
+    expect(md.serialize(s.doc).split('\n')[0]).toBe('+-------------------+--------------------+');
+    expect(run(false)).toBe(true);
+    expect(run(false)).toBe(true);
+    // As narrow as its widest line ('Site prep', padded): no narrower.
+    expect(s.doc.firstChild!.attrs.widths).toBe('11 20');
+    expect(run(false)).toBe(false);
+  });
+
+  it('a pipe table made wider is written a grid table, its widths kept (0858)', () => {
+    const parsed = md.parse('| Step | Action |\n|------|--------|\n| Coring | Five cores |\n');
+    let s = EditorState.create({ doc: parsed.doc, selection: TextSelection.create(parsed.doc, at(parsed.doc, 'Coring', 1)) });
+    expect(widenColumn(false)(s)).toBe(false);
+    widenColumn(true)(s, (tr) => (s = s.apply(tr)));
+    expect(s.doc.firstChild!.attrs.widths).toBe('10 12');
+    const out = md.serialize(s.doc);
+    expect(out.split('\n')[0]).toBe('+----------+------------+');
+    expect(md.parse(out).doc.firstChild!.attrs.widths).toBe('10 12');
   });
 
   it('keeps its caption, after or before it', () => {

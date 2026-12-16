@@ -754,6 +754,9 @@ describe('a hub', () => {
     const { workspace } = (await res.json()) as { workspace: { id: string; path: string; peers: boolean; name: string } };
     // Called what it calls itself: nobody joining names it.
     expect(workspace).toMatchObject({ id: 'shared-workspace', name: 'Ada’s notes', peers: true });
+    // Its folder called by that name (0847), not by the id it was joined under, which stays.
+    expect(basename(workspace.path)).toBe('ada-s-notes');
+    expect(existsSync(join(dirname(workspace.path), 'shared-workspace'))).toBe(false);
     expect(await (await call(h, `/w/${workspace.id}/api/workspace`)).json()).toMatchObject({ name: 'Ada’s notes', named: true });
     expect(readFileSync(join(workspace.path, 'notes.md'), 'utf8')).toContain('Hello.');
     // It syncs: a file made through the hub reaches Ada's device.
@@ -763,16 +766,81 @@ describe('a hub', () => {
     // Renamed here, for everyone: a commit crediting who did it, which reaches Ada's device.
     const renamed = await call(h, `/w/${workspace.id}/api/workspace/name`, { method: 'PATCH', body: JSON.stringify({ name: '  Field   notes ', by: { name: 'Bo', email: 'bo@example.org' } }) });
     expect(await renamed.json()).toEqual({ name: 'Field notes' });
-    expect(git(workspace.path, 'log', '-1', '--format=%s%n%b')).toMatch(/^Rename the workspace to “Field notes”[\s\S]*Co-authored-by: Bo <bo@example\.org>/);
+    // Its folder follows (0847): closed, moved and opened again, its history with it.
+    const row = async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { path: string; opening?: boolean }[] }).workspaces[0]!;
+    const folderCalled = (name: string) => until(async () => {
+      const r = await row();
+      return basename(r.path) === name && !r.opening;
+    }, 20_000, `its folder called ${name}`);
+    await folderCalled('field-notes');
+    expect(existsSync(workspace.path)).toBe(false);
+    expect(git((await row()).path, 'log', '-1', '--format=%s%n%b')).toMatch(/^Rename the workspace to “Field notes”[\s\S]*Co-authored-by: Bo <bo@example\.org>/);
     expect(((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { name: string }[] }).workspaces[0]!.name).toBe('Field notes');
     await until(() => a.host.sharedName === 'Field notes', 20_000, 'the new name on Ada’s device');
     // And renamed there: the hub's list follows.
     await a.host.rename('Shore survey');
     const listed = async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { name: string }[] }).workspaces[0]!.name;
     await until(async () => (await listed()) === 'Shore survey', 20_000, 'Ada’s rename in the hub’s list');
+    // A rename from another device moves it too, and it syncs on from there.
+    await folderCalled('shore-survey');
+    await call(h, `/w/${workspace.id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
+    await until(() => existsSync(join(source, 'after.md')), 20_000, 'a file made after the move on Ada’s device');
     // A name must be something, and not too long.
     expect((await call(h, `/w/${workspace.id}/api/workspace/name`, { method: 'PATCH', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);
     expect((await call(h, `/w/${workspace.id}/api/workspace/name`, { method: 'PATCH', body: JSON.stringify({ name: 'x'.repeat(101) }) })).status).toBe(400);
+  });
+
+  it('calls a folder it named by its workspace’s name, as it opens and as it is renamed; leaves one the person chose (0847)', async () => {
+    const root = temp('kuraa-hub-');
+    const repo = (dir: string, name: string) => {
+      mkdirSync(join(dir, '.kuraa'), { recursive: true });
+      git(dir, 'init', '-q', '-b', 'main');
+      writeFileSync(join(dir, '.kuraa', 'workspace.json'), `${JSON.stringify({ name })}\n`);
+      writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+      git(dir, 'add', '-A');
+      git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initialise workspace');
+    };
+    // Joined before 0847: called by the id it was joined under. Beside it, one the person put there and opened as it was,
+    // and one they renamed themselves, found again where they put it.
+    repo(join(root, 'shared-workspace'), 'App Testing');
+    repo(join(root, 'My Thesis'), 'Thesis');
+    repo(join(root, 'kept-as-is'), 'Kept');
+    const added = new Date().toISOString();
+    writeFileSync(join(root, '.kuraa-workspaces.json'), JSON.stringify([
+      { id: 'shared-workspace', name: 'App Testing', dir: join(root, 'shared-workspace'), added },
+      { id: 'thesis', name: 'Thesis', dir: join(root, 'My Thesis'), added },
+      { id: 'kept', name: 'Kept', dir: join(root, 'kept-as-is'), added, follows: false },
+    ]));
+    const h = await hub(root);
+    await h.hub.opened();
+    const rows = async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string; opening?: boolean; error?: string }[] }).workspaces;
+    const pathOf = async (id: string) => (await rows()).find((w) => w.id === id)!;
+    expect(await pathOf('shared-workspace')).toMatchObject({ path: join(root, 'app-testing') });
+    expect((await pathOf('shared-workspace')).error).toBeUndefined();
+    expect(existsSync(join(root, 'shared-workspace'))).toBe(false);
+    expect(git(join(root, 'app-testing'), 'log', '--format=%s')).toContain('Initialise workspace');
+    expect(JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8'))[0]).toMatchObject({ dir: join(root, 'app-testing'), follows: true });
+    expect((await pathOf('thesis')).path).toBe(join(root, 'My Thesis'));
+    expect((await pathOf('kept')).path).toBe(join(root, 'kept-as-is'));
+
+    // Renamed: moved with it, by a number where another folder has the name, and not for a name its folder is called by already.
+    mkdirSync(join(root, 'lab-notes'));
+    const rename = async (name: string) => expect((await call(h, '/w/shared-workspace/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name }) })).status).toBe(200);
+    const settled = (path: string) => until(async () => {
+      const w = await pathOf('shared-workspace');
+      return w.path === path && !w.opening;
+    }, 20_000, `its folder at ${path}`);
+    await rename('Lab notes');
+    await settled(join(root, 'lab-notes-2'));
+    expect(readFileSync(join(root, 'lab-notes-2', 'notes.md'), 'utf8')).toBe('# Notes\n');
+    expect((await call(h, '/w/shared-workspace/api/workspace')).status).toBe(200);
+    await rename('Lab Notes');
+    await new Promise((r) => setTimeout(r, 500));
+    expect((await pathOf('shared-workspace')).path).toBe(join(root, 'lab-notes-2'));
+    // The others not renamed with their workspaces' names.
+    expect((await call(h, '/w/thesis/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name: 'Dissertation' }) })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 500));
+    expect((await pathOf('thesis')).path).toBe(join(root, 'My Thesis'));
   });
 
   it('names a new workspace in it, for whoever joins it later; a workspace made before is named when it is first shared', async () => {

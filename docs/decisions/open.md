@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-289 not decided and 382 left for later, in 318 records.
+290 not decided and 382 left for later, in 319 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 104
-- [The window](#the-window): 139
+- [The window](#the-window): 140
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 93
@@ -1106,6 +1106,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
 - The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
+
+### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
+
+*Not decided* ([Not decided](0847-a-folder-called-by-its-workspaces-name.md#not-decided)):
+
+- Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
 
 ## Rendering, export and publishing
 

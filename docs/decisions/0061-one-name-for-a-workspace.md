@@ -4,6 +4,10 @@ area: interface
 ---
 # 0061 · One name for a workspace
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0846](0846-a-folder-called-by-its-workspaces-name.md).
+<!-- /made -->
+
 Until now a workspace's name was each device's own: the hub's list of workspaces kept a label for
 each folder, given when it was made, opened or joined. Whoever joined from an invite link was asked
 "what to call it here", so the people in one workspace could each call it something else, which

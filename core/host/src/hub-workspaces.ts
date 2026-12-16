@@ -146,10 +146,11 @@ export class WorkspaceTable {
     try {
       const list = JSON.parse(text) as Entry[];
       if (!Array.isArray(list)) throw new Error('not a list');
-      return list.map(({ id, name, dir, added, repository, bookmark }) => ({
+      return list.map(({ id, name, dir, added, repository, bookmark, follows }) => ({
         id, name, dir, added,
         ...(typeof repository === 'string' ? { repository } : {}),
         ...(typeof bookmark === 'string' ? { bookmark } : {}),
+        ...(typeof follows === 'boolean' ? { follows } : {}),
       }));
     } catch (e) {
       const aside = `${registry}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;

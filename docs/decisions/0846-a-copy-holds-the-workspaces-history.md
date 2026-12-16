@@ -38,7 +38,8 @@ Three things let that happen, and each alone would have been mended:
    it, after a restart too. A copy a join refused (0099: a server's offering a change no one who may made) still fails
    the join. *Built* (peers/join.ts).
 2. **Nothing is written in a copy until some of its history has come.** A join or a copy from another computer of yours
-   (0170, 0376) leaves a mark in the repository's kuraa folder (`history-awaited`); while it is there and the copy's
+   (0170, 0376) that starts with none of the history leaves a mark in the repository's kuraa folder
+   (`history-awaited`); while it is there and the copy's
    branch has no commit, saving is paused, as it is in the middle of a git operation: *still being copied from its
    other devices*. Bringing the history in goes on through the pause; the branch's first commit ends it. A copy's first
    history comes from a device of someone in the workspace, or the sealed packs, never a server's plain copy, which a

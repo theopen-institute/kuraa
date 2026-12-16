@@ -161,7 +161,15 @@ export const pandocNodes: Record<string, NodeSpec> = {
     allowGapCursor: false,
     tableRole: 'table',
     parseDOM: [{ tag: 'table' }],
-    toDOM: () => ['table', ['tbody', 0]],
+    toDOM: (node) => {
+      // A grid table's widths drawn as Pandoc makes them (0858): each column its share of the dashes, the table as wide
+      // as they are of a line of 72 (Pandoc's columns), all of it at most.
+      const widths = String(node.attrs.widths ?? '').split(' ').map(Number).filter((w) => w > 0);
+      if (!widths.length) return ['table', ['tbody', 0]];
+      const sum = widths.reduce((a, b) => a + b, 0);
+      const cols = widths.map((w) => ['col', { style: `width: ${((w * 100) / sum).toFixed(2)}%` }] as const);
+      return ['table', { class: 'format-pandoc-widths', style: `width: ${Math.min(100, (sum * 100) / 72).toFixed(1)}%` }, ['colgroup', ...cols], ['tbody', 0]];
+    },
   },
   table_row: { content: 'table_cell+', allowGapCursor: false, tableRole: 'row', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
   table_cell: {
@@ -282,7 +290,14 @@ export const pandocMarks: Record<string, MarkSpec> = {
     toDOM: () => ['em', 0],
   },
   strong: {
-    parseDOM: [{ tag: 'strong' }, { tag: 'b' }],
+    // As ProseMirror's own schema reads it: a `<b>` whose weight is normal is not bold (Google Docs wraps all it copies
+    // in one, its bold words in spans weighted 700: the whole of a paste was bold, 0858); a weight said bold is.
+    parseDOM: [
+      { tag: 'strong' },
+      { tag: 'b', getAttrs: (dom) => (dom as HTMLElement).style.fontWeight !== 'normal' && null },
+      { style: 'font-weight=400', clearMark: (m) => m.type.name === 'strong' },
+      { style: 'font-weight', getAttrs: (value) => /^(bold(er)?|[5-9]\d{2,})$/.test(value as string) && null },
+    ],
     toDOM: () => ['strong', 0],
   },
   strike: { parseDOM: [{ tag: 's' }, { tag: 'del' }], toDOM: () => ['s', 0] },

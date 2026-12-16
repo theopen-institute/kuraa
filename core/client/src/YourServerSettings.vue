@@ -705,7 +705,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         <ul v-else class="your-server-workspaces">
           <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
             <span>{{ w.name }}</span>
-            <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.notIn(w) }}</span>
+            <span class="muted" :title="w.in && w.bytes !== null ? T.sizeAbout : undefined">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.notIn(w) }}</span>
             <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
           </li>
         </ul>

@@ -1600,6 +1600,7 @@
       "yourServerSettings.setModes.alwaysOn": "Always on",
       "yourServerSettings.setModes.off": "Off at first",
       "yourServerSettings.setModes.on": "On at first",
+      "yourServerSettings.sizeAbout": "All this server keeps of the workspace: every version of its files, and the sealed copies it passes on to its members’ devices, which hold the work whole as well as its changes. Several times the size of the files themselves is usual.",
       "yourServerSettings.smtpHost": "Mail server",
       "yourServerSettings.smtpHostPlaceholder": "smtp.example.org",
       "yourServerSettings.smtpPassword": "Password",

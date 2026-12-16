@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 63 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 63 records
-- [The window](#the-window): 174 records, 4 replaced
+- [The window](#the-window): 175 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 123 records, 1 replaced
@@ -84,7 +84,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0132](0132-deleting-several-rows-at-once.md) | Deleting several rows of a table at once | done |
 | [0139](0139-a-new-documents-title-waits-for-the-person.md) | A new document's title waits for the person | done |
 | [0147](0147-documents-in-documents.md) | Documents in documents | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md) |
-| [0159](0159-tables-on-prosemirror-tables.md) | Tables on prosemirror-tables | done |
+| [0159](0159-tables-on-prosemirror-tables.md) | Tables on prosemirror-tables | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0182](0182-links-between-documents.md) | Links between documents | done; changed by [0250](0250-a-link-shown-beside-the-cursor.md) |
 | [0250](0250-a-link-shown-beside-the-cursor.md) | A link shown beside the cursor, with Open | done |
 | [0270](0270-an-untitled-document-called-by-when-it-was-made.md) | An untitled document, called by when it was made | done; changed by [0273](0273-a-draft-said-as-people-say-when.md) |
@@ -429,6 +429,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0847](0847-a-folder-called-by-its-workspaces-name.md) | A folder called by its workspace's name | done |
 | [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) | A tester's fourth round: a phone's page top, and files brought in | done |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |
+| [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done |
 
 ## Rendering, export and publishing
 
@@ -575,7 +576,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0622](0622-devices-backups-and-downloads-on-the-change-feed.md) | Devices, backups and downloads on the change feed | done |
 | [0623](0623-one-commit-builder.md) | One commit builder | done |
 | [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done |
-| [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) |
+| [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md), [0814](0814-narrower-losses-closed.md) |
 | [0701](0701-send-a-copy.md) | Send a copy… | done |
@@ -962,7 +963,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0398](0398-edit-undo-in-the-menu-bar.md) | Edit › Undo in the menu bar | done; changed by [0405](0405-a-theme-saved-as-it-changes.md) |
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
 | [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) | Memory let go of when it runs short; large files fetched on demand wait for libgit2 | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
-| [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done |
+| [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done |
 | [0488](0488-document-menu-always-there.md) | The Document menu always in the menu bar | done; changed by [0734](0734-the-go-menu-always-there.md) |
 | [0492](0492-smaller-downloads.md) | Smaller downloads: a server for each platform, no source map, Mermaid fetched | done |

@@ -109,6 +109,16 @@ const vDrag: Directive<HTMLElement, DropAt> = {
  * not dragged while it is open, so a drag in it selects text. Its keys are its own: the tree's (reka-ui's type-ahead
  * among them) hear none of them.
  */
+/**
+ * A folder's row clicked twice (0858): opened, or closed, as its icon does; its first click has shown it. Not a whole
+ * folder (0149), which never opens here; nor the icon, whose own two clicks have done so already.
+ */
+function foldIt(e: MouseEvent, path: string) {
+  if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || wholeMark.value) return;
+  if (e.target instanceof Element && e.target.closest('.files-tree-fold')) return;
+  window.getSelection()?.removeAllRanges();
+  t.fold(path);
+}
 function nameIt(e: MouseEvent, path: string) {
   if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
   window.getSelection()?.removeAllRanges();
@@ -162,6 +172,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: folderOf(f.path), row: { pat
         :data-testid="`folder:${row.path}`"
         @contextmenu="t.contextMenu($event, row.path, 'folder')"
         @click="t.click($event, row.path, true, (how) => (sectionMark ? clickSection : clickFolder)(row.folder!, how))"
+        @dblclick="foldIt($event, row.path)"
       >
         <span class="files-tree-row files-tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).

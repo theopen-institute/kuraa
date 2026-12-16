@@ -55,7 +55,7 @@
     <ul class="steps" id="steps" aria-label="Your workspaces"></ul>
     <div class="later" id="later">
       <button type="button" id="now">Quit Now</button>
-      <p class="hint">Anything not sent yet goes the next time Kuraa opens.</p>
+      <p class="hint">Nothing is lost by quitting now: anything not sent yet goes the next time Kuraa opens, and a server in the workspace passes on what it has while you are away.</p>
     </div>
   </main>
   <script>
@@ -75,9 +75,10 @@
     const doing = (step) => {
       if (step.phase === 'saving') return 'Saving…';
       if (step.phase === 'done') return 'Done';
-      if (step.online && step.devices) return 'Syncing with its online copies and your other devices…';
-      if (step.online) return 'Syncing with its online copies…';
-      if (step.devices) return 'Syncing with your other devices…';
+      // Quitting waits for no other device (0858): what is not sent now goes the next time Kuraa opens.
+      if (step.online && step.devices) return 'Sending its last changes to its online copies and the devices connected now…';
+      if (step.online) return 'Sending its last changes to its online copies…';
+      if (step.devices) return 'Sending its last changes to the devices connected now…';
       return 'Finishing…';
     };
     bridge?.onSteps?.((steps) => {

@@ -44,6 +44,12 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await expect(page.getByTestId('cork-title')).toHaveText(folder);
   await page.getByTestId(`fold:${folder}`).click();
   await expect(page.getByTestId(`file:${folder}/a.md`)).toBeVisible();
+  // Its row clicked twice opens or closes it too (0858), still shown.
+  await page.getByTestId(`folder:${folder}`).dblclick();
+  await expect(page.getByTestId(`file:${folder}/a.md`)).toHaveCount(0);
+  await page.getByTestId(`folder:${folder}`).dblclick();
+  await expect(page.getByTestId(`file:${folder}/a.md`)).toBeVisible();
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
   await expect.poll(cardsIn(page)).toBe('coast a.md b.md');
   await expect(page.getByTestId(`card:${folder}/coast`)).toContainText('1 document');
   await expect(page.getByTestId(`card-synopsis:${folder}/b.md`)).toHaveText('Small ones.');

@@ -35,7 +35,7 @@ export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
 export { conflictPositions, nextConflict, versionDateLabel, versionLabel } from './conflicts.js';
 export { Bibliography, citationLabel, describeEntry } from './citations.js';
-export { addColumn, addRow, buildTable, cellAt, deleteColumn, deleteRow, deleteTable, goToCell, headerCells, insertTable, spanAt, wordAt } from './tables.js';
+export { addColumn, addRow, buildTable, cellAt, deleteColumn, deleteRow, deleteTable, goToCell, headerCells, insertTable, spanAt, widenColumn, wordAt } from './tables.js';
 export { workspacePath } from './paths.js';
 export { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 export { splitTask, taskPlugin, taskRules, untask } from './tasks.js';

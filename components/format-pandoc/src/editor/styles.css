@@ -39,6 +39,8 @@
 .format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref { background: none; padding: 0; font-size: inherit; color: var(--accent); }
 .format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref.format-pandoc-citation-unknown { color: var(--warn); }
 .format-pandoc-doc .format-pandoc-crossref-caption { display: block; margin: var(--sp-4) 0 var(--sp-8); font: var(--fs-13)/1.45 var(--font); font-variation-settings: var(--font-axes); color: var(--muted); text-align: center; white-space: normal; user-select: none; -webkit-user-select: none; }
+/* A grid table's columns as wide as their dashes say (0858: schema.ts), its cells' words wrapped to them. */
+.format-pandoc-doc table.format-pandoc-widths { table-layout: fixed; }
 .format-pandoc-doc table + .format-pandoc-crossref-caption, .format-pandoc-doc .tableWrapper + .format-pandoc-crossref-caption { margin-top: calc(-1 * var(--sp-8)); margin-bottom: 1em; }
 .format-pandoc-doc .format-pandoc-crossref-number { font-weight: 600; color: var(--text); }
 .format-pandoc-doc .format-pandoc-numbered { position: relative; }

@@ -4,6 +4,10 @@ area: apps
 ---
 # 0412 · Closing shows it is at work
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md).
+<!-- /made -->
+
 > Extends [0131](0131-closing-says-so.md) (the closing page) and [0244](0244-kept-in-the-menu-bar.md)
 > (kept in the menu bar).
 

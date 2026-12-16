@@ -287,6 +287,8 @@ export interface SealedPacksContext {
   wholeCopies?(): WholeCopies | null;
   /** A carried log grew (0832): what this carrier keeps until its readers' sealed packs hold it, asked about again. */
   carriedGrew?(): void;
+  /** Blocks of a carried log came (0849): work taken in, said to the members with how it stands. Once a second at most. */
+  carriedTaken?(): void;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -396,6 +398,19 @@ type Said = PackLogBinding & { snapshot?: number };
 function saidSnapshot(v: unknown): number | undefined {
   const at = (v as { snapshot?: unknown } | null)?.snapshot;
   return typeof at === 'number' && Number.isSafeInteger(at) && at >= 0 ? at : undefined;
+}
+
+/** The length up to which a log's blocks are all here from `from` (has(from, end) holds for every end up to it). */
+async function heldTo(core: Core, from: number): Promise<number> {
+  if (await core.has(from, core.length)) return core.length;
+  let lo = from;
+  let hi = core.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (await core.has(from, mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 export class SealedPacks {
@@ -985,11 +1000,63 @@ export class SealedPacks {
         void this.budget(entry.binding.by);
         this.ctx.carriedGrew?.();
       });
+      core.on('download', () => this.carriedCame());
     }
     if (!open.range && !this.overBudget.has(entry.binding.by)) open.range = open.core.download({ start: 0, end: -1 });
     const from = entry.snapshots && entry.snapshots.length > 1 ? entry.snapshots[0]! : 0;
     if (from > 0) await open.core.clear(0, from).catch((e: Error) => this.ctx.log(`peers: a carried pack log not cleared: ${e.message}`));
     await this.budget(entry.binding.by);
+  }
+
+  private carriedCameTimer: NodeJS.Timeout | null = null;
+
+  /** Blocks of a carried log came: said once they stop coming for a second (a pack comes in many). */
+  private carriedCame(): void {
+    if (this.carriedCameTimer) clearTimeout(this.carriedCameTimer);
+    this.carriedCameTimer = setTimeout(() => {
+      this.carriedCameTimer = null;
+      if (!this.closed) this.ctx.carriedTaken?.();
+    }, 1000);
+    this.carriedCameTimer.unref();
+  }
+
+  /**
+   * How far a carrier holds each log of the workspace's own history it carries (0849: the everyone-space's, one for
+   * each member's device): its key → the length up to which every block it keeps is here, from the older of the two
+   * snapshots its device said on. Said to the members with how it stands: a member's device holds its latest work held
+   * once its log is held to where the pack with it ends. Empty where this device carries none, or the workspace is
+   * not sealed.
+   */
+  async heldLogs(): Promise<Record<string, number>> {
+    if (!this.ctx.carrier() || this.closed) return {};
+    const [state, r] = await Promise.all([this.load(), this.readers()]);
+    if (!r.everyone) return {};
+    const held: Record<string, number> = {};
+    for (const [key, entry] of Object.entries(state.carried ?? {})) {
+      if (entry.binding.space !== r.everyone) continue;
+      const core = this.carriedOpen.get(key)?.core;
+      if (!core) continue;
+      const from = Math.min(entry.snapshots && entry.snapshots.length > 1 ? entry.snapshots[0]! : 0, core.length);
+      held[key] = await heldTo(core, from);
+    }
+    return held;
+  }
+
+  /**
+   * Where this device's log of the workspace's own history (0849, the everyone-space's) must be held to for a carrier
+   * to hold `commit`, its latest on `branch`: the log's key and its length, where its last pack has the commit in it;
+   * null where it has not (not packed yet: on its way), or the workspace is not sealed.
+   */
+  async packedTo(branch: string, commit: string): Promise<{ core: string; length: number } | null> {
+    if (this.closed) return null;
+    const [state, r] = await Promise.all([this.load(), this.readers()]);
+    if (!r.everyone) return null;
+    const own = state.mine[r.everyone];
+    const at = own?.refs[branch];
+    if (!own || !at) return null;
+    if (at !== commit && !(await this.ctx.git().isAncestor(commit, at).catch(() => false))) return null;
+    const { core } = await this.core(own.binding, true);
+    return { core: own.binding.core, length: core.length };
   }
 
   /** What a carrier keeps of one signer's logs, counted (0073, step 4): over CARRY_MOST, no more of them fetched. */
@@ -1596,6 +1663,7 @@ export class SealedPacks {
 
   async close(): Promise<void> {
     this.closed = true;
+    if (this.carriedCameTimer) clearTimeout(this.carriedCameTimer);
     // A pack being appended finished first (those after it do nothing, closed), and the logs being read.
     await Promise.allSettled([this.writing(async () => undefined), ...this.reading.values(), this.opening]);
     const store = this.store;

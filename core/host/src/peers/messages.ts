@@ -115,7 +115,7 @@ const kinds = {
   want: z.looseObject({ type: z.literal('want'), have: z.array(z.string()), reply: z.boolean().optional() }),
   also: z.looseObject({ type: z.literal('also'), entries: z.array(z.looseObject({ t: z.string(), k: hexKey })) }),
   present: z.looseObject({ type: z.literal('present'), keys: z.array(hexKey) }),
-  health: z.looseObject({ type: z.literal('health'), freeBytes: z.number().nonnegative().optional(), lastFetch: z.number().nonnegative().optional(), lowOnSpace: z.boolean().optional(), web: z.string().optional() }),
+  health: z.looseObject({ type: z.literal('health'), freeBytes: z.number().nonnegative().optional(), lastFetch: z.number().nonnegative().optional(), lowOnSpace: z.boolean().optional(), web: z.string().optional(), logs: z.record(z.string(), z.number().int().nonnegative()).optional() }),
   work: z.looseObject({ type: z.literal('work'), id, run: z.unknown() }),
   worked: z.looseObject({ type: z.literal('worked'), id, ok: z.boolean(), why: z.string().optional(), record: z.record(z.string(), z.unknown()).optional() }),
   'work-stop': z.looseObject({ type: z.literal('work-stop'), path: z.string().min(1) }),

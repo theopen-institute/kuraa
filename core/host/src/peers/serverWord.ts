@@ -39,6 +39,9 @@ export interface ServerWordContext {
   shown(link: PeerLink): void;
 }
 
+/** A log's key, as hex. */
+const HEX64 = /^[0-9a-f]{64}$/;
+
 export class ServerWord {
   /** Each server's web side as it last said (0268), by its device: what is kept in the repository's settings, up to date. */
   private readonly serverWeb = new Map<string, string | null>();
@@ -50,6 +53,9 @@ export class ServerWord {
     if (this.ctx.can(link.key, 'exposed')) {
       const web = webOriginOf(m.web);
       link.health = { freeBytes: m.freeBytes ?? null, lastFetch: m.lastFetch ?? null, lowOnSpace: m.lowOnSpace === true, web };
+      // How far a sealed workspace's server holds each log of its history (0849): logs by their key alone, as many as a
+      // workspace could have devices; none said, from a release before or a server of a workspace not sealed, null.
+      link.heldLogs = m.logs ? new Map(Object.entries(m.logs).filter(([k]) => HEX64.test(k)).slice(0, 10_000)) : null;
       this.ctx.shown(link);
       // Where its pages published are (0268), kept for when it is not connected.
       if (web !== this.serverWeb.get(link.key)) {

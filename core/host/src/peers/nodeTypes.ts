@@ -163,4 +163,6 @@ export interface NodeEvents {
   carrying?(): void;
   /** A log this server carries grew (0832): the plain history it keeps until its members' sealed packs hold it may be held now. */
   carriedGrew?(): void;
+  /** Blocks of a log this server carries came (0849): sealed work taken in, as a fetch's is brought in. */
+  carriedTaken?(): void;
 }

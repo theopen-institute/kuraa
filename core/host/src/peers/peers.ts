@@ -329,6 +329,10 @@ export class Peers {
     carriedGrew: () => {
       if (this.toldUnheld) this.dropSpacesAgain();
     },
+    // Sealed work taken in (0849): `server status` says when work last came in by it too, as by a fetch.
+    carriedTaken: () => {
+      this.sync.lastBrought = Date.now();
+    },
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
@@ -591,8 +595,19 @@ export class Peers {
    * it last synced (0551). `head`: this device's, where the caller has it (undefined: read here; null: it has none); `last`: its link
    * closing, the time kept at once.
    */
-  private async holding(link: PeerLink, head?: { branch: string; commit: string } | null, last = false): Promise<{ holdsMine: boolean; behindSince: number | null }> {
+  private async holding(link: PeerLink, head?: { branch: string; commit: string } | null, last = false): Promise<{ holdsMine: boolean; behindSince: number | null } | null> {
     const mine = head === undefined ? await this.myHead() : head;
+    // A server of a sealed workspace holds no branch, and is said none (0757): it holds this device's latest work once
+    // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
+    // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
+    if (mine && this.node.withholdsBranches(link.key)) {
+      if (!link.heldLogs) {
+        if (this.behind.delete(link.key)) this.statusChanged();
+        return null;
+      }
+      const to = await this.node.sealedPacks.packedTo(mine.branch, mine.commit).catch(() => null);
+      return this.held(link, mine, !!to && (link.heldLogs.get(to.core) ?? -1) >= to.length, last);
+    }
     const theirs = mine ? link.heads?.[mine.branch] : undefined;
     let holds = !mine || theirs === mine.commit;
     if (mine && theirs && !holds) {
@@ -604,6 +619,11 @@ export class Peers {
         this.holdsCache.set(k, holds);
       }
     }
+    return this.held(link, mine, holds, last);
+  }
+
+  /** Whether a device holds this device's latest work, as worked out (holding): kept, and since when it has not. */
+  private held(link: PeerLink, mine: { branch: string; commit: string } | null, holds: boolean, last: boolean): { holdsMine: boolean; behindSince: number | null } {
     if (holds) {
       if (this.behind.delete(link.key)) this.statusChanged();
       // Nothing written here yet: nothing it could have synced.

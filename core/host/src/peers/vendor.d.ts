@@ -220,6 +220,8 @@ declare module 'corestore' {
     clear(start: number, end?: number): Promise<unknown>;
     on(event: 'append', listener: () => void): this;
     off(event: 'append', listener: () => void): this;
+    /** A block fetched from a peer came. */
+    on(event: 'download', listener: (index: number, byteLength: number) => void): this;
     close(): Promise<void>;
   }
   /** A Hypercore encryption provider (hypercore 11): padding before each block, sealed and opened in place. */

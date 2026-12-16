@@ -11,7 +11,7 @@ import { pandocWasm } from '../../components/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 import { chooseFiles } from './choose.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
-const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
+const withoutId = (text: string) => text.replace(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?\n/m, '');
 
 test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
 

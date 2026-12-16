@@ -10,7 +10,7 @@
 //   and the ticket stapled to the app.
 //
 //   Downloads, in target/release/bundle/downloads, named as release-names.mjs says (0852):
-//     Kuraa-<version>-mac-<arch>.dmg            for installing
+//     Kuraa-mac-<arch>.dmg                      for installing (no version: 0855)
 //     update-<version>-mac-<arch>.app.tar.gz    what this app's updater downloads, signed (Tauri's signer,
 //                                               TAURI_SIGNING_PRIVATE_KEY: its signature goes into
 //                                               latest-darwin-<arch>.json, this platform's part of the release's
@@ -100,7 +100,7 @@ if (notary && identity !== '-') {
 } else stdout.write(`package: not notarized (${identity === '-' ? 'not signed with a Developer ID' : 'no Apple credentials'})\n`);
 
 // The downloads, from the app as signed (and stapled).
-const dmg = join(out, downloadName(version, target, 'dmg'));
+const dmg = join(out, downloadName(target, 'dmg'));
 // hdiutil fails now and then on CI's Macs ("Resource busy": something still has the volume it made), so it
 // is tried again, after a pause; what it said is shown when it fails (-quiet would hide that too).
 for (let attempt = 1; ; attempt++) {

@@ -153,12 +153,12 @@ jobs:
 
           | To run Kuraa on | Download |
           |---|---|
-          | a Mac with Apple silicon (M1 or later) | \`Kuraa-$v-mac-arm64.dmg\` |
-          | a Mac with an Intel processor | \`Kuraa-$v-mac-x64.dmg\` |
-          | Windows | \`Kuraa-$v-windows-x64-setup.exe\` |
-          | Debian, Ubuntu, Mint and the like | \`Kuraa-$v-linux-x64.deb\` |
-          | Fedora, openSUSE and the like | \`Kuraa-$v-linux-x64.rpm\` |
-          | any other Linux | \`Kuraa-$v-linux-x64.AppImage\` |
+          | a Mac with Apple silicon (M1 or later) | \`Kuraa-mac-arm64.dmg\` |
+          | a Mac with an Intel processor | \`Kuraa-mac-x64.dmg\` |
+          | Windows | \`Kuraa-windows-x64-setup.exe\` |
+          | Debian, Ubuntu, Mint and the like | \`Kuraa-linux-x64.deb\` |
+          | Fedora, openSUSE and the like | \`Kuraa-linux-x64.rpm\` |
+          | any other Linux | \`Kuraa-linux-x64.AppImage\` |
           | a server | \`kuraa-server-$v-linux-x64.tar.gz\`, or another system's: see [Servers]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/Servers) |
 
           On Linux, \`arm64\` in place of \`x64\` is for Arm processors. Kuraa updates itself once installed: \`latest.json\`, the \`update-…\` files and each server's \`.sig\` are what installed copies and servers update from, not to open.

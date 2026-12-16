@@ -5,6 +5,10 @@ changes: [0140, 0145, 0223]
 ---
 # 0852 · A release's files named one way, and only those something reads
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0855](0855-download-links-to-the-latest-release.md).
+<!-- /made -->
+
 **Status: built.** Ends [0140](0140-the-tauri-app-is-the-desktop-app.md)'s handover of the Electron app's copies;
 moves [0223](0223-the-shell-is-what-it-is-made-from.md)'s list of the shell's files into
 [0145](0145-code-only-updates.md)'s code manifest.

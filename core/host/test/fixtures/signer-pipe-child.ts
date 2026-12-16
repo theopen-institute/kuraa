@@ -1,4 +1,4 @@
-// Run by signerPipe.test.ts under the signer as a program (apps/signer: `kuraa-signer run -- node …`): the host's signer
+// Run by signerPipe.test.ts under the signer as a program (core/signer: `kuraa-signer run -- node …`): the host's signer
 // is the one it was started with, asked over its channel; what it answers is printed for the test to read.
 import { execFileSync } from 'node:child_process';
 import { fstatSync, readFileSync } from 'node:fs';

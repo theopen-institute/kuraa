@@ -8,7 +8,7 @@ area: servers
 > Changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md) and [0838](0838-the-program-an-app-the-server-a-package.md).
 <!-- /made -->
 
-**Status: built (the first part).** It adds to the policy ([docs/policy.md](../policy.md)), to which
+**Status: built (the first part).** It adds to the policy ([Policy in full](../wiki/Policy-in-full.md)), to which
 devices are in ([0072](0072-ranks-devices-and-changes-not-kept.md)) and to the write gate
 ([0066](0066-permissions-without-a-centre.md)). `PROTOCOL` is now 9: a device running an older kuraa
 could not read a server's join, and every operation after it names it, so it would wait for them

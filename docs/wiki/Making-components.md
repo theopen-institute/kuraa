@@ -4,7 +4,7 @@ Kuraa is built of components, and anyone may write one: a feature (something you
 document), a theme, a language pack or export styles. A kind of device people send documents to (a reMarkable) is a feature too, a
 provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
 is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
-is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
+is the map for a feature's author; the [component template](../../tools/component-template/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
 [0417](../decisions/0417-feature-5-shell-and-surfaces.md) and [0418](../decisions/0418-the-core-the-shell-and-surfaces.md).

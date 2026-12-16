@@ -1,7 +1,7 @@
 // The signer apart from the host (0743, step 2): the desktop app's, or the program a server's host is started by (step
-// 3), asked over the channel the host was started with (apps/signer/src/channel.rs), each ask answered before the next is
+// 3), asked over the channel the host was started with (core/signer/src/channel.rs), each ask answered before the next is
 // sent. The host blocks on it (fs.readSync): Hypercore seals a block without waiting, and each answer is a few
-// microseconds away. The asks and their frames are apps/signer/src/wire.rs's.
+// microseconds away. The asks and their frames are core/signer/src/wire.rs's.
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
 import { programsHere } from './programs.js';
 import { SignRefused, type BlockSeal, type KeyKind, type OpenedFor, type Role, type SignedLog, type SignerBackend } from './signerCore.js';

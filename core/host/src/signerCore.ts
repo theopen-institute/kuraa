@@ -23,7 +23,7 @@ export type Role = 'identity' | 'device';
 
 /**
  * The kinds of signed text each role signs (the first field of each, as the kernel's signed.ts and the host build them),
- * in signerRoles.json, which the app's signer reads too (apps/signer): what each is, by its kind's name.
+ * in signerRoles.json, which the app's signer reads too (core/signer): what each is, by its kind's name.
  */
 const ROLES: Record<Role, ReadonlySet<string>> = { identity: new Set(rules.roles.identity), device: new Set(rules.roles.device) };
 
@@ -101,13 +101,13 @@ export const SIGNED_KEPT = 300;
 /** How many role, kind and key together are counted apart; those after, together as "other". */
 const COUNTED = 1000;
 
-/** A message's kind as the log says it: its first field's printable characters, at most 40, or "unnamed" (as apps/signer's roles.rs). */
+/** A message's kind as the log says it: its first field's printable characters, at most 40, or "unnamed" (as core/signer's roles.rs). */
 export function kindSaid(message: Buffer): string {
   const [kind] = fields(message);
   return (kind ?? '').replace(/[^\x21-\x7e]/g, '').slice(0, 40) || 'unnamed';
 }
 
-/** The signatures asked of a signer since it started (apps/signer's signed.rs, the same). */
+/** The signatures asked of a signer since it started (core/signer's signed.rs, the same). */
 export class Signings {
   private readonly since = Date.now();
   private readonly recent: SignedEntry[] = [];
@@ -373,7 +373,7 @@ export function p256Signer(secret = p256.utils.randomSecretKey()): { publicKey: 
 // sealed for and to whom: `kuraa-xwing-2`, the purpose, the recipient's X-Wing public key; so what was sealed for one
 // thing (an epoch's lockbox, opened into the signer alone) opens as no other (a settings key, given to the host), nor
 // for any other key. `xwing-1` (0755) bound a constant alone: still opened (TRANSITION below), never sealed. The app's
-// signer (apps/signer, signer.rs) seals and opens the same, checked against this by the signers' shared vectors. Here,
+// signer (core/signer, signer.rs) seals and opens the same, checked against this by the signers' shared vectors. Here,
 // in the signer's file, as its AEAD is the signer's (0743): sealing needs only a public key, so the host seals
 // (xwingSeal); opening is the signer's alone (xwingOpen, not exported).
 

@@ -32,7 +32,7 @@ confirmed; and a plan for encryption (0073). And, along the way:
 
 ## The policy, written down and checked
 
-[docs/policy.md](../policy.md) says how every device works the policy out, and what always holds.
+[Policy in full](../wiki/Policy-in-full.md) says how every device works the policy out, and what always holds.
 `policy-properties.test.ts` plays histories made at random on three devices passing what they hold
 to one another, and checks that the same operations in any order make the same policy, and that on
 every device, whatever it holds: there is an admin; the owner is one; no one outside the workspace

@@ -71,7 +71,7 @@ https address among yours: a folder or an SSH address is left to your own comput
 from it is taken as your work, as if from another of your computers: judged by what you may change,
 and by everyone else's devices the same way once it reaches them. It is not a way to work with other
 people: a backup two people share lets each act as the other. To meet people whose computers cannot
-reach yours, give the workspace a server ([Running a server](../running-a-server.md)).
+reach yours, give the workspace a server ([Running a server](Running-a-server.md)).
 
 **Keep it private.** A backup is a copy of your computer's, as a backup of a folder on your disk is: everything you
 read in the workspace is kept there as it is, plain, even where the workspace is sealed, files only some people read

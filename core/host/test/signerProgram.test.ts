@@ -1,6 +1,6 @@
 // The signer as a program of its own (0743, step 3): started by the host over its channel, as a server starts it, it
 // answers as the host's own does, and reads and makes the keys kept in files itself. Needs the program built
-// (`cargo build --manifest-path apps/signer/Cargo.toml`, or KURAA_SIGNER_BIN): the Tauri workflow builds it and runs this.
+// (`cargo build --manifest-path core/signer/Cargo.toml`, or KURAA_SIGNER_BIN): the Tauri workflow builds it and runs this.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import { startSigner } from '../src/signerProgram.js';
 import { signingPair } from '../src/storedKeys.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const bin = process.env.KURAA_SIGNER_BIN ?? `${root}apps/signer/target/debug/kuraa-signer${process.platform === 'win32' ? '.exe' : ''}`;
+const bin = process.env.KURAA_SIGNER_BIN ?? `${root}core/signer/target/debug/kuraa-signer${process.platform === 'win32' ? '.exe' : ''}`;
 const v = JSON.parse(readFileSync(`${root}fixtures/signer/vectors.json`, 'utf8'));
 const b = (h: string) => Buffer.from(h, 'hex');
 

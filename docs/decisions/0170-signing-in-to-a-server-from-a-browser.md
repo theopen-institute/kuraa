@@ -81,7 +81,7 @@ So each seat holds **its own copy of each of its person's workspaces**: its own 
 store, synced from the server's copy over the peer protocol, as any computer of theirs syncs. It then
 holds exactly what their laptop would, because the boundary devices already keep decides
 (`Policy.mayRead`, what a device is sent: the workspace's own branch and the spaces its person reads),
-the one checked over random histories ([docs/policy.md](../policy.md)). What they change is signed by
+the one checked over random histories ([Policy in full](../wiki/Policy-in-full.md)). What they change is signed by
 the seat's key and judged by the write gate on the server's copy, as work from any device is.
 
 - **The first copy** comes from the server's own device of the workspace, on the same computer, with no

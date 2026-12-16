@@ -1,4 +1,4 @@
-// The iPhone's signer (0743, step 4): the desktop app's (apps/signer), in the app, holding this device's signing and box
+// The iPhone's signer (0743, step 4): the desktop app's (core/signer), in the app, holding this device's signing and box
 // keys and the identity's for an act you start, apart from the host, which runs in a Bare worklet, a thread of the app's,
 // and asks it over a channel of two pipes (KURAA_SIGNER_FDS) as a computer's host does. The Swift (apps/ios/plugin:
 // Host.swift, Platform.swift) asks for that channel as it starts the host, and reads the keys from the Keychain into the

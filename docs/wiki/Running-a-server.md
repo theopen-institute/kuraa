@@ -1,16 +1,16 @@
 # Running a server
 
 For whoever runs a Kuraa server for a team: what it holds, who can read it, how to look after it, and
-what to do when something goes wrong. How to install one is in the wiki's [Servers](wiki/Servers.md) page (*A server
+what to do when something goes wrong. How to install one is in the wiki's [Servers](Servers.md) page (*A server
 in your workspaces*); why it works as it does is in decisions
-[0099](decisions/0099-servers.md), [0110](decisions/0110-the-owner-reads-everything.md),
-[0112](decisions/0112-server-hardening.md) and [0121](decisions/0121-server-review.md).
+[0099](../decisions/0099-servers.md), [0110](../decisions/0110-the-owner-reads-everything.md),
+[0112](../decisions/0112-server-hardening.md) and [0121](../decisions/0121-server-review.md).
 
 ## What it holds, and who can read it
 
 A server is always on, working for each workspace's owner. It holds a full copy of every workspace
 it is in, **every space too**: files only some people read are on it as well
-([0110](decisions/0110-the-owner-reads-everything.md)). It changes nothing in them.
+([0110](../decisions/0110-the-owner-reads-everything.md)). It changes nothing in them.
 
 So **whoever controls the computer it runs on can read everything in those workspaces**: you, anyone
 with root on it, and the company hosting it. The server's folder (`~/.kuraa/server-data`) is
@@ -28,7 +28,7 @@ To keep it that way:
   with the release key; with every space on it, that key is trusted with everything. If that is too
   much, install its service with `--no-auto-update` and update it yourself (`kuraa update`), or
   build releases with a key of your own (`KURAA_UPDATES`, `SERVER_SIGNING_KEY`: see the wiki's
-  [Releasing](wiki/Releasing.md)).
+  [Releasing](Releasing.md)).
 
 The workspaces' owners hold everything too, on their own computers (0110): their laptops want an
 encrypted disk as much as the server does.
@@ -36,7 +36,7 @@ encrypted disk as much as the server does.
 ## Pages it publishes
 
 With a web side (`--web-domain`), a server serves the pages its workspaces' members publish
-([0268](decisions/0268-pages-published-from-a-server.md)) at `https://<domain>/p/<id>`, to anyone with
+([0268](../decisions/0268-pages-published-from-a-server.md)) at `https://<domain>/p/<id>`, to anyone with
 the link, no account needed. It makes each from its own copy, as the document was at the version
 published, and keeps it in the workspace's folder (`.git/kuraa/publications/`). A page runs nothing
 and can reach nothing of the server's (it is sent with a policy that sandboxes it), and asks search
@@ -61,7 +61,7 @@ but a copy of the folder elsewhere would not know.
   on 4322, is for its own commands, on this computer only.
 - **Logs:** `journalctl --user -u kuraa -f` on Linux. On macOS, `~/.kuraa/server/kuraa.log`, which
   nothing trims: rotate it with `newsyslog`, or remove it now and then (the server goes on writing a
-  new one after a restart). It says what it is doing ([0506](decisions/0506-a-command-line-that-says-and-helps.md)):
+  new one after a restart). It says what it is doing ([0506](../decisions/0506-a-command-line-that-says-and-helps.md)):
   as it starts, its key, folder and ports, then each workspace as it opens (`[<id>] open: <name>`) and how many
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
@@ -71,7 +71,7 @@ but a copy of the folder elsewhere would not know.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes
   made on two devices at once (`git merge-tree` saying how it is used), while all else works; the
   server says so as it starts, and `server status` names the git it runs
-  ([0151](decisions/0151-the-git-a-server-runs.md)). After installing a newer one,
+  ([0151](../decisions/0151-the-git-a-server-runs.md)). After installing a newer one,
   `systemctl --user restart kuraa`.
 - **How it stands:** `kuraa server status` says the release it runs, since when, how it updates,
   the git it runs, and for each workspace whether it is in, how many members' devices are online, when work last came
@@ -83,18 +83,18 @@ but a copy of the folder elsewhere would not know.
   there too, or reaches it through a tunnel.
 - **Updates:** with `--auto-update` (as its service runs it), it looks every six hours and takes each
   release as it comes out, restarting to it at once, after saving everything and once any workspace
-  being joined is in ([0477](decisions/0477-a-server-restarts-to-an-update-at-once.md)). A release that changes how devices sync is taken as any
+  being joined is in ([0477](../decisions/0477-a-server-restarts-to-an-update-at-once.md)). A release that changes how devices sync is taken as any
   other: devices still on an older release update themselves
-  ([0284](decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
+  ([0284](../decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
   service with `--no-auto-update` and update it by hand. `kuraa update` takes the latest now, for
   the next start, and says if devices on older releases will not sync with it. If a new version fails to start three times, it goes back to the last one that ran well, and
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited to be started
-  put it back ([0136](decisions/0136-what-a-review-of-the-whole-application-found.md)).
+  put it back ([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md)).
 
 Members see whether the server holds their latest work, in its view under **People**, and which
 release it runs, beside its name there and in the list
-([0155](decisions/0155-each-device-says-its-release.md)). One that has
+([0155](../decisions/0155-each-device-says-its-release.md)). One that has
 not for a while is marked *behind*, and members stop relying on it to pass work on. The same view
 says how the server says it stands: the room left on its disk, and when it last took in work, and
 warns when it has stopped taking work in for want of room. If that happens, see that it runs

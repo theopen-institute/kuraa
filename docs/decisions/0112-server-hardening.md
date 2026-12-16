@@ -114,7 +114,7 @@ member could use them too.
 - **`server new-key`**: run while it runs, the server blocks its own key in every workspace it holds;
   run again once stopped, it puts the old key aside and deletes every copy, to be invited again with
   the new one. Before, there was no way but deleting its key by hand, and every owner blocking it.
-- **[Running a server](../running-a-server.md)**, for whoever runs one: what it holds and who can read
+- **[Running a server](../wiki/Running-a-server.md)**, for whoever runs one: what it holds and who can read
   it, what to back up, ports, logs, updates, and what to do when its key or its disk is lost.
 - **The docs** said the API answered only `join` and `list`, named *People and computers*, and listed
   naming a server among readers as to come (0110 made that moot): put right.

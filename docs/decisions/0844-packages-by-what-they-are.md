@@ -26,14 +26,15 @@ the formats. What each was could be told only by reading it: a manifest made a c
    - **`components/`**: every package with a manifest (`kuraa` in its package.json): the features, the formats, the
      providers, the English pack;
    - **`tools/`**: what a component's author builds and tests with, and nothing Kuraa runs: `component-test` and
-     `component-fakes` (published inside it). `drawing-check` was first put here by its name, and moved to `core/` once
-     it was seen that the host and the page depend on it.
+     `component-fakes` (published inside it), and the template a new component starts from (`component-template`, step
+     6). `drawing-check` was first put here by its name, and moved to `core/` once it was seen that the host and the
+     page depend on it.
 
    `packages/` goes. At the root rather than inside it: `packages` is pnpm's word for anything with a package.json,
    and would only have held the four; and each package keeps its depth, so that a path to one changes by a word, not
    by a level.
 2. **A package's group follows from what it is**: a manifest makes it a component; a kit, `text-type` or `feature-ui`,
-   a contract; the rest are the core's but for the two tools, which no program depends on. A component's own contract (its `/contract`:
+   a contract; the rest are the core's but for the tools, which no program depends on. A component's own contract (its `/contract`:
    annotations', coding's, format-pandoc's…) stays with its component: `contracts/` holds the packages that are
    contracts and nothing else.
 3. **Names do not change**: `@kuraa-writer/host` is in `core/host`. What imports a package by its name, the published
@@ -44,8 +45,18 @@ the formats. What each was could be told only by reading it: a manifest made a c
    compatibility check's) reads a package where it was then, in `packages/`, where it is not where it is now.
 5. **The decision records keep the paths they were written with**: each says what was, then. The wiki, the code's
    comments and the configuration say where things are now.
+6. **What was left at the root goes where it belongs** (the owner, on a review of the root, 2026-12-16):
+   - the signer (0743), the Rust program that holds the secret keys apart from the host, from `apps/` to
+     `core/signer`: the host, the `kuraa` command and the desktop app start or link it, and nobody runs it alone, so it
+     is the core's, not a program. It has no package.json, so it is in none of the lists of packages;
+   - the template for a new component, from `templates/component` to `tools/component-template`: what an author
+     starts from is a tool of theirs as `component-test` is. `templates/` goes;
+   - the two pages loose in `docs/`, the guide to running a server and the policy in full, into the wiki
+     (`Running-a-server.md`, `Policy-in-full.md`), so that `docs/` holds the records, the wiki and their pictures. The
+     records' links to them are followed there (a link that broke would say nothing), and one whose words were the old
+     path says the page's name; the rest of their words are left as written.
 
 ## Not decided
 
-- Whether `templates/component`, the template for a new component, belongs in `tools/`. It is no package of Kuraa's own
-  (an author copies it), so it stays where it is.
+- ~~Whether `templates/component`, the template for a new component, belongs in `tools/`.~~ *Settled by step 6*: it
+  does, as `tools/component-template`.

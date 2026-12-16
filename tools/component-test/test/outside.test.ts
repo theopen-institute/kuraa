@@ -47,7 +47,7 @@ beforeAll(() => {
   // The author's component: the template's sources and build, its node_modules what npm would install.
   const component = join(work, 'hello');
   mkdirSync(component);
-  for (const f of ['package.json', 'build.mjs', 'src']) cpSync(join(ROOT, 'templates/component', f), join(component, f), { recursive: true });
+  for (const f of ['package.json', 'build.mjs', 'src']) cpSync(join(ROOT, 'tools/component-template', f), join(component, f), { recursive: true });
   const modules = join(component, 'node_modules');
   mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });
   for (const tgz of readdirSync(packs)) {

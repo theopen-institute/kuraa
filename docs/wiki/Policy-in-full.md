@@ -1,11 +1,11 @@
 # The policy: how every device works it out
 
 A workspace's policy says who is in it, in which groups, with which role, and who may read and change
-what ([0066](decisions/0066-permissions-without-a-centre.md)). Every device holds the policy's
+what ([0066](../decisions/0066-permissions-without-a-centre.md)). Every device holds the policy's
 operations and works the policy out from them alone, from the start it is pinned to
-([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), in one order: the workspace's base's
-([0504](decisions/0504-the-policy-settled.md)), and after it what has come that is not in it yet; where
-there is no base's order, all of them ([0616](decisions/0616-one-evaluator-where-there-is-no-base.md)).
+([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), in one order: the workspace's base's
+([0504](../decisions/0504-the-policy-settled.md)), and after it what has come that is not in it yet; where
+there is no base's order, all of them ([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
 is the whole of how they do it; `core/host/src/peers/judging.ts` (`evaluateInOrder`) and
 `core/host/src/peers/who.ts` (`policyInOrder`) are the code, and
@@ -16,33 +16,33 @@ at random, honest and adversarial.
 
 Each operation is signed by a person's signing key, and names the operations its maker had seen
 (its *parents*). Its ID is the hash of what it says, its parents and its signer, in this workspace.
-The exceptions are a server's own join, a server's `admit` ([0099](decisions/0099-servers.md)), and
-a server's `drop` of its own key ([0112](decisions/0112-server-hardening.md)), signed by the
+The exceptions are a server's own join, a server's `admit` ([0099](../decisions/0099-servers.md)), and
+a server's `drop` of its own key ([0112](../decisions/0112-server-hardening.md)), signed by the
 server's own key, which no person vouched for (a key that signed a server's join is never a
 person's, whatever vouches for it).
 
 | Operation | Says | Who may make it, in the policy all before it makes |
 | --- | --- | --- |
 | `genesis` | the workspace's first admin, its owner | no one: it is the root (below) |
-| `start` | the policy as it stands (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications, the base its order goes on in), which the policy is judged from ([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | the owner the genesis it goes on from names (below) |
+| `start` | the policy as it stands (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications, the base its order goes on in), which the policy is judged from ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | the owner the genesis it goes on from names (below) |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
-| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
+| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
 | `unlink` | an invite link lets no one into its group any more | an admin of the group |
 | `owner` | someone in the workspace is the owner now | the owner |
-| `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
+| `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
 | `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
-| `space` | a space's audience | anyone in the workspace who is in that audience (to make it: with a `nonce`, only where the space's ID is the hash of the workspace, its maker and the nonce; once a space was made so, never again without one: 0121); whoever made it, or the owner (to change it; [0110](decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](decisions/0073-encrypted-spaces.md), step 2b) |
+| `space` | a space's audience | anyone in the workspace who is in that audience (to make it: with a `nonce`, only where the space's ID is the hash of the workspace, its maker and the nonce; once a space was made so, never again without one: 0121); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
-| `publish` | a page published for anyone with its link ([0268](decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
+| `publish` | a page published for anyone with its link ([0268](../decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
 | `unpublish` | a page is taken away, its ID for good: no `publish` of it after brings it back | whoever may publish its file |
 
-Operations made before [0078](decisions/0078-restrictive-wins.md) are no longer read
-([0163](decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
+Operations made before [0078](../decisions/0078-restrictive-wins.md) are no longer read
+([0163](../decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
 genesis, an operation naming someone by email (`email:`), and a join by a grant from before links
 were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`), trustee rotations
-(`trot`), or rotations naming trustees. Since [0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md),
+(`trot`), or rotations naming trustees. Since [0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md),
 step 5, nor are `rules` operations, the `held`, `add`, `remove` and `witness` records, or a join by a link with no key
 of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or counts for nothing.
 
@@ -57,7 +57,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
    after the last of them, the same on every device; one whose parents never come is left out. A key
    revoked by a device of its own person counts only where that device had seen what it signed
-   ([0708](decisions/0708-four-holes-in-the-identity-closed.md)).
+   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **One order.** The base's, and after it what has come that is not in it yet. Where there is no base's
    order, and for what has come after it, the records are placed as a workspace moves into its base
    (`movingOrder`): who is who first; the operations parents first, then the lowest ID among those ready
@@ -74,7 +74,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    link revoked, or for one person and used before; …).
 
 Before 0504 (and where there was no base, before 0616), two operations made at the same time were
-settled by what gives less ([0078](decisions/0078-restrictive-wins.md): a removal beat what the one
+settled by what gives less ([0078](../decisions/0078-restrictive-wins.md): a removal beat what the one
 removed did at once, out beat member beat admin, an unlink beat a join by its link, the lower of two
 handovers, rules narrowed together). Each device now judges by the one order instead.
 
@@ -85,11 +85,11 @@ workspace with their cutoff (the commits of theirs that still count: the write g
 other).
 
 There is no step for keeping an admin: the owner cannot be made a member, taken out or leave, so the
-workspace always has one ([0070](decisions/0070-an-owner.md)).
+workspace always has one ([0070](../decisions/0070-an-owner.md)).
 
 ## A start
 
-The policy is judged from a `start` ([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), as it
+The policy is judged from a `start` ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), as it
 once was from a genesis: what came before it is not judged, and what comes after is, by the rules above, one set of
 them (there are no versions of them since). A new workspace has its start straight after its genesis, by the same key,
 its owner its one admin. A device pins the start, and every invite link names it.
@@ -105,7 +105,7 @@ device comes back by a link made under the start, as anyone new.
 A workspace pinned to a genesis with no start was never started, and is judged no more: its policy waits for its owner
 (`waiting`), the genesis's owner its one admin and the keys its owner dropped out, nothing else counting, and no
 operation but a start can be made in it. Its owner begins it again from nothing, a start of their own after its genesis;
-anyone else may found it again ([0688](decisions/0688-a-workspace-founded-again.md)), from nothing too.
+anyone else may found it again ([0688](../decisions/0688-a-workspace-founded-again.md)), from nothing too.
 
 ## What always holds
 
@@ -118,7 +118,7 @@ holds, in any order a base might settle on and in the one with no base:
   all; with no base, the same operations in any order they came in.
 - **Settled stays settled.** Nothing later in the order changes how one before it was judged.
 - **One owner, an admin.** The workspace has exactly one owner, an admin; so always an admin. The
-  owner reads every space ([0110](decisions/0110-the-owner-reads-everything.md)).
+  owner reads every space ([0110](../decisions/0110-the-owner-reads-everything.md)).
 - **Groups inside the workspace.** No one outside the workspace is in any group; no one never let in
   is in any.
 - **Only people's word.** No operation by a key that is no one's counts, but a server's own join, a
@@ -138,9 +138,9 @@ holds, in any order a base might settle on and in the one with no base:
 
 ## Servers
 
-A server ([0099](decisions/0099-servers.md)) is a key no person vouched for, in the workspace as
+A server ([0099](../decisions/0099-servers.md)) is a key no person vouched for, in the workspace as
 itself by its own `join` (role `server`). It reads everything in the workspace, every space too
-([0110](decisions/0110-the-owner-reads-everything.md): before, only a space whose audience named its
+([0110](../decisions/0110-the-owner-reads-everything.md): before, only a space whose audience named its
 key); it may change nothing, whatever the rules say
 or where they say nothing, not even a file named for it; it is in no group (a grant naming it counts
 for nothing, and its join takes it out of any a grant before it put it in). Nothing else
@@ -155,7 +155,7 @@ refuses the join.
 ## A document's own files
 
 A path in a folder named as a file with an extension, then `.files` (`ch/report.md.files/bay.jpg`), is
-one of that document's own files ([0109](decisions/0109-a-documents-own-files.md)). Who may change it is
+one of that document's own files ([0109](../decisions/0109-a-documents-own-files.md)). Who may change it is
 worked out up the tree as for any path, with the document counted between its files' folder and the
 folder the two are in (`permissionPaths`: itself, `ch/report.md.files/`, `ch/report.md`, `ch/`, `''`).
 So whoever may change a document may change its files, and a document's own permission is theirs. It
@@ -166,7 +166,7 @@ Who reads one is its space's, as for any file: the host keeps a document's own f
 
 A file whose name is `@` and an identity ID, with any extension (`@7f3a…e1.jsonld`), in a folder
 beside a document (`p01.md.annotations/`: the document's name and a dotted ending, the document
-there), is that person's own ([0082](decisions/0082-annotations.md): annotations are their
+there), is that person's own ([0082](../decisions/0082-annotations.md): annotations are their
 authors'). The policy needs no operation for it, and knows no feature: `mayWrite` says that only
 its owner may change it, wherever they read it (in the workspace's own files: anyone in the
 workspace; in a space's history, its audience), and that no one else may, whatever the rules say,
@@ -196,9 +196,9 @@ the commits the device has now as its cutoff).
 
 ## Which devices are in
 
-Not an operation of its own ([0072](decisions/0072-ranks-devices-and-changes-not-kept.md)): a device
+Not an operation of its own ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)): a device
 is in the workspace where it signs with a key (its `signs` record), a person stated that key as a
-device of theirs ([0702](decisions/0702-one-holder-and-devices.md)), the policy has that person in the workspace, and the key is neither dropped nor revoked; or where it
+device of theirs ([0702](../decisions/0702-one-holder-and-devices.md)), the policy has that person in the workspace, and the key is neither dropped nor revoked; or where it
 signs with a key the policy has as a server (and no person vouched for it). Who a server's device is,
 where a person's has its person: the server's key. It is out
 where its key is dropped or revoked, or its person was taken out (or left); a device whose person is
@@ -216,7 +216,7 @@ when it does (`admit`), and a link revoked is unlinked.
 
 A workspace with no genesis pinned has no policy: it counts no operation, and none can be made in
 it. Workspaces from before 0066 were such, and were founded again by their owners (0078); since
-[0163](decisions/0163-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
+[0163](../decisions/0163-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
 not founded again.
 
 ## What it does not decide

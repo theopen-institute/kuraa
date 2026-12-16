@@ -12,7 +12,7 @@ playwright-report/
 apps/tauri/build/
 apps/tauri/vendor/
 apps/tauri/src-tauri/target/
-apps/signer/target/
+core/signer/target/
 apps/tauri/src-tauri/staged/
 apps/tauri/src-tauri/binaries/
 apps/tauri/src-tauri/gen/

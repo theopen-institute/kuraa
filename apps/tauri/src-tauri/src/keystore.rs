@@ -14,7 +14,7 @@
 // with the person's presence (0578: `unlock`, presence.rs), for an act they started, never by `get`: no call of the
 // host's reads it without the system asking that it is them.
 //
-// The app's signer (0743, step 2: apps/signer) holds this device's signing and box keys, and the identity's for an act
+// The app's signer (0743, step 2: core/signer) holds this device's signing and box keys, and the identity's for an act
 // you start: read into it from the store (`hold`, `unlockHold`) or made there (`make`), never given to the host, which
 // asks the signer by their public halves over the channel it was started with (host.rs). `get` gives none of them.
 use std::collections::HashMap;

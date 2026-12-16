@@ -1,6 +1,6 @@
 # Servers
 
-How to look after one once it runs is in [Running a server](../running-a-server.md).
+How to look after one once it runs is in [Running a server](Running-a-server.md).
 
 ## A server that updates itself
 
@@ -83,7 +83,7 @@ kuraa help server                                                       # every 
 
 Each command explains itself: `kuraa server help <command>`, or `<command> --help`. Running, a server says
 what it does in its log: each workspace as it opens, each member's device as it connects and goes, and once an hour
-how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
+how it stands ([Running a server](Running-a-server.md#ports-logs-and-updates)).
 
 It lists the workspaces it holds in `.kuraa-workspaces.json`, beside them in its workspaces folder. Starting, it puts
 right what a stop left there ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)): a folder of a join cut
@@ -216,7 +216,7 @@ nothing but their recovery key finds it. It answers only whoever signs with that
 identity's log, the workspaces of theirs it holds, and what their settings are taken by. Its web side says the key it
 waits under in `/auth/api/info` (`meet`), for a device given its address instead.
 
-Before running one for others, read [Running a server](../running-a-server.md): what it holds
+Before running one for others, read [Running a server](Running-a-server.md): what it holds
 (everything, every space too, but in a sealed workspace nothing it can read), who can read it, what to back up, and what to do when its key or its
 disk is lost.
 

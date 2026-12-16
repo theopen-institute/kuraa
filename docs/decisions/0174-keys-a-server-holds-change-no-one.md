@@ -10,7 +10,7 @@ area: people
 
 > Answers [0137](0137-before-a-public-release.md)'s *A server keeps keys that sign as the people signed
 > in to it*, as [0170](0170-signing-in-to-a-server-from-a-browser.md) left room for. Changes what counts:
-> rules 14 ([docs/policy.md](../policy.md)), `PROTOCOL` 15.
+> rules 14 ([Policy in full](../wiki/Policy-in-full.md)), `PROTOCOL` 15.
 
 **Status: built (steps 1 to 3).** Asked how the server and browser would hold keys, the owner
 was shown: a key a server holds marked as one, and only keys that need the person present (in the

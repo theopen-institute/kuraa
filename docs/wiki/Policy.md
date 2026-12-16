@@ -8,7 +8,7 @@ that settle the order have a part of it, that part is settled and never changes 
 ([0504](../decisions/0504-the-policy-settled.md)). So every device reaches the same policy, and a change made
 late, on a device long offline, can take back nothing that was settled before it. This page explains how. How
 the app shows the policy (People, Permissions, invite links) is in [Working together](Working-together.md);
-the operations in full are in [docs/policy.md](../policy.md), with the code in
+the operations in full are in [Policy in full](Policy-in-full.md), with the code in
 `core/host/src/peers/judging.ts` (`evaluateInOrder`) and `core/host/src/peers/who.ts` (`policyInOrder`).
 
 ## What the policy says
@@ -65,7 +65,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Publish, and taking a page down | `publish`, `unpublish` |
 | Sealing the workspace, the owner's alone (from the start since [0778](../decisions/0778-every-workspace-sealed-without-asking.md); one made before, by its owner's device as it opens), and a reader agreeing to whom someone who does not read a file added to its readers (`POST /api/audience/agree`) ([0073](../decisions/0073-encrypted-spaces.md)) | `sealed`, once; the agreement a `space` saying its audience again |
 
-Who may make which is the table in [docs/policy.md](../policy.md#operations).
+Who may make which is the table in [Policy in full](Policy-in-full.md#operations).
 
 ## How it travels between devices
 
@@ -151,7 +151,7 @@ is in the order. Going through it, every device does the same:
    not seen counts for nothing, before the revocation in the order too, settled or not
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [0801](../decisions/0801-the-identity-played-on-several-devices.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
-   everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
+   everything before it in the order makes ([the table](Policy-in-full.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
    made an admin of (and those its start names) and the spaces made are as far as the order has come, never
    what comes after. A change about someone who was ever an admin (or the owner) counts only from the owner

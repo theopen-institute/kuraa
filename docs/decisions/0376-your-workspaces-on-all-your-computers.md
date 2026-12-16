@@ -19,7 +19,7 @@ automatically join, just give the list and make it easy to join when deciding to
 ## What was there
 
 - **Being in a workspace is a person's, not a computer's.** A device is in where it signs with a key
-  its person vouched for and the policy has that person in ([policy](../policy.md), *Which devices
+  its person vouched for and the policy has that person in ([policy](../wiki/Policy-in-full.md), *Which devices
   are in*; [0072](0072-ranks-devices-and-changes-not-kept.md)). Each computer of yours has such a key
   ([0035](0035-identities-and-signing-keys.md)), so once you are in, another computer of yours needs no
   invite. It needs only to know the workspace and to reach a device to copy from.

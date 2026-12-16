@@ -14,7 +14,7 @@ changes: [0072]
 > kept ([0075](0075-review-fixes.md): legacy geneses and seals), who owns one ([0070](0070-an-owner.md)),
 > and removes trustees, escrow, verifiers with their attestations, and email invites ([0066](0066-permissions-without-a-centre.md)
 > step 6, [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md)).
-> [docs/policy.md](../policy.md) says it all exactly. `PROTOCOL` is now 7: devices running an older
+> [Policy in full](../wiki/Policy-in-full.md) says it all exactly. `PROTOCOL` is now 7: devices running an older
 > kuraa work the policy out differently, so they do not sync with these until updated.
 
 > Superseded in part by [0163](0163-legacy-gone-and-libraries.md): workspaces from before 0066 are

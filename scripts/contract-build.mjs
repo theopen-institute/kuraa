@@ -7,9 +7,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 
-// Read from the package's folder, where tsup runs: tsup bundles its config with this file, so neither's own address is
-// where it was written.
-const SHARED = JSON.parse(readFileSync(join(process.cwd(), '../host/shared-modules.json'), 'utf8')).modules;
+// Read from the package's folder, where tsup runs (two levels down, `components/<name>`, `core/editor`: 0844): tsup
+// bundles its config with this file, so neither's own address is where it was written.
+const SHARED = JSON.parse(readFileSync(join(process.cwd(), '../../core/host/shared-modules.json'), 'utf8')).modules;
 const exact = SHARED.map((m) => m.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|');
 
 /**

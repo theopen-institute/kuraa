@@ -102,9 +102,9 @@ jobs:
       # The shell's own tests (which pages are the app's, which builds ask for a password to update).
       - run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml
       # The signer's (0743): its asks answered as the host's own signer answers them (fixtures/signer/vectors.json).
-      - run: cargo test --manifest-path apps/signer/Cargo.toml
+      - run: cargo test --manifest-path core/signer/Cargo.toml
       # And as a program, asked by a host over the channel it is started with, on each platform's (signerPipe.test.ts), and started by one as a server starts it (signerProgram.test.ts).
-      - run: cargo build --manifest-path apps/signer/Cargo.toml
+      - run: cargo build --manifest-path core/signer/Cargo.toml
       - run: pnpm exec vitest run core/host/test/signerPipe.test.ts core/host/test/signerProgram.test.ts
       - run: node apps/tauri/scripts/build.mjs --test
       # The tests make commits: git needs someone to make them as.

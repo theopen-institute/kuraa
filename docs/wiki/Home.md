@@ -30,7 +30,7 @@ design doc are recorded in the [decision records](../decisions/).
 - [Running a host](Running-a-host.md): `pnpm host` and its options
 - [Many workspaces: a hub](Workspaces-and-hubs.md)
 - [Servers](Servers.md): one that updates itself, and one in your workspaces; looking after one is
-  [Running a server](../running-a-server.md)
+  [Running a server](Running-a-server.md)
 - [The policy](Policy.md): who is in and who may do what, how every device works it out, and how it
   travels between them
 - [Keys and codes](Keys-and-codes.md): every key and code Kuraa makes or uses, where each is kept, and what it does

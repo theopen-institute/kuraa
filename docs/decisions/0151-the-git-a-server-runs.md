@@ -42,5 +42,5 @@ devices failed with `git merge-tree failed: usage: git merge-tree <base-tree> <b
   ([0052](0052-the-server-updates-itself.md)'s launcher) for something no release changes. Everything but merging works with an older git, and members' devices merge
   meanwhile; so it starts, and says what to do.
 - **Written down.** The README's requirements and a server's install steps say git 2.38 or later;
-  [Running a server](../running-a-server.md) says what an older one does, and how to take a newer
+  [Running a server](../wiki/Running-a-server.md) says what an older one does, and how to take a newer
   one into the running service.

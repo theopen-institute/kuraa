@@ -100,7 +100,7 @@ export function kitVersions(readThere, since, at) {
  * and the templates', each as `<file>: "<range>"`.
  */
 export function rangesNotTaking(read, at, kit, version) {
-  const files = [...PACKAGE_FOLDERS, 'templates'].filter((top) => existsSync(join(ROOT, top))).flatMap((top) => readdirSync(join(ROOT, top), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${top}/${d.name}/package.json`));
+  const files = PACKAGE_FOLDERS.filter((top) => existsSync(join(ROOT, top))).flatMap((top) => readdirSync(join(ROOT, top), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${top}/${d.name}/package.json`));
   return files.flatMap((file) => {
     const text = read(at, file);
     const range = text ? JSON.parse(text).peerDependencies?.[kit] : undefined;

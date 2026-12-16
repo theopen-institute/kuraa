@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-293 not decided and 385 left for later, in 322 records.
+295 not decided and 385 left for later, in 323 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 34
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -2286,6 +2286,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#later)):
 
 - Browsers drop old systems too (Chromium plans to drop macOS 12): where none here runs, this way out goes with it, and only updating is left.
+
+### [0852](0852-a-releases-files-named-one-way.md) A release's files named one way, and only those something reads
+
+*Not decided* ([Not decided](0852-a-releases-files-named-one-way.md#not-decided)):
+
+- Whether to keep building for Intel Macs: macOS 26 is the last for them.
+- Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
 
 ## How Kuraa is made
 

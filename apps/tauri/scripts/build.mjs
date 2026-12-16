@@ -1,11 +1,11 @@
 // Builds the Tauri app (decision 0127), once scripts/stage.mjs has gathered what
 // it carries: `tauri build` for this platform, then, on a Mac, package-mac.mjs
-// (signing, notarizing, the zip and DMG, the update files).
+// (signing, notarizing, the DMG, the update files).
 //
 //   node scripts/build.mjs           the app, for release (what it updates from: KURAA_UPDATES)
 //   node scripts/build.mjs --test    the app the desktop tests drive (src/testing.rs), never released: on a Mac
 //                                    its bundle; elsewhere target/release/Kuraa, its resources beside it
-//   node scripts/build.mjs --app     on a Mac, the app alone, signed, without the downloads (the DMG, zip and
+//   node scripts/build.mjs --app     on a Mac, the app alone, signed, without the downloads (the DMG and
 //                                    update files): what pnpm edge runs
 //
 // Updates: KURAA_UPDATES says where the app looks for newer releases, as for the

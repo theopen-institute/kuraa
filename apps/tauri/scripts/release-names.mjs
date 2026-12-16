@@ -1,0 +1,34 @@
+// What each file of a release is called (decision 0852): one way of naming them, so the release's page reads as
+// three groups, what people download, servers' archives, and what installed copies update from:
+//
+//   Kuraa-<version>-<platform>.dmg | -setup.exe | .AppImage | .deb | .rpm    for people to install
+//   kuraa-server-<version>-<platform>.tar.gz (and .sig)                       a server (scripts/build-server.mjs)
+//   latest.json                                                               what installed copies ask for first
+//   update-<version>-<platform>.app.tar.gz                                    a Mac's whole app, for its updater
+//   update-<version>-<platform>.code.json | .code.tar.br                      the code alone (0145)
+//
+// <platform> is mac, windows or linux, then arm64 or x64, the same words for every file (Tauri's bundler names its
+// own amd64, x86_64, aarch64; Node's, darwin and win32). The version stays in each name between dashes: a Mac's update
+// is taken only as the version its signed comment's file name holds (0243, updates.rs signed_as).
+
+/** A build target (mac-arm64, win-x64, linux-x64, …, as shell-fingerprint.mjs's hereTarget) as a release names it. */
+export function platformName(target) {
+  const [os, cpu] = target.split('-');
+  const named = { mac: 'mac', darwin: 'mac', win: 'windows', win32: 'windows', windows: 'windows', linux: 'linux' }[os];
+  const arch = { arm64: 'arm64', aarch64: 'arm64', x64: 'x64', x86_64: 'x64', amd64: 'x64' }[cpu];
+  if (!named || !arch) throw new Error(`No release name for the platform ${target}`);
+  return `${named}-${arch}`;
+}
+
+/** What people download to install Kuraa: `kind` is dmg, setup.exe, AppImage, deb or rpm. */
+export function downloadName(version, target, kind) {
+  const ext = { dmg: '.dmg', 'setup.exe': '-setup.exe', AppImage: '.AppImage', deb: '.deb', rpm: '.rpm' }[kind];
+  if (!ext) throw new Error(`No download of the kind ${kind}`);
+  return `Kuraa-${version}-${platformName(target)}${ext}`;
+}
+
+/** What installed copies update from: `kind` is app.tar.gz (a Mac's whole app), code.json or code.tar.br (0145). */
+export function updateName(version, target, kind) {
+  if (!['app.tar.gz', 'code.json', 'code.tar.br'].includes(kind)) throw new Error(`No update of the kind ${kind}`);
+  return `update-${version}-${platformName(target)}.${kind}`;
+}

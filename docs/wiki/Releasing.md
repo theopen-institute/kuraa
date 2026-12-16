@@ -78,11 +78,12 @@ once, on the release commit; once it passes on a commit with a version tag, the 
 the release once it passes.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
-2. **draft**: a draft GitHub release, with the notes from the tag's message (a pre-release for
-   a tag with a `-`: installed apps never update to one).
+2. **draft**: a draft GitHub release, with the notes from the tag's message and, below them, which file
+   to download (a pre-release for a tag with a `-`: installed apps never update to one).
 3. **build**: the desktop app for macOS (Apple silicon and Intel, signed and notarized), Windows and
-   Linux (x64 and Arm), each started once, then added to the draft; **manifests**: what the release
-   tells installed copies (`latest.json`, and the Electron app's `.yml` files); **server**: the server
+   Linux (x64 and Arm), each started once, then added to the draft, named as
+   [0852](../decisions/0852-a-releases-files-named-one-way.md) says; **manifests**: what the release
+   tells installed copies (`latest.json`, with each update's signature); **server**: the server
    on its own ([above](Servers.md#a-server-that-updates-itself)), signed with the release key.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers
    update to it within hours. Then origin's `main` is brought to the release commit

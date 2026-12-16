@@ -257,7 +257,8 @@ export const identityStrings = {
   }),
   onDevice: messages('core', {
     /** The welcome's last offer, where others are kept on this device. */
-    whoIs: 'Use an identity key already on this computer',
+    whoIs: 'Continue as someone already on this computer',
+    whoIsAbout: 'Kuraa on this computer already knows these people. Choose your name to carry on as you left it.',
     switching: (name: string) => `Signing in as ${name}…`,
     /** Settings › You. */
     signOut: 'Sign out…',

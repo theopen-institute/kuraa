@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 123 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 129 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 50 records
@@ -692,7 +692,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0616](0616-one-evaluator-where-there-is-no-base.md) | One evaluator: the policy in one order where there is no base too | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md) |
 | [0620](0620-a-vault-the-server-cannot-open.md) | A third way to keep your identity: in a vault the server cannot open | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
-| [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md) |
+| [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md), [0854](0854-the-welcome-in-two-parts.md) |
 | [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0805](0805-a-passkey-added-by-mail-waits.md) |
 | [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0766](0766-fields-and-settings-for-every-file.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) |
@@ -701,7 +701,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0660](0660-the-settings-key-kept.md) | The settings key kept | done |
 | [0665](0665-the-keys-small-fixes.md) | The keys' small fixes | done |
 | [0670](0670-the-removals-gaps.md) | The removals' gaps | done; changed by [0799](0799-a-device-held-back-under-load.md) |
-| [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done |
+| [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done; changed by [0854](0854-the-welcome-in-two-parts.md) |
 | [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) | A hello names its workspace only to its own | done |
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
@@ -764,6 +764,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
+| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
 
 ## Hosts, hubs and servers
 

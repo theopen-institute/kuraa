@@ -5,6 +5,10 @@ changes: [0640]
 ---
 # 0672 · A quieter welcome, with identities already here last
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0854](0854-the-welcome-in-two-parts.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-12); built.** It changes [0640](0640-the-welcome-says-what-kuraa-is.md)'s
 words beneath each field and beneath its two links, and moves [0402](0402-signing-out-of-a-device.md)'s *Who is using
 Kuraa?*.

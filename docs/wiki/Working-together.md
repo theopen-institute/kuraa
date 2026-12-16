@@ -263,7 +263,10 @@ computer, which their identity vouches for, so `git log --show-signature` and th
 wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)), and every device judges each commit by its
 signer's permissions (above). Your identity is made as
 you say who you are, in the welcome, never from a name merely kept
-([0637](../decisions/0637-someone-new-starts-afresh.md)); Settings › **You** says whom you are signed in
+([0637](../decisions/0637-someone-new-starts-afresh.md)); beneath its **Start writing**, **I already use Kuraa** leads
+to the ways in for someone with an identity already, each said plainly: another device of theirs, their recovery key,
+a server account, or someone already on this computer
+([0854](../decisions/0854-the-welcome-in-two-parts.md)); Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
 ([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows four

@@ -50,8 +50,10 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     // Signed out: the welcome for whoever uses the device next, with no name taken from the link, and Ada to choose.
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     const who = welcome.getByTestId('who-is');
+    await expect(welcome.getByLabel('Your name')).toHaveValue('', { timeout: 30_000 });
+    // Ada among the ways in for someone who already uses Kuraa (0854).
+    await welcome.getByTestId('welcome-existing').click();
     await expect(who).toBeVisible({ timeout: 30_000 });
-    await expect(welcome.getByLabel('Your name')).toHaveValue('');
     expect(people.signedIn()).not.toBe(adaF);
 
     // Her page kept nothing at this address (the desktop app's hub takes a new port each run, and a browser keeps a
@@ -120,6 +122,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
 
     // Signed out, her keys gone: her name still offered, to sign in again.
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    await welcome.getByTestId('welcome-existing').click({ timeout: 30_000 });
     const her = welcome.getByTestId('who-is:Ada');
     await expect(her).toContainText('signs in again', { timeout: 30_000 });
     expect(await readPerson(people.personFileOf(adaF))).toBeNull();

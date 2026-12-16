@@ -292,6 +292,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     notice.value = { kind: 'warn', text: S.app.inCloud(w.name, w.cloud), ...(actions ? { actions } : {}) };
   });
 
+  // A copy waiting for its history (0846): said once each time it is opened while it waits, and taken back once it has come.
+  let awaitingSaid: { id: string; text: string } | null = null;
+  watch([ready, chosen, hub], () => {
+    const id = ready.value ? chosen.value : null;
+    const w = id ? hub.value?.find((x) => x.id === id) : undefined;
+    if (!w?.awaiting) {
+      if (awaitingSaid && notice.value?.text === awaitingSaid.text) notice.value = null;
+      if (id !== awaitingSaid?.id) awaitingSaid = null;
+      return;
+    }
+    if (awaitingSaid?.id === w.id) return;
+    awaitingSaid = { id: w.id, text: S.app.awaitingHistory(w.name) };
+    notice.value = { kind: 'info', text: awaitingSaid.text };
+  });
+
   /** Move a workspace's folder out of the cloud service's, into the host's folder for workspaces (0103). */
   async function moveOutOfCloud(id: string) {
     const w = hub.value?.find((x) => x.id === id);

@@ -237,6 +237,8 @@ export const shellStrings = {
     folderKept: (name: string, path: string) => `The folder of ${quote(name)} is kept for 30 days at ${path}, then deleted.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
     inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
+    /** A copy that holds none of the workspace's history yet (0846). */
+    awaitingHistory: (name: string) => `${quote(name)} is still being copied from its other devices. You can write in it once its history has come, as soon as one of them is online.`,
     moveOutOfCloud: 'Move it…',
     moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)}${from ? ` from ${from}` : ''} into ${into}? R packages its code uses are reinstalled on its next run.`,
     move: 'Move',

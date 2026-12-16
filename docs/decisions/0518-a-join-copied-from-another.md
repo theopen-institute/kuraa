@@ -5,6 +5,10 @@ changes: [0050, 0099, 0515]
 ---
 # 0518 · A join copied from another device, and the words' handover said
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0846](0846-a-copy-holds-the-workspaces-history.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08), of someone joining by three words whose join stalled while the dialog said *"Done:
 > the other computer has it"*: *"Yes, do that. Also provide more striking visual feedback to the computer providing
 > the words that the link has been made."*

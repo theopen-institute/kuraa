@@ -14,6 +14,7 @@
 // every device anew. Steps are told to `progress` as they happen.
 import { mkdir, readdir } from 'node:fs/promises';
 import { writeAtomic } from '../base/files.js';
+import { awaitHistory } from '../base/historyAwaited.js';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
@@ -281,42 +282,68 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       return { branch: welcomes.first!.branch, remote: link.remote!, from: link.remote!, fromServer: !people.has(link.key), device: link.key };
     };
     // The first to let it in first (at the queue's head), then any other that did, then one connected, then one yet to.
-    const next = async (ms: number) => (await welcomes.next(0)) ?? (await connected()) ?? (await welcomes.next(ms));
-    const { branch, remote, from } = await copyFromAny(next, async ({ branch, remote, from, fromServer, device }) => {
-      stopIf(o.signal);
-      tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
-      // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
-      let logged = '';
-      const copying = (said: string) => {
-        tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied: said });
-        const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
-        const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
-        if (mark && mark !== logged) {
-          logged = mark;
-          log(`copying from ${from}: ${said}`);
-        }
-      };
-      if (!(await node.fetch(remote, { progress: copying }))) {
+    // A server of a sealed workspace offers none of its history in the clear (0757): a device of someone in it may yet,
+    // looked for a moment (EMPTY_MS) before the copy starts with none (0846).
+    let emptyFrom: Source | null = null;
+    const next = async (ms: number) => (await welcomes.next(0)) ?? (await connected()) ?? (await welcomes.next(emptyFrom ? Math.min(ms, EMPTY_MS) : ms));
+    let copied: Source;
+    try {
+      copied = await copyFromAny(next, async (source) => {
+        const { branch, remote, from, fromServer, device } = source;
         stopIf(o.signal);
-        return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
-      }
-      // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
-      // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
-      // A server of a sealed workspace holds none of its history in the clear (0757), and offers none: nothing to judge.
-      if (fromServer && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) return null;
-      if (fromServer) {
-        const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
-        if (why) return `Could not join: the copy ${from} (a server) offered ${why}`;
-      }
-      return null;
-    }, { waitMs: ANOTHER_MS, log });
+        tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
+        // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
+        let logged = '';
+        const copying = (said: string) => {
+          tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied: said });
+          const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
+          const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
+          if (mark && mark !== logged) {
+            logged = mark;
+            log(`copying from ${from}: ${said}`);
+          }
+        };
+        if (!(await node.fetch(remote, { progress: copying }))) {
+          stopIf(o.signal);
+          return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
+        }
+        if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`))) {
+          // A server of a sealed workspace holds none of its history in the clear (0757), and offers none: its history
+          // comes from the sealed packs, unless a device of someone in it offers it first.
+          if (fromServer && (await node.identity.policy()).sealed) {
+            emptyFrom ??= source;
+            return `${from} (a server) carries the workspace sealed, and offers none of its history in the clear`;
+          }
+          // Anyone else's that brought none of it: no copy (0846), as one that stopped is not.
+          return `Could not copy the workspace from ${from}: it sent none of its history`;
+        }
+        // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
+        // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
+        if (fromServer) {
+          const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
+          if (why) return `${REFUSED}the copy ${from} (a server) offered ${why}`;
+        }
+        return null;
+      }, { waitMs: ANOTHER_MS, log });
+    } catch (e) {
+      stopIf(o.signal);
+      // Let in, and no copy came (0846): the copy starts with none of its history, and waits for it as its host syncs,
+      // from whichever device of the workspace holds it, after a restart too; nothing is written in it meanwhile
+      // (HISTORY_AWAITED). Not where a copy was refused: a join that would take what it refused fails, as ever.
+      if ((e as Error).message.startsWith(REFUSED)) throw e;
+      log(`no copy of the workspace's history came (${(e as Error).message}): this copy starts with none, and waits for it from the workspace's devices`);
+      copied = emptyFrom ?? welcomes.first!;
+    }
+    const { branch, remote, from } = copied;
     stopIf(o.signal);
-    // Let in by a server of a sealed workspace alone (0757): no branch fetched. The copy starts empty on its branch, and
-    // brings the history in from the everyone-space's sealed packs, which the server carries, opened by the key in the
+    // No branch fetched (0757, 0846): the copy starts empty on its branch, and its history comes as its host syncs, from
+    // the devices that hold it, or from the everyone-space's sealed packs, which carriers keep, opened by the key in the
     // link (Members.historyKeyed) or by a member's device sealing it for this one.
-    if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
+    if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`))) {
       await writeAtomic(join(await git.gitDir(), 'HEAD'), `ref: refs/heads/${branch}\n`);
-      log(`joined: ${dir} on ${branch}, let in by ${from}, which carries the workspace sealed: its history comes from the sealed packs`);
+      // Nothing written in it until some of the workspace's history is here (0846): what was would begin a history of its own.
+      await awaitHistory(stateDir);
+      log(`joined: ${dir} on ${branch}, let in by ${from}: its history comes from the workspace's devices${(await node.identity.policy()).sealed ? ' or its sealed packs' : ''}`);
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
       log(`joined: ${dir} on ${branch}, let in by ${from}`);
@@ -338,6 +365,15 @@ interface Source { branch: string; remote: string; from: string; fromServer: boo
 
 /** How long a join whose first copy stopped, with no other device to copy from, waits for one (0518). */
 const ANOTHER_MS = 20_000;
+
+/**
+ * How long a join let in by a server of a sealed workspace, which offers none of its history in the clear, looks for a
+ * device of someone in it that does, before it starts with none, to come from the sealed packs (0846).
+ */
+const EMPTY_MS = 5_000;
+
+/** What a first copy refused says first (Could not join: …): a join with it fails, never left waiting (0846). */
+const REFUSED = 'Could not join: ';
 
 /** Things as they come, each taken once: waited for a while where none is here yet. */
 export class Arrivals<T> {
@@ -617,6 +653,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     let sealedWait = false;
     if (o.keep && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
       log(`copied: ${dir} on ${branch}, from ${fromName}, which carries the workspace sealed: its history comes from the sealed packs`);
+      // Nothing written in it until some of its history is here (0846), as a join's.
+      await awaitHistory(stateDir);
       sealedWait = true;
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);

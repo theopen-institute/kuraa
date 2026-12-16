@@ -135,6 +135,14 @@ export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.Proc
  * a password or accept a host key; with no credentials, fail and say so.
  */
 /** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
+/**
+ * The id git gives an object of this kind and these bytes (0860: a copy of a damaged commit or tree checked by it): by
+ * SHA-1, or SHA-256 where `length` (the id's, in hex) is 64.
+ */
+export function objectId(type: string, data: Buffer, length = 40): string {
+  return hashing(length === 64 ? 'sha256' : 'sha1').update(`${type} ${data.length}\0`).update(data).digest('hex');
+}
+
 export function blobId(text: string | Buffer): string {
   const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
   return hashing('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');

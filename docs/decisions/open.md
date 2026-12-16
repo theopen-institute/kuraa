@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 389 left for later, in 326 records.
+296 not decided and 387 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 99
+- [Sync, history and backups](#sync-history-and-backups): 98
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
@@ -1535,13 +1535,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
 
-### [0826](0826-history-checked-and-mended.md) This device's history checked, and mended from whole copies
-
-*Later* ([Later](0826-history-checked-and-mended.md#later)):
-
-- A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it has (not how a fetch is asked now, which counts on what is here being whole).
-- A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
-
 ### [0829](0829-carrying-apart-from-past-versions.md) Carrying apart from past versions
 
 *Not decided* ([Not decided](0829-carrying-apart-from-past-versions.md#not-decided)):
@@ -1594,6 +1587,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The old log stays in the device's own store, and on its carriers, while its person reads the space.
 - The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to a new log.
+
+### [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) Damaged commits, trees and packs mended from the whole history
+
+*Not decided* ([Not decided](0860-damaged-commits-and-packs-mended-from-the-whole-history.md#not-decided)):
+
+- Whether a device should say "I have these" for the commits whose whole reach it has just read whole, so that the pack is smaller than the whole history.
 
 ## Identity, keys and permissions
 

@@ -470,6 +470,10 @@ export class ProgramRepository implements Repository {
     return this.git.out(['hash-object', '-w', '--stdin'], { input: bytes });
   }
 
+  writeObject(type: 'blob' | 'tree' | 'commit' | 'tag', data: Buffer): Promise<string> {
+    return this.git.out(['hash-object', '-w', '--literally', '-t', type, '--stdin'], { input: data });
+  }
+
   async writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]> {
     if (!contents.length) return [];
     await mkdir(tmpDir, { recursive: true });
@@ -807,8 +811,8 @@ export class ProgramRepository implements Repository {
     if (code !== 0) throw new Error(`git index-pack refused the pack: ${said.trim()}`);
   }
 
-  quarantine(): Promise<Quarantine> {
-    return quarantineOf(this, (dir) => ProgramRepository.at(dir));
+  quarantine(o?: { alone?: boolean }): Promise<Quarantine> {
+    return quarantineOf(this, (dir) => ProgramRepository.at(dir), o);
   }
 
   async unpack(ids: string[], from: Repository): Promise<void> {

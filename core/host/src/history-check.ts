@@ -7,11 +7,15 @@
 // - in full once a week, each file read too, libgit2 checking it against its id.
 // A file not here or damaged, and not let go of on purpose (0756), is fetched again from a device that keeps a whole
 // copy (the way past versions let go of are), a damaged one taken out first: libgit2 writes no object it takes itself
-// to have. What cannot be mended (a commit or tree damaged, or no whole copy to ask) is said: the log, and the page.
+// to have. Where the check still fails (a commit or tree damaged, or a file whose pack holds others stored against it),
+// the whole of that history is asked of a whole copy, by a pack that leaves out nothing this device says it has (it says
+// it has nothing), and every damaged object read from it by its id (0860). What cannot be mended (no whole copy to ask,
+// or none that has it) is said: the log, and the page.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { absent, readBytesIfThere, writeAtomic } from './base/files.js';
-import { blobId } from './git.js';
+import { absent, isThereFollowing, readBytesIfThere, writeAtomic } from './base/files.js';
+import { blobId, objectId } from './git.js';
+import { indexIds, packsIn } from './housekeeping.js';
 import { checkReached, unreadableOf } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
 import { SPACES } from './base/spaceRefs.js';
@@ -31,7 +35,7 @@ export interface HistoryChecked {
 }
 
 export interface HistoryCheckHost {
-  readonly git: Pick<Repository, 'refs' | 'typesOf' | 'walk' | 'readMany' | 'missing' | 'writeBlob' | 'dropVersions' | 'gitDir'>;
+  readonly git: Pick<Repository, 'refs' | 'typesOf' | 'walk' | 'readMany' | 'missing' | 'writeBlob' | 'writeObject' | 'dropVersions' | 'gitDir'>;
   /** The devices keeping whole copies it can reach now; null where none. */
   wholeCopies(): WholeCopies | null;
   /** Its turn to change the repository (the host's serial). */
@@ -84,8 +88,10 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
       const types = await h.git.typesOf(tips);
       const commits = tips.filter((t) => types.get(t) === 'commit');
       if (!commits.length) continue;
+      // Files the check could not mend by themselves (no whole copy had them, or they would not be taken out).
+      const unmended = new Set<string>();
       // A commit gone from the middle of it stops the walk itself (libgit2's own words then).
-      const said = await checkReached(h.git as Repository, commits, [], {
+      const check = () => checkReached(h.git as Repository, commits, [], {
         readBlobs: o.full,
         blobs: async (absent, where) => {
           // Let go of on purpose (0756): fetched when opened, not mended.
@@ -93,9 +99,23 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
           if (!lost.length) return [];
           const fixed = await mend(h, space, lost, where);
           mended += fixed.size;
-          return lost.filter((id) => !fixed.has(id));
+          const left = lost.filter((id) => !fixed.has(id));
+          for (const id of left) unmended.add(id);
+          return left;
         },
       }).catch((e: Error) => e.message);
+      let said = await check();
+      if (said) {
+        // The whole of this history from a whole copy (0860): a commit or tree, and what a damaged pack holds, mended.
+        const fixed = await mendWhole(h, space, letGo, [...unmended]).catch((e: Error) => {
+          h.log(`history checked: the whole history could not be had to mend it: ${e.message}`);
+          return 0;
+        });
+        if (fixed) {
+          mended += fixed;
+          said = await check();
+        }
+      }
       if (said) {
         problem = `${which}: ${said}`;
         break;
@@ -165,10 +185,16 @@ async function mend(h: HistoryCheckHost, space: string, ids: string[], where: (o
     }
     const fixed = new Set<string>();
     for (const id of still) if ((await h.git.writeBlob(got.get(id)!)) === id) fixed.add(id);
+    // Mended only where it can be read now: one that could not be taken out (its pack holds others stored against it:
+    // dropObjects leaves such a pack as it is) is still the damaged one, for mendWhole (0860).
+    for (const id of await unreadableOf(h.git, [...fixed])) fixed.delete(id);
     for (const id of got.keys()) if (fixed.has(id) || !still.has(id)) await rm(join(folder, id), { force: true });
     return fixed;
   });
 }
+
+/** A kept copy's name: the id, and the kind where it is not a file (0860: `<id>.tree`, `<id>.commit`). */
+const KEPT = /^([0-9a-f]{40}|[0-9a-f]{64})(?:\.(blob|tree|commit|tag))?$/;
 
 /**
  * Copies kept from a mending cut short (a stop between taking the damaged file out and writing its copy): written now,
@@ -176,18 +202,121 @@ async function mend(h: HistoryCheckHost, space: string, ids: string[], where: (o
  */
 async function finishMending(h: HistoryCheckHost): Promise<number> {
   const folder = await mendingFolder(h.git);
-  const names = (await readdir(folder).catch((e) => absent(e, [] as string[]))).filter((n) => /^[0-9a-f]{40,64}$/.test(n));
+  const names = (await readdir(folder).catch((e) => absent(e, [] as string[]))).filter((n) => KEPT.test(n));
   if (!names.length) return 0;
   return h.turn(async () => {
     let written = 0;
-    const missing = new Set(await h.git.missing(names));
-    for (const id of names) {
-      const bytes = await keptCopy(h.git, id);
-      if (bytes && missing.has(id) && (await h.git.writeBlob(bytes)) === id) written++;
+    for (const name of names) {
+      const [, id, kind] = KEPT.exec(name)!;
+      const type = (kind ?? 'blob') as 'blob' | 'tree' | 'commit' | 'tag';
+      const read = await readBytesIfThere(join(folder, name));
+      const bytes = read && objectId(type, read, id!.length) === id ? read : null;
+      if (bytes && (await h.git.missing([id!])).length && (await h.git.writeObject(type, bytes)) === id) written++;
       // Kept while the history lacks it still; one not what its name says is no copy of it.
-      if (bytes && (await h.git.missing([id])).length) continue;
-      await rm(join(folder, id), { force: true });
+      if (bytes && (await h.git.missing([id!])).length) continue;
+      await rm(join(folder, name), { force: true });
     }
     return written;
   });
+}
+
+/**
+ * The ids of these that `repo` lacks, cannot read, or reads as other bytes than the id says, whatever their kind (0860):
+ * a few at a time, and one at a time where a few together cannot be read.
+ */
+async function damagedOf(repo: HistoryCheckHost['git'], ids: string[]): Promise<string[]> {
+  const out: string[] = [];
+  const bad = async (batch: string[]): Promise<string[] | null> => {
+    try {
+      const got = await repo.readMany(batch);
+      return batch.filter((id) => {
+        const o = got.get(id);
+        return !o || objectId(o.type, o.data, id.length) !== id;
+      });
+    } catch {
+      return null;
+    }
+  };
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    const b = await bad(batch);
+    if (b) out.push(...b);
+    else for (const id of batch) out.push(...((await bad([id])) ?? [id]));
+  }
+  return out;
+}
+
+/**
+ * Mend a history from the whole of it, as a whole copy has it (0860), where the check of it fails still: its commits and
+ * trees read here, every object it holds looked for here, and the files the check could not mend (`unmended`) are what
+ * is damaged; then every object of a pack here that holds one of those, read too, so that those stored against a damaged
+ * one are found with it. Each is read from the whole copy's pack by its id, kept on the disk (0832), then, in the turn,
+ * the damaged ones taken out (with the pack's others that cannot be read either, as the pack cannot be written again
+ * without them) and the copies written. How many were mended.
+ */
+async function mendWhole(h: HistoryCheckHost, space: string, letGo: (absent: string[]) => Promise<string[]>, unmended: string[]): Promise<number> {
+  const copies = h.wholeCopies();
+  if (!copies?.history) return 0;
+  const held = await copies.history(space);
+  if (!held) return 0;
+  try {
+    const theirs = held.repo;
+    const ids = await held.ids();
+    const all = new Set(ids);
+    const kinds = await theirs.typesOf(ids);
+    const files = ids.filter((id) => kinds.get(id) === 'blob');
+    // What is wrong here: commits and trees (few, and small) read; files looked for, those let go of on purpose left.
+    const damaged = new Set([
+      ...(await damagedOf(h.git, ids.filter((id) => kinds.get(id) !== 'blob'))),
+      ...(await letGo(await h.git.missing(files))),
+      ...unmended.filter((id) => all.has(id)),
+    ]);
+    if (!damaged.size) return 0;
+    // A pack here holding one of them: every object in it read, those stored against a damaged one damaged too.
+    const objects = join(await h.git.gitDir(), 'objects');
+    const pack = join(objects, 'pack');
+    const lost = new Set<string>();
+    for (const p of packsIn(objects)) {
+      const idx = join(pack, `${p.name}.idx`);
+      if (!isThereFollowing(idx)) continue;
+      const inPack = indexIds(idx);
+      if (!inPack.some((id) => damaged.has(id))) continue;
+      for (const id of await damagedOf(h.git, inPack.filter((x) => !damaged.has(x)))) {
+        if (all.has(id)) damaged.add(id);
+        else lost.add(id);
+      }
+    }
+    // The copies, each what its id says.
+    const got = new Map<string, { type: 'blob' | 'tree' | 'commit' | 'tag'; data: Buffer }>();
+    const read = await theirs.readMany([...damaged]).catch(() => new Map<string, { type: string; data: Buffer } | null>());
+    for (const id of damaged) {
+      const o = read.get(id);
+      if (o && /^(blob|tree|commit|tag)$/.test(o.type) && objectId(o.type, o.data, id.length) === id) got.set(id, o as { type: 'blob' | 'tree' | 'commit' | 'tag'; data: Buffer });
+    }
+    if (!got.size) return 0;
+    const folder = await mendingFolder(h.git);
+    return await h.turn(async () => {
+      // Read again in the turn: mended meanwhile (brought in, or by another check) is left as it is.
+      const still = new Set(await damagedOf(h.git, [...got.keys()]));
+      if (!still.size) return 0;
+      await mkdir(folder, { recursive: true });
+      for (const id of still) await writeAtomic(join(folder, `${id}.${got.get(id)!.type}`), got.get(id)!.data);
+      // Those of a damaged pack that no whole copy's history has and that cannot be read either: taken out with it, as
+      // the pack cannot be written again without them; missing from now on, which a check of another history may mend.
+      const present = new Set(await h.git.missing([...lost]));
+      const goingToo = [...lost].filter((id) => !present.has(id));
+      await h.git.dropVersions([...still, ...goingToo]);
+      if (goingToo.length) h.log(`history checked: ${goingToo.length} damaged object${goingToo.length > 1 ? 's' : ''} that no whole copy of this history has, taken out with the pack that held ${goingToo.length > 1 ? 'them' : 'it'}`);
+      const fixed = new Set<string>();
+      for (const id of still) {
+        const c = got.get(id)!;
+        if ((await h.git.writeObject(c.type, c.data)) === id) fixed.add(id);
+      }
+      for (const id of await damagedOf(h.git, [...fixed])) fixed.delete(id);
+      for (const id of fixed) await rm(join(folder, `${id}.${got.get(id)!.type}`), { force: true });
+      return fixed.size;
+    });
+  } finally {
+    await held.drop();
+  }
 }

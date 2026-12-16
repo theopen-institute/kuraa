@@ -43,7 +43,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 63 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
-- [Reading and research](#reading-and-research): 62 records
+- [Reading and research](#reading-and-research): 63 records
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
@@ -229,7 +229,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
 | [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done |
 | [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done |
-| [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done |
+| [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done; changed by [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) |
 | [0612](0612-a-link-said-once-for-a-list.md) | A link said once for a list, and a quieter mark | done |
 | [0667](0667-library-sources-listed-with-the-library.md) | Library sources listed with the Library | done |
 | [0668](0668-a-tablets-pdf-opened-from-its-document.md) | A tablet's PDF opened from its document | done |
@@ -246,6 +246,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0810](0810-the-player-a-phone-holds.md) | The player a phone holds | done |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
+| [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done |
 
 ## The window
 

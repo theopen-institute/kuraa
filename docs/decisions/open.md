@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-288 not decided and 379 left for later, in 316 records.
+289 not decided and 380 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 30
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -2239,6 +2239,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0827-the-host-started-again.md#later)):
 
 - Tried in a built app: a host killed while a document is open (its edits typed, a moment offline, then the page back).
+
+### [0845](0845-a-browser-too-old-says-so.md) A browser too old says so
+
+*Not decided* ([Not decided](0845-a-browser-too-old-says-so.md#not-decided)):
+
+- Supporting Safari before 16.4 (macOS 11 and 12 as they came): the page's code would be built for it (a static block), one regular expression of Kuraa's own written without lookbehind, Safari 15.4's `Array.at`,…
+
+*Later* ([Later](0845-a-browser-too-old-says-so.md#later)):
+
+- Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, a library calling what Safari 16.4 lacks), the test in `unsupported.js` and its words, or `polyfills.ts`, move…
 
 ## How Kuraa is made
 

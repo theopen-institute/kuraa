@@ -1,7 +1,9 @@
 // The web shell: the client with Kuraa's own components' page halves (0841: made from their manifests): the formats'
 // (editor and view modules, 0428 §1, the same formats the host loads), the other features', and the block renderers
 // (Mermaid: 0242; DAGitty: 0475, its library downloaded when first asked for), passed in as the rest are.
-// First: whose storage in this browser the app and its components use (0173), before any of them loads.
+// First of all: what Safari before 17.4 lacks, filled in before any library loads (0845).
+import './polyfills.js';
+// Then: whose storage in this browser the app and its components use (0173), before any of them loads.
 import { personHere } from './scope.js';
 // Then the person's language (0269), before anything reads a word: the app's, and every component's.
 import '@kuraa-writer/client/language-start';

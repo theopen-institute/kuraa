@@ -180,6 +180,11 @@ export class NodeHistory {
       // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
       wholeCopies: () => this.transfer.versionSource(),
       carriedGrew: () => ctx.events().carriedGrew?.(),
+      // Sealed work taken in (0846): said as a fetch's is, to the members and in the server's status.
+      carriedTaken: () => {
+        this.transfer.carriedTaken();
+        ctx.events().carriedTaken?.();
+      },
     });
   }
 

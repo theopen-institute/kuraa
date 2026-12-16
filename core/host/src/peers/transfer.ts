@@ -84,6 +84,8 @@ export interface SealedVersions {
   auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<{ asked: number; wrong: number; unanswered: number }>;
   versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
   proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
+  /** How far this carrier holds each log of the workspace's own history (0846): said with how it stands. */
+  heldLogs(): Promise<Record<string, number>>;
 }
 
 export class GitTransfer {
@@ -270,7 +272,13 @@ export class GitTransfer {
     }
     const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => null);
     const web = this.ctx.webOrigin();
-    const m: ControlMessage = { type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace, ...(web ? { web } : {}) };
+    // A server of a sealed workspace (0846): how far it holds each member's device's log of the workspace's history, as
+    // it holds no branch to say (0757): each member's device holds its latest work held by it from there.
+    const logs = (await this.ctx.sealed?.()?.heldLogs().catch(() => null)) ?? {};
+    const m: ControlMessage = {
+      type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace, ...(web ? { web } : {}),
+      ...(Object.keys(logs).length ? { logs } : {}),
+    };
     for (const l of to ? [to] : this.ctx.links().values()) if (l.accepted && !l.closed && this.ctx.hintsFrom(l.key)) l.send(m);
   }
   /** Room on the disk, as last looked at before a fetch (0121). */
@@ -379,6 +387,15 @@ export class GitTransfer {
       if (!this.ctx.closing() && this.ctx.can(this.ctx.myKey(), 'exposed')) void this.sayHealth().catch(() => undefined);
     }
     return r.ok;
+  }
+
+  /**
+   * Blocks of a log this server carries came (0846): work taken in, as a fetch that went through is, though sealed;
+   * said at once to the members, with how far it holds their logs now.
+   */
+  carriedTaken(): void {
+    this.lastFetch = Date.now();
+    if (!this.ctx.closing() && this.ctx.can(this.ctx.myKey(), 'exposed')) void this.sayHealth().catch(() => undefined);
   }
 
   /** The node is closing: no more saying how it stands. */

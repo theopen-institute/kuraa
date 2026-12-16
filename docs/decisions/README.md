@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 120 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 128 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 53 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
@@ -612,6 +612,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
+| [0846](0846-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
 
 ## Identity, keys and permissions
 
@@ -781,7 +782,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0079](0079-host-not-server.md) | Host, not server | done; changed by [0762](0762-the-command-is-kuraa.md) |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md) |
 | [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0741](0741-the-workspace-shown-opened-first.md) |
-| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md) |
+| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0846](0846-a-sealed-server-says-it-holds-your-work.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md) |
@@ -794,7 +795,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0442](0442-your-servers-take-your-new-workspaces.md) | Your servers: paired once, they take your new workspaces with nothing typed on them | done; changed by [0454](0454-one-place-holds-your-identity.md), [0456](0456-pairing-makes-a-servers-people.md), [0507](0507-add-a-server-one-dialog.md), [0645](0645-a-servers-name-follows-the-server.md), [0647](0647-your-servers-as-people-are-listed.md), [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0718](0718-a-server-added-to-several-workspaces.md) |
 | [0451](0451-a-servers-owner-and-admins.md) | A server's owner and admins: identities that configure it from the app | done; changed by [0456](0456-pairing-makes-a-servers-people.md), [0528](0528-server-people-shown-at-once.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md) |
 | [0456](0456-pairing-makes-a-servers-people.md) | Pairing with a server makes you one of its people: its owner where it has none, else an admin | done; changed by [0697](0697-a-server-keeps-its-accounts-workspaces.md) |
-| [0459](0459-a-server-never-said-to-hold-what-it-lacks.md) | A server never said to hold what it lacks | done |
+| [0459](0459-a-server-never-said-to-hold-what-it-lacks.md) | A server never said to hold what it lacks | done; changed by [0846](0846-a-sealed-server-says-it-holds-your-work.md) |
 | [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md) | A browser on a server asks your computers for your workspaces | done; changed by [0534](0534-adding-a-workspace-says-how-it-goes.md), [0702](0702-one-holder-and-devices.md) |
 | [0477](0477-a-server-restarts-to-an-update-at-once.md) | A server restarts to an update at once | done |
 | [0491](0491-server-pair-reached-and-said.md) | Pairing with a server: its listener announced afresh, and *paired* said once the role is given | done |

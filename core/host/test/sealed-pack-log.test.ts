@@ -80,8 +80,8 @@ const ada = person();
 const bo = person();
 const cy = person();
 
-/** The policy: Ada the owner, Bo and Cy members, and the space read by `readers`. */
-function policyWith(readers: (typeof ada)[]): Policy {
+/** The policy: Ada the owner, Bo and Cy members, and the space read by `readers`; `sealed`, the workspace sealed (0757). */
+function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Policy {
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => [ada, bo, cy].find((p) => hex(p.key) === k)?.id ?? null;
   const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
@@ -91,6 +91,7 @@ function policyWith(readers: (typeof ada)[]): Policy {
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' });
   add({ t: 'space', id: SPACE, audience: readers.map((p) => p.id) });
+  if (o.sealed) add({ t: 'sealed' });
   return evaluate(entries, ctx());
 }
 
@@ -106,6 +107,8 @@ interface Device {
   /** The policy as this device knows it: the world's, unless it holds an older view (one taken out, going on). */
   view: Policy | null;
   carrier: boolean;
+  /** How many times blocks of a log it carries came, as it says them (0846). */
+  carriedTaken: number;
 }
 
 const world = { policy: policyWith([ada, bo]), devices: [] as Device[] };
@@ -201,7 +204,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   git(dir, 'init', '-q', '-b', 'main');
   const state = join(dir, '.git', 'kuraa');
   mkdirSync(state, { recursive: true });
-  const d = { name, of, signing: crypto.keyPair(), box: box(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier } as unknown as Device;
+  const d = { name, of, signing: crypto.keyPair(), box: box(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
   const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing() } as unknown as Identity;
   const personOfDevice = (k: string) => world.devices.find((x) => hex(x.signing) === k)?.of?.id ?? null;
   d.ring = new SpaceKeyring({
@@ -239,6 +242,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     carriesForOthers: () => false,
     signingKeyOf: async (k) => k,
     myKey: () => hex(d.signing),
+    carriedTaken: () => void d.carriedTaken++,
   });
   world.devices.push(d);
   return d;
@@ -432,6 +436,45 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     expect(git(s.dir, 'for-each-ref', SEALED_SPACES)).toBe('');
     expect(holds(join(s.dir, '.git', 'kuraa', 'pack-logs'), Buffer.from('carried, never read'))).toBe(false);
     expect(await s.ring.open(SPACE, await epochOf(a, log, 0))).toBeNull();
+  }, 60_000);
+});
+
+describe('a sealed workspace\'s server holding a member\'s latest work (0846)', () => {
+  it('says how far it holds each log of the workspace\'s history, and a member\'s latest commit is held once its log is held to where the pack with it ends', async () => {
+    world.policy = policyWith([ada, bo], { sealed: true });
+    const a = device('ada', ada);
+    const s = device('server', null, { carrier: true });
+    await join2(a, s);
+    const first = commit(a, 'plan.md', 'first\n');
+    // Not packed yet: on its way, held by no server.
+    expect(await a.packs.packedTo('main', first)).toBeNull();
+    await moved(a);
+    const to = (await a.packs.packedTo('main', first))!;
+    expect(to.length).toBeGreaterThan(0);
+    await until(async () => ((await s.packs.heldLogs())[to.core] ?? -1) >= to.length, 20_000, 'the server holding the pack with the first commit');
+    await until(() => s.carriedTaken > 0, 5_000, 'the server saying it took work in');
+    // A member's device carries none of the workspace's history for others, and says none.
+    expect(await a.packs.heldLogs()).toEqual({});
+
+    const second = commit(a, 'plan.md', 'second\n');
+    expect(await a.packs.packedTo('main', second)).toBeNull();
+    await moved(a);
+    const next = (await a.packs.packedTo('main', second))!;
+    expect(next.core).toBe(to.core);
+    expect(next.length).toBeGreaterThan(to.length);
+    // The commit before is in the latest pack's history too: held where it is.
+    expect(await a.packs.packedTo('main', first)).toEqual(next);
+    await until(async () => ((await s.packs.heldLogs())[next.core] ?? -1) >= next.length, 20_000, 'the server holding the pack with the second commit');
+  }, 60_000);
+
+  it('says nothing of a workspace not sealed', async () => {
+    const a = device('ada', ada);
+    const s = device('server', null, { carrier: true });
+    await join2(a, s);
+    const oid = commit(a, 'plan.md', 'not sealed\n');
+    await moved(a);
+    expect(await a.packs.packedTo('main', oid)).toBeNull();
+    expect(await s.packs.heldLogs()).toEqual({});
   }, 60_000);
 });
 

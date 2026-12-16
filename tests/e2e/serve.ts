@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
 import { nodeFeatures, nodeManifests } from '../../packages/run-components/src/index.js';
-import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
+import { markLengthsFeature, marksFeature } from '../../fixtures/feature-example/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { standardTypes } from '../../packages/formats/src/index.js';
 import { standardFormatManifests, standardFormatServices } from '../../packages/formats/src/host.js';

@@ -2,10 +2,11 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import pluginVue from 'eslint-plugin-vue';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { reachedFrom } from './scripts/sealed-reach.mjs';
+import { workspacePackages } from './scripts/package-folders.mjs';
 
 const yjsFamily = ['yjs', 'y-prosemirror', 'y-protocols', 'y-indexeddb', '@hocuspocus/*'];
 const restrict = (patterns, message) => ({
@@ -49,7 +50,7 @@ const noYjs = restrict(yjsFamily, 'Only the session (@kuraa-writer/session, and 
 // The session names no text engine and no broker (0627): ProseMirror's binding is @kuraa-writer/session-prosemirror,
 // the runs' words the run broker's (the host's run-messages.ts), carried on the generic feature channel.
 const sessionNeutral = restrict(['prosemirror-*', 'y-prosemirror', 'y-prosemirror/*', '@kuraa-writer/*'], 'The session is engine-neutral (0627): ProseMirror’s binding is @kuraa-writer/session-prosemirror, and it names no component’s or broker’s records.');
-const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.json`, import.meta.url), 'utf8'));
+const pkg = (at) => JSON.parse(readFileSync(new URL(`./${at}/package.json`, import.meta.url), 'utf8'));
 // The kits a component is written against (0434): feature-kit, what every one shares, and each part's.
 const COMPONENT_KITS = ['@kuraa-writer/feature-kit', '@kuraa-writer/host-kit', '@kuraa-writer/page-kit'];
 // The core itself, by name: the host and the host for Bare (never the host's kit, host-kit, 0434).
@@ -160,8 +161,10 @@ const kuraaRules = {
     },
   },
 };
-const PACKAGES = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
-  try { return [{ dir, p: pkg(dir) }]; } catch { return []; }
+// Every package of code, Kuraa's own (packages/) and the example component as from elsewhere (fixtures/, 0839): `dir`
+// its folder's name, `at` where it is.
+const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
+  try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }
 });
 // The core (0418): what may read the component kits without being a component. The editor's contract (0417 §1, 0418
 // §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e).
@@ -172,9 +175,9 @@ const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-k
 const COMPONENTS = PACKAGES.filter(({ p }) => p.kuraa && (p.kuraa.host || p.kuraa.page));
 // What depends on a component kit and is neither a component nor the core (references-file, a host test's provider of
 // References from a file, 0426 Q11): held to a feature's rules, and never imported by the core.
-const FEATURE_CODE = PACKAGES.filter(({ dir, p }) => COMPONENT_KITS.some((k) => k in (p.dependencies ?? {})) && !COMPONENTS.some((c) => c.dir === dir) && !CORE_USES_CONTRACT.includes(dir)).map(({ dir }) => dir);
+const FEATURE_CODE = PACKAGES.filter(({ dir, p }) => COMPONENT_KITS.some((k) => k in (p.dependencies ?? {})) && !COMPONENTS.some((c) => c.dir === dir) && !CORE_USES_CONTRACT.includes(dir));
 // The features (0082, 0091): the components whose manifest brings some, and that code.
-const FEATURES = [...COMPONENTS.filter(({ p }) => p.kuraa.brings?.features?.length).map(({ dir }) => dir), ...FEATURE_CODE];
+const FEATURES = [...COMPONENTS.filter(({ p }) => p.kuraa.brings?.features?.length), ...FEATURE_CODE].map(({ dir }) => dir);
 // A feature's host half may use run-kit's services and their types (0196 §5, step 10: the person's reference libraries
 // and devices, as the run contract defines them), reached through ctx.service, never the core's own modules.
 const featureCore = restrict([...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@codemirror/*'], 'Features reach the core only through the kits, @kuraa-writer/feature-kit, host-kit and page-kit (and the kernel, format-kit, feature-ui and formats; run-kit for the services it defines).');
@@ -202,16 +205,16 @@ const sealedTo = (side) => {
 const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and drops through ctx.drag (0426 H4), and files through ctx.files.dragFile and ctx.files.dropTarget (0424): the page’s one copy of what drags.');
 // Each half's files are those it reaches from its entry by relative imports (scripts/sealed-reach.mjs), a type's import
 // (`import type`) not among them.
-const SEALED = COMPONENTS.map(({ dir, p }) => {
-  const root = fileURLToPath(new URL(`./packages/${dir}/`, import.meta.url));
-  const rel = (files) => [...files].map((f) => `packages/${dir}/${relative(root, f)}`);
+const SEALED = COMPONENTS.map(({ dir, at, p }) => {
+  const root = fileURLToPath(new URL(`./${at}/`, import.meta.url));
+  const rel = (files) => [...files].map((f) => `${at}/${relative(root, f)}`);
   const page = p.kuraa.page ? reachedFrom(root, p.kuraa.page) : new Set();
   const host = p.kuraa.host ? reachedFrom(root, p.kuraa.host) : new Set();
   // Its contract held to the sides the table shares it on (0426 H3: a contract of the page's points the page's alone);
   // one not in the table, to both.
   const shared = SHARED.find((m) => m.name === `@kuraa-writer/${dir}/contract`);
   const contract = shared ? ['page', 'host'].filter((s) => shared[s]) : ['page', 'host'];
-  return { dir, page: rel([...page].filter((f) => !host.has(f))), host: rel([...host].filter((f) => !page.has(f))), contract };
+  return { at, page: rel([...page].filter((f) => !host.has(f))), host: rel([...host].filter((f) => !page.has(f))), contract };
 });
 
 // What the host core may not import (its blocks below).
@@ -383,7 +386,7 @@ export default tseslint.config(
     rules: merge(featureCore, noYjs),
   },
   // What reads the feature contract and is no component (references-file, a host test's): a feature's rules.
-  ...FEATURE_CODE.map((f) => ({ files: [`packages/${f}/src/**`], rules: merge(featureCore, noYjs) })),
+  ...FEATURE_CODE.map(({ at }) => ({ files: [`${at}/src/**`], rules: merge(featureCore, noYjs) })),
   {
     // The kits (0434): free of any framework, and of the core. feature-kit, what every component shares, names no other
     // kit; host-kit names neither the page's kit nor the platform's (a host-only component depends on feature-kit and
@@ -423,11 +426,11 @@ export default tseslint.config(
   // Each component's (every one sealed, 0426 §3), after the blocks above, so that its rules are these: a file that only its page half
   // reaches the page's, one only its host half reaches the host's, and any other (both reach it, or neither) both; its
   // contract (others' halves read it) the sides the table shares it on, and plain data and pure functions.
-  ...SEALED.flatMap(({ dir, page, host, contract }) => [
-    { files: [`packages/${dir}/src/**`], rules: merge(featureClient, featureCore, noYjs, noPragmatic, sealedTo('page'), sealedTo('host')) },
+  ...SEALED.flatMap(({ at, page, host, contract }) => [
+    { files: [`${at}/src/**`], rules: merge(featureClient, featureCore, noYjs, noPragmatic, sealedTo('page'), sealedTo('host')) },
     ...(page.length ? [{ files: page, rules: merge(featureClient, noYjs, noPragmatic, sealedTo('page')) }] : []),
     ...(host.length ? [{ files: host, rules: merge(featureCore, noYjs, noPragmatic, sealedTo('host')) }] : []),
-    { files: [`packages/${dir}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
+    { files: [`${at}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
   // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
   // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
@@ -624,7 +627,7 @@ export default tseslint.config(
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
     // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
     // rooms' cache; a person's own themes' fonts, 0212).
-    files: ['packages/*/src/**'],
+    files: ['packages/*/src/**', 'fixtures/*/src/**'],
     ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts', 'packages/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173), so each person’s are their own.' }))],
@@ -650,7 +653,7 @@ export default tseslint.config(
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with
     // offer(), and names a contribution point by its name since 0468; the old forms stay for components made before it,
     // until each kit's next planned major (0434 §2). Tests may still try them.
-    files: ['packages/*/src/**', 'apps/*/src/**'],
+    files: ['packages/*/src/**', 'fixtures/*/src/**', 'apps/*/src/**'],
     ignores: ['packages/feature-kit/src/extensions.ts'],
     rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX] },
   },

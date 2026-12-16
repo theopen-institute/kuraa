@@ -9,10 +9,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 289 not decided and 378 left for later, in 317 records.
+288 not decided and 379 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 103
+- [Reading and research](#reading-and-research): 104
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
@@ -607,6 +608,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
+- Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower…
 
 ### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
 

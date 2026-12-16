@@ -308,11 +308,15 @@ function onBlankMouseDown(e: MouseEvent) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
     // or a table's last cell, or after a rule) is an empty paragraph added; left empty, it writes nothing. A table's
-    // cell is isolating, as is anything typing can't leave: Enter there goes to the cell below, not out of it.
+    // cell is isolating, as is anything typing can't leave: Enter there goes to the cell below, not out of it. So is
+    // a box the cursor sits beside (a callout, any fenced div: createGapCursor) ending the document: below it is
+    // outside it, though its own text is somewhere to type.
     const end = Selection.atEnd(doc);
     let shut = false;
     if (end instanceof TextSelection) for (let d = end.$head.depth; d > 0; d--) shut ||= !!end.$head.node(d).type.spec.isolating;
-    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code && !shut;
+    const last = doc.lastChild;
+    const boxed = !!last && !last.isTextblock && (last.isAtom || !!last.type.spec.createGapCursor);
+    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code && !shut && !boxed;
     if (!textEnd && block && !frame.type.lines) {
       v.focus();
       const tr = v.state.tr.insert(doc.content.size, block.create());

@@ -47,9 +47,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 175 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 124 records, 1 replaced
 - [Sync, history and backups](#sync-history-and-backups): 126 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 130 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 131 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 51 records
@@ -771,8 +770,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
 | [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
-| [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done |
+| [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 
 ## Hosts, hubs and servers
 

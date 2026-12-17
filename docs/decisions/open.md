@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-294 not decided and 390 left for later, in 327 records.
-293 not decided and 389 left for later, in 326 records.
+292 not decided and 390 left for later, in 327 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1840,11 +1839,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether to show the words before the topic is announced, now that the taker looks again every three seconds for a minute (0748 step 1): they would come at once, at the risk of words typed faster than a slow network…
 
-### [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) A recovered copy waits for the spaces you read
-
-*Later* ([Later](0863-a-recovered-copy-waits-for-the-spaces-you-read.md#later)):
-
-- A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
 ### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
 
 *Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
@@ -1855,6 +1849,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Your settings for someone with no server: carried sealed by members' devices too (each device then holds each colleague's), or pushed to a personal backup and taken from it at the recovery door by its address.
 - The hand-back link tried in the app end to end (the claim dialog's step, People), not only by the host's test.
+
+### [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) A recovered copy waits for the spaces you read
+
+*Later* ([Later](0863-a-recovered-copy-waits-for-the-spaces-you-read.md#later)):
+
+- A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
 
 ## Hosts, hubs and servers
 

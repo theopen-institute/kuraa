@@ -65,6 +65,7 @@ import { checkReached, type FoundAt } from './objectCheck.js';
 import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
+import type { SealedRefs } from './sealedRefs.js';
 
 /** The workspace's own branches: what the everyone-space's packs carry (0757). */
 const HEADS = 'refs/heads/';
@@ -285,6 +286,8 @@ export interface SealedPacksContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** This device's key: its own shelves are `<shelf>/<its key>` (0757: packed in the everyone-space's). */
   myKey(): string;
+  /** This device's chains of the spaces, where the workspace chose sealed refs (0868): written beside its logs; else null. */
+  refs?(): SealedRefs | null;
   /** Past versions were listed as let go of as a snapshot named them (0769): a round of keeping them, soon. */
   versionsListed?(): void;
   /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0804). */
@@ -596,6 +599,9 @@ export class SealedPacks {
         } catch (e) {
           this.ctx.log(`peers: a space's pack not sealed: ${(e as Error).message}`);
         }
+        // Onto its chain too, where the workspace chose sealed refs (0868, step 2): nothing reads a chain yet.
+        await this.ctx.refs?.()?.append(space, refs, space === r.everyone ? shelves : {})
+          .catch((e: Error) => this.ctx.log(`peers: a space's sealed ref not written: ${e.message}`));
       }
     });
   }

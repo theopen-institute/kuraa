@@ -1035,6 +1035,7 @@ export class PeerNode {
     this.transport.connections.close();
     await timed("the workspace's base", this.membership.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`)));
     await timed('pack logs', this.history.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
+    this.history.sealedRefs.close();
     if (this.key) this.transport.tunnels.unregister();
     await timed('the local network', this.transport.local?.close() ?? Promise.resolve());
     await this.transport.hintsStore.flush();

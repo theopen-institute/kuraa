@@ -20,6 +20,7 @@ import { decodeLink } from './invite.js';
 import { GitTransfer } from './transfer.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
+import { SealedRefs } from './sealedRefs.js';
 import { letGoListFor, PastVersionsKeeping, PastVersionsSetting, setVersionSource } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
@@ -68,6 +69,8 @@ export class NodeHistory {
   readonly spaceKeys: SpaceKeyring;
   /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
   readonly sealedPacks: SealedPacks;
+  /** This device's chains of signed sealed commits, in a workspace that chose them (0868): written beside the pack logs. */
+  readonly sealedRefs: SealedRefs;
   private readonly unsetVersionSource: () => void;
   /** Past versions kept as the device's setting says (0756). */
   private readonly pastVersions: PastVersionsKeeping;
@@ -152,6 +155,15 @@ export class NodeHistory {
       },
       log: (m) => ctx.log(m),
     });
+    this.sealedRefs = new SealedRefs({
+      stateDir: () => o().stateDir,
+      workspace: () => ctx.ws().id,
+      git: () => o().git,
+      epoch: (space) => this.spaceKeys.prepare(space),
+      signingKeyNow: () => ctx.signingKeyNow(),
+      myKey: () => ctx.myKey(),
+      log: (m) => ctx.log(m),
+    });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,
       workspace: () => ctx.ws().id,
@@ -175,6 +187,8 @@ export class NodeHistory {
       carriesForOthers: () => !!access.policy?.sealed && !access.isServerDevice(ctx.myKey()),
       signingKeyOf: (device) => ctx.identity.signingKeyOf(device),
       myKey: () => ctx.myKey(),
+      // Its chains too, where the workspace chose sealed refs (0868, step 2): written as each pack is.
+      refs: () => (access.policy?.sealedRefs ? this.sealedRefs : null),
       // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
       // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).

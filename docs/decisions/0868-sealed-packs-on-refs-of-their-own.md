@@ -11,7 +11,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; step 2's choice built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; step 2 built but its parents and furthest tip, which come with step 3. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -273,7 +273,10 @@ others; step 7 ends the trial.
    `SEALED_REFS_PROTOCOL`; until the steps after are built, such a workspace's sealed work goes on in pack logs); the
    sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
    on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
-   housekeeping.
+   housekeeping. **Built** but the parents and the furthest tip, which need others' chains taken in (step 3), so come
+   with it: `sealedRefs.ts`, a chain written beside each pack log in such a workspace (nothing reads it yet); parts
+   sealed by the epoch's key, each bound to the workspace, space, device and path (the commit's signature binds them to
+   it); a whole pack first and by the size rule, the previous whole on `sealed-before`; housekeeping after each.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
    time, the checks of *Taking a sealed ref*, the budget.
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.

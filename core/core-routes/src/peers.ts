@@ -83,9 +83,10 @@ export interface PeopleInfo {
   handBack?: { owner: Named; invited?: number };
   /**
    * Sealed (0073): each file read by its readers alone, servers keeping it unread; `ownerReads`, the owner reads
-   * everything too, by the workspace's rule (step 5). Absent: the owner and the servers read everything (0110).
+   * everything too, by the workspace's rule (step 5); `sealedRefs`, its sealed work carried on refs of its own,
+   * experimental (0868). Absent: the owner and the servers read everything (0110).
    */
-  sealed?: { ownerReads: boolean };
+  sealed?: { ownerReads: boolean; sealedRefs?: boolean };
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,

@@ -1319,7 +1319,7 @@ export class Identity {
   }
 
   /** Write the policy down for a workspace just made (`fresh`): its genesis, pinned (policyMaking.ts). */
-  ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {
+  ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean; sealedRefs?: boolean } = {}): Promise<void> {
     return this.making.ensureGenesis(person, key, fresh, o);
   }
 

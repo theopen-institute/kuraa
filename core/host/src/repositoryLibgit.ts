@@ -226,10 +226,11 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  async init(branch?: string): Promise<void> {
+  async init(branch?: string, o: { bare?: boolean } = {}): Promise<void> {
     // As `git init`: the branch named, else as the settings say (init.defaultBranch), else git's; again over one
-    // already here, nothing lost. libgit2 sets what git sets (whether file modes hold here, names' case).
-    this.opened = await this.lg.initRepository(this.dir, branch ? { initialHead: branch } : {});
+    // already here, nothing lost. libgit2 sets what git sets (whether file modes hold here, names' case). Bare: no
+    // working tree, the folder itself the repository (the sealed repository, 0868).
+    this.opened = await this.lg.initRepository(this.dir, { ...(branch ? { initialHead: branch } : {}), ...(o.bare ? { bare: true } : {}) });
     this.asStored = false;
   }
 

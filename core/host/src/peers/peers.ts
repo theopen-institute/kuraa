@@ -116,6 +116,8 @@ export interface PeerOptions {
   spacesSealedOnly?: boolean;
   /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
   unsealed?: boolean;
+  /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
+  sealedRefs?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: past versions let go of, carrying kept (0756, 0829; NodeOptions.currentContent). */
@@ -291,6 +293,7 @@ export class Peers {
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
+      this.node.sealedHeard(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
       this.statusChanged();
@@ -327,6 +330,8 @@ export class Peers {
         if (this.toldUnheld) void this.dropSpaces();
       }
       this.syncData(link);
+      // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
+      this.node.sealedHeard(link);
     },
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
     sealed: (by, space) => void this.sync.bringSealed(by, space),
@@ -517,6 +522,7 @@ export class Peers {
       spacesSealedOnly: this.opts.spacesSealedOnly,
       ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.unsealed ? { unsealed: true } : {}),
+      ...(this.opts.sealedRefs ? { sealedRefs: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...(this.host.device ? { pastVersionsFacts: this.host.device.pastVersions } : {}),
       ...(this.host.pastVersions ? { pastVersions: this.host.pastVersions } : {}),

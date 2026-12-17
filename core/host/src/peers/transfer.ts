@@ -8,6 +8,7 @@ import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
 import type { Quarantine, Repository } from '../repository.js';
 import { fetchPack, fetchWhole, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
+import { SEALED_PACK_SERVICE, SEALED_VERSION, type SealedRefs } from './sealedRefs.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
@@ -38,6 +39,8 @@ const MAX_UPLOADS = 4;
 /** What git serving and fetching reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface TransferContext {
   git(): Repository;
+  /** This device's sealed refs, where the workspace chose them (0868): served under their own service; else null. */
+  sealedRefs?(): SealedRefs | null;
   /** The repository's working tree: the disk whose room is looked at. */
   dir(): string;
   log(m: string): void;
@@ -108,7 +111,17 @@ export class GitTransfer {
    */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.ctx.isOut(link.key) || (service !== PACK_SERVICE && service !== VERSIONS_SERVICE)) return void stream.destroy();
+    if (!link.accepted || this.ctx.isOut(link.key)) return void stream.destroy();
+    // The sealed repository (0868, step 3), to every device let in: each carries every space, unread (0073, step 6).
+    if (service === SEALED_PACK_SERVICE) {
+      const chains = this.ctx.sealedRefs?.();
+      if (!chains || protocol !== SEALED_VERSION) return void stream.destroy();
+      return void chains.serve(stream).catch((e: Error) => {
+        if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
+        stream.destroy();
+      });
+    }
+    if (service !== PACK_SERVICE && service !== VERSIONS_SERVICE) return void stream.destroy();
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
     // logs it keeps (step 8), and nothing else. Asked only of a stream for versions: a fetch needs none of it.

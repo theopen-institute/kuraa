@@ -95,6 +95,9 @@ export const workspacesStrings = {
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
     backupsRetry: 'Add one later from Settings › Components › Personal backup.',
+    /** Its sealed work on refs of its own (0868): chosen as it is made, and only then; experimental, off at first. */
+    sealedRefs: 'Sealed refs (experimental)',
+    sealedRefsAbout: 'Passes sealed work between devices on git refs of its own. Chosen now for good; only devices on this version of Kuraa or later can sync it.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
 

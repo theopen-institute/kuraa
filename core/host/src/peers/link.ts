@@ -131,9 +131,11 @@ export const CONTROL = 'kuraa/control/1';
  * settings key, nor server device's vault so sealed, and carries no such lockbox; it waits for its key, is told a
  * newer Kuraa is out, and syncs as before), and, not yet released then, 0806's step 4 (a backup key's X-Wing half, said
  * by a record of a kind an older device drops: it seals for your backup to its X25519 half alone, and makes a new epoch
- * where a newer device sealed one to the X-Wing half).
+ * where a newer device sealed one to the X-Wing half); 30: 0868 (a sealed workspace whose start says `sealedRefs`, its
+ * sealed work carried on refs of its own: an older device would drop the start's field, so judge its start unsigned, and
+ * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone).
  */
-export const PROTOCOL = 29;
+export const PROTOCOL = 30;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -161,8 +163,15 @@ export const MIN_PROTOCOL = 24;
  */
 export const SEALED_PROTOCOL = 27;
 
-/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed. */
-export const minProtocolFor = (sealed: boolean | undefined): number => (sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);
+/**
+ * The oldest protocol synced in within a workspace that carries its sealed work on refs of its own (0868, *Tried
+ * first*, item 4): one that knows the way. Elsewhere SEALED_PROTOCOL or MIN_PROTOCOL still holds.
+ */
+export const SEALED_REFS_PROTOCOL = 30;
+
+/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs. */
+export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean): number =>
+  sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
@@ -433,6 +442,8 @@ export type ControlMessage =
       spaces?: Record<string, string>;
       /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */
       data?: Record<string, string>;
+      /** Its sealed refs (0868), in a workspace that chose them: `<space>/<device key>` → commit. Only to a device it is paired with. */
+      sealed?: Record<string, string>;
       /** The key of the relay it offers members (relay.ts): only to a device it is paired with. */
       relay?: string;
       /** Its relay is on a public address (anyone can reach it): the best kind. */
@@ -486,7 +497,7 @@ export type ControlMessage =
       parts?: number;
     }
   /** This device's branches changed, to these (name → commit): fetch them, unless this device has them already. */
-  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string> }
+  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string>; sealed?: Record<string, string> }
   /** Signed membership records the other device lacks: just taken or made here, or asked for (want); `unheld`: policy operations asked for (ops) that it does not hold. */
   | { type: 'records'; records: unknown[]; unheld?: string[] }
   /** Asking for policy operations that commits it sent name (gate.ts): sent those it holds, and told of those it does not (records, unheld). */
@@ -601,6 +612,8 @@ export class PeerLink {
   spaces: Record<string, string> | null = null;
   /** The device data it has, as it last said (`<shelf>/<device key>` → commit); null: not said. */
   data: Record<string, string> | null = null;
+  /** Its sealed refs as it last said (0868: `<space>/<device key>` → commit); null: not said. */
+  sealed: Record<string, string> | null = null;
   /** How it stands, a server, as it last said (0121); null: not said. */
   health: ServerHealth | null = null;
   /** A sealed workspace's server's, as it last said with its health (0849): how far it holds each log of the workspace's history, by its key; null, never said. */

@@ -35,6 +35,10 @@ export interface HellosContext {
   relays(): string[] | undefined;
   /** Whether the workspace is sealed (0073, *Decided* 15), as the policy said when the members last changed. */
   sealed(): boolean;
+  /** Whether its sealed work is carried on refs of its own (0868), as the policy said when the members last changed. */
+  sealedRefs(): boolean;
+  /** Its sealed refs (0868, `<space>/<device key>` → commit), where the workspace chose them; else null. */
+  sealedSaid(): Promise<Record<string, string> | null>;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
   /** Whether a device is told none of the workspace's branches (0757: a server of a sealed workspace). */
@@ -76,11 +80,13 @@ export class Hellos {
     // devices together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
     const named = told || (await this.ofOrigin(link.key));
     const version = kuraaVersion();
+    const sealed = paired ? await this.ctx.sealedSaid() : null;
     return {
       type: 'hello',
       protocol: PROTOCOL,
-      // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15).
-      minProtocol: minProtocolFor(this.ctx.sealed()),
+      // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15); on sealed refs,
+      // one that knows them (0868).
+      minProtocol: minProtocolFor(this.ctx.sealed(), this.ctx.sealedRefs()),
       ...(version && told ? { version } : {}),
       // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),
@@ -112,6 +118,8 @@ export class Hellos {
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
       // Nor its shelves, which it carries sealed too (0757).
       ...(paired ? { data: this.ctx.withholdsBranches(link.key) ? {} : (same?.data ?? (await this.ctx.dataRefs())) } : {}),
+      // Its sealed refs, where the workspace chose them (0868): to every device it is paired with, which carries them all.
+      ...(sealed ? { sealed } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.

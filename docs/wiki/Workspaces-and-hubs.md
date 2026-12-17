@@ -19,7 +19,8 @@ it shows the words, typed in Settings › You › Add a device… on the device 
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A new workspace can be made with **Sealed refs (experimental)** ticked: its sealed work
 then travels between devices on git refs of its own rather than in pack logs. It is chosen as the workspace is made, or
-later by its owner with **Switch to sealed refs (experimental)…** under Permissions, beside how it is read; either way
+later by its owner with **Switch to sealed refs (experimental)…** at the foot of Workspace settings, among its other
+commands ([0875](../decisions/0875-the-invite-and-move-pages-say-less.md)); either way
 for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
 reads once, and again from time to time; each full copy is checked to hold the whole history by itself, and one
 missing a part is not read (or, this device's own, not sent), said in Health. What devices wrote before still comes in.

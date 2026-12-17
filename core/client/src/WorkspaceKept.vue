@@ -7,7 +7,7 @@ import { computed } from 'vue';
 import { time } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
-import type { HealthFacts } from './workspaceHealth.js';
+import { wholeKeptLine, type HealthFacts } from './workspaceHealth.js';
 
 const props = defineProps<{ facts: HealthFacts | null }>();
 
@@ -33,6 +33,8 @@ const history = computed(() => {
   const h = counted.value?.history;
   return h && { line: S.kept.historyLine(h.versions, h.since ? at(h.since) : '—', h.lastWeek), by: h.by };
 });
+/** Where the whole history is kept (0771), said here since Health shows nothing when all is well (0875). */
+const wholeKept = computed(() => (props.facts ? wholeKeptLine(props.facts) : null));
 
 const records = computed(() => {
   const r = counted.value?.records;
@@ -108,6 +110,7 @@ const sync = computed(() => {
           <dt>{{ S.kept.history }}</dt>
           <dd>
             <span>{{ history?.line ?? S.kept.noHistory }}</span>
+            <span v-if="wholeKept" data-testid="kept-whole">{{ wholeKept }}</span>
             <span class="kept-about">{{ S.kept.historyAbout }}</span>
             <details v-if="history?.by.length">
               <summary>{{ S.kept.byWhom }}</summary>

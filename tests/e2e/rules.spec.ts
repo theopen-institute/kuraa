@@ -202,7 +202,8 @@ test('from a document’s settings: an admin says only she can change it; then b
     await ada.getByTestId('menu-document').click();
     await ada.getByTestId('document-permissions').click();
     const dialog = ada.getByTestId('permissions-dialog');
-    await expect(dialog.getByTestId('permissions-write')).toContainText('As its folder or the workspace says (anyone in the workspace)');
+    // No rule of its own: the choice is named by whom that comes to (0875).
+    await expect(dialog.getByTestId('permissions-write').getByRole('radio', { name: 'Everyone in the workspace' })).toBeChecked();
     await dialog.getByTestId('write-me').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();

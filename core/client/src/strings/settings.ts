@@ -296,15 +296,12 @@ export const settingsStrings = {
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 
-  /** Settings › Workspace, Health (0744): how the workspace stands, quiet when all is well; its owner's and admins'. */
+  /** Settings › Workspace, Health (0744): what is wrong with the workspace, shown only then (0875); its owner's and admins'. */
   health: messages('core', {
     legend: 'Health',
-    hint: 'How the workspace stands: anything keeping it from syncing or settling as it should, and anything unusual in its records. Only its owner and admins see this.',
-    allWell: 'All well',
+    hint: 'Something keeps the workspace from syncing or settling as it should, or is unusual in its records. Shown only while it is so, to its owner and admins.',
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices keep this workspace: no one else is in it, and no server or personal backup holds a copy. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy somewhere else.',
-    connected: message('{online} of {count, plural, one {# device} other {# devices}} connected', 'online', 'count'),
-    settled: 'all changes to who is in it settled',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
     waiting: 'It is waiting for its owner to begin it again.',
     heldBack: 'Changes to who is in it have stopped settling, and will not begin again by themselves.',

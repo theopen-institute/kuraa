@@ -1905,7 +1905,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Naming the X-Wing key of a device signed in before, without asking: The device could hand the server its key with its word for it, and the server name it the next time its person's passkey unlocks the identity there;…
 - Dropping box keys: They still name a device (a statement's box, a lockbox's `for`, your settings' entries), and open what was sealed to them before inside the signer.
 
-### [0875](0875-the-invite-and-move-pages-say-less.md) The invite dialog and the identity key's pages say less, and what helps when it is needed
+### [0875](0875-the-invite-and-move-pages-say-less.md) The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
 *Not decided* ([Not decided](0875-the-invite-and-move-pages-say-less.md#not-decided)):
 

@@ -6,7 +6,7 @@ changes: []
 # 0744 · A workspace's health in Settings › Workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0771](0771-one-whole-copy-not-warned-of.md) and [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md).
+> Changed by [0771](0771-one-whole-copy-not-warned-of.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) and [0875](0875-the-invite-and-move-pages-say-less.md).
 <!-- /made -->
 
 **Status: built.** Asked by the owner (2026-12-14): *"I'd like to give workspace owners more view into the health and

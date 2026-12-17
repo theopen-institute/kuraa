@@ -1,9 +1,9 @@
 ---
 status: done
 area: people
-changes: [0515, 0767, 0850, 0867]
+changes: [0078, 0515, 0744, 0767, 0771, 0850, 0867, 0868]
 ---
-# 0875 · The invite dialog and the identity key's pages say less, and what helps when it is needed
+# 0875 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
 > Asked by the owner (2026-12-17), of the invite dialog with a link made: *"This is waaaay too verbose. The explanatory
 > text goes on and on, and noone will read it. Simplify it dramatically. Instead of presenting all this info at once,
@@ -42,6 +42,33 @@ the server keeps and that the recovery key takes it back. Add a device…, its t
    yours* and *An account on a server*; *Another computer or phone* and *A browser on a server*. What a choice asks
    for is seen once it is chosen. The form for the words says one line, where the other device shows them; the form
    for a server account asks for the server and nothing else, as its own page then says what it does. *Built.*
+4. **A file's Permissions… names its choices by whom they come to.** Asked the same day, of the dialog: *"Too wordy and
+   confusing. What the heck does 'As the folder or workspace says' mean? Isn't that just anyone who can read it?"* It
+   meant the file has no rule of its own, so whoever its folder's rule, or the workspace's, names may change it; the
+   note after it said whom that came to. Now the choice is that: *Everyone in the workspace*, *Everyone who can read
+   it*, or *Ada and editors (as chapters/ says)*; a folder's first reading choice the same. The paragraph over the
+   reading choices (who gets the file, who keeps what) is said only once fewer than everyone are chosen; the line under
+   the changing choices (*Everyone else sees it read only. Folders have permissions too*) goes. *Built.*
+5. **Health is shown only while something is wrong, as a warning.** Asked the same day: *"Don't show 'Health' unless
+   there's an issue, and if there is make it more prominent as a warning."* [0744](0744-a-workspaces-health-in-settings-workspace.md)'s
+   all-well line (*All well · 0 of 4 devices connected · 429 versions · whole history kept on …*) goes: devices and
+   versions are said in How it is kept already, and where the whole history is kept ([0771](0771-one-whole-copy-not-warned-of.md))
+   is said there now too. With something wrong, or a change to the workspace itself made from a server
+   ([0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)), the part is shown in the warn colours, marked ⚠,
+   with its lines; what carried the workspace to this version ([0754](0754-transitions-marked-to-go.md)) is said with
+   it, and otherwise not at all. *Built.*
+6. **Permissions' reading part is a box and a line.** Asked the same day: *"This box is too cluttered and cramped. 'I
+   read everything, as owner' can just be 'Owner can read everything'. Move the switch to sealed refs down to the bottom
+   section with other big commands. It shouldn't be in permissions, which is already too complicated."* The owner's box
+   is *Owner can read everything*; what sealing means ([0073](0073-encrypted-spaces.md), step 5) is in its tip, not a
+   paragraph over it, and said in a line only while the workspace is not yet sealed. **Switch to sealed refs
+   (experimental)…** ([0868](0868-sealed-packs-on-refs-of-their-own.md)) is at the foot of Workspace settings, with
+   Send a copy… and Claim ownership…, and the line saying it was switched there too. *Built.*
+7. **Changes that did not count are Health's.** Asked the same day, of the tile: *"This is bizarre and confusing … Get
+   rid of this section and move any needed functionality elsewhere."* Each refused change ([0078](0078-policy-clashes.md),
+   [0504](0504-policy-settled-on-autobase.md)) is a line in Health, failing, with **Make it again** for whoever may:
+   something wrong, shown while it is, as the rest of Health is. The tile, and its explanation of the order, go.
+   *Built.*
 
 ## Why
 

@@ -5,19 +5,17 @@
 // then the groups they name (who is in each, as admin or member). Everyone sees them; admins change them. Where there is no policy
 // yet (a workspace on this computer only), nothing is shown.
 //
-// Changes that did not count, in a tile of their own: refused where they fell in
-// the one order (0504), each with why; or, where there is no order yet, two made
-// at the same time that could not both count, the one giving less having counted (0078). Everyone in the workspace sees
-// them (every device holds the changes anyway, and a member whose place one
-// decided should see why); admins, or whoever the change needs, have **Make it
-// again**, which makes the losing change after both. A workspace from before
-// 0066 says it must be founded again, with the button for whoever may.
+// Changes that did not count are Health's (0875, from a tile here): refused
+// where they fell in the one order (0504), or, with no order yet, one of two made
+// at the same time (0078), each with why and Make it again.
 //
-// How the workspace is read, first under Permissions (0073, step 5): sealed, each
-// file read by its readers alone; or, made before 0778 and not yet sealed by its
-// owner's device (carries/workspace-sealed), the owner and its servers reading
-// everything (0110). The owner says whether they read everything as its rule;
-// readers say yes or no to whom their files propose (the owner, by it).
+// How the workspace is read, under Permissions (0073, step 5): sealed, each file
+// read by its readers alone, said only in the tip of the owner's box, Owner can
+// read everything (0875); or, made before 0778 and not yet sealed by its owner's
+// device (carries/workspace-sealed), the owner and its servers reading everything
+// (0110), said in a line while it is so. Readers say yes or no to whom their
+// files propose (the owner, by it). Switching to sealed refs (0868) is at the
+// foot of Workspace settings, with the other commands (0875).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
@@ -41,7 +39,7 @@ const shownGroups = computed(() => (rules.value?.groups ?? []).filter((g) => g.n
 // Busy while something is done, what went wrong said, the rules read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 /** The tile whose button went wrong, where the error is said. */
-const errorIn = ref<'groups' | 'reading' | 'clashes'>('groups');
+const errorIn = ref<'groups' | 'reading'>('groups');
 
 async function load() {
   try {
@@ -84,11 +82,6 @@ async function ownerReads(e: Event) {
   }
   await reading(() => props.api.setOwnerReads(on));
 }
-/** The workspace switched to sealed refs (0868): the owner's word, asked first, for good. */
-async function switchSealedRefs() {
-  if (!(await askConfirm(S.rules.sealedRefsAsk, S.rules.sealedRefsButton))) return;
-  await reading(() => props.api.switchSealedRefs());
-}
 /** Yes or no to whom a file's audience proposes: one, or every one asked of you. */
 function answer(paths: string[], yes: boolean) {
   return reading(async () => {
@@ -118,15 +111,14 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <!-- Who can change the whole workspace (0508), first: its say on editing, as the line beneath is on reading. -->
     <ChangersSection :api="api" :people="people" :set-words="setWords" @changed="load" @change-set="emit('permissions', '')" />
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
+    <!-- Sealed (0875): the box alone, what sealing means in its tip; not yet sealed: said, as it is passing. -->
     <div data-testid="reading">
-      <p class="menu-facts" data-testid="reading-line">{{ people?.sealed ? S.rules.readingSealed : S.rules.readingOpen }}</p>
-      <template v-if="people?.sealed">
+      <p v-if="!people?.sealed" class="menu-facts" data-testid="reading-line">{{ S.rules.readingOpen }}</p>
+      <template v-else>
         <label v-if="youOwn" class="check" data-testid="owner-reads">
-          <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="S.rules.ownerReadsAbout" :about="S.rules.ownerReads" />
+          <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="`${S.rules.readingSealed} ${S.rules.ownerReadsAbout}`" :about="S.rules.ownerReads" />
         </label>
         <p v-else-if="people.sealed.ownerReads" class="menu-facts" data-testid="owner-reads-line">{{ S.rules.ownerReadsLine(false) }}</p>
-        <p v-if="people.sealed.sealedRefs" class="menu-facts" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
-        <p v-else-if="youOwn"><button type="button" :disabled="busy" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></p>
       </template>
       <template v-if="rules.asked?.length">
         <p class="menu-facts" role="status" data-testid="asked">{{ S.rules.asked(rules.asked.length) }}</p>
@@ -202,18 +194,6 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
         <button type="button" :data-testid="`open:${f.path}`" @click="emit('open', f.path)">{{ S.rules.open }}</button>
       </li>
     </ul>
-  </section>
-
-  <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->
-  <section v-if="rules.clashes?.length" class="menu-section">
-    <h3>{{ S.rules.clashes }}<HelpTip :text="rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout" :about="S.rules.clashes" /></h3>
-    <ul class="menu-devices clash-list" data-testid="clashes">
-      <li v-for="c in rules.clashes" :key="c.lost" :data-testid="`clash:${c.lost}`">
-        <span class="device-who">{{ c.words }}</span>
-        <button v-if="c.redo" type="button" :disabled="busy" :title="S.rules.redoTitle" :data-testid="`redo:${c.lost}`" @click="errorIn = 'clashes'; act(() => api.redoClash(c.lost))">{{ S.rules.redo }}</button>
-      </li>
-    </ul>
-    <ErrorBanner v-if="error && errorIn === 'clashes'" :error="error" inline />
   </section>
   </template>
 </template>

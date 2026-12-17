@@ -106,7 +106,7 @@ workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syn
 the owner reads only what names them, and the workspace's servers know who is in it, never what is in it: they keep its
 files and history without being able to read them, and members' computers merge each other's changes
 (*Servers*, [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
-as the workspace's rule: **I read everything in it, as its owner**, under **Permissions**. Files made after it are
+as the workspace's rule: **Owner can read everything**, under **Permissions**. Files made after it are
 the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
 **No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
 is said to everyone, and to whoever is invited: pasting an invite link under **Add a workspace** says how its

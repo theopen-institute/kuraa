@@ -5,6 +5,10 @@ changes: [0073, 0756, 0757, 0769, 0859]
 ---
 # 0868 · Sealed packs on refs of their own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0875](0875-the-invite-and-move-pages-say-less.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
 > top of git. Is there a more git-native way to handle it?"*, then *"I'm really trying to avoid building complex
 > architectures on top of what already exists. Is there an even more git-like way to do it?"*, and, of this record's

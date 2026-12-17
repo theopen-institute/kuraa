@@ -163,7 +163,8 @@ is in the order. Going through it, every device does the same:
    that came before it. Of two rules for one path, the later in the order says.
 4. **A refused change is shown.** One not allowed where it falls is on record as a clash (`refused`), with
    why (its maker was no longer an admin, the person it took out was already out, the link was revoked or
-   used, …), and listed in Workspace settings under *Changes that did not count*, which says it: "You took
+   used, …), and listed in Workspace settings' **Health**, for its owner and admins
+   ([0875](../decisions/0875-the-invite-and-move-pages-say-less.md)), which says it: "You took
    Bo out: it did not count, as they were already out". Whoever may can **Make it again**: the same change,
    made now, so it falls after both and counts; not offered where it would change nothing (someone taken
    out who is out now).

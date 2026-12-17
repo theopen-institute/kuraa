@@ -6,7 +6,7 @@ changes: [0756, 0744]
 # 0771 · One whole copy not warned of
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md).
+> Changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) and [0875](0875-the-invite-and-move-pages-say-less.md).
 <!-- /made -->
 
 **Status: built.**

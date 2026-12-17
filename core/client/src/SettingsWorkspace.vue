@@ -113,6 +113,28 @@ async function leave() {
   }
 }
 
+/** Sealed (0073), and whether you own it: Switch to sealed refs… (0868) is the owner's, at the foot (0875). */
+const sealed = computed(() => (peers.value?.enabled ? peers.value.people?.sealed ?? null : null));
+const youOwn = computed(() => {
+  const i = peers.value?.enabled ? peers.value : null;
+  return !!me.value && !!i?.people && me.value.id === i.people.owner;
+});
+const switchingRefs = ref(false);
+const refsError = shallowRef<unknown>(null);
+async function switchSealedRefs() {
+  if (!(await askConfirm(S.rules.sealedRefsAsk, S.rules.sealedRefsButton))) return;
+  switchingRefs.value = true;
+  refsError.value = null;
+  try {
+    await props.api.switchSealedRefs();
+  } catch (e) {
+    refsError.value = e;
+  } finally {
+    switchingRefs.value = false;
+    await loadPeers();
+  }
+}
+
 /** Claimed (0753): People read again, this copy now the claim. */
 async function claimed() {
   claiming.value = false;
@@ -126,7 +148,7 @@ async function claimed() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" :workspace-name="workspace.name" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
-      <WorkspaceHealth v-if="health" :facts="facts" />
+      <WorkspaceHealth v-if="health" :api="api" :facts="facts" @changed="loadHealth" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
@@ -140,6 +162,12 @@ async function claimed() {
         <div v-if="mayClaim" class="pref-row">
           <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button><HelpTip :text="S.menu.claimAbout" :about="S.claim.open" /></span>
         </div>
+        <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0875). -->
+        <div v-if="sealed && youOwn && !sealed.sealedRefs" class="pref-row">
+          <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
+        </div>
+        <p v-if="sealed?.sealedRefs" class="pref-hint" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
+        <ErrorBanner v-if="refsError" :error="refsError" inline />
       </section>
       <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspace.name" @cancel="claiming = false" @claimed="claimed" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
 import { S } from '../src/strings.js';
-import { allWell, BASES_A_DAY, carriedLine, FAST_FLOOR, fromServersLines, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
+import { BASES_A_DAY, carriedLine, FAST_FLOOR, fromServersLines, healthLines, seesHealth, wholeKeptLine, type HealthFacts } from '../src/workspaceHealth.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -33,10 +33,19 @@ const counted = (records: Partial<NonNullable<WorkspaceHealthInfo['records']>> =
 const facts = (f: Partial<HealthFacts> = {}): HealthFacts => ({ peers: peers(), backups: [], rules: null, counted: counted(), ...f });
 
 describe('a workspace’s health', () => {
-  it('is one line when all is well: devices connected, changes settled, its versions', () => {
-    const f = facts();
-    expect(healthLines(f, NOW)).toEqual([]);
-    expect(allWell(f)).toBe(`${S.health.allWell} · ${S.health.connected(1, 2)} · ${S.health.settled} · ${S.health.versions(120)}`);
+  it('has nothing to say when all is well (0875: Health is then not shown)', () => {
+    expect(healthLines(facts(), NOW)).toEqual([]);
+  });
+
+  it('says each change that did not count, failing, with the one to make again where you may (0078, 0875)', () => {
+    const rules = { admin: true, rules: [], groups: [], clashes: [
+      { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false },
+      { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy joined by an invite link: it did not count, as the link was revoked', redo: true },
+    ] };
+    expect(healthLines(facts({ rules }), NOW)).toEqual([
+      { level: 'failing', text: rules.clashes[0]!.words },
+      { level: 'failing', text: rules.clashes[1]!.words, redo: rules.clashes[1]!.lost },
+    ]);
   });
 
   it('says changes not settled for long, the order stopped or held back, and waiting', () => {
@@ -104,13 +113,13 @@ describe('a workspace’s health', () => {
     // None known, failing only where a device let past versions go, relying on one (0771).
     expect(healthLines(withWhole({ relying: 1, devices: 2, known: [] }), NOW).map((l) => l.level)).toEqual(['failing']);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [] }), NOW)).toEqual([]);
-    // One whole copy others rely on is no warning: said quietly where all is well.
+    // One whole copy others rely on is no warning: said in How it is kept (0875).
     expect(healthLines(withWhole({ relying: 0, devices: 3, known: [laptop] }), NOW)).toEqual([]);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [here] }), NOW)).toEqual([]);
-    expect(allWell(withWhole({ relying: 0, devices: 2, known: [here] }))).toContain(S.health.wholeKept(S.health.thisDevice));
-    expect(allWell(withWhole({ relying: 0, devices: 3, known: [here, { ...laptop, server: true }] }))).toContain(S.health.wholeKept(`${S.health.thisDevice} and Laptop`));
+    expect(wholeKeptLine(withWhole({ relying: 0, devices: 2, known: [here] }))).toBe(S.health.wholeKept(S.health.thisDevice));
+    expect(wholeKeptLine(withWhole({ relying: 0, devices: 3, known: [here, { ...laptop, server: true }] }))).toBe(S.health.wholeKept(`${S.health.thisDevice} and Laptop`));
     // One device alone: nothing to say of where its history is.
-    expect(allWell(withWhole({ relying: 0, devices: 1, known: [here] }))).not.toContain(S.health.wholeKept(S.health.thisDevice));
+    expect(wholeKeptLine(withWhole({ relying: 0, devices: 1, known: [here] }))).toBeNull();
   });
 
   it('says a workspace kept by your own devices alone, with no one else, no server and no personal backup (0862)', () => {

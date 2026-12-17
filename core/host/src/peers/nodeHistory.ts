@@ -265,6 +265,21 @@ export class NodeHistory {
   }
 
   /**
+   * The whole sealed packs refused here as not holding the whole history (0868, step 6), for Health: whose chain, by
+   * the member's name (this device's own: not written), when, why. None where the workspace has no sealed refs.
+   */
+  async sealedRefused(): Promise<{ name: string; here: boolean; why: string; at: number }[]> {
+    if (!this.ctx.access.policy?.sealedRefs) return [];
+    const refused = await this.sealedRefs.refused();
+    if (!refused.length) return [];
+    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    return refused.map((r) => {
+      const here = r.device === this.ctx.myKey();
+      return { name: here ? this.ctx.name() : (names.get(r.device) ?? `${r.device.slice(0, 8)}…`), here, why: r.why, at: r.at };
+    });
+  }
+
+  /**
    * The workspace's own history opened by the key in the link this device joined by (0757): its lockbox, which carriers
    * keep, opened with it and sealed for this device, so that a newcomer reads it whoever is online. Tried as space keys
    * come and as the members change, until it opens.

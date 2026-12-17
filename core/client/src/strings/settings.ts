@@ -318,6 +318,9 @@ export const settingsStrings = {
     see: 'See People',
     notCarried: message('Not brought up to this version of Kuraa: {what} ({why}). It is tried again each time the workspace opens.', 'what', 'why'),
     carried: message('Brought up to this version of Kuraa since it started: {what}.', 'what'),
+    /** 0868, step 6: a whole sealed copy that does not hold the whole history, another's or this device's own. */
+    sealedRefused: message('{name}’s full copy of the history, read here at {at}, is missing a part ({why}), so this device reads no more of it. Their device needs its history mended before it sends another; your files here are as they were.', 'name', 'at', 'why'),
+    sealedNotWritten: message('This device’s full copy of the history, made at {at}, was missing a part ({why}), so it was not sent and this device’s changes are not being carried. Its history needs mending first; your files are as they were.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Made from a server in the last 30 days. A server someone made their device, or keeps their identity on, acts as them: if one of these was not theirs, undo it in People, and block that server’s device.',
     fromServer: message('{by}, from {server}: {what}, {at}', 'by', 'server', 'what', 'at'),

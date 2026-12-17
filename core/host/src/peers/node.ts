@@ -144,6 +144,11 @@ export class PeerNode {
     return this.history.wholeCopies();
   }
 
+  /** The whole sealed packs refused here as not holding the whole history (0868, step 6), for Health (nodeHistory.ts). */
+  sealedRefused(): Promise<{ name: string; here: boolean; why: string; at: number }[]> {
+    return this.history.sealedRefused();
+  }
+
   /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
   offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
     return this.saying.offersOf(key);

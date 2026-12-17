@@ -73,6 +73,29 @@ export interface Sealing {
 /** The most people whose dropped keys are kept worked out at once (droppedKeys): past it, worked out again. */
 const DROPPED_MEMO_MOST = 1000;
 
+/** A change to the workspace itself signed by a person's server device (0869): by whom, from which server, which, when. */
+export interface ChangeFromServer { by: string; server: string; what: string; at: number }
+
+/**
+ * The changes to the workspace itself among `records` signed since `since` by a key whose identity's statement names a
+ * server (0713: a server made that person's device, or keeping their identity), newest first, at most `most`: by the
+ * person's name, and the server's (`names`, by its key; else its key, short).
+ */
+export function changesFromServersOf(records: readonly MemberRecord[], w: { signsWith: ReadonlyMap<string, string>; keyNames: ReadonlyMap<string, { server: string | null }>; personOf: ReadonlyMap<string, { name: string }> }, names: ReadonlyMap<string, string>, since: number, most = 20): ChangeFromServer[] {
+  const out: ChangeFromServer[] = [];
+  for (const r of records) {
+    if (r.kind !== 'policy' || !r.op || !SHAPING.has(r.op.t) || r.at < since || !r.signer) continue;
+    const key = w.signsWith.get(r.signer) ?? r.signer;
+    const server = w.keyNames.get(key)?.server;
+    if (!server) continue;
+    out.push({ by: w.personOf.get(key)?.name || `${key.slice(0, 8)}…`, server: names.get(server) ?? `${server.slice(0, 8)}…`, what: r.op.t, at: r.at });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, most);
+}
+
+/** The changes to a workspace itself (0174's list): who is in it, what they may do, its rules and spaces, its owner. */
+const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed']);
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -524,6 +547,17 @@ export class Identity {
   async serverOfDevice(device: string): Promise<string | null> {
     const w = await this.who(await this.records());
     return w.keyNames.get(w.signsWith.get(device) ?? device)?.server ?? null;
+  }
+
+  /**
+   * Changes to the workspace itself (who is in it, roles, rules, permissions, spaces, its owner) signed since `since` by a
+   * person's server device (0869): a server they made their device, or keep their identity on, signs as them, so one run
+   * against them could make such a change; said to the owner and admins in Health, so that one is seen and undone. Newest
+   * first, at most `most`. `server`: its name where this workspace knows it, else its key, short.
+   */
+  async changesFromServers(since: number, most = 20): Promise<ChangeFromServer[]> {
+    const records = await this.records();
+    return changesFromServersOf(records, await this.who(records), await this.serverNames(), since, most);
   }
 
   async devicesSigningWith(key: string): Promise<string[]> {

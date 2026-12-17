@@ -86,6 +86,12 @@ export interface WorkspaceHealthInfo {
    * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
    */
   wholeCopies?: { devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
+  /**
+   * Changes to the workspace itself in the last 30 days signed by a person's server device (0869: a server they made
+   * their device, or keep their identity on): by whom, from which server, which change (`grant`, `owner`…), when. None
+   * from a host before.
+   */
+  fromServers?: { by: string; server: string; what: string; at: number }[];
 }
 
 /** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */

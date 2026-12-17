@@ -133,6 +133,8 @@ function start(): void {
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
     el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
+    // What signing in trusts it with (0869): it holds your keys while you use it, and signs as you, as a computer of yours.
+    el('p', { className: 'muted', dataset: { testid: 'auth-trust' }, textContent: `While you use it, ${server.name} holds your keys and acts as you, as a computer of yours would. Sign in only to a server you trust that far.` }),
     el('label', { className: 'check' }, sharedBox, 'This is a shared or public computer'),
     el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key.' }),
     el('div', { className: 'stack' }, signIn, err),

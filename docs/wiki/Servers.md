@@ -275,7 +275,7 @@ is open on the server. A server run against its people (its code changed, or tak
 what it opens as they sign in, and go on acting as them after: signing in to a server trusts it as far as a computer of
 yours, as its sign-in page says. Changes to a workspace itself (who is in it, roles, rules, its owner) signed from a
 server device are listed in the workspace's Health for its owner and admins, so that one not meant is seen and undone
-([0869](../decisions/0869-a-server-you-sign-in-to-is-trusted-as-your-device.md)). It stops a quarter of an hour after its last page closes, unless work they started there is
+([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)). It stops a quarter of an hour after its last page closes, unless work they started there is
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
 ([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). As it stops, its copy of their work (their
 workspaces and history, their settings, their credentials) is sealed by the same keys and its plain copy deleted, then

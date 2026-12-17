@@ -131,7 +131,7 @@ describe('a workspace’s health', () => {
     expect(seesHealth(null)).toBe(false);
   });
 
-  it('says, quietly, each change to the workspace itself made from a server (0869), and nothing is wrong for it', () => {
+  it('says, quietly, each change to the workspace itself made from a server (0870), and nothing is wrong for it', () => {
     const at = Date.UTC(2026, 11, 17, 9, 30);
     const f = facts({ counted: { ...counted(), fromServers: [{ by: 'Bo', server: 'example.org', what: 'grant', at }, { by: 'Cy', server: 'example.org', what: 'something new', at }] } });
     const lines = fromServersLines(f);

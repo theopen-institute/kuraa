@@ -5,7 +5,7 @@ area: process
 # 0137 · Before a public release
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0869](0869-a-server-you-sign-in-to-is-trusted-as-your-device.md).
+> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md).
 <!-- /made -->
 
 > Keeps a list. Nothing here changes how the app works yet.
@@ -181,5 +181,5 @@ people while they are signed in (it serves the page).
 - **A server run against its people while they are signed in** ([0174](0174-keys-a-server-holds-change-no-one.md)): it
   serves the page that asks the browser to sign, so keys held in the browser do not stop it. Sealed spaces
   ([0073](0073-encrypted-spaces.md)) narrow what such a server reads, not what it can ask a signed-in person's browser to
-  sign. *Decided in [0869](0869-a-server-you-sign-in-to-is-trusted-as-your-device.md): a server you sign in to is trusted
+  sign. *Decided in [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md): a server you sign in to is trusted
   as a computer of yours, said where you sign in; what a server device changes in a workspace is shown in its Health.*

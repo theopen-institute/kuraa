@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0137, 0174, 0709, 0802]
 ---
-# 0869 · A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
+# 0870 · A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
 
 > Settles [0137](0137-before-a-public-release.md)'s last item, *a server run against its people while they are signed
 > in*, and plans the end of [0802](0802-sealed-to-a-device-for-what-it-is.md)'s *X25519 sealed boxes bind nothing*. Asked
@@ -47,7 +47,7 @@ device whose signer is apart from it (the desktop app's, the iPhone's, a server'
    keys alone, and `open` gives the host nothing from a box key; `sealToKey` seals to X-Wing keys alone. A lockbox
    sealed to a box key before is still opened where the key stays in the signer (`lockboxOpen`). Every device names an
    X-Wing key by then (0755), and backup keys are named for X-Wing by 0862's carry; that is to be checked as it is done.
-   Each place is marked `TRANSITION(0869, until 0.33)`, so `node scripts/transitions.mjs --due` lists them as 0.33 is
+   Each place is marked `TRANSITION(0870, until 0.33)`, so `node scripts/transitions.mjs --due` lists them as 0.33 is
    made. *Planned.*
 
 ## Not done

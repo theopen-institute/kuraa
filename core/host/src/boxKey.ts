@@ -106,7 +106,7 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
  * key's own pair, whichever it is, for the same purpose.
  */
 export function sealToKey(key: string, plain: Buffer, purpose: OpenedFor): string {
-  // TRANSITION(0869, until 0.33): to a box key, bound to nothing (0802), for a device that names no X-Wing key: from
+  // TRANSITION(0870, until 0.33): to a box key, bound to nothing (0802), for a device that names no X-Wing key: from
   // 0.33 refused, as the signer's `open` gives the host nothing from a box key then.
   return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain, purpose).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
 }

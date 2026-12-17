@@ -318,7 +318,7 @@ export const settingsStrings = {
     see: 'See People',
     notCarried: message('Not brought up to this version of Kuraa: {what} ({why}). It is tried again each time the workspace opens.', 'what', 'why'),
     carried: message('Brought up to this version of Kuraa since it started: {what}.', 'what'),
-    /** 0869: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
+    /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Made from a server in the last 30 days. A server someone made their device, or keeps their identity on, acts as them: if one of these was not theirs, undo it in People, and block that server’s device.',
     fromServer: message('{by}, from {server}: {what}, {at}', 'by', 'server', 'what', 'at'),
     fromWhat: {

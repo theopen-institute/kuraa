@@ -77,14 +77,14 @@ export interface WorkspaceHealth {
    * where it does not sync.
    */
   wholeCopies: WholeCopiesHealth | null;
-  /** Changes to the workspace itself in the last FROM_SERVERS_DAYS days signed by a person's server device (0869); none where it does not sync. */
+  /** Changes to the workspace itself in the last FROM_SERVERS_DAYS days signed by a person's server device (0870); none where it does not sync. */
   fromServers?: FromServer[];
 }
 
-/** A change to the workspace itself signed by a person's server device (0869): by whom, from which server, which change, when. */
+/** A change to the workspace itself signed by a person's server device (0870): by whom, from which server, which change, when. */
 export interface FromServer { by: string; server: string; what: string; at: number }
 
-/** How far back changes signed by servers are said (0869): long enough for an owner who opens Health now and then. */
+/** How far back changes signed by servers are said (0870): long enough for an owner who opens Health now and then. */
 export const FROM_SERVERS_DAYS = 30;
 
 /** The whole copies a device knows of (0756): itself, by its setting; servers, by their kind; others, by what they said. */

@@ -73,7 +73,7 @@ export interface Sealing {
 /** The most people whose dropped keys are kept worked out at once (droppedKeys): past it, worked out again. */
 const DROPPED_MEMO_MOST = 1000;
 
-/** A change to the workspace itself signed by a person's server device (0869): by whom, from which server, which, when. */
+/** A change to the workspace itself signed by a person's server device (0870): by whom, from which server, which, when. */
 export interface ChangeFromServer { by: string; server: string; what: string; at: number }
 
 /**
@@ -551,7 +551,7 @@ export class Identity {
 
   /**
    * Changes to the workspace itself (who is in it, roles, rules, permissions, spaces, its owner) signed since `since` by a
-   * person's server device (0869): a server they made their device, or keep their identity on, signs as them, so one run
+   * person's server device (0870): a server they made their device, or keep their identity on, signs as them, so one run
    * against them could make such a change; said to the owner and admins in Health, so that one is seen and undone. Newest
    * first, at most `most`. `server`: its name where this workspace knows it, else its key, short.
    */

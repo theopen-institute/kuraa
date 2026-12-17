@@ -2,7 +2,7 @@
 // Settings › Workspace, Health (0744): how the workspace stands, its first part, for its owner and admins. One line
 // when all is well; else a line for each thing wrong, the failing first, each that People tells in full going there;
 // and, quietly, what carried it to this version since Kuraa started (0754), and changes to the workspace itself made from
-// a server someone made their device (0869).
+// a server someone made their device (0870).
 // The facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed } from 'vue';
 import { S } from './strings.js';

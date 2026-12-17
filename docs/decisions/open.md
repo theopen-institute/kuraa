@@ -1873,9 +1873,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
 
-### [0869](0869-a-server-you-sign-in-to-is-trusted-as-your-device.md) A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
+### [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
 
-*Later* ([Not done](0869-a-server-you-sign-in-to-is-trusted-as-your-device.md#not-done)):
+*Later* ([Not done](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md#not-done)):
 
 - Keeping such changes off servers altogether (0137's keys held in the browser, 0174's guards again): changes to a workspace itself refused where a server-held key signs them, so a server run against its people could…
 - Keys kept in the browser, the passkey's secret never sent: the server could no longer work for you while you are away (0710), and the page it serves could still misuse them unless something it does not control checks…

@@ -1,4 +1,4 @@
-// Changes to the workspace itself made from a server (docs/decisions/0869): a server someone made their device, or keeps
+// Changes to the workspace itself made from a server (docs/decisions/0870): a server someone made their device, or keeps
 // their identity on, signs as them; its owner and admins see in Health what such a key changed.
 import { describe, expect, it } from 'vitest';
 import { changesFromServersOf } from '../src/peers/identity.js';
@@ -10,7 +10,7 @@ const laptop = 'b2'.repeat(32);
 const server = 'c3'.repeat(32);
 const policy = (signer: string, t: string, at: number) => ({ v: 1, kind: 'policy', workspace: ws, subject: `${t}${at}`, op: { t } as never, signer, at }) as unknown as MemberRecord;
 
-describe('changes made from a server (0869)', () => {
+describe('changes made from a server (0870)', () => {
   const w = {
     signsWith: new Map<string, string>(),
     keyNames: new Map([[seat, { server }], [laptop, { server: null }]]),

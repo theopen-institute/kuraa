@@ -99,7 +99,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
 }
 
 /**
- * Changes to the workspace itself made from a server in the last 30 days (0869), a line each, newest first: a server
+ * Changes to the workspace itself made from a server in the last 30 days (0870), a line each, newest first: a server
  * someone made their device, or keeps their identity on, acts as them, so its owner and admins see what it did. Not
  * wrong in itself (someone who only uses a browser makes them so): said quietly.
  */

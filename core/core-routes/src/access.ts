@@ -87,7 +87,7 @@ export interface WorkspaceHealthInfo {
    */
   wholeCopies?: { devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
   /**
-   * Changes to the workspace itself in the last 30 days signed by a person's server device (0869: a server they made
+   * Changes to the workspace itself in the last 30 days signed by a person's server device (0870: a server they made
    * their device, or keep their identity on): by whom, from which server, which change (`grant`, `owner`…), when. None
    * from a host before.
    */

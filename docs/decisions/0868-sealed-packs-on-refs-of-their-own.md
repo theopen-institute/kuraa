@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: sync
 changes: [0073, 0756, 0757, 0769, 0859]
 ---
@@ -11,7 +11,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: decided (2026-12-17).** Step 1 measured, the same day; nothing else is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
+built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -84,8 +85,20 @@ and the libraries, stay; the pack logs' store goes.
    - to a device of a person who reads the space, a carrier (a server of the workspace), or any device of a sealed
      workspace (0073, step 6): that space's;
    - to no one else.
-6. **Large files** (0756) are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
-   version's id keyed by that epoch's key. Someone no longer reading the space holds no later epoch's key, so cannot
+6. **Binary files** are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
+   version's id keyed by that epoch's key. Which: a file git takes as binary (a zero byte in its first 8,000 bytes, as
+   `git diff` tells), or that `.gitattributes` says is (`binary`, `-text`), of 64 KiB or more; text stays in the packs at
+   any size, where its versions are deltas of each other. Decided by the owner (2026-12-17), asked whether 0756's 1 MiB
+   was right, *"I would think that this would be appropriate for nearly all binary files"*, then: *"go with binary over
+   64 KiB"*. Why: most binary files a writer keeps are compressed already (jpg, png, pdf, docx, xlsx, zip), so a pack
+   gains nothing from them, and sealed alone each version is sent once however often it is put back, and fetched alone;
+   below 64 KiB that saves little, and each is an entry in every whole pack's tree. What it costs: a binary that deltas
+   well (a Stata `.dta`, a SQLite file, a TIFF) is sent whole at each change; `.gitattributes` (`-binary`, `text`)
+   keeps one in the packs. Each is sealed in parts of at most 8 MiB, `large/<epoch>/<id>/0001` on, and under a folder of
+   its name's first two characters (`large/<epoch>/<ab>/<id>/…`), so no tree grows past a few hundred entries; a fetch
+   asks for blobs by their bytes (about 8 MiB a round), not a few at a time. A version already sealed under a name it
+   would have is used again, whoever sealed it; two devices that seal the same version at once each hold one. 0756's
+   1 MiB stays what it is: which past versions a device may let go of. Someone no longer reading the space holds no later epoch's key, so cannot
    ask whether a version they can name is held; nothing is sealed again when an epoch begins, as a version keeps the
    name of the epoch it was sealed under. A reader asks for one by the names it can work out, one for each epoch it
    holds, and opens it; the oid it opens to proves it. A device that lets past
@@ -137,6 +150,9 @@ A device fetches another's sealed refs into its sealed repository (as a fetch in
 sets `refs/sealed/<space>/<device>` only:
 
 - as a fast-forward of the ref it holds (or to a whole pack, item 7, from the ref's own device);
+- where it is newer than what it holds, by the number its device signed in each sealed commit (`Kuraa-Sealed-Seq`, one
+  more than the commit it follows on the ref, a whole pack's too): else anyone passing a chain on could put a device's
+  older whole pack back in the place of its newer, as a whole pack need not be a fast-forward (found building step 3);
 - where each new commit is signed by that device's signing key now;
 - where that device's person reads the space now;
 - within what it keeps of that signer (CARRY_MOST), counted as the bytes its refs reach in the sealed repository that
@@ -185,8 +201,8 @@ tests do not, while the pack logs are still there to fall back on.
    still sync, every device and carrier of a workspace must carry its sealed work one way: a server keeping pack logs
    cannot pass on a chain, nor the other way round. So the choice is the workspace's, written in its start when it is
    founded, as `sealed` is (0778, `StartState`), and every device and carrier follows it.
-2. **Made when a workspace is founded, and only then.** Off unless chosen. An existing workspace is not switched while
-   it is experimental, either way, so nothing is carried over between the two until step 7.
+2. **Made when a workspace is founded, or by the owner switching one.** Off unless chosen. An existing workspace is
+   switched only by its owner's word (item 6), and only one way: nothing is carried back to pack logs before step 7.
 3. **Said experimental wherever it shows,** as 0803 has it: where a workspace is made (*Sealed refs (experimental)*),
    in the workspace's Health, and on the wiki's page for workspaces.
 4. **Joined only by devices that know it.** A device of a release before it cannot join such a workspace, or sync in
@@ -196,6 +212,21 @@ tests do not, while the pack logs are still there to fall back on.
    become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
    pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
    `transitions.mjs --due` names it.
+6. **An existing workspace switched, by its owner.** Asked by the owner (2026-12-17), told that otherwise only new
+   workspaces would be tried and the carrying over first run on every workspace at once: *"yes, add the switch to 0868
+   and keep going"*. Why: it is step 7's carrying over, for one workspace, while every other one keeps its pack logs to
+   fall back on, so the move is tried on real history, with a phone and a server, before it is every workspace's.
+   - **The owner's operation `sealed-refs`**, in a sealed workspace only, as `sealed` is (0073, *Decided* 15): the
+     owner's word alone, said once, never undone. Judged, the workspace's policy has `sealedRefs`, as a start that
+     chose it does; a fresh start and a founding again carry it on.
+   - **Every device follows it:** from then on the workspace needs `SEALED_REFS_PROTOCOL`, as one that chose sealed
+     refs at its founding does. A device of a release before it reads the operation as no record it knows and is
+     refused on the link until it is updated; what it wrote meanwhile comes in by its pack log.
+   - **Each device carries over on its own**, as step 7 has it: a whole pack of each space it reads as its chain's
+     first commit, and no pack log written again once reading chains is built (step 4). Pack logs already there, and
+     those a device not yet carried over writes, are still carried and read until the trial ends.
+   - **Said where the owner turns it on**, under Permissions beside how the workspace is read, *experimental*, with what it costs: about
+     one whole copy of the history for each device, once, and devices of older releases left out until updated.
 
 ## What is git's, and what is Kuraa's
 
@@ -268,13 +299,55 @@ Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), t
 others; step 7 ends the trial.
 
 2. **The choice and the write side:** the workspace's choice in its start, where a workspace is made, labelled, and in
-   Health; the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
+   Health (**built**: `sealedRefs` in the start, signed, carried by a fresh start and a founding again; *Sealed refs
+   (experimental)* in Add a workspace; said in How it is kept; PROTOCOL 30, such a workspace synced in only from it,
+   `SEALED_REFS_PROTOCOL`; until the steps after are built, such a workspace's sealed work goes on in pack logs); the
+   sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
    on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
-   housekeeping.
+   housekeeping. **Built** but the parents and the furthest tip, which need others' chains taken in (step 3), so come
+   with it: `sealedRefs.ts`, a chain written beside each pack log in such a workspace (nothing reads it yet); parts
+   sealed by the epoch's key, each bound to the workspace, space, device and path (the commit's signature binds them to
+   it); a whole pack first and by the size rule, the previous whole on `sealed-before`; housekeeping after each.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
-   time, the checks of *Taking a sealed ref*, the budget.
-4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
-5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
+   time, the checks of *Taking a sealed ref*, the budget. **Built**: `sealed` in the hello and `refs` messages, said
+   again as a chain moves; the sealed repository served on the link under `kuraa-sealed-pack` (`sealed=1`, a protocol
+   of its own on packs.ts's frames) to every device let in; a fetch in two parts on one stream, the new commits and
+   their trees as plain objects, then the blobs they name that are not here, asked for by id four at a time and each
+   kept as it comes, so a fetch broken off is taken up at the blob it broke at (a device gives only blobs of the
+   commits it sent); each ref then taken as checked, the signed number among the checks, and each commit as one is
+   made (an `envelope` and parts `0001` on), all of it here; CARRY_MOST counted as the bytes of the signer's chains, a
+   chain over it neither fetched nor taken; a device's own chain, further on another, taken, and its next written whole
+   on it (item 8). Left: the parents of item 3, which need a chain's envelopes opened (step 4), and letting go of a
+   signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS).
+4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
+   pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
+   reading chains a workspace switched could not stop writing pack logs. **Reading built:** each other device's chain
+   of each space this device's person reads, read from the commit after the last read (`sealed-read.json`), or from its
+   whole pack where it was made whole since; envelope and parts opened by the epoch's key where they are bound, put
+   together, and taken in as a log's pack is (`SealedPacks.takeIn`), its branches on the signer's
+   `refs/kuraa/sealed-spaces/<key>/<space>/`, from where bringing.ts brings them in unchanged; a pack whose commits it
+   builds on, or whose epoch, is not here yet waits, read again as chains are taken and keys come. Its own chains a
+   device does not read. In such a workspace no pack log is written, and a log's pack of a device whose chain of the
+   space is read here sets no refs (a log from before a switch, older than the chain). Tried between two readers'
+   devices with spaces by sealed work alone: a space brought both ways, and a merge, with no pack log on either.
+   **What a server holds built:** in such a workspace a server says with its health, beside 0849's `logs`, the commit
+   of each device's chain of the workspace's history it holds (`chains`, said again as it takes one); a member's latest
+   work is held once its chain's last commit has its branch at that commit or past it, and the server holds that commit
+   or a later one, by the number it was signed with: as a log held to where the pack with it ends. Tried on the chains
+   alone; untried with a server on a link. **The parents built** (item 3): a commit names its last, then the commit
+   of each other device's chain it read since its last push (`named` in its state), and its pack builds on what each
+   left the space at (kept as each is read); a chain is followed by its first parents, in taking (signatures), reading
+   and counting (CARRY_MOST), the commits of other chains in its ancestry taken only whole, as made; a device reads
+   those it names first, each checked by its own device's key now, so one that holds that chain's ref no more, or never
+   did, reads it all the same. A chain's first commit stays a whole pack (not built on the chains it took the space
+   from, as 0757 has a log's: later, where a first whole pack is found to cost). **The switch built** (*Tried first*
+   6): the owner's operation `sealed-refs`, judged only from the owner, only in a sealed workspace, once; *Switch to
+   sealed refs (experimental)…* for the owner under Permissions, beside how the workspace is read (not in How it is
+   kept, which says facts and offers no action), asked first, said once done; on the wiki's page for workspaces. Tried
+   between two readers' devices with spaces by sealed work alone: work before it by pack logs, then refused to the one
+   who is not the owner, made by the owner; each device's chain begun, and the next change carried by it with no pack
+   log written again. **Done**, but for step 3's letting go of a chain no longer read.
+5. **Binary files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:

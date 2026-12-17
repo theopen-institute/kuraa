@@ -13,7 +13,7 @@
 import { openWith, randomBytes, sealWith } from './base/crypto.js';
 
 export { anewFile, ensureSealKey, keepSealKey, keyId, newSealKey, readSealKey, RingDamaged, sealKeyFile, sealKeys } from './settingsRing.js';
-export { boxFile, boxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';
+export { boxFile, boxKeys, openSealedTo, type BoxKeys } from './boxKey.js';
 
 // What is sealed with it ----------------------------------------------------------------------------------------------
 

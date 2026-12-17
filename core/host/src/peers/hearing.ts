@@ -106,7 +106,7 @@ export class Hearing {
     if (!this.ctx.access.policy?.sealed) return;
     for (const link of links) {
       const theirs = this.protocols.get(link);
-      if (theirs === undefined || theirs >= minProtocolFor(true) || this.turnedAway.has(link) || link.closed) continue;
+      if (theirs === undefined || theirs >= minProtocolFor(true, this.ctx.access.policy.sealedRefs) || this.turnedAway.has(link) || link.closed) continue;
       this.ctx.log(`peers: ${link.key.slice(0, 8)}… runs an older kuraa, which a sealed workspace does not sync with until it is updated`);
       link.send({ type: 'bye', reason: 'the other device runs an older kuraa: update that one to sync' });
       this.turnedAway.add(link);
@@ -182,7 +182,7 @@ export class Hearing {
     // In a sealed workspace, only a device that knows the marker (0073, *Decided* 15): one that does not would judge it
     // without sealing's rules, and send plain git where a carrier is.
     this.protocols.set(link, theirs);
-    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(this.ctx.access.policy?.sealed) }, { protocol: theirs, min: theirMin })) {
+    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(this.ctx.access.policy?.sealed, this.ctx.access.policy?.sealedRefs) }, { protocol: theirs, min: theirMin })) {
       const known = this.versions.get(link.key);
       this.versions.delete(link.key);
       this.versions.set(link.key, theirs);
@@ -207,6 +207,7 @@ export class Hearing {
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
       link.data = readData(h.data);
+      link.sealed = readHeads(h.sealed);
       if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
@@ -311,6 +312,7 @@ export class Hearing {
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
     link.data = readData(h.data);
+    link.sealed = readHeads(h.sealed);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
     if (same) this.ctx.carry(link);
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a

@@ -328,6 +328,11 @@ export interface Entry {
    * once the person has moved or renamed the folder themselves, found again where they put it.
    */
   follows?: boolean;
+  /**
+   * Made with its sealed work carried on refs of its own (0868, *Tried first*), as the person chose where it was made:
+   * read as it is founded, its start saying so from then on.
+   */
+  sealedRefs?: true;
 }
 
 /**

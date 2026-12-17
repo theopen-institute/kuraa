@@ -3,6 +3,7 @@ import sodium from 'sodium-universal';
 import { describe, expect, it } from 'vitest';
 import { epochId, makeEpochKey, openBack, openBlock, openLockboxWith, openSealed, p256Signer, refusal, sealBack, sealBlock, sealLockbox, sign, signer, SignRefused, type EpochKey } from '../src/signer.js';
 import { signedText } from '@kuraa-writer/kernel/signed';
+import { xwingMake } from '../src/signerCore.js';
 
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
@@ -48,16 +49,13 @@ describe('the signer (0742, step 1): a key signs only what its role says', () =>
     expect(() => chip.sign(Buffer.from(signedText('kuraa-policy', 'x')))).toThrow(SignRefused);
   });
 
-  it('opens what was sealed to a box key, and nothing else', () => {
+  it('gives the host nothing sealed to a box key, which binds no purpose (0871)', () => {
     const pk = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
     const sk = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
     sodium.crypto_box_keypair(pk, sk);
     const sealed = Buffer.alloc(5 + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(sealed, Buffer.from('hello'), pk);
-    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed, 'kuraa-settings-key')?.toString()).toBe('hello');
-    sealed.writeUInt8(sealed.readUInt8(sealed.length - 1) ^ 1, sealed.length - 1);
-    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed, 'kuraa-settings-key')).toBeNull();
-    expect(openSealed({ publicKey: pk, secretKey: sk }, Buffer.alloc(3), 'kuraa-settings-key')).toBeNull();
+    expect(() => openSealed({ publicKey: pk, secretKey: sk }, sealed, 'kuraa-settings-key')).toThrow(/box key/);
   });
 
   it('names a key by its public half: one it does not hold, it signs with for no one', () => {
@@ -85,15 +83,16 @@ describe('a space’s epoch keys in the signer (0743, step 1b)', () => {
     expect(makeEpochKey(WS, SPACE)).not.toBe(key);
   });
 
-  it('open from a lockbox only with its box key, and only as the epoch they are said to be', () => {
+  it('open from a lockbox only with its X-Wing key, and only as the epoch they are said to be; seal none to a box key (0871)', () => {
     const key = makeEpochKey(WS, SPACE);
-    const b = boxPair();
-    const sealed = sealLockbox(key, b.publicKey.toString('hex'));
-    expect(openLockboxWith(b, sealed, WS, SPACE, key)).toBe(key);
-    expect(openLockboxWith(boxPair(), sealed, WS, SPACE, key)).toBeNull();
+    const x = xwingMake();
+    const sealed = sealLockbox(key, x.publicKey.toString('hex'));
+    expect(openLockboxWith(x, sealed, WS, SPACE, key)).toBe(key);
+    expect(openLockboxWith(xwingMake(), sealed, WS, SPACE, key)).toBeNull();
     // The same key said to be another epoch's (another space's): refused.
-    expect(openLockboxWith(b, sealed, WS, 'ef'.repeat(16), key)).toBeNull();
-    expect(openLockboxWith(b, sealed, WS, SPACE, makeEpochKey(WS, SPACE))).toBeNull();
+    expect(openLockboxWith(x, sealed, WS, 'ef'.repeat(16), key)).toBeNull();
+    expect(openLockboxWith(x, sealed, WS, SPACE, makeEpochKey(WS, SPACE))).toBeNull();
+    expect(() => sealLockbox(key, boxPair().publicKey.toString('hex'))).toThrow(/box key/);
   });
 
   it('seal an earlier one, opened only by the later and only bound as it was', () => {

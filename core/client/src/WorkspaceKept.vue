@@ -82,7 +82,7 @@ const sync = computed(() => {
     const runs = d.release ? S.kept.device(d.name, d.release) : S.kept.deviceUnknown(d.name);
     return d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs;
   });
-  return { line, network, copies, releases: said.join('; '), each };
+  return { line, network, copies, releases: said.join('; '), each, sealedRefs: !!p.people?.sealed?.sealedRefs };
 });
 </script>
 
@@ -149,6 +149,7 @@ const sync = computed(() => {
             <template v-if="sync">
               <span v-if="sync.line">{{ sync.line }}</span>
               <span v-if="sync.network">{{ sync.network }}</span>
+              <span v-if="sync.sealedRefs" data-testid="kept-sealed-refs">{{ S.kept.sealedRefs }}</span>
               <span v-for="c in sync.copies" :key="c">{{ c }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>

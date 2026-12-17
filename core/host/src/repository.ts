@@ -180,7 +180,7 @@ export interface Repository {
   /** The top of the repository `dir` is in (as git says it), or null where it is in none. */
   topLevel(): Promise<string | null>;
   /** Make a repository here, its first branch named `branch` (else the settings' default). */
-  init(branch?: string): Promise<void>;
+  init(branch?: string, o?: { bare?: boolean }): Promise<void>;
   /** Who commits made here are by, where not said otherwise. */
   setAuthor(who: { name: string; email: string }): void;
   /**

@@ -162,6 +162,8 @@ export const identityStrings = {
     /** Your identity kept on a server (0611): signed in again there, with your passkey. */
     againServerAbout: (server: string) => `Your identity key is kept on ${server}: sign in again there with your passkey.`,
     againServer: 'Sign in again with your passkey…',
+    /** Signed in with your account before the server named this device's quantum-safe key (0871). */
+    xwingUnnamed: 'New keys to sealed spaces, and to your settings, can’t reach this device: it signed in before your server could name its quantum-safe key. Sign in again to name it.',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',

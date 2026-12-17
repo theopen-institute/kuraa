@@ -82,6 +82,16 @@ export class PeerNode {
   private readonly gossiping: Gossip;
   /** The history between devices: git served and fetched, space keys and sealed pack logs, past versions (nodeHistory.ts). */
   private readonly history: NodeHistory;
+
+  /** Another device's sealed refs heard, in a workspace that chose them (0868): fetched and taken as checked. */
+  sealedHeard(link: PeerLink): void {
+    this.history.sealedHeard(link);
+  }
+
+  /** Whether another device holds this device's latest work on a branch of a space, as its chain (0868, step 4: SealedRefs.holds). */
+  sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean> {
+    return this.history.sealedRefs.holds(space, branch, commit, theirs);
+  }
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
@@ -235,6 +245,8 @@ export class PeerNode {
       // Those named in its settings, and its own where it keeps its key (a server's, 0850).
       relays: () => this.transport.net.named(),
       sealed: () => !!this.membership.access.policy?.sealed,
+      sealedRefs: () => !!this.membership.access.policy?.sealedRefs,
+      sealedSaid: () => this.history.sealedSaid(),
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),
       hintsFrom: (device) => this.membership.access.hintsFrom(device),
@@ -1034,6 +1046,7 @@ export class PeerNode {
     this.transport.connections.close();
     await timed("the workspace's base", this.membership.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`)));
     await timed('pack logs', this.history.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
+    this.history.sealedRefs.close();
     if (this.key) this.transport.tunnels.unregister();
     await timed('the local network', this.transport.local?.close() ?? Promise.resolve());
     await this.transport.hintsStore.flush();

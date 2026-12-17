@@ -253,6 +253,8 @@ export interface PolicyParts {
   sealed?: boolean;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: boolean;
+  /** Its sealed work carried on refs of its own (0868), as its start says. */
+  sealedRefs?: boolean;
   /** Pinned to a genesis with no start (0712, step 5): judged no more, it waits for its owner to begin it again. */
   waiting?: boolean;
   /** Pages published (0268), by ID. */
@@ -287,6 +289,8 @@ export class Policy {
    * everything anyway (0110).
    */
   readonly ownerReads: boolean;
+  /** Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): as its start says, sealed alone. */
+  readonly sealedRefs: boolean;
   /**
    * Pinned to a genesis with no start (0712, step 5): a workspace from before 0712, judged no more. Its owner, as its
    * genesis names them, alone is in it, so their devices still pass a start on; it waits for them to begin it again.
@@ -316,6 +320,7 @@ export class Policy {
     this.waiting = p.waiting === true;
     this.sealed = p.sealed === true;
     this.ownerReads = this.sealed && p.ownerReads === true;
+    this.sealedRefs = this.sealed && p.sealedRefs === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
   }

@@ -124,6 +124,7 @@ export class NodeMembership {
       branchTips: () => branchTips(o().git),
       holdsWorkspace: () => !o().joining && !o().copying && !this.historyAwaited,
       unsealed: () => !!o().unsealed,
+      sealedRefs: () => !!o().sealedRefs,
     });
     // Letting a device in, and what it reaches of this node.
     this.admission = new Admission({

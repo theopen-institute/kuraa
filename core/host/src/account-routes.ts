@@ -104,14 +104,18 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const { server, grant, again } = await read(body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
-    if (again && (!before.identity || !before.removed)) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
+    // Or signed in before the server named its X-Wing key (0871): signing in again names it.
+    if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
     const asked = await keys.requestKey();
-    const r = await callAccount<{ vouched: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box } });
+    // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
+    const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) } });
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     // Another identity's account, approved by mistake: nothing kept, the identity here as it was.
     const whose = (r.vouched as { id?: unknown; name?: unknown } | null)?.id;
     if (again && whose !== before.identity!.id) throw new HttpError(409, `That account is not ${before.identity!.name}’s: sign in again with theirs`);
     await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
+    // Its X-Wing key as the identity there named it in the same act (0870); none from a server from before.
+    await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
     await keepAccount(host.keys.file, { server: origin, email: r.email });
     if (asked.pending) await comeBack(host);
     const you = keys.youOf(r.you);

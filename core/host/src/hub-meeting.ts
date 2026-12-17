@@ -74,9 +74,12 @@ export class HubMeeting {
   private async answer(backup: string): Promise<MeetingAnswer | null> {
     const f = await this.p.meetingFor(backup);
     if (!f) return null;
+    // Sealed to the backup key's X-Wing half alone (0871): where its person never named one, nothing is answered.
+    const sealTo = await this.p.backupXwingOf(f.person, backup).catch(() => null);
+    if (!sealTo) return null;
     return {
       met: { person: f.person, name: f.name, events: f.events, workspaces: f.workspaces, you: null, server: f.by, member: true },
-      sealTo: (await this.p.backupXwingOf(f.person, backup).catch(() => null)) ?? backup,
+      sealTo,
     };
   }
 

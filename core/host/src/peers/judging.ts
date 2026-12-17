@@ -126,7 +126,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   }
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, ownerReads: s.ownerReads, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
   });
@@ -196,6 +196,8 @@ interface State {
   sealed: boolean;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads: boolean;
+  /** Its sealed work carried on refs of its own (0868): as its start says, and never changed after. */
+  sealedRefs: boolean;
   /** Links for one person used: by which join, and whom it let in. */
   usedLinks: Map<string, { op: string; by: string }>;
   applied: string[];
@@ -231,6 +233,7 @@ function startedState(id: string, st: StartState): State {
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}) }])), owner: st.owner, sealed: st.sealed === true, ownerReads: st.sealed === true && st.ownerReads === true,
+    sealedRefs: st.sealed === true && st.sealedRefs === true,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
@@ -379,6 +382,10 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
     case 'sealed':
       // The owner's word alone (0073, *Decided* 15).
       return by === s.owner ? null : 'ownersOnly';
+    case 'sealed-refs':
+      // The owner's word alone, in a sealed workspace, once (0868, *Tried first* 6).
+      if (by !== s.owner) return 'ownersOnly';
+      return !s.sealed ? 'other' : s.sealedRefs ? 'alreadyDone' : null;
     case 'owner-reads':
       // The owner's word alone, in a sealed workspace (0073, step 5), and only where it changes the rule.
       if (by !== s.owner) return 'ownersOnly';
@@ -530,6 +537,10 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
     case 'sealed':
       if (s.sealed) return false;
       s.sealed = true;
+      return true;
+    case 'sealed-refs':
+      if (s.sealedRefs || !s.sealed) return false;
+      s.sealedRefs = true;
       return true;
     case 'owner-reads': {
       // On (0073, step 5): the owner proposed to every space that does not name them yet, waiting for one of its

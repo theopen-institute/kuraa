@@ -135,6 +135,21 @@ export class Reader {
     return JSON.parse(json);
   }
 
+  /** Exactly `size` bytes more, at once, whatever follows them (a frame, as a stream that goes back and forth has). */
+  async exactly(size: number): Promise<Buffer> {
+    // A piece at a time, each taken whole from what came: never what came so far joined again with each piece.
+    const pieces: Buffer[] = [];
+    let got = 0;
+    while (got < size) {
+      if (!this.buffered.length && !(await this.more())) throw new Error(`the stream ended ${size - got} bytes short`);
+      const piece = this.buffered.subarray(0, size - got);
+      this.buffered = this.buffered.subarray(piece.length);
+      pieces.push(piece);
+      got += piece.length;
+    }
+    return Buffer.concat(pieces, size);
+  }
+
   /** Exactly `size` bytes more, as they come; an error where the stream ends short, or goes on past them. */
   async *bytes(size: number): AsyncGenerator<Buffer> {
     let left = size;

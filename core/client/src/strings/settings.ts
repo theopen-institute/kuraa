@@ -141,10 +141,10 @@ export const settingsStrings = {
     /** Beneath Document in the list, with none open. */
     noDocumentOpen: 'No document open',
     /** Beneath Components in the list, and at the head of it (0585, step 3): how many are on for you, and how many need attention. */
-    componentsOn: (on: number, attention: number) => `${on} on${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''}`,
+    componentsOn: (on: number, of: number, attention: number) => `${on} out of ${of} active${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''}`,
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
-    acknowledgmentsAbout: 'Open source',
+    acknowledgmentsAbout: 'We ❤️ Open Source',
     engines: 'Languages',
   }, 'sections'),
 

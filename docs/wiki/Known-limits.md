@@ -30,7 +30,9 @@
   command line's host, the notes app) refuses it while it is, saying so
   ([0618](../decisions/0618-one-process-to-a-folder-and-no-link-committed.md)).
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no
-  branch is checked out, nothing is saved: edits wait in the app until it is done. A branch switched
+  branch is checked out, nothing is saved: edits wait in the app until it is done. Meanwhile that device
+  leads no shared document: others go on without waiting for it, and its own edits join theirs once it is
+  done ([0865](../decisions/0865-a-device-whose-git-is-busy-leads-no-session.md)). A branch switched
   outside the app moves open files to that branch's version, saving their edits on the old branch; the
   files fewer people read become that branch's too, which git alone does not switch (their changes not
   yet saved are saved on the old branch), also where the branch was switched while the app was closed.

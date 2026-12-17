@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-294 not decided and 388 left for later, in 328 records.
+295 not decided and 387 left for later, in 328 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1561,12 +1561,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The relay's limit of 128 connections at once, for a server with many members, once it is seen to be reached.
 
-### [0851](0851-what-a-busy-device-typed-comes-in-once.md) What a busy device typed comes in once
-
-*Later* ([Later](0851-what-a-busy-device-typed-comes-in-once.md#later)):
-
-- Four seeds still time out, as they did before this record.
-
 ### [0859](0859-a-rotated-key-packs-in-a-new-log.md) A rotated key packs in a new log
 
 *Later* ([Later](0859-a-rotated-key-packs-in-a-new-log.md#later)):
@@ -1595,6 +1589,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself, or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and…
 - The same on phones: Bare has no `gc()` to call.
+
+### [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) A device whose git is busy leads no session
+
+*Not decided* ([Not decided](0865-a-device-whose-git-is-busy-leads-no-session.md#not-decided)):
+
+- Devices of an older version: do not say `paused`, nor hear it.
 
 ### [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) A merger that merges nothing is passed over
 

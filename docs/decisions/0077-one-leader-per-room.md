@@ -6,7 +6,7 @@ changes: [0027, 0028]
 # 0077 · A room is one session, with one leader
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md) and [0851](0851-what-a-busy-device-typed-comes-in-once.md).
+> Changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md) and [0865](0865-a-device-whose-git-is-busy-leads-no-session.md).
 <!-- /made -->
 
 > Replaces how rooms start and combine across devices ([0027](0027-room-seeds.md), the rooms of

@@ -925,7 +925,8 @@ function rng(seed: number): () => number {
 async function atRandom(seed: number, widened: boolean): Promise<void> {
   const random = rng(seed);
   const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
-  const { net, devices } = await workspace(3);
+  // A merger whose git is busy merges nothing: passed over (0866) well within the waits below.
+  const { net, devices } = await workspace(3, widened ? { mergerStallMs: 5000 } : {});
   // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
   const anchors = ['The tide', 'We counted', 'The wind'];
   const outside = ['It rained', 'Clouds came', 'Night fell'];
@@ -990,7 +991,8 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
         const following = async () => {
           for (const [j, q] of ps.entries()) if (q && !rebasing.has(j)) await q.follow();
         };
-        await until(async () => (await following(), session(devices[third]!) !== null) && devices.every((d) => session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
+        // (Not where git is busy, 0865: a session led there, alone, moves to the others' only once it can commit what it holds.)
+        await until(async () => (await following(), session(devices[third]!) !== null) && devices.every((d, j) => rebasing.has(j) || session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
           console.log(`SESSIONS ${devices.map((d) => `${d.key.slice(0, 6)}=${session(d)}:${d.host.host.liveRooms().map((r) => `${r.key.replace(/\0/g, '|')} lead=${r.leading}`)}`).join(' ')}`);
           throw e;
         });

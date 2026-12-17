@@ -1224,8 +1224,12 @@ export class Rooms {
         // A device's own view: whom it knows to lead its session, whichever session that is.
         const said = theirs.get(m.key);
         if (m.op === 'view' && m.device === link.key && said?.session === m.session) {
+          const was = [said.leader, said.paused];
           said.leader = m.leader ?? null;
           said.paused = m.paused === true && m.holds === true;
+          // Another session led, or its holder's git busy or done (0865), changes which is kept: met again (a session
+          // kept stops meeting, and would not look again).
+          if (room && m.session !== room.session && (was[0] !== said.leader || !!was[1] !== said.paused)) void this.meet(m.key);
         }
         if (!room || m.session !== room.session || said?.session !== room.session) return;
         const l = this.localOf(m.key);
@@ -1422,7 +1426,6 @@ export class Rooms {
     const committed = me ? await this.host.committedOf(room.name) : l.committed.get(holder) ?? null;
     const now = this.host.sessionRelay.stateVector(room.name);
     if (!committed || !now || !covers(committed.sv, now)) {
-      if (process.env.PEER_LOG) this.log(`MEET ${pathOf(key)} gives way; holder ${holder.slice(0, 6)} me=${me} committed=${!!committed} now=${!!now}`);
       // Its holder commits what it has, now and again until the other holds it.
       if (me && Date.now() - (this.settled.get(key) ?? 0) > this.host.timings.flushMs) {
         this.settled.set(key, Date.now());
@@ -1438,10 +1441,7 @@ export class Rooms {
         break;
       }
     }
-    if (!held) {
-      if (process.env.PEER_LOG) this.log(`MEET ${pathOf(key)} gives way; ${committed.commit.slice(0, 7)} not held by the kept session (${kept.links.map((k) => `${k.key.slice(0, 6)}:${this.said(k.key, key)?.base?.slice(0, 7)}`).join(',')})`);
-      return;
-    }
+    if (!held) return;
     const moved = await this.moveTo(key, room.name, kept, () => {
       const v = this.host.sessionRelay.stateVector(room.name);
       return !!v && covers(committed.sv, v);

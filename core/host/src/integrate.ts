@@ -192,6 +192,10 @@ export class Integrator {
       // The rooms this device leads hold the commit now: the others in their sessions build on it.
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
+        // Only once its change came into the room (0865): with git busy since the merge, checkAll took nothing in, and
+        // the commit said held would be built on by the session's next holder, the room's text written over what it
+        // changed. Said once it is taken in, when git is done (FollowGit) and the room committed.
+        if (!(await this.fileTakenIn(rec))) continue;
         rec.noteBase(outcome.commit);
         if (rec.session) this.host.peerRooms?.committed(rec.room);
       }
@@ -218,6 +222,13 @@ export class Integrator {
   }
 
   /** Files here that git ignores at names `next` adds to `head` (each a plain file: what git's checkout would write over). */
+  /** Whether a room's file is as the room last took it in (its change, if any, in the room). */
+  private async fileTakenIn(rec: RoomRecord): Promise<boolean> {
+    const abs = this.host.resolvePath(rec.path);
+    const now = (await exists(abs)) ? await readText(abs, rec.path).catch(() => null) : null;
+    return now !== null && blobId(now) === rec.lastHash;
+  }
+
   private async ignoredInTheWay(head: string, next: string): Promise<string[]> {
     const adding = (await this.host.git.changes(head, next).catch(() => [])).filter((c) => c.new && !c.old).map((c) => c.path);
     const there: string[] = [];

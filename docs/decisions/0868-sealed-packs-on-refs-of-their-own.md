@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: decided
 area: sync
 changes: [0073, 0756, 0757, 0769, 0859]
 ---
@@ -8,9 +8,9 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
 > top of git. Is there a more git-native way to handle it?"*, then *"I'm really trying to avoid building complex
 > architectures on top of what already exists. Is there an even more git-like way to do it?"*, and, of this record's
-> way: *"yes, write the record."*
+> way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."*
 
-**Status: proposed.** Nothing is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: decided (2026-12-17).** Step 1 measured, the same day; nothing else is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -234,6 +234,28 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
    - how long a new device takes to fetch and open the chains, over a link that breaks;
    - what Hypercore does for the pack logs that becomes Kuraa's code again (a chain checked as only growing, sparse
      and resumable fetching, clearing), and about how much code each is.
+
+   **Measured** (2026-12-17), on copies of three of the owner's workspaces: `spikes/sealed-refs/`, whose README has
+   the tables.
+   - **Parents (item 3) make the chains small.** In the workspace 17 devices write to, the parents cut what is sent
+     from 256 to 32 MB and what a carrier holds from 238 to 29 MB. In one written by one device they halve the packs.
+     Without them, chains would hold more than the pack logs do.
+   - **`sealed-before` the previous tip holds more than the pack logs everywhere; the previous whole pack alone holds
+     less.** That is what the logs keep now: the older snapshot, without the packs after it. With parents, a carrier
+     would hold 2.1, 2.7 (plus large files once) and 25.7 MB, against `pack-logs/` of 4.6, 66 and 90 MB on disk.
+   - **Large files sent once by id (item 6)** spare what git's thin packs send again: a file taken out and put back is
+     sent again, as the pack logs did. One workspace's 11 jpgs, imported three times, cost 103 MB, against 36 MB by id.
+   - **Whole packs (item 7) come about weekly** on a busy device, none on a quiet one. A new device takes one in within
+     0.2 s, against 73 s for the same history as 1,695 thin packs; it fetches 22.6 MB where the history packs to 17.9.
+   - **A busy day** made 552 pushes, 1.3 MB, about 2,200 sealed objects. No push came near 8 MiB without its large
+     files (the most 1.15 MB), so 8 MiB costs nothing and stays. A repack of a sealed repository as large as the
+     busiest workspace's history took 2.7 s, its collection after a whole pack 0.44 s.
+   - **Hypercore's part** becomes about 400 lines of Kuraa's code, in place of about 450 its model needs now: the
+     signed chain checked as only growing, the `kuraa-sealed-pack` service with blobs fetched one by one, held blobs
+     looked up, clearing by refs and git's collection. Corestore stays, for the policy base.
+
+   What it suggests, for the owner: `sealed-before` keeps the previous whole pack alone (item 7); the parents stay
+   (*Not decided*); the 8 MiB bound stays.
 Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), the pack logs going on unchanged in all
 others; step 7 ends the trial.
 

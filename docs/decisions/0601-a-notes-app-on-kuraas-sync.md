@@ -4,6 +4,10 @@ area: apps
 ---
 # 0601 · A notes app on Kuraa's sync
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md).
+<!-- /made -->
+
 A second app, apart from Kuraa: a very fast notes app written in Swift. Its notes live in a Kuraa workspace and sync
 between devices through Kuraa's own peer layer, run by a small host inside the app. Grounded in
 [0221](0221-a-host-on-phones.md)'s host on Bare and [0275](0275-kuraa-on-ios-a-first-app.md)'s worklet, [0323](0323-the-host-on-bare-measured.md)'s

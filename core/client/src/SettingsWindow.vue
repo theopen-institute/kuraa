@@ -189,7 +189,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
-    : available.value ? S.sections.componentsOn(available.value.on, available.value.attention) : '',
+    : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */

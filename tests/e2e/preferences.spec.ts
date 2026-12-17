@@ -53,7 +53,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('settings-tab-components').click();
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
     // Said at the head of the list as beside its name.
-    await expect(switches.getByTestId('components-count')).toHaveText(/^\d+ on\b/);
+    await expect(switches.getByTestId('components-count')).toHaveText(/^\d+ out of \d+ active\b/);
     // A tab for each level a feature is switched at (0614), the tab saying whose the switches are: yours, shown first;
     // the workspace's.
     await expect(switches.getByTestId('components-tab:you')).toHaveAttribute('aria-selected', 'true');

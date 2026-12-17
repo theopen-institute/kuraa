@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 304 not decided and 400 left for later, in 333 records.
+306 not decided and 401 left for later, in 334 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 63
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 38
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2383,6 +2384,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Delta updates (Sparkle's `BinaryDelta`): the whole zip is 26 MB, mostly BareKit and the host, which change seldom.
 - Sparkle's dialogs in its 38 languages (a few hundred kilobytes) are carried; English alone, if that ever matters.
+
+### [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md) Kuraa Notes shows its Markdown, and keeps its split
+
+*Later* ([Later](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md#later)):
+
+- Styling only the lines an edit touched, if a note ever grows long enough for the whole to be felt.
 
 ## How Kuraa is made
 

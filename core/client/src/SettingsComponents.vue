@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { ComponentKind as Kind, ComponentsPlace } from './settingsSections.js';
 
-/** How many components are on for this person, and how many need attention (0585, step 3): said beside the section's name. */
-export type ComponentsAvailable = { on: number; attention: number };
+/** How many components are on for this person, out of how many the host has, and how many need attention (0585, step 3): said beside the section's name. */
+export type ComponentsAvailable = { on: number; of: number; attention: number };
 /** The feature whose page has whether code runs, and where (0585, step 3): Running code's. */
 const RUN_FEATURE = 'code';
 </script>
@@ -337,10 +337,11 @@ function needsAttention(x: FeatureRow): boolean {
 const waitingFor = (x: FeatureRow): string[] => (props.workspaceName ? props.featureRelations.get(x.id)?.waitingFor ?? [] : []);
 /** How many need attention: the features that do, and those the workspace has on that this host lacks. */
 const attentionCount = computed(() => featureRows.value.filter(needsAttention).length + missingFeatures.value.length);
-/** How many are on for this person (every format the host has, a block no feature brings, the features on for them) and how many need attention; null until the host has said. */
+/** How many are on for this person (every format the host has, a block no feature brings, the features on for them), out of how many are listed, and how many need attention; null until the host has said. */
 const available = computed<ComponentsAvailable | null>(() => {
   if (!components.value) return null;
-  return { on: formatRows.value.length + ownBlocks.value.length + unfolded(featureRows.value.filter(onForMe)), attention: attentionCount.value };
+  const fixed = formatRows.value.length + ownBlocks.value.length;
+  return { on: fixed + unfolded(featureRows.value.filter(onForMe)), of: fixed + unfolded(featureRows.value), attention: attentionCount.value };
 });
 watch(available, (a) => emit('available', a), { immediate: true });
 
@@ -738,7 +739,7 @@ watch(shownPage, (p) => {
         <!-- How many are on for you; and how many need attention, pressed to show only those (0592, step 3). -->
         <!-- Whose each tab's switches are, behind a (?) (0657). -->
         <p v-if="available" class="pref-note components-count">
-          <span data-testid="components-count">{{ S.sections.componentsOn(available.on, 0) }}<template v-if="available.attention"> ·
+          <span data-testid="components-count">{{ S.sections.componentsOn(available.on, available.of, 0) }}<template v-if="available.attention"> ·
             <button type="button" class="components-attention" :aria-pressed="attention" data-testid="show-attention" @click="toggleAttention()">{{ attention ? S.components.parts.showAll : S.components.parts.attentionCount(available.attention) }}</button>
           </template></span>
           <HelpTip :about="S.components.tabsLabel"><span v-for="t in TABS" :key="t" :data-testid="`components-about-${t}`">{{ tabsAbout[t] }}</span></HelpTip>

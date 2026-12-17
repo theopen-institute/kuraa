@@ -69,6 +69,8 @@ describe('a workspace founded again (0688, 0689)', () => {
     await until(async () => (await b.host.peers!.node.policy()).policy.role(cy, 'field') === 'member', 15_000, 'Bo sees Cy in field');
     // Bo, a member, claims ownership, contesting Ada's (0753): nothing of hers swapped.
     await b.host.fork();
+    // Ada, connected, holds the claim's notice as Bo's device leaves: it waited until she showed it, not a while (Peers.reachedSince).
+    expect((await a.host.peers!.node.identity.records()).some((r) => r.kind === 'founded')).toBe(true);
     const founded = (await b.host.peers!.node.policy()).policy;
     expect(founded.owner).toBe(bo);
     expect(founded.role(cy)).toBeNull();
@@ -77,6 +79,8 @@ describe('a workspace founded again (0688, 0689)', () => {
     // Cy goes on there, by Bo's link: this copy, not a new one.
     const link = await b.host.peers!.inviteLink({ hours: 24, once: false });
     await c.host.goOnIn(link);
+    // And Cy's going on there, as Cy's device leaves.
+    expect((await a.host.peers!.node.identity.records()).some((r) => r.kind === 'joined' && r.person === cy)).toBe(true);
     await until(async () => {
       const p = (await c.host.peers!.node.policy()).policy;
       return p.owner === bo && p.role(cy) === 'admin' && p.role(cy, 'field') === 'member';

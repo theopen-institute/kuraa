@@ -719,7 +719,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md) |
-| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
@@ -778,6 +778,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done |
 | [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 | [0869](0869-a-server-you-sign-in-to-is-trusted-as-your-device.md) | A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33 | done |
+| [0869](0869-a-claim-leaves-once-it-is-held.md) | A claim leaves once its notice is held | done |
 
 ## Hosts, hubs and servers
 

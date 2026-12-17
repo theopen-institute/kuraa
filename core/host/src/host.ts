@@ -1565,14 +1565,16 @@ export class Host implements HostPorts, HostServed {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
     const f = await peers.founding(o);
+    const before = await peers.recordsNow();
     // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
     const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
     const { policy, me } = await peers.node.policy();
     // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there).
     if (me && !policy.waiting && policy.role(me) && !(await peers.status()).removed) {
       await peers.leave();
-      // A moment for both to reach those this device is connected to; anyone who has them passes them on after.
-      await new Promise((r) => setTimeout(r, 1500));
+      // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
+      // network is slow: Peers.reachedSince); anyone who has them passes them on after.
+      await peers.reachedSince(before);
     }
     this.peers = null;
     this.peerRooms = null;
@@ -1600,11 +1602,12 @@ export class Host implements HostPorts, HostServed {
     const genesis = link.grant?.genesis ?? null;
     const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
     if (why) throw new HttpError(409, why);
+    const before = await peers.recordsNow();
     // Left on record, and for which claim, so those who stay see who went where; nothing it says from now on is taken there.
     await peers.sayJoined({ genesis: genesis!, granter: link.grant!.granter }).catch((e: Error) => this.log(`saying which claim this copy joins: ${e.message}`));
     await peers.leave().catch((e: Error) => this.log(`leaving the workspace before: ${e.message}`));
-    // A moment for both to reach those this device is connected to (the joined record goes by no base), as Host.fork.
-    await new Promise((r) => setTimeout(r, 1500));
+    // Both held by those this device is connected to before it leaves (the joined record goes by no base), as Host.fork.
+    await peers.reachedSince(before);
     this.peers = null;
     this.peerRooms = null;
     await peers.close();

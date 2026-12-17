@@ -45,9 +45,17 @@ import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo
 export { ANOTHER_COPY_HERE };
 import type { Founding } from './founding.js';
 import type { SigningKey } from '../signer.js';
+import { recordKey } from './records.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
+
+/**
+ * How long, at most, a device leaving the workspace (Host.fork, goOnIn) waits for those connected to hold what it
+ * said as it leaves (reachedSince), in ms: long enough for a slow connection, or one through a relay; it leaves at
+ * once where they hold it, or where none is connected.
+ */
+const REACH_MS = 15_000;
 
 export interface PeerOptions {
   /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
@@ -994,6 +1002,24 @@ export class Peers {
 
   leave(): Promise<void> {
     return this.members.leave();
+  }
+
+  /** The records this device holds now: to ask, as it leaves, after those it makes from here on (reachedSince). */
+  async recordsNow(): Promise<Set<string>> {
+    return new Set((await this.node.identity.records()).map(recordKey));
+  }
+
+  /**
+   * Waited on, before this device leaves the workspace (Host.fork, goOnIn), until the devices connected hold the
+   * records it made since `before` (recordsNow), or for `ms` at most: each that holds them passes them on to those
+   * it reaches (gossip.ts, reached). How many hold them, of how many connected; logged where some did not show it.
+   */
+  async reachedSince(before: Set<string>, ms = REACH_MS): Promise<{ reached: number; of: number }> {
+    const me = this.node.myKey;
+    const made = (await this.node.identity.records()).filter((r) => r.by === me && !before.has(recordKey(r)));
+    const { reached, not } = await this.node.reached(made, ms);
+    if (not.length) this.node.log(`peers: ${not.map((k) => `${k.slice(0, 8)}…`).join(', ')} did not show ${made.length === 1 ? 'it holds the record' : `they hold the ${made.length} records`} made as this device leaves, within ${Math.round(ms / 1000)} s; ${reached.length ? 'those that did pass them on' : 'any device connected later is told by those that have them'}`);
+    return { reached: reached.length, of: reached.length + not.length };
   }
 
   async status(): Promise<PeersStatus> {

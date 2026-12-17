@@ -5,7 +5,7 @@ area: sync
 # 0383 · A phone keeps a personal backup
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0422](0422-the-personal-backup-a-persons-feature.md).
+> Changed by [0422](0422-the-personal-backup-a-persons-feature.md) and [0861](0861-a-phones-round-syncs-with-its-backup.md).
 <!-- /made -->
 
 > Answers [0257](0257-libgit2-fetches-and-pushes.md)'s *Later: a phone's credentials*, which the owner had left for later on
@@ -69,5 +69,5 @@ already manages its person (`managePerson`) and keeps your settings (`you`). So 
 ## Not done here
 
 - **A background round that fetches from the backup** as well as from devices (0327's `round`). Each round has under
-  30 seconds, which devices need first.
+  30 seconds, which devices need first. *Done in [0861](0861-a-phones-round-syncs-with-its-backup.md).*
 - **A key the phone makes** (way 4), for someone who wants no token.

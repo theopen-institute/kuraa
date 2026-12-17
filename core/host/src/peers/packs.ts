@@ -13,6 +13,9 @@
 //             space, a commit and path that have it, its size and challenges about it, for the asker to ask a device
 //             that keeps the whole history before it lists them as let go of (letGo.ts)
 //
+// To mend this device's own history (0860), a device asks with no `have` and `thin: false`: the whole of what the
+// prefixes reach, leaving out nothing it says it has, as it says it has nothing (fetchWhole).
+//
 // A frame is four bytes of length (big-endian), then that much JSON. The serving device gives only refs its
 // person may read (hidden as git's transfer.hideRefs would hide them), a pack of only what those reach, and counts
 // as had only commits those reach: what is hidden is neither sent nor answered about. The asking device takes a pack
@@ -24,7 +27,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { PackLeaving, Ref, RefUpdate, Repository } from '../repository.js';
+import type { PackLeaving, Quarantine, Ref, RefUpdate, Repository } from '../repository.js';
 import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { spaceOfRef } from '../base/spaceRefs.js';
 import { checkReached } from './objectCheck.js';
@@ -472,3 +475,36 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     if (!stream.destroyed) stream.destroy();
   }
 }
+
+/**
+ * The whole of a history, as another device has it (0860): a pack of everything its refs of `want` (one prefix) reach,
+ * asked with nothing said to be had here and no delta against anything here, taken into a quarantine that sees none of
+ * this repository's objects. Nothing of it is kept: what is read from it is checked by its id, and the quarantine
+ * dropped by the caller. Null where the other device gave no refs (none of that history, or none for this person).
+ * `leaveOut` (0769): past versions of files that large left out, for a device that lets them go.
+ */
+export async function fetchWhole(repo: Repository, stream: Duplex, o: { want: string; maxBytes: number; maxObjectBytes?: number; leaveOut?: number; timeoutMs?: number }): Promise<Quarantine | null> {
+  const timer = o.timeoutMs ? setTimeout(() => stream.destroy(new Error(`no pack within ${Math.round(o.timeoutMs! / 1000)} s`)), o.timeoutMs) : undefined;
+  const reader = new Reader(stream);
+  try {
+    stream.write(frame({ want: [o.want], have: [], thin: false, ...(o.leaveOut ? { leaveOut: o.leaveOut } : {}) }));
+    const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
+    if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
+    const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
+    if (size < 0) throw new Error('the other device answered with no pack');
+    if (!size) return null;
+    if (size > o.maxBytes) throw new Error(`the pack is ${size} bytes, more than the ${o.maxBytes} there is room for`);
+    const held = await repo.quarantine({ alone: true });
+    try {
+      await held.repo.takePack(reader.bytes(size), { maxDeltaBytes: MAX_DELTA_BYTES, ...(o.maxObjectBytes !== undefined && Number.isFinite(o.maxObjectBytes) ? { maxInflatedBytes: o.maxObjectBytes } : {}) });
+      return held;
+    } catch (e) {
+      await held.drop();
+      throw e;
+    }
+  } finally {
+    clearTimeout(timer);
+    if (!stream.destroyed) stream.destroy();
+  }
+}
+

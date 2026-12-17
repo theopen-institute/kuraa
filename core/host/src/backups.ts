@@ -400,6 +400,35 @@ export class Backups {
     return { ok: names.every((n) => !this.status.get(n)?.error), messages };
   }
 
+  /**
+   * Sync with every backup, waiting at most `ms` (a phone's round in the background, 0327, 0383): fetched, merged and
+   * pushed, or only pushed (`fetchFirst` false, while saving data). How many there are, and how many went through in
+   * the time: one still going on is left to finish, or to be tried again at the next round or as the app comes back.
+   */
+  async syncWithin(ms: number, fetchFirst = true): Promise<{ backups: number; synced: number }> {
+    if (this.closed) return { backups: 0, synced: 0 };
+    const names = await this.names().catch(() => [] as string[]);
+    let synced = 0;
+    const runs = names.map((n) =>
+      this.sync(n, fetchFirst).then(
+        (said) => {
+          if (said !== null) synced++;
+        },
+        () => undefined,
+      ),
+    );
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    });
+    try {
+      await Promise.race([Promise.allSettled(runs), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+    return { backups: names.length, synced };
+  }
+
   /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0440). */
   async retryFailed(): Promise<void> {
     const names = (await this.names()).filter((n) => this.status.get(n)?.error);

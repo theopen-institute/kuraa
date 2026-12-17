@@ -269,6 +269,8 @@ export interface Repository {
   list(rev: string, o?: { recursive?: boolean; paths?: string[]; sizes?: boolean; mayFail?: boolean }): Promise<TreeEntry[]>;
   /** A blob stored, its id. */
   writeBlob(bytes: Buffer | string): Promise<string>;
+  /** An object of any kind written as these bytes (0860: a damaged commit or tree written again): its id. */
+  writeObject(type: 'blob' | 'tree' | 'commit' | 'tag', data: Buffer): Promise<string>;
   /** Blobs stored, their ids in order (one write for all). */
   writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]>;
   /** What files' ids would be, as they are on disk (`paths` from the working tree), byte for byte. */
@@ -393,8 +395,12 @@ export interface Repository {
    * is made whole in memory, and a few megabytes of pack can say gigabytes.
    */
   takePack(chunks: AsyncIterable<Uint8Array>, bounds?: PackBounds): Promise<void>;
-  /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */
-  quarantine(): Promise<Quarantine>;
+  /**
+   * A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole
+   * (quarantine.ts). `alone`: seeing none of this one's (0860: a whole pack to read copies of damaged objects from, never
+   * this repository's damaged ones), to be dropped, not kept.
+   */
+  quarantine(o?: { alone?: boolean }): Promise<Quarantine>;
   /**
    * git's housekeeping where it is due (packs gathered into one, loose objects packed), as a fetch does after it brings
    * objects. Whether packs were taken away: a repository opened elsewhere on this one still holds them (letGo).

@@ -23,6 +23,7 @@ import { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { branchTips } from './tips.js';
+import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import type { Settling } from './baseKeeper.js';
@@ -652,8 +653,17 @@ export class PeerNode {
     if (this.o.copying) this.membership.awaitRecordsOf([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     // Copied, or joined, from a carrier of a sealed workspace alone: none of its history here yet, which comes from the
     // sealed packs (0757); what this device passes on of its person's revocations waits for it (0830, awaitHistory).
-    if ((this.o.copying || this.o.joining) && (await this.identity.policy()).sealed && !(await branchTips(this.o.git)).length) {
-      this.membership.awaitHistory(() => void this.historyCame().catch((e: Error) => this.logUnlessClosing(e)));
+    // So too where the workspace's history is here but a space its person reads is not (0863): copied from a member,
+    // who carries it sealed, a recovery's cutoff said before it came would void all the lost devices wrote in it.
+    if (this.o.copying || this.o.joining) {
+      const { policy, me } = await this.policy();
+      if (policy.sealed) {
+        const held = new Set((await this.o.git.refs(SPACES)).map((r) => spaceOfRef(r.name)));
+        const spaces = me ? [...policy.spaces.keys()].filter((s) => policy.mayRead(me, s) && !held.has(s)) : [];
+        if (!(await branchTips(this.o.git)).length || spaces.length) {
+          this.membership.awaitHistory(() => void this.historyCame().catch((e: Error) => this.logUnlessClosing(e)), spaces);
+        }
+      }
     }
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
@@ -675,6 +685,11 @@ export class PeerNode {
   /** A branch brought in (bringing.ts): a copy waiting for its history (awaitHistory) has some of it. */
   historyBrought(): void {
     this.membership.historyBrought();
+  }
+
+  /** A space's history brought in (bringing.ts): a copy waiting for the spaces its person reads (awaitHistory) has one. */
+  spaceBrought(space: string): void {
+    this.membership.spaceBrought(space);
   }
 
   /**

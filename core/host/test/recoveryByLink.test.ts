@@ -10,9 +10,13 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, readPerson, recoveryLine } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
+import { carriable, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
 import { startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
+const DIARY = '# Diary\n\nOnly I read this.\n';
+const LATER = '# Later\n\nWritten on the laptop after Bo came.\n';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -132,4 +136,87 @@ describe('a recovery pulled by a link (0828)', () => {
     expect(found.status).toBe(404);
     expect(found.body.error).toMatch(/No device of that workspace answered for you/);
   }, 120_000);
+  // Sealed (0828's *Not decided*; 0829: every device of a sealed workspace carries): Bo's device carries, sealed, the
+  // space Ada alone reads, and the pack log her laptop made of the workspace's own history. With her recovery key
+  // alone, and the link, a new device copies the workspace from Bo's, and both open: her diary, and what the laptop
+  // wrote after Bo came, though the recovery cut the laptop's key.
+  it('in a sealed workspace, brings back from Bo’s device the space Ada alone reads, and what her lost laptop wrote', async () => {
+    const adaFile = join(tmp('ada-person'), 'person.json');
+    const ada = await createPerson('Ada', adaFile);
+    const line = (await recoveryLine(adaFile))!;
+    const dirA = repo();
+    const a = await startHost({ dir: dirA, timings: FAST, invites: {}, keys: new PersonKeys(adaFile), peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada }, log: log('ada') ?? (() => undefined) });
+    hosts.push(a);
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: true });
+    const boFile = join(tmp('bo-person'), 'person.json');
+    await createPerson('Bo', boFile);
+    const bo = await hubOf('bo', boFile);
+    const joined = await bo.call<{ workspace: { id: string } }>('/hub/api/workspaces', { kind: 'join', invitation: link, name: 'Notes' });
+    expect(joined.status).toBe(201);
+    await until(async () => (await a.host.peers!.node.identity.people()).some((p) => p.name === 'Bo'), 20_000, 'Bo in Ada’s workspace');
+
+    // Her diary, in a space she alone reads; and a file of everyone's, written after Bo came.
+    writeFileSync(join(dirA, 'diary.md'), DIARY);
+    writeFileSync(join(dirA, 'later.md'), LATER);
+    await until(() => git(dirA, 'status', '--porcelain') === '', 20_000, 'the laptop’s files committed');
+    await a.host.peers!.setAudience('diary.md', [ada.id]);
+    const space = a.host.spaceOf('diary.md')!;
+    expect(space).toBeTruthy();
+    await until(() => git(dirA, 'ls-tree', '--name-only', 'HEAD').split('\n').includes('later.md'), 20_000, 'later.md on the branch');
+
+    // Carried by Bo's device, sealed: the laptop's pack log of her space, and its lockboxes, sealed to her backup key's
+    // X-Wing half (named first, 0806 step 4). The workspace's own history Bo reads, so his branch holds the laptop's last.
+    await until(async () => !!(await a.host.peers!.node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named in the workspace');
+    const boHost = () => bo.hub.hub.hostOf(joined.body.workspace.id)!.host;
+    const gitDir = git(dirA, 'rev-parse', '--absolute-git-dir');
+    const mine = () => {
+      try {
+        return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[space];
+      } catch {
+        return undefined;
+      }
+    };
+    await until(() => !!mine(), 20_000, 'the laptop’s pack log of her space');
+    await until(async () => {
+      const core = mine()!.binding.core;
+      const held = await a.host.peers!.node.sealedPacks.held(core);
+      const carried = await boHost().peers!.node.sealedPacks.carriedHeld(core).catch(() => null);
+      if (!held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
+      const keys = new Set((await boHost().peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
+      return (await a.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+    }, 30_000, 'the laptop’s pack log of her space and its keys carried whole by Bo’s device');
+    await until(() => {
+      try {
+        return git(boHost().dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes('later.md');
+      } catch {
+        return false;
+      }
+    }, 20_000, 'the laptop’s later.md on Bo’s branch');
+    // Bo reads none of her diary.
+    expect(git(boHost().dir, 'ls-files')).not.toContain('diary.md');
+
+    // Every device of Ada's lost.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+
+    // A new device, with her recovery key and the link alone.
+    const blank = await hubOf('new', join(tmp('new-person'), 'kuraa', 'person.json'));
+    const found = await blank.call<{ id: string; members: string[]; workspaces: { id: string; name: string }[] }>('/hub/api/recover/find', { line, address: link });
+    expect(found.status).toBe(200);
+    expect(found.body).toMatchObject({ id: ada.id, members: ['Bo'] });
+    const recovered = await blank.call('/hub/api/recover', { line, keep: [] });
+    expect([recovered.status, recovered.body]).toEqual([200, expect.anything()]);
+    const id = found.body.workspaces[0]!.id;
+    const copied = await blank.call<{ workspace: { path: string } }>(`/hub/api/yours/${id}`, {});
+    expect([copied.status, copied.body]).toEqual([201, expect.anything()]);
+    const read = (f: string) => {
+      try {
+        return readFileSync(join(copied.body.workspace.path, f), 'utf8');
+      } catch {
+        return null;
+      }
+    };
+    await until(() => read('notes.md') === NOTES && read('later.md') === LATER, 60_000, 'the workspace’s files in the copy, the laptop’s last among them');
+    await until(() => read('diary.md') === DIARY, 60_000, 'her diary in the copy, from the space Bo carried');
+  }, 240_000);
 });

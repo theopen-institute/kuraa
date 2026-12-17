@@ -101,9 +101,11 @@ export class NodeMembership {
    * A copy of a sealed workspace from a carrier alone, which starts with none of its history (0757, join.ts), waiting
    * for it (0830): until what it brings in from the sealed packs has gone quiet a while, or long enough has passed, it
    * holds the workspace no more than a copy still copying does (Self, holdsWorkspace), so that the keys it revokes (a
-   * recovery's, left behind) are cut after what they wrote, as far as the carrier holds it, not before all of it.
+   * recovery's, left behind) are cut after what they wrote, as far as the carrier holds it, not before all of it. So
+   * too a copy that has the workspace's history but none of a space its person reads (0863: copied from a member, who
+   * carries that space sealed): `spaces`, those still to come; the wait goes quiet only once each has.
    */
-  private historyAwaited: { came: () => void; most: NodeJS.Timeout; quiet: NodeJS.Timeout | null } | null = null;
+  private historyAwaited: { came: () => void; most: NodeJS.Timeout; quiet: NodeJS.Timeout | null; spaces: Set<string> } | null = null;
 
   constructor(private readonly ctx: MembershipContext) {
     const o = () => ctx.options();
@@ -315,21 +317,32 @@ export class NodeMembership {
     return true;
   }
 
-  /** A copy that starts with none of its history waits for it (historyAwaited); `came`, called when it comes or the wait ends. */
-  awaitHistory(came: () => void): void {
+  /**
+   * A copy that starts with none of its history, or none of the spaces its person reads (`spaces`), waits for it
+   * (historyAwaited); `came`, called when it comes or the wait ends. With the workspace's history here already and only
+   * spaces to come, it goes quiet as the last of them comes.
+   */
+  awaitHistory(came: () => void, spaces: Iterable<string> = []): void {
     this.historyCame();
     const most = setTimeout(came, HISTORY_AWAITED_MS);
     most.unref?.();
-    this.historyAwaited = { came, most, quiet: null };
+    this.historyAwaited = { came, most, quiet: null, spaces: new Set(spaces) };
   }
 
-  /** Some of its history brought in: come once nothing more is, a while. */
+  /** Some of its history brought in: come once nothing more is, a while, and no space it waits for is still to come. */
   historyBrought(): void {
     const w = this.historyAwaited;
-    if (!w) return;
+    if (!w || w.spaces.size) return;
     if (w.quiet) clearTimeout(w.quiet);
     w.quiet = setTimeout(w.came, HISTORY_QUIET_MS);
     w.quiet.unref?.();
+  }
+
+  /** A space's history brought in (0863): one the wait was for no longer to come; the last, and it goes quiet. */
+  spaceBrought(space: string): void {
+    const w = this.historyAwaited;
+    if (!w || !w.spaces.delete(space)) return;
+    this.historyBrought();
   }
 
   /** Its history come, or the wait over: whether it was waited for. */

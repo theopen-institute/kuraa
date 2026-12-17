@@ -64,9 +64,10 @@ async function server(who: ReturnType<typeof identity>, o: { sealTo?: string; me
 describe('the meeting point (0806, step 2)', () => {
   it('finds the servers waiting for a recovery key’s identity, and opens what each sealed to its backup key', async () => {
     const ada = identity();
-    // One seals to the backup key's X-Wing half, as where it is named; one to the backup key alone, as before.
+    // Two seal to the backup key's X-Wing half; one that would seal to the backup key itself answers nothing (0871).
     const one = await server(ada);
-    const two = await server(ada, { sealTo: ada.backup });
+    const two = await server(ada);
+    await server(ada, { sealTo: ada.backup });
     const found = await askMeetingPoint(ada.id, ada.recovery, { bootstrap: device, ms: 20_000 });
     expect(found.map((f) => f.met.server.key).sort()).toEqual([one.key, two.key].sort());
     for (const f of found) {

@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -981,14 +981,13 @@ export class Accounts {
 
   /**
    * The vault key sealed to each device of the account's that has it not yet (0709): to its X-Wing key, bound to what it
-   * is (0870), where it named one. Whether any was.
+   * is (0870); a device that named none is sealed nothing (0871), and signing in again names it. Whether any was.
    */
   private sealForDevices(account: Account, vault: Buffer): boolean {
     let any = false;
     for (const d of account.devices) {
-      if (d.vault || !(d.xwing || d.box)) continue;
-      // TRANSITION(0870, until 0.33): to its box key, bound to nothing, for a device that named no X-Wing key
-      d.vault = d.xwing ? sealToKey(d.xwing, vault, 'kuraa-account-vault') : sealTo(Buffer.from(d.box!, 'hex'), vault);
+      if (d.vault || !d.xwing) continue;
+      d.vault = sealToKey(d.xwing, vault, 'kuraa-account-vault');
       any = true;
     }
     return any;

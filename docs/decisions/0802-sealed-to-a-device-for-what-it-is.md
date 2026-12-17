@@ -6,7 +6,7 @@ changes: [0755, 0743]
 # 0802 · Sealed to a device for what it is, and to whom
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md).
+> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) and [0871](0871-nothing-sealed-to-a-box-key.md).
 <!-- /made -->
 
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), F2):
@@ -54,3 +54,4 @@ host at fault could have had every space's key so.
   is handed that epoch's key. It ends as box keys are let go of for sealing (0755's *Not decided*, *When X25519 seals
   go*), or a sealing of our own over X25519 with associated data could replace the sealed box first. *Settled by
   [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md): X25519 sealing goes at 0.33, its places marked.*
+  *Done in [0871](0871-nothing-sealed-to-a-box-key.md): nothing sealed to a box key, nor opened from one for the host.*

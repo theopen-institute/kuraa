@@ -94,7 +94,8 @@ async function device() {
   // Each identity in its file (identityHome), as a device with a key store keeps it there.
   process.env.KURAA_PERSON = file;
   const asked = await requestKey(file);
-  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name, box: asked.box }) };
+  // Its X-Wing key too, as the app says it signing in (0870): nothing is sealed to its box key (0871).
+  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name, box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) }) };
 }
 
 /** An account made, and a device signed in to it, which keeps what the server vouched. */
@@ -215,7 +216,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const d = await device();
     const signing = d.asked.key.publicKey.toString('hex');
     expect(d.asked.xwing).toBeDefined();
-    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...d.said('Laptop'), xwing: d.asked.xwing } });
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: d.said('Laptop') });
     // Named by the identity in the same act, as a holder names it for a device paired by words; kept by the device.
     expect(r.xwing).toMatchObject({ key: signing, person: account.person, xwing: d.asked.xwing!.xwing });
     await keepVouched(r.vouched, d.asked, d.file);
@@ -225,7 +226,8 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const listed = await x.a.passkeysFor({ email: account.email, key: signing, at, sig: signHex('device', d.asked.key, accountAskMessage(SERVER, account.email, 'passkeys', at)) });
     expect(openSealedTo(await xwingKeys(d.file), listed.vault!, 'kuraa-account-vault')).not.toBeNull();
     expect(openSealedTo(await xwingKeys(d.file), listed.vault!, 'kuraa-settings-key')).toBeNull();
-    expect(openSealedTo(await boxKeys(d.file), listed.vault!, 'kuraa-account-vault')).toBeNull();
+    const box = await boxKeys(d.file);
+    expect(() => openSealedTo(box, listed.vault!, 'kuraa-account-vault')).toThrow(/box key/);
     // A word for the key that is not the device's own is left out: the device signs in, with nothing named.
     const other = await device();
     const wrong = { xwing: other.asked.xwing!.xwing, proof: d.asked.xwing!.proof };

@@ -1008,6 +1008,23 @@ export interface PersonInfo {
    * are kept in files: under the app, with no key store to keep them (0576; the identity's own, in memory: keyHere).
    */
   keysInFiles?: true;
+  /**
+   * Signed in with your account on a server before it named this device's X-Wing key (0871): nothing is sealed to its box
+   * key now, so sealed spaces' new keys and your settings' key reach it only once it signs in again, which names it.
+   */
+  xwingUnnamed?: true;
+}
+
+/**
+ * Whether this device, vouched for by your identity on a server (an account: 0611), has its X-Wing key unnamed (0871):
+ * no statement for it kept here, so none said in its workspaces, and nothing sealed to it.
+ */
+async function xwingUnnamed(p: Person | null, signing: string, file: string): Promise<boolean> {
+  if (!p || holdsIdentity(p)) return false;
+  const { readAccount } = await import('../serverAccount.js');
+  if (!(await readAccount(file))) return false;
+  const xwing = (await xwingKeys(file).catch(() => null))?.publicKey.toString('hex');
+  return !xwing || !(await xwingNamedHere(signing, xwing, file));
 }
 
 /**
@@ -1032,6 +1049,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
     removed,
     ...(addedBefore ? { addedBefore: true as const } : {}),
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
+    ...(!removed && (await xwingUnnamed(p, signing, file)) ? { xwingUnnamed: true as const } : {}),
   };
 }
 

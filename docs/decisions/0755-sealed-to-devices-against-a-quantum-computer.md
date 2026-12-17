@@ -6,7 +6,7 @@ changes: [0073, 0454, 0655]
 # 0755 · Sealed to devices against a quantum computer, so carriers can keep lockboxes
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md) and [0817](0817-an-x-wing-key-made-taken-whole.md).
+> Changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0817](0817-an-x-wing-key-made-taken-whole.md) and [0871](0871-nothing-sealed-to-a-box-key.md).
 <!-- /made -->
 
 [0073](0073-encrypted-spaces.md)'s step 6 made every computer of a sealed workspace a carrier of the spaces it does not
@@ -137,4 +137,5 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
 ## Not decided
 
 - **When X25519 seals go.** Kept to open what was sealed so, and for devices that name no X-Wing key; refusing them is
-  for when every device has had a release that names one.
+  for when every device has had a release that names one. *Done in [0871](0871-nothing-sealed-to-a-box-key.md): nothing
+  sealed to a box key; what was sealed so before opens only where the key stays in the signer.*

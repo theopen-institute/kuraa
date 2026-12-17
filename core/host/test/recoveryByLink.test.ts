@@ -83,7 +83,7 @@ describe('a recovery pulled by a link (0828)', () => {
     const adaFile = join(tmp('ada-person'), 'person.json');
     const ada = await createPerson('Ada', adaFile);
     const line = (await recoveryLine(adaFile))!;
-    const a = await startHost({ dir: repo(), timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, unsealed: true }, log: log('ada') ?? (() => undefined) });
+    const a = await startHost({ dir: repo(), timings: FAST, invites: {}, keys: new PersonKeys(adaFile), peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, unsealed: true }, log: log('ada') ?? (() => undefined) });
     hosts.push(a);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: true });
     const boFile = join(tmp('bo-person'), 'person.json');
@@ -92,6 +92,8 @@ describe('a recovery pulled by a link (0828)', () => {
     const joined = await bo.call<{ workspace: { id: string } }>('/hub/api/workspaces', { kind: 'join', invitation: link, name: 'Notes' });
     expect(joined.status).toBe(201);
     await until(async () => (await a.host.peers!.node.identity.people()).some((p) => p.name === 'Bo'), 20_000, 'Bo in Ada’s workspace');
+    // Her backup key's X-Wing half known on Bo's device: what it answers at the meeting place is sealed to it (0871).
+    await until(async () => !!(await bo.hub.hub.hostOf(joined.body.workspace.id)?.host.peers?.node.identity.sealing())?.people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half on Bo’s device');
 
     // Every device of Ada's lost.
     await a.close();
@@ -185,15 +187,15 @@ describe('a recovery pulled by a link (0828)', () => {
       const keys = new Set((await boHost().peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
       return (await a.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
     }, 30_000, 'the laptop’s pack log of her space and its keys carried whole by Bo’s device');
+    // Bo reads none of her diary: on his branch, and in his copy, once the commit that moved it into her space has come
+    // (it was committed with later.md first, before its audience was set, so later.md alone can come before the move).
     await until(() => {
       try {
-        return git(boHost().dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes('later.md');
+        return git(boHost().dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes('later.md') && !git(boHost().dir, 'ls-files').split('\n').includes('diary.md');
       } catch {
         return false;
       }
-    }, 20_000, 'the laptop’s later.md on Bo’s branch');
-    // Bo reads none of her diary.
-    expect(git(boHost().dir, 'ls-files')).not.toContain('diary.md');
+    }, 20_000, 'the laptop’s later.md on Bo’s branch, and her diary not in his copy');
 
     // Every device of Ada's lost.
     await a.close();

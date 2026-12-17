@@ -116,9 +116,11 @@ async function door(sealed: boolean): Promise<void> {
       backups: async () => [backup],
       answer: async (b) => (b !== backup ? null : {
         met: { person: ada.id, name: 'Ada', events: (await node.identity.identityState(ada.id))!.events, workspaces: [await source()], you: null, server: { key: sk, name: 'Ada’s server' } },
-        sealTo: b,
+        // To her backup key's X-Wing half, as the server knows it named (0871: never to the backup key itself).
+        sealTo: (await node.identity.sealing()).people.get(ada.id)!.backupXwing!,
       }),
     }));
+    await until(async () => !!(await node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named on the server');
 
     if (sealed) {
       // Her laptop's pack log of the workspace's own history, and its keys, carried whole by the server, which holds no

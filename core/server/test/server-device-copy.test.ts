@@ -166,9 +166,12 @@ describe('a server device (0170)', () => {
     // plain git from the members' computers either, online here to seal it the key: from the packs alone.)
     const cySigning = crypto.keyPair();
     // Its own box key named (its hub's, from the person file it keeps): the workspace's key is sealed to it.
-    const { boxKeys, personFile } = await import('@kuraa-writer/host');
+    const { boxKeys, keepXwingNamed, nameXwing, personFile, xwingKeys, xwingWord } = await import('@kuraa-writer/host');
     const box = (await boxKeys(personFile())).publicKey.toString('hex');
     const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box });
+    // And its X-Wing key, named by Cy's identity, as a server device's is as it is made (0779): what is sealed to it (0871).
+    const xwing = (await xwingKeys(personFile())).publicKey.toString('hex');
+    await keepXwingNamed(nameXwing(cy, cySigning.publicKey.toString('hex'), xwing, xwingWord(cySigning, xwing)), personFile());
     const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning, branchesSealedOnly: true });
     expect(cyServerDevice.hub.personFile).toBe(personFile());
     const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(cy.id))[0]!.workspace);

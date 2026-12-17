@@ -41,9 +41,9 @@ describe('the signers’ shared vectors (0743, step 2)', () => {
     }
   });
 
-  it('opens what was sealed to its box key, and nothing else', () => {
+  it('gives the host nothing sealed to its box key (0871)', () => {
     const s = held();
-    for (const o of v.opens) expect(s.open(v.keys.box.publicKey, b(o.sealed), 'kuraa-settings-key')?.toString('hex') ?? null).toBe(o.plain);
+    for (const o of v.opens) expect(() => s.open(v.keys.box.publicKey, b(o.sealed), 'kuraa-settings-key')).toThrow(/box key/);
   });
 
   it('opens what was sealed xwing-2 to its X-Wing key for what it is opened for, and nothing else (0755, 0802)', () => {

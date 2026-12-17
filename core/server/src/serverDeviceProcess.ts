@@ -563,7 +563,8 @@ class DeviceSide {
         try {
           devices = {};
           for (const [box, key] of await this.hub.hub.nodes.sealsOf(s.person)) {
-            if (/^[0-9a-f]{64}$/.test(box) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(key)) devices[box] = sealToKey(key, vault, 'kuraa-server-device-vault');
+            // To X-Wing keys alone (0871): a device of theirs that names none is sealed nothing.
+            if (/^[0-9a-f]{64}$/.test(box) && /^[0-9a-f]{2432}$/.test(key)) devices[box] = sealToKey(key, vault, 'kuraa-server-device-vault');
           }
         } catch (e) {
           devices = null;

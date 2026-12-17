@@ -354,13 +354,15 @@ impl Signer {
         self.signed.json()
     }
 
-    /// What was sealed to a box key for `purpose`, opened for the host: None where it does not open. An X-Wing key's,
-    /// sealed `xwing-2` for that purpose (0802; or `xwing-1`, from before). Refused for a purpose not among `opens`.
+    /// What was sealed to an X-Wing key for `purpose`, opened for the host: None where it does not open. Sealed `xwing-2`
+    /// for that purpose (0802; or `xwing-1`, from before). Refused for a purpose not among `opens`, and for a box key: an
+    /// X25519 box binds no purpose, so a lockbox sealed so would open as whatever the host asked for (0871).
     pub fn open(&self, box_key: &str, sealed: &[u8], purpose: &str) -> Result<Option<Vec<u8>>, Refused> {
-        // TRANSITION(0870, until 0.33): an X25519 box binds no purpose (0802): from 0.33, nothing from a box key is given
-        // to the host (as signerCore.ts).
         if let Some(why) = open_refusal(purpose) {
             return Err(Refused(format!("Not opened: {why}.")));
+        }
+        if !is_xwing(box_key) {
+            return Err(Refused("Not opened: nothing sealed to a box key is opened for the host (0871).".into()));
         }
         Ok(self.opened(box_key, sealed, purpose))
     }
@@ -413,22 +415,19 @@ impl Signer {
         self.held(workspace, space, earlier, &opened)
     }
 
-    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-2`, for that epoch (0802).
+    /// An epoch's key sealed for an X-Wing key (hex), `xwing-2`, for that epoch (0802). Refused for a box key (0871): a
+    /// device or backup key that names no X-Wing key is sealed nothing. One sealed so before still opens (lockbox_open).
     pub fn lockbox_seal(&self, epoch: &str, for_key: &str) -> Result<Vec<u8>, Refused> {
         let key = self.epoch(epoch)?;
-        if is_xwing(for_key) {
-            let public = unhex(for_key).ok_or_else(|| Refused("Not sealed: the key is not hex.".into()))?;
-            return xwing_seal(&public, &key[..], &lockbox_purpose(epoch));
+        if !is_xwing(for_key) {
+            return Err(Refused("Not sealed: nothing is sealed to a box key, only to an X-Wing key (0871).".into()));
         }
-        // TRANSITION(0870, until 0.33): sealed to a box key, for a device or backup key that names no X-Wing key: from
-        // 0.33, refused (as signerCore.ts). Opening one sealed so before (lockbox_open, the key kept here) stays.
-        let public: [u8; 32] = unhex(for_key).and_then(|b| b.try_into().ok()).ok_or_else(|| Refused("Not sealed: a box key is 32 bytes.".into()))?;
-        crypto_box::PublicKey::from(public)
-            .seal(&mut crypto_box::aead::OsRng, &key[..])
-            .map_err(|_| Refused("Not sealed.".into()))
+        let public = unhex(for_key).ok_or_else(|| Refused("Not sealed: the key is not hex.".into()))?;
+        xwing_seal(&public, &key[..], &lockbox_purpose(epoch))
     }
 
-    /// An epoch's key opened from a lockbox with a box key, held where it is that epoch's.
+    /// An epoch's key opened from a lockbox with an X-Wing key, or a box key's from before 0871, held where it is that
+    /// epoch's: the key stays here, whatever the box binds.
     pub fn lockbox_open(&mut self, box_key: &str, sealed: &[u8], workspace: &str, space: &str, epoch: &str) -> bool {
         if sealed.len() != KEY + if is_xwing(box_key) { XWING_SEAL } else { SEAL } {
             return false;

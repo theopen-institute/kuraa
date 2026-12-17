@@ -255,10 +255,11 @@ export class InHostSigner implements SignerBackend {
   }
 
   open(box: string, sealed: Buffer, purpose: OpenedFor): Buffer | null {
-    // TRANSITION(0870, until 0.33): an X25519 box binds no purpose (0802), so a lockbox sealed so opens here as what the
-    // host asks for, and hands it a space's key: from 0.33, `open` gives the host nothing from a box key (X-Wing alone).
     const refused = openRefusal(purpose);
     if (refused) throw new SignRefused(`Not opened: ${refused}.`);
+    // An X25519 box binds no purpose (0802), so a lockbox sealed so would open here as what the host asked for, and hand
+    // it a space's key: nothing from a box key is given to the host (0871).
+    if (!isXwing(box)) throw new SignRefused('Not opened: nothing sealed to a box key is opened for the host (0871).');
     return this.opened(box, sealed, purpose);
   }
 
@@ -312,13 +313,10 @@ export class InHostSigner implements SignerBackend {
 
   lockboxSeal(epoch: string, forKey: string): Buffer {
     const key = this.epoch(epoch);
-    if (isXwing(forKey)) return xwingSeal(Buffer.from(forKey, 'hex'), key, lockboxPurpose(epoch));
-    // TRANSITION(0870, until 0.33): sealed to a box key, for a device or backup key that names no X-Wing key: from 0.33,
-    // refused (every device, and every backup key, named for X-Wing by then: 0755, 0862's carry). Opening one that was
-    // sealed so before (lockboxOpen, the key kept in the signer) stays.
-    const out = Buffer.alloc(key.length + sodium.crypto_box_SEALBYTES);
-    sodium.crypto_box_seal(out, key, Buffer.from(forKey, 'hex'));
-    return out;
+    // To an X-Wing key alone (0871): a device or backup key that names none is sealed nothing. One sealed to a box key
+    // before still opens (lockboxOpen: the key stays here, whatever the box binds).
+    if (!isXwing(forKey)) throw new SignRefused('Not sealed: nothing is sealed to a box key, only to an X-Wing key (0871).');
+    return xwingSeal(Buffer.from(forKey, 'hex'), key, lockboxPurpose(epoch));
   }
 
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean {

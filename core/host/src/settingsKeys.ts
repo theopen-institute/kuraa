@@ -428,11 +428,10 @@ export class SettingsKeys {
   private async take(stored: StoredKeys, me: string, box: Awaited<ReturnType<typeof boxKeys>>, mine: Set<string> | null): Promise<Buffer | null> {
     const id = stored.current!.id;
     const entry = stored.sealedFor[me];
-    // Sealed to this computer's box key, or to its X-Wing key (0755), whichever it is.
+    // Sealed to this computer's X-Wing key (0755); one sealed to its box key is opened no more (0871).
     const xwing = await xwingKeys(this.o.person).catch(() => null);
     const xwingHex = xwing?.publicKey.toString('hex') ?? null;
-    const to = entry?.box && entry.box === xwingHex ? xwing! : box;
-    const key = sealedBy(entry, me, box.publicKey.toString('hex'), id, me, mine, xwingHex) ? openSealedTo(to, entry!.sealed, 'kuraa-settings-key') : null;
+    const key = xwing && entry?.box === xwingHex && sealedBy(entry, me, box.publicKey.toString('hex'), id, me, mine, xwingHex) ? openSealedTo(xwing, entry.sealed, 'kuraa-settings-key') : null;
     if (!key || keyId(key) !== id) {
       this.o.log(`your settings' key: another computer of yours made a new one; waiting for one that has it to seal it to this one`);
       return null;
@@ -452,7 +451,8 @@ export class SettingsKeys {
     const id = keyId(key);
     const out: Record<string, Required<SealedFor>> = {};
     const add = (sig: string, b: string) => {
-      const to = seals.to.get(sig) ?? (seals.quantum ? null : b);
+      // To its X-Wing key alone (0871): none named, nothing, and the rest sealed all the same.
+      const to = seals.to.get(sig) ?? null;
       if (sealedBy(stored.sealedFor[sig], sig, b, id, me, mine, seals.accept.get(sig))) return;
       if (to) out[sig] = this.sealedEntry(sig, to, key, signing);
       else this.o.log(`your settings' key: not sealed to ${sig.slice(0, 8)} until your identity names its X-Wing key`);
@@ -476,9 +476,10 @@ export class SettingsKeys {
     const to = new Map<string, string | null>();
     const accept = new Map<string, string>();
     const all: [string, string][] = [[me, myBox], ...(mine ? this.boxesOf(stored, mine, await this.o.stated(), me) : [])];
-    for (const [sig, b] of all) {
+    for (const [sig] of all) {
       const x = named.get(sig);
-      to.set(sig, !quantum ? b : x && x === saysOwn(sig) ? x : null);
+      // To its X-Wing key alone, as your identity named it and it says it (0871): a computer naming none is sealed nothing.
+      to.set(sig, x && x === saysOwn(sig) ? x : null);
       const a = x ?? saysOwn(sig);
       if (a) accept.set(sig, a);
     }

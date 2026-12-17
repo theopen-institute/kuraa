@@ -5,10 +5,10 @@
 // chooses from the app's menu, answers its dialogs ahead of time, and reads the
 // window's title, through this.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createConnection, type Socket } from 'node:net';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const RELEASE = resolve(import.meta.dirname, '../../apps/tauri/src-tauri/target/release');
@@ -78,6 +78,49 @@ export interface LaunchOptions {
  * it happens under DEBUG). For what goes wrong where it cannot be watched: a runner of another platform.
  */
 const began = Date.now();
+/**
+ * Why a Mac's app died by a signal, as the system's crash report says (~/Library/Logs/DiagnosticReports, written a
+ * moment after): the exception, what aborted it, and the frames of the thread that crashed, the system's by name. The
+ * shell aborts now and then on CI as a workspace opens (`panic in a function that cannot unwind`, with `panic = "abort"`:
+ * an Objective-C exception run into Rust); its own frames are stripped, but the system's say which call threw. Null where
+ * there is none within 15 s.
+ */
+async function crashReport(since: number): Promise<string | null> {
+  const dir = join(homedir(), 'Library/Logs/DiagnosticReports');
+  const name = basename(TAURI_APP);
+  for (const until = Date.now() + 15_000; Date.now() < until; await new Promise((r) => setTimeout(r, 500))) {
+    let found: string | undefined;
+    try {
+      found = readdirSync(dir).filter((f) => f.startsWith(`${name}-`) && f.endsWith('.ips')).map((f) => join(dir, f)).find((f) => statSync(f).mtimeMs >= since);
+    } catch {
+      return null;
+    }
+    if (!found) continue;
+    try {
+      const body = JSON.parse(readFileSync(found, 'utf8').split('\n').slice(1).join('\n')) as {
+        exception?: { type?: string; signal?: string };
+        asi?: Record<string, string[]>;
+        threads?: { triggered?: boolean; name?: string; queue?: string; frames: { imageIndex: number; imageOffset: number; symbol?: string; symbolLocation?: number }[] }[];
+        lastExceptionBacktrace?: { imageIndex: number; imageOffset: number; symbol?: string; symbolLocation?: number }[];
+        usedImages?: { name?: string }[];
+      };
+      const frame = (f: { imageIndex: number; imageOffset: number; symbol?: string; symbolLocation?: number }) =>
+        `${body.usedImages?.[f.imageIndex]?.name ?? '?'} ${f.symbol ? `${f.symbol} + ${f.symbolLocation ?? 0}` : `+0x${f.imageOffset.toString(16)}`}`;
+      const t = body.threads?.find((x) => x.triggered);
+      const asi = Object.entries(body.asi ?? {}).map(([k, v]) => `${k}: ${v.join(' ')}`).join('; ');
+      return [
+        `${basename(found)}: ${body.exception?.type ?? '?'} (${body.exception?.signal ?? '?'})${asi ? `, ${asi}` : ''}`,
+        ...(body.lastExceptionBacktrace?.length ? ['last exception:', ...body.lastExceptionBacktrace.slice(0, 30).map((f) => `  ${frame(f)}`)] : []),
+        `thread ${t?.name ?? t?.queue ?? '?'}:`,
+        ...(t?.frames ?? []).slice(0, 40).map((f) => `  ${frame(f)}`),
+      ].join('\n');
+    } catch (e) {
+      return `${found}: not read (${(e as Error).message})`;
+    }
+  }
+  return null;
+}
+
 export function step(text: string): void {
   process.stderr.write(`[tauri-test +${((Date.now() - began) / 1000).toFixed(1)}s] ${text}\n`);
 }
@@ -223,10 +266,13 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
   child.stdout!.on('data', hear);
   child.stderr!.on('data', hear);
   watchApp(label, data, () => said);
+  const started = Date.now();
   const gone = new Promise<void>((done) =>
     child.once('exit', (code, signal) => {
       step(`${label}: exited (${signal ?? `code ${code}`})`);
       done();
+      // Aborted on a Mac: why, from the system's crash report, said as the test goes on.
+      if (signal && process.platform === 'darwin') void crashReport(started).then((r) => step(`${label}: ${r ?? 'no crash report within 15 s'}`));
     }),
   );
 

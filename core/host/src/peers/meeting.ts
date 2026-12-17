@@ -105,7 +105,7 @@ export interface Met {
   member?: true;
 }
 
-/** What a server answers for a backup key: what it says, and the key to seal it to (the X-Wing half where named). */
+/** What a server answers for a backup key: what it says, and the key to seal it to (its X-Wing half: 0871). */
 export interface MeetingAnswer {
   met: Met;
   sealTo: string;
@@ -312,7 +312,7 @@ export async function askMeetingPoint(id: string, recovery: { secretKey: Buffer 
           while (asking.size >= ASK_AT_ONCE) await Promise.race(asking);
           const p: Promise<void> = askOne(dht, peer.publicKey, backup, backupPair.secretKey, Math.max(1000, until - Date.now()))
             .then((sealed) => {
-              const met = sealed ? opened(sealed, id, backupPair, xwingPair) : null;
+              const met = sealed ? opened(sealed, id, backup, xwingPair) : null;
               if (met) found.push({ at, met });
             })
             .finally(() => asking.delete(p));
@@ -371,7 +371,7 @@ export async function askMeetingAt(at: string, id: string, recovery: { secretKey
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   try {
     const sealed = await askOne(dht, Buffer.from(at, 'hex'), backupPair.publicKey.toString('hex'), backupPair.secretKey, o.ms ?? EXCHANGE_MS);
-    return sealed ? opened(sealed, id, backupPair, xwingPair) : null;
+    return sealed ? opened(sealed, id, backupPair.publicKey.toString('hex'), xwingPair) : null;
   } finally {
     backupPair.secretKey.fill(0);
     xwingPair.secretKey.fill(0);
@@ -379,12 +379,12 @@ export async function askMeetingAt(at: string, id: string, recovery: { secretKey
   }
 }
 
-/** A sealed answer opened with either half of the backup key, and checked (readMet); null where it is not one. */
-function opened(sealed: string, id: string, backupPair: { publicKey: Buffer; secretKey: Buffer }, xwingPair: { publicKey: Buffer; secretKey: Buffer }): Met | null {
-  const plain = openSealedTo(xwingPair, sealed, PURPOSE) ?? openSealedTo(backupPair, sealed, PURPOSE);
+/** A sealed answer opened with the backup key's X-Wing half (0871), and checked (readMet); null where it is not one. */
+function opened(sealed: string, id: string, backup: string, xwingPair: { publicKey: Buffer; secretKey: Buffer }): Met | null {
+  const plain = openSealedTo(xwingPair, sealed, PURPOSE);
   if (!plain) return null;
   try {
-    return readMet(JSON.parse(plain.toString('utf8')), id, backupPair.publicKey.toString('hex'));
+    return readMet(JSON.parse(plain.toString('utf8')), id, backup);
   } catch {
     return null;
   }

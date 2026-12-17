@@ -12,7 +12,8 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, signHex, statementMessage, verifyHex } from '@kuraa-writer/host';
 import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
-import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
+import { keepVouched, keepXwingAnswered, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
+import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
 import { accountsKey, accountsKeyFile, sealSecret } from '../src/accountsKey.js';
@@ -93,7 +94,8 @@ async function device() {
   // Each identity in its file (identityHome), as a device with a key store keeps it there.
   process.env.KURAA_PERSON = file;
   const asked = await requestKey(file);
-  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name, box: asked.box }) };
+  // Its X-Wing key too, as the app says it signing in (0870): nothing is sealed to its box key (0871).
+  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name, box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) }) };
 }
 
 /** An account made, and a device signed in to it, which keeps what the server vouched. */
@@ -206,6 +208,31 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // A new address's proof (for Change address) makes nothing: it would pass by an owner's invitation.
     const address = await prove(x, 'bob@example.org', 'address');
     await expect(x.a.create({ proof: address.proof, name: 'Bob', recovery: recoveryHalf() }, ...withPrf(passkey()))).rejects.toEqual(refusal(401));
+  });
+
+  it('names a device’s X-Wing key as it signs in, and seals the account’s vault to it, bound to what it is (0870)', async () => {
+    const x = accounts();
+    const { account } = await madeAccount(x);
+    const d = await device();
+    const signing = d.asked.key.publicKey.toString('hex');
+    expect(d.asked.xwing).toBeDefined();
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: d.said('Laptop') });
+    // Named by the identity in the same act, as a holder names it for a device paired by words; kept by the device.
+    expect(r.xwing).toMatchObject({ key: signing, person: account.person, xwing: d.asked.xwing!.xwing });
+    await keepVouched(r.vouched, d.asked, d.file);
+    expect(await keepXwingAnswered(r.xwing, d.asked, d.file)).toBe(true);
+    // The vault sealed to its X-Wing key, for the account's vault alone: its box key opens nothing of it.
+    const at = x.clock.now;
+    const listed = await x.a.passkeysFor({ email: account.email, key: signing, at, sig: signHex('device', d.asked.key, accountAskMessage(SERVER, account.email, 'passkeys', at)) });
+    expect(openSealedTo(await xwingKeys(d.file), listed.vault!, 'kuraa-account-vault')).not.toBeNull();
+    expect(openSealedTo(await xwingKeys(d.file), listed.vault!, 'kuraa-settings-key')).toBeNull();
+    const box = await boxKeys(d.file);
+    expect(() => openSealedTo(box, listed.vault!, 'kuraa-account-vault')).toThrow(/box key/);
+    // A word for the key that is not the device's own is left out: the device signs in, with nothing named.
+    const other = await device();
+    const wrong = { xwing: other.asked.xwing!.xwing, proof: d.asked.xwing!.proof };
+    const r2 = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...other.said('Phone'), xwing: wrong } });
+    expect(r2.xwing).toBeUndefined();
   });
 
   it('adds a passkey from a device of its person’s, or by mail only where they chose it; lists them for a device, and removes one by an act (0702, M2)', async () => {

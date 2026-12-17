@@ -6,7 +6,7 @@ changes: [0755, 0073]
 # 0777 · A reader's key carried once its X-Wing key is named, and a key long awaited said
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md).
+> Changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) and [0871](0871-nothing-sealed-to-a-box-key.md).
 <!-- /made -->
 
 **Status: built.**

@@ -1,4 +1,4 @@
-// What a site's document becomes in the workspace (0871): a document whose header carries what Kuraa's documents carry
+// What a site's document becomes in the workspace (0873): a document whose header carries what Kuraa's documents carry
 // (its title, Document details' status, keywords and synopsis, Pandoc's author and date) and the link's own fields
 // (what it is on the site, which site, who linked it), its body the site's HTML made Markdown, and beside it, in its
 // own files (`<name>.md.files/`), the images it shows and the site's record of it whole. Pure functions, over text.

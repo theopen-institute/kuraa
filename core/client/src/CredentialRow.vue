@@ -93,7 +93,7 @@ async function remove() {
       <template v-else>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>
         <form class="person-row" @submit.prevent="keep">
-          <!-- An address (0871): what the key is for, so asked first. -->
+          <!-- An address (0873): what the key is for, so asked first. -->
           <input
             v-if="shown.credential.user?.address"
             v-model="user"

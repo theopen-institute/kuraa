@@ -1,8 +1,8 @@
-// A Ghost site through its Admin API (decision 0871): the key of a custom integration (`<id>:<secret>`, from Ghost
+// A Ghost site through its Admin API (decision 0873): the key of a custom integration (`<id>:<secret>`, from Ghost
 // Admin's Settings › Integrations) signs a short token for each request (HS256, its audience `/admin/`), as Ghost's own
 // clients do. Only read: posts and pages, listed by their id and last change, read whole with their HTML, Lexical,
 // tags and authors; the site's own files (its details and settings, tags, staff, newsletters, tiers, offers); and
-// images it serves. Members are not read (0871: people's addresses stay off a workspace).
+// images it serves. Members are not read (0873: people's addresses stay off a workspace).
 import { createHmac } from 'node:crypto';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { SiteConnection, SiteDocument, SiteFile, SiteListed } from '@kuraa-writer/sites/contract';
@@ -17,7 +17,7 @@ const MOST_PAGES = 100;
 const WAIT_MS = 60_000;
 
 /**
- * Where Ghost itself puts images besides the site (0871): photos chosen in its Unsplash picker, and its own stock
+ * Where Ghost itself puts images besides the site (0873): photos chosen in its Unsplash picker, and its own stock
  * images. Kept beside their documents like the site's; an image a writer embedded from anywhere else is shown from there.
  * The manifest's `hosts` says them too.
  */
@@ -125,7 +125,7 @@ const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const names = (v: unknown) => (Array.isArray(v) ? v.map((x) => text((x as { name?: unknown }).name)).filter(Boolean) : []);
 
 /**
- * Where a document goes in its collection's folder (0871: the kind's layout, the same on every computer): a post by
+ * Where a document goes in its collection's folder (0873: the kind's layout, the same on every computer): a post by
  * the year it was published (or is to be), a draft among the drafts; a page at the top of the pages.
  */
 export function placeOf(collection: string, status: string, publishedAt: unknown): string[] {

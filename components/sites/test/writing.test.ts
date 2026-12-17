@@ -1,9 +1,9 @@
-// What a site's document becomes here (0871): its images found and shown from beside it, file names made safe, its
+// What a site's document becomes here (0873): its images found and shown from beside it, file names made safe, its
 // header written as JSON values YAML reads, and read back.
 import { describe, expect, it } from 'vitest';
 import { documentText, fileName, fileNameOf, headerValue, imagesIn, rawHtml, withImagesHere } from '../src/writing.js';
 
-describe('a site’s document written here (0871)', () => {
+describe('a site’s document written here (0873)', () => {
   const html = '<figure><img src="https://s.org/content/images/a.jpg" srcset="https://s.org/content/images/size/w600/a.jpg 600w" sizes="(min-width: 720px) 720px"></figure>'
     + '<p><img alt="b" src=\'https://s.org/content/images/b.png?x=1&amp;y=2\'><img src="data:image/png;base64,AAAA"><img src="https://s.org/content/images/a.jpg"></p>';
 

@@ -843,7 +843,7 @@ export class HostFeatures {
 
   /**
    * What a feature's `fetch` is checked against (0417 §9), read as it is called. `reached`: the hosts of the addresses
-   * kept with its credentials (0871), where the caller can read them.
+   * kept with its credentials (0873), where the caller can read them.
    */
   networkRule(id: string, reached?: () => Promise<readonly string[]>): NetworkRule {
     return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id), ...(reached ? { reached } : {}) };

@@ -1,4 +1,4 @@
-// Sites (docs/decisions/0871): a site of the person's (a Ghost blog) linked to a place of the workspace, a folder or the
+// Sites (docs/decisions/0873): a site of the person's (a Ghost blog) linked to a place of the workspace, a folder or the
 // whole workspace, which then holds the site whole: its posts and pages as documents, their images and the site's
 // record of each beside them, its own files (settings, tags, people) in a folder of their own. The site is canonical;
 // the place follows it, kept in step by the linker's Kuraa alone (0191), as a tablet's folder link is (0465).

@@ -1,6 +1,6 @@
 // A feature's way to the network (0417 §9, its credentials step): `fetch` in a part's base context, and in what checks
 // one of its credentials. The platform's own, to a host the feature declares (its manifest's `hosts`, or one of its
-// credentials' `hosts`) or that an address kept with one of its credentials is on (0871), only where its manifest's
+// credentials' `hosts`) or that an address kept with one of its credentials is on (0873), only where its manifest's
 // `may` has `network`. What this can see is what goes through it: a
 // part that calls the platform's `fetch` itself, or opens a socket, is not seen here (`kuraa-component check` says so
 // of the global `fetch` in its sources).
@@ -16,7 +16,7 @@ export interface NetworkRule {
   /** The hosts it declares: its manifest's, and its credentials'. */
   hosts(): readonly string[];
   /**
-   * The hosts it may reach besides (0871): those of the addresses kept with its credentials whose declaration takes one
+   * The hosts it may reach besides (0873): those of the addresses kept with its credentials whose declaration takes one
    * (`user.address`), read as it is called; none where unsaid.
    */
   reached?(): Promise<readonly string[]>;
@@ -35,7 +35,7 @@ export function refusal(rule: NetworkRule, url: URL, also: readonly string[] = [
 }
 
 /**
- * An address a person entered with a credential (0871: `user.address`), as it is kept: `https://` where they gave no
+ * An address a person entered with a credential (0873: `user.address`), as it is kept: `https://` where they gave no
  * scheme, `http://` only on this computer, its path kept (a blog in a folder of a site) without its last slash, and
  * no query, fragment or name and password in it. Its host as `URL.host` has it, in lower case. Throws, in words for
  * people, where it is not one.

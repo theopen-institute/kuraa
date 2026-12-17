@@ -1,4 +1,4 @@
-// Ghost (decision 0871): a provider of Sites, as reMarkable is of Devices. Its person part contributes Ghost as a kind
+// Ghost (decision 0873): a provider of Sites, as reMarkable is of Devices. Its person part contributes Ghost as a kind
 // of site (`sites.kinds`), opened with its own credential: the address Ghost Admin opens at and the Admin API key of a
 // custom integration, entered on its page in Settings › Components (kuraa.host.credentials 1.2's `user.address`: the
 // address is read and kept by the host, and its host is the one this feature may reach). Sites never holds the key.

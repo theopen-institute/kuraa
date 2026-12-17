@@ -1,4 +1,4 @@
-// Sites the broker of sites (0871), in its part for the person: it reads the kinds of site its providers contribute
+// Sites the broker of sites (0873), in its part for the person: it reads the kinds of site its providers contribute
 // (`sites.kinds`: Ghost, from site-ghost's person part, opened with that provider's own credential), and offers them as
 // its service (`sites.connections`) to its own workspace part. What it holds, once for the person and every workspace:
 // each kind's site opened once, let go as its credential changes (the provider's `onAccount`) and as the part closes;

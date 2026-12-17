@@ -1,4 +1,4 @@
-// Ghost through its Admin API (0871), against a site of the test's own that answers as Ghost does: a token signed with
+// Ghost through its Admin API (0873), against a site of the test's own that answers as Ghost does: a token signed with
 // the integration's secret on every request, lists a page at a time, posts and pages by id with their HTML, the site's
 // own lists, one an integration may not read, and images on the site's host or its public one.
 import { createHmac } from 'node:crypto';
@@ -61,7 +61,7 @@ function site(o: { posts?: Record<string, unknown>[]; pages?: Record<string, unk
   return { fetch, asked };
 }
 
-describe('Ghost’s Admin API (0871)', () => {
+describe('Ghost’s Admin API (0873)', () => {
   it('signs each request with the key’s secret, for /admin/, for five minutes', () => {
     const t = verified(`Ghost ${adminToken(KEY, 1_700_000_000_000)}`);
     expect(t?.head).toEqual({ alg: 'HS256', typ: 'JWT', kid: ID });

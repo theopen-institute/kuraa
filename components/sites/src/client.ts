@@ -1,4 +1,4 @@
-// The Sites feature's page part (0871): its panel in Settings, on its page in Settings › Components: your sites, and
+// The Sites feature's page part (0873): its panel in Settings, on its page in Settings › Components: your sites, and
 // the places of the open workspace linked to one.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_SETTINGS } from '@kuraa-writer/page-kit';

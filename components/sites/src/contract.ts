@@ -1,4 +1,4 @@
-// The Sites feature's contract (0871): what other components may rely on. A site is where a person's writing is
+// The Sites feature's contract (0873): what other components may rely on. A site is where a person's writing is
 // published that also holds it (a Ghost blog), as a device is where they read and write away from Kuraa (0181); Sites is
 // the broker of kinds of site, as Devices is of kinds of device (0427 §4), and a site's provider gives one kind.
 //

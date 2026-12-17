@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-305 not decided and 397 left for later, in 331 records.
-299 not decided and 394 left for later, in 331 records.
+305 not decided and 399 left for later, in 332 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -622,9 +621,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The undo list kept: past the page: it goes when the page is closed (the codebook's history keeps every change).
 - Dragging on a touch screen: the boxes, the selection's buttons and the ⋯ menu do all of it there.
 
-### [0871](0871-a-site-linked-whole.md) A site linked whole: Sites, and Ghost
+### [0873](0873-a-site-linked-whole.md) A site linked whole: Sites, and Ghost
 
-*Not decided* ([Not decided](0871-a-site-linked-whole.md#not-decided)):
+*Not decided* ([Not decided](0873-a-site-linked-whole.md#not-decided)):
 
 - Whether a document of a linked place should be read only in the editor, as its banner says, rather than written over at the next change there.
 - Whether drafts belong in a backup by default, or only on the person's word.
@@ -633,7 +632,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host, without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
 
-*Later* ([Later](0871-a-site-linked-whole.md#later)):
+*Later* ([Later](0873-a-site-linked-whole.md#later)):
 
 - Devices' links do not yet know what Sites' claim: a tablet's folder may be linked inside Posts/.
 - One Kuraa on a computer keeping a site's link at a time, as 0581 does for a tablet's.

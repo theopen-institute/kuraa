@@ -212,7 +212,7 @@ describe('a feature’s fetch (0417 §9)', () => {
   });
 });
 
-// A credential entered with the address of what it reaches (0871: `user.address`, kuraa.host.credentials 1.2): a site of
+// A credential entered with the address of what it reaches (0873: `user.address`, kuraa.host.credentials 1.2): a site of
 // the person's own, wherever its owner put it. The address is read by the host, not the component; what checks the
 // credential reaches its host, the feature's parts reach it while it is kept, and nothing else is opened up.
 const SITE_REACH = defineRoute({ method: 'GET', path: 'site-reach', query: z.object({ url: z.string() }), reply: z.string() });
@@ -240,7 +240,7 @@ const sited = defineHost({
   }),
 });
 
-describe('a credential entered with an address (0871)', () => {
+describe('a credential entered with an address (0873)', () => {
   let dir: string;
   let person: string;
   let running: RunningHost;
@@ -296,7 +296,7 @@ describe('a credential entered with an address (0871)', () => {
   });
 });
 
-describe('an address entered with a credential (0871)', () => {
+describe('an address entered with a credential (0873)', () => {
   it('is https where no scheme is given, keeps its path, and is refused where it is no site’s', () => {
     expect(enteredAddress('Example.ORG')).toEqual({ address: 'https://example.org', host: 'example.org' });
     expect(enteredAddress('https://example.org/blog/')).toEqual({ address: 'https://example.org/blog', host: 'example.org' });

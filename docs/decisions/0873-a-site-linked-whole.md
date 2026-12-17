@@ -3,7 +3,7 @@ status: in progress
 area: research
 changes: [0191, 0417]
 ---
-# 0871 · A site linked whole: Sites, and Ghost
+# 0873 · A site linked whole: Sites, and Ghost
 
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md)'s link to a new kind of source, a site, as
 > [0465](0465-a-tablets-folder-linked-whole.md) widened it to a tablet's folder; keeps *kept in step by its linker

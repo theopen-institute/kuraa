@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Your sites (decision 0871): for each kind of site its providers give, whether you have given a site's address and
+// Your sites (decision 0873): for each kind of site its providers give, whether you have given a site's address and
 // key (on the provider's page in Settings › Components), and, with a workspace open, the places of it linked to a site:
 // how each stands, kept in step now, or unlinked; and a site linked to the whole workspace or to a folder of it.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';

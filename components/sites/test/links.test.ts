@@ -1,4 +1,4 @@
-// A site linked to a place of the workspace (0871), kept in step one way by the linker's Kuraa: a Ghost-like site of the
+// A site linked to a place of the workspace (0873), kept in step one way by the linker's Kuraa: a Ghost-like site of the
 // test's own (its posts by year, its drafts, its pages, its own files, images on its host) and a workspace in memory.
 // The whole workspace or a folder linked; documents made with their images and the site's record beside them; nothing
 // written again where nothing changed; what changed there followed (a post edited, a draft published and moved, one
@@ -96,7 +96,7 @@ function setup(o: { files?: Record<string, string>; me?: string; account?: boole
   return { host, part, site, keep, setAccount: (on: boolean) => void (account = on) };
 }
 
-describe('a site linked to a place (0871)', () => {
+describe('a site linked to a place (0873)', () => {
   let t: ReturnType<typeof setup>;
   beforeEach(() => {
     t = setup();

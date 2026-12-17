@@ -1,4 +1,4 @@
-// The Sites feature's part for the person (0871): the sites its providers give (broker.ts), offered as its service
+// The Sites feature's part for the person (0873): the sites its providers give (broker.ts), offered as its service
 // (`sites.connections`) to its own workspace part. Each site's address and key are its provider's credential, entered on
 // the provider's page in Settings › Components. Its route (./routes.ts):
 //

@@ -175,7 +175,7 @@ among them; and the site's details, settings, tags, staff (without their address
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
 when you press **Keep in step now**, and what you change in those folders is put back; the place's other folders are
 left alone, so a workspace linked whole holds other writing too. Only your Kuraa keeps it in step; **Unlink** leaves the
-documents as the workspace's own ([decision 0871](../decisions/0871-a-site-linked-whole.md)).
+documents as the workspace's own ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
 
 Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows

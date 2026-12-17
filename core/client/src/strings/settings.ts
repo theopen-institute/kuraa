@@ -692,7 +692,7 @@ export const settingsStrings = {
   credentials: messages('core', {
     yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
     kept: (name: string) => `Added: ${name}.`,
-    /** The address entered with it (0871): the site it is for. */
+    /** The address entered with it (0873): the site it is for. */
     at: (address: string) => `For ${address}.`,
     remove: (credential: string) => `Remove ${lowered(credential)}`,
     removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? What your workspaces already hold stays.`,

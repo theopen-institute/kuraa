@@ -113,7 +113,7 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
       return kept(port.onCredentialsChange(f.id, fn));
     },
     // The network, to the hosts its manifest and credentials declare, where it says it may (0417 §9); and to the host of
-    // each address kept with one of its credentials that takes one (0871: a site of the person's own).
+    // each address kept with one of its credentials that takes one (0873: a site of the person's own).
     fetch: checkedFetch(features.networkRule(f.id, async () => {
       const out: string[] = [];
       for (const c of f.credentials ?? []) {

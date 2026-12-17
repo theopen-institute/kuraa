@@ -1,4 +1,4 @@
-// A site linked to a place of the workspace, a folder or the whole workspace (decision 0871): declared once, in the
+// A site linked to a place of the workspace, a folder or the whole workspace (decision 0873): declared once, in the
 // place (`.kuraa-link`, as a tablet's folder link is, 0465: the kind, the site's address and name, who linked it, the
 // documents left out), and kept in step by the linker's Kuraa alone, as any link is (0191). The site is canonical: each
 // round, its documents are made, written again, moved or taken away in the place as the site has them now, and its own

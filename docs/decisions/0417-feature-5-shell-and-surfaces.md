@@ -6,7 +6,7 @@ changes: [0087, 0146, 0196, 0369]
 # 0417 · Feature 5.0: the feature contract on the shell and its surfaces
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md) and [0871](0871-a-site-linked-whole.md).
+> Changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md) and [0873](0873-a-site-linked-whole.md).
 <!-- /made -->
 
 **Status: decided (2026-12-05), built (2026-12-06); out with the next release, a whole-app update.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here.

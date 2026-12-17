@@ -29,7 +29,7 @@ export interface CredentialView {
   /** For one by site (an online copy's token): the site, as people read it. */
   site?: string;
   credential: { label: string; placeholder: string | null; help: string | null; reach: string | null; user: { label: string; placeholder?: string; address?: boolean } | null };
-  /** Whose account it reaches; with the address entered with it, where its component takes one (0871). */
+  /** Whose account it reaches; with the address entered with it, where its component takes one (0873). */
   account: { name: string; limits?: string; address?: string } | null;
   sharing: CredentialSharing | null;
   /**

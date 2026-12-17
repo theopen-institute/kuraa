@@ -12,7 +12,7 @@
 //                                  site for that address's site too, kept or not (an online copy's); `onServer` in a
 //                                  server device, whose server can read what is kept
 //   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer; where
-//                                  its component takes an address as `user` (0871), read as one and kept with it
+//                                  its component takes an address as `user` (0873), read as one and kept with it
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
 //                                  component asks first, allowed or not
@@ -121,7 +121,7 @@ export const credentialRoutes: Route[] = [
     const n = credentialNamed(host, b.name);
     personal(host, n);
     const secret = b.secret.trim();
-    // An address entered with it (0871: `user.address`): read here, not by the component; what checks the credential
+    // An address entered with it (0873: `user.address`): read here, not by the component; what checks the credential
     // may reach its host, and it is kept with the account as read here, whatever the check gives.
     let entered: { address: string; host: string } | null = null;
     if (n.asker.declared.user?.address) {

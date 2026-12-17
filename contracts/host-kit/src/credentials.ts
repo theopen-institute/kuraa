@@ -16,7 +16,7 @@ export interface CredentialAccount {
   limits?: string;
   /**
    * The address entered with it (`user.address`: a site's, `https://example.org`), as the core read and kept it, never
-   * as the component's `check` gave it: where the credential is used, and a host the feature's parts may reach (0871).
+   * as the component's `check` gave it: where the credential is used, and a host the feature's parts may reach (0873).
    * @since kuraa.host.credentials 1.2
    */
   address?: string;
@@ -60,7 +60,7 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
   revoke?: string;
   /**
    * A name entered with it, where the service takes one (a git host's user name); absent: none is asked. With
-   * `address` (0871, 1.2), it is the address of what the credential reaches (a site of the person's own, `https://…`,
+   * `address` (0873, 1.2), it is the address of what the credential reaches (a site of the person's own, `https://…`,
    * `http://` only on this computer): refused where it is none; given to `check` as `user`, its host reachable by the
    * `fetch` that checks it; then kept with the account (`account.address`), and while it is kept, its host reachable
    * by the feature's parts as if its `hosts` named it. For a service that lives wherever its owner puts it (a blog),

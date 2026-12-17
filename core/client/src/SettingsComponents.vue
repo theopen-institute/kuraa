@@ -326,14 +326,14 @@ const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
  * What keeps a feature from working here that someone can see to (0585, step 3): wanted on, it waits for a feature it
  * needs; written for another version of the page; refused by the shell; an environment of its not available. Not what
  * this device lacks (a device's own, as a browser lacks a menu bar) nor a key not added yet (its page and row say so).
- * With no workspace open nothing waits (0873): what a feature needs is off because there is no workspace to have it on
+ * With no workspace open nothing waits (0874): what a feature needs is off because there is no workspace to have it on
  * in, and nothing here is to be seen to but opening one.
  */
 function needsAttention(x: FeatureRow): boolean {
   const rel = props.featureRelations.get(x.id);
   return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
 }
-/** What a feature waits for (0146), said only with a workspace open (0873): with none, its row and page say what it needs. */
+/** What a feature waits for (0146), said only with a workspace open (0874): with none, its row and page say what it needs. */
 const waitingFor = (x: FeatureRow): string[] => (props.workspaceName ? props.featureRelations.get(x.id)?.waitingFor ?? [] : []);
 /** How many need attention: the features that do, and those the workspace has on that this host lacks. */
 const attentionCount = computed(() => featureRows.value.filter(needsAttention).length + missingFeatures.value.length);
@@ -445,7 +445,7 @@ const cards = computed<Card[]>(() => {
     ];
   }
   if (t === 'workspace') {
-    // No workspace open (0873): nothing to switch, so no rows of dashes; the tab says to open one (the template).
+    // No workspace open (0874): nothing to switch, so no rows of dashes; the tab says to open one (the template).
     if (!props.workspaceName) return [];
     const missing: Card[] = missingFeatures.value.length
       ? [{ kind: 'features', key: 'workspace:missing', group: null, title: T.missing, n: missingFeatures.value.length, level, entries: [], missing: missingFeatures.value, foldable: false, about: null, testid: 'components-missing' }]
@@ -661,7 +661,7 @@ const featurePage = computed(() => {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
     about, relations, problems, levels, exceptions, noLevel: null, panels,
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw. With no
-    // workspace open, off because there is none to be on in (0873): said so.
+    // workspace open, off because there is none to be on in (0874): said so.
     panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)) ? (ws ? P.notInUse : P.notInUseNoWorkspace) : null,
     deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
     credentials: [x, ...listedHere].flatMap((r) => featureKeys(r.id)), tools: [x, ...listedHere].flatMap((r) => toolsOf(r.id)),

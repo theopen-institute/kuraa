@@ -42,7 +42,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toContainText('No workspaces yet');
 
-    // Settings › Components with no workspace (0873): nothing waits for the editor, as there is no workspace for it to
+    // Settings › Components with no workspace (0874): nothing waits for the editor, as there is no workspace for it to
     // be on in, so nothing needs attention; the Workspace tab says to open one; a page says what it needs, and that
     // its settings show once a workspace is open.
     await openSettings(page);

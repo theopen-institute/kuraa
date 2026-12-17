@@ -185,7 +185,7 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'nothing', on: false }) })).status).toBe(404);
   });
 
-  it('are every one on where the hub keeps no settings of its own, whatever their default (0873): a server has no switch', async () => {
+  it('are every one on where the hub keeps no settings of its own, whatever their default (0874): a server has no switch', async () => {
     const base = temp('kuraa-scope-noswitch-');
     // Off by default, as Podman is; a hub with no settings store (a server's) has it on, as whoever runs it gave it.
     const quiet = defineHost({ id: 'quiet', contributes: [contribute(NOTICES, { heard: () => undefined })] });

@@ -3,7 +3,7 @@ status: done
 area: components
 changes: [0427, 0585]
 ---
-# 0873 · Components with no workspace open, and Podman off until wanted
+# 0874 · Components with no workspace open, and Podman off until wanted
 
 > Asked for by the owner (2026-12-17): the Components section "shows lots of errors if no workspace exists, due to the
 > editor missing", and "Podman should be off by default". Changes

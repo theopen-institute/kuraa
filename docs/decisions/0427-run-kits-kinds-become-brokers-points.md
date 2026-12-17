@@ -6,7 +6,7 @@ changes: [0298, 0326, 0385, 0403, 0417]
 # 0427 · Run-kit's kinds become their brokers' points
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md) and [0873](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md).
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md) and [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md).
 <!-- /made -->
 
 **Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4); the end of run components built ("The end of run components, as built", in §6); Devices built ("Devices, as built", in §4).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record

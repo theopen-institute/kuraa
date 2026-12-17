@@ -2223,9 +2223,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a component in `packages/` that is not ready should be able to say so (`"carried": false`), now that every one with code is carried.
 - Whether what is shown in an order should say its place in its contribution (a menu item's, a Settings section's, a view's), rather than follow when its component was loaded; then `order.ts` could go, and a component…
 
-### [0873](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md) Components with no workspace open, and Podman off until wanted
+### [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) Components with no workspace open, and Podman off until wanted
 
-*Not decided* ([Not decided](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
+*Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
 
 - Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
 

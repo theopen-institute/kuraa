@@ -905,13 +905,13 @@ and [0586](0586-shapes.md).
 | [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md) |
 | [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done; changed by [0835](0835-a-title-typed-told-of-its-file-alone.md) |
 | [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
-| [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md), [0873](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
+| [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
 | [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done; changed by [0808](0808-every-published-contract-held-to-the-last-release.md) |
 | [0468](0468-points-of-two-kinds-contributed-to-and-called.md) | Points of two kinds: contribution points and service points | done |
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
 | [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
 | [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done |
-| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0873](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
+| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
 | [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
 | [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
@@ -933,7 +933,7 @@ and [0586](0586-shapes.md).
 | [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | done |
 | [0839](0839-the-example-component-among-the-fixtures.md) | The example component among the fixtures | done; changed by [0844](0844-packages-by-what-they-are.md) |
 | [0841](0841-kuraas-own-components-made-from-their-manifests.md) | Kuraa's own components made from their manifests | done |
-| [0873](0873-components-with-no-workspace-open-and-podman-off-until-wanted.md) | Components with no workspace open, and Podman off until wanted | done |
+| [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) | Components with no workspace open, and Podman off until wanted | done |
 
 ## The desktop and phone apps
 

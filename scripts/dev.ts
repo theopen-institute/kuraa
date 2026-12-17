@@ -18,7 +18,7 @@
 // .dev-workspaces/settings.json, or beside --workspaces, or in --settings (pnpm try
 // gives a branch the main checkout's list and its settings.json); the page changes
 // them as in the desktop app. R chunks run in Podman containers, as everywhere (never on
-// this computer itself), once Podman is turned on in Settings › Components' Device tab (0873).
+// this computer itself), once Podman is turned on in Settings › Components' Device tab (0874).
 // --allow-write and --allow-network let the workspace ask
 // for those in .kuraa/run.json (as flags, they win over the Preferences).
 //

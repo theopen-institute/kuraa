@@ -189,7 +189,7 @@ export class DeviceSettings {
   /**
    * Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one
    * not here. A hub that keeps no settings of its own (a server's, a server device's) has no switch: every device's
-   * feature it was given is on, as whoever runs it chose them (0873; what runs code is the operator's, run-providers.ts).
+   * feature it was given is on, as whoever runs it chose them (0874; what runs code is the operator's, run-providers.ts).
    */
   deviceFeatureOn(id: string): boolean {
     const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');

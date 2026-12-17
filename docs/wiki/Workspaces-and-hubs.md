@@ -19,7 +19,8 @@ it shows the words, typed in Settings › You › Add a device… on the device 
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A new workspace can be made with **Sealed refs (experimental)** ticked: its sealed work
 then travels between devices on git refs of its own rather than in pack logs. It is chosen as the workspace is made, or
-later by its owner with **Switch to sealed refs (experimental)…** under Permissions, beside how it is read; either way
+later by its owner with **Switch to sealed refs (experimental)…** at the foot of Workspace settings, among its other
+commands ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)); either way
 for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
 reads once, and again from time to time; each full copy is checked to hold the whole history by itself, and one
 missing a part is not read (or, this device's own, not sent), said in Health. What devices wrote before still comes in.
@@ -47,9 +48,9 @@ is in it. A folder moved by hand is followed when it is next opened (on a Mac, a
 rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**
 (its history then goes to the Trash). A duplicate is asked about and given a history of its own, and a workspace
 deleted takes its history back into its folder before it goes to the Trash
-([0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)). **Send a copy…** (Settings › Workspace) saves a
-zip of a workspace's files and settings to send to someone not in it: never its history, the files of private spaces,
-or who is in it ([0701](../decisions/0701-send-a-copy.md)). `pnpm dev` keeps its own repositories beside its
+([0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)). To give someone not in it a copy, zip its folder
+as any folder: since 0700 it holds no history, no keys and no one's names, only the files and the workspace's settings
+under `.kuraa/` ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md), which took away Send a copy…). `pnpm dev` keeps its own repositories beside its
 workspaces (`KURAA_REPOSITORIES`).
 A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take

@@ -10,7 +10,8 @@ import { useForApi } from './forApi.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 
-const props = defineProps<{ source: PairingSource; about: string }>();
+/** `about`: a line over the words, where the heading does not say it all; `expiredAbout`: what to do once they expire unused (0876). */
+const props = defineProps<{ source: PairingSource; about?: string; expiredAbout?: string }>();
 const emit = defineEmits<{ close: []; paired: [] }>();
 
 const offer = shallowRef<PairingOffer | null>(null);
@@ -74,7 +75,7 @@ const said = computed(() => {
 
 <template>
   <div class="pairing-code" data-testid="pairing">
-    <p class="naming-hint">{{ about }}</p>
+    <p v-if="about" class="naming-hint">{{ about }}</p>
     <!-- Being made (0837): the words' box at once, four words forming in it, so nothing is mistaken for done. -->
     <template v-if="!offer && !error">
       <output class="pairing-words making" aria-busy="true" data-testid="pairing-making">
@@ -85,6 +86,7 @@ const said = computed(() => {
     <template v-if="offer">
       <output class="pairing-words" :class="{ done: state !== 'waiting' }" data-testid="pairing-code">{{ offer.code }}</output>
       <p class="naming-hint" role="status" data-testid="pairing-state" :data-state="state">{{ said }}</p>
+      <p v-if="state === 'expired' && expiredAbout" class="naming-hint" data-testid="pairing-expired-about">{{ expiredAbout }}</p>
     </template>
     <ErrorBanner v-if="error" :error="error" inline />
     <div class="menu-actions">

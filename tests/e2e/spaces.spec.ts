@@ -269,9 +269,10 @@ test('a sealed workspace (0073, step 5; 0778): sealed from its start, Bo’s pri
     const ada = await open(a, 'Ada');
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
 
-    // Sealed from its start (0778), as Settings › Workspace › Permissions says, with nothing to seal it by.
+    // Sealed from its start (0778): Settings › Workspace › Permissions offers the owner's box, and no line saying it is not yet sealed (0876).
     await openSettings(ada);
-    await expect(ada.getByTestId('reading-line')).toContainText('Sealed: its servers know who is in it, never what is in it.');
+    await expect(ada.getByTestId('owner-reads')).toBeVisible();
+    await expect(ada.getByTestId('reading-line')).toHaveCount(0);
     expect((await b.host.peers!.node.identity.policy()).sealed).toBe(true);
 
     // Bo's new private file: his alone, so nothing is said first, and the owner's device is sent nothing of it.
@@ -293,7 +294,7 @@ test('a sealed workspace (0073, step 5; 0778): sealed from its start, Bo’s pri
     await ada.getByTestId('owner-reads').locator('input').check();
     await expect.poll(async () => (await b.host.peers!.node.identity.policy()).ownerReads, { timeout: 30_000 }).toBe(true);
     await openSettings(bo);
-    await expect(bo.getByTestId('owner-reads-line')).toContainText('Its owner also reads everything in it');
+    await expect(bo.getByTestId('owner-reads-line')).toContainText('The owner can read everything');
     const asked = bo.locator('[data-testid^="asked:"]');
     await expect(asked).toHaveCount(1);
     await expect(asked).toContainText('The owner would read it too. Now: Only you.');

@@ -48,7 +48,7 @@ const props = defineProps<{
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; sendCopy: [] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -83,7 +83,7 @@ const me = computed(() => {
  * Claim ownership… (0753): for anyone with a copy that syncs, always; a fork, said in its own dialog of steps, so no
  * longer a danger button among the others.
  */
-const mayClaim = computed(() => !!peers.value?.enabled && !!peers.value.people);
+const mayClaim = computed(() => !!peers.value?.enabled && !!peers.value.people && !youOwn.value);
 const claiming = ref(false);
 /**
  * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you
@@ -113,6 +113,28 @@ async function leave() {
   }
 }
 
+/** Sealed (0073), and whether you own it: Switch to sealed refs… (0868) is the owner's, at the foot (0876). */
+const sealed = computed(() => (peers.value?.enabled ? peers.value.people?.sealed ?? null : null));
+const youOwn = computed(() => {
+  const i = peers.value?.enabled ? peers.value : null;
+  return !!me.value && !!i?.people && me.value.id === i.people.owner;
+});
+const switchingRefs = ref(false);
+const refsError = shallowRef<unknown>(null);
+async function switchSealedRefs() {
+  if (!(await askConfirm(S.rules.sealedRefsAsk, S.rules.sealedRefsButton))) return;
+  switchingRefs.value = true;
+  refsError.value = null;
+  try {
+    await props.api.switchSealedRefs();
+  } catch (e) {
+    refsError.value = e;
+  } finally {
+    switchingRefs.value = false;
+    await loadPeers();
+  }
+}
+
 /** Claimed (0753): People read again, this copy now the claim. */
 async function claimed() {
   claiming.value = false;
@@ -126,20 +148,24 @@ async function claimed() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" :workspace-name="workspace.name" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
-      <WorkspaceHealth v-if="health" :facts="facts" />
+      <WorkspaceHealth v-if="health" :api="api" :facts="facts" @changed="loadHealth" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
-      <!-- A copy to send to someone outside it (0701): its files and settings, never its history. -->
-      <section class="settings-part">
-        <div class="pref-row">
-          <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>
-        </div>
-        <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. -->
+      <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. -->
+      <section v-if="mayClaim || (sealed && youOwn)" class="settings-part">
+        <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
+             for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
         <div v-if="mayClaim" class="pref-row">
           <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button><HelpTip :text="S.menu.claimAbout" :about="S.claim.open" /></span>
         </div>
+        <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0876). -->
+        <div v-if="sealed && youOwn && !sealed.sealedRefs" class="pref-row">
+          <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
+        </div>
+        <p v-if="sealed?.sealedRefs" class="pref-hint" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
+        <ErrorBanner v-if="refsError" :error="refsError" inline />
       </section>
       <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspace.name" @cancel="claiming = false" @claimed="claimed" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

@@ -146,8 +146,6 @@ const emit = defineEmits<{
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
-  /** Send a copy… (0701): the open workspace's files and settings, to save. */
-  sendCopy: [];
   invite: [];
   /** This workspace joined again by a new invite link (0730), where this device was removed from it. */
   rejoin: [];
@@ -191,7 +189,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
-    : available.value ? S.sections.componentsOn(available.value.on, available.value.attention) : '',
+    : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
@@ -406,7 +404,6 @@ function onEscape() {
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
-            @send-copy="emit('sendCopy')"
             @invite="thenClose(() => emit('invite'))"
             @rejoin="thenClose(() => emit('rejoin'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

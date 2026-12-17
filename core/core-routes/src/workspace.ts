@@ -1,7 +1,7 @@
 // The workspace as a whole (0831 R10e): what it is and runs, its name, a copy to send, its components, a document's
 // room, files deleted outside the app or on other devices, its history as last checked, and syncing now. The host's
 // http.ts answers them (its workspaceRoutes), the page's hostApi.ts asks them.
-import { BYTES, coreRoute, wire } from './route.js';
+import { coreRoute, wire } from './route.js';
 import type { Asker } from './files.js';
 
 /**
@@ -133,8 +133,6 @@ export const WORKSPACE = {
   info: coreRoute({ method: 'GET', path: '/api/workspace', reply: wire<WorkspaceInfo>() }),
   /** The workspace renamed for everyone (0061): committed, and synced to every device. */
   rename: coreRoute({ method: 'PATCH', path: '/api/workspace/name', body: wire<{ name: string; by: Asker }>(), reply: wire<{ name: string }>() }),
-  /** A copy of the workspace to send (0701): its files and settings, as a zip, what is open committed first. */
-  copy: coreRoute({ method: 'GET', path: '/api/workspace/copy', reply: BYTES }),
   /** Which components the host has, which are on, and what it allows them. */
   components: coreRoute({ method: 'GET', path: '/api/components', reply: wire<ComponentsInfo>() }),
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */

@@ -6,7 +6,7 @@ changes: [0073, 0099, 0112]
 # 0757 · The workspace's own history sealed: servers that are no one's device read nothing but the policy
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0846](0846-a-copy-holds-the-workspaces-history.md).
+> Changed by [0846](0846-a-copy-holds-the-workspaces-history.md) and [0865](0865-sealed-packs-on-refs-of-their-own.md).
 <!-- /made -->
 
 [0073](0073-encrypted-spaces.md)'s last step, its step 8, written out before it is built, as

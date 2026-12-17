@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-293 not decided and 389 left for later, in 328 records.
+297 not decided and 390 left for later, in 329 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 98
+- [Sync, history and backups](#sync-history-and-backups): 103
 - [Identity, keys and permissions](#identity-keys-and-permissions): 61
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
@@ -1601,6 +1601,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself, or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and…
 - The same on phones: Bare has no `gc()` to call.
+
+### [0865](0865-sealed-packs-on-refs-of-their-own.md) Sealed packs on refs of their own
+
+*Not decided* ([Not decided](0865-sealed-packs-on-refs-of-their-own.md#not-decided)):
+
+- Whether a large pack is one blob or several (step 1).
+- The space's key that names large files (item 6), and that someone who read the space once keeps it: they could ask whether a version they can name is held.
+- Whether the sealed repository is served on the link as a second service or as a field of the first.
+- Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
+
+*Later* ([Later](0865-sealed-packs-on-refs-of-their-own.md#later)):
+
+- A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 
 ## Identity, keys and permissions
 

@@ -333,6 +333,7 @@ export const settingsStrings = {
       unlink: 'took a file out of a space',
       admit: 'let someone in',
       sealed: 'sealed the workspace',
+      'sealed-refs': 'switched the workspace to sealed refs',
     } as Record<string, string>,
     pastWrong: message('A device that keeps the whole history answered wrongly, at {at}, for past versions of large files this device let go of. They are being fetched back.', 'at'),
     pastUnanswered: message('No device that keeps the whole history answered, at {at}, for {count, plural, one {# past version} other {# past versions}} of large files this device let go of. They are fetched back while one can be.', 'count', 'at'),

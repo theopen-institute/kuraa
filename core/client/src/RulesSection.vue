@@ -84,6 +84,11 @@ async function ownerReads(e: Event) {
   }
   await reading(() => props.api.setOwnerReads(on));
 }
+/** The workspace switched to sealed refs (0868): the owner's word, asked first, for good. */
+async function switchSealedRefs() {
+  if (!(await askConfirm(S.rules.sealedRefsAsk, S.rules.sealedRefsButton))) return;
+  await reading(() => props.api.switchSealedRefs());
+}
 /** Yes or no to whom a file's audience proposes: one, or every one asked of you. */
 function answer(paths: string[], yes: boolean) {
   return reading(async () => {
@@ -120,6 +125,8 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
           <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="S.rules.ownerReadsAbout" :about="S.rules.ownerReads" />
         </label>
         <p v-else-if="people.sealed.ownerReads" class="menu-facts" data-testid="owner-reads-line">{{ S.rules.ownerReadsLine(false) }}</p>
+        <p v-if="people.sealed.sealedRefs" class="menu-facts" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
+        <p v-else-if="youOwn"><button type="button" :disabled="busy" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></p>
       </template>
       <template v-if="rules.asked?.length">
         <p class="menu-facts" role="status" data-testid="asked">{{ S.rules.asked(rules.asked.length) }}</p>

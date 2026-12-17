@@ -512,7 +512,7 @@ export type ControlMessage =
   /** The devices of the workspace this one is connected to now: sent whenever that changes (node.ts, reach). */
   | { type: 'present'; keys: string[] }
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
-  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0849): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number> }
+  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0849): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number>; /** Where the workspace chose sealed refs (0868, step 4): each device's chain of its history it holds, by the device's key. */ chains?: Record<string, string> }
   /**
    * Asking a device that offers it to do some work for this one (0368, work.ts): a chunk run. Named, never code to run
    * as such: the device doing it runs the code only where its own copy of the document holds it.
@@ -618,6 +618,8 @@ export class PeerLink {
   health: ServerHealth | null = null;
   /** A sealed workspace's server's, as it last said with its health (0849): how far it holds each log of the workspace's history, by its key; null, never said. */
   heldLogs: Map<string, number> | null = null;
+  /** A sealed-refs workspace's server's, as it last said with its health (0868, step 4): the commit of each device's chain of the workspace's history it holds; null, never said. */
+  heldChains: Map<string, string> | null = null;
   /** When the link was made: one never let in is closed after a while (node.ts). */
   readonly opened = Date.now();
   /** Streams the other end has open on this link now (git, tunnels): at most MAX_STREAMS. */

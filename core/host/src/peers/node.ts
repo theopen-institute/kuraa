@@ -87,6 +87,11 @@ export class PeerNode {
   sealedHeard(link: PeerLink): void {
     this.history.sealedHeard(link);
   }
+
+  /** Whether another device holds this device's latest work on a branch of a space, as its chain (0868, step 4: SealedRefs.holds). */
+  sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean> {
+    return this.history.sealedRefs.holds(space, branch, commit, theirs);
+  }
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */

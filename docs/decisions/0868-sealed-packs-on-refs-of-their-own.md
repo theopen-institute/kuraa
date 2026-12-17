@@ -11,8 +11,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads; step 4's
-reading built, what a server holds, the parents and the switch next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
+built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -85,8 +85,20 @@ and the libraries, stay; the pack logs' store goes.
    - to a device of a person who reads the space, a carrier (a server of the workspace), or any device of a sealed
      workspace (0073, step 6): that space's;
    - to no one else.
-6. **Large files** (0756) are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
-   version's id keyed by that epoch's key. Someone no longer reading the space holds no later epoch's key, so cannot
+6. **Binary files** are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
+   version's id keyed by that epoch's key. Which: a file git takes as binary (a zero byte in its first 8,000 bytes, as
+   `git diff` tells), or that `.gitattributes` says is (`binary`, `-text`), of 64 KiB or more; text stays in the packs at
+   any size, where its versions are deltas of each other. Decided by the owner (2026-12-17), asked whether 0756's 1 MiB
+   was right, *"I would think that this would be appropriate for nearly all binary files"*, then: *"go with binary over
+   64 KiB"*. Why: most binary files a writer keeps are compressed already (jpg, png, pdf, docx, xlsx, zip), so a pack
+   gains nothing from them, and sealed alone each version is sent once however often it is put back, and fetched alone;
+   below 64 KiB that saves little, and each is an entry in every whole pack's tree. What it costs: a binary that deltas
+   well (a Stata `.dta`, a SQLite file, a TIFF) is sent whole at each change; `.gitattributes` (`-binary`, `text`)
+   keeps one in the packs. Each is sealed in parts of at most 8 MiB, `large/<epoch>/<id>/0001` on, and under a folder of
+   its name's first two characters (`large/<epoch>/<ab>/<id>/…`), so no tree grows past a few hundred entries; a fetch
+   asks for blobs by their bytes (about 8 MiB a round), not a few at a time. A version already sealed under a name it
+   would have is used again, whoever sealed it; two devices that seal the same version at once each hold one. 0756's
+   1 MiB stays what it is: which past versions a device may let go of. Someone no longer reading the space holds no later epoch's key, so cannot
    ask whether a version they can name is held; nothing is sealed again when an epoch begins, as a version keeps the
    name of the epoch it was sealed under. A reader asks for one by the names it can work out, one for each epoch it
    holds, and opens it; the oid it opens to proves it. A device that lets past
@@ -213,7 +225,7 @@ tests do not, while the pack logs are still there to fall back on.
    - **Each device carries over on its own**, as step 7 has it: a whole pack of each space it reads as its chain's
      first commit, and no pack log written again once reading chains is built (step 4). Pack logs already there, and
      those a device not yet carried over writes, are still carried and read until the trial ends.
-   - **Said where the owner turns it on**, in the workspace's How it is kept, *experimental*, with what it costs: about
+   - **Said where the owner turns it on**, under Permissions beside how the workspace is read, *experimental*, with what it costs: about
      one whole copy of the history for each device, once, and devices of older releases left out until updated.
 
 ## What is git's, and what is Kuraa's
@@ -318,8 +330,24 @@ others; step 7 ends the trial.
    device does not read. In such a workspace no pack log is written, and a log's pack of a device whose chain of the
    space is read here sets no refs (a log from before a switch, older than the chain). Tried between two readers'
    devices with spaces by sealed work alone: a space brought both ways, and a merge, with no pack log on either.
-   Left: what a server holds, counted by its chains (0849's `logs`); the parents of item 3; the switch.
-5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
+   **What a server holds built:** in such a workspace a server says with its health, beside 0849's `logs`, the commit
+   of each device's chain of the workspace's history it holds (`chains`, said again as it takes one); a member's latest
+   work is held once its chain's last commit has its branch at that commit or past it, and the server holds that commit
+   or a later one, by the number it was signed with: as a log held to where the pack with it ends. Tried on the chains
+   alone; untried with a server on a link. **The parents built** (item 3): a commit names its last, then the commit
+   of each other device's chain it read since its last push (`named` in its state), and its pack builds on what each
+   left the space at (kept as each is read); a chain is followed by its first parents, in taking (signatures), reading
+   and counting (CARRY_MOST), the commits of other chains in its ancestry taken only whole, as made; a device reads
+   those it names first, each checked by its own device's key now, so one that holds that chain's ref no more, or never
+   did, reads it all the same. A chain's first commit stays a whole pack (not built on the chains it took the space
+   from, as 0757 has a log's: later, where a first whole pack is found to cost). **The switch built** (*Tried first*
+   6): the owner's operation `sealed-refs`, judged only from the owner, only in a sealed workspace, once; *Switch to
+   sealed refs (experimental)…* for the owner under Permissions, beside how the workspace is read (not in How it is
+   kept, which says facts and offers no action), asked first, said once done; on the wiki's page for workspaces. Tried
+   between two readers' devices with spaces by sealed work alone: work before it by pack logs, then refused to the one
+   who is not the owner, made by the owner; each device's chain begun, and the next change carried by it with no pack
+   log written again. **Done**, but for step 3's letting go of a chain no longer read.
+5. **Binary files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:

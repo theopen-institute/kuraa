@@ -68,4 +68,28 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     expect(ownLogs(dirA)).toEqual({});
     expect(ownLogs(dirB)).toEqual({});
   }, 150_000);
+
+  it('switch an existing sealed workspace by its owner’s word: work before it by logs, after it by chains, no log written again', async () => {
+    const logs = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(logs, logs);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
+    const plan = (dir: string) => (existsSync(join(dir, 'plan.md')) ? readFileSync(join(dir, 'plan.md'), 'utf8') : '');
+    // Before: by pack logs.
+    await until(() => plan(dirB).includes('Friday'), 30_000, 'the plan on Bo’s device by pack logs');
+    expect(Object.keys(ownLogs(dirA)).length).toBeGreaterThan(0);
+    // Bo may not switch it; Ada, its owner, does.
+    expect((await api(b, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(403);
+    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await b.host.peers!.node.identity.policy()).sealedRefs, 30_000, 'the switch on Bo’s device');
+    // Each device begins its chain; its log is not written again.
+    await until(() => new Set(chainsOf(dirA).map((c) => c.split('/')[1])).size === 2, 30_000, 'both devices’ chains on Ada’s');
+    const before = JSON.stringify(ownLogs(dirB));
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
+    await until(() => plan(dirA).includes('Bo brings cake'), 30_000, 'Bo’s change on Ada’s device by his chain');
+    expect(JSON.stringify(ownLogs(dirB))).toBe(before);
+  }, 150_000);
 });

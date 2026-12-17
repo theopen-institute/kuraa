@@ -382,6 +382,10 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
     case 'sealed':
       // The owner's word alone (0073, *Decided* 15).
       return by === s.owner ? null : 'ownersOnly';
+    case 'sealed-refs':
+      // The owner's word alone, in a sealed workspace, once (0868, *Tried first* 6).
+      if (by !== s.owner) return 'ownersOnly';
+      return !s.sealed ? 'other' : s.sealedRefs ? 'alreadyDone' : null;
     case 'owner-reads':
       // The owner's word alone, in a sealed workspace (0073, step 5), and only where it changes the rule.
       if (by !== s.owner) return 'ownersOnly';
@@ -533,6 +537,10 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
     case 'sealed':
       if (s.sealed) return false;
       s.sealed = true;
+      return true;
+    case 'sealed-refs':
+      if (s.sealedRefs || !s.sealed) return false;
+      s.sealedRefs = true;
       return true;
     case 'owner-reads': {
       // On (0073, step 5): the owner proposed to every space that does not name them yet, waiting for one of its

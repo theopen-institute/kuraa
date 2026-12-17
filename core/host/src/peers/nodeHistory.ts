@@ -115,6 +115,10 @@ export class NodeHistory {
       },
       spacesSealedOnly: () => !!o().spacesSealedOnly,
       sealed: () => this.sealedPacks,
+      heldChains: async () => {
+        const everyone = access.policy?.sealedRefs ? access.policy.everyone : null;
+        return everyone ? this.sealedRefs.chainsOf(everyone) : {};
+      },
       // The sealed repository served, where the workspace chose sealed refs (0868, step 3).
       sealedRefs: () => (access.policy?.sealedRefs ? this.sealedRefs : null),
       fullHistory: () => this.fullHistory(),
@@ -182,6 +186,11 @@ export class NodeHistory {
       },
       open: (space, epoch) => this.spaceKeys.open(space, epoch),
       takeIn: (by, space, envelope, data) => this.sealedPacks.takeIn(by, space, envelope, data),
+      // Sealed work taken in (0849), as a carried log's: said to the members and in the server's status.
+      taken: () => {
+        this.transfer.carriedTaken();
+        ctx.events().carriedTaken?.();
+      },
     });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,

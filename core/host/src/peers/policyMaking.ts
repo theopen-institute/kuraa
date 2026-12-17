@@ -146,6 +146,21 @@ export class PolicyMaking {
   }
 
   /**
+   * The workspace's sealed work carried on refs of its own from now on (0868, *Tried first* 6): the owner's word, in a
+   * sealed workspace, said once. Each device carries over on its own (a whole pack begins its chain, no pack log after).
+   */
+  async switchSealedRefs(key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded) throw new Error(NO_POLICY);
+    if (policy.sealedRefs) return;
+    if (!policy.sealed) throw new Error('Only a sealed workspace carries its sealed work on refs of its own');
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    if (!policy.isOwner(me)) throw new Error('Only the owner switches the workspace to sealed refs');
+    const id = await this.makePolicy({ t: 'sealed-refs' }, key);
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be switched to sealed refs');
+  }
+
+  /**
    * Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. On, spaces made
    * after name the owner at once, and each space there already has the owner proposed to its readers; off, the owner
    * reads only what names them by name.

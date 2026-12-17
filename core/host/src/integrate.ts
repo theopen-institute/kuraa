@@ -225,7 +225,9 @@ export class Integrator {
   /** Whether a room's file is as the room last took it in (its change, if any, in the room). */
   private async fileTakenIn(rec: RoomRecord): Promise<boolean> {
     const abs = this.host.resolvePath(rec.path);
-    const now = (await exists(abs)) ? await readText(abs, rec.path).catch(() => null) : null;
+    // A draft with no file yet (0097) has nothing to take in: as the room took it, the empty text (0865).
+    if (!(await exists(abs))) return !!rec.draft && rec.lastHash === blobId('');
+    const now = await readText(abs, rec.path).catch(() => null);
     return now !== null && blobId(now) === rec.lastHash;
   }
 

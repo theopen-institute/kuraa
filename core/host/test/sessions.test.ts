@@ -1055,9 +1055,9 @@ describe('one leader per session, at random (0077)', () => {
 });
 
 describe('the lead of a session, at random (0246)', () => {
-  // Seed 77, and three more (15: a word typed on a device whose git went busy, committed twice before 0851);
-  // KURAA_SESSION_SEEDS="5,6" runs others.
-  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2,15').split(',').map(Number);
+  // Seed 77, and four more (15: a word typed on a device whose git went busy, committed twice before 0851; 4: a session
+  // led from a busy git, stalled before 0865, as 7 and 33 did); KURAA_SESSION_SEEDS="5,6" runs others.
+  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2,15,4').split(',').map(Number);
   for (const seed of SEEDS) {
     it(`the same, with single links cut and a device's git busy a while (seed ${seed})`, async () => {
       await atRandom(seed, true);

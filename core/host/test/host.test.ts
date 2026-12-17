@@ -151,6 +151,31 @@ describe('host', () => {
     await until(() => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md') !== '', 15_000, 'the file committed');
   });
 
+  it('a draft with no file yet holds the commit a merge brings, as a room with a file does (0865)', async () => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent('drafts/tide.md')}&draft=1`)).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ALICE, schema });
+    clients.push(c);
+    await c.ready;
+    // Another copy commits a file of its own, and its commit is brought in.
+    const copy = mkdtempSync(join(tmpdir(), 'kuraa-copy-'));
+    try {
+      git(tmpdir(), 'clone', '-q', dir, copy);
+      writeFileSync(join(copy, 'tides.md'), '# Tides\n');
+      git(copy, 'add', '-A');
+      git(copy, '-c', 'user.name=Copy', '-c', 'user.email=copy@example.org', 'commit', '-q', '-m', 'Tides');
+      git(dir, 'fetch', '-q', copy, 'main:refs/remotes/copy/main');
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+    await running.host.serial((turn) => running.host.integrate(turn, 'refs/remotes/copy/main'));
+    const merged = git(dir, 'rev-parse', 'HEAD');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Tides');
+    // The draft took nothing in, having no file: it holds the commit, so the next holder of its session builds on it.
+    const rec = (running.host as unknown as { desk: { records: Map<string, { baseCommit: string | null }> } }).desk.records.get('main:drafts/tide.md');
+    expect(rec?.baseCommit).toBe(merged);
+    expect(existsSync(join(dir, 'drafts'))).toBe(false);
+  });
+
   it('a save keeps the file’s permissions: a script stays one, a file only its owner reads stays so', async () => {
     chmodSync(join(dir, 'notes.md'), 0o755);
     writeFileSync(join(dir, 'secret.md'), '# Secret\n');

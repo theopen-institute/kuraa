@@ -6,7 +6,7 @@ changes: [0686, 0688, 0689, 0696, 0736]
 # 0738 · A lost identity succeeded by a new one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) and [0753](0753-recovery-made-simple.md).
+> Changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) and [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-13); built.** It brings 0686, 0688 and 0689 together into one answer, and makes
@@ -74,4 +74,6 @@ then:
   [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md): settings, themes and credentials carried over; servers
   paired again; the workspace list shown, each with what to do.*
 - **A copy for an owner who has none**: an owner who lost every device and has no backup cannot found again; a member
-  who founds it in their place may give them the owner's place once they are in (the `owner` operation).
+  who founds it in their place may give them the owner's place once they are in (the `owner` operation). *Settled by
+  [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md): the claim, made in their place, handed back to their
+  new identity by a link for one person, which gives the places kept for them and the owner's role as they join.*

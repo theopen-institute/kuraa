@@ -127,7 +127,7 @@ export const identityStrings = {
     worksHere: 'Your identity key works on this device. Make a new one only if someone else may have it and you can’t recover it.',
     lostAbout: 'With your recovery key, replace your identity key with a new one, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
-    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity key, it can’t be taken back. Make a new identity key instead: it takes your settings, themes and credentials from this device. Then ask an admin of each workspace you were in to invite you back in your place. For a workspace you owned, claim ownership of it: from its folder here, or from a copy anyone in it sends you (Send a copy…), opened with Open a folder….',
+    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity key, it can’t be taken back. Make a new identity key instead: it takes your settings, themes and credentials from this device. Then ask an admin of each workspace you were in to invite you back in your place. For a workspace you owned, claim ownership of it from its folder here; where no folder of it is left to you, ask someone in it to claim it for you and then invite you back as its owner.',
     makeNewInPlaceButton: 'Sign out and make a new one',
     /** The new identity, on the device where it took a lost one's place (0752). */
     succeeds: (name: string) => `In the place of ${name}`,

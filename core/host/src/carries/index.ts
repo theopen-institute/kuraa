@@ -2,6 +2,7 @@
 // listed here. A carry dropped (its `until` reached, `node scripts/transitions.mjs --due`) goes from here with its file;
 // `node scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
 import type { AnyCarry } from './carry.js';
+import backupXwingNamed from './backup-xwing-named.js';
 import gitHelperGone from './git-helper-gone.js';
 import settingsSealed from './settings-sealed.js';
 import settingsStartedLate from './settings-started-late.js';
@@ -12,6 +13,7 @@ export const CARRIES: readonly AnyCarry[] = [
   settingsSealed,
   workspaceSealed,
   gitHelperGone,
+  backupXwingNamed,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

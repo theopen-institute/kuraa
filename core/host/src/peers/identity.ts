@@ -1424,7 +1424,7 @@ export class Identity {
   }
 
   /** Make an invite link (inviting.ts, createLink): whoever has it can join the workspace as a device. */
-  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string }): Promise<string> {
+  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
     return this.inviting.createLink(hours, once, hints, grant);
   }
 

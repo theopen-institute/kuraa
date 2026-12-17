@@ -485,7 +485,7 @@ export class Hub implements HubServed, HubParts {
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
     // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
-    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
+    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
       if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: this.profile.isServer });

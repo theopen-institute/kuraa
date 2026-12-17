@@ -704,6 +704,24 @@ async function backupXwingAsked(p: Person, file: string): Promise<boolean> {
   return !!backup && !(await backupXwingHere(p.id, backup, file));
 }
 
+/**
+ * Whether the backup key's X-Wing half can be named here with nothing asked (0862): Settings › You would ask for the
+ * recovery key once (backupXwingAsked), and the recovery key is on this computer, the one the identity's log names now.
+ */
+export async function backupXwingNameable(file = personFile()): Promise<boolean> {
+  const p = await readPerson(file).catch(() => null);
+  if (!p || !(await backupXwingAsked(p, file))) return false;
+  const k = await recoveryKeyHere(file).catch(() => null);
+  return !!k && backupOf(k) === backupNamed(p.events);
+}
+
+/** The backup key's X-Wing half named with the recovery key on this computer (0862): as reading it to save names it. */
+export async function nameBackupXwingHere(file = personFile()): Promise<boolean> {
+  const p = await readPerson(file);
+  const k = await recoveryKeyHere(file);
+  return !!p && !!k && !!(await backupXwingFrom(p, k, file));
+}
+
 // TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key, with renewDeclined and Settings › You's prompt
 /** Whether Settings › You asks to renew the identity (0702, 3d): held here, its log naming no backup key, and not declined (0736). */
 async function renewAsked(p: Person, file: string): Promise<boolean> {

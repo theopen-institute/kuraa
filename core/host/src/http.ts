@@ -699,12 +699,14 @@ const peerRoutes: Route[] = [
       changes: z.boolean().catch(true),
       // Invited back in the place of someone here who lost their identity (0738): their identity's id.
       place: hexKey.optional(),
+      // A claim of ownership made in its owner's place, handed back to their new identity as they join (0862).
+      owner: z.boolean().catch(false),
     }));
     const { hours, role } = b;
     const peers = await host.peersForInvites();
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
-    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}) }));
+    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}), ...(b.owner ? { owner: true } : {}) }));
     // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
     const throughServer = !!(await import('./peers/invite.js')).decodeLink(link).hints?.tcp.length;
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });

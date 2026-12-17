@@ -93,9 +93,9 @@ export class Inviting {
     return this.issued.get();
   }
 
-  /** A link's place given, or no longer to give (0738): let go of, so it is given once. */
+  /** A link's place given, or no longer to give (0738; its claim handed back, 0862): let go of, so it is given once. */
   async placeDone(id: string): Promise<void> {
-    await this.issued.change((list) => list.map((l) => (l.id === id ? { ...l, place: undefined } : l)));
+    await this.issued.change((list) => list.map((l) => (l.id === id ? { ...l, place: undefined, owner: undefined } : l)));
   }
 
   /**
@@ -107,7 +107,7 @@ export class Inviting {
    * as a member, unless it says otherwise), signed by this person's signing key,
    * who must be an admin of that group.
    */
-  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string }): Promise<string> {
+  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const key = await this.ctx.deviceKey();
@@ -152,7 +152,7 @@ export class Inviting {
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom));
     await makeFolderIn(this.ctx.stateDir);
-    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}) }]);
+    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;

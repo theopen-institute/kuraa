@@ -11,7 +11,8 @@
 //    only once one of their readers joins, invite links that stop, servers to add again.
 // 4. Confirm: the workspace's name typed.
 //
-// After it: the claim made, and where to invite people to it (People).
+// After it: the claim made, and where to invite people to it (People); a claim made in the owner's place, for them,
+// handed back to their new identity by a link (0862), here or later in People.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ClaimPlan } from '@kuraa-writer/core-routes';
 import type { HostApi } from './hostApi.js';
@@ -19,6 +20,7 @@ import { claimWords, joinedWords } from './claims.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { either } from './strings/wording.js';
+import HandBackOwner from './HandBackOwner.vue';
 import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
@@ -103,6 +105,7 @@ function cancel() {
     <div v-if="done" class="modal" data-testid="claim-done">
       <h2 id="claim-title">{{ S.claim.title(workspace) }}</h2>
       <p>{{ S.claim.done }}</p>
+      <HandBackOwner v-if="asks && reclaims === false" :api="api" :owner="ownerName" />
       <div class="modal-actions">
         <button type="button" class="primary" data-testid="claim-close" @click="cancel">{{ S.common.done }}</button>
       </div>

@@ -22,7 +22,7 @@ const peers = (more: Partial<Info> = {}): Info => ({
   devices: [device({ name: 'phone' }), device({ name: 'desk', online: false, lastSeen: NOW - HOUR })],
   noContactSince: null,
   settling: { settled: 12, of: 12, unmovedSince: null, stopped: false },
-  people: { founded: true, admin: true, people: [{ id: 'a', role: 'owner', name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] },
+  people: { founded: true, admin: true, people: [{ id: 'a', role: 'owner', name: 'Ada', devices: ['me', 'phone'], you: true }, { id: 'b', role: 'member', name: 'Bo', devices: ['desk'], you: false }] },
   ...more,
 });
 const counted = (records: Partial<NonNullable<WorkspaceHealthInfo['records']>> = {}): WorkspaceHealthInfo => ({
@@ -111,6 +111,15 @@ describe('a workspace’s health', () => {
     expect(allWell(withWhole({ relying: 0, devices: 3, known: [here, { ...laptop, server: true }] }))).toContain(S.health.wholeKept(`${S.health.thisDevice} and Laptop`));
     // One device alone: nothing to say of where its history is.
     expect(allWell(withWhole({ relying: 0, devices: 1, known: [here] }))).not.toContain(S.health.wholeKept(S.health.thisDevice));
+  });
+
+  it('says a workspace kept by your own devices alone, with no one else, no server and no personal backup (0862)', () => {
+    const alone = { founded: true, admin: true, people: [{ id: 'a', role: 'owner' as const, name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] };
+    expect(healthLines(facts({ peers: peers({ people: alone }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone }]);
+    // A server among its devices, a server of the workspace, or a personal backup keeps a copy elsewhere.
+    expect(healthLines(facts({ peers: peers({ people: alone, devices: [device({ name: 'srv', server: true })] }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ peers: peers({ people: { ...alone, servers: [{ key: 's', name: 'srv', devices: [], you: false }] } }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ peers: peers({ people: alone }), backups: [{ kind: 'sync-git.git' } as HealthFacts['backups'][number]] }), NOW)).toEqual([]);
   });
 
   it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {

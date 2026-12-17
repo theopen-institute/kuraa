@@ -77,6 +77,11 @@ export interface PeopleInfo {
   /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
   proposed?: { spaces: number; places: number };
   /**
+   * A claim of ownership you made in the place of an owner who is not you (0753), and own still: handed back to their new
+   * identity by a link for one person (0862); `invited`, when one of this device's, not used yet, was made.
+   */
+  handBack?: { owner: Named; invited?: number };
+  /**
    * Sealed (0073): each file read by its readers alone, servers keeping it unread; `ownerReads`, the owner reads
    * everything too, by the workspace's rule (step 5). Absent: the owner and the servers read everything (0110).
    */
@@ -157,7 +162,7 @@ export const PEERS = {
   createLink: coreRoute({
     method: 'POST',
     path: '/api/peers/links',
-    body: wire<{ hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }>(),
+    body: wire<{ hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string; owner?: boolean }>(),
     reply: wire<InviteLinkInfo & { link: string; throughServer?: boolean }>(),
   }),
   /** An invite link revoked. */

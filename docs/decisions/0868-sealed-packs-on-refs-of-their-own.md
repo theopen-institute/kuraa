@@ -12,7 +12,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads; step 4's
-reading built, what a server holds, the parents and the switch next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+reading and what a server holds built, the parents and the switch next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -318,7 +318,11 @@ others; step 7 ends the trial.
    device does not read. In such a workspace no pack log is written, and a log's pack of a device whose chain of the
    space is read here sets no refs (a log from before a switch, older than the chain). Tried between two readers'
    devices with spaces by sealed work alone: a space brought both ways, and a merge, with no pack log on either.
-   Left: what a server holds, counted by its chains (0849's `logs`); the parents of item 3; the switch.
+   **What a server holds built:** in such a workspace a server says with its health, beside 0849's `logs`, the commit
+   of each device's chain of the workspace's history it holds (`chains`, said again as it takes one); a member's latest
+   work is held once its chain's last commit has its branch at that commit or past it, and the server holds that commit
+   or a later one, by the number it was signed with: as a log held to where the pack with it ends. Tried on the chains
+   alone; untried with a server on a link. Left: the parents of item 3; the switch.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the

@@ -616,6 +616,16 @@ export class Peers {
     // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
     // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
     if (mine && this.node.withholdsBranches(link.key)) {
+      // Where the workspace chose sealed refs (0868, step 4): by this device's chain, as the server holds it.
+      const policy = await this.node.identity.policy();
+      if (policy.sealedRefs && policy.everyone) {
+        if (!link.heldChains) {
+          if (this.behind.delete(link.key)) this.statusChanged();
+          return null;
+        }
+        const theirs = link.heldChains.get(this.node.myKey);
+        return this.held(link, mine, await this.node.sealedHolds(policy.everyone, mine.branch, mine.commit, theirs).catch(() => false), last);
+      }
       if (!link.heldLogs) {
         if (this.behind.delete(link.key)) this.statusChanged();
         return null;

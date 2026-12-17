@@ -100,6 +100,8 @@ export interface SealedRefsContext {
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
   carryMost?(): number;
+  /** Another device's chains taken here (a server says so with its health, 0849). */
+  taken?(): void;
   /** Whether this device's person reads a space now: its chains are read here (step 4). */
   readsHere(space: string): boolean;
   /** An epoch's key of a space, where it opens here (SpaceKeyring.open); null where not (yet). */
@@ -289,6 +291,27 @@ export class SealedRefs {
     });
   }
 
+  /** Each device's chain of a space held here, by the device's key (a server says those of the workspace's history: 0849). */
+  async chainsOf(space: string): Promise<Record<string, string>> {
+    return Object.fromEntries(Object.entries(await this.said()).filter(([n]) => n.startsWith(`${space}/`)).map(([n, oid]) => [n.slice(space.length + 1), oid]));
+  }
+
+  /**
+   * Whether another device holds this device's latest work on a branch of a space (0849, as a log held far enough): this
+   * device's last commit of its chain has the branch at `commit` or past it, and the other holds that commit of the chain
+   * or a later (`theirs`, by the number it was signed with). False where it is not on the chain yet (on its way).
+   */
+  async holds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean> {
+    const chain = (await this.load())[space];
+    const at = chain?.refs[branch];
+    if (!chain || !at || !theirs) return false;
+    if (at !== commit && !(await this.ctx.git().isAncestor(commit, at).catch(() => false))) return false;
+    if (theirs === chain.commit) return true;
+    const sealed = await this.sealed();
+    if (!(await sealed.has(theirs))) return false;
+    return (seqOf(await sealed.rawCommit(theirs)) ?? 0) >= (seqOf(await sealed.rawCommit(chain.commit)) ?? Infinity);
+  }
+
   /** Its sealed refs, as it says them: `<space>/<device key>` → commit. */
   async said(): Promise<Record<string, string>> {
     const sealed = await this.sealed();
@@ -444,6 +467,7 @@ export class SealedRefs {
     for (const w of wanted) if (await this.take(w.space, w.device, w.oid)) taken++;
     if (taken) {
       this.ctx.moved();
+      this.ctx.taken?.();
       void this.read().catch((e: Error) => this.ctx.log(`peers: sealed refs not read: ${e.message}`));
     }
     return taken;

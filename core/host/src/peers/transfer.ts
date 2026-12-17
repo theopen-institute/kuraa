@@ -59,6 +59,8 @@ export interface TransferContext {
   spacesSealedOnly(): boolean;
   /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0756, step 8). */
   sealed?(): SealedVersions | null;
+  /** Where the workspace chose sealed refs (0868, step 4): the commit of each device's chain of its history held here, by the device's key. */
+  heldChains?(): Promise<Record<string, string>>;
   /** Whether this device keeps the full history (0073 step 6, 0756's setting): a whole copy of what it reads. */
   fullHistory?(): boolean;
   /** Whether another device may be a whole copy: a server that reads, or a person's device, whose mode it alone knows. */
@@ -318,9 +320,11 @@ export class GitTransfer {
     // A server of a sealed workspace (0849): how far it holds each member's device's log of the workspace's history, as
     // it holds no branch to say (0757): each member's device holds its latest work held by it from there.
     const logs = (await this.ctx.sealed?.()?.heldLogs().catch(() => null)) ?? {};
+    // And where it chose sealed refs (0868, step 4), each device's chain of the history it holds, as a log's length.
+    const chains = (await this.ctx.heldChains?.().catch(() => null)) ?? {};
     const m: ControlMessage = {
       type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace, ...(web ? { web } : {}),
-      ...(Object.keys(logs).length ? { logs } : {}),
+      ...(Object.keys(logs).length ? { logs } : {}), ...(Object.keys(chains).length ? { chains } : {}),
     };
     for (const l of to ? [to] : this.ctx.links().values()) if (l.accepted && !l.closed && this.ctx.hintsFrom(l.key)) l.send(m);
   }

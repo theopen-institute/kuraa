@@ -331,3 +331,32 @@ describe('sealed refs, read (0868, step 4)', () => {
     for (const w of [a, b, c]) w.refs.close();
   });
 });
+
+describe('sealed refs held by a server (0868, step 4; 0849)', () => {
+  const SERVER = '9a'.repeat(32);
+
+  it('say a member’s latest work held once the other holds its chain’s last commit with it, or a later one', async () => {
+    const a = workspace();
+    const server = workspace(SERVER, { readsNothing: true });
+    const first = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: first });
+    // Held nowhere yet: not held.
+    expect(await a.refs.holds(SPACE, 'main', first, undefined)).toBe(false);
+    expect(await server.refs.fetchFrom(await linkTo(a))).toBe(1);
+    const held = (await server.refs.chainsOf(SPACE))[DEVICE];
+    expect(held).toBe((await a.refs.said())[`${SPACE}/${DEVICE}`]);
+    expect(await a.refs.holds(SPACE, 'main', first, held)).toBe(true);
+    // A commit not on the chain yet (on its way): not held, wherever the server is.
+    const second = a.commit('notes.md', 'n\n');
+    expect(await a.refs.holds(SPACE, 'main', second, held)).toBe(false);
+    // On the chain, but the server holds the commit before: not held; once it has the new one, held.
+    await a.refs.append(SPACE, { main: second });
+    expect(await a.refs.holds(SPACE, 'main', second, held)).toBe(false);
+    expect(await server.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(await a.refs.holds(SPACE, 'main', second, (await server.refs.chainsOf(SPACE))[DEVICE])).toBe(true);
+    // An older commit is held by the newer chain commit too.
+    expect(await a.refs.holds(SPACE, 'main', first, (await server.refs.chainsOf(SPACE))[DEVICE])).toBe(true);
+    a.refs.close();
+    server.refs.close();
+  });
+});

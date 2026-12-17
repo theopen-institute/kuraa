@@ -29,7 +29,7 @@ import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './base/serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
-import { NOTES_TYPES } from './workspaceFormat.js';
+import { NOTES_FEATURES, NOTES_TYPES } from './workspaceFormat.js';
 import { Runner } from './runner.js';
 import { newRunId } from './run-sessions.js';
 import { extensionOf, type RunOptions } from './run-environment.js';
@@ -217,11 +217,6 @@ export interface HostOptions extends PortOptions {
    * standard list is @kuraa-writer/own-components). None by default: the host imports none.
    */
   features?: HostFeature[];
-  /**
-   * A notes workspace (0601 §2: its format file requires `kuraa-notes`), as startHost finds it: the host has the types it
-   * holds alone (NOTES_TYPES: Markdown) and no feature, whatever it is given, and knows the name.
-   */
-  notes?: boolean;
   /**
    * Whether one of the device's features is on here (0417 §10: Settings › Host), as the hub's settings say:
    * what runs code (0427 §6) is read only from those on. Absent (no hub to switch them), every one given is on (0874).
@@ -524,7 +519,8 @@ export class Host implements HostPorts, HostServed {
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    this.features = new HostFeatures(this.featurePort(), options.notes ? [] : options.features, options.manifests, options.points);
+    // A notes workspace keeps the host halves of NOTES_FEATURES alone (0876: Search, which changes no note).
+    this.features = new HostFeatures(this.featurePort(), options.notes ? (options.features ?? []).filter((f) => NOTES_FEATURES.includes(f.id)) : options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);

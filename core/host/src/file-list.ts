@@ -4,7 +4,7 @@
 import { isUtf8 } from 'node:buffer';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { documentOfFiles, filesFolderOf, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
+import { documentOfFiles, filesFolderOf, noteTitle, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
 import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
@@ -61,7 +61,7 @@ export interface FileListPort {
 
 /** The workspace's files, as the file list shows them. */
 export class FileList {
-  constructor(private readonly host: Pick<HostPorts, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles'> & { treeEntry(path: string, branch: string): Promise<TreeEntry | null> }, private readonly port: FileListPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'options'> & { treeEntry(path: string, branch: string): Promise<TreeEntry | null> }, private readonly port: FileListPort) {}
 
   /**
    * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it
@@ -128,7 +128,8 @@ export class FileList {
       }
     }
     if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    if (type.header?.title) entry.title = found.title;
+    // In a notes workspace (0876) a note's title is its file's name, as the notes app has it, whatever its header says.
+    if (type.header?.title) entry.title = this.host.options.notes ? noteTitle(path) : found.title;
     if (found.icon) entry.icon = found.icon;
     if (found.conflicts) entry.conflicts = found.conflicts;
     return entry;

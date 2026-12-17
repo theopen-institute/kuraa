@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { initWorkspace, startHost, type RunningHost } from './kuraa-host.js';
+import { standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
 import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -160,5 +161,24 @@ describe('a notes workspace (0601 §2)', () => {
     await running.close();
     running = await startHost({ dir, timings: FAST });
     await until(async () => (await make('c.md')).status, (s) => s === 201, 'saving as a notes workspace');
+  });
+  it('names each note by its file, and keeps Search alone of the host halves it is given (0876)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Notes', { notes: true });
+    writeFileSync(join(dir, 'Harbour plan.md'), '---\ntitle: Not this\n---\n\nTides at the harbour.\n');
+    writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
+    running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
+    // The workspace says it is one, and the list names each note by its file, not its header.
+    expect(((await (await api('/api/workspace')).json()) as { notes?: true }).notes).toBe(true);
+    const tree = (await (await api('/api/tree')).json()) as { files: { path: string; title?: string | null }[] };
+    expect(tree.files.filter((f) => f.path.endsWith('.md')).map((f) => [f.path, f.title])).toEqual([['Harbour plan.md', 'Harbour plan'], ['Kelp survey.md', 'Kelp survey']]);
+    // Of the features' host halves, Search's alone; features with a page half alone (the file tree) as before.
+    const features = ((await (await api('/api/features')).json()) as { features: { id: string; on: boolean }[] }).features;
+    expect(features.find((f) => f.id === 'search')?.on).toBe(true);
+    expect(features.some((f) => f.id === 'files')).toBe(true);
+    expect(features.some((f) => f.id === 'quickopen' || f.id === 'annotations' || f.id === 'sets')).toBe(false);
+    // And it searches the notes, each found by its name or its words.
+    const found = await until(async () => ((await (await api('/api/features/search/search?q=kelp')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the notes indexed');
+    expect(found).toEqual(['Kelp survey.md']);
   });
 });

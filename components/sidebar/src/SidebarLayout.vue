@@ -20,6 +20,7 @@ import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, t
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
+import SearchBox from './SearchBox.vue';
 import ViewMount from './ViewMount.vue';
 
 // Its feature's context, and the core's navigation from the surface's frame (what a layout was given).
@@ -119,7 +120,15 @@ function keepSearch(on: boolean) {
 }
 const first = computed(() => (workspace.value.open ? workspaceViews.value[0] ?? null : null));
 const yoursShown = computed(() => yourViews.value.find((v) => v.key === yours.value) ?? null);
-const searchShown = computed(() => workspace.value.open && !!search.value && inSearch.value);
+/**
+ * A notes workspace (0876): Search built in, its field on a line of its own under the bar, above the files, as the
+ * notes app has one box over its notes; what it finds in the files' place while something is typed, the files again
+ * once nothing is. No magnifier, no ‹: Search is not a view opened over another there.
+ */
+const builtIn = computed(() => workspace.value.open && !!workspace.value.notes && !!search.value);
+const searchShown = computed(() => (builtIn.value ? query.value.trim() !== '' : workspace.value.open && !!search.value && inSearch.value));
+/** Search's view opened over another (0276), its field in the bar in the view's name's place. */
+const overlay = computed(() => searchShown.value && !builtIn.value);
 /** The view drawn: yours, else the workspace's chosen, else its first; under Search too, for coming back to. */
 const shown = computed(() => {
   if (!workspace.value.open) return null;
@@ -222,10 +231,11 @@ const stopViewAsked = nav.onViewAsked((key) => {
 });
 onBeforeUnmount(stopViewAsked);
 
-// The search field (0156), at the top of Search's view, in the bar (0190): what is typed is the search's query; while
-// there is any, what it finds is shown below it. What is typed is kept while another view is shown. (`query`, the
-// field's words, is declared with the views above: whether Search is open again reads it.)
-const input = useTemplateRef<HTMLInputElement>('input');
+// The search field (0156, SearchBox.vue), at the top of Search's view, in the bar (0190), or on its own line above a
+// notes workspace's files (0876): what is typed is the search's query; while there is any, what it finds is shown below
+// it. What is typed is kept while another view is shown. (`query`, the field's words, is declared with the views above:
+// whether Search is open again reads it.)
+const box = useTemplateRef<InstanceType<typeof SearchBox>>('box');
 const queryListeners = new Set<() => void>();
 const downListeners = new Set<() => void>();
 const tell = (set: Set<() => void>) => {
@@ -246,7 +256,7 @@ const field: SearchField = {
     queryListeners.add(fn);
     return () => queryListeners.delete(fn);
   },
-  focus: () => input.value?.focus(),
+  focus: () => box.value?.focus(),
   onDown: (fn) => {
     downListeners.add(fn);
     return () => downListeners.delete(fn);
@@ -259,31 +269,29 @@ const field: SearchField = {
     query.value = q;
     void nextTick(() => {
       settingCaret = null;
-      const el = input.value;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(at, at);
+      box.value?.caretTo(at);
     });
   },
-  caret: () => settingCaret ?? input.value?.selectionStart ?? query.value.length,
+  caret: () => settingCaret ?? box.value?.caret() ?? query.value.length,
 };
 // What is found, below the field: once something is typed, or, for a search that says so (0217), at once.
 const searching = computed(() => searchShown.value && (query.value.trim() !== '' || !!search.value?.empty));
 const mountResults = (el: HTMLElement) => nav.mountSearch(el, field);
-/** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier. */
+/** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier; built in (0876), the cursor alone. */
 function openSearch() {
-  choose(SEARCH);
+  if (!builtIn.value) choose(SEARCH);
   void nextTick(() => {
-    input.value?.focus();
-    input.value?.select();
+    box.value?.focus();
+    box.value?.select();
   });
 }
 // After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
 const stopAsked = nav.onSearchAsked(openSearch);
 onBeforeUnmount(stopAsked);
-/** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276). */
+/** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276), or, built in (0876), to the files. */
 function escape() {
   if (query.value) query.value = '';
+  else if (builtIn.value) focusShown();
   else back();
 }
 /** ↓ in the field: the first result. */
@@ -292,11 +300,6 @@ function down(e: KeyboardEvent) {
   e.preventDefault();
   tell(downListeners);
 }
-function clear() {
-  query.value = '';
-  input.value?.focus();
-}
-
 // A file or folder dragged onto the header (the file tree's, or any other workspace file's drag in this page): to the
 // top level. Taken through the context's file drags (0424), which are the page's: a drag from another window of the app,
 // whose path would name a file of the workspace it came from (0136), is not one, and is not taken.
@@ -367,7 +370,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
            opened over. At its right (0565; in the header before, 0156): the workspace's panels' buttons, the magnifier
            (Search), ＋. -->
       <div v-if="shown || workspace.open" class="sidebar-bar" data-testid="sidebar-bar">
-        <template v-if="!searchShown && yoursShown">
+        <template v-if="!overlay && yoursShown">
           <span class="sidebar-into" data-testid="sidebar-into">
             <span class="sidebar-into-word">{{ S.into }}</span>
             <ConnectionLight :info="connection" @trouble="nav.syncTrouble()" />
@@ -378,7 +381,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           </span>
           <span class="sidebar-bar-gap" />
         </template>
-        <template v-else-if="!searchShown">
+        <template v-else-if="!overlay">
           <span class="sidebar-bar-place">
             <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
             <template v-if="shown">
@@ -395,26 +398,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
           <button type="button" class="sidebar-bar-button sidebar-back" :title="backTip" :aria-label="backTip" data-testid="sidebar-back" @click="back"><FileIcon :icon="BACK_ICON" /></button>
           <!-- Search's field (0156): the magnifier, the placeholder, ⇧⌘F while empty, × once something is typed. -->
-          <label v-if="search" class="sidebar-search" :title="search.hint">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.5 10.5 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-            <input
-              ref="input"
-              v-model="query"
-              type="search"
-              :placeholder="search.placeholder"
-              :aria-label="search.placeholder"
-              :aria-keyshortcuts="search.keys ? ctx.keyLabel(search.keys) : undefined"
-              spellcheck="false"
-              autocomplete="off"
-              data-testid="search-input"
-              @keydown.esc.prevent="escape"
-              @keydown.down="down"
-            >
-            <kbd v-if="search.keys && !query" aria-hidden="true">{{ ctx.keyLabel(search.keys) }}</kbd>
-            <button v-if="query" type="button" class="sidebar-search-clear" :title="S.clearSearch" :aria-label="S.clearSearch" data-testid="search-clear" @click="clear">
-              <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-            </button>
-          </label>
+          <SearchBox v-if="search" ref="box" v-model="query" :ctx="ctx" :search="search" @escape="escape" @down="down" />
         </template>
         <template v-if="workspace.open">
           <!-- The workspace's panels that have an icon, as buttons. -->
@@ -430,7 +414,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           ><FileIcon :icon="b.icon" /></button>
         </template>
         <button
-          v-if="search && !searchShown"
+          v-if="search && !searchShown && !builtIn"
           type="button"
           class="sidebar-bar-button"
           :title="searchTip"
@@ -451,6 +435,10 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           @click="nav.newDocument()"
           @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
         ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
+      </div>
+      <!-- A notes workspace (0876): Search's field built in, on its own line above the files. -->
+      <div v-if="builtIn" class="sidebar-search-line" data-testid="sidebar-search-line">
+        <SearchBox ref="box" v-model="query" :ctx="ctx" :search="search!" @escape="escape" @down="down" />
       </div>
       <!-- Search's view (0176): below its field, while something is typed, what it finds. -->
       <div v-if="searchShown" class="sidebar-search-view" role="region" :aria-label="search!.placeholder">

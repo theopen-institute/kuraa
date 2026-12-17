@@ -229,6 +229,11 @@ if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
+// A notes workspace open (0876): said on the page's root, for what is drawn otherwise there (a note has no title line:
+// its title is its file's name).
+watch(() => !!workspace.value?.notes, (notes) => {
+  if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-notes-workspace', notes);
+}, { immediate: true });
 const files = shallowRef<TreeFile[]>([]);
 /** The same, by path: every lookup of a file by its path (0613 2H: components ask per row). */
 const fileByPath = computed(() => byPath(files.value));
@@ -665,6 +670,7 @@ const fileOps = useFileOps({
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   workspaceName: () => workspace.value?.name ?? S.app.files,
+  notes: () => !!workspace.value?.notes,
   elsewhere: () => moveElsewhere.value,
   chosen: () => shownFolderView.value?.paths ?? null,
   documentSettings: (p) => openDocumentSettings(p),

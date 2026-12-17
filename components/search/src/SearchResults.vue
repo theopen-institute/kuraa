@@ -207,6 +207,22 @@ const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && w
 const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+/**
+ * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0876: a note's
+ * is its file's name, which the host lists and no header holds). Told of one file edited alone (0835), that one alone.
+ */
+const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null])));
+const stopListed = props.ctx.files.onChange((file) => {
+  if (file) {
+    if (listedTitles.value.get(file.path) === (file.title ?? null)) return;
+    const next = new Map(listedTitles.value);
+    next.set(file.path, file.title ?? null);
+    listedTitles.value = next;
+  } else listedTitles.value = new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null]));
+});
+onBeforeUnmount(stopListed);
+/** What a file found is called: its title as indexed, else as listed, else its name. */
+const titleOf = (f: SearchFile) => f.title || listedTitles.value.get(f.path) || fileName(f.path);
 const shown = (f: SearchFile) => (words.value && !open.has(f.path) ? f.lines.slice(0, FIRST_LINES) : f.lines);
 const hidden = (f: SearchFile) => (words.value && !open.has(f.path) ? f.lines.length - FIRST_LINES : 0);
 /** A line in parts, each found or not. */
@@ -299,7 +315,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     <ol v-if="result && query.trim()" class="search-results" data-testid="search-results">
       <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
-          <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
+          <span class="search-file-title">{{ titleOf(f) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>
           <span v-if="f.values?.length" class="search-values" data-testid="search-values">
             <span v-for="v in f.values" :key="v.key"><span class="muted">{{ nameOf(v.key, properties) }}</span> {{ v.value }}</span>

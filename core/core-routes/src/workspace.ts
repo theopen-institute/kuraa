@@ -34,6 +34,11 @@ export interface WorkspaceInfo {
   run?: RunInfo;
   /** Whether the host opens a workspace file in this computer's own app for its kind (0301): a hub on this computer. */
   opensFiles?: boolean;
+  /**
+   * A notes workspace (0601 §2), opened as one: its notes are named by their files (0876), and the page shows them as
+   * the notes app does. Absent for any other workspace.
+   */
+  notes?: true;
 }
 
 /** What a host lets code do (0201). */

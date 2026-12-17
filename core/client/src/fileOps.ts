@@ -17,7 +17,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { FileUndo, type FileStep } from './fileUndo.js';
 import { fileTypeChoices, type FileTypeChoice } from './tree.js';
-import { createdStamp, pathForTitle, slugify } from './filenames.js';
+import { createdStamp, noteFileName, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
 import { showInLabel } from './openIn.js';
 import { useShellState, type ShellState } from './shellState.js';
@@ -75,6 +75,8 @@ export interface FileOpsOptions {
   mayMakeIn?: (folder: string) => Promise<boolean>;
   /** This workspace's name: Move to… calls its top level by it. */
   workspaceName: () => string | undefined;
+  /** Whether the open workspace is a notes workspace (0876): a note made and renamed by its title, its file's name. */
+  notes?: () => boolean;
   /** The host's other workspaces, which Move to… offers too (0393): none where it has no others. */
   elsewhere: () => MoveElsewhere | undefined;
   /**
@@ -123,6 +125,8 @@ export interface FileDialogs {
   foldersIn: (id: string) => Promise<string[]>;
   elsewhere: ComputedRef<MoveElsewhere | undefined>;
   workspaceName: ComputedRef<string | undefined>;
+  /** A notes workspace (0876): a note is made and renamed by its title, which is its file's name. */
+  notes: ComputedRef<boolean>;
 }
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -157,6 +161,7 @@ export function fileDialogs(o: FileOpsOptions): FileDialogs {
     foldersIn: async (id) => foldersOf(await o.elsewhere()!.files(id)),
     elsewhere: computed(() => o.elsewhere()),
     workspaceName: computed(() => o.workspaceName()),
+    notes: computed(() => !!o.notes?.()),
   };
 }
 
@@ -420,6 +425,12 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    */
   async function create(folder = '', c: { checked?: boolean } = {}): Promise<string | null> {
     folder = folder.replace(/\/+$/, '');
+    // A notes workspace (0876): a note is made by its title, as the notes app makes one, since its title is its file's
+    // name and it has no title line to be typed in; and no blank page (`checked`), which would be a note with no name.
+    if (o.notes?.()) {
+      if (!c.checked) await newFile(folder);
+      return null;
+    }
     if (!c.checked && !(await mayMake(folder))) return null;
     const dir = folder ? `${folder}/` : '';
     const type = typeChoices.value.find((t) => t.id === newType.value);
@@ -514,8 +525,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     creating.value = null;
     const type = o.registry().get(file.type);
     // Named or titled, it has something in it: written at once (a draft is for a document with nothing yet: 0097).
+    // A note (0876) is named by its file: nothing written in it for its title.
     const titled = type?.header?.title;
-    const content = file.title && titled ? titled.write('', file.title) : '';
+    const content = file.title && titled && !o.notes?.() ? titled.write('', file.title) : '';
     tell.reveal(file.path);
     if (await act(() => o.api().createFile(file.path, content), file.path)) undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
   }
@@ -613,6 +625,17 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       if (to !== path || back !== undefined) undoing.push(renameStep(said, path, to, [back, title], before));
       return to;
     };
+    if (type?.titled && o.notes?.()) {
+      // A note (0876): its title is its file's name, as the notes app renames one.
+      const title = typed.replace(/\s+/g, ' ').trim();
+      if (!title) return fail(S.rename.needsTitle);
+      const to = folder + noteFileName(title, name.slice(name.lastIndexOf('.')));
+      if (to === path) return path;
+      if (paths.value.some((p) => p !== path && p.toLowerCase() === to.toLowerCase())) return fail(S.rename.exists(to));
+      byHand.add(to);
+      if (open?.path === path) open = null;
+      return renamed(to);
+    }
     if (type?.titled) {
       const title = typed.replace(/\s+/g, ' ').trim();
       if (!title) return fail(S.rename.needsTitle);

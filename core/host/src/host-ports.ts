@@ -121,6 +121,12 @@ export interface PortOptions {
    */
   opensFiles?: boolean;
   /**
+   * A notes workspace (0601 §2: its format file requires `kuraa-notes`), as startHost finds it: the host has the types it
+   * holds alone (NOTES_TYPES: Markdown) and no feature but NOTES_FEATURES (0876), whatever it is given, and knows the
+   * name; its notes are named by their files (file-list.ts).
+   */
+  notes?: boolean;
+  /**
    * A server device's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
    * alone: a server device keeps no other credential), and every fetch and push kept from this computer's own git set-up
    * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.

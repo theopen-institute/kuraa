@@ -43,6 +43,13 @@ export const NOTES = 'kuraa-notes';
 /** The document types a notes workspace holds, by id: Markdown alone (0601 §2, the owner: "literally just markdown"). */
 export const NOTES_TYPES: readonly string[] = ['pandoc-markdown'];
 
+/**
+ * The features whose host halves a notes workspace keeps (0876), by id: Search alone, which changes no note (its index
+ * is this device's; a saved search is a file of its own, which the notes app does not read). Every other host half is
+ * left out there, as 0601 §2 has it, so that nothing is written to the notes but Markdown.
+ */
+export const NOTES_FEATURES: readonly string[] = ['search'];
+
 /** The core's names a host writes into a workspace it may change: every one, but the notes kind where it is not one. */
 export const coreWritten = (notes: boolean): string[] => Object.keys(CORE_FORMAT).filter((n) => n !== NOTES || notes);
 

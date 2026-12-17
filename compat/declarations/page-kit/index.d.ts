@@ -2882,7 +2882,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.4";
     readonly 'kuraa.page.window': "1.1";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.5";
+    readonly 'shell.surfaces': "2.6";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
@@ -3487,13 +3487,16 @@ interface NavigationRegion {
      * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
      * a host of one folder alone; none while none is open): steady while its name
      * settles as it opens, or is changed, so what navigation keeps for it (the view
-     * shown, 0176) is kept by this.
+     * shown, 0176) is kept by this. `notes`: a notes workspace (0601), which navigation shows as the notes app does
+     * (0876: its search built in above its files); absent from a core before it.
+     * @since shell.surfaces 2.6 (`notes`)
      */
     workspace(): {
         name: string;
         open: boolean;
         menu: boolean;
         id?: string;
+        notes?: boolean;
     };
     connection(): ConnectionInfo;
     /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or windowButtons() change. Returns how to stop. */

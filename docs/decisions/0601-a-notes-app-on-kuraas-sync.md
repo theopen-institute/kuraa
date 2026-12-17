@@ -5,7 +5,7 @@ area: apps
 # 0601 · A notes app on Kuraa's sync
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md).
+> Changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md) and [0876](0876-a-notes-workspace-shown-as-the-notes-app-shows-it.md).
 <!-- /made -->
 
 A second app, apart from Kuraa: a very fast notes app written in Swift. Its notes live in a Kuraa workspace and sync
@@ -573,4 +573,4 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 
 ## Not decided
 
-- Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
+- Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace. *Settled by [0876](0876-a-notes-workspace-shown-as-the-notes-app-shows-it.md): as the notes app does, its titles its files' names and Search built in.*

@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -105,9 +105,11 @@ export interface AccountDevice {
   added: number;
   /** Its box key (0454), as it said it: named in the identity's statement for it as a device (0702). */
   box?: string;
+  /** Its X-Wing key (0755), as it said it with its key's word for it, named by the identity here as it signed in (0870). */
+  xwing?: string;
   /**
-   * The account's vault key sealed to its box key (0709), for it to give back when it asks to add a passkey (a link,
-   * 0702): so a passkey added from a device of theirs unlocks the identity too.
+   * The account's vault key sealed to its X-Wing key (0870: to its box key before, 0709), for it to give back when it
+   * asks to add a passkey (a link, 0702): so a passkey added from a device of theirs unlocks the identity too.
    */
   vault?: string;
 }
@@ -181,11 +183,15 @@ export interface DeviceSaid {
   name: string;
   /** Its box key (0454): named in the identity's statement for it as a device (0702), which alone makes it one. */
   box: string;
+  /** Its X-Wing key (0755), with its signing key's word for it: named as it signs in, and the vault sealed to it (0870). */
+  xwing?: { xwing: string; proof: string };
 }
 
 /** What a device signing in is given: the identity's vouch for its key, and the settings' workspace, where there is one. */
 export interface SignedIn {
   vouched: Vouched;
+  /** Its X-Wing key as the identity named it in the same act, where it said one (0870). */
+  xwing?: XwingStatement;
   you?: unknown;
 }
 
@@ -400,8 +406,14 @@ export function deviceSaid(v: unknown): DeviceSaid {
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
   // A device of before statements (0702), saying no box key, is made one by nothing since 0712: told to update.
   if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, TOO_OLD);
-  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box };
+  // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
+  const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
+  const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
+  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box, ...xwing };
 }
+
+/** An X-Wing key as written (0755): 1216 bytes, hex. */
+const XWING_HEX = /^[0-9a-f]{2432}$/;
 
 /** An identity's log as given, read: null where it is not one. */
 export function logOf(v: unknown): KeyEvent[] | null {
@@ -967,12 +979,16 @@ export class Accounts {
     account.vault = { ...(account.vault ?? {}), [passkey]: wrapVault(vault, prf, passkeyAbout(account.person, passkey)) };
   }
 
-  /** The vault key sealed to each device of the account's that names a box key and has it not yet (0709). Whether any was. */
+  /**
+   * The vault key sealed to each device of the account's that has it not yet (0709): to its X-Wing key, bound to what it
+   * is (0870), where it named one. Whether any was.
+   */
   private sealForDevices(account: Account, vault: Buffer): boolean {
     let any = false;
     for (const d of account.devices) {
-      if (!d.box || d.vault) continue;
-      d.vault = sealTo(Buffer.from(d.box, 'hex'), vault);
+      if (d.vault || !(d.xwing || d.box)) continue;
+      // TRANSITION(0870, until 0.33): to its box key, bound to nothing, for a device that named no X-Wing key
+      d.vault = d.xwing ? sealToKey(d.xwing, vault, 'kuraa-account-vault') : sealTo(Buffer.from(d.box!, 'hex'), vault);
       any = true;
     }
     return any;
@@ -1218,7 +1234,7 @@ export class Accounts {
   // --- What a grant lets a device do -----------------------------------------
 
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
-  private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string }): Vouched {
+  private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string; xwing?: DeviceSaid['xwing'] }): { vouched: Vouched; xwing?: XwingStatement } {
     const secret = unlocked.secret;
     // As a device, naming its box key (0702), as it says it or said it before, numbered (0713): its statement, which alone
     // makes it a device since 0712. A device that never said one is too old to be one.
@@ -1227,14 +1243,20 @@ export class Accounts {
     if (!box) throw new AccountRefused(400, TOO_OLD);
     const n = statementNumber();
     const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
-    if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), box });
-    else if (kept.box !== box) {
+    const xwing = device.xwing?.xwing;
+    if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), box, ...(xwing ? { xwing } : {}) });
+    else if (kept.box !== box || (xwing && kept.xwing !== xwing)) {
       kept.box = box;
+      if (xwing) kept.xwing = xwing;
       delete kept.vault;
     }
     // The vault key sealed to it (0709), for it to give back when it asks to add a passkey.
     if (unlocked.vault) this.sealForDevices(account, unlocked.vault);
-    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, box, n };
+    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, box, n };
+    // Its X-Wing key named in the same act (0870), as a holder names it for a device paired by words (0755): so what is
+    // sealed to it, now that nothing is sealed to box keys, reaches it.
+    if (!device.xwing) return { vouched };
+    return { vouched, xwing: nameXwing({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, device.signing, device.xwing.xwing, device.xwing.proof) };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
@@ -1242,14 +1264,14 @@ export class Accounts {
     const device = deviceSaid(body.device);
     const { account, unlocked } = await this.granted(body.grant, 'sign-in');
     const added = !account.devices.some((d) => d.key === device.signing);
-    const vouched = this.vouch(account, unlocked, device);
+    const { vouched, xwing } = this.vouch(account, unlocked, device);
     account.changed = this.now();
     await this.save();
     if (added) {
       await this.tell(account.email, `${device.name} signed in to your account on ${this.o.name}`,
         `${device.name} signed in to your account on ${this.o.name}, with your passkey, and is one of your devices now.\n\nIf it was not you, remove it from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
     }
-    return { email: account.email, vouched, ...(account.you ? { you: account.you } : {}) };
+    return { email: account.email, vouched, ...(xwing ? { xwing } : {}), ...(account.you ? { you: account.you } : {}) };
   }
 
   /**
@@ -1369,7 +1391,7 @@ export class Accounts {
     accounts[m.email] = {
       email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'),
       ...(m.passkey ? { passkeys: [m.passkey] } : {}),
-      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing ? { box: device.box } : {}) })),
+      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing ? { box: device.box, ...(device.xwing ? { xwing: device.xwing.xwing } : {}) } : {}) })),
       ...(you ? { you } : {}), made: now, changed: now,
     };
     // Sealed by the passkey made for it (0709), and by the server's recovery key where it has one.
@@ -1426,11 +1448,11 @@ export class Accounts {
       account.devices = account.devices.filter((d) => d.key !== act.key);
       out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
-      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
+      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }).vouched };
     } else if (act.kind === 'name') {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
-      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }) };
+      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }).vouched };
     } else if (act.kind === 'passkey-remove') {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');

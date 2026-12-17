@@ -1,4 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
+import type { ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { ComponentInfo } from './component-packages.js';
 import { realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
@@ -28,8 +29,8 @@ import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
 import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './base/serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
-import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
-import { NOTES_FEATURES, NOTES_TYPES } from './workspaceFormat.js';
+import { NAME_FILE, cleanName, initWorkspace, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
+import { WORKSPACE_KINDS } from './workspaceFormat.js';
 import { Runner } from './runner.js';
 import { newRunId } from './run-sessions.js';
 import { extensionOf, type RunOptions } from './run-environment.js';
@@ -514,13 +515,15 @@ export class Host implements HostPorts, HostServed {
     const identity = options.identity;
     this.git = repositoryAt(this.dir, {}, options.gitProgram === undefined ? {} : { program: options.gitProgram });
     if (identity) this.git.setAuthor(identity);
-    // A notes workspace: Markdown alone, so that this host reads and merges its files as the notes app does (0601 §2).
-    const formats = (options.types ?? []).filter((t) => !options.notes || (!isShownType(t) && NOTES_TYPES.includes(t.id)));
+    // A workspace of a kind (0877) holds the types the kind names alone (a notes workspace: Markdown, so that this host
+    // reads and merges its files as the notes app does, 0601 §2).
+    const kind = options.kind ? WORKSPACE_KINDS[options.kind] : undefined;
+    const formats = (options.types ?? []).filter((t) => !kind || (!isShownType(t) && kind.types.includes(t.id)));
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    // A notes workspace keeps the host halves of NOTES_FEATURES alone (0876: Search, which changes no note).
-    this.features = new HostFeatures(this.featurePort(), options.notes ? (options.features ?? []).filter((f) => NOTES_FEATURES.includes(f.id)) : options.features, options.manifests, options.points);
+    // And the host halves of the features the kind names alone (0876: a notes workspace keeps Search, which changes no note).
+    this.features = new HostFeatures(this.featurePort(), kind ? (options.features ?? []).filter((f) => kind.features.includes(f.id)) : options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
@@ -1267,6 +1270,13 @@ export class Host implements HostPorts, HostServed {
 
   /** The workspace's own name, the same on every device (.kuraa/workspace.json); null where it names itself nowhere. */
   sharedName: string | null = null;
+  /** The parameters the workspace's own file sets (0877), as last read with its name. */
+  private fileParameters: ParametersSet = {};
+
+  /** How the workspace behaves (0877): the defaults, its kind's preset over them, and what its own file sets over both. */
+  parameters(): WorkspaceParameters {
+    return parametersOf(this.options.kind ? WORKSPACE_KINDS[this.options.kind]?.parameters : undefined, this.fileParameters);
+  }
 
   /** What the workspace is called: its own name, else what this device calls it. */
   get name(): string {
@@ -1283,7 +1293,8 @@ export class Host implements HostPorts, HostServed {
 
   /** Read the workspace's name again (a rename here, from another device, or made outside the app), saying so if it changed. */
   async refreshName(): Promise<string | null> {
-    const name = await readWorkspaceName(this.dir);
+    const { name, parameters } = await readWorkspaceInfo(this.dir);
+    this.fileParameters = parameters;
     if (name !== null && name !== this.sharedName) {
       if (this.sharedName !== null) this.log(`the workspace is now called ${name}`);
       this.sharedName = name;
@@ -2303,7 +2314,7 @@ export class Host implements HostPorts, HostServed {
 
   private featurePort(): import('./features.js').FeaturePort {
     return {
-      notes: () => !!this.options.notes,
+      kind: () => this.options.kind ?? null,
       download: (f, id) => this.downloads.given(f, id),
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),

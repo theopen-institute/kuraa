@@ -134,3 +134,23 @@ once keep the first of them, the same on every device, until someone renames it 
 as soon as it is copied, and a renamed one is moved with its name, on every device it is on (closed
 and opened again for it, a moment's wait). Only folders Kuraa named, in the folder new workspaces go
 in: one opened with **Open a folder…**, or one you moved or renamed yourself, stays as you called it.
+
+## A workspace's parameters
+
+A workspace's own file, `.kuraa/workspace.json`, holds its name
+([0061](../decisions/0061-one-name-for-a-workspace.md)) and may hold **parameters** beside it, how the workspace
+behaves, the same on every device ([0877](../decisions/0877-workspace-parameters.md)):
+
+```json
+{"name": "Field notes", "parameters": {"naming": "file", "search": "built-in"}}
+```
+
+- `naming`: `title` (the usual: a document is known by its header's title, its file a slug of it) or `file` (a
+  document is known by its file's name, which is its title as typed: no title line in it, ＋ asks the title first,
+  Rename… renames the file).
+- `search`: `view` (the usual: Search opens over the files from the magnifier) or `built-in` (its field is above the
+  files always).
+
+A workspace of a kind presets them: Kuraa Notes' workspaces have both set as above. A parameter the file leaves out
+keeps its usual value; a Kuraa from before 0877 passes them over. For now they are set in the file by hand, or by a
+kind; Settings › Workspace does not show them yet.

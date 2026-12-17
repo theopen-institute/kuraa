@@ -3487,16 +3487,17 @@ interface NavigationRegion {
      * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
      * a host of one folder alone; none while none is open): steady while its name
      * settles as it opens, or is changed, so what navigation keeps for it (the view
-     * shown, 0176) is kept by this. `notes`: a notes workspace (0601), which navigation shows as the notes app does
-     * (0876: its search built in above its files); absent from a core before it.
-     * @since shell.surfaces 2.6 (`notes`)
+     * shown, 0176) is kept by this. `search`: where the workspace has its search (0877, a parameter of the workspace's):
+     * a view opened over the files (`view`, 0276), or built in above them (`built-in`, 0876: a notes workspace's);
+     * absent from a core before it, a view.
+     * @since shell.surfaces 2.6 (`search`)
      */
     workspace(): {
         name: string;
         open: boolean;
         menu: boolean;
         id?: string;
-        notes?: boolean;
+        search?: 'view' | 'built-in';
     };
     connection(): ConnectionInfo;
     /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or windowButtons() change. Returns how to stop. */

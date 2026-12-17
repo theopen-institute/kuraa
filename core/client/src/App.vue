@@ -229,10 +229,12 @@ if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
-// A notes workspace open (0876): said on the page's root, for what is drawn otherwise there (a note has no title line:
-// its title is its file's name).
-watch(() => !!workspace.value?.notes, (notes) => {
-  if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-notes-workspace', notes);
+// How the open workspace names its documents (0877, a parameter of the workspace's): said on the page's root where
+// not by title, for what is drawn otherwise there (a document named by its file has no title line, 0876).
+watch(() => workspace.value?.parameters?.naming ?? 'title', (naming) => {
+  if (typeof document === 'undefined') return;
+  if (naming === 'title') document.documentElement.removeAttribute('data-workspace-naming');
+  else document.documentElement.setAttribute('data-workspace-naming', naming);
 }, { immediate: true });
 const files = shallowRef<TreeFile[]>([]);
 /** The same, by path: every lookup of a file by its path (0613 2H: components ask per row). */
@@ -670,7 +672,7 @@ const fileOps = useFileOps({
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   workspaceName: () => workspace.value?.name ?? S.app.files,
-  notes: () => !!workspace.value?.notes,
+  naming: () => workspace.value?.parameters?.naming ?? 'title',
   elsewhere: () => moveElsewhere.value,
   chosen: () => shownFolderView.value?.paths ?? null,
   documentSettings: (p) => openDocumentSettings(p),

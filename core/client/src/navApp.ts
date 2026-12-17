@@ -56,7 +56,7 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
   const files = () => state.fileOps();
   const draft = (p: string) => state.drafts().has(p);
   const app: NavigationApp = {
-    workspace: () => ({ name: parts.title(), open: state.ready.value, menu: !!state.hub.value, id: state.ready.value ? (state.chosen.value ?? undefined) : undefined, notes: !!state.workspace.value?.notes }),
+    workspace: () => ({ name: parts.title(), open: state.ready.value, menu: !!state.hub.value, id: state.ready.value ? (state.chosen.value ?? undefined) : undefined, search: state.workspace.value?.parameters?.search ?? 'view' }),
     connection: () => parts.connection(),
     workspaceMenu: (at, more, o) => parts.workspaceMenu(at, more, o),
     // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).

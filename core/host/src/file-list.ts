@@ -61,7 +61,7 @@ export interface FileListPort {
 
 /** The workspace's files, as the file list shows them. */
 export class FileList {
-  constructor(private readonly host: Pick<HostPorts, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'options'> & { treeEntry(path: string, branch: string): Promise<TreeEntry | null> }, private readonly port: FileListPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'parameters'> & { treeEntry(path: string, branch: string): Promise<TreeEntry | null> }, private readonly port: FileListPort) {}
 
   /**
    * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it
@@ -128,8 +128,9 @@ export class FileList {
       }
     }
     if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    // In a notes workspace (0876) a note's title is its file's name, as the notes app has it, whatever its header says.
-    if (type.header?.title) entry.title = this.host.options.notes ? noteTitle(path) : found.title;
+    // A workspace whose documents are named by their files (0877; a notes workspace's, 0876): a document's title is its
+    // file's name, as the notes app has it, whatever its header says.
+    if (type.header?.title) entry.title = this.host.parameters().naming === 'file' ? noteTitle(path) : found.title;
     if (found.icon) entry.icon = found.icon;
     if (found.conflicts) entry.conflicts = found.conflicts;
     return entry;

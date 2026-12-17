@@ -5,6 +5,7 @@
 import { readdir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import { DEFAULT_PARAMETERS, type ParametersSet, type WorkspaceParameters } from '@kuraa-writer/core-routes';
 import { repositoryAt } from './repositoryAt.js';
 import { coreWritten, FORMAT_FILE, formatText } from './workspaceFormat.js';
 
@@ -27,8 +28,24 @@ export function cleanName(raw: unknown): string {
   return name;
 }
 
-/** The name file's text for a name. */
-export const nameText = (name: string): string => `${JSON.stringify({ name })}\n`;
+/** The name file's text for a name, and the workspace's parameters where it sets any (0877). */
+export const nameText = (name: string, parameters: ParametersSet = {}): string => `${JSON.stringify(Object.keys(parameters).length ? { name, parameters } : { name })}\n`;
+
+/**
+ * The parameters a name file's line sets (0877): each key of WorkspaceParameters whose value is one the parameter can
+ * take; anything else in it is passed over, as a Kuraa from before this passes the whole over.
+ */
+export function parametersIn(v: unknown): ParametersSet {
+  const out: ParametersSet = {};
+  const set = v && typeof v === 'object' && 'parameters' in v && v.parameters && typeof v.parameters === 'object' ? (v.parameters as Record<string, unknown>) : null;
+  if (!set) return out;
+  if (set.naming === 'title' || set.naming === 'file') out.naming = set.naming;
+  if (set.search === 'view' || set.search === 'built-in') out.search = set.search;
+  return out;
+}
+
+/** The parameters a workspace has: its kind's preset under the defaults, and what its file sets over both. */
+export const parametersOf = (kind: ParametersSet | undefined, file: ParametersSet): WorkspaceParameters => ({ ...DEFAULT_PARAMETERS, ...kind, ...file });
 
 /** Conflict markers git leaves in a line merge: <<<<<<<, |||||||, =======, >>>>>>>. */
 const MARKER = /^(<{7}|\|{7}|={7}|>{7})( |$)/;
@@ -40,16 +57,21 @@ const MARKER = /^(<{7}|\|{7}|={7}|>{7})( |$)/;
  * the same one, until someone renames it again.
  */
 export function parseName(text: string): string | null {
+  return parseWorkspaceFile(text).name;
+}
+
+/** The name and the parameters (0877) in a name file's text: the first line that names the workspace, as parseName takes it. */
+export function parseWorkspaceFile(text: string): { name: string | null; parameters: ParametersSet } {
   for (const line of text.split('\n')) {
     if (!line.trim() || MARKER.test(line)) continue;
     try {
       const v = JSON.parse(line) as { name?: unknown };
-      if (v && typeof v.name === 'string' && v.name.trim()) return v.name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+      if (v && typeof v.name === 'string' && v.name.trim()) return { name: v.name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME), parameters: parametersIn(v) };
     } catch {
       // Not a line of the file as the app writes it: the next may be.
     }
   }
-  return null;
+  return { name: null, parameters: {} };
 }
 
 /** A workspace's name, from its working tree; null where none is set (a workspace made before 0061, or a folder opened), or it is a link (0037). */
@@ -61,9 +83,21 @@ export async function readWorkspaceName(dir: string): Promise<string | null> {
   }
 }
 
-/** Write a workspace's name file (not committed); refused if it, or .kuraa, is a link (0037). */
-export async function writeWorkspaceName(dir: string, name: string): Promise<void> {
-  await writeWorkspaceFile(dir, NAME_FILE, nameText(name));
+/** The name and the parameters a workspace's file holds (0877), from its working tree; none where it has no file, or it is a link (0037). */
+export async function readWorkspaceInfo(dir: string): Promise<{ name: string | null; parameters: ParametersSet }> {
+  try {
+    return parseWorkspaceFile((await readWorkspaceFile(dir, NAME_FILE)).toString('utf8'));
+  } catch {
+    return { name: null, parameters: {} };
+  }
+}
+
+/**
+ * Write a workspace's name file (not committed); refused if it, or .kuraa, is a link (0037). The parameters it sets
+ * (0877) are kept as they are, unless given.
+ */
+export async function writeWorkspaceName(dir: string, name: string, parameters?: ParametersSet): Promise<void> {
+  await writeWorkspaceFile(dir, NAME_FILE, nameText(name, parameters ?? (await readWorkspaceInfo(dir)).parameters));
 }
 
 export interface FolderInfo {
@@ -96,14 +130,14 @@ export async function gitIdentity(dir: string): Promise<{ name: string; email: s
 
 /**
  * Make a folder a git repository and commit what is already in it, with its name (`workspaceName`: the workspace is
- * named by whoever makes it, 0061) and what a Kuraa must know to change it (0208): with `notes`, that it is a notes
- * workspace (0601).
+ * named by whoever makes it, 0061) and what a Kuraa must know to change it (0208): with `kind`, that it is a workspace
+ * of that kind (a notes workspace, 0601: NOTES); with `parameters`, how it behaves (0877), set in its file.
  */
-export async function initWorkspace(dir: string, workspaceName?: string, o: { notes?: boolean } = {}): Promise<void> {
+export async function initWorkspace(dir: string, workspaceName?: string, o: { kind?: string; parameters?: ParametersSet } = {}): Promise<void> {
   dir = resolve(dir);
-  if (workspaceName) await writeWorkspaceName(dir, cleanName(workspaceName));
+  if (workspaceName) await writeWorkspaceName(dir, cleanName(workspaceName), o.parameters);
   // What a Kuraa must know to change it (0208), in its first commit, where the folder says nothing of it already.
-  if ((await readWorkspaceFile(dir, FORMAT_FILE).catch(() => null)) === null) await writeWorkspaceFile(dir, FORMAT_FILE, formatText(coreWritten(!!o.notes)));
+  if ((await readWorkspaceFile(dir, FORMAT_FILE).catch(() => null)) === null) await writeWorkspaceFile(dir, FORMAT_FILE, formatText(coreWritten(o.kind ?? null)));
   const who = await gitIdentity(dir);
   const name = who.name || 'Kuraa host';
   const email = who.email || 'host@kuraa.invalid';

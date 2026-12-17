@@ -7,13 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initWorkspace, startHost } from '../../core/host/test/kuraa-host.js';
+import { NOTES } from '../../core/host/src/workspaceFormat.js';
 import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
 
 test('a notes workspace: titles from file names, search built in, notes made and renamed by title', async ({ page }) => {
   test.setTimeout(90_000);
   const dir = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-notes-')), 'Notes');
   mkdirSync(dir);
-  await initWorkspace(dir, 'Notes', { notes: true });
+  await initWorkspace(dir, 'Notes', { kind: NOTES });
   writeFileSync(join(dir, 'Harbour plan.md'), 'Tides at the harbour wall.\n');
   writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
   const host = await startHost({ dir, features: standardFeatures, manifests: standardManifests, staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)) });

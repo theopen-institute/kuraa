@@ -5,8 +5,14 @@ changes: [0601]
 ---
 # 0876 · A notes workspace shown as the notes app shows it
 
-**Status: built.** Settles what [0601](0601-a-notes-app-on-kuraas-sync.md) left open: whether Kuraa shows a notes
-workspace in some way of its own.
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0877](0877-workspace-parameters.md).
+<!-- /made -->
+
+**Status: built; its branches on "notes" made parameters of the workspace's by
+[0877](0877-workspace-parameters.md)** (`naming: file`, `search: built-in`, the notes kind's preset): what follows
+says how each behaviour goes, and 0877 where it is switched on. Settles what [0601](0601-a-notes-app-on-kuraas-sync.md)
+left open: whether Kuraa shows a notes workspace in some way of its own.
 
 > The owner (2026-12-17): *"We need to improve the interface in Kuraa for Notes workspaces. Those files never have a
 > metadata title, so we should display the title instead like Notes does. Additionally, there should be a search widget

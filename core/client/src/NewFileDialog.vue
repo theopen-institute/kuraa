@@ -19,8 +19,8 @@ const props = defineProps<{
   paths: string[];
   /** The type a path would open as, if any. */
   typeOf(path: string): string | null;
-  /** A notes workspace (0876): a note's file is named by its title as typed, as the notes app names one. */
-  notes?: boolean;
+  /** The workspace's documents are named by their files (0877, 0876): one's file is named by its title as typed, as the notes app names a note. */
+  namedByFile?: boolean;
 }>();
 const emit = defineEmits<{ create: [file: { path: string; type: string; title: string | null }]; cancel: [] }>();
 
@@ -34,7 +34,7 @@ const groups = computed(() => {
 });
 
 const title = ref('');
-const path = computed(() => (!type.value ? '' : props.notes ? props.folder + noteFileName(title.value, type.value.extension) : pathForTitle(title.value, type.value.extension, props.folder, props.paths)));
+const path = computed(() => (!type.value ? '' : props.namedByFile ? props.folder + noteFileName(title.value, type.value.extension) : pathForTitle(title.value, type.value.extension, props.folder, props.paths)));
 
 // A file known by its name: the name's extension and the type follow each other.
 const extensionOf = (p: string) => {
@@ -74,8 +74,8 @@ function submit() {
       error.value = S.newFile.needsTitle;
       return;
     }
-    // A note's name is its title (0876): one by that name already, whatever its case, is said.
-    if (props.notes && props.paths.some((p) => p.toLowerCase() === path.value.toLowerCase())) {
+    // Named by its file (0877, 0876), its name its title: one by that name already, whatever its case, is said.
+    if (props.namedByFile && props.paths.some((p) => p.toLowerCase() === path.value.toLowerCase())) {
       error.value = S.newFile.exists(path.value);
       return;
     }

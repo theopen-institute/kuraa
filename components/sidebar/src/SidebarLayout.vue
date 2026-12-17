@@ -121,11 +121,12 @@ function keepSearch(on: boolean) {
 const first = computed(() => (workspace.value.open ? workspaceViews.value[0] ?? null : null));
 const yoursShown = computed(() => yourViews.value.find((v) => v.key === yours.value) ?? null);
 /**
- * A notes workspace (0876): Search built in, its field on a line of its own under the bar, above the files, as the
- * notes app has one box over its notes; what it finds in the files' place while something is typed, the files again
- * once nothing is. No magnifier, no ‹: Search is not a view opened over another there.
+ * Search built in (0876, a parameter of the workspace's, 0877: a notes workspace's): its field on a line of its own
+ * under the bar, above the files, as the notes app has one box over its notes; what it finds in the files' place while
+ * something is typed, the files again once nothing is. No magnifier, no ‹: Search is not a view opened over another
+ * there.
  */
-const builtIn = computed(() => workspace.value.open && !!workspace.value.notes && !!search.value);
+const builtIn = computed(() => workspace.value.open && workspace.value.search === 'built-in' && !!search.value);
 const searchShown = computed(() => (builtIn.value ? query.value.trim() !== '' : workspace.value.open && !!search.value && inSearch.value));
 /** Search's view opened over another (0276), its field in the bar in the view's name's place. */
 const overlay = computed(() => searchShown.value && !builtIn.value);
@@ -436,7 +437,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
         ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
       </div>
-      <!-- A notes workspace (0876): Search's field built in, on its own line above the files. -->
+      <!-- Search built in (0876, 0877): its field on its own line above the files. -->
       <div v-if="builtIn" class="sidebar-search-line" data-testid="sidebar-search-line">
         <SearchBox ref="box" v-model="query" :ctx="ctx" :search="search!" @escape="escape" @down="down" />
       </div>

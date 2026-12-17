@@ -199,8 +199,8 @@ const workspaceRoutes: Route[] = [
     run: await runInfo(host),
     // Whether a file may be opened in this computer's own app for its kind (0301).
     opensFiles: !!host.options.opensFiles,
-    // A notes workspace (0876): the page shows it as the notes app does.
-    ...(host.options.notes ? { notes: true as const } : {}),
+    // How it behaves (0877): its parameters, which the page branches on.
+    parameters: host.parameters(),
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.

@@ -47,8 +47,8 @@ export const POINTS = Object.freeze({
   // (`NavigationRegion.navigationButton`, 0514). 2.2: the room navigation leaves at its top line for the window's own
   // buttons (`NavigationRegion.windowButtons`, 0565). 2.3: items before the core's in ＋'s menu (`newMenu`'s `first`,
   // 0568). 2.4: how the workspace's syncing stands, for navigation's light (`ConnectionInfo.sync`, 0662). 2.5: the
-  // workspaces' menu without its Settings (`workspaceMenu`'s `o.settings`, 0770). 2.6: whether the open workspace is a
-  // notes workspace (`workspace().notes`, 0876).
+  // workspaces' menu without its Settings (`workspaceMenu`'s `o.settings`, 0770). 2.6: where the open workspace has its
+  // search, a view or built in (`workspace().search`, 0876, 0877).
   'shell.surfaces': '2.6', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked

@@ -409,9 +409,9 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .editor-title-block { cursor: default; }
-/* A note in a notes workspace (0876): no title line, as a reference note has none (0239); its title is its file's name. */
-:root[data-notes-workspace] .editor-title-block { display: none; }
-:root[data-notes-workspace] .editor-prose > .editor-title-block + * { margin-top: 0; }
+/* A document named by its file (0877; a note in a notes workspace, 0876): no title line, as a reference note has none (0239); its title is its file's name. */
+:root[data-workspace-naming="file"] .editor-title-block { display: none; }
+:root[data-workspace-naming="file"] .editor-prose > .editor-title-block + * { margin-top: 0; }
 /* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
    hidden while none draws anything. */
 .editor-title-block > .editor-under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--serif); font-variation-settings: var(--serif-axes); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }

@@ -8,8 +8,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { initWorkspace, startHost, type RunningHost } from './kuraa-host.js';
+import { NAME_FILE } from '../src/workspace.js';
 import { standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
-import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
+import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, NOTES, requiredBy } from '../src/workspaceFormat.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -133,7 +134,7 @@ describe('a notes workspace (0601 §2)', () => {
   it('is made so by whoever makes it, and no other workspace is', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
     for (const d of ['notes', 'other']) mkdirSync(join(dir, d));
-    await initWorkspace(join(dir, 'notes'), 'Notes', { notes: true });
+    await initWorkspace(join(dir, 'notes'), 'Notes', { kind: NOTES });
     await initWorkspace(join(dir, 'other'), 'Other');
     expect(requiredBy(readFileSync(join(dir, 'notes', FORMAT_FILE), 'utf8'))).toEqual(['kuraa-fields', 'kuraa-notes']);
     expect(requiredBy(readFileSync(join(dir, 'other', FORMAT_FILE), 'utf8'))).toEqual(['kuraa-fields']);
@@ -141,7 +142,7 @@ describe('a notes workspace (0601 §2)', () => {
 
   it('is opened with Markdown alone, saves there, and keeps saying what it is', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
-    await initWorkspace(dir, 'Notes', { notes: true });
+    await initWorkspace(dir, 'Notes', { kind: NOTES });
     running = await startHost({ dir, timings: FAST });
     expect(running.host.registry.all().map((t) => t.id)).toEqual(['pandoc-markdown']);
     expect(running.host.shown).toEqual([]);
@@ -164,12 +165,12 @@ describe('a notes workspace (0601 §2)', () => {
   });
   it('names each note by its file, and keeps Search alone of the host halves it is given (0876)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
-    await initWorkspace(dir, 'Notes', { notes: true });
+    await initWorkspace(dir, 'Notes', { kind: NOTES });
     writeFileSync(join(dir, 'Harbour plan.md'), '---\ntitle: Not this\n---\n\nTides at the harbour.\n');
     writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
     running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
     // The workspace says it is one, and the list names each note by its file, not its header.
-    expect(((await (await api('/api/workspace')).json()) as { notes?: true }).notes).toBe(true);
+    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in' });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; title?: string | null }[] };
     expect(tree.files.filter((f) => f.path.endsWith('.md')).map((f) => [f.path, f.title])).toEqual([['Harbour plan.md', 'Harbour plan'], ['Kelp survey.md', 'Kelp survey']]);
     // Of the features' host halves, Search's alone; features with a page half alone (the file tree) as before.
@@ -180,5 +181,39 @@ describe('a notes workspace (0601 §2)', () => {
     // And it searches the notes, each found by its name or its words.
     const found = await until(async () => ((await (await api('/api/features/search/search?q=kelp')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the notes indexed');
     expect(found).toEqual(['Kelp survey.md']);
+  });
+});
+
+describe('a workspace\'s parameters (0877)', () => {
+  let dir: string;
+  let running: RunningHost | null = null;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
+
+  afterEach(async () => {
+    await running?.close().catch(() => undefined);
+    running = null;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('are the defaults in an ordinary workspace, and what its own file sets, kept through a rename', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Plain');
+    writeFileSync(join(dir, 'Harbour plan.md'), '---\ntitle: The plan\n---\n\nTides.\n');
+    running = await startHost({ dir, timings: FAST });
+    const info = () => api('/api/workspace').then((r) => r.json()) as Promise<{ name: string; parameters: unknown }>;
+    const titles = () => api('/api/tree').then((r) => r.json()).then((t) => (t as { files: { path: string; title?: string | null }[] }).files.filter((f) => f.path.endsWith('.md')).map((f) => f.title));
+    expect((await info()).parameters).toEqual({ naming: 'title', search: 'view' });
+    expect(await titles()).toEqual(['The plan']);
+    await running.close();
+    // Its file sets a parameter (of no kind: no name in format.json is needed for it, an older Kuraa passing it over).
+    writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { naming: 'file', other: 'ignored' } })}\n`);
+    running = await startHost({ dir, timings: FAST });
+    expect((await info()).parameters).toEqual({ naming: 'file', search: 'view' });
+    expect(await titles()).toEqual(['Harbour plan']);
+    // Renamed, the file keeps what it set.
+    expect((await api('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name: 'Plainer', by: { name: 'Bo', email: 'bo@example.org' } }) })).status).toBe(200);
+    expect(await info()).toEqual(expect.objectContaining({ name: 'Plainer', parameters: { naming: 'file', search: 'view' } }));
+    expect(readFileSync(join(dir, NAME_FILE), 'utf8')).toBe('{"name":"Plainer","parameters":{"naming":"file"}}\n');
   });
 });

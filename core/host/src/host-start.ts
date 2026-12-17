@@ -6,7 +6,7 @@ import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
 import { localUrl } from './http-core.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import { isNotesWorkspace } from './workspaceFormat.js';
+import { workspaceKindOf } from './workspaceFormat.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
 type KeysOrOne<T extends { keys: import('./peers/personKeys.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
@@ -47,9 +47,10 @@ export async function startHost(given: StartOptions): Promise<RunningHost | Kept
   // The components named by package (0196): their features, formats and data, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
-  // A notes workspace (0601 §2): opened as one, with Markdown alone, whatever this host was given.
-  const notes = options.notes ?? (await isNotesWorkspace(options.dir));
-  const host = new Host({ ...options, token, notes });
+  // A workspace of a kind (0877; a notes workspace, 0601 §2): opened as one, with what the kind names alone, whatever
+  // this host was given.
+  const kind = options.kind === undefined ? await workspaceKindOf(options.dir) : options.kind;
+  const host = new Host({ ...options, token, kind });
   const address = await host.start();
   const close = (o?: CloseOptions) => host.close(o);
   return address ? { host, url: localUrl(address), token, close } : { host, token, close };

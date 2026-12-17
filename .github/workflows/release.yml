@@ -47,11 +47,13 @@
 #           servers look at the latest), with the notes' "## Kuraa Notes"
 #           section (scripts/release-notes-part.mjs), which Kuraa's leave out
 #   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
-#           added to its draft
+#           added to its draft; and its appcast, what installed copies update
+#           from (0872), signed with the updater key, added beside it
 #   notes-ios  the iPhone app, sent to App Store Connect for TestFlight once
 #           Kuraa's release is published (0758); notes-publish does not wait for it
 #   notes-publish  its draft, once Kuraa's is published; its tag is made then,
-#           on the release commit
+#           on the release commit; then the appcast put where installed copies
+#           look, the notes-updates release, which never moves
 #
 # Kuraa's publish waits for none of them: a failure of Kuraa Notes holds back no
 # release of Kuraa. Its draft stays a draft, without its tag, so the next release
@@ -836,7 +838,10 @@ jobs:
 
   # The Mac app (apps/notes-mac/scripts/make-app.mjs): its host built for Bare with the pinned libgit2, put together,
   # signed with the Developer ID (the hardened runtime) and notarized, as Kuraa's desktop app is; zipped (ditto keeps
-  # its links and signature) and added to its draft. Apple silicon alone, as its addons are.
+  # its links and signature) and added to its draft. Apple silicon alone, as its addons are. It updates itself (0872)
+  # where the environment holds the updater key (NOTES_UPDATER_PUBKEY, a variable, and NOTES_UPDATER_PRIVATE_KEY, a
+  # secret: Sparkle's generate_keys made them): the app is built to look at the notes-updates release's appcast, and
+  # the appcast naming this version, signed with the key, is added to the draft, for notes-publish to put there.
   notes-mac:
     needs: [tag, notes-draft]
     environment:
@@ -884,6 +889,21 @@ jobs:
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+      # Both halves of the updater key, or neither: with them, the app looks for updates (KURAA_NOTES_UPDATES, as
+      # KURAA_UPDATES for Kuraa's app) and the appcast is made below; without, it is built as before, and said.
+      - name: Whether it updates itself
+        env:
+          NOTES_UPDATER_PUBKEY: ${{ vars.NOTES_UPDATER_PUBKEY }}
+          NOTES_UPDATER_PRIVATE_KEY: ${{ secrets.NOTES_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [ -n "$NOTES_UPDATER_PUBKEY" ] && [ -n "$NOTES_UPDATER_PRIVATE_KEY" ]; then
+            { echo "KURAA_NOTES_UPDATES=github:$GITHUB_REPOSITORY"; echo "KURAA_NOTES_UPDATER_PUBKEY=$NOTES_UPDATER_PUBKEY"; } >> "$GITHUB_ENV"
+          elif [ -n "$NOTES_UPDATER_PUBKEY" ] || [ -n "$NOTES_UPDATER_PRIVATE_KEY" ]; then
+            echo "::error::NOTES_UPDATER_PUBKEY (a variable of the release environment) and NOTES_UPDATER_PRIVATE_KEY (a secret) go together, and one is missing (decision 0872 says how they are made)."
+            exit 1
+          else
+            echo "::warning::No NOTES_UPDATER_PUBKEY and NOTES_UPDATER_PRIVATE_KEY in the release environment: Kuraa Notes for Mac was built without its updater (decision 0872 says how to add them)."
+          fi
       - name: Made, signed and notarized
         env:
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
@@ -898,6 +918,44 @@ jobs:
           ditto -c -k --keepParent "apps/notes-mac/dist/Kuraa Notes.app" "$zip"
           gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$zip"
           echo "**Kuraa Notes (Mac):** $zip added to notes-$TAG." >> "$GITHUB_STEP_SUMMARY"
+      # The appcast (0872): one item, this version's zip in its release, signed with the updater key by Sparkle's own
+      # tool (the version the app carries, Package.swift's, fetched and checked against its hash), with the "## Kuraa
+      # Notes" section of the release's notes as the update shows them (0262; rendered by GitHub). Added to the draft:
+      # notes-publish puts it where installed copies look once the release is published. Not for a pre-release, which
+      # installed copies never update to, as Kuraa's never do.
+      - name: The appcast, signed, added to its draft
+        if: env.KURAA_NOTES_UPDATES != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES_UPDATER_PRIVATE_KEY: ${{ secrets.NOTES_UPDATER_PRIVATE_KEY }}
+          SPARKLE_VERSION: 2.11.0
+          SPARKLE_SHA256: 34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
+        run: |
+          set -eu
+          case "$TAG" in *-*) echo "A pre-release: no appcast, as installed copies never update to one."; exit 0 ;; esac
+          carried=$(sed -n 's/.*sparkle-project\/Sparkle", exact: "\([0-9.]*\)".*/\1/p' apps/notes-mac/Package.swift)
+          if [ "$carried" != "$SPARKLE_VERSION" ]; then
+            echo "::error::The app carries Sparkle $carried (apps/notes-mac/Package.swift) and this job fetches $SPARKLE_VERSION's tools: set SPARKLE_VERSION and SPARKLE_SHA256 here to the same release."
+            exit 1
+          fi
+          curl -sSfL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle" bin/generate_appcast
+          zip="Kuraa-Notes-${TAG#v}-mac-arm64.zip"
+          mkdir -p appcast
+          cp "$zip" appcast/
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
+            node scripts/release-notes-part.mjs notes < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/part.md"
+            if [ -s "$RUNNER_TEMP/part.md" ]; then
+              gh api /markdown -f mode=gfm -f context="$GITHUB_REPOSITORY" -F text=@"$RUNNER_TEMP/part.md" > "appcast/${zip%.zip}.html"
+            fi
+          fi
+          printf '%s' "$NOTES_UPDATER_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/notes-$TAG/" --link "https://github.com/$GITHUB_REPOSITORY/releases/tag/notes-$TAG" --embed-release-notes appcast
+          gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber appcast/appcast.xml
+          echo "**Kuraa Notes (Mac):** appcast.xml, signed, added to notes-$TAG; notes-publish puts it in notes-updates." >> "$GITHUB_STEP_SUMMARY"
 
   # The iPhone app (apps/notes-ios/build.mjs), archived for the App Store and sent to App Store Connect, where TestFlight
   # takes it, as Kuraa's iPhone app is (the ios job above): signed by hand with the same Apple Distribution certificate,
@@ -1020,6 +1078,24 @@ jobs:
         run: |
           gh release edit "notes-$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
           echo "**Kuraa Notes:** $(gh release view "notes-$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url) published." >> "$GITHUB_STEP_SUMMARY"
+      # Where installed copies look (0872): the appcast notes-mac signed, in the notes-updates release, whose address
+      # never changes (Kuraa Notes' releases are never the latest, so releases/latest cannot be theirs). Made the first
+      # time, on the release commit; after that only its appcast.xml is replaced. Now, with the release published: the
+      # appcast names a file of it. No appcast in the draft (built without the key, or a pre-release): nothing.
+      - name: The appcast, where installed copies look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if ! gh release download "notes-$TAG" --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$RUNNER_TEMP" 2> /dev/null; then
+            echo "No appcast in notes-$TAG: installed copies are not told of this release."
+            exit 0
+          fi
+          if ! gh release view notes-updates --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create notes-updates --repo "$GITHUB_REPOSITORY" --target "$SHA" --latest=false --title "Kuraa Notes updates" --notes "Where installed copies of Kuraa Notes for Mac look for a newer version: appcast.xml, below, names the latest release, and is replaced with each. Nothing here is for downloading; the *Kuraa Notes* releases are."
+          fi
+          gh release upload notes-updates --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/appcast.xml"
+          echo "**Kuraa Notes:** installed copies update to ${TAG#v} (appcast.xml in notes-updates)." >> "$GITHUB_STEP_SUMMARY"
 
   # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft). Kuraa
   # Notes' jobs are not among those: a failure of theirs leaves Kuraa's release as it is.

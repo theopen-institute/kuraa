@@ -5,7 +5,7 @@ area: process
 # 0636 · Kuraa Notes released with Kuraa, as a release of its own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0758](0758-testflight-after-the-release.md).
+> Changed by [0758](0758-testflight-after-the-release.md) and [0872](0872-kuraa-notes-for-mac-updates-itself.md).
 <!-- /made -->
 
 > Carries [0601](0601-a-notes-app-on-kuraas-sync.md)'s notes app (Kuraa Notes, for Mac and iPhone) into the release
@@ -84,5 +84,6 @@ The Mac app needs nothing new: Kuraa's Developer ID and API key sign and notariz
 ## Not decided
 
 - Whether Kuraa Notes for Mac updates itself, as Kuraa does (its own `latest.json` in its release, and Sparkle or a
-  check of its own), or is updated by downloading it again. For now, by downloading it again.
+  check of its own), or is updated by downloading it again. For now, by downloading it again. *Settled by
+  [0872](0872-kuraa-notes-for-mac-updates-itself.md): Sparkle, from an appcast in the `notes-updates` release.*
 - Whether it is on the Mac App Store, in place of the Developer ID download.

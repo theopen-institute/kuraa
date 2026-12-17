@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 392 left for later, in 330 records.
+299 not decided and 394 left for later, in 331 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,11 +17,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 107
-- [Identity, keys and permissions](#identity-keys-and-permissions): 61
+- [Identity, keys and permissions](#identity-keys-and-permissions): 62
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 35
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
+- [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
 
@@ -1798,12 +1798,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
 
-### [0755](0755-sealed-to-devices-against-a-quantum-computer.md) Sealed to devices against a quantum computer, so carriers can keep lockboxes
-
-*Not decided* ([Not decided](0755-sealed-to-devices-against-a-quantum-computer.md#not-decided)):
-
-- When X25519 seals go: Kept to open what was sealed so, and for devices that name no X-Wing key; refusing them is for when every device has had a release that names one.
-
 ### [0757](0757-the-workspaces-own-history-sealed.md) The workspace's own history sealed: servers that are no one's device read nothing but the policy
 
 *Later* ([What is left as it was](0757-the-workspaces-own-history-sealed.md#what-is-left-as-it-was)):
@@ -1883,6 +1877,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Keeping such changes off servers altogether (0137's keys held in the browser, 0174's guards again): changes to a workspace itself refused where a server-held key signs them, so a server run against its people could…
 - Keys kept in the browser, the passkey's secret never sent: the server could no longer work for you while you are away (0710), and the page it serves could still misuse them unless something it does not control checks…
+
+### [0871](0871-nothing-sealed-to-a-box-key.md) Nothing sealed to a box key, now: X-Wing alone, and devices signed in with an account name theirs
+
+*Later* ([Not done](0871-nothing-sealed-to-a-box-key.md#not-done)):
+
+- Naming the X-Wing key of a device signed in before, without asking: The device could hand the server its key with its word for it, and the server name it the next time its person's passkey unlocks the identity there;…
+- Dropping box keys: They still name a device (a statement's box, a lockbox's `for`, your settings' entries), and open what was sealed to them before inside the signer.
 
 ## Hosts, hubs and servers
 
@@ -2352,6 +2353,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
 
+### [0872](0872-kuraa-notes-for-mac-updates-itself.md) Kuraa Notes for Mac updates itself
+
+*Not decided* ([Not decided](0872-kuraa-notes-for-mac-updates-itself.md#not-decided)):
+
+- Delta updates (Sparkle's `BinaryDelta`): the whole zip is 26 MB, mostly BareKit and the host, which change seldom.
+- Sparkle's dialogs in its 38 languages (a few hundred kilobytes) are carried; English alone, if that ever matters.
+
 ## How Kuraa is made
 
 ### [0075](0075-review-fixes.md) What a review of security, the network and the data found, and what changed
@@ -2422,7 +2430,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0636-kuraa-notes-released-with-kuraa.md#not-decided)):
 
-- Whether Kuraa Notes for Mac updates itself, as Kuraa does (its own `latest.json` in its release, and Sparkle or a check of its own), or is updated by downloading it again.
 - Whether it is on the Mac App Store, in place of the Developer ID download.
 
 ### [0684](0684-ci-s-longest-jobs-in-parts.md) CI's longest jobs in parts

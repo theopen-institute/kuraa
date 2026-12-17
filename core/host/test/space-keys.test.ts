@@ -15,7 +15,7 @@ import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { checkMessage } from '../src/peers/messages.js';
 import { SpaceKeyring } from '../src/peers/spaceKeyring.js';
-import { lockboxFor, makeEpoch, makeLockbox, MOST_AFTER, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, XWING_SEAL, SEAL, type BoxPair, type Lockbox } from '../src/peers/spaceKeys.js';
+import { lockboxFor, makeEpoch, makeLockbox, MOST_AFTER, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, XWING_SEAL, type BoxPair, type Lockbox } from '../src/peers/spaceKeys.js';
 import { xwingMake } from '../src/signerCore.js';
 import { evaluate, startAfter } from './policyOf.js';
 
@@ -35,7 +35,7 @@ const box = (): BoxPair => {
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
 /** A person: an identity's ID and key, and a backup key, with its X-Wing half where the backup key named it (0806). */
-const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), backup: box(), backupXwing: null as BoxPair | null });
+const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), backup: box(), backupXwing: xwingMake() as BoxPair | null });
 const ada = person();
 const bo = person();
 const cy = person();
@@ -85,9 +85,11 @@ const sealing = () => {
     const e = people.get(d.of.id) ?? { boxes: [], xwings: [], seals: [], backup: hex(d.of.backup), backupXwing: d.of.backupXwing ? hex(d.of.backupXwing) : null };
     e.boxes.push(hex(d.box));
     if (d.xwing) e.xwings.push(hex(d.xwing));
-    const seal = d.xwing ? hex(d.xwing) : hex(d.box);
-    e.seals.push(seal);
-    sealOfKey.set(hex(d.signing), seal);
+    // To its X-Wing key alone (0871): a device that names none is sealed nothing.
+    if (d.xwing) {
+      e.seals.push(hex(d.xwing));
+      sealOfKey.set(hex(d.signing), hex(d.xwing));
+    }
     people.set(d.of.id, e);
   }
   return { people, personOfKey, onceOfKey: world.once, sealOfKey, boxOfKey };
@@ -125,7 +127,7 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
-  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing ? xwingMake() : null, carries: !!o.carries, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
+  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
   const identity = { policy: async () => world.policy, sealing: async () => sealing() } as unknown as Identity;
   d.ring = new SpaceKeyring({
     stateDir: () => dir,
@@ -165,13 +167,15 @@ describe('a space’s keys', () => {
     expect(readSpaceKeyRecord(JSON.parse(JSON.stringify(second.epoch)))).toEqual(second.epoch);
     // Signed: changed, it is no record.
     expect(readSpaceKeyRecord({ ...second.epoch, after: [] , back: [] })).toBeNull();
-    // A lockbox opens only for its box key, and only to its epoch's key: one naming another epoch gives nothing.
-    const b = box();
-    const l = makeLockbox(WS, SPACE, first.epoch.id, first.key, hex(b), signer);
-    expect(openLockbox(l, b)).toEqual(first.key);
-    expect(openLockbox(l, box())).toBeNull();
-    const lie = makeLockbox(WS, SPACE, first.epoch.id, second.key, hex(b), signer);
-    expect(openLockbox(lie, b)).toBeNull();
+    // A lockbox opens only for its X-Wing key, and only to its epoch's key: one naming another epoch gives nothing.
+    const x = xwingMake();
+    const l = makeLockbox(WS, SPACE, first.epoch.id, first.key, hex(x), signer);
+    expect(openLockbox(l, x)).toEqual(first.key);
+    expect(openLockbox(l, xwingMake())).toBeNull();
+    const lie = makeLockbox(WS, SPACE, first.epoch.id, second.key, hex(x), signer);
+    expect(openLockbox(lie, x)).toBeNull();
+    // None is made for a box key (0871).
+    expect(() => makeLockbox(WS, SPACE, first.epoch.id, first.key, hex(box()), signer)).toThrow(/box key/);
     expect(first.key).toBe(first.epoch.id);
   });
 
@@ -200,7 +204,7 @@ describe('a space’s keys', () => {
     expect(made).not.toBeNull();
     await settle();
     const lockboxes = (await laptop.ring.records(SPACE)).filter((r) => r.kind === 'lockbox');
-    expect(new Set(lockboxes.map((l) => l.for))).toEqual(new Set([hex(laptop.box), hex(phone.box), hex(bos.box), hex(ada.backup), hex(bo.backup)]));
+    expect(new Set(lockboxes.map((l) => l.for))).toEqual(new Set([laptop.xwing!, phone.xwing!, bos.xwing!, ada.backupXwing!, bo.backupXwing!].map((k) => lockboxFor(hex(k)))));
     // Ada's phone and Bo's device hold them and open the key; Cy, who does not read the space, was sent nothing.
     expect(await phone.ring.open(SPACE, made!.epoch)).toEqual(made!.key);
     expect(await bos.ring.open(SPACE, made!.epoch)).toEqual(made!.key);
@@ -259,7 +263,7 @@ describe('a space’s keys', () => {
     // Bo's device was sent nothing of it (Bo no longer reads), and could open nothing of it if it had been.
     expect((await bos.ring.records()).some((r) => r.kind === 'epoch' && r.id === second.epoch)).toBe(false);
     const all = await laptop.ring.records(SPACE);
-    expect(all.filter((r) => r.kind === 'lockbox' && r.epoch === second.epoch).map((r) => r.kind === 'lockbox' && r.for)).not.toContain(hex(bos.box));
+    expect(all.filter((r) => r.kind === 'lockbox' && r.epoch === second.epoch).map((r) => r.kind === 'lockbox' && r.for)).not.toContain(lockboxFor(hex(bos.xwing!)));
     // A device of Ada's that never had the first epoch's key opens it through the second.
     const fresh = device(ada);
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id] });
@@ -299,7 +303,7 @@ describe('a space’s keys', () => {
     // Bo's device, at fault, makes forty epochs at once, each sealed for Ada's laptop: all heads, as Bo reads.
     const flood = Array.from({ length: MOST_AFTER + 8 }, () => makeEpoch(WS, SPACE, bos.signing, []));
     const fromBo = laptop.links.find((l) => l.to === bos)!;
-    const records = flood.flatMap(({ epoch, key }) => [epoch, makeLockbox(WS, SPACE, epoch.id, key, hex(laptop.box), bos.signing)]);
+    const records = flood.flatMap(({ epoch, key }) => [epoch, makeLockbox(WS, SPACE, epoch.id, key, hex(laptop.xwing!), bos.signing)]);
     await laptop.ring.take(fromBo as unknown as PeerLink, { type: 'space-keys', records: JSON.parse(JSON.stringify(records)) });
     // The next follows as many as a record may: one Bo's device, and this one read again, takes; the one after, the rest.
     const first = (await laptop.ring.prepare(SPACE))!;
@@ -333,7 +337,7 @@ describe('a space’s keys', () => {
     expect(await anew.ring.open(SPACE, made.epoch)).toBeNull();
     expect(await anew.ring.prepare(SPACE)).toBeNull();
     // Ada's recovery key in hand: its backup key opens the space, and the new device is sealed for from then on.
-    expect(await anew.ring.recover([ada.backup])).toBe(1);
+    expect(await anew.ring.recover([ada.backup, ada.backupXwing!])).toBe(1);
     expect(await anew.ring.open(SPACE, made.epoch)).toEqual(made.key);
     await settle();
     // Not a new epoch: the old one's lockboxes are all for those who still read (the lost device's box key, no more,
@@ -344,12 +348,12 @@ describe('a space’s keys', () => {
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
   });
 
-  it('are sealed xwing-2 to a device whose X-Wing key its identity named, X25519 to one with none; each opens its own (0755)', async () => {
+  it('are sealed xwing-2 to a device whose X-Wing key its identity named, and nothing to one with none (0755, 0871)', async () => {
     world.devices = [];
     world.sealed = false;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
-    const laptop = device(ada, { xwing: true });
-    const bos = device(bo);
+    const laptop = device(ada);
+    const bos = device(bo, { xwing: false });
     await join2(laptop, bos);
     const made = (await laptop.ring.prepare(SPACE))!;
     await settle();
@@ -357,17 +361,16 @@ describe('a space’s keys', () => {
     const forLaptop = lockboxes.find((l) => l.for === lockboxFor(hex(laptop.xwing!)))!;
     expect(forLaptop.seal).toBe(XWING_SEAL);
     expect(forLaptop.for).toMatch(/^[0-9a-f]{64}$/);
-    expect(lockboxes.find((l) => l.for === hex(bos.box))?.seal).toBe(SEAL);
-    // None for the laptop's box key: what its identity named is where it is sealed to.
-    expect(lockboxes.some((l) => l.for === hex(laptop.box))).toBe(false);
+    // None to a box key, the laptop's or Bo's: Bo's device, with no X-Wing key named, is sealed nothing.
+    expect(lockboxes.every((l) => l.seal === XWING_SEAL)).toBe(true);
+    expect(lockboxes.some((l) => l.for === hex(bos.box) || l.for === hex(laptop.box))).toBe(false);
     expect(openLockbox(forLaptop, laptop.xwing!)).toEqual(made.key);
     expect(openLockbox(forLaptop, laptop.box)).toBeNull();
-    expect(await bos.ring.open(SPACE, made.epoch)).toEqual(made.key);
-    // Its X-Wing key named later for Bo's device too: the next sealing is under a new epoch, sealed xwing-2 to it.
+    expect(await bos.ring.open(SPACE, made.epoch)).toBeNull();
+    // Its X-Wing key named later: sealed to it, xwing-2.
     bos.xwing = xwingMake();
     const next = (await laptop.ring.prepare(SPACE))!;
     await settle();
-    expect(next.epoch).not.toBe(made.epoch);
     const forBo = (await bos.ring.records(SPACE)).find((r): r is Lockbox => r.kind === 'lockbox' && r.epoch === next.epoch && r.for === lockboxFor(hex(bos.xwing!)));
     expect(forBo?.seal).toBe(XWING_SEAL);
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
@@ -379,7 +382,7 @@ describe('a space’s keys', () => {
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
     const laptop = device(ada, { xwing: true });
     const bos = device(bo, { xwing: true });
-    const bosOld = device(bo);
+    const bosOld = device(bo, { xwing: false });
     const cys = device(cy, { carries: true });
     const server = device(null, { carries: true });
     const phone = device(cy);
@@ -411,23 +414,23 @@ describe('a space’s keys', () => {
     expect((await server.ring.records(SPACE)).some((r) => r.kind === 'epoch' && r.id === theirs.epoch.id)).toBe(false);
   });
 
-  it('sealed anew to a reader’s X-Wing key named after them, so that carriers give a reader who was away what was sealed to its box key (0777)', async () => {
+  it('sealed to a reader’s X-Wing key named after them, which carriers give a reader who was away (0777, 0871)', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
-    const laptop = device(ada, { xwing: true });
-    const bos = device(bo);
+    const laptop = device(ada);
+    const bos = device(bo, { xwing: false });
     const server = device(null, { carries: true });
     await join2(laptop, server);
-    // Sealed while Bo's device has no X-Wing key named: to its box key, which no carrier keeps.
+    // Sealed while Bo's device has no X-Wing key named: nothing for it.
     const made = (await laptop.ring.prepare(SPACE))!;
     await settle();
     expect(await laptop.ring.sealToNamed()).toBe(0);
-    // Bo's X-Wing key named while his device is away: where Bo reads the space no more, nothing is sealed to it.
+    // Named while his device is away: where Bo reads the space no more, nothing is sealed to it.
     bos.xwing = xwingMake();
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id] });
     expect(await laptop.ring.sealToNamed()).toBe(0);
-    // Where he reads it, Ada's laptop seals what it had sealed to his box key to it too.
+    // Where he reads it, the latest epoch is sealed to it as the members change, with nothing written (0871), and carried.
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
     expect(await laptop.ring.sealToNamed()).toBe(1);
     await settle();
@@ -447,6 +450,7 @@ describe('a space’s keys', () => {
     const laptop = device(ada, { xwing: true });
     const server = device(null, { carries: true });
     await join2(laptop, server);
+    const was = ada.backupXwing;
     ada.backupXwing = xwingMake();
     try {
       // Ada alone reads the space: its epoch and lockboxes made by her laptop, carried by the server.
@@ -474,7 +478,7 @@ describe('a space’s keys', () => {
       expect(next.epoch).not.toBe(made.epoch);
       expect(await anew.ring.open(SPACE, next.epoch)).toEqual(next.key);
     } finally {
-      ada.backupXwing = null;
+      ada.backupXwing = was;
       world.once.clear();
     }
   });
@@ -488,19 +492,21 @@ describe('a space’s keys', () => {
     const server = device(null, { carries: true });
     await join2(laptop, server);
     await join2(laptop, bos);
-    // Sealed before Ada's backup key named its X-Wing half: to the backup key itself, which no carrier keeps.
-    const made = (await laptop.ring.prepare(SPACE))!;
+    // Sealed before Ada's backup key named its X-Wing half: nothing for her backup key (0871).
+    const was = ada.backupXwing;
+    ada.backupXwing = null;
+    const first = (await laptop.ring.prepare(SPACE))!;
     await settle();
-    expect((await server.ring.records(SPACE)).some((r) => r.kind === 'lockbox' && r.for === hex(ada.backup))).toBe(false);
+    const forFirst = (await server.ring.records(SPACE)).filter((r): r is Lockbox => r.kind === 'lockbox' && r.epoch === first.epoch).map((l) => l.for);
+    expect(new Set(forFirst)).toEqual(new Set([laptop.xwing!, bos.xwing!, bo.backupXwing!].map((k) => lockboxFor(hex(k)))));
     ada.backupXwing = xwingMake();
     try {
-      // Named: what was sealed to the backup key sealed to its X-Wing half too, and carried; no new epoch for it.
-      expect(await laptop.ring.sealToNamed()).toBe(1);
+      // Named: the next sealing is sealed to its X-Wing half too, and carried.
+      const made = (await laptop.ring.prepare(SPACE))!;
       await settle();
       const carried = (await server.ring.records(SPACE)).find((r): r is Lockbox => r.kind === 'lockbox' && r.epoch === made.epoch && r.for === lockboxFor(hex(ada.backupXwing!)));
       expect(carried?.seal).toBe(XWING_SEAL);
       expect((await laptop.ring.prepare(SPACE))!.epoch).toBe(made.epoch);
-      expect(await laptop.ring.sealToNamed()).toBe(0);
       // Every device of Ada's lost (its key still hers: a carrier's records are taken as a reader's key made them): a new
       // one meets the server alone. Her backup key alone opens nothing there (its lockbox stayed with the readers); with
       // its X-Wing half, made from the same recovery key, the space opens.
@@ -521,7 +527,7 @@ describe('a space’s keys', () => {
       expect(forNext.some((l) => l.for === lockboxFor(hex(ada.backupXwing!)))).toBe(true);
       expect(forNext.some((l) => l.for === hex(ada.backup))).toBe(false);
     } finally {
-      ada.backupXwing = null;
+      ada.backupXwing = was;
     }
   });
 });
@@ -576,7 +582,7 @@ describe('a space’s keys, as readers come and go (properties)', () => {
         await settle();
         const opens = async (epoch: string, p: typeof bo) => {
           const all = (await Promise.all(devices.map((d) => d.ring.records(SPACE)))).flat();
-          return new SpaceKeys(all, () => true).keyOf(epoch, [...devices.filter((d) => d.of === p).map((d) => d.box), p.backup]);
+          return new SpaceKeys(all, () => true).keyOf(epoch, [...devices.filter((d) => d.of === p).flatMap((d) => [d.box, ...(d.xwing ? [d.xwing] : [])]), p.backup, ...(p.backupXwing ? [p.backupXwing] : [])]);
         };
 
         // Never: from every record any device holds, by any key of someone who did not read as an epoch was sealed

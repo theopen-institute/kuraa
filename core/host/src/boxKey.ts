@@ -2,8 +2,8 @@
 // and its X-Wing key (0755: ML-KEM-768 with X25519, safe from a quantum computer), each kept as storedKeys.ts keeps a
 // key pair and held by the signer, which alone opens what is sealed to them. Your settings key reaches each computer of
 // yours sealed to one of them (settingsKeys.ts), so without the identity's key; a server device's vault key reaches your
-// devices so too (yourServers.ts). Sealing needs only the public half: sealTo, sealToKey (to an X-Wing key `xwing-2`,
-// bound to what it is sealed for: 0802). Out of sealing.ts (0660).
+// devices so too (yourServers.ts). Sealing needs only the public half: sealToKey (to an X-Wing key `xwing-2`, bound to
+// what it is sealed for: 0802); nothing is sealed to a box key since 0871, which names the device. Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './base/keys.js';
@@ -93,25 +93,20 @@ export function keepXwingKeys(person: string, pair: BoxKeys): Promise<void> {
   return writePrivate(xwingFile(person), keyJson(pair));
 }
 
-/** Sealed to a box key's public half (libsodium's sealed box): only its secret half opens it. Base64url. */
-export function sealTo(boxPublic: Buffer, plain: Buffer): string {
-  const out = Buffer.alloc(plain.length + sodium.crypto_box_SEALBYTES);
-  sodium.crypto_box_seal(out, plain, boxPublic);
-  return out.toString('base64url');
-}
-
 /**
- * `plain` sealed to a key (hex), for `purpose`: a box key, as sealTo (bound to nothing); an X-Wing key (0755), `xwing-2`,
- * bound to `purpose` and the key (signerCore.ts, xwingSeal: 0802); as text either way. Opened by openSealedTo with the
- * key's own pair, whichever it is, for the same purpose.
+ * `plain` sealed to an X-Wing key (hex, 0755), for `purpose`: `xwing-2`, bound to `purpose` and the key (signerCore.ts,
+ * xwingSeal: 0802), as text. Opened by openSealedTo with the key's own pair, for the same purpose. A box key is refused
+ * (0871): the signer opens nothing from one for the host.
  */
 export function sealToKey(key: string, plain: Buffer, purpose: OpenedFor): string {
-  // TRANSITION(0870, until 0.33): to a box key, bound to nothing (0802), for a device that names no X-Wing key: from
-  // 0.33 refused, as the signer's `open` gives the host nothing from a box key then.
-  return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain, purpose).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
+  if (!isXwingKey(key)) throw new Error('Not sealed: nothing is sealed to a box key, only to an X-Wing key (0871)');
+  return xwingSeal(Buffer.from(key, 'hex'), plain, purpose).toString('base64url');
 }
 
-/** What was sealed to this box key (or X-Wing key) for `purpose`, or null where it does not open with it. */
+/** Whether a key (hex) is an X-Wing key's public half (0755), not a box key. */
+export const isXwingKey = (key: string): boolean => /^[0-9a-f]{2432}$/.test(key);
+
+/** What was sealed to this X-Wing key for `purpose`, or null where it does not open with it (a box key refused: 0871). */
 export function openSealedTo(box: SigningKey, text: string, purpose: OpenedFor): Buffer | null {
   return openSealed(box, Buffer.from(text, 'base64url'), purpose);
 }

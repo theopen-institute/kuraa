@@ -619,7 +619,8 @@ export class Identity {
       if (box) boxOfKey.set(key, box);
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
       if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
-      const seal = xwing ?? box;
+      // Sealed to its X-Wing key alone (0871): a device that names none is sealed nothing.
+      const seal = xwing;
       if (seal) {
         if (!e.seals.includes(seal)) e.seals.push(seal);
         sealOfKey.set(key, seal);

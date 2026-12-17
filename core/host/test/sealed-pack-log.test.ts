@@ -28,6 +28,7 @@ import type { BoxPair } from '../src/peers/spaceKeys.js';
 import { makeEpochKey, type EpochKey } from '../src/signer.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { evaluate, startAfter } from './policyOf.js';
+import { xwingMake } from '../src/signerCore.js';
 
 const WS = 'ab'.repeat(16);
 const SPACE = 'f'.repeat(32);
@@ -103,6 +104,8 @@ interface Device {
   key: string;
   signing: { publicKey: Buffer; secretKey: Buffer };
   box: BoxPair;
+  /** Its X-Wing key, which its lockboxes are sealed to (0871). */
+  xwing: BoxPair;
   dir: string;
   ring: SpaceKeyring;
   packs: SealedPacks;
@@ -131,7 +134,7 @@ afterEach(async () => {
   world.once.clear();
 });
 
-/** Who each signing key is, and what each device's keys are sealed to (its box key: these devices name no X-Wing key). */
+/** Who each signing key is, and what each device's keys are sealed to: its X-Wing key, as its identity named it (0871). */
 const sealing = () => {
   const people = new Map<string, { boxes: string[]; xwings: string[]; seals: string[]; backup: string | null }>();
   const personOfKey = new Map<string, string>();
@@ -141,10 +144,11 @@ const sealing = () => {
     if (!d.of) continue;
     personOfKey.set(hex(d.signing), d.of.id);
     boxOfKey.set(hex(d.signing), hex(d.box));
-    sealOfKey.set(hex(d.signing), hex(d.box));
+    sealOfKey.set(hex(d.signing), hex(d.xwing));
     const e = people.get(d.of.id) ?? { boxes: [], xwings: [], seals: [], backup: hex(d.of.backup) };
     e.boxes.push(hex(d.box));
-    e.seals.push(hex(d.box));
+    e.xwings.push(hex(d.xwing));
+    e.seals.push(hex(d.xwing));
     people.set(d.of.id, e);
   }
   return { people, personOfKey, onceOfKey: new Map(world.once), sealOfKey, boxOfKey };
@@ -209,7 +213,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   const state = join(dir, '.git', 'kuraa');
   mkdirSync(state, { recursive: true });
   const signing = crypto.keyPair();
-  const d = { name, of, key: hex(signing), signing, box: box(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
+  const d = { name, of, key: hex(signing), signing, box: box(), xwing: xwingMake(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
   const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing() } as unknown as Identity;
   const personOfDevice = (k: string) => world.devices.find((x) => x.key === k)?.of?.id ?? null;
   d.ring = new SpaceKeyring({
@@ -221,7 +225,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     links: () => d.links as unknown as PeerLink[],
     signingKeyNow: async () => d.signing,
     box: async () => d.box,
-    xwing: async () => null,
+    xwing: async () => d.xwing,
     sealed: () => false,
     carries: () => false,
     changed: () => d.packs.retry(),

@@ -814,6 +814,12 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           </div>
           <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
+        <!-- Signed in with your account before the server named this device's X-Wing key (0871): signing in again names it. -->
+        <section v-else-if="me.xwingUnnamed && account" class="settings-part account-warning" data-testid="xwing-unnamed">
+          <p role="alert">{{ S.account.xwingUnnamed }}</p>
+          <p class="menu-facts">{{ S.account.againServerAbout(hostName(account.server)) }}</p>
+          <div class="menu-actions"><button type="button" class="primary" data-testid="xwing-unnamed-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
+        </section>
 
         <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
         <section v-if="me.identity" class="settings-part" data-testid="your-devices">

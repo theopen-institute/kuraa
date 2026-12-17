@@ -57,6 +57,11 @@ export interface PersonInfo {
   addedBefore?: boolean;
   /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */
   keysInFiles?: boolean;
+  /**
+   * Signed in with your account before the server named this device's X-Wing key (0871): sealed spaces' new keys and your
+   * settings' key do not reach it until it signs in again (`again`), which names it.
+   */
+  xwingUnnamed?: boolean;
 }
 
 /**

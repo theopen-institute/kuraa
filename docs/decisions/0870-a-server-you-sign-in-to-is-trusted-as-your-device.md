@@ -5,6 +5,10 @@ changes: [0137, 0174, 0709, 0802]
 ---
 # 0870 · A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0871](0871-nothing-sealed-to-a-box-key.md).
+<!-- /made -->
+
 > Settles [0137](0137-before-a-public-release.md)'s last item, *a server run against its people while they are signed
 > in*, and plans the end of [0802](0802-sealed-to-a-device-for-what-it-is.md)'s *X25519 sealed boxes bind nothing*. Asked
 > for by the owner (2026-12-17), from an evaluation: options A1 and A3, and B1 for 0.33. No `PROTOCOL` bump.
@@ -48,7 +52,8 @@ device whose signer is apart from it (the desktop app's, the iPhone's, a server'
    sealed to a box key before is still opened where the key stays in the signer (`lockboxOpen`). Every device names an
    X-Wing key by then (0755), and backup keys are named for X-Wing by 0862's carry; that is to be checked as it is done.
    Each place is marked `TRANSITION(0870, until 0.33)`, so `node scripts/transitions.mjs --due` lists them as 0.33 is
-   made. *Planned.*
+   made. *Planned.* *Changed by [0871](0871-nothing-sealed-to-a-box-key.md): built now, not at 0.33; devices signed in
+   with an account name their X-Wing key, and one signed in before is asked to sign in again.*
 
 ## Not done
 

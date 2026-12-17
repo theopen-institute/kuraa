@@ -6,7 +6,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { AccountAct } from '@kuraa-writer/kernel/account';
-import { boxKeys, openSealedTo } from './boxKey.js';
+import { openSealedTo, xwingKeys } from './boxKey.js';
 import { HttpError } from './base/errors.js';
 import { writePrivate } from './base/keys.js';
 import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/records.js';
@@ -240,7 +240,8 @@ export const accountPasskeys = (personFile: string, signing: SigningKey) => askA
  */
 export async function passkeyLink(personFile: string, signing: SigningKey): Promise<{ url: string; expires: number }> {
   const listed = await askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
-  const vault = listed.vault ? openSealedTo(await boxKeys(personFile), listed.vault, 'kuraa-account-vault') : null;
+  // Sealed to this device's X-Wing key, named as it signed in (0870, 0871).
+  const vault = listed.vault ? openSealedTo(await xwingKeys(personFile), listed.vault, 'kuraa-account-vault') : null;
   return askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link', vault ? { vault: vault.toString('hex') } : {});
 }
 

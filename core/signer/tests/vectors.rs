@@ -86,14 +86,13 @@ fn signs_as_libsodium_and_refuses_what_its_role_does_not_sign() {
 }
 
 #[test]
-fn opens_what_was_sealed_to_its_box_key() {
+fn gives_the_host_nothing_sealed_to_a_box_key() {
+    // An X25519 box binds no purpose (0802): what was sealed to a box key is opened for the host no more (0871).
     let (s, v) = held();
     let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
     for o in v["opens"].as_array().unwrap() {
-        let opened = s.open(b, &bytes(&o["sealed"]), "kuraa-settings-key").unwrap();
-        assert_eq!(opened, o["plain"].as_str().map(|p| unhex(p).unwrap()));
+        assert!(s.open(b, &bytes(&o["sealed"]), "kuraa-settings-key").is_err());
     }
-    assert_eq!(s.open(&"00".repeat(32), &bytes(&v["opens"][0]["sealed"]), "kuraa-settings-key").unwrap(), None);
 }
 
 #[test]
@@ -192,11 +191,8 @@ fn opens_a_space_epoch_by_epoch_from_its_lockbox_and_a_block_in_place() {
     assert_eq!(fresh, b"another block");
     let back = s.epoch_seal_back(later, earlier, b"ad").unwrap();
     assert!(s.epoch_open_back(later, &back, b"ad", w, space, earlier));
-    // A lockbox sealed here for the box key opens with it.
-    let lockbox = s.lockbox_seal(later, b).unwrap();
-    let mut other = Signer::new();
-    other.adopt(Kind::Box, &bytes(&v["keys"]["box"]["secretKey"]), Some(&bytes(&v["keys"]["box"]["publicKey"]))).unwrap();
-    assert!(other.lockbox_open(b, &lockbox, w, space, later));
+    // Nothing is sealed here to a box key (0871); a lockbox sealed so before still opens (above).
+    assert!(s.lockbox_seal(later, b).is_err());
 }
 
 #[test]
@@ -212,7 +208,10 @@ fn answers_asks_as_frames() {
     assert_eq!(refused[0], REFUSED);
     assert!(String::from_utf8_lossy(&refused[5..]).contains("signs no"));
     let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
-    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][1]["sealed"]), b"kuraa-settings-key"]))[0], NO);
+    // Sealed to a box key: refused for the host (0871); to an X-Wing key, and not opening, none.
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][1]["sealed"]), b"kuraa-settings-key"]))[0], REFUSED);
+    let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[x.as_bytes(), &bytes(&v["opens"][1]["sealed"]), b"kuraa-settings-key"]))[0], NO);
     // Opened for nothing the host is given: refused.
     assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][0]["sealed"]), b"kuraa-lockbox"]))[0], REFUSED);
     assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][0]["sealed"])]))[0], REFUSED);

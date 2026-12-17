@@ -5,10 +5,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
+import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, unsealAny } from '../src/sealing.js';
 import { SettingsKeys, boxMessage, boxesSaid, keyNowMessage, openWithBackup, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
 import { backupXwingOf } from '../src/peers/backupXwing.js';
-import { xwingKeys } from '../src/boxKey.js';
+import { sealToKey, xwingKeys } from '../src/boxKey.js';
+import { xwingWord } from '../src/peers/xwingNamed.js';
+import { xwingMake } from '../src/signerCore.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
 const before = process.env.KURAA_PERSON;
@@ -71,15 +73,18 @@ describe('the settings key on one computer', () => {
     expect(existsSync(join(sealKeyFile(), '.'))).toBe(true);
   });
 
-  it('seals to a box key that only its secret half opens', async () => {
+  it('seals to an X-Wing key that only its secret half opens, for what it was sealed for; to a box key, nothing (0871)', async () => {
     as(temp());
-    const box = await boxKeys();
-    expect((await boxKeys()).publicKey.equals(box.publicKey)).toBe(true);
+    const xwing = await xwingKeys();
     const key = await ensureSealKey();
-    const sealed = sealTo(box.publicKey, key);
-    expect(openSealedTo(box, sealed, 'kuraa-settings-key')!.equals(key)).toBe(true);
+    const sealed = sealToKey(xwing.publicKey.toString('hex'), key, 'kuraa-settings-key');
+    expect(openSealedTo(xwing, sealed, 'kuraa-settings-key')!.equals(key)).toBe(true);
+    expect(openSealedTo(xwing, sealed, 'kuraa-account-vault')).toBeNull();
+    const box = await boxKeys();
+    expect(() => sealToKey(box.publicKey.toString('hex'), key, 'kuraa-settings-key')).toThrow(/box key/);
+    expect(() => openSealedTo(box, sealed, 'kuraa-settings-key')).toThrow(/box key/);
     as(temp());
-    expect(openSealedTo(await boxKeys(), sealed, 'kuraa-settings-key')).toBeNull();
+    expect(openSealedTo(await xwingKeys(), sealed, 'kuraa-settings-key')).toBeNull();
   });
 });
 
@@ -101,6 +106,8 @@ describe('the settings key among your computers', () => {
   }
   const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
   const sign = (m: Buffer, k: { secretKey: Buffer }) => crypto.sign(m, k.secretKey).toString('hex');
+  /** Your computers' X-Wing keys as your identity named them (0755): here, each as the computer says it in the store. */
+  const namedIn = (s: { text: () => string }) => async () => new Map(Object.entries(readKeys(s.text()).boxes).flatMap(([k, v]) => (v.xwing ? [[k, v.xwing] as [string, string]] : [])));
 
   it('reaches another computer of yours by its box key, not a key that is not yours, and is made anew without one removed', async () => {
     const s = store();
@@ -109,7 +116,7 @@ describe('the settings key among your computers', () => {
     // Yours: A's and B's keys; C's is not (another's, or a server's), though it puts its box in your store.
     let yours = new Set([hex(sa), hex(sb)]);
     const changed: string[] = [];
-    const keys = (dir: string, signing: typeof sa, name: string) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => void changed.push(name), log: () => undefined });
+    const keys = (dir: string, signing: typeof sa, name: string) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), xwings: namedIn(s), changed: async () => void changed.push(name), log: () => undefined });
     const [ka, kb, kc] = [keys(a, sa, 'A'), keys(b, sb, 'B'), keys(c, sc, 'C')];
 
     as(a);
@@ -157,23 +164,28 @@ describe('the settings key among your computers', () => {
     const yours = new Set([hex(sa), hex(sb)]);
     as(b);
     const bBox = (await boxKeys()).publicKey.toString('hex');
+    const bXwing = (await xwingKeys()).publicKey.toString('hex');
     // Your identity's statement for B names B's own box.
     const stated = async () => new Map([[hex(sb), new Set([bBox])]]);
-    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated, changed: async () => undefined, log: () => undefined });
-    // Someone with B's signing key says another box is B's (one they hold), signed by B's key.
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated, xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
+    // Someone with B's signing key says another box is B's (one they hold), with an X-Wing key, signed by B's key.
     as(temp());
     const other = (await boxKeys()).publicKey.toString('hex');
-    await s.changeKeys({ boxes: { [hex(sb)]: { box: other, proof: sign(boxMessage(other), sb) } } });
+    const theirXwing = (await xwingKeys()).publicKey.toString('hex');
+    const said = (box: string, xwing: string) => ({ box, proof: sign(boxMessage(box), sb), xwing, xwingProof: xwingWord(sb, xwing) });
+    await s.changeKeys({ boxes: { [hex(sb)]: said(other, theirXwing) } });
     as(a);
     await ensureSealKey();
+    // A says its own X-Wing key first, which your identity then names: sealed to it the next time round.
+    await ka.sync();
     await ka.sync();
     expect(Object.keys(readKeys(s.text()).sealedFor)).toEqual([hex(sa)]);
-    // B's own box, as its statement names it: sealed to.
-    await s.changeKeys({ boxes: { [hex(sb)]: { box: bBox, proof: sign(boxMessage(bBox), sb) } } });
+    // B's own box, as its statement names it: sealed to its X-Wing key (0871).
+    await s.changeKeys({ boxes: { [hex(sb)]: said(bBox, bXwing) } });
     await ka.sync();
-    expect(readKeys(s.text()).sealedFor[hex(sb)]?.box).toBe(bBox);
+    expect(readKeys(s.text()).sealedFor[hex(sb)]?.box).toBe(bXwing);
     // Made anew, the same: to the box the statement names alone.
-    await s.changeKeys({ boxes: { [hex(sb)]: { box: other, proof: sign(boxMessage(other), sb) } } });
+    await s.changeKeys({ boxes: { [hex(sb)]: said(other, theirXwing) } });
     await ka.anew([]);
     expect(Object.keys(readKeys(s.text()).sealedFor)).toEqual([hex(sa)]);
   });
@@ -184,7 +196,7 @@ describe('the settings key among your computers', () => {
     const [a, b, c] = [temp(), temp(), temp()];
     const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
     const yours = new Set([hex(sa), hex(sb)]);
-    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     const [ka, kb] = [keys(sa), keys(sb)];
     as(a);
     const first = await ensureSealKey();
@@ -206,8 +218,8 @@ describe('the settings key among your computers', () => {
     const at = Date.now() + 10 * 365 * 24 * 3600_000;
     s.write('settings-key', { id, by: hex(sc), sig: sign(keyNowMessage(id, hex(sc), at), sc) }, at);
     as(b);
-    const box = (await boxKeys()).publicKey.toString('hex');
-    const sealed = sealTo(Buffer.from(box, 'hex'), theirs);
+    const box = (await xwingKeys()).publicKey.toString('hex');
+    const sealed = sealToKey(box, theirs, 'kuraa-settings-key');
     s.write(`settings-key-for:${hex(sb)}`, { id, sealed, box, by: hex(sc), sig: sign(sealedForMessage(hex(sb), box, id, sealed), sc) }, at);
     as(b);
     await kb.sync();
@@ -225,7 +237,7 @@ describe('the settings key among your computers', () => {
     const { s, b, sb, sc, yours, kb, first } = await yoursAndAServerDevice();
     const theirs = keyId(crypto.randomBytes(32));
     const far = Date.now() + 10 * 365 * 24 * 3600_000;
-    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, stated: statedIn(s), cut: async () => new Set([hex(sc)]), changed: async () => undefined, log: () => undefined });
+    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, stated: statedIn(s), cut: async () => new Set([hex(sc)]), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     as(b);
     s.write('settings-key', { id: theirs, by: hex(sc), sig: sign(keyNowMessage(theirs, hex(sc), far), sc) }, far);
     // Not known here to be a server's: waited on.
@@ -256,8 +268,8 @@ describe('the settings key among your computers', () => {
     // Said to be A's, unsigned; sealed to B's box, unsigned, then said to be sealed by A but signed by no one of yours.
     s.write('settings-key', { id, by: hex(sa) }, at);
     as(b);
-    const box = (await boxKeys()).publicKey.toString('hex');
-    const sealed = sealTo(Buffer.from(box, 'hex'), theirs);
+    const box = (await xwingKeys()).publicKey.toString('hex');
+    const sealed = sealToKey(box, theirs, 'kuraa-settings-key');
     s.write(`settings-key-for:${hex(sb)}`, { id, sealed }, at);
     await kb.sync();
     expect((await readSealKey())!.equals(first)).toBe(true);
@@ -306,7 +318,7 @@ describe('the settings key among your computers', () => {
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
     const yours = new Set([hex(sa), hex(sb)]);
-    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     const [ka, kb] = [keys(sa), keys(sb)];
     // The first of your computers to seal anything: a key made, and said in your store.
     as(a);
@@ -326,7 +338,7 @@ describe('the settings key among your computers', () => {
     await kb.sync();
     expect((await kb.sealKeyNow())!.equals(first)).toBe(true);
     // Your store not open: none.
-    const closed = new SettingsKeys({ store: () => null, signing: async () => sb, mine: async () => yours, stated: async () => null, changed: async () => undefined, log: () => undefined });
+    const closed = new SettingsKeys({ store: () => null, signing: async () => sb, mine: async () => yours, stated: async () => null, xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     expect(await closed.sealKeyNow()).toBeNull();
   });
 
@@ -346,7 +358,7 @@ describe('the settings key among your computers', () => {
       },
     };
     let open = false;
-    const keysAt = () => new SettingsKeys({ store: () => (open ? flaky : null), signing: async () => sa, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
+    const keysAt = () => new SettingsKeys({ store: () => (open ? flaky : null), signing: async () => sa, mine: async () => yours, stated: statedIn(s), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     as(a);
     // Asked while your store is not open here: kept in a file, and nothing made.
     const before = keysAt();
@@ -394,7 +406,7 @@ describe('the settings key among your computers', () => {
     const { s, a, sa, sb, yours, first } = await yoursAndAServerDevice();
     const lost = crypto.keyPair();
     let cut = new Set<string>();
-    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), cut: async () => cut, changed: async () => undefined, log: () => undefined });
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), cut: async () => cut, xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     // A server device asks, unsigned, naming B, which is yours: nothing made.
     s.write('settings-key-anew', { except: [hex(sb)] }, readKeys(s.text()).currentAt + 1);
     as(a);
@@ -410,19 +422,20 @@ describe('the settings key among your computers', () => {
     expect(readKeys(s.text()).current?.id).toBe(keyId((await readSealKey())!));
   });
 
-  it('seals again to a computer whose box changed (0655)', async () => {
+  it('seals again to a computer whose X-Wing key changed (0655, 0871)', async () => {
     const { s, a, sa, sb, ka } = await yoursAndAServerDevice();
-    const box = crypto.randomBytes(32).toString('hex');
-    await s.changeKeys({ boxes: { [hex(sb)]: { box, proof: sign(boxMessage(box), sb) } } });
+    const box = readKeys(s.text()).boxes[hex(sb)]!.box;
+    const xwing = xwingMake().publicKey.toString('hex');
+    await s.changeKeys({ boxes: { [hex(sb)]: { box, proof: sign(boxMessage(box), sb), xwing, xwingProof: xwingWord(sb, xwing) } } });
     as(a);
     await ka.sync();
     const entry = readKeys(s.text()).sealedFor[hex(sb)]!;
-    expect(entry).toMatchObject({ box, by: hex(sa) });
+    expect(entry).toMatchObject({ box: xwing, by: hex(sa) });
   });
 
-  // 0755: sealed to box keys while a computer of yours says no X-Wing key (a Kuraa from before, which would seal it again
-  // to the box); once each says one your identity named, made anew once and sealed to those alone; one not named yet waited for.
-  it('seals to X-Wing keys once every computer of yours says one named, made anew once to be (0755)', async () => {
+  // 0871: sealed to X-Wing keys alone; a computer of yours whose X-Wing key your identity has not named (a Kuraa from
+  // before, saying its box alone, or one not named yet) is sealed nothing until it is.
+  it('seals to X-Wing keys alone, and to a computer whose X-Wing key is not named, nothing until it is (0755, 0871)', async () => {
     const s = store();
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
@@ -435,39 +448,30 @@ describe('the settings key among your computers', () => {
     const named = new Map([[hex(sa), aXwing]]);
     const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), xwings: async () => named, changed: async () => undefined, log: () => undefined });
     const [ka, kb] = [keys(sa), keys(sb)];
-    // B as a Kuraa from before says its box alone.
+    // B as a Kuraa from before says its box alone: sealed nothing.
     await s.changeKeys({ boxes: { [hex(sb)]: { box: bBox, proof: sign(boxMessage(bBox), sb) } } });
     as(a);
     const first = await ensureSealKey();
     await ka.sync();
-    const before = readKeys(s.text());
-    expect(before.sealedFor[hex(sb)]?.box).toBe(bBox);
-    expect(before.sealedFor[hex(sa)]?.box).toHaveLength(64);
-    // B updated: says its X-Wing key, takes the key sealed to its box; not yet named, so nothing changes.
+    expect(readKeys(s.text()).sealedFor[hex(sb)]).toBeUndefined();
+    expect(readKeys(s.text()).sealedFor[hex(sa)]?.box).toBe(aXwing);
+    // B updated: says its X-Wing key, not yet named: still nothing, and B has no key.
     as(b);
     await kb.sync();
-    expect((await readSealKey())!.equals(first)).toBe(true);
+    expect(await readSealKey()).toBeNull();
     expect(readKeys(s.text()).boxes[hex(sb)]?.xwing).toBe(bXwing);
     as(a);
     await ka.sync();
-    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
-    // Named: made anew, sealed to each X-Wing key alone.
+    expect(readKeys(s.text()).sealedFor[hex(sb)]).toBeUndefined();
+    // Named: sealed to it, the same key, which B takes.
     named.set(hex(sb), bXwing);
     await ka.sync();
     const now = readKeys(s.text());
-    expect(now.current?.id).not.toBe(keyId(first));
-    expect(now.sealedFor[hex(sa)]?.box).toBe(aXwing);
+    expect(now.current?.id).toBe(keyId(first));
     expect(now.sealedFor[hex(sb)]?.box).toBe(bXwing);
-    expect(now.sealedFor[hex(sb)]!.sealed.length).toBeGreaterThan(512);
     as(b);
     await kb.sync();
-    expect(keyId((await readSealKey())!)).toBe(now.current?.id);
-    // Once: synced again, the key stays.
-    as(a);
-    await ka.sync();
-    as(b);
-    await kb.sync();
-    expect(readKeys(s.text()).current?.id).toBe(now.current?.id);
+    expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
   it('is sealed to your backup key’s X-Wing half too, as the key changes, and your recovery key alone opens it (0806)', async () => {
@@ -478,7 +482,7 @@ describe('the settings key among your computers', () => {
     const backup = backupXwingOf(recovery);
     let named: string | null = null;
     as(temp());
-    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), backup: async () => named, changed: async () => undefined, log: () => undefined });
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), backup: async () => named, xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     const first = await ensureSealKey();
     await ka.sync();
     expect(readKeys(s.text()).backup).toBeNull();
@@ -514,7 +518,7 @@ describe('the settings key among your computers', () => {
     const backup = backupXwingOf(recovery);
     const a = temp();
     as(a);
-    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => new Set([hex(sa)]), stated: statedIn(s), backup: async () => hex(backup), changed: async () => undefined, log: () => undefined });
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => new Set([hex(sa)]), stated: statedIn(s), backup: async () => hex(backup), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     const first = await ensureSealKey();
     await ka.sync();
     const sealed = seal(first, { workspace: 'yours' }, 'thing');
@@ -523,7 +527,7 @@ describe('the settings key among your computers', () => {
     const b = temp();
     as(b);
     let cut = new Set<string>();
-    const kb = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => new Set([hex(sb)]), stated: statedIn(s), cut: async () => cut, backup: async () => hex(backup), changed: async () => undefined, log: () => undefined });
+    const kb = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => new Set([hex(sb)]), stated: statedIn(s), cut: async () => cut, backup: async () => hex(backup), xwings: namedIn(s), changed: async () => undefined, log: () => undefined });
     kb.recoveredWith(backup);
     // Not yet known whose computer sealed it there (your workspaces not here yet): nothing made anew meanwhile.
     expect(await kb.anew([hex(sa)])).toBeNull();

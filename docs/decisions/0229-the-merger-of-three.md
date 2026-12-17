@@ -4,6 +4,10 @@ area: sync
 ---
 # 0229 · Of three devices, work a merger holds is left to it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md).
+<!-- /made -->
+
 > Interprets [0077](0077-one-leader-per-room.md) (one merger for each pair, after
 > [0038](0038-equal-peers.md)), as [0099](0099-servers.md) and [0112](0112-server-hardening.md) say who that is.
 > No `PROTOCOL` bump: nothing said between devices changes, and a device of an older kuraa among them merges as

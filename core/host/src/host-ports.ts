@@ -58,6 +58,11 @@ export interface HostTimings {
    * a busy computer is not passed over for it). Tests of passing over set a short one.
    */
   stallMs?: number;
+  /**
+   * How long work this device leaves to the device that merges it (0077, 0229) waits for that device's merge before it
+   * is merged here all the same (0866). Unset: a minute. Tests of passing a merger over set a short one.
+   */
+  mergerStallMs?: number;
   /** Push to the online copies this long after the last commit (the syncs' delayMs). */
   onlineMs: number;
   /** Fetch from the online copies, merge and push, this often. */

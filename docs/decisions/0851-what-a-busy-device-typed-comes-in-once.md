@@ -5,6 +5,10 @@ changes: [0077, 0246, 0247]
 ---
 # 0851 · What a busy device typed comes in once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md).
+<!-- /made -->
+
 **Status: built.** Seen in CI on the 0.32.2 candidate: sessions.test's random test (seed 1, widened) ended with a typed
 word twice in the document. Both the session's next holder and the device that typed it had committed it, apart,
 and that device had typed on beside it. Seeds run here at random showed it again (seed 15, three times over).
@@ -70,4 +74,6 @@ Seed 15 is run by default now (77, 1, 2 and 15), as it showed the first way abov
 - Four seeds still time out, as they did before this record. Three (4, 7, 16 or 33: vitest groups them) wait for the
   rooms to be committed before a split: a device's open room never comes to its last commit. One waits for one session
   before a link is cut: two devices linked each lead a session of their own, and the third, the document opened on it,
-  has no room. Either may be a stall of the sessions themselves, not of the test.
+  has no room. Either may be a stall of the sessions themselves, not of the test. *Done in
+  [0865](0865-a-device-whose-git-is-busy-leads-no-session.md): the sessions' own, a leader whose git was busy keeping the
+  lead; 16 passed already.*

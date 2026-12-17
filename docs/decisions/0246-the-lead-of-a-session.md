@@ -6,7 +6,7 @@ changes: [0077]
 # 0246 · The lead of a session: held by one device, known to all of it, taken from one that writes nothing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) and [0851](0851-what-a-busy-device-typed-comes-in-once.md).
+> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md) and [0866](0866-a-merger-that-merges-nothing-is-passed-over.md).
 <!-- /made -->
 
 > Changes who leads a room's session and how the lead moves ([0077](0077-one-leader-per-room.md)): no longer the
@@ -305,7 +305,7 @@ commit having added it at all, to the bringing in.
   rooms: of two devices, the one with the lower key makes merges and the other takes them, and work a device's merger
   holds is left to it. A key made to sort first would be every device's merger, and one that never merges would hold
   everyone's work apart (each device's own commits still kept). Not in this change: a rule of its own is needed (who
-  merges when the one that should does not), as this one is for rooms.
+  merges when the one that should does not), as this one is for rooms. *Done in [0866](0866-a-merger-that-merges-nothing-is-passed-over.md): work left to a merger that has not merged it in a minute is merged here.*
 - **Views are not signed.** A device can say it sees devices it does not, as it can drop the edits it should pass on;
   either only delays, and a holder that is not reached writes nothing the others see, so it is passed over. *Decided against: either only delays, and a holder not reached is passed over.*
 - **A holder that commits what it should not** (the text made garbage) is what any writer can do: it is signed, in the

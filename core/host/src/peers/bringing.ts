@@ -70,6 +70,12 @@ export function rootedOps(ops: { id: string; parents: string[] }[]): Set<string>
 const PERSON_WAIT_MS = 10 * 60_000;
 /** How long a server has to take in a member's latest, as they said it, before it is fetched from them directly (0121). */
 const SERVER_CATCHUP_MS = 30_000;
+/**
+ * How long work left to the device that merges it (takesMergesOf, mergerHolds) waits for that device's merge before it
+ * is merged here all the same (0866; HostTimings.mergerStallMs): a busy computer is slow, not stalled, as for a room's
+ * holder (0246).
+ */
+const MERGER_STALL_MS = 60_000;
 
 /** What bringing work in is given of Peers' own: whether it has closed, its device data, and which devices are behind. */
 export interface BringingPort {
@@ -87,6 +93,8 @@ interface From {
   key: string;
   name: string;
   link: PeerLink | null;
+  /** Bring its work in again (its sync, or its sealed packs): once work left to its merger has waited long enough (0866). */
+  again?: () => void;
 }
 
 /** Other devices' work fetched, brought in and judged (0071). */
@@ -104,6 +112,11 @@ export class Bringing {
   private readonly againData = new Set<string>();
   /** Work waiting on a device that merges differently, already logged: `remote/branch`. */
   private readonly waiting = new Set<string>();
+  /**
+   * Work left to the device that merges it (0866), by the same key: since when, the work it was then (its wait goes on
+   * until that has come in, whatever came after it), and the timer that brings it in once it has waited long enough.
+   */
+  private readonly leftToMerger = new Map<string, { since: number; oid: string; timer?: NodeJS.Timeout }>();
   /**
    * A device's sync to try again (0071): a fetch failed, work waits for its
    * policy, or bringing something in failed. One timer per device, backing off
@@ -455,14 +468,18 @@ export class Bringing {
   private async bringIn(link: PeerLink): Promise<boolean> {
     const remote = link.remote!;
     const forwardOnly = this.takesMergesOf(link.key);
-    const from: From = { key: link.key, name: remote, link };
+    const again = () => {
+      const l = this.linkTo.get(remote);
+      if (l && l.accepted && !l.closed) void this.syncFrom(l);
+    };
+    const from: From = { key: link.key, name: remote, link, again };
     let retry = false;
     // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
     // None on a server of a sealed workspace, withheld them (0757): it carries them sealed.
     const branches = this.node.withholdsBranches(this.node.myKey) ? [] : await this.branchesOf(remote);
     for (const { branch, oid } of branches) {
       try {
-        if (await this.bringBranch(branch, oid, { key: link.key, name: link.remote ?? branch, link }, forwardOnly)) retry = true;
+        if (await this.bringBranch(branch, oid, { key: link.key, name: link.remote ?? branch, link, again }, forwardOnly)) retry = true;
       } catch (e) {
         this.host.log(`peers: bringing in ${branch} from ${remote} failed: ${(e as Error).message}`);
         retry = true;
@@ -524,15 +541,61 @@ export class Bringing {
    * devices, the middle one merged the lowest's merges as they came to it from the highest, which took them as they
    * were, and the lowest merged the middle one's merges; each made a merge the other lacked, and went on so for ever.
    */
-  private async mergerHolds(device: string, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<boolean> {
+  private async mergerHolds(device: string, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<string | null> {
     for (const l of this.node.links.values()) {
       if (l.key === device || !l.accepted || l.closed || !l.remote || l.hello?.workspace !== this.node.ws.id || !this.takesMergesOf(l.key)) continue;
       for (const tip of new Set(await tips(l, l.remote))) {
         // A commit said and not fetched yet is not here: not its ancestor, as far as git can tell.
-        if (tip && (tip === oid || (await this.host.git.isAncestor(oid, tip)))) return true;
+        if (tip && (tip === oid || (await this.host.git.isAncestor(oid, tip)))) return l.remote;
       }
     }
+    return null;
+  }
+
+  /**
+   * Whether work left to the device that merges it (`merger`: the device itself, takesMergesOf, or another that holds
+   * it, mergerHolds) has waited for its merge long enough to be merged here all the same (0866), as a room's holder that
+   * writes nothing is passed over (0246). A key made to sort first would be every device's merger, and one that never
+   * merged would hold everyone's work apart. Its wait is counted from when the work was first left to it, until that
+   * work has come in (by the merger's merge, or another way): a merger merging, slowly or while more comes, is waited
+   * for; one that merges nothing is passed over. Passed over, it makes at most one merge more than was needed, which
+   * the merger, merging again, takes in (0229's merges each way for ever needed both to merge at once, without end).
+   */
+  private async passOver(key: string, oid: string, mine: string, from: From, merger: string): Promise<boolean> {
+    const now = Date.now();
+    let w = this.leftToMerger.get(key);
+    if (!w || (await this.holds(mine, w.oid))) {
+      if (w?.timer) clearTimeout(w.timer);
+      w = { since: now, oid };
+      this.leftToMerger.set(key, w);
+    }
+    const left = w.since + this.mergerStallMs - now;
+    if (left <= 0) {
+      this.host.log(`peers: ${from.name}'s work waited ${Math.round((now - w.since) / 1000)} s for ${merger} to merge it; merged here`);
+      this.leftToMerger.delete(key);
+      return true;
+    }
+    if (!w.timer && from.again) {
+      const again = from.again;
+      const entry = w;
+      entry.timer = setTimeout(() => {
+        entry.timer = undefined;
+        if (!this.port.closed()) again();
+      }, left + 50);
+      entry.timer.unref();
+    }
     return false;
+  }
+
+  /** Work no longer left to its merger (0866): come in, or merged here. */
+  private notLeft(key: string): void {
+    const w = this.leftToMerger.get(key);
+    if (w?.timer) clearTimeout(w.timer);
+    this.leftToMerger.delete(key);
+  }
+
+  private get mergerStallMs(): number {
+    return this.host.timings?.mergerStallMs ?? MERGER_STALL_MS;
   }
 
   /** Whether `mine` holds `theirs` already (nothing to bring in), or the commit is not here. */
@@ -549,7 +612,7 @@ export class Bringing {
       // Closing: brought in no more (the write rules are let go of once syncs have stopped).
       if (this.port.closed()) return false;
       const mine = await mineNow();
-      if (await this.holds(mine, oid)) return false;
+      if (await this.holds(mine, oid)) return (this.notLeft(key), false);
       // Merging differently (0071): as for branches, only the other makes the merges.
       // What it said, fetched, or sealed (0073): its sealed packs' refs, by the key it signs with.
       const merger = async (l: PeerLink, remote: string) => {
@@ -557,12 +620,14 @@ export class Bringing {
         const sealed = signs ? await this.host.git.commitAt(`${SEALED_SPACES}${signs}/${id}/heads/${branch}`) : null;
         return [l.spaces?.[`${id}/${branch}`], await this.host.git.commitAt(`${PEER_SPACES}${remote}/${id}/heads/${branch}`), sealed];
       };
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(from.key, oid, merger)))) {
+      const leftTo = mine && !(await this.host.git.isAncestor(mine, oid)) ? (forwardOnly ? from.name : await this.mergerHolds(from.key, oid, merger)) : null;
+      if (leftTo && !(await this.passOver(key, oid, mine, from, leftTo))) {
         if (forwardOnly && !this.waiting.has(key) && this.node.mergesDiffer(from.key)) this.host.log(`peers: ${from.name} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
         this.waiting.add(key);
         return false;
       }
       this.waiting.delete(key);
+      this.notLeft(key);
       const waits = await this.policyWaits(mine || null, oid, from.key);
       try {
         if (waits.length) throw new WaitingForPolicy(waits);
@@ -656,7 +721,7 @@ export class Bringing {
     if (mine === 'unknown' || theirs === 'unknown') return true;
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
-    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link };
+    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, again: () => void this.bringSealed(by, space) };
     // Its device out, it merges nothing more: never waited for to merge this one's work (0830).
     const forwardOnly = !out && this.takesMergesOf(device);
     let retry = false;
@@ -713,8 +778,8 @@ export class Bringing {
       if (this.port.closed()) return false;
       const current = await this.host.branchName();
       const mine = await mineNow();
-      if (await this.holds(mine, oid)) return false;
       const from = source.name;
+      if (await this.holds(mine, oid)) return (this.notLeft(`${from}/${branch}`), false);
       // A copy waiting for its history (0846): its first from a device of someone in the workspace, or the sealed packs;
       // never a server's plain copy, unjudged, which a join judges (firstCopyRefused) and a fast-forward would not.
       if (!mine && this.node.isServerDevice(source.key) && !this.node.sealed && (await awaitingHistory(await this.host.git.gitDir(), branch))) return true;
@@ -731,12 +796,14 @@ export class Bringing {
         const sealed = signs ? await this.host.git.commitAt(`${SEALED_SPACES}${signs}/${everyone}/heads/${branch}`) : null;
         return [l.heads?.[branch], await this.host.git.commitAt(`refs/remotes/${remote}/${branch}`), sealed];
       };
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(source.key, oid, merger)))) {
+      const leftTo = mine && !(await this.host.git.isAncestor(mine, oid)) ? (forwardOnly ? from : await this.mergerHolds(source.key, oid, merger)) : null;
+      if (leftTo && !(await this.passOver(`${from}/${branch}`, oid, mine, source, leftTo))) {
         if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(source.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
         this.waiting.add(`${from}/${branch}`);
         return false;
       }
       this.waiting.delete(`${from}/${branch}`);
+      this.notLeft(`${from}/${branch}`);
       let outcome;
       try {
         // Waiting for the policy is known before the room's edits are committed for it (0071).
@@ -836,6 +903,8 @@ export class Bringing {
     this.retries.clear();
     for (const t of this.sealedRetries.values()) clearTimeout(t);
     this.sealedRetries.clear();
+    for (const w of this.leftToMerger.values()) if (w.timer) clearTimeout(w.timer);
+    this.leftToMerger.clear();
   }
 
   /** The fetches under way, of branches and of device data. */

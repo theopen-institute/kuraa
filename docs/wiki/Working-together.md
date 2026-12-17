@@ -257,7 +257,8 @@ devices` and `people` list them; `remove-device`, `role <person> admin|member`, 
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
 
 Merges are the same on every device, so work done apart comes together into one history (of two
-devices, the one with the lower key makes the merges). A document open on several devices is one
+devices, the one with the lower key makes the merges; work it has not merged after a minute is merged by
+the other all the same). A document open on several devices is one
 live session there, led by one of them: it alone writes the file,
 commits it and brings changes from git into it; the others' copy of the file follows git, and an
 edit made outside the app on one of them is committed there and reaches the session through the
@@ -411,6 +412,7 @@ differently on this device** beside them, as the pointer is on them ([0241](../d
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with
-the lower key makes the merges between them and the other takes them, so their histories never part.
+the lower key makes the merges between them and the other takes them, so their histories never part
+(if it has not merged after a minute, the other merges, and the two merges are merged once more).
 **Devices** in the menu marks such a device *other version*. Merges read files with every format the
 host has.

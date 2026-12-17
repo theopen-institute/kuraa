@@ -150,6 +150,9 @@ see it there, and your other computers offer it.
 - **Workspaces you are in but do not own** are not offered to your servers: only the owner invites a server. *Decided against: only the owner invites a server.*
 - **Your identity's key replaced** (its recovery key, `kel.ts`): the entries sealed under the old one no longer open,
   and nothing holds them open to seal again (as 0376's are, from what each computer holds). Each server is paired
-  again; its old pairing ended there with `server unpair`.
+  again; its old pairing ended there with `server unpair`. *Settled by
+  [0454](0454-one-place-holds-your-identity.md): your servers are sealed with your settings key, not one made
+  from your identity's, and a rotation or a recovery seals them again with the new one (yourServers.ts, `reseal`); each
+  server takes your identity's longer log (0473), so none is paired again.*
 - **The People list's offer is the owner's alone**, as *Add a server…* is; a server of yours shown there is one not in
   the workspace's list of servers. One taken out before is offered again: handing it the workspace invites it back. *Decided against: the owner's alone, as Add a server… is.*

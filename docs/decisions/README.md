@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 131 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 131 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 132 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 51 records
@@ -719,7 +719,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md) |
-| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
@@ -777,6 +777,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done |
 | [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
+| [0869](0869-a-claim-leaves-once-it-is-held.md) | A claim leaves once its notice is held | done |
 
 ## Hosts, hubs and servers
 

@@ -5,7 +5,7 @@ area: people
 # 0689 · Continuity carried further
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md) and [0753](0753-recovery-made-simple.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) and [0869](0869-a-claim-leaves-once-it-is-held.md).
 <!-- /made -->
 
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place) and

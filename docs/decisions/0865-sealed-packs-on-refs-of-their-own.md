@@ -114,6 +114,15 @@ and the libraries, stay; the pack logs' store goes.
 
    A device that let go of past versions never writes one (0756, *Whole copies* 7): its chain stays whole by its
    parents. How soon one comes, step 1 says.
+
+   **A whole pack stands on its own.** It builds on nothing, so every object its branches reach is in it (its
+   `large/…` blobs aside, which its tree names). Its device checks so before it seals it, by the pack alone, not by
+   its own history; and a reader checks so again as it takes one in, in a quarantine that sees the pack alone, not the
+   reader's own objects: else a reader that has the history would never see a hole, only a device new to the space
+   would, by refusing it. A whole pack with a hole (a fault, or a device whose history is damaged) is refused, and said
+   in the workspace's Health with whose chain it is; the chain is read no further, and its device mends its history
+   from a whole copy (0826, 0860) before it writes another. Carriers check nothing of it, opening nothing: a broken
+   chain costs them only room, within its signer's budget.
 8. **A device builds on the furthest tip of its own ref.** Before it appends, a device takes its own ref as the devices
    it meets hold it. Where one is ahead of its own (a device brought back from a backup, or one that lost its sealed
    repository), it takes that tip, and seals what it has not passed on again on top of it: the sealed commits are
@@ -145,8 +154,11 @@ parents stays until that chain's next whole pack.
 
 A device that reads the space opens, from where it left each ref, each new commit's `envelope`, its parents before it
 (as git walks a history, oldest first), waits until the commits it `builds` on are in the history, opens its `pack`,
-takes it in through a quarantine and checks what it reaches (`takePack`, `checkReached`), and sets
-`refs/kuraa/sealed-spaces/<signer>/<space>/heads/<branch>` as now. From there nothing changes: the work is brought into
+takes it in through a quarantine and checks what it reaches (`takePack`, `checkReached`; a whole pack by itself
+alone, item 7), and sets `refs/kuraa/sealed-spaces/<signer>/<space>/heads/<branch>` as now. Packs from different
+devices never match byte for byte (each packs what its branches reach, git chooses its deltas, every blob has its own
+nonce), and need not: their objects are named by their hashes, each checked as it is taken in, so what two packs both
+hold is the same, and each commit in them is still signed by whoever made it. From there nothing changes: the work is brought into
 the space (bringing.ts) and judged commit by commit, by its signer's cut, at the write gate (gate.ts).
 
 ### What the chains hold
@@ -233,7 +245,7 @@ others; step 7 ends the trial.
    time, the checks of *Taking a sealed ref*, the budget.
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
-6. **Whole packs** (item 7).
+6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

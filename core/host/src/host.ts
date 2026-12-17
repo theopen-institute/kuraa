@@ -522,7 +522,7 @@ export class Host implements HostPorts, HostServed {
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    // And the host halves of the features the kind names alone (0876: a notes workspace keeps Search, which changes no note).
+    // And the host halves of the features the kind names alone (0878: a notes workspace keeps Search, which changes no note).
     this.features = new HostFeatures(this.featurePort(), kind ? (options.features ?? []).filter((f) => kind.features.includes(f.id)) : options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();

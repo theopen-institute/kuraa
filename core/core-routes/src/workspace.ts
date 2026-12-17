@@ -12,10 +12,10 @@ import type { Asker } from './files.js';
 export interface WorkspaceParameters {
   /**
    * How a document is known: `title`, by its header's title, its file a slug of it (0022); `file`, by its file's name,
-   * which is its title as typed (0876): no title line in it, ＋ asking the title first, no blank page.
+   * which is its title as typed (0878): no title line in it, ＋ asking the title first, no blank page.
    */
   naming: 'title' | 'file';
-  /** Where the workspace's search is: `view`, opened over the files by the magnifier (0276); `built-in`, its field above the files always (0876). */
+  /** Where the workspace's search is: `view`, opened over the files by the magnifier (0276); `built-in`, its field above the files always (0878). */
   search: 'view' | 'built-in';
 }
 

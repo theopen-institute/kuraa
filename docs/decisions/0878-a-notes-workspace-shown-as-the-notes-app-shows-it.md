@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0601]
 ---
-# 0876 · A notes workspace shown as the notes app shows it
+# 0878 · A notes workspace shown as the notes app shows it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
 > Changed by [0877](0877-workspace-parameters.md).

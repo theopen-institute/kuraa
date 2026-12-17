@@ -100,7 +100,7 @@
 .sidebar-search-clear { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--selected); color: var(--muted); }
 .sidebar-search-clear:hover:not(:disabled) { background: var(--border); color: var(--text); }
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Search built in above a notes workspace's files (0876): its field on a line of its own under the bar, as wide as the bar's inside. */
+/* Search built in above a notes workspace's files (0878): its field on a line of its own under the bar, as wide as the bar's inside. */
 .sidebar-search-line { display: flex; flex: none; padding: 0 var(--sp-8) var(--sp-6) var(--sp-12); }
 .sidebar-search-view { padding-top: var(--sp-4); }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }

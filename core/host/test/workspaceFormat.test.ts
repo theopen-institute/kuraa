@@ -163,7 +163,7 @@ describe('a notes workspace (0601 §2)', () => {
     running = await startHost({ dir, timings: FAST });
     await until(async () => (await make('c.md')).status, (s) => s === 201, 'saving as a notes workspace');
   });
-  it('names each note by its file, and keeps Search alone of the host halves it is given (0876)', async () => {
+  it('names each note by its file, and keeps Search alone of the host halves it is given (0878)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
     await initWorkspace(dir, 'Notes', { kind: NOTES });
     writeFileSync(join(dir, 'Harbour plan.md'), '---\ntitle: Not this\n---\n\nTides at the harbour.\n');

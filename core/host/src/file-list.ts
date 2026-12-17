@@ -128,7 +128,7 @@ export class FileList {
       }
     }
     if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    // A workspace whose documents are named by their files (0877; a notes workspace's, 0876): a document's title is its
+    // A workspace whose documents are named by their files (0877; a notes workspace's, 0878): a document's title is its
     // file's name, as the notes app has it, whatever its header says.
     if (type.header?.title) entry.title = this.host.parameters().naming === 'file' ? noteTitle(path) : found.title;
     if (found.icon) entry.icon = found.icon;

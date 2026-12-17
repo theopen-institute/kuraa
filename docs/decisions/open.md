@@ -1149,9 +1149,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
 
-### [0876](0876-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
+### [0878](0878-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
 
-*Not decided* ([Not decided](0876-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
+*Not decided* ([Not decided](0878-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
 
 - Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
 - Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.

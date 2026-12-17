@@ -26,7 +26,16 @@ said.signs = v.signs.map((ask: { role: 'identity' | 'device'; key: 'ada' | 'devi
   }
 });
 const box = { publicKey: b(v.keys.box.publicKey), secretKey: b(v.keys.box.secretKey) };
-said.opens = v.opens.map((o: { sealed: string; plain: string | null }) => (openSealed(box, b(o.sealed), 'kuraa-settings-key')?.toString('hex') ?? null) === o.plain);
+// Refused, whatever was sealed to the box key (0871): an X25519 box binds no purpose, so the host is given nothing from one.
+const refused = (f: () => unknown) => {
+  try {
+    f();
+    return false;
+  } catch (err) {
+    return err instanceof SignRefused;
+  }
+};
+said.opens = v.opens.map((o: { sealed: string }) => refused(() => openSealed(box, b(o.sealed), 'kuraa-settings-key')));
 const { workspace: w, space, later, earlier, block } = v.space;
 const l = openLockboxWith(box, b(later.lockbox), w, space, later.id);
 const e = l && openBack(l, b(earlier.sealedBack), b(earlier.ad), w, space, earlier.id);
@@ -39,7 +48,8 @@ const big = Buffer.alloc(1 << 20, 7);
 const seal = sealBlock(a, Buffer.from('p'), big);
 said.sealed = !big.equals(Buffer.alloc(1 << 20, 7)) && openBlock(a, Buffer.from('p'), big, seal) && big.equals(Buffer.alloc(1 << 20, 7));
 said.back = openBack(c, sealBack(c, a, Buffer.from('ad')), Buffer.from('ad'), w, 'notes', a) === a;
-said.lockbox = openLockboxWith(box, sealLockbox(a, v.keys.box.publicKey), w, 'notes', a) === a;
+// Nothing sealed to a box key there either (0871); a lockbox sealed so before still opens (space, above).
+said.lockbox = refused(() => sealLockbox(a, v.keys.box.publicKey));
 try {
   s.sign('device', '00'.repeat(32), Buffer.from('kuraa-policy\0x'));
   said.unheld = false;

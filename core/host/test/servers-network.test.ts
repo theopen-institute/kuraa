@@ -12,6 +12,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { createPerson, type Person } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { backupXwingHere } from '../src/peers/backupXwing.js';
 import { backupNamed } from '../src/peers/backupKey.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
@@ -734,15 +735,23 @@ describe('a server in a workspace (0099)', () => {
     await new Promise((r) => setTimeout(r, 1000));
     await stop(a);
 
-    // Bo joins by it, only the server online, which holds none of the history in the clear: he reads it at once.
-    const bo = await person('Bo');
+    // Bo joins by it, only the server online, which holds none of the history in the clear: he reads it at once. His
+    // device's keys its own, beside his person (the other hosts here share this process's): with Ada's, it would open
+    // her lockboxes, and never need the link's key.
+    const boFile = join(tmp('bo-person'), 'person.json');
+    const bo = await createPerson('Bo', boFile);
+    const boKeys = new PersonKeys(boFile);
     const boKey = crypto.keyPair();
-    const dirB = await join_(link, bo, boKey, 'bee');
+    const dirB = join(tmp('bee'), 'notes');
+    await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee') });
     const onBo: string[] = [];
-    await start(dirB, bo, boKey, onBo);
+    const shown = log('bee');
+    hosts.push(await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true }, log: (m) => { onBo.push(m); shown?.(m); } }));
     await until(() => read(dirB, 'notes.md') === NOTES, 45_000, 'the workspace’s history on Bo’s device, by the key in the link');
     // By the key in the link: no member was online to seal it for him (said as it opens, the packs read meanwhile).
-    await until(() => onBo.some((m) => m.includes('opened by the key in the link')), 10_000, 'Bo’s device saying the link’s key opened it');
+    await until(() => onBo.some((m) => m.includes('opened by the key in the link')), 10_000, 'Bo’s device saying the link’s key opened it').catch((e: Error) => {
+      throw new Error(`${e.message}; Bo's device said:\n${onBo.filter((m) => /key|lockbox|sealed|history|space/i.test(m)).slice(-40).join('\n')}`);
+    });
   }, 180_000);
 
   it('is not joined through where the copy it offers holds a change no one who may made', async () => {

@@ -51,10 +51,13 @@ and the libraries, stay; the pack logs' store goes.
 3. **A sealed commit** is a commit as git writes it:
    - its tree: `envelope`, the pack in sealed blobs of at most 8 MiB each (`pack/0001`, `pack/0002`, …), and
      `large/…`, a sealed blob for each large file version the pack leaves out (item 6);
-   - its parent: the ref's last commit. A chain's first commit, where its pack builds on what the device took from
-     another device's chain (0757), has that chain's commit for its parent; else it holds a whole pack and has none.
-     So what a chain needs to be opened is always in its git ancestry: fetching a chain brings it, and collecting
-     never takes it while the chain is kept;
+   - its parents, as a merge commit's: first the ref's last commit (none for a chain's first); then, for each other
+     device's chain whose work this device took in since its last push, the commit of that chain it took it from. Its
+     pack builds on all of them, so it holds only what this device added: work one device wrote is carried once, in
+     its own chain, not again in the chain of each device that merged it (as each pack log carries it now, its packs
+     building on its own last pack alone). A chain's first commit builds on the chains it took the space from (0757),
+     or holds a whole pack and has no parent. So what a pack needs to be opened is always in its git ancestry:
+     fetching a chain brings it, and collecting never takes it while the chain is kept;
    - signed as the device's commits are now (signing.ts: git's SSH signature, `gpgsig`), so `git log --show-signature`
      checks it, given the allowed-signers file;
    - its author and committer the device's key, never a name, and their time zero: a carrier learns when it was given
@@ -64,7 +67,8 @@ and the libraries, stay; the pack logs' store goes.
    device's key, and its name in the tree, so a blob opens only where it was sealed. The epochs, lockboxes and
    keyring (spaceKeyring.ts) do not change.
    - The `envelope` opens to what an envelope says now: the branches the pack leaves the space at (`refs`), the
-     commits it builds on (`builds`), and in the everyone-space the device's shelves (`data`).
+     commits it builds on (`builds`: what its own last pack and each chain it names as a parent left the space at),
+     and in the everyone-space the device's shelves (`data`).
    - The `pack/…` blobs, put together in order, open to a thin git pack, from `builds` to `refs`, written as now
      (`writePack`).
 5. **Moving them is fetching them, a blob at a time.** A device says its sealed refs as it says its branches, in the
@@ -87,12 +91,18 @@ and the libraries, stay; the pack logs' store goes.
    versions go fetches them back this way, from any device that holds the sealed repository. `large`, `away`, `lent`
    and the block proofs go; checks that a carrier still holds what a device let go of stay what they are, hash
    challenges (letGo.ts), asked of a blob.
-7. **Whole packs.** A chain of thin packs grows as the history does, and a chain begun on another's keeps that one's
-   commits as long as it is kept (item 3). So once the packs since a chain's last whole pack come to as much as one
-   would (as snapshots come now), its device replaces the chain by one commit with no parent and a pack of the whole
-   space (`Kuraa-Sealed: whole`), its previous tip kept on `refs/sealed-before/…` until its next. That is the one move
-   that is not a fast-forward. A device that let go of past versions never writes one (0756, *Whole copies* 7): its
-   chain stays whole by its first parent. How soon one comes, step 1 says.
+7. **Whole packs.** A chain of thin packs grows as the history does, and keeps the chains it names as parents as long
+   as it is kept (item 3). So once the packs since a chain's last whole pack come to as much as one would (as snapshots
+   come now), its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its previous tip kept
+   on `refs/sealed-before/…` until its next. That is the one move that is not a fast-forward.
+   - Its pack is the whole history, not the files as they are: every commit the space's branches reach, back to the
+     first, as 0073's snapshots were.
+   - Its tree names again every `large/…` blob of the chain that those commits still reach: the same blobs, by their
+     ids, so nothing is sealed or sent again, and git keeps them.
+   - What no branch reaches any more (a branch taken away or forced back) is left out, as a collection leaves it.
+
+   A device that let go of past versions never writes one (0756, *Whole copies* 7): its chain stays whole by its
+   parents. How soon one comes, step 1 says.
 8. **A device builds on the furthest tip of its own ref.** Before it appends, a device takes its own ref as the devices
    it meets hold it. Where one is ahead of its own (a device brought back from a backup, or one that lost its sealed
    repository), it takes that tip, and seals what it has not passed on again on top of it: the sealed commits are
@@ -108,7 +118,7 @@ sets `refs/sealed/<space>/<device>` only:
 - where each new commit is signed by that device's signing key now;
 - where that device's person reads the space now;
 - within what it keeps of that signer (CARRY_MOST), counted as the bytes its refs reach in the sealed repository that
-  the chain it began on (item 3) does not.
+  the chains it names as parents (item 3) do not.
 
 **A key cut since.** A cut names commits of the plain history, and says whether a commit counts by its ancestry there
 (cuts.ts, `commitCounts`). A sealed commit is in no such ancestry, a carrier opens nothing, and a commit's time is its
@@ -117,17 +127,26 @@ device holds of a ref when its key is cut it keeps, while that key's person read
 commit signed by a cut key; a reader may, and judges each plain commit inside it by the cut, at the write gate, as now.
 
 Who passed it on does not count, as device data has it (deviceData.ts, `adoptNow`). A ref of a signer who reads the
-space no more is let go of a week after (UNREAD_GRACE_MS), and collected; what another chain reaches through its first
-parent stays until that chain's next whole pack.
+space no more is let go of a week after (UNREAD_GRACE_MS), and collected; what another chain reaches through its
+parents stays until that chain's next whole pack.
 
 ### Reading a sealed ref
 
-A device that reads the space opens, from where it left each ref, each new commit's `envelope`, oldest first and its
-first parent's chain before it, waits until the commits it `builds` on are in the history, opens its `pack`, takes it
-in through a
-quarantine and checks what it reaches (`takePack`, `checkReached`), and sets
+A device that reads the space opens, from where it left each ref, each new commit's `envelope`, its parents before it
+(as git walks a history, oldest first), waits until the commits it `builds` on are in the history, opens its `pack`,
+takes it in through a quarantine and checks what it reaches (`takePack`, `checkReached`), and sets
 `refs/kuraa/sealed-spaces/<signer>/<space>/heads/<branch>` as now. From there nothing changes: the work is brought into
 the space (bringing.ts) and judged commit by commit, by its signer's cut, at the write gate (gate.ts).
+
+### What the chains hold
+
+Together, a space's chains hold its whole history: every commit, tree and version, as each pack holds what is new
+since those it builds on, and a whole pack the history entire. So a carrier is a whole copy of each space it carries,
+which it cannot read. Until a chain's next whole pack it holds a little more: work no branch reaches any more.
+
+A chain let go of (its signer reads the space no more) takes with it only what no one else took in: what readers took
+in is in their histories, and in their own later packs or their parents. A device's own history keeps its work either
+way.
 
 ## What is git's, and what is Kuraa's
 
@@ -144,8 +163,9 @@ signed, held by seeds that store them (0073, *Elsewhere*).
 
 ## What a device that does not read sees
 
-The sealed refs it is given: which space and device each is, how many commits, how large each blob is, which chain a
-chain began on, and when it was given each (their own times are zero). That is about what a pack log shows now (its
+The sealed refs it is given: which space and device each is, how many commits, how large each blob is, which other
+devices' pushes each push built on (its parents: roughly, whose work a device took in before it pushed), and when it
+was given each (their own times are zero). That is about what a pack log shows now (its
 length, its blocks' sizes, when it grows). Branch names, commits and files are inside the sealed blobs.
 
 ## What does not change
@@ -161,12 +181,15 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
    MB in one workspace, 2026-12-17):
    - its history packed as thin packs at the pace Kuraa commits (30 s idle, 5 min most, `DEFAULT_TIMINGS`): the
      chains' bytes beside the pack logs', month by month, and when item 7's whole packs come;
+   - the same with packs building on their own last pack alone, to show what the parents of item 3 save, beside what
+     they tell a carrier;
    - how many sealed objects a busy day makes, and what a repack of the sealed repository costs;
    - how long a new device takes to fetch and open the chains, over a link that breaks;
    - what Hypercore does for the pack logs that becomes Kuraa's code again (a chain checked as only growing, sparse
      and resumable fetching, clearing), and about how much code each is.
 2. **The write side:** the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
-   on the device's ref, built on its furthest tip (item 8); the sealed repository repacked in housekeeping.
+   on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
+   housekeeping.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
    time, the checks of *Taking a sealed ref*, the budget.
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
@@ -180,6 +203,7 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
 ## Not decided
 
 - Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
+- Whether what the parents of item 3 save is worth what they tell a carrier of who took in whose work (step 1).
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
   carriers.
 - Whether the sealed repository is served on the link as a second service or as a field of the first.

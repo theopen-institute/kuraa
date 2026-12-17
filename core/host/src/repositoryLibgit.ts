@@ -29,6 +29,7 @@ import {
   type RefUpdate, type PackLeaving, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
+import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
@@ -158,13 +159,22 @@ export class LibgitRepository implements Repository {
   private async repo(): Promise<EsRepository> {
     if (this.opened) {
       const n = (callsOf.get(this.opened) ?? 0) + 1;
-      if (n > LibgitRepository.reopenAfter) {
-        this.opened = null;
-        this.kept = null;
-      } else callsOf.set(this.opened, n);
+      if (n > LibgitRepository.reopenAfter) this.dropOpened();
+      else callsOf.set(this.opened, n);
     }
     if (!this.opened) this.opened = await this.lg.openRepository(this.dir);
     return this.opened;
+  }
+
+  /**
+   * The repository opened let go of, to be opened again when next asked for, and garbage collected soon (0864): what
+   * libgit2 keeps for it (its walks, its object cache, its files) is freed only when it is collected.
+   */
+  private dropOpened(): void {
+    if (!this.opened) return;
+    this.opened = null;
+    this.kept = null;
+    collectSoon();
   }
 
   /**
@@ -246,8 +256,7 @@ export class LibgitRepository implements Repository {
     this.program?.close();
     for (const r of this.merging.values()) r.close();
     this.merging.clear();
-    this.opened = null;
-    this.kept = null;
+    this.dropOpened();
   }
 
   /** Whether the bounds on building a pack are in the repository's settings (boundPacks), as asked once. */
@@ -381,8 +390,7 @@ export class LibgitRepository implements Repository {
       }
     });
     if (/^core\./i.test(key)) {
-      this.opened = null;
-      this.kept = null;
+      this.dropOpened();
       this.asStored = false;
     }
   }
@@ -1670,11 +1678,9 @@ export class LibgitRepository implements Repository {
 
   /** The repository opened again, here and in each repository for merging made from this one. */
   private reopen(): void {
-    this.opened = null;
-    this.kept = null;
+    this.dropOpened();
     for (const r of this.merging.values()) {
-      r.opened = null;
-      r.kept = null;
+      r.dropOpened();
     }
   }
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-292 not decided and 390 left for later, in 327 records.
+294 not decided and 390 left for later, in 328 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 97
+- [Sync, history and backups](#sync-history-and-backups): 99
 - [Identity, keys and permissions](#identity-keys-and-permissions): 61
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 48
@@ -1595,6 +1595,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0861-a-phones-round-syncs-with-its-backup.md#later)):
 
 - Tried on the iPhone over days: how often a round reaches the backup in its time, from the round lines.
+
+### [0864](0864-repositories-let-go-of-are-collected.md) Repositories let go of are collected
+
+*Not decided* ([Not decided](0864-repositories-let-go-of-are-collected.md#not-decided)):
+
+- Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself, or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and…
+- The same on phones: Bare has no `gc()` to call.
 
 ## Identity, keys and permissions
 

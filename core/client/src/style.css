@@ -1149,26 +1149,28 @@ button.device-tag:disabled { cursor: progress; }
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
 .modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
+/* The Back to the list at a section's head: a phone's alone (0879), below. */
+.settings-back { display: none; }
+/* On a phone (0879: below 640px, as PHONE_QUERY says) the list of sections and the section shown are two screens, as a
+   phone's own settings are: the list first where no section was asked for (its rows the computer's, name and what it is
+   about, each with › at its right as a row that opens a screen), the section in its place once a row is tapped, with
+   ‹ Settings at its head. The window is the whole screen (0345), within what the notch and the home bar leave. */
 @media (max-width: 640px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: var(--sp-8); border-radius: var(--r-10) var(--r-10) 0 0; }
-  .settings-nav-head, .settings-tab-about, .settings-switch-label { display: none; }
-  .settings-switch { flex: none; margin: 0 0 0 auto; padding: 0; align-content: center; }
-  /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
-  .settings-nav .settings-tab { flex: none; }
-  .settings-content { border-radius: 0; }
-  /* On a phone, the whole screen (0345), as its settings are: within what the notch and the home bar leave. The row of
-     tabs fades at its right, where more of them are, scrolled to. Under the clock and battery, the row of tabs' own
-     colour (its padding, not the window's), and the fade onto that colour too, so the top reads as one band. */
+  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .settings-nav { display: none; border-right: 0; border-radius: 0; padding: calc(var(--sp-18) + env(safe-area-inset-top)) var(--sp-12) var(--sp-12); gap: 0; }
+  .settings.list-shown .settings-nav { display: flex; }
+  .settings.list-shown .settings-content { display: none; }
+  .settings-nav .settings-tab { position: relative; padding: var(--sp-10) var(--sp-32) var(--sp-10) var(--sp-12); border-radius: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
+  .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }
+  .settings-nav .settings-tab-about { font-size: var(--fs-13); }
+  .settings-content { border-radius: 0; padding-top: calc(var(--sp-12) + env(safe-area-inset-top)); }
+  .settings-back { display: inline-block; justify-self: start; margin: 0 0 var(--sp-4) calc(-1 * var(--sp-4)); font-size: var(--fs-15); }
   dialog.modal-backdrop > .modal.settings {
     width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
   .settings-layout { background: var(--bg); }
-  .settings-nav {
-    border-radius: 0; padding-top: calc(var(--sp-8) + env(safe-area-inset-top)); padding-right: var(--sp-32);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
 }
 .settings-done { align-items: center; }
 /* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */

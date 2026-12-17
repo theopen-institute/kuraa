@@ -5,6 +5,10 @@ changes: [0064, 0304]
 ---
 # 0483 · Settings opens at You, however it is opened
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-07); built.** It changes [0064](0064-four-kinds-of-settings.md)'s ⌘,
 (at what is in front of you) and widens [0304](0304-the-sidebars-settings-open-at-you.md) from the sidebar's ⚙ to
 every way of opening Settings.

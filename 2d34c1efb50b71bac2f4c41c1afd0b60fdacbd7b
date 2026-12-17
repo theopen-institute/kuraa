@@ -1,0 +1,23 @@
+Kuraa-Release: v0.32.6
+
+Devices on 0.32.0 to this version work together, live and through sync. Servers update themselves within hours.
+
+## New
+
+- **Give a workspace back to its owner** (0862). If you claimed a workspace in the place of an owner who lost their identity, **Invite Ada back as its owner…** (in the claim's last step, and under People) makes a link for one person. Whoever joins by it gets back the owner's places and the owner's role, and you stay an admin.
+- **Health warns when only your own devices keep a workspace** (0862): no one else is in it, and it has no server and no personal backup. Lose those devices and it is gone, recovery key or not. Add a server or a personal backup.
+- **Health lists what was changed from a server** (0870). For the owner and admins, a workspace's Health now lists changes to the workspace itself made in the last 30 days by someone signed in to a server: who did it, on which server, and what changed. The server's sign-in page now says plainly that, while you use it, a server holds your keys and acts as you, as a computer of yours would.
+- **On a phone, syncing in the background also reaches your personal backup** (0861). Your phone can now bring in what your laptop sent to the backup before it was closed, even when your other devices are off.
+
+## Changed
+
+- **Pairing words get through more networks** (0867). Words for adding a device, moving your identity or pairing a server now also go through your servers, as invite words already did. They work from a phone on mobile data, or behind a strict router. If no server holds a workspace, its invite dialog says so, and says why a server helps.
+- **Claiming ownership of a workspace, or going on in someone's claim, waits until the people connected have heard** (0869), for up to 15 seconds, before your copy goes its own way. Before, it waited a moment and left, and on a slow connection those who stayed might never have heard of the claim.
+- **Signing in with your recovery key says when your settings do not come back** (0862). Your workspaces come back from a member's computer, but your preferences start afresh and your accounts' keys need entering again.
+
+## Fixed
+
+- **The desktop app's memory grew by about 50 MB an hour** while it ran. It now stays level (0864).
+- **Live editing could stop when a device was busy with its history**, or when the device in charge of merging merged nothing. Another device now takes over (0865, 0866).
+- **After you lost every device, a space only you read could not come back from a member's computer** without a server: its history was refused. It now comes back, with what your lost device last wrote in it (0863). If you made your identity before 0.30, and your recovery key is on your device, your backup key is now set up for this without you asking (0862).
+- **Damaged history is now mended**, not only reported. Kuraa fetches it again from a device or server that keeps the whole history. Before, a damaged file could even be reported as mended when it was not (0860).

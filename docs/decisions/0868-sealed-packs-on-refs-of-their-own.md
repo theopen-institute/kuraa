@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: decided
 area: sync
 changes: [0073, 0756, 0757, 0769, 0859]
 ---
@@ -8,9 +8,10 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
 > top of git. Is there a more git-native way to handle it?"*, then *"I'm really trying to avoid building complex
 > architectures on top of what already exists. Is there an even more git-like way to do it?"*, and, of this record's
-> way: *"yes, write the record."*
+> way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
+> three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: proposed.** Nothing is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: decided (2026-12-17).** Step 1 measured, the same day; nothing else is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -93,8 +94,8 @@ and the libraries, stay; the pack logs' store goes.
    challenges (letGo.ts), asked of a blob.
 7. **Whole packs.** A chain of thin packs grows as the history does, and keeps the chains it names as parents as long
    as it is kept (item 3). So its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its
-   previous tip kept on `refs/sealed-before/…` until its next. That is the one move that is not a fast-forward. It
-   does so:
+   previous whole pack kept on `refs/sealed-before/…` until its next: that commit alone, not the thin packs after it,
+   as a pack log keeps its older snapshot (step 1). That is the one move that is not a fast-forward. It does so:
    - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now). Never by
      the clock: so a chain is never much more than twice the history, what is sent again stays a small share of what
      was written, a space that changes little is never packed again, and a busy one in step with what it writes;
@@ -102,10 +103,11 @@ and the libraries, stay; the pack logs' store goes.
      then this chain alone keeps that one's objects. Its device knows its chain's parents, so this costs a look.
 
    A whole pack packs the history afresh, each version's delta against the best of all the others, so it is mostly
-   smaller than the packs it replaces; a new device fetches one commit and its blobs; and once `sealed-before` goes,
-   the sealed repository's collection clears the old chain. What it costs: the whole history sent again to every
-   carrier and every device holding the chain, two copies held until the next, and one whole copy for each chain until
-   new packs share again (item 3).
+   smaller than the packs it replaces; a new device fetches one commit and its blobs; and once nothing reaches the old
+   chain (its `sealed-before` moved on, and each chain that built on it has written a whole pack since), the sealed
+   repository's collection clears it. What it costs: the whole history sent again to every carrier and every device
+   holding the chain, two copies held until the next, and one whole copy for each chain until new packs share again
+   (item 3).
    - Its pack is the whole history, not the files as they are: every commit the space's branches reach, back to the
      first, as 0073's snapshots were.
    - Its tree names again every `large/…` blob of the chain that those commits still reach: the same blobs, by their
@@ -234,6 +236,34 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
    - how long a new device takes to fetch and open the chains, over a link that breaks;
    - what Hypercore does for the pack logs that becomes Kuraa's code again (a chain checked as only growing, sparse
      and resumable fetching, clearing), and about how much code each is.
+
+   **Measured** (2026-12-17), on copies of three of the owner's workspaces: `spikes/sealed-refs/`, whose README has
+   the tables. What a carrier holds is counted as what the refs reach, as git keeps it.
+   - **Parents (item 3) make the chains small.** In the workspace 17 devices write to, the parents cut what is sent
+     from 256 to 32 MB and what a carrier holds from 238 to 30 MB. In one written by one device they halve the packs.
+     Without them, chains would hold more than the pack logs do.
+   - **Parents also keep old packs.** A chain keeps what it built on until its own next whole pack, and a device that
+     pushes a few times and goes quiet never comes to one. So in that workspace whole packs free almost nothing: a
+     carrier holds 30.4 MB of the 31.7 MB ever sent, and a new device fetches it all, where the history packs to 17.9
+     MB. About 1.7 times the history, growing as it grows; `pack-logs/` on disk there is 90 MB, 5 times.
+   - **`sealed-before` on the previous tip holds more than on the previous whole pack alone:** a fifth more where few
+     devices write, almost nothing where parents keep the old packs anyway. With parents and the previous whole pack, a
+     carrier holds 2.8, 2.7 (plus large files once) and 30.4 MB, against `pack-logs/` of 4.6, 66 and 90 MB on disk.
+   - **Large files sent once by id (item 6)** spare what git's thin packs send again: a file taken out and put back is
+     sent again, as the pack logs did. One workspace's 11 jpgs, imported three times, cost 103 MB, against 36 MB by id.
+   - **Whole packs (item 7) come about weekly** on a busy device, none on a quiet one. A new device takes one in within
+     0.2 s, against 73 s for the same history as 1,695 thin packs.
+   - **A busy day** made 552 pushes, 1.3 MB, about 2,200 sealed objects. No push came near 8 MiB without its large
+     files (the most 1.15 MB). A repack of a sealed repository as large as the busiest workspace's history took 2.7 s,
+     its collection after a whole pack 0.44 s.
+   - **Hypercore's part** becomes about 400 lines of Kuraa's code, in place of about 450 its model needs now: the
+     signed chain checked as only growing, the `kuraa-sealed-pack` service with blobs fetched one by one, held blobs
+     looked up, clearing by refs and git's collection. Corestore stays, for the policy base.
+
+   Decided from it, by the owner the same day: `sealed-before` keeps the previous whole pack alone (item 7); the
+   parents stay, what they save (8 times, where many devices write) outweighing what they tell a carrier of who took in
+   whose work; 8 MiB stays,
+   as no push comes near it and a broken link loses no more than that. **Done.**
 Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), the pack logs going on unchanged in all
 others; step 7 ends the trial.
 
@@ -265,8 +295,6 @@ others; step 7 ends the trial.
 
 ## Not decided
 
-- Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
-- Whether what the parents of item 3 save is worth what they tell a carrier of who took in whose work (step 1).
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
   carriers.
 - Whether the sealed repository is served on the link as a second service or as a field of the first.
@@ -277,4 +305,7 @@ others; step 7 ends the trial.
 
 ## Later
 
+- **A chain that keeps too much of others'.** A quiet device's chain keeps what it built on until a whole pack it never
+  comes to (step 1: about 1.7 times the history where 17 devices write). Should that grow further, item 7 could count
+  what a chain keeps of others' old commits beside its own packs, at the cost of a quiet device sending a whole history.
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, *Elsewhere*).

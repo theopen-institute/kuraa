@@ -1,0 +1,46 @@
+{
+  "name": "@kuraa-writer/site-ghost",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "site-ghost",
+    "label": "Ghost",
+    "description": "Your Ghost site, through its Admin API, for Sites to link to a workspace: its posts, pages, images and settings.",
+    "scope": "person",
+    "category": "in-and-out",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "runtimes": [
+      "node"
+    ],
+    "brings": {
+      "features": [
+        "site-ghost"
+      ]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.2",
+      "sites.kinds": "1.0"
+    },
+    "hosts": [
+      "images.unsplash.com",
+      "static.ghost.org"
+    ],
+    "may": [
+      "network"
+    ]
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/sites": "workspace:*"
+  }
+}

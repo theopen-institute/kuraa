@@ -36,6 +36,7 @@
     "components/references/src/contract.ts",
     "components/search/src/contract.ts",
     "components/sets/src/contract.ts",
+    "components/sites/src/contract.ts",
     "components/shapes/src/contract.ts"
   ],
   "tsconfig": "tsconfig.contracts.json",

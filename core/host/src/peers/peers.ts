@@ -116,6 +116,8 @@ export interface PeerOptions {
   spacesSealedOnly?: boolean;
   /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
   unsealed?: boolean;
+  /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
+  sealedRefs?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: past versions let go of, carrying kept (0756, 0829; NodeOptions.currentContent). */
@@ -291,6 +293,7 @@ export class Peers {
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
+      this.node.sealedHeard(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
       this.statusChanged();
@@ -327,6 +330,8 @@ export class Peers {
         if (this.toldUnheld) void this.dropSpaces();
       }
       this.syncData(link);
+      // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
+      this.node.sealedHeard(link);
     },
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
     sealed: (by, space) => void this.sync.bringSealed(by, space),
@@ -517,6 +522,7 @@ export class Peers {
       spacesSealedOnly: this.opts.spacesSealedOnly,
       ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.unsealed ? { unsealed: true } : {}),
+      ...(this.opts.sealedRefs ? { sealedRefs: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...(this.host.device ? { pastVersionsFacts: this.host.device.pastVersions } : {}),
       ...(this.host.pastVersions ? { pastVersions: this.host.pastVersions } : {}),
@@ -610,6 +616,16 @@ export class Peers {
     // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
     // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
     if (mine && this.node.withholdsBranches(link.key)) {
+      // Where the workspace chose sealed refs (0868, step 4): by this device's chain, as the server holds it.
+      const policy = await this.node.identity.policy();
+      if (policy.sealedRefs && policy.everyone) {
+        if (!link.heldChains) {
+          if (this.behind.delete(link.key)) this.statusChanged();
+          return null;
+        }
+        const theirs = link.heldChains.get(this.node.myKey);
+        return this.held(link, mine, await this.node.sealedHolds(policy.everyone, mine.branch, mine.commit, theirs).catch(() => false), last);
+      }
       if (!link.heldLogs) {
         if (this.behind.delete(link.key)) this.statusChanged();
         return null;
@@ -853,6 +869,11 @@ export class Peers {
   }
 
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
+  /** The workspace switched to sealed refs, by its owner (0868, *Tried first* 6). */
+  async switchSealedRefs(): Promise<void> {
+    await this.node.identity.switchSealedRefs(await this.node.signingKeyNow());
+  }
+
   async ownerReads(on: boolean): Promise<void> {
     await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
     await this.node.membersChanged();

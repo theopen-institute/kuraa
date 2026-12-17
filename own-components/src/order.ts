@@ -8,13 +8,13 @@ export const ORDER: readonly string[] = [
   'editor', 'sidebar', 'files', 'composition', 'import', 'import-notion', 'import-obsidian', 'compile', 'preview', 'search',
   'quickopen', 'outline', 'find', 'history', 'publish', 'menu-bar', 'popup-menus', 'haptics', 'notifications', 'system-search',
   'words', 'details', 'inspector', 'corkboard', 'graph', 'sets', 'sections', 'shapes', 'subdocuments', 'templates', 'onetext',
-  'annotations', 'comments', 'coding', 'khaani', 'code', 'references', 'library', 'links', 'devices', 'theme-editor',
+  'annotations', 'comments', 'coding', 'khaani', 'code', 'references', 'library', 'links', 'devices', 'sites', 'theme-editor',
   'read-aloud', 'cover', 'sync-git',
   // The formats.
   'format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-epub', 'format-office',
-  // The providers: what runs code, references, voices, block renderers, kinds of device.
+  // The providers: what runs code, references, voices, block renderers, kinds of device, kinds of site.
   'engine-r', 'env-podman', 'render-pandoc', 'tool-tinytex', 'references-zotero', 'references-file', 'voice-kokoro',
-  'voice-cloud', 'blocks-dagitty', 'blocks-mermaid', 'device-remarkable',
+  'voice-cloud', 'blocks-dagitty', 'blocks-mermaid', 'device-remarkable', 'site-ghost',
 ];
 
 const place = new Map(ORDER.map((id, i) => [id, i]));

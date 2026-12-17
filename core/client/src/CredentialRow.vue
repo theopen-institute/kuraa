@@ -70,7 +70,7 @@ async function remove() {
       <!-- Where it is kept, behind a (?) beside its name (0657). -->
       <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}<HelpTip :about="shown.credential.label"><span data-testid="credential-about">{{ keptOnServer ? S.credentials.aboutOnServer : S.credentials.about }}</span></HelpTip></h4>
       <template v-if="shown.account">
-        <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
+        <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.address"> {{ S.credentials.at(shown.account.address) }}</template><template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
         <button type="button" :disabled="!!busy" data-testid="credential-remove" @click="remove">{{ S.credentials.remove(shown.credential.label) }}</button>
         <!-- On all your computers (0206): sealed in your settings for your own computers alone. One switch (0440): on
              unless you turn it off, or where its component asks first, off until you allow it. -->
@@ -93,6 +93,17 @@ async function remove() {
       <template v-else>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>
         <form class="person-row" @submit.prevent="keep">
+          <!-- An address (0873): what the key is for, so asked first. -->
+          <input
+            v-if="shown.credential.user?.address"
+            v-model="user"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            :aria-label="shown.credential.user.label"
+            :placeholder="shown.credential.user.placeholder ?? shown.credential.user.label"
+            data-testid="credential-user"
+          >
           <input
             v-model="secret"
             type="password"
@@ -103,7 +114,7 @@ async function remove() {
             data-testid="credential-secret"
           >
           <input
-            v-if="shown.credential.user"
+            v-if="shown.credential.user && !shown.credential.user.address"
             v-model="user"
             type="text"
             autocomplete="off"

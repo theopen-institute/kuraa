@@ -10,13 +10,14 @@ export interface OwnManifest {
 }
 
 /** A provider to one of the brokers (0427), by the point it contributes to. */
-export type ProviderKind = 'code' | 'device-kind' | 'reference-source' | 'voice' | 'block';
+export type ProviderKind = 'code' | 'device-kind' | 'site-kind' | 'reference-source' | 'voice' | 'block';
 
 /** Which broker a component provides to, if it does: by the broker's point its manifest requires. */
 export function providerOf(m: OwnManifest): ProviderKind | null {
   const points = Object.keys(m.requires ?? {});
   if (points.some((p) => p.startsWith('kuraa.run.'))) return 'code';
   if (points.includes('devices.kinds')) return 'device-kind';
+  if (points.includes('sites.kinds')) return 'site-kind';
   if (points.includes('references.sources')) return 'reference-source';
   if (points.includes('read-aloud.voices')) return 'voice';
   if (points.includes('kuraa.block')) return 'block';

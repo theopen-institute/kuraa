@@ -904,11 +904,14 @@ export class Hub implements HubServed, HubParts {
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);
       steps.begin('reading whether it syncs');
-      const peerOptions = this.peerOptions();
+      // Made with its sealed work on refs of its own (0868): its peers found it so, whenever syncing starts.
+      const peerOptions = { ...this.peerOptions(), ...(e.sealedRefs ? { sealedRefs: true } : {}) };
       const peers = joined ? { ...peerOptions, node: joined } : (await shared(e.dir)) ? peerOptions : undefined;
       steps.begin('starting its host');
+      const hostOptions = this.hostOptions();
       const h = await startHost({
-        ...this.hostOptions(), dir: e.dir, init, label: e.name,
+        ...hostOptions, dir: e.dir, init, label: e.name,
+        ...(e.sealedRefs && hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, sealedRefs: true } } } : {}),
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
         notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
         // A server's (0099): nothing edits its folders.
@@ -1093,14 +1096,14 @@ export class Hub implements HubServed, HubParts {
    * A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). Handed
    * to `servers` of yours (0442), and backed up to a repository made for it by each of `backups` (0466, `backupOffers`).
    */
-  async create(name: string, servers: readonly string[] = [], backups: readonly string[] = [], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+  async create(name: string, servers: readonly string[] = [], backups: readonly string[] = [], progress?: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     // Each step said as it begins (joinStatus), so the app can say what it is waiting on: a server, or a site.
     const tell = (step: JoinStatus['step'], from?: string) => {
       if (progress) this.joining.joins.set(progress, { step, slowNetwork: false, ...(from ? { from } : {}) });
     };
     try {
       tell('making');
-      return await this.createSaying(name, servers, backups, tell);
+      return await this.createSaying(name, servers, backups, tell, o);
     } finally {
       if (progress) this.joining.joins.delete(progress);
     }
@@ -1130,8 +1133,8 @@ export class Hub implements HubServed, HubParts {
     }
   }
 
-  private async createSaying(name: string, servers: readonly string[], backups: readonly string[], tell: (step: JoinStatus['step'], from?: string) => void): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
-    const made = await this.createNow(name);
+  private async createSaying(name: string, servers: readonly string[], backups: readonly string[], tell: (step: JoinStatus['step'], from?: string) => void, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+    const made = await this.createNow(name, o);
     // Where your settings are kept (0376): it syncs from the start, so that your other computers can copy it.
     const h = this.yours && this.hosts.get(made.id)?.host;
     if (!h) return made;
@@ -1205,7 +1208,7 @@ export class Hub implements HubServed, HubParts {
     return yours && withServerSets(yours, (await this.servers?.setForYou().catch(() => null))?.sets);
   }
 
-  private createNow(name: string): Promise<HubWorkspace> {
+  private createNow(name: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
     if (this.profile.isServer) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
     // A server device (0170): a workspace made here would be on the server alone, held by no device of its own.
@@ -1223,7 +1226,7 @@ export class Hub implements HubServed, HubParts {
       await mkdir(dir, { recursive: true });
       await initWorkspace(dir, label);
       await this.places.repositoryBeside(dir);
-      await this.add({ id, name: label, dir, added: new Date().toISOString() });
+      await this.add({ id, name: label, dir, added: new Date().toISOString(), ...(o.sealedRefs ? { sealedRefs: true as const } : {}) });
       return id;
     }).then((id) => this.whenOpen(id));
   }

@@ -841,9 +841,12 @@ export class HostFeatures {
     return [...new Set([...(this.manifestHosts.get(id) ?? []), ...own])];
   }
 
-  /** What a feature's `fetch` is checked against (0417 §9), read as it is called. */
-  networkRule(id: string): NetworkRule {
-    return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id) };
+  /**
+   * What a feature's `fetch` is checked against (0417 §9), read as it is called. `reached`: the hosts of the addresses
+   * kept with its credentials (0873), where the caller can read them.
+   */
+  networkRule(id: string, reached?: () => Promise<readonly string[]>): NetworkRule {
+    return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id), ...(reached ? { reached } : {}) };
   }
 
   /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */

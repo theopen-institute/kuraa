@@ -59,6 +59,11 @@ export type PolicyOp =
    */
   | { t: 'owner-reads'; on: boolean }
   /**
+   * Its sealed work carried on refs of its own from now on (0868, *Tried first* 6): the owner's word, in a sealed
+   * workspace, that switches it as a start that chose it is; once said, said for good.
+   */
+  | { t: 'sealed-refs' }
+  /**
    * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
    * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
    * pins a genesis: nothing before it is judged again.
@@ -93,6 +98,11 @@ export interface StartState {
   sealed?: true;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: true;
+  /**
+   * Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): chosen when it is founded, and
+   * only then, while the way is experimental. Only in a sealed workspace.
+   */
+  sealedRefs?: true;
 }
 
 /** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
@@ -105,6 +115,7 @@ export function startStateText(s: StartState): string {
     ...(s.base ? { base: s.base } : {}),
     ...(s.sealed ? { sealed: true } : {}),
     ...(s.ownerReads ? { ownerReads: true } : {}),
+    ...(s.sealedRefs ? { sealedRefs: true } : {}),
   });
 }
 
@@ -140,6 +151,7 @@ function encodeOp(op: PolicyOp): string {
     case 'unpublish': return signedText('unpublish', op.id);
     case 'sealed': return signedText('sealed');
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
+    case 'sealed-refs': return signedText('sealed-refs');
     case 'start': return signedText('start', op.from, startStateText(op.state));
   }
 }
@@ -233,8 +245,10 @@ const startState = z.object({
   base: hexKey.optional(),
   sealed: z.literal(true).optional(),
   ownerReads: z.literal(true).optional(),
+  sealedRefs: z.literal(true).optional(),
 })
-  .refine((s) => !s.ownerReads || s.sealed === true);
+  .refine((s) => !s.ownerReads || s.sealed === true)
+  .refine((s) => !s.sealedRefs || s.sealed === true);
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
@@ -267,6 +281,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('unpublish'), id: publicationId }),
   z.object({ t: z.literal('sealed') }),
   z.object({ t: z.literal('owner-reads'), on: z.boolean() }),
+  z.object({ t: z.literal('sealed-refs') }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 

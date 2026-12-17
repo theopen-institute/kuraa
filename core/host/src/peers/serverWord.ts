@@ -56,6 +56,8 @@ export class ServerWord {
       // How far a sealed workspace's server holds each log of its history (0849): logs by their key alone, as many as a
       // workspace could have devices; none said, from a release before or a server of a workspace not sealed, null.
       link.heldLogs = m.logs ? new Map(Object.entries(m.logs).filter(([k]) => HEX64.test(k)).slice(0, 10_000)) : null;
+      // Where the workspace chose sealed refs (0868, step 4): each device's chain of its history, by the device's key.
+      link.heldChains = m.chains ? new Map(Object.entries(m.chains).filter(([k, v]) => HEX64.test(k) && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v)).slice(0, 10_000)) : null;
       this.ctx.shown(link);
       // Where its pages published are (0268), kept for when it is not connected.
       if (web !== this.serverWeb.get(link.key)) {

@@ -586,7 +586,8 @@ export interface BaseContext {
   download(id: string): GivenDownload;
   /**
    * The network (0417 §9): the platform's `fetch`, to a host its manifest's `hosts` or one of its credentials' `hosts`
-   * names, over https (or http to this computer, `localhost`). Rejects, saying why, without `network` in its manifest's
+   * names, or that the address kept with one of its credentials is on (`user.address`, 0873: `kuraa.host.credentials`
+   * 1.2), over https (or http to this computer, `localhost`). Rejects, saying why, without `network` in its manifest's
    * `may`, for a host neither names, and for an answer redirected to one. The only way to the network the host can
    * see: a part that uses the platform's own `fetch`, or another module, is not checked (`kuraa-component check` says
    * so of the global `fetch`).

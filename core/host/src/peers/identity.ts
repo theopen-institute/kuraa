@@ -94,7 +94,7 @@ export function changesFromServersOf(records: readonly MemberRecord[], w: { sign
 }
 
 /** The changes to a workspace itself (0174's list): who is in it, what they may do, its rules and spaces, its owner. */
-const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed']);
+const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs']);
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -1303,6 +1303,11 @@ export class Identity {
     return this.making.maySeal(key);
   }
 
+  /** The workspace switched to sealed refs (0868, *Tried first* 6): PolicyMaking.switchSealedRefs. */
+  switchSealedRefs(key: KeyPair): Promise<void> {
+    return this.making.switchSealedRefs(key);
+  }
+
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): PolicyMaking.ownerReads. */
   ownerReads(on: boolean, key: KeyPair): Promise<void> {
     return this.making.ownerReads(on, key);
@@ -1319,7 +1324,7 @@ export class Identity {
   }
 
   /** Write the policy down for a workspace just made (`fresh`): its genesis, pinned (policyMaking.ts). */
-  ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {
+  ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean; sealedRefs?: boolean } = {}): Promise<void> {
     return this.making.ensureGenesis(person, key, fresh, o);
   }
 

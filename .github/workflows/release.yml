@@ -48,7 +48,7 @@
 #           section (scripts/release-notes-part.mjs), which Kuraa's leave out
 #   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
 #           added to its draft; and its appcast, what installed copies update
-#           from (0871), signed with the updater key, added beside it
+#           from (0872), signed with the updater key, added beside it
 #   notes-ios  the iPhone app, sent to App Store Connect for TestFlight once
 #           Kuraa's release is published (0758); notes-publish does not wait for it
 #   notes-publish  its draft, once Kuraa's is published; its tag is made then,
@@ -838,7 +838,7 @@ jobs:
 
   # The Mac app (apps/notes-mac/scripts/make-app.mjs): its host built for Bare with the pinned libgit2, put together,
   # signed with the Developer ID (the hardened runtime) and notarized, as Kuraa's desktop app is; zipped (ditto keeps
-  # its links and signature) and added to its draft. Apple silicon alone, as its addons are. It updates itself (0871)
+  # its links and signature) and added to its draft. Apple silicon alone, as its addons are. It updates itself (0872)
   # where the environment holds the updater key (NOTES_UPDATER_PUBKEY, a variable, and NOTES_UPDATER_PRIVATE_KEY, a
   # secret: Sparkle's generate_keys made them): the app is built to look at the notes-updates release's appcast, and
   # the appcast naming this version, signed with the key, is added to the draft, for notes-publish to put there.
@@ -899,10 +899,10 @@ jobs:
           if [ -n "$NOTES_UPDATER_PUBKEY" ] && [ -n "$NOTES_UPDATER_PRIVATE_KEY" ]; then
             { echo "KURAA_NOTES_UPDATES=github:$GITHUB_REPOSITORY"; echo "KURAA_NOTES_UPDATER_PUBKEY=$NOTES_UPDATER_PUBKEY"; } >> "$GITHUB_ENV"
           elif [ -n "$NOTES_UPDATER_PUBKEY" ] || [ -n "$NOTES_UPDATER_PRIVATE_KEY" ]; then
-            echo "::error::NOTES_UPDATER_PUBKEY (a variable of the release environment) and NOTES_UPDATER_PRIVATE_KEY (a secret) go together, and one is missing (decision 0871 says how they are made)."
+            echo "::error::NOTES_UPDATER_PUBKEY (a variable of the release environment) and NOTES_UPDATER_PRIVATE_KEY (a secret) go together, and one is missing (decision 0872 says how they are made)."
             exit 1
           else
-            echo "::warning::No NOTES_UPDATER_PUBKEY and NOTES_UPDATER_PRIVATE_KEY in the release environment: Kuraa Notes for Mac was built without its updater (decision 0871 says how to add them)."
+            echo "::warning::No NOTES_UPDATER_PUBKEY and NOTES_UPDATER_PRIVATE_KEY in the release environment: Kuraa Notes for Mac was built without its updater (decision 0872 says how to add them)."
           fi
       - name: Made, signed and notarized
         env:
@@ -918,7 +918,7 @@ jobs:
           ditto -c -k --keepParent "apps/notes-mac/dist/Kuraa Notes.app" "$zip"
           gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$zip"
           echo "**Kuraa Notes (Mac):** $zip added to notes-$TAG." >> "$GITHUB_STEP_SUMMARY"
-      # The appcast (0871): one item, this version's zip in its release, signed with the updater key by Sparkle's own
+      # The appcast (0872): one item, this version's zip in its release, signed with the updater key by Sparkle's own
       # tool (the version the app carries, Package.swift's, fetched and checked against its hash), with the "## Kuraa
       # Notes" section of the release's notes as the update shows them (0262; rendered by GitHub). Added to the draft:
       # notes-publish puts it where installed copies look once the release is published. Not for a pre-release, which
@@ -1078,7 +1078,7 @@ jobs:
         run: |
           gh release edit "notes-$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
           echo "**Kuraa Notes:** $(gh release view "notes-$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url) published." >> "$GITHUB_STEP_SUMMARY"
-      # Where installed copies look (0871): the appcast notes-mac signed, in the notes-updates release, whose address
+      # Where installed copies look (0872): the appcast notes-mac signed, in the notes-updates release, whose address
       # never changes (Kuraa Notes' releases are never the latest, so releases/latest cannot be theirs). Made the first
       # time, on the release commit; after that only its appcast.xml is replaced. Now, with the release published: the
       # appcast names a file of it. No appcast in the draft (built without the key, or a pre-release): nothing.

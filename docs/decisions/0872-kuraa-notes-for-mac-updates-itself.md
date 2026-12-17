@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0636]
 ---
-# 0871 · Kuraa Notes for Mac updates itself
+# 0872 · Kuraa Notes for Mac updates itself
 
 > Settles [0636](0636-kuraa-notes-released-with-kuraa.md)'s first open item: Kuraa Notes for Mac was updated by
 > downloading it again. Asked for by the owner (2026-12-17): "Go ahead and build it with Sparkle." The iPhone app is

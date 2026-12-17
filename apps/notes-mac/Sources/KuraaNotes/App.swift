@@ -11,7 +11,7 @@
 //   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)
 //   KURAA_NOTES_BACKGROUND=1  started without coming forward or taking the keys (a script's run), no hotkey either
 //
-// It updates itself (0871): Sparkle looks for a newer release once a day, and from Check for Updates… in the app's
+// It updates itself (0872): Sparkle looks for a newer release once a day, and from Check for Updates… in the app's
 // menu, where the app's Info.plist says (SUFeedURL: the appcast the release puts up, scripts/make-app.mjs), downloads
 // it in the background and puts it in place when the app quits, or at once when asked. A build without a feed, run
 // from the repository say, has no updater: the menu item stays dim.

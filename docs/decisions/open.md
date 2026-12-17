@@ -2354,9 +2354,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
 
-### [0871](0871-kuraa-notes-for-mac-updates-itself.md) Kuraa Notes for Mac updates itself
+### [0872](0872-kuraa-notes-for-mac-updates-itself.md) Kuraa Notes for Mac updates itself
 
-*Not decided* ([Not decided](0871-kuraa-notes-for-mac-updates-itself.md#not-decided)):
+*Not decided* ([Not decided](0872-kuraa-notes-for-mac-updates-itself.md#not-decided)):
 
 - Delta updates (Sparkle's `BinaryDelta`): the whole zip is 26 MB, mostly BareKit and the host, which change seldom.
 - Sparkle's dialogs in its 38 languages (a few hundred kilobytes) are carried; English alone, if that ever matters.

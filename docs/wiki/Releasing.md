@@ -105,7 +105,7 @@ host is made of). Then **notes-draft** makes its draft, never the latest release
 latest); **notes-mac** adds the Mac app to it, signed and notarized, and the appcast installed copies update from,
 signed with the updater key; **notes-ios** sends the iPhone app to TestFlight once Kuraa's release is published;
 **notes-publish** publishes it once Kuraa's is published, then puts the appcast in the `notes-updates` release, whose
-address installed copies of Kuraa Notes look at ([0871](../decisions/0871-kuraa-notes-for-mac-updates-itself.md)).
+address installed copies of Kuraa Notes look at ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)).
 Kuraa's release waits for none of these: if one fails, Kuraa
 is released all the same, and Kuraa Notes goes out with the next release. Its notes are the `## Kuraa Notes` section
 of the release's notes, which the draft has where its apps changed (the merges that changed them): write it, or delete
@@ -129,7 +129,7 @@ the Tauri workflow rehearses the release's build (unsigned, with an updater key 
   | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key installed copies take updates signed with, and its password, from `pnpm --filter @kuraa-writer/tauri tauri signer generate -w kuraa-updater.key` (keep a copy: copies built with its public half take only updates signed with it) |
   | `IOS_DISTRIBUTION_P12`, `IOS_DISTRIBUTION_PASSWORD`, `IOS_APP_STORE_PROFILE` | The iPhone app's signing, for TestFlight ([0308](../decisions/0308-testflight-from-the-release.md)): the Apple Distribution certificate as a `.p12`, base64, its password, and the App Store profile for `org.kuraa.ios`, base64 |
   | `NOTES_APP_STORE_PROFILE` | Kuraa Notes' App Store profile for `org.kuraa.notes`, made by hand on developer.apple.com with the same certificate, base64 ([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md)); without it, Kuraa Notes for iPhone is not sent |
-  | `NOTES_UPDATER_PRIVATE_KEY` | The key installed copies of Kuraa Notes for Mac take updates signed with ([0871](../decisions/0871-kuraa-notes-for-mac-updates-itself.md)): from Sparkle's `generate_keys`, exported with `-x` (keep a copy); without it, and `NOTES_UPDATER_PUBKEY`, Kuraa Notes is built without its updater |
+  | `NOTES_UPDATER_PRIVATE_KEY` | The key installed copies of Kuraa Notes for Mac take updates signed with ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)): from Sparkle's `generate_keys`, exported with `-x` (keep a copy); without it, and `NOTES_UPDATER_PUBKEY`, Kuraa Notes is built without its updater |
   | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
 
   | Variable | What |

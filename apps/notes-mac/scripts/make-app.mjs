@@ -15,7 +15,7 @@
 //                APPLE_KEYCHAIN_PROFILE
 //   --install    copied to /Applications
 //
-// Updates (0871): KURAA_NOTES_UPDATES says where the app looks for newer releases, as KURAA_UPDATES does for Kuraa's
+// Updates (0872): KURAA_NOTES_UPDATES says where the app looks for newer releases, as KURAA_UPDATES does for Kuraa's
 // desktop app: github:<owner>/<repo> (the appcast in that repository's notes-updates release, which the Release
 // workflow keeps) or an https URL of a folder holding appcast.xml. With it, KURAA_NOTES_UPDATER_PUBKEY must hold the
 // public half of the key the appcast is signed with (Sparkle's generate_keys): the app takes only updates signed with
@@ -78,7 +78,7 @@ for (const p of ['Headers', 'BareKit.tbd', 'Versions/A/BareKit.tbd']) rmSync(joi
 // Apple silicon alone, as the addons are (prebuilds/darwin-arm64): BareKit's Intel half left out (93 → about 47 MB).
 const lib = join(fw, 'Versions/A/BareKit');
 if (read('lipo', ['-archs', lib]).trim().split(/\s+/).length > 1) run('lipo', [lib, '-thin', 'arm64', '-output', lib]);
-// Sparkle (0871), the same way: its headers out, Apple silicon alone (1.5 MB). Its XPC services are for a sandboxed
+// Sparkle (0872), the same way: its headers out, Apple silicon alone (1.5 MB). Its XPC services are for a sandboxed
 // app, which this is not: left out, so nothing of theirs is signed or entitled.
 const sp = join(contents, 'Frameworks/Sparkle.framework');
 run('ditto', [sparkle, sp]);

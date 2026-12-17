@@ -14,7 +14,7 @@ import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { hashing, randomBytes } from '../base/crypto.js';
 import { writeAtomic, isThereFollowing } from '../base/files.js';
-import type { Repository, TreeEntry } from '../repository.js';
+import type { Quarantine, Repository, TreeEntry } from '../repository.js';
 import { spaceOfRef } from '../base/spaceRefs.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -67,6 +67,12 @@ export interface WholeCopies {
   lend?(): Promise<number>;
   /** The blocks lent asked again, a few by a challenge kept (step 8): how many asked, answered wrongly, unanswered. */
   auditLent?(): Promise<{ asked: number; wrong: number; unanswered: number }>;
+  /**
+   * The whole of a space's history ('' for the workspace's own), as a whole copy has it (0860): its pack, in a quarantine
+   * that sees nothing here, for this device's damaged commits, trees and files to be read from by their ids; dropped by
+   * the caller. Null where none could give it.
+   */
+  history?(space: string): Promise<Quarantine | null>;
 }
 
 /** How whole copies last answered for what this device let go of (0756), for Health: when, how many asked, how they answered. */

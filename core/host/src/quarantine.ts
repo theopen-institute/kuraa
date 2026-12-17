@@ -18,7 +18,7 @@ import type { Quarantine, Repository } from './repository.js';
 export const UNPACK_BELOW = 100;
 
 /** A quarantine for `main`'s objects, its repository made by `make` (the same git as main's). */
-export async function quarantineOf(main: Repository, make: (gitDir: string) => Repository): Promise<Quarantine> {
+export async function quarantineOf(main: Repository, make: (gitDir: string) => Repository, o: { alone?: boolean } = {}): Promise<Quarantine> {
   const objects = join(await main.gitDir(), 'objects');
   await sweep(objects);
   // Beside the objects, as git's incoming folders are: the same file system, so keeping a pack is a rename.
@@ -30,7 +30,8 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
   /* eslint-disable kuraa/write-whole */
   await writeFile(join(dir, 'HEAD'), 'ref: refs/heads/main\n');
   await writeFile(join(dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = true\n');
-  await writeFile(join(dir, 'objects', 'info', 'alternates'), `${objects}\n`);
+  // Alone (0860): seeing none of the workspace's objects, so that what is read from it is what the pack brought.
+  if (!o.alone) await writeFile(join(dir, 'objects', 'info', 'alternates'), `${objects}\n`);
   /* eslint-enable kuraa/write-whole */
   const repo = make(dir);
   let done = false;

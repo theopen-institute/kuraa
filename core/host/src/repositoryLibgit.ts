@@ -670,6 +670,11 @@ export class LibgitRepository implements Repository {
     return (await this.odb()).write('Blob', Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes, 'utf8'));
   }
 
+  async writeObject(type: 'blob' | 'tree' | 'commit' | 'tag', data: Buffer): Promise<string> {
+    const kinds = { blob: 'Blob', tree: 'Tree', commit: 'Commit', tag: 'Tag' } as const;
+    return (await this.odb()).write(kinds[type], data);
+  }
+
   async writeBlobs(contents: (Buffer | string)[]): Promise<string[]> {
     const out: string[] = [];
     for (const c of contents) out.push(await this.writeBlob(c));
@@ -1559,8 +1564,8 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  quarantine(): Promise<Quarantine> {
-    return quarantineOf(this, (dir) => new LibgitRepository(this.lg, dir));
+  quarantine(o?: { alone?: boolean }): Promise<Quarantine> {
+    return quarantineOf(this, (dir) => new LibgitRepository(this.lg, dir), o);
   }
 
   async unpack(ids: string[], from: Repository): Promise<void> {

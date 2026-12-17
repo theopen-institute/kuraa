@@ -51,9 +51,9 @@ export const identityStrings = {
     /** Where it goes, chosen in Move your identity… where both are open (0767): as Add a device…'s choice. */
     moveKind: 'Where your identity key goes',
     moveToDevice: 'Another computer or phone of yours',
-    moveToDeviceAbout: 'It shows four words; you type them here.',
     moveToServer: 'An account on a server',
-    moveAbout: 'On the device that is to keep your identity key, open Settings › You and choose Keep your identity key on this device…, then type the four words it shows here. This device then goes on as one of your devices, vouched for.',
+    /** One line (0875): where the other device shows its words. */
+    moveAbout: 'The other device shows the words under Settings › You › Keep your identity key on this device….',
     moveLabel: 'The four words the other device shows',
     movePlaceholder: 'four words',
     moveGo: 'Move',
@@ -103,11 +103,10 @@ export const identityStrings = {
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
-    addDeviceAbout: 'It shows four words; you type them here. Your identity key stays here.',
     /** Add a device… where your server keeps your identity (0702): as the host says when asked. */
     addDeviceServer: 'Your identity key is kept on your server: sign in on the new device with your account there, and it is added to your devices.',
-    /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
-    addDeviceWords: 'On the new device, choose Sign in from another device, and type the four words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
+    /** Adding a device (0454): the words it shows, typed on the device holding your identity. One line (0875). */
+    addDeviceWords: 'The new device shows the words under Sign in from another device.',
     addDeviceLabel: 'The words your new device shows',
     addDevicePlaceholder: 'four words',
     addDeviceGo: 'Add',
@@ -119,7 +118,6 @@ export const identityStrings = {
     asksNo: 'Not mine',
     notAdded: (name: string) => `${name} was not added. Nothing was signed for it.`,
     addBrowser: 'A browser, on a server',
-    addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity key',
     /** 0753, in a dialog since 0759: the button opening it. */
@@ -366,9 +364,7 @@ export const identityStrings = {
     approveCode: 'Code',
     approveGo: 'Continue',
     approveNotCode: 'The code is the eight digits the page shows.',
-    moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity key to a server account',
-    moveInExplain: 'The server keeps your identity key from then on, and you sign in on any device with a passkey made on its page. Your recovery key stays yours: with it, you can always take your identity key back.',
     movedIn: (server: string) => `Your identity key is kept by ${server} now. Sign in on your other devices with your passkey.`,
     moveOut: 'Keep your identity key on this device instead…',
     moveOutAbout: 'Take it back from the server, which then deletes your account',

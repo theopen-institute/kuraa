@@ -143,9 +143,9 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
       <AccountApprove v-else :ask="account.ask" for="email" :name="keptName" @granted="granted" />
     </template>
 
-    <!-- Which server first: it says whether it keeps accounts. -->
+    <!-- Which server first: it says whether it keeps accounts. Moving your identity key in asks only for the server (0875). -->
     <form v-else-if="!server" @submit.prevent="findServer">
-      <p class="menu-facts">{{ mode === 'move-in' ? T.moveInExplain : T.about }}</p>
+      <p v-if="mode !== 'move-in'" class="menu-facts">{{ T.about }}</p>
       <label class="server-account-field">
         <span>{{ T.server }}</span>
         <input v-model="address" v-focus :placeholder="T.serverPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="url" data-testid="account-server">

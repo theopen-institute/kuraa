@@ -5,6 +5,10 @@ changes: [0748, 0850]
 ---
 # 0867 · Pairing words of your own go through your relays, and a link with no server says so
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0875](0875-the-invite-and-move-pages-say-less.md).
+<!-- /made -->
+
 > Takes up what [0748](0748-pairing-words-found-when-typed.md) left for later, *a relay for pairing words, where two
 > computers cannot reach each other directly (a phone on mobile data and a strict router)*, for the words
 > [0850](0850-joining-through-the-workspaces-server.md) did not reach. No `PROTOCOL` bump: nothing said between devices

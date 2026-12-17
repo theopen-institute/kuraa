@@ -228,12 +228,15 @@ was: a sealed space opens to its new owner once one of its readers who joins agr
 accept (**Accept…**), never by themselves ([0702](../decisions/0702-one-holder-and-devices.md)), and comments and
 annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-continuity-carried-further.md)). Admins have
 **Invite people…**, at the foot of People, which makes
-invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
-join right now*, the same link as four words to read out while both computers have Kuraa open, typed under Add a
+invite links: a link made is offered two ways, *Send them this link* (**Share…**, **Copy**), and *Or read them these
+words*, the same link as four words to read out while both computers have Kuraa open, typed under Add a
 workspace… › Invite link
 ([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Where the link goes
-through the workspace's server, it is offered first as the surer way, now or later, and its words are made only when
-asked for, under **Show the words** ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Once they are typed,
+through the workspace's server, its words are made only when
+asked for, under **Show the words** ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). The dialog says
+no more than that ([0875](../decisions/0875-the-invite-and-move-pages-say-less.md)): where no server holds the workspace
+and the words expire unused, it says then that a server gets their computer in from anywhere, and the joiner's dialog,
+while it is still looking, says what may keep the two computers from connecting. Once they are typed,
 the words give way to *They have the link*, and then to the person's name once they are let in, while their computer
 copies the workspace; it copies from whichever device of the workspace let it in, another if that copy stops
 ([0518](../decisions/0518-a-join-copied-from-another.md)). Its **Links made here** opens the ones this computer made, under Still working, Used,

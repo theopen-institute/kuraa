@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-306 not decided and 400 left for later, in 333 records.
+307 not decided and 400 left for later, in 334 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 62
+- [Identity, keys and permissions](#identity-keys-and-permissions): 63
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1904,6 +1904,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Naming the X-Wing key of a device signed in before, without asking: The device could hand the server its key with its word for it, and the server name it the next time its person's passkey unlocks the identity there;…
 - Dropping box keys: They still name a device (a statement's box, a lockbox's `for`, your settings' entries), and open what was sealed to them before inside the signer.
+
+### [0875](0875-the-invite-and-move-pages-say-less.md) The invite dialog and the identity key's pages say less, and what helps when it is needed
+
+*Not decided* ([Not decided](0875-the-invite-and-move-pages-say-less.md#not-decided)):
+
+- Whether the joiner's dialog should know the link names no server, and say the network's part only then.
 
 ## Hosts, hubs and servers
 

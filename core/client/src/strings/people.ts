@@ -33,14 +33,10 @@ export const peopleStrings = {
     anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
-    /** The link made, for someone to join whenever they like (0515). */
-    later: 'To join later: send them this link',
-    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Invite link.`,
-    /** The link made, where it goes through the workspace's server (0850): the surer way, offered first. */
-    laterServer: 'Send them this link: the surer way, now or later',
-    throughServer: 'It goes through the workspace’s server, which gets their computer in where yours and theirs cannot connect directly.',
-    /** The link made, where no server holds the workspace (0867): said plainly that it may not get through. */
-    noServer: 'With no server, their computer has to reach yours directly, which some networks (a phone’s hotspot, a campus network) do not allow. A server, added under Workspace settings › Add a server…, gets them in from anywhere.',
+    /** The link made (0515), to send: said in a heading and one line (0875), whom it lets in and until when. */
+    later: 'Send them this link',
+    madeFor: (once: boolean, until: string) => `${once ? 'For one person' : 'For anyone who has it'}, ${until}.`,
+    /** Sent with the link, for whoever gets it. */
     howToUse: 'They add it under Add a workspace… › Invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -59,15 +55,11 @@ export const peopleStrings = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515). */
-    now: 'To join right now: read them these words',
-    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Invite link.',
-    /** Once the words were stopped. */
-    nowAbout: 'Four words to read out, for someone with Kuraa open now.',
+    /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515): the heading says it all (0875). */
+    now: 'Or read them these words, while they have Kuraa open',
     showWords: 'Show the words',
-    /** The words, where the link goes through the workspace's server (0850): offered second, made only when asked for. */
-    nowServer: 'Or, to join right now: four words to read out',
-    nowServerAbout: 'Where sending the link is awkward: four words to read out, for someone with Kuraa open now.',
+    /** The words expired unused, where no server holds the workspace (0867): the one time the network is spoken of (0875). */
+    noServerExpired: 'If their computer could not reach yours, a server gets them in from anywhere: Workspace settings › Add a server….',
     /** The words used (0518): said in their place, then who was let in, once the link's record says. */
     handed: 'They have the link',
     handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',

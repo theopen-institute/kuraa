@@ -673,11 +673,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <legend class="menu-facts">{{ S.account.addKind }}</legend>
         <label class="check">
           <input v-model="addKind" type="radio" value="device" :disabled="!me?.identity" data-testid="add-kind-device">
-          <span>{{ S.account.addDevice }}<span class="menu-facts add-kind-about">{{ S.account.addDeviceAbout }}</span></span>
+          <span>{{ S.account.addDevice }}</span>
         </label>
         <label class="check">
           <input v-model="addKind" type="radio" value="browser" data-testid="add-kind-browser">
-          <span>{{ S.account.addBrowser }}<span class="menu-facts add-kind-about">{{ S.account.addBrowserAbout }}</span></span>
+          <span>{{ S.account.addBrowser }}</span>
         </label>
       </fieldset>
     </section>
@@ -706,21 +706,23 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <SignInOnServer :person="person" :given-address="serverAt" />
     </section>
 
-    <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. -->
+    <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. The names alone
+         (0875): what each asks for is seen once chosen. -->
     <section v-if="sub === 'move' && moveTo.device && moveTo.server" class="settings-part">
       <fieldset class="add-kind" data-testid="move-kind">
         <legend class="menu-facts">{{ S.account.moveKind }}</legend>
         <label class="check">
           <input v-model="moveKind" type="radio" value="device" data-testid="move-kind-device">
-          <span>{{ S.account.moveToDevice }}<span class="menu-facts add-kind-about">{{ S.account.moveToDeviceAbout }}</span></span>
+          <span>{{ S.account.moveToDevice }}</span>
         </label>
         <label class="check">
           <input v-model="moveKind" type="radio" value="server" data-testid="move-kind-server">
-          <span>{{ S.account.moveToServer }}<span class="menu-facts add-kind-about">{{ S.serverAccount.moveInAbout }}</span></span>
+          <span>{{ S.account.moveToServer }}</span>
         </label>
       </fieldset>
     </section>
-    <!-- Moving your identity (0454): the device to keep it shows four words, typed on the one keeping it now. -->
+    <!-- Moving your identity (0454): the device to keep it shows four words, typed on the one keeping it now. One line,
+         where the other device shows them (0875). -->
     <form v-if="sub === 'move' && moveKind === 'device' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
       <p class="menu-facts">{{ S.account.moveAbout }}</p>
       <div v-if="asking?.kind === 'move'" role="alertdialog" :aria-label="S.account.movingAsks(asking.name)" data-testid="move-asking">

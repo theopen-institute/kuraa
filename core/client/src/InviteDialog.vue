@@ -15,8 +15,11 @@
 // to read out to someone joining now. Once the words are used, that is said
 // plainly in their place (0518): they have the link and are joining, then who
 // was let in by it, as the link's record says. A link that goes through the
-// workspace's server (0850) is the surer way in, now as well as later: it is
-// offered first, saying so, and its words are made only when asked for.
+// workspace's server (0850) is the surer way in, now as well as later: its
+// words are made only when asked for. Once made, the dialog says little (0875):
+// a heading and a line for the link, a heading for the words. What may keep
+// the words from getting through with no server (0867) is said only when they
+// expire unused, and the joiner's dialog says it while it is still looking.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
@@ -204,8 +207,9 @@ function escape() {
     </div>
     <div v-else class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
-      <p class="naming-hint">
-        {{ reading ? S.invite.aboutReading : S.invite.about }}<template v-if="!syncing && !made">{{ S.invite.turnsOn }}</template>
+      <!-- Said while the link is chosen; once made, the link and its words are all there is (0875). -->
+      <p v-if="!made" class="naming-hint">
+        {{ reading ? S.invite.aboutReading : S.invite.about }}<template v-if="!syncing">{{ S.invite.turnsOn }}</template>
       </p>
 
       <template v-if="!made">
@@ -239,13 +243,11 @@ function escape() {
         </p>
       </template>
 
-      <!-- Two ways in (0515): the link, sent for later; its words, read out for now. -->
+      <!-- Two ways in (0515): the link, to send; its words, read out for now. A heading and a line each (0875). -->
       <template v-else>
         <section class="invite-way" data-testid="invite-later" aria-labelledby="invite-later-title">
-          <h3 id="invite-later-title">{{ made.throughServer ? S.invite.laterServer : S.invite.later }}</h3>
-          <p class="naming-hint">{{ S.invite.laterAbout(made.once, until) }}</p>
-          <p v-if="made.throughServer" class="naming-hint" data-testid="invite-through-server">{{ S.invite.throughServer }}</p>
-          <p v-else class="naming-hint" data-testid="invite-no-server">{{ S.invite.noServer }}</p>
+          <h3 id="invite-later-title">{{ S.invite.later }}</h3>
+          <p class="naming-hint" data-testid="invite-made-for">{{ S.invite.madeFor(made.once, until) }}</p>
           <textarea :value="made.code" readonly rows="3" spellcheck="false" aria-labelledby="invite-later-title" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
           <div class="menu-actions">
             <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>
@@ -253,7 +255,7 @@ function escape() {
           </div>
         </section>
         <section class="invite-way" data-testid="invite-now" aria-labelledby="invite-now-title">
-          <h3 id="invite-now-title">{{ made.throughServer ? S.invite.nowServer : S.invite.now }}</h3>
+          <h3 id="invite-now-title">{{ S.invite.now }}</h3>
           <!-- The words used (0518): said in their place, unmistakably, then who was let in. -->
           <template v-if="handed">
             <div class="invite-handed" role="status" data-testid="invite-handed" :data-state="joinedBy ? 'in' : 'joining'">
@@ -267,13 +269,11 @@ function escape() {
               <button type="button" data-testid="invite-more-words" @click="moreWords">{{ S.invite.moreWords }}</button>
             </div>
           </template>
-          <PairingCode v-else-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" @paired="wordsUsed" />
-          <template v-else>
-            <p class="naming-hint">{{ made.throughServer ? S.invite.nowServerAbout : S.invite.nowAbout }}</p>
-            <div class="menu-actions">
-              <button type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
-            </div>
-          </template>
+          <!-- Expired unused with no server to go through (0867): the one time the network is spoken of (0875). -->
+          <PairingCode v-else-if="words && pairing" :source="pairing" :expired-about="made.throughServer ? undefined : S.invite.noServerExpired" @close="words = false" @paired="wordsUsed" />
+          <div v-else class="menu-actions">
+            <button type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
+          </div>
         </section>
       </template>
 

@@ -296,7 +296,7 @@ export const settingsStrings = {
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 
-  /** Settings › Workspace, Health (0744): what is wrong with the workspace, shown only then (0875); its owner's and admins'. */
+  /** Settings › Workspace, Health (0744): what is wrong with the workspace, shown only then (0876); its owner's and admins'. */
   health: messages('core', {
     legend: 'Health',
     hint: 'Something keeps the workspace from syncing or settling as it should, or is unusual in its records. Shown only while it is so, to its owner and admins.',

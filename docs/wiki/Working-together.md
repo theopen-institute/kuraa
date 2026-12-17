@@ -234,7 +234,7 @@ workspace… › Invite link
 ([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Where the link goes
 through the workspace's server, its words are made only when
 asked for, under **Show the words** ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). The dialog says
-no more than that ([0875](../decisions/0875-the-invite-and-move-pages-say-less.md)): where no server holds the workspace
+no more than that ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)): where no server holds the workspace
 and the words expire unused, it says then that a server gets their computer in from anywhere, and the joiner's dialog,
 while it is still looking, says what may keep the two computers from connecting. Once they are typed,
 the words give way to *They have the link*, and then to the person's name once they are let in, while their computer

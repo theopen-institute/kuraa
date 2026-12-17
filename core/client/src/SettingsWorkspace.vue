@@ -113,7 +113,7 @@ async function leave() {
   }
 }
 
-/** Sealed (0073), and whether you own it: Switch to sealed refs… (0868) is the owner's, at the foot (0875). */
+/** Sealed (0073), and whether you own it: Switch to sealed refs… (0868) is the owner's, at the foot (0876). */
 const sealed = computed(() => (peers.value?.enabled ? peers.value.people?.sealed ?? null : null));
 const youOwn = computed(() => {
   const i = peers.value?.enabled ? peers.value : null;
@@ -153,14 +153,14 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
-      <!-- The commands (0875): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. -->
+      <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. -->
       <section v-if="mayClaim || (sealed && youOwn)" class="settings-part">
         <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
-             for the owner (0875), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
+             for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
         <div v-if="mayClaim" class="pref-row">
           <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button><HelpTip :text="S.menu.claimAbout" :about="S.claim.open" /></span>
         </div>
-        <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0875). -->
+        <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0876). -->
         <div v-if="sealed && youOwn && !sealed.sealedRefs" class="pref-row">
           <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
         </div>

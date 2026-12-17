@@ -5,17 +5,17 @@
 // then the groups they name (who is in each, as admin or member). Everyone sees them; admins change them. Where there is no policy
 // yet (a workspace on this computer only), nothing is shown.
 //
-// Changes that did not count are Health's (0875, from a tile here): refused
+// Changes that did not count are Health's (0876, from a tile here): refused
 // where they fell in the one order (0504), or, with no order yet, one of two made
 // at the same time (0078), each with why and Make it again.
 //
 // How the workspace is read, under Permissions (0073, step 5): sealed, each file
 // read by its readers alone, said only in the tip of the owner's box, Owner can
-// read everything (0875); or, made before 0778 and not yet sealed by its owner's
+// read everything (0876); or, made before 0778 and not yet sealed by its owner's
 // device (carries/workspace-sealed), the owner and its servers reading everything
 // (0110), said in a line while it is so. Readers say yes or no to whom their
 // files propose (the owner, by it). Switching to sealed refs (0868) is at the
-// foot of Workspace settings, with the other commands (0875).
+// foot of Workspace settings, with the other commands (0876).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
@@ -111,7 +111,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <!-- Who can change the whole workspace (0508), first: its say on editing, as the line beneath is on reading. -->
     <ChangersSection :api="api" :people="people" :set-words="setWords" @changed="load" @change-set="emit('permissions', '')" />
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
-    <!-- Sealed (0875): the box alone, what sealing means in its tip; not yet sealed: said, as it is passing. -->
+    <!-- Sealed (0876): the box alone, what sealing means in its tip; not yet sealed: said, as it is passing. -->
     <div data-testid="reading">
       <p v-if="!people?.sealed" class="menu-facts" data-testid="reading-line">{{ S.rules.readingOpen }}</p>
       <template v-else>

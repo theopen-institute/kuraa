@@ -10,7 +10,7 @@ import { useForApi } from './forApi.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 
-/** `about`: a line over the words, where the heading does not say it all; `expiredAbout`: what to do once they expire unused (0875). */
+/** `about`: a line over the words, where the heading does not say it all; `expiredAbout`: what to do once they expire unused (0876). */
 const props = defineProps<{ source: PairingSource; about?: string; expiredAbout?: string }>();
 const emit = defineEmits<{ close: []; paired: [] }>();
 

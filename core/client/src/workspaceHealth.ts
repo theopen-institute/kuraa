@@ -24,7 +24,7 @@ export interface HealthFacts {
 
 /**
  * One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: the part it is told in full;
- * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0875).
+ * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0876).
  */
 export interface HealthLine {
   level: 'delayed' | 'failing';
@@ -102,7 +102,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
-  // Changes that did not count (0078, 0504): each with why, made again by whoever may (0875: here, from a tile of their own).
+  // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
   for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
@@ -124,7 +124,7 @@ export function carriedLine(f: HealthFacts): string | null {
 
 /**
  * Where the whole history is kept, where the workspace has other devices and a device keeping it is known (0771): said in
- * How it is kept (0875: Health shows nothing when all is well). Null where there is nothing to say.
+ * How it is kept (0876: Health shows nothing when all is well). Null where there is nothing to say.
  */
 export function wholeKeptLine(f: HealthFacts): string | null {
   const whole = f.counted?.wholeCopies;

@@ -707,7 +707,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </section>
 
     <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. The names alone
-         (0875): what each asks for is seen once chosen. -->
+         (0876): what each asks for is seen once chosen. -->
     <section v-if="sub === 'move' && moveTo.device && moveTo.server" class="settings-part">
       <fieldset class="add-kind" data-testid="move-kind">
         <legend class="menu-facts">{{ S.account.moveKind }}</legend>
@@ -722,7 +722,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </fieldset>
     </section>
     <!-- Moving your identity (0454): the device to keep it shows four words, typed on the one keeping it now. One line,
-         where the other device shows them (0875). -->
+         where the other device shows them (0876). -->
     <form v-if="sub === 'move' && moveKind === 'device' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
       <p class="menu-facts">{{ S.account.moveAbout }}</p>
       <div v-if="asking?.kind === 'move'" role="alertdialog" :aria-label="S.account.movingAsks(asking.name)" data-testid="move-asking">

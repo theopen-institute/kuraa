@@ -4,7 +4,7 @@ area: people
 changes: [0078, 0515, 0744, 0753, 0767, 0771, 0850, 0867, 0868]
 replaces: [0701]
 ---
-# 0875 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
+# 0876 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
 > Asked by the owner (2026-12-17), of the invite dialog with a link made: *"This is waaaay too verbose. The explanatory
 > text goes on and on, and noone will read it. Simplify it dramatically. Instead of presenting all this info at once,

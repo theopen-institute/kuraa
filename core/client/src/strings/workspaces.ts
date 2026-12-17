@@ -73,7 +73,7 @@ export const workspacesStrings = {
       if (stage === 'receiving objects') return size ? `${m[2]}%, ${size}` : `${m[2]}%`;
       return `${stage} ${m[2]}%`;
     },
-    /** Said once looking takes a while (0875): what keeps a first connection from being made, where there is no server (0867). */
+    /** Said once looking takes a while (0876): what keeps a first connection from being made, where there is no server (0867). */
     stillLooking: 'Still looking. The computer that made the link, or another with the workspace, needs Kuraa open. If it is, the network may not let the two connect directly (a phone’s hotspot, a campus network): a server on the workspace gets around that.',
     slowNetwork: 'This network makes direct connections take a few tries, so this can take a minute or two.',
     needsName: 'Give the workspace a name.',

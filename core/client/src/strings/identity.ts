@@ -52,7 +52,7 @@ export const identityStrings = {
     moveKind: 'Where your identity key goes',
     moveToDevice: 'Another computer or phone of yours',
     moveToServer: 'An account on a server',
-    /** One line (0875): where the other device shows its words. */
+    /** One line (0876): where the other device shows its words. */
     moveAbout: 'The other device shows the words under Settings › You › Keep your identity key on this device….',
     moveLabel: 'The four words the other device shows',
     movePlaceholder: 'four words',
@@ -105,7 +105,7 @@ export const identityStrings = {
     addDevice: 'Another computer or phone',
     /** Add a device… where your server keeps your identity (0702): as the host says when asked. */
     addDeviceServer: 'Your identity key is kept on your server: sign in on the new device with your account there, and it is added to your devices.',
-    /** Adding a device (0454): the words it shows, typed on the device holding your identity. One line (0875). */
+    /** Adding a device (0454): the words it shows, typed on the device holding your identity. One line (0876). */
     addDeviceWords: 'The new device shows the words under Sign in from another device.',
     addDeviceLabel: 'The words your new device shows',
     addDevicePlaceholder: 'four words',

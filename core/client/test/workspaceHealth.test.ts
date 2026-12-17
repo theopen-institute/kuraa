@@ -33,11 +33,11 @@ const counted = (records: Partial<NonNullable<WorkspaceHealthInfo['records']>> =
 const facts = (f: Partial<HealthFacts> = {}): HealthFacts => ({ peers: peers(), backups: [], rules: null, counted: counted(), ...f });
 
 describe('a workspace’s health', () => {
-  it('has nothing to say when all is well (0875: Health is then not shown)', () => {
+  it('has nothing to say when all is well (0876: Health is then not shown)', () => {
     expect(healthLines(facts(), NOW)).toEqual([]);
   });
 
-  it('says each change that did not count, failing, with the one to make again where you may (0078, 0875)', () => {
+  it('says each change that did not count, failing, with the one to make again where you may (0078, 0876)', () => {
     const rules = { admin: true, rules: [], groups: [], clashes: [
       { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false },
       { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy joined by an invite link: it did not count, as the link was revoked', redo: true },
@@ -113,7 +113,7 @@ describe('a workspace’s health', () => {
     // None known, failing only where a device let past versions go, relying on one (0771).
     expect(healthLines(withWhole({ relying: 1, devices: 2, known: [] }), NOW).map((l) => l.level)).toEqual(['failing']);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [] }), NOW)).toEqual([]);
-    // One whole copy others rely on is no warning: said in How it is kept (0875).
+    // One whole copy others rely on is no warning: said in How it is kept (0876).
     expect(healthLines(withWhole({ relying: 0, devices: 3, known: [laptop] }), NOW)).toEqual([]);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [here] }), NOW)).toEqual([]);
     expect(wholeKeptLine(withWhole({ relying: 0, devices: 2, known: [here] }))).toBe(S.health.wholeKept(S.health.thisDevice));

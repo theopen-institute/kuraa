@@ -109,7 +109,7 @@ test('a member claims ownership, contesting the owner’s; the owner’s copy sa
     const ada = await open(browser, a!, 'Ada');
     const bo = await open(browser, b!, 'Bo');
     await expect(bo.getByTestId('person:Ada')).toBeVisible({ timeout: 20_000 });
-    // Anyone but the owner may claim it (0875: Ada, who owns it, is not offered it); Bo says he is not Ada, so the claim contests hers.
+    // Anyone but the owner may claim it (0876: Ada, who owns it, is not offered it); Bo says he is not Ada, so the claim contests hers.
     await expect(bo.getByTestId('menu-claim')).toBeVisible();
     await expect(ada.getByTestId('menu-claim')).toHaveCount(0);
     await bo.getByTestId('menu-claim').click();

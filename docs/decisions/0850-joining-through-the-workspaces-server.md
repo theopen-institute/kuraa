@@ -6,7 +6,7 @@ changes: [0053, 0112, 0171, 0515]
 # 0850 · Joining through the workspace's server
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) and [0875](0875-the-invite-and-move-pages-say-less.md).
+> Changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) and [0876](0876-the-invite-and-move-pages-say-less.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-16): *"The process of joining a workspace by a link or words has proven to be very

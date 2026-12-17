@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Settings › Workspace, Health (0744): how the workspace stands, its first part, for its owner and admins. Shown only
-// when something is wrong (0875), as a warning: a line for each thing wrong, the failing first, each that People tells
+// when something is wrong (0876), as a warning: a line for each thing wrong, the failing first, each that People tells
 // in full going there; and changes to the workspace itself made from a server someone made their device (0870), which
 // may be meant or not. With it, quietly, what carried it to this version since Kuraa started (0754). Nothing at all when
 // all is well: what the all-well line said (devices connected, versions, where the whole history is) is How it is kept's.
@@ -66,7 +66,7 @@ function show(line: HealthLine) {
 </template>
 
 <style scoped>
-/* A warning (0875): the tile stands out from the parts around it, in the warn colours. */
+/* A warning (0876): the tile stands out from the parts around it, in the warn colours. */
 .health-warn { padding: var(--sp-10) var(--sp-12) var(--sp-12); background: var(--warn-soft); border: 1px solid var(--warn); border-radius: var(--radius, 8px); }
 .health-warn > legend { color: var(--warn); font-weight: 600; }
 .health-mark { margin-right: var(--sp-6); }

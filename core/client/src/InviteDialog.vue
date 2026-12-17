@@ -16,7 +16,7 @@
 // plainly in their place (0518): they have the link and are joining, then who
 // was let in by it, as the link's record says. A link that goes through the
 // workspace's server (0850) is the surer way in, now as well as later: its
-// words are made only when asked for. Once made, the dialog says little (0875):
+// words are made only when asked for. Once made, the dialog says little (0876):
 // a heading and a line for the link, a heading for the words. What may keep
 // the words from getting through with no server (0867) is said only when they
 // expire unused, and the joiner's dialog says it while it is still looking.
@@ -207,7 +207,7 @@ function escape() {
     </div>
     <div v-else class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
-      <!-- Said while the link is chosen; once made, the link and its words are all there is (0875). -->
+      <!-- Said while the link is chosen; once made, the link and its words are all there is (0876). -->
       <p v-if="!made" class="naming-hint">
         {{ reading ? S.invite.aboutReading : S.invite.about }}<template v-if="!syncing">{{ S.invite.turnsOn }}</template>
       </p>
@@ -243,7 +243,7 @@ function escape() {
         </p>
       </template>
 
-      <!-- Two ways in (0515): the link, to send; its words, read out for now. A heading and a line each (0875). -->
+      <!-- Two ways in (0515): the link, to send; its words, read out for now. A heading and a line each (0876). -->
       <template v-else>
         <section class="invite-way" data-testid="invite-later" aria-labelledby="invite-later-title">
           <h3 id="invite-later-title">{{ S.invite.later }}</h3>
@@ -269,7 +269,7 @@ function escape() {
               <button type="button" data-testid="invite-more-words" @click="moreWords">{{ S.invite.moreWords }}</button>
             </div>
           </template>
-          <!-- Expired unused with no server to go through (0867): the one time the network is spoken of (0875). -->
+          <!-- Expired unused with no server to go through (0867): the one time the network is spoken of (0876). -->
           <PairingCode v-else-if="words && pairing" :source="pairing" :expired-about="made.throughServer ? undefined : S.invite.noServerExpired" @close="words = false" @paired="wordsUsed" />
           <div v-else class="menu-actions">
             <button type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>

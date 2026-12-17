@@ -33,7 +33,7 @@ const history = computed(() => {
   const h = counted.value?.history;
   return h && { line: S.kept.historyLine(h.versions, h.since ? at(h.since) : '—', h.lastWeek), by: h.by };
 });
-/** Where the whole history is kept (0771), said here since Health shows nothing when all is well (0875). */
+/** Where the whole history is kept (0771), said here since Health shows nothing when all is well (0876). */
 const wholeKept = computed(() => (props.facts ? wholeKeptLine(props.facts) : null));
 
 const records = computed(() => {

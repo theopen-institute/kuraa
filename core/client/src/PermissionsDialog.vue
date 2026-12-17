@@ -16,7 +16,7 @@
 //   Only someone who reads it has it to change (0775): where fewer than everyone
 //   read it, "anyone" is anyone who can read it, and those named who can't are
 //   left out of who can change it now.
-// The dialog says little (0875): a choice with no rule of its own is named by
+// The dialog says little (0876): a choice with no rule of its own is named by
 // whom the rule above comes to ("Everyone in the workspace", "Ada and editors"),
 // with where it is said as a note; what choosing readers does is said only once
 // fewer than everyone are chosen.
@@ -97,7 +97,7 @@ const choices = computed(() => [
 
 /** Fewer than everyone read it, as chosen here (or, a folder's, as the folder above says): only they have it to change (0775). */
 const readLimited = computed(() => !everything.value && (read.value.mode !== 'all' || (folder.value && !!info.value?.fromAbove.read)));
-/** With no rule of its own (0875): whom the rule above comes to, as the choice's name, and where it is said, as a note. */
+/** With no rule of its own (0876): whom the rule above comes to, as the choice's name, and where it is said, as a note. */
 const writeFromAbove = computed(() => {
   const rule = info.value?.fromAbove.write;
   if (rule) return { who: S.permissions.who(rule.by.map(nameOf)), from: S.permissions.asSays(rule.path) };
@@ -197,7 +197,7 @@ async function save() {
       <template v-if="people && info">
         <fieldset v-if="!everything" class="permissions-part" :disabled="!canRead" data-testid="permissions-read">
           <legend>{{ S.permissions.read }}</legend>
-          <!-- A folder's first choice is what the folder above says (0875): those people, and where it is said. -->
+          <!-- A folder's first choice is what the folder above says (0876): those people, and where it is said. -->
           <label class="check"><input v-model="read.mode" type="radio" value="all" data-testid="read-everyone"> {{ folder ? readFromAbove.who : S.readers.everyone }} <span v-if="folder && readFromAbove.from" class="muted">{{ readFromAbove.from }}</span></label>
           <label class="check"><input v-model="read.mode" type="radio" value="me" data-testid="read-me"> {{ onlyYouRead }}</label>
           <label class="check"><input v-model="read.mode" type="radio" value="chosen" data-testid="read-chosen"> {{ S.readers.chosen }}</label>
@@ -207,7 +207,7 @@ async function save() {
             </label>
             <p class="naming-hint" data-testid="groups-about">{{ S.readers.groupsAbout }}</p>
           </div>
-          <!-- What choosing readers does, said once fewer than everyone are chosen (0875). -->
+          <!-- What choosing readers does, said once fewer than everyone are chosen (0876). -->
           <p v-if="read.mode !== 'all' && canRead" class="naming-hint" data-testid="read-about">{{ folder ? (people.sealed ? S.permissions.folderReadAboutSealed : S.permissions.folderReadAbout) : (people.sealed ? S.readers.aboutSealed : S.readers.about) }}</p>
           <p v-if="info.readersLocked" class="naming-hint" data-testid="readers-locked">{{ S.readers.locked }}</p>
           <p v-else-if="!folder && !canRead" class="naming-hint">{{ S.permissions.readOnlyRead }}</p>
@@ -224,7 +224,7 @@ async function save() {
         <fieldset class="permissions-part" data-testid="permissions-write">
           <legend>{{ S.permissions.write }}</legend>
           <template v-if="canRule">
-            <!-- No rule of its own: the people its folder's or the workspace's rule comes to, and where it is said (0875). -->
+            <!-- No rule of its own: the people its folder's or the workspace's rule comes to, and where it is said (0876). -->
             <label class="check"><input v-model="write.mode" type="radio" value="all" data-testid="write-inherit"> {{ everything ? S.permissions.anyoneChoice : writeFromAbove.who }} <span v-if="!everything && writeFromAbove.from" class="muted">{{ writeFromAbove.from }}</span></label>
             <label class="check"><input v-model="write.mode" type="radio" value="me" data-testid="write-me"> {{ S.readers.onlyMe }}</label>
             <label class="check"><input v-model="write.mode" type="radio" value="chosen" data-testid="write-chosen"> {{ S.readers.chosen }}</label>

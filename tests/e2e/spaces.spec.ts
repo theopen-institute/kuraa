@@ -269,7 +269,7 @@ test('a sealed workspace (0073, step 5; 0778): sealed from its start, Bo’s pri
     const ada = await open(a, 'Ada');
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
 
-    // Sealed from its start (0778): Settings › Workspace › Permissions offers the owner's box, and no line saying it is not yet sealed (0875).
+    // Sealed from its start (0778): Settings › Workspace › Permissions offers the owner's box, and no line saying it is not yet sealed (0876).
     await openSettings(ada);
     await expect(ada.getByTestId('owner-reads')).toBeVisible();
     await expect(ada.getByTestId('reading-line')).toHaveCount(0);

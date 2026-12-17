@@ -21,8 +21,9 @@
 //   asking:   { have: [commit…] }, the tips of the chains it holds
 //   serving:  { refs: { <space>/<device>: commit }, objects: [{ type, size }] }, then the bytes of each, one after
 //             another: the commits its chains have that those do not reach, and their trees, which are small
-//   asking:   { blobs: [id…] }, a few at a time, as many times as it needs; then { done: true }
-//   serving:  { sizes: [size | null] }, then the bytes of each it gives: only blobs of the commits it sent
+//   asking:   { blobs: [id…] }, as many times as it needs; then { done: true }
+//   serving:  { sizes: [size | null] }, then the bytes of each it gives: the first of those asked, in order, until
+//             they come to a part (8 MiB), the rest asked again; only blobs of the commits it sent
 //
 // Each object is kept as it comes, so a fetch broken off is taken up at the blob it broke at. Then each ref not as it is
 // here is taken onto `refs/sealed/<space>/<device>` only as *Taking a sealed ref* has it: a fast-forward of what is
@@ -37,7 +38,13 @@
 // signing key>/<space>/`), from where they are brought into the space as ever (bringing.ts). A pack whose commits it
 // builds on are not here yet, or whose epoch does not open here yet, waits, and is read again as more comes. Its own
 // chains it does not read: its work is in its history. In such a workspace no pack log is written (SealedPacks).
-import { mkdir, readFile, rm } from 'node:fs/promises';
+//
+// **Binary files on their own** (step 5, item 6): a binary file of 64 KiB or more (git's test, or the attributes') is
+// left out of the pack and sealed by itself, in parts as a pack is, at `large/<two>/<name>/0001` … in the commit's tree,
+// its name random and the envelope saying which file each is. A copy already sealed here, by this device or read from
+// another's chain, is named again, not sealed again: a whole pack holds each by name only. A reader opens each, checks it
+// by its id and writes it into the history before the pack, whose trees name it.
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { hashing, randomBytes } from '../base/crypto.js';
@@ -49,6 +56,7 @@ import { repositoryAt } from '../repositoryAt.js';
 import { signCommitObject } from '../signing.js';
 import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
+import { packLeaving } from './packEntries.js';
 import { frame, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
@@ -59,13 +67,20 @@ export const SEALED_REFS = 'refs/sealed/';
 export const SEALED_BEFORE = 'refs/sealed-before/';
 /** The most a pack's part holds (item 3): a link that breaks loses no more than one (step 1: no push came near it). */
 export const PART_MOST = 8 * 1024 * 1024;
+/** A binary file of this size or more is sealed on its own, not in a pack (item 6): fetched only by those that keep it. */
+export const BINARY_ALONE = 64 * 1024;
+/** A binary file's sealed copy's name: random, so that its place says nothing of the file. */
+const COPY = /^[0-9a-f]{32}$/;
 /** What a part begins with: the epoch's name, the nonce and the tag. */
 const HEAD_BYTES = 32 + 24 + 16;
 /** The service the sealed repository is served under on a link, and its protocol's version. */
 export const SEALED_PACK_SERVICE = 'kuraa-sealed-pack';
 export const SEALED_VERSION = 'sealed=1';
-/** The most blobs asked at once: each at most a part (8 MiB), so a link that breaks loses little. */
-export const BLOBS_ASKED = 4;
+/**
+ * The most blobs asked at once. The serving device gives them in order until they come to a part (8 MiB), at least one,
+ * and says the sizes of those it gave: a link that breaks loses no more than a part, and small ones come many a round.
+ */
+export const BLOBS_ASKED = 256;
 /** The most chains' tips a device says it has. */
 const MAX_HAVES = 1024;
 /** The most commits and trees a first part brings, and the most one of them may be. */
@@ -124,6 +139,8 @@ export function readEnvelope(v: unknown): RefEnvelope | null {
   if (e.v !== 1 || (e.kind !== 'pack' && e.kind !== 'whole') || !ids(e.refs) || (e.data !== undefined && !ids(e.data))) return null;
   if (!Array.isArray(e.builds) || !e.builds.every((b) => typeof b === 'string' && ID.test(b)) || (e.kind === 'whole' && e.builds.length)) return null;
   if (!Number.isSafeInteger(e.parts) || e.parts! < 1 || !Number.isSafeInteger(e.bytes) || e.bytes! < 0) return null;
+  const large = e.large as unknown;
+  if (large !== undefined && (!large || typeof large !== 'object' || Array.isArray(large) || !Object.entries(large).every(([k, n]) => ID.test(k) && typeof n === 'string' && COPY.test(n)))) return null;
   return e as RefEnvelope;
 }
 
@@ -140,7 +157,15 @@ export interface RefEnvelope {
   /** How many parts follow (`pack/0001` …), and the pack's bytes. */
   parts: number;
   bytes: number;
+  /**
+   * The binary files its pack leaves out (item 6), by their id: the name of the sealed copy of each, which its commit's
+   * tree holds at `large/<first two of the name>/<name>/0001` …, in parts as a pack is.
+   */
+  large?: Record<string, string>;
 }
+
+/** The sealed copies of a space's binary files held here (its own, and those it read), by the file's id: reused, not sealed again. */
+type Copies = Record<string, Record<string, { name: string; tree: string }>>;
 
 /** This device's chain of a space, as it last wrote it. */
 interface Chain {
@@ -171,6 +196,14 @@ export function seqOf(raw: Buffer | null): number | null {
 /** Where a part or envelope is in its commit's tree, bound into its seal with whose chain it is of which space. */
 export function placeOf(workspace: string, space: string, device: string, path: string): Buffer {
   return hashing('sha256').update(`kuraa-sealed-ref\0${workspace}\0${space}\0${device}\0${path}`).digest();
+}
+
+/**
+ * Where a part of a binary file's sealed copy is, bound into its seal: bound to no device, so that each device's chain
+ * may name the one copy (a part moved to another copy is found out as the file's id is checked).
+ */
+export function copyPlaceOf(workspace: string, space: string, name: string, part: string): Buffer {
+  return placeOf(workspace, space, '', `large/${name}/${part}`);
 }
 
 /** Bytes sealed by an epoch's key, as a sealed repository holds them: the epoch's name, the nonce, the tag, then the body. */
@@ -279,16 +312,46 @@ export class SealedRefs {
         await rm(tmp, { force: true });
       }
       const workspace = this.ctx.workspace();
+      // Its binary files of BINARY_ALONE or more out of the pack (item 6), each sealed on its own, or the copy of it
+      // already sealed here named again: a whole pack holds each again by name only.
+      let large: Record<string, string> = {};
+      let copies: { name: string; tree: string }[] = [];
+      const binary = await git.binaryFiles(want, builds, BINARY_ALONE).catch((e: Error) => {
+        this.ctx.log(`peers: binary files not looked for: ${e.message}`);
+        return [];
+      });
+      const known = ((await this.loadCopies())[space] ??= {});
+      if (binary.length) {
+        try {
+          const out = await this.leaveOut(pack, new Set(binary.map((f) => f.oid)));
+          const named: Record<string, string> = {};
+          const made: { name: string; tree: string }[] = [];
+          for (const oid of out.left) {
+            let copy = known[oid];
+            if (!copy || !(await this.copyHere(sealed, copy.tree))) copy = known[oid] = await this.sealCopy(sealed, epoch, space, oid);
+            named[oid] = copy.name;
+            made.push(copy);
+          }
+          [pack, large, copies] = [out.pack, named, made];
+        } catch (e) {
+          this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
+        }
+      }
       const parts: { name: string; oid: string }[] = [];
       for (let i = 0, from = 0; from < pack.length || i === 0; i++, from += PART_MOST) {
         const name = String(i + 1).padStart(4, '0');
         const body = pack.subarray(from, from + PART_MOST);
         parts.push({ name, oid: await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, `pack/${name}`), body)) });
       }
-      const envelope: RefEnvelope = { v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes: pack.length };
+      const envelope: RefEnvelope = {
+        v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes: pack.length,
+        ...(Object.keys(large).length ? { large } : {}),
+      };
       const env = await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, 'envelope'), Buffer.from(JSON.stringify(envelope))));
       const packTree = await sealed.writeObject('tree', treeObject(parts));
-      const tree = await sealed.writeObject('tree', treeObject([{ name: 'envelope', oid: env }, { name: 'pack', oid: packTree, tree: true }]));
+      const top = [{ name: 'envelope', oid: env }, { name: 'pack', oid: packTree, tree: true }];
+      if (copies.length) top.push({ name: 'large', oid: await this.copiesTree(sealed, copies), tree: true });
+      const tree = await sealed.writeObject('tree', treeObject(top));
       const parents = whole ? [] : [before.commit, ...others];
       const who = `${device} <sealed@kuraa> 0 +0000`;
       const seq = (at ? (seqOf(await sealed.rawCommit(at)) ?? 0) : 0) + 1;
@@ -304,11 +367,86 @@ export class SealedRefs {
         ...(Object.keys(named).length ? { named } : {}),
       };
       await writePrivate(this.file, JSON.stringify(state));
+      if (copies.length) await this.saveCopies();
       // Housekeeping as git's own where it is due: loose objects packed, what nothing reaches cleared in time (item 1).
       await sealed.tidy().catch((e: Error) => this.ctx.log(`peers: the sealed repository not tidied: ${e.message}`));
       this.ctx.moved();
       return commit;
     });
+  }
+
+  private copies: Copies | null = null;
+
+  private get copiesFile(): string {
+    return join(this.ctx.stateDir(), 'sealed-copies.json');
+  }
+
+  private async loadCopies(): Promise<Copies> {
+    if (this.copies) return this.copies;
+    let c: Copies = {};
+    try {
+      c = JSON.parse((await readIfThere(this.copiesFile)) ?? '{}') as Copies;
+    } catch {
+      // Lost: each binary file sealed again as it is next sealed.
+    }
+    this.copies = c;
+    return c;
+  }
+
+  private async saveCopies(): Promise<void> {
+    await writePrivate(this.copiesFile, JSON.stringify(this.copies ?? {}));
+  }
+
+  /** Whether a sealed copy's tree is here with all its parts. */
+  private async copyHere(sealed: Repository, tree: string): Promise<boolean> {
+    const parts = await sealed.list(tree, { mayFail: true });
+    return parts.length > 0 && !(await sealed.missing(parts.map((e) => e.oid))).length;
+  }
+
+  /** A binary file sealed on its own (item 6): in parts of at most PART_MOST, by a random name. */
+  private async sealCopy(sealed: Repository, epoch: { epoch: string; key: EpochKey }, space: string, oid: string): Promise<{ name: string; tree: string }> {
+    const bytes = await this.ctx.git().read(oid);
+    const name = randomBytes(16).toString('hex');
+    const parts: { name: string; oid: string }[] = [];
+    for (let i = 0, from = 0; from < bytes.length || i === 0; i++, from += PART_MOST) {
+      const part = String(i + 1).padStart(4, '0');
+      parts.push({ name: part, oid: await sealed.writeObject('blob', sealedBytes(epoch, copyPlaceOf(this.ctx.workspace(), space, name, part), bytes.subarray(from, from + PART_MOST))) });
+    }
+    return { name, tree: await sealed.writeObject('tree', treeObject(parts)) };
+  }
+
+  /** The `large` tree of these sealed copies: by the first two of each name, then the name. */
+  private async copiesTree(sealed: Repository, copies: { name: string; tree: string }[]): Promise<string> {
+    const shards = new Map<string, Map<string, string>>();
+    for (const c of copies) {
+      const shard = shards.get(c.name.slice(0, 2)) ?? new Map<string, string>();
+      shard.set(c.name, c.tree);
+      shards.set(c.name.slice(0, 2), shard);
+    }
+    const top: { name: string; oid: string; tree: boolean }[] = [];
+    for (const [shard, names] of shards) {
+      top.push({ name: shard, oid: await sealed.writeObject('tree', treeObject([...names].map(([name, oid]) => ({ name, oid, tree: true })))), tree: true });
+    }
+    return sealed.writeObject('tree', treeObject(top));
+  }
+
+  /**
+   * A pack without these objects, and which of them it held: taken in apart to learn where each entry is and what it
+   * is (a binary file may be a change of its last version), then those entries left out (packLeaving).
+   */
+  private async leaveOut(pack: Buffer, leave: Set<string>): Promise<{ pack: Buffer; left: string[] }> {
+    const held = await this.ctx.git().quarantine();
+    try {
+      await held.repo.takePack((async function* () {
+        yield pack;
+      })());
+      const dir = join(await held.repo.gitDir(), 'objects', 'pack');
+      const idx = (await readdir(dir)).find((f) => f.endsWith('.idx'));
+      if (!idx) throw new Error('a pack not indexed');
+      return packLeaving(pack, await readFile(join(dir, idx)), leave);
+    } finally {
+      await held.drop();
+    }
   }
 
   /** Each device's chain of a space held here, by the device's key (a server says those of the workspace's history: 0849). */
@@ -371,9 +509,16 @@ export class SealedRefs {
         const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; done?: unknown } | null;
         if (!more || more.done || !Array.isArray(more.blobs)) break;
         const ids = more.blobs.filter((b): b is string => typeof b === 'string' && ID.test(b)).slice(0, BLOBS_ASKED);
-        const given = ids.filter((id) => blobs.has(id));
-        const got = given.length ? await sealed.readMany(given) : new Map<string, { type: string; data: Buffer } | null>();
-        const bodies = ids.map((id) => (given.includes(id) && got.get(id)?.type === 'blob' ? got.get(id)!.data : null));
+        // In order, until they come to a part: those after are asked again.
+        const bodies: (Buffer | null)[] = [];
+        let bytes = 0;
+        for (const id of ids) {
+          const got = blobs.has(id) ? (await sealed.readMany([id])).get(id) : null;
+          const body = got?.type === 'blob' ? got.data : null;
+          if (body && bodies.length && bytes + body.length > PART_MOST + HEAD_BYTES) break;
+          bytes += body?.length ?? 0;
+          bodies.push(body);
+        }
         await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null) }));
         for (const b of bodies) if (b) await send(stream, b);
       }
@@ -461,13 +606,14 @@ export class SealedRefs {
           for (const id of await sealed.missing((await sealed.list(oid, { recursive: true, mayFail: true })).map((e) => e.oid))) needed.add(id);
         }
       }
-      const ids = [...needed];
-      for (let i = 0; i < ids.length; i += BLOBS_ASKED) {
-        const asked = ids.slice(i, i + BLOBS_ASKED);
+      for (let ids = [...needed]; ids.length; ) {
+        const asked = ids.slice(0, BLOBS_ASKED);
         stream.write(frame({ blobs: asked }));
         const answer = (await reader.frame()) as { sizes?: unknown };
-        const sizes = Array.isArray(answer.sizes) && answer.sizes.length === asked.length ? answer.sizes : null;
+        // The first of those asked, as many as come to a part: the rest asked again.
+        const sizes = Array.isArray(answer.sizes) && answer.sizes.length >= 1 && answer.sizes.length <= asked.length ? answer.sizes : null;
         if (!sizes) throw new Error('the other device answered wrongly');
+        ids = ids.slice(sizes.length);
         for (const [j, size] of sizes.entries()) {
           if (size === null) continue;
           if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES || (room -= size) < 0) throw new Error('a blob larger than a part, or than there is room for');
@@ -594,15 +740,34 @@ export class SealedRefs {
 
   /**
    * Why a sealed commit is not as one is made (item 3), null where it is: an `envelope` and a `pack` of parts
-   * `0001`, `0002`, … and nothing else, each here. A chain is passed on only once all of it is.
+   * `0001`, `0002`, …, and where it left binary files out, `large` (item 6): `<two>/<name>/0001` …, each name 32 of hex
+   * beginning with its two; nothing else, each here. A chain is passed on only once all of it is.
    */
   private async shapeOf(sealed: Repository, commit: string): Promise<string | null> {
     const top = await sealed.list(commit, { mayFail: true });
+    const inOrder = (parts: { path: string; type: string }[]) => parts.length > 0 && parts.every((e, i) => e.type === 'blob' && e.path === String(i + 1).padStart(4, '0'));
+    const not = 'a commit of it is not a sealed pack as one is made';
+    const kinds = top.map((e) => `${e.path}:${e.type}`).sort().join(',');
+    if (kinds !== 'envelope:blob,pack:tree' && kinds !== 'envelope:blob,large:tree,pack:tree') return not;
     const parts = await sealed.list(`${commit}:pack`, { mayFail: true });
-    const made = top.map((e) => `${e.path}:${e.type}`).sort().join(',') === 'envelope:blob,pack:tree'
-      && parts.length > 0 && parts.every((e, i) => e.type === 'blob' && e.path === String(i + 1).padStart(4, '0'));
-    if (!made) return 'a commit of it is not a sealed pack as one is made';
-    if ((await sealed.missing([...top.filter((e) => e.type === 'blob'), ...parts].map((e) => e.oid))).length) return 'a part of it is not here yet';
+    if (!inOrder(parts)) return not;
+    const blobs = [...top.filter((e) => e.type === 'blob'), ...parts];
+    if (kinds.includes('large')) {
+      const shards = await sealed.list(`${commit}:large`, { mayFail: true });
+      if (!shards.length) return not;
+      for (const shard of shards) {
+        if (shard.type !== 'tree' || !/^[0-9a-f]{2}$/.test(shard.path)) return not;
+        const copies = await sealed.list(`${commit}:large/${shard.path}`, { mayFail: true });
+        if (!copies.length) return not;
+        for (const copy of copies) {
+          if (copy.type !== 'tree' || !COPY.test(copy.path) || !copy.path.startsWith(shard.path)) return not;
+          const own = await sealed.list(`${commit}:large/${shard.path}/${copy.path}`, { mayFail: true });
+          if (!inOrder(own)) return not;
+          blobs.push(...own);
+        }
+      }
+    }
+    if ((await sealed.missing(blobs.map((e) => e.oid))).length) return 'a part of it is not here yet';
     return null;
   }
 
@@ -724,14 +889,14 @@ export class SealedRefs {
         taken += await this.readChain(space, other, parent, depth + 1);
       }
       const entries = await sealed.list(commit, { recursive: true });
-      const opened = async (path: string): Promise<Buffer | 'wait' | null> => {
+      const opened = async (path: string, place = placeOf(this.ctx.workspace(), space, device, path)): Promise<Buffer | 'wait' | null> => {
         const oid = entries.find((e) => e.path === path)?.oid;
         const blob = oid ? sealedHead(await sealed.read(oid)) : null;
         if (!blob) return null;
         const key = await this.ctx.open(space, blob.epoch);
         if (!key) return 'wait';
         const body = Buffer.from(blob.body);
-        return openBlock(key, placeOf(this.ctx.workspace(), space, device, path), body, { nonce: blob.nonce, tag: blob.tag }) ? body : null;
+        return openBlock(key, place, body, { nonce: blob.nonce, tag: blob.tag }) ? body : null;
       };
       const env = await opened('envelope');
       if (env === 'wait') return taken;
@@ -753,6 +918,28 @@ export class SealedRefs {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
+      // The binary files it left out (item 6), each opened from its sealed copy and checked by its id, into the
+      // history before the pack, whose trees name them (and a change in it may be of one).
+      const copies = ((await this.loadCopies())[space] ??= {});
+      let copied = false;
+      for (const [oid, copy] of Object.entries(envelope.large ?? {})) {
+        const at = `large/${copy.slice(0, 2)}/${copy}`;
+        const tree = await sealed.objectAt(commit, at);
+        if (!tree) return failed('a binary file its envelope names is not in it');
+        if (copies[oid]?.tree !== tree) [copies[oid], copied] = [{ name: copy, tree }, true];
+        if (await git.has(oid)) continue;
+        const bodies: Buffer[] = [];
+        for (const e of entries.filter((x) => x.path.startsWith(`${at}/`)).sort((a, b) => (a.path < b.path ? -1 : 1))) {
+          const part = await opened(e.path, copyPlaceOf(this.ctx.workspace(), space, copy, e.path.slice(at.length + 1)));
+          if (part === 'wait') return taken;
+          if (!part) return failed('a part of a binary file that does not open');
+          bodies.push(part);
+        }
+        const file = Buffer.concat(bodies);
+        if (hashing('sha1').update(`blob ${file.length}\0`).update(file).digest('hex') !== oid) return failed('a binary file not the one its envelope names');
+        await git.writeBlob(file);
+      }
+      if (copied) await this.saveCopies();
       try {
         await this.ctx.takeIn(by, space, envelope, data);
       } catch (e) {

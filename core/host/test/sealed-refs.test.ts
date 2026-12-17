@@ -4,10 +4,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { placeOf, SealedRefs, SEALED_BEFORE, sealedHead, type RefEnvelope } from '../src/peers/sealedRefs.js';
+import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
 import { splitSignature, sshSigner } from '../src/signing.js';
@@ -392,5 +393,86 @@ describe('sealed refs held by a server (0868, step 4; 0849)', () => {
     expect(await a.refs.holds(SPACE, 'main', first, (await server.refs.chainsOf(SPACE))[DEVICE])).toBe(true);
     a.refs.close();
     server.refs.close();
+  });
+});
+
+describe('sealed refs, binary files on their own (0868, step 5)', () => {
+  const OTHER = '56'.repeat(32);
+  const envelopeOf = async (w: ReturnType<typeof workspace>, commit: string) =>
+    JSON.parse((await opened(await w.refs.sealed(), commit, 'envelope', w.epoch)).toString()) as RefEnvelope;
+  const packOf = async (w: ReturnType<typeof workspace>, commit: string) => {
+    const sealed = await w.refs.sealed();
+    const paths = (await sealed.list(commit, { recursive: true })).map((e) => e.path).filter((p) => p.startsWith('pack/')).sort();
+    return Buffer.concat(await Promise.all(paths.map((p) => opened(sealed, commit, p, w.epoch))));
+  };
+
+  it('leave binary files of 64 KiB or more out of the pack, each sealed in parts of its own, read back by another device', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    // A picture in two parts (9 MiB), a long text, a small binary file, and two the attributes say otherwise of.
+    const picture = randomBytes(9 * 1024 * 1024);
+    writeFileSync(join(a.dir, '.gitattributes'), '*.csv binary\n*.dat text\n');
+    git(a.dir, 'add', '.gitattributes');
+    a.commit('long.md', 'words\n'.repeat(20_000));
+    a.commit('small.bin', randomBytes(1024));
+    a.commit('table.csv', 'a,b\n'.repeat(20_000));
+    a.commit('data.dat', Buffer.concat([Buffer.alloc(10), Buffer.from('x'.repeat(70_000))]));
+    const first = a.commit('picture.png', picture);
+    const c1 = (await a.refs.append(SPACE, { main: first }))!;
+    const id = (path: string, at = first) => git(a.dir, 'rev-parse', `${at}:${path}`);
+    const envelope = await envelopeOf(a, c1);
+    expect(Object.keys(envelope.large ?? {}).sort()).toEqual([id('picture.png'), id('table.csv')].sort());
+    const sealed = await a.refs.sealed();
+    const name = envelope.large![id('picture.png')]!;
+    const paths = (await sealed.list(c1, { recursive: true })).map((e) => e.path);
+    expect(paths.filter((p) => p.startsWith('large/')).sort()).toEqual(
+      [`large/${name.slice(0, 2)}/${name}/0001`, `large/${name.slice(0, 2)}/${name}/0002`, `large/${envelope.large![id('table.csv')]!.slice(0, 2)}/${envelope.large![id('table.csv')]}/0001`].sort(),
+    );
+    // Each part sealed by the epoch, bound to its copy's place, no device's.
+    const part = sealedHead(await sealed.read((await sealed.list(c1, { recursive: true })).find((e) => e.path === `large/${name.slice(0, 2)}/${name}/0002`)!.oid))!;
+    const body = Buffer.from(part.body);
+    expect(openBlock(a.epoch, copyPlaceOf(WS, SPACE, name, '0002'), body, { nonce: part.nonce, tag: part.tag })).toBe(true);
+    expect(body.equals(picture.subarray(8 * 1024 * 1024))).toBe(true);
+    // The pack holds all but those two.
+    const bare = temp();
+    git(bare, 'init', '-q', '--bare');
+    execFileSync('git', ['index-pack', '--stdin'], { cwd: bare, input: await packOf(a, c1) });
+    const objects = execFileSync('git', ['cat-file', '--batch-all-objects', '--batch-check=%(objectname)'], { cwd: bare, encoding: 'utf8' }).split('\n');
+    expect(objects).toContain(id('long.md'));
+    expect(objects).toContain(id('small.bin'));
+    expect(objects).toContain(id('data.dat'));
+    expect(objects).not.toContain(id('picture.png'));
+    expect(objects).not.toContain(id('table.csv'));
+    // The picture changed a little: its new version alone sealed on its own, its pack a change of nothing left out.
+    picture[100] = picture[100]! ^ 1;
+    const second = a.commit('picture.png', picture);
+    const c2 = (await a.refs.append(SPACE, { main: second }))!;
+    expect(Object.keys((await envelopeOf(a, c2)).large ?? {})).toEqual([id('picture.png', second)]);
+    // Another device reads both: each version of the picture opened, checked and in its history before the pack.
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([first, second]);
+    expect(git(b.dir, 'cat-file', '-s', `${first}:picture.png`)).toBe(String(picture.length));
+    expect(git(b.dir, 'rev-parse', `${second}:picture.png`)).toBe(id('picture.png', second));
+    expect(git(b.dir, 'cat-file', '-p', `${second}:table.csv`).startsWith('a,b')).toBe(true);
+    a.refs.close();
+    b.refs.close();
+  }, 60_000);
+
+  it('name the copies already sealed again in a whole pack, not sealing them again', async () => {
+    const a = workspace();
+    const first = a.commit('picture.png', randomBytes(100 * 1024));
+    const c1 = (await a.refs.append(SPACE, { main: first }))!;
+    const sealed = await a.refs.sealed();
+    const tree = await sealed.objectAt(c1, 'large');
+    // Its state lost: the next commit is a whole pack, the copy named by the same tree.
+    rmSync(join(a.dir, '.git', 'kuraa', 'sealed-refs.json'));
+    (a.refs as unknown as { state: unknown }).state = null;
+    const second = a.commit('notes.md', 'n\n');
+    const c2 = (await a.refs.append(SPACE, { main: second }))!;
+    expect((await sealed.commit(c2))!.parents).toEqual([]);
+    expect(await sealed.objectAt(c2, 'large')).toBe(tree);
+    expect(Object.keys((await envelopeOf(a, c2)).large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
+    a.refs.close();
   });
 });

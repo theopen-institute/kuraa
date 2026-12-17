@@ -14,6 +14,12 @@
 //                APPLE_API_KEY (its .p8), APPLE_API_KEY_ID and APPLE_API_ISSUER, or a notarytool profile in
 //                APPLE_KEYCHAIN_PROFILE
 //   --install    copied to /Applications
+//
+// Updates (0871): KURAA_NOTES_UPDATES says where the app looks for newer releases, as KURAA_UPDATES does for Kuraa's
+// desktop app: github:<owner>/<repo> (the appcast in that repository's notes-updates release, which the Release
+// workflow keeps) or an https URL of a folder holding appcast.xml. With it, KURAA_NOTES_UPDATER_PUBKEY must hold the
+// public half of the key the appcast is signed with (Sparkle's generate_keys): the app takes only updates signed with
+// it, and with the same Developer ID as itself. Without KURAA_NOTES_UPDATES, the app has no updater.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,6 +39,19 @@ const say = (m) => console.log(`make-app: ${m}`);
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...o });
 const read = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
 
+/** Where updates are, from KURAA_NOTES_UPDATES; null: nowhere. */
+function feed() {
+  const where = (env.KURAA_NOTES_UPDATES || '').trim();
+  if (!where) return null;
+  const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec(where);
+  if (gh) return `https://github.com/${gh[1]}/${gh[2]}/releases/download/notes-updates/appcast.xml`;
+  if (/^https:\/\//.test(where)) return `${where.replace(/\/$/, '')}/appcast.xml`;
+  throw new Error(`KURAA_NOTES_UPDATES should be github:<owner>/<repo> or an https URL, not "${where}"`);
+}
+const updates = feed();
+const pubkey = (env.KURAA_NOTES_UPDATER_PUBKEY || '').trim();
+if (updates && !pubkey) throw new Error('KURAA_NOTES_UPDATES names where the app updates from, so KURAA_NOTES_UPDATER_PUBKEY must hold the key its updates are signed with');
+
 // —— Built ——
 if (!has('--no-build')) {
   say('building the host for Bare');
@@ -42,7 +61,8 @@ if (!has('--no-build')) {
 }
 const binary = join(APP_DIR, '.build/release/KuraaNotes');
 const framework = join(APP_DIR, '.build/release/BareKit.framework');
-for (const f of [binary, framework, join(DIST, 'notes.bundle')]) if (!existsSync(f)) throw new Error(`${f} is not there: build without --no-build`);
+const sparkle = join(APP_DIR, '.build/release/Sparkle.framework');
+for (const f of [binary, framework, sparkle, join(DIST, 'notes.bundle')]) if (!existsSync(f)) throw new Error(`${f} is not there: build without --no-build`);
 
 // —— Put together ——
 say(`putting ${NAME}.app together`);
@@ -58,6 +78,13 @@ for (const p of ['Headers', 'BareKit.tbd', 'Versions/A/BareKit.tbd']) rmSync(joi
 // Apple silicon alone, as the addons are (prebuilds/darwin-arm64): BareKit's Intel half left out (93 → about 47 MB).
 const lib = join(fw, 'Versions/A/BareKit');
 if (read('lipo', ['-archs', lib]).trim().split(/\s+/).length > 1) run('lipo', [lib, '-thin', 'arm64', '-output', lib]);
+// Sparkle (0871), the same way: its headers out, Apple silicon alone (1.5 MB). Its XPC services are for a sandboxed
+// app, which this is not: left out, so nothing of theirs is signed or entitled.
+const sp = join(contents, 'Frameworks/Sparkle.framework');
+run('ditto', [sparkle, sp]);
+for (const p of ['Headers', 'PrivateHeaders', 'Modules', 'XPCServices', 'Versions/B/Headers', 'Versions/B/PrivateHeaders', 'Versions/B/Modules', 'Versions/B/XPCServices']) rmSync(join(sp, p), { recursive: true, force: true });
+const sparkleBinaries = ['Versions/B/Sparkle', 'Versions/B/Autoupdate', 'Versions/B/Updater.app/Contents/MacOS/Updater'].map((p) => join(sp, p));
+for (const b of sparkleBinaries) if (read('lipo', ['-archs', b]).trim().split(/\s+/).length > 1) run('lipo', [b, '-thin', 'arm64', '-output', b]);
 // Found from the app's Frameworks, not from beside the binary, where the Swift build put it.
 const rpaths = read('otool', ['-l', join(contents, 'MacOS/KuraaNotes')]);
 if (!rpaths.includes('@executable_path/../Frameworks')) run('install_name_tool', ['-add_rpath', '@executable_path/../Frameworks', join(contents, 'MacOS/KuraaNotes')]);
@@ -102,10 +129,15 @@ writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
-  <key>NSLocalNetworkUsageDescription</key><string>Your notes sync with your other devices on this network.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Your notes sync with your other devices on this network.</string>${updates ? `
+  <key>SUFeedURL</key><string>${updates}</string>
+  <key>SUPublicEDKey</key><string>${pubkey}</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAutomaticallyUpdate</key><true/>` : ''}
 </dict>
 </plist>
 `);
+say(updates ? `updates from ${updates}` : 'no updates: KURAA_NOTES_UPDATES unset');
 
 // —— Signed ——
 const identities = read('security', ['find-identity', '-v', '-p', 'codesigning']);
@@ -128,6 +160,9 @@ const sign = (path, more = []) => {
 };
 for (const a of addons) sign(join(host, a.slice('/../'.length)));
 sign(join(contents, 'Frameworks/BareKit.framework'));
+// Sparkle's helpers first, each with the hardened runtime, then the framework (as its documentation signs them).
+for (const p of ['Versions/B/Autoupdate', 'Versions/B/Updater.app']) sign(join(sp, p));
+sign(sp);
 const entitlements = join(APP_DIR, 'entitlements.plist');
 sign(join(contents, 'MacOS/KuraaNotes'), hardened ? ['--entitlements', entitlements] : []);
 sign(OUT, hardened ? ['--entitlements', entitlements] : []);

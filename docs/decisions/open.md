@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-301 not decided and 391 left for later, in 330 records.
+302 not decided and 391 left for later, in 331 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,8 +20,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 61
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 35
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
+- [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
 
@@ -2353,6 +2353,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
 
+### [0871](0871-kuraa-notes-for-mac-updates-itself.md) Kuraa Notes for Mac updates itself
+
+*Not decided* ([Not decided](0871-kuraa-notes-for-mac-updates-itself.md#not-decided)):
+
+- Delta updates (Sparkle's `BinaryDelta`): the whole zip is 26 MB, mostly BareKit and the host, which change seldom.
+- Sparkle's dialogs in its 38 languages (a few hundred kilobytes) are carried; English alone, if that ever matters.
+
 ## How Kuraa is made
 
 ### [0075](0075-review-fixes.md) What a review of security, the network and the data found, and what changed
@@ -2423,7 +2430,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0636-kuraa-notes-released-with-kuraa.md#not-decided)):
 
-- Whether Kuraa Notes for Mac updates itself, as Kuraa does (its own `latest.json` in its release, and Sparkle or a check of its own), or is updated by downloading it again.
 - Whether it is on the Mac App Store, in place of the Developer ID download.
 
 ### [0684](0684-ci-s-longest-jobs-in-parts.md) CI's longest jobs in parts

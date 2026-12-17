@@ -10,8 +10,15 @@
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
 //   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)
 //   KURAA_NOTES_BACKGROUND=1  started without coming forward or taking the keys (a script's run), no hotkey either
+//
+// It updates itself (0871): Sparkle looks for a newer release once a day, and from Check for Updates… in the app's
+// menu, where the app's Info.plist says (SUFeedURL: the appcast the release puts up, scripts/make-app.mjs), downloads
+// it in the background and puts it in place when the app quits, or at once when asked. A build without a feed, run
+// from the repository say, has no updater: the menu item stays dim.
 import AppKit
 import Carbon.HIToolbox
+import Combine
+import Sparkle
 import SwiftUI
 
 /** When this process started, by the system's own account (so the time to the first frame includes everything). */
@@ -63,16 +70,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 }
 
+/** Whether the updater can look now (not while it looks, nor without a feed), for the menu item. */
+final class UpdaterState: ObservableObject {
+  @Published var canCheck = false
+  init(_ updater: SPUUpdater) { updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck) }
+}
+
 @main
 struct KuraaNotesApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
   // With an invite and no folder yet, the host makes the folder as it joins: the app waits for it to appear.
   @StateObject private var store = NoteStore(folder: notesFolder, make: invite == nil || FileManager.default.fileExists(atPath: notesFolder.path), cache: dataFolder.appendingPathComponent("notes.cache"))
   @StateObject private var host = NotesHost()
+  // Started where the app has a feed, and not for a script's run, which no dialog of its may interrupt.
+  private let updater = SPUStandardUpdaterController(startingUpdater: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil && env["KURAA_NOTES_BACKGROUND"] != "1", updaterDelegate: nil, userDriverDelegate: nil)
+  @StateObject private var updates: UpdaterState
 
   init() {
     // What it says reaches a file or a pipe line by line (the spike's measurements).
     setvbuf(stdout, nil, _IOLBF, 0)
+    let updater = self.updater.updater
+    _updates = StateObject(wrappedValue: UpdaterState(updater))
   }
 
   var body: some Scene {
@@ -112,6 +130,10 @@ struct KuraaNotesApp: App {
     }
     .defaultSize(width: 760, height: 640)
     .commands {
+      // Below About, where Kuraa's own is (0051).
+      CommandGroup(after: .appInfo) {
+        Button("Check for Updates…") { updater.checkForUpdates(nil) }.disabled(!updates.canCheck)
+      }
       CommandMenu("Sync") {
         Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
         if let when = host.syncedSaid() { Text(when) }

@@ -13,12 +13,14 @@ let package = Package(
   name: "KuraaNotes",
   platforms: [.macOS(.v14)],
   dependencies: [
-    .package(url: "https://github.com/holepunchto/bare-kit-swift", exact: "2.5.1", traits: jsc ? ["JavaScriptCore"] : [.defaults])
+    .package(url: "https://github.com/holepunchto/bare-kit-swift", exact: "2.5.1", traits: jsc ? ["JavaScriptCore"] : [.defaults]),
+    // The app updates itself (0871): Sparkle looks for a newer release, downloads it and puts it in place.
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
   ],
   targets: [
     .executableTarget(
       name: "KuraaNotes",
-      dependencies: [.product(name: "BareKit", package: "bare-kit-swift")],
+      dependencies: [.product(name: "BareKit", package: "bare-kit-swift"), .product(name: "Sparkle", package: "Sparkle")],
       path: "Sources/KuraaNotes",
       swiftSettings: [.swiftLanguageMode(.v5)]
     )

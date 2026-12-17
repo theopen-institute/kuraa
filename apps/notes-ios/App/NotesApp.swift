@@ -223,16 +223,14 @@ struct PhoneNoteEditor: View {
   @ObservedObject var store: NoteStore
   let file: String
   let typeAtOnce: Bool
-  @FocusState private var typing: Bool
+  @State private var typing = false
 
   var body: some View {
     VStack(spacing: 0) {
       if let clash = Conflicts.of(store.body(file)).first {
         ClashView(clash: clash, count: Conflicts.of(store.body(file)).count) { store.edit(file, $0(store.body(file))) }
       }
-      TextEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }))
-        .padding(.horizontal, 8)
-        .focused($typing)
+      MarkdownEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }), focused: $typing)
     }
     .onAppear {
       guard typeAtOnce else { return }

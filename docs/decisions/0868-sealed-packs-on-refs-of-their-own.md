@@ -11,7 +11,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads; step 4's
+reading built, what a server holds, the parents and the switch next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -308,7 +309,16 @@ others; step 7 ends the trial.
    signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS).
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
    pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
-   reading chains a workspace switched could not stop writing pack logs.
+   reading chains a workspace switched could not stop writing pack logs. **Reading built:** each other device's chain
+   of each space this device's person reads, read from the commit after the last read (`sealed-read.json`), or from its
+   whole pack where it was made whole since; envelope and parts opened by the epoch's key where they are bound, put
+   together, and taken in as a log's pack is (`SealedPacks.takeIn`), its branches on the signer's
+   `refs/kuraa/sealed-spaces/<key>/<space>/`, from where bringing.ts brings them in unchanged; a pack whose commits it
+   builds on, or whose epoch, is not here yet waits, read again as chains are taken and keys come. Its own chains a
+   device does not read. In such a workspace no pack log is written, and a log's pack of a device whose chain of the
+   space is read here sets no refs (a log from before a switch, older than the chain). Tried between two readers'
+   devices with spaces by sealed work alone: a space brought both ways, and a merge, with no pack log on either.
+   Left: what a server holds, counted by its chains (0849's `logs`); the parents of item 3; the switch.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the

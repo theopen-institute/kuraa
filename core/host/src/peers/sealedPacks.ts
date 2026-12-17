@@ -592,16 +592,21 @@ export class SealedPacks {
         const own = `/${this.ctx.myKey()}`;
         shelves = Object.fromEntries(Object.entries(await dataRefs(git)).filter(([n]) => n.endsWith(own)));
       }
+      // Where the workspace chose sealed refs (0868, step 4), onto this device's chain alone: no pack log written.
+      const chains = this.ctx.refs?.() ?? null;
       for (const [space, refs] of bySpace) {
         if (!r.reads(mine, space)) continue;
+        if (chains) {
+          if (o.readersChanged) await this.ctx.keyring.prepare(space).catch(() => null);
+          await chains.append(space, refs, space === r.everyone ? shelves : {})
+            .catch((e: Error) => this.ctx.log(`peers: a space's sealed ref not written: ${e.message}`));
+          continue;
+        }
         try {
           await this.pack(space, refs, me, !!o.readersChanged, space === r.everyone ? shelves : {});
         } catch (e) {
           this.ctx.log(`peers: a space's pack not sealed: ${(e as Error).message}`);
         }
-        // Onto its chain too, where the workspace chose sealed refs (0868, step 2): nothing reads a chain yet.
-        await this.ctx.refs?.()?.append(space, refs, space === r.everyone ? shelves : {})
-          .catch((e: Error) => this.ctx.log(`peers: a space's sealed ref not written: ${e.message}`));
       }
     });
   }
@@ -1668,8 +1673,19 @@ export class SealedPacks {
     };
   }
 
-  /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */
-  private async takePack(binding: PackLogBinding, envelope: Envelope, data: Buffer): Promise<void> {
+  /**
+   * A sealed ref's pack (0868, step 4), taken in as a log's is: its branches set on the refs of the key that signed it.
+   */
+  takeIn(by: string, space: string, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer): Promise<void> {
+    return this.takePack({ by, space }, envelope, data, true);
+  }
+
+  /**
+   * A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's
+   * refs. Not those of a log whose device's chain of the space is read here (0868, step 4: a log it wrote before its
+   * workspace switched, older than its chain): its pack kept, its refs left as the chain set them.
+   */
+  private async takePack(binding: Pick<PackLogBinding, 'by' | 'space'>, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer, chain = false): Promise<void> {
     const git = this.ctx.git();
     const tips = [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])];
     if (data.length) {
@@ -1688,6 +1704,7 @@ export class SealedPacks {
       const problem = tips.length ? await checkReached(git, tips, envelope.builds, { blobs: await this.filesMissing(binding.space) }) : null;
       if (problem) throw new Error(`a sealed pack refused: ${problem}`);
     }
+    if (!chain && this.ctx.refs?.()?.chainRead(binding.by, binding.space)) return;
     // Its branches under `heads/`, and its shelves (the everyone-space's: 0757) under `data/`, as the pack has them now.
     const updates: { name: string; oid: string | null }[] = [];
     for (const [kind, said] of [['heads', envelope.refs], ['data', envelope.data ?? {}]] as const) {

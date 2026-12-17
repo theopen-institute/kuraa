@@ -28,14 +28,17 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   keysOf.clear();
   notReading.clear();
+  epochs.clear();
 });
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' } }).trim();
 
 /** Whose each device's key is here, and whether its person reads: what a taking device knows of the policy. */
 const keysOf = new Map<string, string>();
 const notReading = new Set<string>();
+/** The epochs every reader here holds (in these tests an epoch's name is its key). */
+const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: boolean } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -48,7 +51,10 @@ function workspace(device = DEVICE, o: { carryMost?: number } = {}) {
   const signing = crypto.keyPair();
   keysOf.set(device, signing.publicKey.toString('hex'));
   const epoch = makeEpochKey(WS, SPACE);
+  epochs.add(epoch);
   const said: string[] = [];
+  // What it took in of others' chains, in order: each pack into its own history, as SealedPacks.takeIn takes it.
+  const taken: { by: string; space: string; refs: Record<string, string> }[] = [];
   const refs = new SealedRefs({
     stateDir: () => state,
     workspace: () => WS,
@@ -62,8 +68,14 @@ function workspace(device = DEVICE, o: { carryMost?: number } = {}) {
     roomBytes: () => 1e9,
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
+    readsHere: () => !o.readsNothing,
+    open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
+    takeIn: async (by, space, envelope, data) => {
+      execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: data });
+      taken.push({ by, space, refs: envelope.refs });
+    },
   });
-  return { dir, commit, refs, signing, epoch, said, device };
+  return { dir, commit, refs, signing, epoch, said, device, taken };
 }
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
@@ -267,5 +279,55 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(c2);
     a.refs.close();
     b.refs.close();
+  });
+});
+
+describe('sealed refs, read (0868, step 4)', () => {
+  const OTHER = '56'.repeat(32);
+
+  it('read another device’s chain of a space it reads: each pack opened and taken in, in order, from where it was left', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const first = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: first });
+    const second = a.commit('notes.md', 'n\n');
+    await a.refs.append(SPACE, { main: second });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken).toEqual([
+      { by: a.signing.publicKey.toString('hex'), space: SPACE, refs: { main: first } },
+      { by: a.signing.publicKey.toString('hex'), space: SPACE, refs: { main: second } },
+    ]);
+    expect(git(b.dir, 'cat-file', '-p', `${second}:notes.md`)).toBe('n');
+    expect(b.refs.chainRead(a.signing.publicKey.toString('hex'), SPACE)).toBe(true);
+    // Grown: only its new pack read.
+    const third = a.commit('more.md', 'm\n');
+    await a.refs.append(SPACE, { main: third });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([first, second, third]);
+    // Its own chain it does not read: its work is in its history.
+    expect(a.taken).toEqual([]);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('read nothing of a space its person does not read, nor what its epoch does not open here yet', async () => {
+    const a = workspace();
+    const b = workspace(OTHER, { readsNothing: true });
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken).toEqual([]);
+    const c = workspace('78'.repeat(32));
+    epochs.delete(a.epoch);
+    expect(await c.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await c.refs.read();
+    expect(c.taken).toEqual([]);
+    // Its epoch opened since: read.
+    epochs.add(a.epoch);
+    await c.refs.read();
+    expect(c.taken).toHaveLength(1);
+    for (const w of [a, b, c]) w.refs.close();
   });
 });

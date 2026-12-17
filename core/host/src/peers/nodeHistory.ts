@@ -153,6 +153,7 @@ export class NodeHistory {
       carries: () => !!access.policy?.sealed,
       changed: () => {
         this.sealedPacks.retry();
+        this.sealedRead();
         void this.historyFromLink();
       },
       log: (m) => ctx.log(m),
@@ -173,6 +174,14 @@ export class NodeHistory {
       },
       roomBytes: () => this.transfer.maxBytes(),
       moved: () => void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e)),
+      // Read here (step 4): the chains of the spaces this device's person reads, opened by the spaces' keys, taken in as
+      // a pack log's packs are.
+      readsHere: (space) => {
+        const person = access.personOfDevice(ctx.myKey());
+        return !!person && !!access.policy?.mayRead(person, space);
+      },
+      open: (space, epoch) => this.spaceKeys.open(space, epoch),
+      takeIn: (by, space, envelope, data) => this.sealedPacks.takeIn(by, space, envelope, data),
     });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,
@@ -197,7 +206,7 @@ export class NodeHistory {
       carriesForOthers: () => !!access.policy?.sealed && !access.isServerDevice(ctx.myKey()),
       signingKeyOf: (device) => ctx.identity.signingKeyOf(device),
       myKey: () => ctx.myKey(),
-      // Its chains too, where the workspace chose sealed refs (0868, step 2): written as each pack is.
+      // Its chains in place of its logs, where the workspace chose sealed refs (0868, step 4).
       refs: () => (access.policy?.sealedRefs ? this.sealedRefs : null),
       // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
@@ -274,6 +283,7 @@ export class NodeHistory {
     this.historyLinkDone = true;
     this.ctx.log('peers: the workspace’s history opened by the key in the link this device joined by');
     this.sealedPacks.retry();
+    this.sealedRead();
   }
 
   /** Whether it let past versions go (0771), said again to the others whenever that changes. */
@@ -339,6 +349,7 @@ export class NodeHistory {
     this.sealedPacks.sayAll();
     // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
     void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    this.sealedRead();
     // What this device let go of in a space its person reads no more, fetched back while it can be (0756).
     const access = this.ctx.access;
     if (access.policy) {
@@ -356,6 +367,12 @@ export class NodeHistory {
     void this.spaceKeys.sealToNamed().catch((e: Error) => this.ctx.logUnlessClosing(e));
     this.sealedPacks.sayAll();
     void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    this.sealedRead();
+  }
+
+  /** The chains of the spaces this device reads, read from where they were left (0868, step 4), where the workspace chose them. */
+  private sealedRead(): void {
+    if (this.ctx.access.policy?.sealedRefs) void this.sealedRefs.read().catch((e: Error) => this.ctx.logUnlessClosing(e));
   }
 
   /**

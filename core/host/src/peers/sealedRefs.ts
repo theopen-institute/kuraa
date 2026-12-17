@@ -30,7 +30,13 @@
 // as a sealed commit is made, its parts all here; that device's person reading the space now; within what this device
 // carries for that device (CARRY_MOST). Who passed it on does not count.
 //
-// Until reading them is built (step 4), the chains are carried beside the pack logs, which still carry the work.
+// **Reading them** (step 4): a device reads each other device's chain of each space its person reads, from the commit
+// after the last it read, or from its whole pack where the chain was made whole since: each envelope and part opened by
+// the space's epoch key, bound to where it is, the parts put together into the pack its envelope says, and taken in as
+// a pack log's pack is (SealedPacks.takeIn: apart, checked, kept, its branches set on `refs/kuraa/sealed-spaces/<its
+// signing key>/<space>/`), from where they are brought into the space as ever (bringing.ts). A pack whose commits it
+// builds on are not here yet, or whose epoch does not open here yet, waits, and is read again as more comes. Its own
+// chains it does not read: its work is in its history. In such a workspace no pack log is written (SealedPacks).
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -41,7 +47,7 @@ import { serialQueue } from '../base/serial.js';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { signCommitObject } from '../signing.js';
-import { sealBlock, type EpochKey } from '../signer.js';
+import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { frame, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
@@ -94,6 +100,26 @@ export interface SealedRefsContext {
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
   carryMost?(): number;
+  /** Whether this device's person reads a space now: its chains are read here (step 4). */
+  readsHere(space: string): boolean;
+  /** An epoch's key of a space, where it opens here (SpaceKeyring.open); null where not (yet). */
+  open(space: string, epoch: string): Promise<EpochKey | null>;
+  /** A pack taken into the history as a pack log's is, its branches set on the signer's sealed-spaces refs (SealedPacks.takeIn). */
+  takeIn(by: string, space: string, envelope: { refs: Record<string, string>; data?: Record<string, string>; builds: string[] }, data: Buffer): Promise<void>;
+}
+
+/** How far each chain is read here (step 4): `<space>/<device>` → its last commit read, and the key it was signed by. */
+type Read = Record<string, { commit: string; by: string }>;
+
+/** An envelope as opened, checked for its shape; null where it is not one. */
+export function readEnvelope(v: unknown): RefEnvelope | null {
+  if (!v || typeof v !== 'object') return null;
+  const e = v as Partial<RefEnvelope>;
+  const ids = (r: unknown): r is Record<string, string> => !!r && typeof r === 'object' && !Array.isArray(r) && Object.values(r).every((x) => typeof x === 'string' && ID.test(x));
+  if (e.v !== 1 || (e.kind !== 'pack' && e.kind !== 'whole') || !ids(e.refs) || (e.data !== undefined && !ids(e.data))) return null;
+  if (!Array.isArray(e.builds) || !e.builds.every((b) => typeof b === 'string' && ID.test(b)) || (e.kind === 'whole' && e.builds.length)) return null;
+  if (!Number.isSafeInteger(e.parts) || e.parts! < 1 || !Number.isSafeInteger(e.bytes) || e.bytes! < 0) return null;
+  return e as RefEnvelope;
 }
 
 /** What a sealed commit's envelope says, sealed as its parts are. */
@@ -173,6 +199,7 @@ export class SealedRefs {
   /** The sealed repository, made bare where it is not yet (item 1). */
   async sealed(): Promise<Repository> {
     if (this.repo) return this.repo;
+    if (this.closed) throw new Error('the sealed repository is closed');
     const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
     await mkdir(dir, { recursive: true });
     const repo = repositoryAt(dir);
@@ -415,7 +442,10 @@ export class SealedRefs {
     // Each taken that came whole, the rest left for the next fetch, which asks only for what is still missing.
     let taken = 0;
     for (const w of wanted) if (await this.take(w.space, w.device, w.oid)) taken++;
-    if (taken) this.ctx.moved();
+    if (taken) {
+      this.ctx.moved();
+      void this.read().catch((e: Error) => this.ctx.log(`peers: sealed refs not read: ${e.message}`));
+    }
     return taken;
   }
 
@@ -525,7 +555,135 @@ export class SealedRefs {
     return null;
   }
 
+  private readState: Read | null = null;
+  private readonly reading = serialQueue();
+  private readAgain = false;
+  private readRunning: Promise<void> | null = null;
+  /** Chains that would not open, by their tip: not tried again until they move. */
+  private readonly unreadable = new Set<string>();
+
+  private get readFile(): string {
+    return join(this.ctx.stateDir(), 'sealed-read.json');
+  }
+
+  private async loadRead(): Promise<Read> {
+    if (this.readState) return this.readState;
+    let r: Read = {};
+    try {
+      r = JSON.parse((await readIfThere(this.readFile)) ?? '{}') as Read;
+    } catch {
+      this.ctx.log('peers: how far this device read the sealed refs could not be read: each chain read again from its whole pack');
+    }
+    this.readState = r;
+    return r;
+  }
+
+  /** Whether a device's chain of a space, by the key it signs with, is read here: its pack log's packs set no refs (SealedPacks). */
+  chainRead(by: string, space: string): boolean {
+    return Object.entries(this.readState ?? {}).some(([name, r]) => r.by === by && name.startsWith(`${space}/`));
+  }
+
+  /**
+   * Every chain of the spaces this device's person reads, read from where it was left (step 4), again while any read
+   * brings what another waited on. Asked while it reads, once more after.
+   */
+  read(): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    this.readAgain = true;
+    this.readRunning ??= (async () => {
+      try {
+        while (this.readAgain && !this.closed) {
+          this.readAgain = false;
+          await this.readRound();
+        }
+      } finally {
+        this.readRunning = null;
+      }
+    })();
+    return this.readRunning;
+  }
+
+  /** Each chain read once, again while any read brought what another waited on. */
+  private async readRound(): Promise<void> {
+    let progress = true;
+    while (progress) {
+      progress = false;
+      const sealed = await this.sealed();
+      for (const { name, oid } of await sealed.refs(SEALED_REFS)) {
+        if (this.closed) return;
+        const m = CHAIN.exec(name.slice(SEALED_REFS.length));
+        if (!m || m[2] === this.ctx.myKey() || !this.ctx.readsHere(m[1]!) || this.unreadable.has(oid)) continue;
+        if ((await this.loadRead())[`${m[1]}/${m[2]}`]?.commit === oid) continue;
+        if ((await this.reading(() => this.readChain(m[1]!, m[2]!, oid))) > 0) progress = true;
+      }
+    }
+  }
+
+  /** A chain read from the commit after the last read here, or from its whole pack; how many of its commits were taken in. */
+  private async readChain(space: string, device: string, tip: string): Promise<number> {
+    const sealed = await this.sealed();
+    const git = this.ctx.git();
+    const state = await this.loadRead();
+    const name = `${space}/${device}`;
+    const by = await this.ctx.signingKeyOf(device);
+    if (!by) return 0;
+    const last = state[name]?.commit;
+    const after = last && (await sealed.has(last)) && (await sealed.isAncestor(last, tip).catch(() => false)) ? [last] : [];
+    // Oldest first, each after its parents: a whole pack before the packs on it.
+    const commits = await sealed.walk([tip], after);
+    const failed = (why: string) => {
+      this.ctx.log(`peers: a sealed ref of ${device.slice(0, 8)}… not read: ${why}`);
+      this.unreadable.add(tip);
+      return 0;
+    };
+    let taken = 0;
+    for (const { oid: commit } of commits) {
+      const entries = await sealed.list(commit, { recursive: true });
+      const opened = async (path: string): Promise<Buffer | 'wait' | null> => {
+        const oid = entries.find((e) => e.path === path)?.oid;
+        const head = oid ? sealedHead(await sealed.read(oid)) : null;
+        if (!head) return null;
+        const key = await this.ctx.open(space, head.epoch);
+        if (!key) return 'wait';
+        const body = Buffer.from(head.body);
+        return openBlock(key, placeOf(this.ctx.workspace(), space, device, path), body, { nonce: head.nonce, tag: head.tag }) ? body : null;
+      };
+      const env = await opened('envelope');
+      if (env === 'wait') return taken;
+      let envelope: RefEnvelope | null;
+      try {
+        envelope = env ? readEnvelope(JSON.parse(env.toString('utf8'))) : null;
+      } catch {
+        envelope = null;
+      }
+      if (!envelope) return failed('an envelope that does not open, or is not one');
+      // It waits until the commits it builds on have come, from another chain or this one's whole pack.
+      for (const oid of envelope.builds) if (!(await git.has(oid))) return taken;
+      const parts: Buffer[] = [];
+      for (let i = 1; i <= envelope.parts; i++) {
+        const part = await opened(`pack/${String(i).padStart(4, '0')}`);
+        if (part === 'wait') return taken;
+        if (!part) return failed('a part that does not open');
+        parts.push(part);
+      }
+      const data = Buffer.concat(parts);
+      if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
+      try {
+        await this.ctx.takeIn(by, space, envelope, data);
+      } catch (e) {
+        return failed((e as Error).message);
+      }
+      state[name] = { commit, by };
+      await writePrivate(this.readFile, JSON.stringify(state));
+      taken++;
+    }
+    return taken;
+  }
+
+  private closed = false;
+
   close(): void {
+    this.closed = true;
     this.repo?.close();
     this.repo = null;
   }

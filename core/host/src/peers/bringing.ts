@@ -570,6 +570,8 @@ export class Bringing {
         const outcome = await this.host.bringSpace(turn, id, branch, oid).finally(() => void (this.bringing = null));
         this.waitingForPolicy.delete(key);
         this.notBrought.delete(key);
+        // A copy waiting for the spaces its person reads (0863): this one come.
+        this.node.spaceBrought(id);
         if (outcome.kind !== 'same') {
           this.lastBrought = Date.now();
           this.host.log(`peers: brought in a space's ${branch} from ${from.name}${describeOutcome(outcome)}`);

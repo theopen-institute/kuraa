@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-293 not decided and 389 left for later, in 326 records.
+292 not decided and 390 left for later, in 327 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1819,7 +1819,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0828-one-recovery-pushed-or-pulled.md#not-decided)):
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
-- Spaces only you read, recovered from a member's computer alone: in a sealed workspace a device of full history carries the sealed packs and X-Wing lockboxes of the spaces its person does not read (0073, step 6;…
 
 ### [0830](0830-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
 
@@ -1850,6 +1849,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Your settings for someone with no server: carried sealed by members' devices too (each device then holds each colleague's), or pushed to a personal backup and taken from it at the recovery door by its address.
 - The hand-back link tried in the app end to end (the claim dialog's step, People), not only by the host's test.
+
+### [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) A recovered copy waits for the spaces you read
+
+*Later* ([Later](0863-a-recovered-copy-waits-for-the-spaces-you-read.md#later)):
+
+- A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
 
 ## Hosts, hubs and servers
 

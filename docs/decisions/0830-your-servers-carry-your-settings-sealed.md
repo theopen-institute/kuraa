@@ -6,7 +6,7 @@ changes: [0072, 0778, 0806, 0828]
 # 0830 · Your servers carry your settings, sealed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md).
+> Changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md) and [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); built.** Told that after every computer is lost, settings come back only

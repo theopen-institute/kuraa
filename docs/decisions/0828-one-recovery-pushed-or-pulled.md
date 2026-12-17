@@ -6,7 +6,7 @@ changes: [0806]
 # 0828 · One recovery, pushed or pulled
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0830](0830-your-servers-carry-your-settings-sealed.md).
+> Changed by [0830](0830-your-servers-carry-your-settings-sealed.md) and [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); built.** Asked how 0806's server-based recovery and the open idea of a
@@ -82,4 +82,7 @@ each workspace as yourself, one of your devices, since you are still in it.
   carries the sealed packs and X-Wing lockboxes of the spaces its person does not read (0073, step 6; 0755), so they
   should come back with the backup key as from a server. Not yet tried by a test; not from a device whose person chose
   past versions fetched when opened (experimental, 0803: it carries nothing for others), nor in a workspace still
-  unsealed, nor where a lockbox was sealed to the backup key's X25519 half alone.
+  unsealed, nor where a lockbox was sealed to the backup key's X25519 half alone. *Done in [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md): tried by a test, which found the
+  copy's cutoff said before the space came, now waited for; the exception for past versions fetched when opened is gone
+  since [0829](0829-carrying-apart-from-past-versions.md); a lockbox sealed to the X25519 half alone, and a workspace
+  still unsealed, stay as they were.*

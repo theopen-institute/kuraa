@@ -171,7 +171,10 @@ runs one and prints its key, to name in Settings (Other computers › Advanced) 
 names it too. A device joining, which has none of the members' ways yet, gets through it: the device that answers it
 names that relay, as does the joining device from its link, and the words' offer from the link it carries, and each
 connection goes through the server until a direct one works
-([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Computers on the same local network find each other there too, with or without the
+([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Words for your own devices (Add a device…, Move…)
+and for your servers go through your workspaces' servers' relays the same way; where no server holds a workspace, its
+invite dialog says that its link and words need the two computers to connect directly
+([0867](../decisions/0867-pairing-words-of-your-own-go-through-your-relays.md)). Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
 nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
 without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID

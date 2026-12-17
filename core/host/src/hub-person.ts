@@ -178,6 +178,7 @@ export class HubPerson {
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
+    keptRelays: () => this.keptRelays(),
     secretsAnew: (key, except) => this.secretsAnew(key, except),
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
@@ -258,6 +259,12 @@ export class HubPerson {
     const you = this.p.you();
     const all = await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map(async (h) =>
       (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
+    return [...new Set(all.flat())];
+  }
+
+  /** Relays that keep their key, as any workspace here names them in its links (0850), for pairing words of your own (0867). */
+  private async keptRelays(): Promise<string[]> {
+    const all = await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.linkHints().catch(() => null))?.relays ?? []));
     return [...new Set(all.flat())];
   }
 

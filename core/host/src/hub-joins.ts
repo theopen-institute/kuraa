@@ -96,6 +96,8 @@ export interface HubJoinsPort {
   joinName(): string | undefined;
   apartFor(): ((dir: string) => Promise<void>) | undefined;
   opaque(): OpaqueRunner | undefined;
+  /** Relays that keep their key, as this person's workspaces here know them (0867): words typed name one too. */
+  relays(): Promise<string[]>;
   /** One of your workspaces copied here (hub-yours.ts). */
   openYours(workspace: string): Promise<CopiedHere>;
   log(m: string): void;
@@ -151,7 +153,7 @@ export class HubJoins {
     if (words) {
       tell({ step: 'pairing', slowNetwork: false });
       try {
-        invitation = await redeemed({ bootstrap: this.p.peerOptions().bootstrap, opaque: this.p.opaque() }, invitation, 'invite');
+        invitation = await redeemed({ bootstrap: this.p.peerOptions().bootstrap, opaque: this.p.opaque(), relays: await this.p.relays() }, invitation, 'invite');
       } catch (e) {
         if (progress) this.joins.delete(progress);
         // Said whole in the log (0836), what was seen of the network with it.

@@ -15,6 +15,8 @@
 //   node scripts/decisions.mjs --check          the decision records' headers, their index and the lines under their
 //                                               titles saying what later records did to them (0703)
 //   node scripts/transitions.mjs --check        the markers of code kept for a transition, each well formed (0754)
+//   tsx scripts/english-pack.ts --check         Kuraa's own English pack, made from the code's tables (en.test; stale at
+//                                               two candidates running, 0.32.6's and 0.33.0's)
 import { execFile } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
@@ -30,6 +32,7 @@ const CHECKS = [
   { what: 'Kuraa’s own manifests’ "may"', run: tsx('scripts/may-lists.ts', '--check'), fix: 'pnpm exec tsx scripts/may-lists.ts' },
   { what: 'Kuraa’s own components’ lists, made from their manifests', run: node('scripts/own-components.mjs', '--check'), fix: 'node scripts/own-components.mjs' },
   { what: 'the decision records’ index', run: node('scripts/decisions.mjs', '--check'), fix: 'node scripts/decisions.mjs --write' },
+  { what: 'Kuraa’s own English pack', run: tsx('scripts/english-pack.ts', '--check'), fix: 'pnpm english' },
   { what: 'the markers of transitions', run: node('scripts/transitions.mjs', '--check'), say: 'each names a record there is, and the version it may go in (node scripts/transitions.mjs --check says which)' },
   { what: 'the browser specs', run: node('scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node scripts/stale-specs.mjs says them)' },
 ];

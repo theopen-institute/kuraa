@@ -255,6 +255,8 @@ export class InHostSigner implements SignerBackend {
   }
 
   open(box: string, sealed: Buffer, purpose: OpenedFor): Buffer | null {
+    // TRANSITION(0870, until 0.33): an X25519 box binds no purpose (0802), so a lockbox sealed so opens here as what the
+    // host asks for, and hands it a space's key: from 0.33, `open` gives the host nothing from a box key (X-Wing alone).
     const refused = openRefusal(purpose);
     if (refused) throw new SignRefused(`Not opened: ${refused}.`);
     return this.opened(box, sealed, purpose);
@@ -311,6 +313,9 @@ export class InHostSigner implements SignerBackend {
   lockboxSeal(epoch: string, forKey: string): Buffer {
     const key = this.epoch(epoch);
     if (isXwing(forKey)) return xwingSeal(Buffer.from(forKey, 'hex'), key, lockboxPurpose(epoch));
+    // TRANSITION(0870, until 0.33): sealed to a box key, for a device or backup key that names no X-Wing key: from 0.33,
+    // refused (every device, and every backup key, named for X-Wing by then: 0755, 0862's carry). Opening one that was
+    // sealed so before (lockboxOpen, the key kept in the signer) stays.
     const out = Buffer.alloc(key.length + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(out, key, Buffer.from(forKey, 'hex'));
     return out;

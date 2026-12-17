@@ -946,7 +946,7 @@ colour, your key, and how each kind of document is edited for you; on this devic
 workspace…**; for its owner and admins, **Health** first: one line when all is well, else a line for each thing wrong,
 what the sync light warns of, changes to who is in it not settling, its records growing unusually fast or put in
 their order twice, anything Kuraa could not bring up to its version there, and a workspace your own devices alone keep, with no one else, no server and no personal backup, which losing them would lose ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)); beneath, quietly, what it did bring up
-to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)); packages, people and computers, its groups and permissions, which feature does what where several
+to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
 offer to; for its owner and admins, **How it is kept**: its files, their history, its records, its people and rules,
 and how it syncs, each said in a sentence and counted, with the Kuraa each device runs side by side
 ([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md)); and removing it from the list; in the

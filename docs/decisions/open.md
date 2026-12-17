@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-302 not decided and 387 left for later, in 330 records.
+301 not decided and 389 left for later, in 330 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 106
-- [Identity, keys and permissions](#identity-keys-and-permissions): 60
+- [Identity, keys and permissions](#identity-keys-and-permissions): 61
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
@@ -1825,12 +1825,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
 
-### [0802](0802-sealed-to-a-device-for-what-it-is.md) Sealed to a device for what it is, and to whom
-
-*Not decided* ([Not decided](0802-sealed-to-a-device-for-what-it-is.md#not-decided)):
-
-- X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
-
 ### [0806](0806-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
 
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
@@ -1878,6 +1872,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0863-a-recovered-copy-waits-for-the-spaces-you-read.md#later)):
 
 - A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
+
+### [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
+
+*Later* ([Not done](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md#not-done)):
+
+- Keeping such changes off servers altogether (0137's keys held in the browser, 0174's guards again): changes to a workspace itself refused where a server-held key signs them, so a server run against its people could…
+- Keys kept in the browser, the passkey's secret never sent: the server could no longer work for you while you are away (0710), and the page it serves could still misuse them unless something it does not control checks…
 
 ## Hosts, hubs and servers
 

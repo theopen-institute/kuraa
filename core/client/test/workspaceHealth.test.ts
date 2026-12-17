@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
 import { S } from '../src/strings.js';
-import { allWell, BASES_A_DAY, carriedLine, FAST_FLOOR, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
+import { allWell, BASES_A_DAY, carriedLine, FAST_FLOOR, fromServersLines, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -129,5 +129,17 @@ describe('a workspace’s health', () => {
     expect(seesHealth({ enabled: false, canInvite: true })).toBe(true);
     expect(seesHealth(peers({ removed: true }))).toBe(false);
     expect(seesHealth(null)).toBe(false);
+  });
+
+  it('says, quietly, each change to the workspace itself made from a server (0870), and nothing is wrong for it', () => {
+    const at = Date.UTC(2026, 11, 17, 9, 30);
+    const f = facts({ counted: { ...counted(), fromServers: [{ by: 'Bo', server: 'example.org', what: 'grant', at }, { by: 'Cy', server: 'example.org', what: 'something new', at }] } });
+    const lines = fromServersLines(f);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('Bo, from example.org: gave someone a role');
+    // A change this version has no words for: said by its name.
+    expect(lines[1]).toContain('something new');
+    expect(healthLines(f)).toEqual(healthLines(facts()));
+    expect(fromServersLines(facts())).toEqual([]);
   });
 });

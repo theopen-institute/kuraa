@@ -77,7 +77,15 @@ export interface WorkspaceHealth {
    * where it does not sync.
    */
   wholeCopies: WholeCopiesHealth | null;
+  /** Changes to the workspace itself in the last FROM_SERVERS_DAYS days signed by a person's server device (0870); none where it does not sync. */
+  fromServers?: FromServer[];
 }
+
+/** A change to the workspace itself signed by a person's server device (0870): by whom, from which server, which change, when. */
+export interface FromServer { by: string; server: string; what: string; at: number }
+
+/** How far back changes signed by servers are said (0870): long enough for an owner who opens Health now and then. */
+export const FROM_SERVERS_DAYS = 30;
 
 /** The whole copies a device knows of (0756): itself, by its setting; servers, by their kind; others, by what they said. */
 export interface WholeCopiesHealth {
@@ -227,7 +235,7 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and base, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -236,12 +244,13 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions, wholeCopies] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies, fromServers] = await Promise.all([
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
     pastVersionsHealth(o.repo, o.facts, o.fetched).catch(() => null),
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
+    p?.fromServers ? p.fromServers(now - FROM_SERVERS_DAYS * DAY_MS).catch(() => []) : [],
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers };
 }

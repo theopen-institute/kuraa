@@ -5,6 +5,10 @@ changes: [0755, 0743]
 ---
 # 0802 · Sealed to a device for what it is, and to whom
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md).
+<!-- /made -->
+
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), F2):
 > `xwing-1`'s associated data is the constant `kuraa-xwing-1`, binding neither the recipient nor the purpose.
 
@@ -48,4 +52,5 @@ host at fault could have had every space's key so.
 - **X25519 sealed boxes bind nothing.** libsodium's sealed box has no associated data, so a lockbox sealed to a box
   key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would: the host
   is handed that epoch's key. It ends as box keys are let go of for sealing (0755's *Not decided*, *When X25519 seals
-  go*), or a sealing of our own over X25519 with associated data could replace the sealed box first.
+  go*), or a sealing of our own over X25519 with associated data could replace the sealed box first. *Settled by
+  [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md): X25519 sealing goes at 0.33, its places marked.*

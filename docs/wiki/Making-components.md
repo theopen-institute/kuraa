@@ -156,6 +156,7 @@ component that names it.
 | `@kuraa-writer/references/contract` | `references.sources` (a provider contract: a source of reference libraries, contributed from a provider's person part) and the service point `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
+| `@kuraa-writer/sites/contract` | `sites.kinds` (a provider contract: a kind of site, contributed from a provider's person part with its own credential: its collections and the folder of its own files, each document listed with where its kind lays it out, read whole as HTML with its header's fields and the site's record, its images) and the service point `sites.connections` (each kind's site opened once for the person), on the host ([0873](../decisions/0873-a-site-linked-whole.md)) | page and host |
 | `@kuraa-writer/shapes/contract` | The point a component gives its shapes to (`SHAPE_DEFINITIONS`, `shapes.definitions` 1.x: what a kind of document must hold, 0586), and the shapes read from what was given (`readShapes`, `shapesOf`; 1.1: the workspace's own, `.kuraa/shapes/<id>.yml`, `WORKSPACE_SHAPES`, laid over what they extend, `extendShape`, `basesOf`); `shapes.workspace` 1.0, the host's service of the shapes in effect (`SHAPES_SERVICE`, `shapeInPlaceOf`), for a component reading its own kinds as a workspace changed them; 1.1: the folders set aside (`setAside`), the shapes begun by name (`startable`) and what a new document begins with (`starter`); `shapes.set-aside` 1.0, folders whose documents are no documents of their shapes elsewhere (`SET_ASIDE`, `inFolders`: Templates gives its templates folders, 0591) | page and host |
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
@@ -415,7 +416,7 @@ through `kuraa.page.window`, so the shell is a broker of commands too. A contrib
 gathers to itself (`shell.settings`, `editor.footer`, `files.rows`) is not a provider contract.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
 broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
-(`device-remarkable`) its provider. To add another
+(`device-remarkable`) its provider; Sites a broker of kinds of site, Ghost (`site-ghost`) its provider. To add another
 source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).
@@ -579,7 +580,10 @@ A key of the person's (an API key for a service) is a credential its host part d
 label, check, hosts }]` on `defineHost`): entered on the feature's page in Settings › Components, kept with their
 other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. Its manifest
 names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
-out. With `serverDevice:
+out. Where what it reaches lives wherever its owner put it (a blog), its `user` says `address: true` (1.2,
+[0873](../decisions/0873-a-site-linked-whole.md)): the name entered beside it is the address of what it reaches, read and
+kept by the host (`account.address`, never the component's say), and its host is one the feature's `fetch` may reach
+while the credential is kept, as if `hosts` named it. With `serverDevice:
 true`, a person using Kuraa in a browser signed in to a server enters it in their server device there, which keeps it on the
 server (`--no-device-credentials` turns that off). `revoke` (1.1) says, as a sentence, what to do where the credential was
 made should it be in someone else's hands (*On example.org, delete the key Kuraa uses, and enter a new one.*): after a

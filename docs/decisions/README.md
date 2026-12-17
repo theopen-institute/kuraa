@@ -47,8 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 175 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 128 records, 1 replaced
-- [Sync, history and backups](#sync-history-and-backups): 130 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 131 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 131 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 65 records, 4 replaced
@@ -591,9 +590,9 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done; changed by [0771](0771-one-whole-copy-not-warned-of.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) |
 | [0745](0745-what-kuraa-writes-by-itself.md) | What Kuraa writes by itself, held to one set of rules | done |
 | [0751](0751-a-device-that-settles-writes-once.md) | A device that settles writes once, not each time it opens | done |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0865](0865-sealed-packs-on-refs-of-their-own.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md) | Settings says your other devices' workspaces only with one to copy | done |
-| [0769](0769-packs-that-leave-past-versions-out.md) | Packs that leave past versions out | done; changed by [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0865](0865-sealed-packs-on-refs-of-their-own.md) |
+| [0769](0769-packs-that-leave-past-versions-out.md) | Packs that leave past versions out | done; changed by [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0771](0771-one-whole-copy-not-warned-of.md) | One whole copy not warned of | done; changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) |
 | [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) | No whole copy warned of only where one is relied on | done |
 | [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) | What a copy and a backup say of how they stand | done; changed by [0789](0789-one-of-your-workspaces-from-its-server.md) |
@@ -619,22 +618,16 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
-| [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done |
-| [0851](0851-what-a-busy-device-typed-comes-in-once.md) | What a busy device typed comes in once | done |
-| [0859](0859-a-rotated-key-packs-in-a-new-log.md) | A rotated key packs in a new log | done; changed by [0865](0865-sealed-packs-on-refs-of-their-own.md) |
-| [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) | Damaged commits, trees and packs mended from the whole history | done |
-| [0861](0861-a-phones-round-syncs-with-its-backup.md) | A phone's round in the background syncs with its backup too | done |
-| [0864](0864-repositories-let-go-of-are-collected.md) | Repositories let go of are collected | done |
-| [0865](0865-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | proposed |
 | [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done; changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) |
 | [0851](0851-what-a-busy-device-typed-comes-in-once.md) | What a busy device typed comes in once | done; changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) |
-| [0859](0859-a-rotated-key-packs-in-a-new-log.md) | A rotated key packs in a new log | done |
+| [0859](0859-a-rotated-key-packs-in-a-new-log.md) | A rotated key packs in a new log | done; changed by [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) | Damaged commits, trees and packs mended from the whole history | done |
 | [0861](0861-a-phones-round-syncs-with-its-backup.md) | A phone's round in the background syncs with its backup too | done |
 | [0864](0864-repositories-let-go-of-are-collected.md) | Repositories let go of are collected | done |
 | [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) | A device whose git is busy leads no session | done |
 | [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) | A merger that merges nothing is passed over | done |
 | [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) | Pairing words of your own go through your relays, and a link with no server says so | done |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | proposed |
 
 ## Identity, keys and permissions
 
@@ -665,7 +658,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
-| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0865](0865-sealed-packs-on-refs-of-their-own.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
@@ -757,7 +750,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
 | [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) |
 | [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0817](0817-an-x-wing-key-made-taken-whole.md) |
-| [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0865](0865-sealed-packs-on-refs-of-their-own.md) |
+| [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0759](0759-recovery-options-asked-in-a-dialog.md) | Recovery options, asked in a dialog | done |
 | [0760](0760-the-recovery-key-said-under-your-identity.md) | The recovery key said under Your identity | done |
 | [0761](0761-a-recovery-key-of-fixed-length.md) | A recovery key of fixed length, and invite links written compactly | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md) |
@@ -1099,7 +1092,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0865](0865-sealed-packs-on-refs-of-their-own.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
@@ -1107,4 +1100,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |
-| [0865](0865-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | proposed |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | proposed |

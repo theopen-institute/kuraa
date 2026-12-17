@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 390 left for later, in 329 records.
-296 not decided and 386 left for later, in 329 records.
+302 not decided and 387 left for later, in 330 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,9 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 105
-- [Identity, keys and permissions](#identity-keys-and-permissions): 61
-- [Sync, history and backups](#sync-history-and-backups): 99
+- [Sync, history and backups](#sync-history-and-backups): 106
 - [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
@@ -1593,20 +1590,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself, or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and…
 - The same on phones: Bare has no `gc()` to call.
 
-### [0865](0865-sealed-packs-on-refs-of-their-own.md) Sealed packs on refs of their own
-
-*Not decided* ([Not decided](0865-sealed-packs-on-refs-of-their-own.md#not-decided)):
-
-- Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
-- Whether what the parents of item 3 save is worth what they tell a carrier of who took in whose work (step 1).
-- Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to carriers.
-- Whether the sealed repository is served on the link as a second service or as a field of the first.
-- What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
-- Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
-
-*Later* ([Later](0865-sealed-packs-on-refs-of-their-own.md#later)):
-
-- A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 ### [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) A device whose git is busy leads no session
 
 *Not decided* ([Not decided](0865-a-device-whose-git-is-busy-leads-no-session.md#not-decided)):
@@ -1624,6 +1607,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0867-pairing-words-of-your-own-go-through-your-relays.md#not-decided)):
 
 - A relay known to the app (0850's open item) for someone with no server at all: words of their own, and workspaces with none, still go direct only.
+
+### [0868](0868-sealed-packs-on-refs-of-their-own.md) Sealed packs on refs of their own
+
+*Not decided* ([Not decided](0868-sealed-packs-on-refs-of-their-own.md#not-decided)):
+
+- Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
+- Whether what the parents of item 3 save is worth what they tell a carrier of who took in whose work (step 1).
+- Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to carriers.
+- Whether the sealed repository is served on the link as a second service or as a field of the first.
+- What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
+- Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
+
+*Later* ([Later](0868-sealed-packs-on-refs-of-their-own.md#later)):
+
+- A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 
 ## Identity, keys and permissions
 

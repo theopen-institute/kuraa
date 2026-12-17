@@ -6,7 +6,7 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 # 0756 · Past versions of large files fetched when opened
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md) and [0865](0865-sealed-packs-on-refs-of-their-own.md).
+> Changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md) and [0868](0868-sealed-packs-on-refs-of-their-own.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for

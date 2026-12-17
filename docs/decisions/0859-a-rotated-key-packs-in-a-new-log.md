@@ -6,7 +6,7 @@ changes: [0073, 0830]
 # 0859 · A rotated key packs in a new log
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0865](0865-sealed-packs-on-refs-of-their-own.md).
+> Changed by [0868](0868-sealed-packs-on-refs-of-their-own.md).
 <!-- /made -->
 
 > Seen by the owner (2026-12-16), on 0.32.4, which has 0849: a sealed workspace's server said in red, again and again,

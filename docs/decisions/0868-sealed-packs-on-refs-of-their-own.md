@@ -3,7 +3,7 @@ status: proposed
 area: sync
 changes: [0073, 0756, 0757, 0769, 0859]
 ---
-# 0865 · Sealed packs on refs of their own
+# 0868 · Sealed packs on refs of their own
 
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
 > top of git. Is there a more git-native way to handle it?"*, then *"I'm really trying to avoid building complex
@@ -192,7 +192,7 @@ tests do not, while the pack logs are still there to fall back on.
 5. **An end set now.** Two ways of carrying in the code means every change to carrying is made, and tried, twice
    (0073, *Universal, not an option*). So within two minor versions of the release that brings step 6, sealed refs
    become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
-   pack logs' code is marked `TRANSITION(0865, until <that version>)` once step 6 is released, so that
+   pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
    `transitions.mjs --due` names it.
 
 ## What is git's, and what is Kuraa's
@@ -258,7 +258,7 @@ others; step 7 ends the trial.
      comes in, no release stops another syncing, and a lost device's last work that only carriers hold stays where a
      recovery finds it (0830, 0863);
    - **they go at the transition's end**: their code, their store and the `pack-logs` message are marked
-     `TRANSITION(0865, until …)` two minor versions after the release that carries over (0754's default), and go when
+     `TRANSITION(0868, until …)` two minor versions after the release that carries over (0754's default), and go when
      `transitions.mjs --due` names them.
 
    PROTOCOL raised: a cost for the whole release, in bytes and time on every device, said in its notes.

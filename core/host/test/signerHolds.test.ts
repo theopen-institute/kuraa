@@ -122,7 +122,8 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(onFile(boxFile()).keyStore).toBe(`people/ada/box/${hex(box.publicKey)}`);
     const sealed = Buffer.alloc(5 + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(sealed, Buffer.from('hello'), box.publicKey);
-    expect(openSealed(box, sealed, 'kuraa-settings-key')?.toString()).toBe('hello');
+    // Held there, and nothing sealed to it opened for the host (0871: an X25519 box binds no purpose).
+    expect(() => openSealed(box, sealed, 'kuraa-settings-key')).toThrow(/box key/);
     // Asked again: the same, the store not asked again; nothing asked of it by `get`.
     expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
     expect(hex((await boxKeys()).publicKey)).toBe(hex(box.publicKey));

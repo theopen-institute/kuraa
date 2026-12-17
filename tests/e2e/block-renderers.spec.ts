@@ -136,7 +136,8 @@ test('a plain block’s cue to its kind: a misspelt kind put right, R shown made
   const hub: RunningHub = await startHub({
     defaultRoot: join(base, 'workspaces'),
     registry: join(app, 'workspaces.json'),
-    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    // Podman on, as R runs only where it is (0874: off until wanted), so that a block in R is said shown, not run.
+    settings: new SettingsStore(join(app, 'settings.json'), { deviceFeatures: { 'env-podman': true } }, app),
     staticDir: STATIC,
     hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds, mermaidHost], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests, mermaidPackage.kuraa], timings: TIMINGS, run: { engines: ['r'], dataDir: join(base, 'data') } },
   });

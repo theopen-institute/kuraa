@@ -626,17 +626,29 @@ export class SealedRefs {
     return out;
   }
 
-  private fetching = new Set<string>();
+  /** The devices fetched from now, each with whether it said its refs again meanwhile. */
+  private fetching = new Map<string, boolean>();
 
-  /** Another device's sealed refs heard: fetched from it where any is not as here, then each taken as checked. */
+  /**
+   * Another device's sealed refs heard: fetched from it where any is not as here, then each taken as checked. What it
+   * says while a fetch from it is going is looked at again once that one ends, not lost: the fetch may have had its
+   * refs from before.
+   */
   async heard(link: PeerLink): Promise<void> {
-    const theirs = link.sealed;
-    if (!theirs || this.fetching.has(link.key)) return;
-    const mine = await this.said();
-    if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid)) return;
-    this.fetching.add(link.key);
+    if (this.fetching.has(link.key)) {
+      this.fetching.set(link.key, true);
+      return;
+    }
+    this.fetching.set(link.key, false);
     try {
-      await this.fetchFrom(link);
+      for (let again = true; again && !link.closed; again = this.fetching.get(link.key) === true) {
+        this.fetching.set(link.key, false);
+        const theirs = link.sealed;
+        if (!theirs) return;
+        const mine = await this.said();
+        if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid)) continue;
+        await this.fetchFrom(link);
+      }
     } finally {
       this.fetching.delete(link.key);
     }

@@ -3,7 +3,7 @@
 // devices and the people, and the person who joined last, a member, may not
 // remove anyone until the first makes them an admin (0066); then they rename
 // their device and remove the first. On a local DHT, so nothing leaves this machine.
-import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { KEYS } from './env.js';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +31,25 @@ async function ownContext(browser: Browser): Promise<BrowserContext> {
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
+
+/**
+ * The caret put at the end of the paragraph holding `text`, and seen there: the document's header may still move it
+ * down as the page settles, and a click where it was lands in the line above.
+ */
+async function caretAtEndOf(page: Page, text: string): Promise<void> {
+  await expect(async () => {
+    await page.getByTestId('editor').getByText(text).click();
+    await page.keyboard.press(KEYS.lineEnd);
+    const at = await page.evaluate(() => {
+      const sel = window.getSelection()!;
+      const node = sel.focusNode!;
+      const block = (node instanceof Element ? node : node.parentElement)!.closest('p, h1, h2, h3, li');
+      return { block: block?.textContent ?? '', end: node.nodeType === Node.TEXT_NODE ? sel.focusOffset === node.textContent!.length : true };
+    });
+    expect(at.block).toContain(text);
+    expect(at.end).toBe(true);
+  }).toPass({ timeout: 10_000 });
+}
 
 test('people on two devices edit one document; a member made owner renames their device and removes another', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -69,12 +88,10 @@ test('people on two devices edit one document; a member made owner renames their
     const bo = await open(b, 'Bo');
 
     // Typing on one device appears on the other.
-    await ada.getByTestId('editor').getByText('The tide was out.').click();
-    await ada.keyboard.press(KEYS.lineEnd);
+    await caretAtEndOf(ada, 'The tide was out.');
     await ada.keyboard.type(' Ada was here.');
     await expect(bo.getByTestId('editor')).toContainText('The tide was out. Ada was here.', { timeout: 20_000 });
-    await bo.getByTestId('editor').getByText('Ada was here.').click();
-    await bo.keyboard.press(KEYS.lineEnd);
+    await caretAtEndOf(bo, 'Ada was here.');
     await bo.keyboard.type(' So was Bo.');
     await expect(bo.getByTestId('editor')).toContainText('Ada was here. So was Bo.');
     await expect(ada.getByTestId('editor')).toContainText('Ada was here. So was Bo.', { timeout: 20_000 });

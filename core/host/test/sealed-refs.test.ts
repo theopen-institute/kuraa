@@ -216,6 +216,30 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
+  it('fetch again what a device says while a fetch from it is still going, once that one ends', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const link = await linkTo(a);
+    // The device moves on and says so as the first fetch from it ends: that word must not be lost to it.
+    const fetchFrom = b.refs.fetchFrom.bind(b.refs);
+    let once = false;
+    b.refs.fetchFrom = async (l: PeerLink) => {
+      const n = await fetchFrom(l);
+      if (!once) {
+        once = true;
+        await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+        (link as { sealed: unknown }).sealed = await a.refs.said();
+        await b.refs.heard(link);
+      }
+      return n;
+    };
+    await b.refs.heard(link);
+    expect(await b.refs.said()).toEqual(await a.refs.said());
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('take nothing of a device whose person does not read the space, nor commits not signed by its key now', async () => {
     const a = workspace();
     const b = workspace(OTHER);

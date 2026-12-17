@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 389 left for later, in 326 records.
+294 not decided and 391 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 99
-- [Identity, keys and permissions](#identity-keys-and-permissions): 60
+- [Identity, keys and permissions](#identity-keys-and-permissions): 61
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
@@ -1739,12 +1739,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the server-held sign-in again should ask the server by the identity (an ask naming the person), so that the wrong account is never offered on its page, rather than refused after.
 
-### [0738](0738-a-lost-identity-succeeded.md) A lost identity succeeded by a new one
-
-*Not decided* ([Not decided](0738-a-lost-identity-succeeded.md#not-decided)):
-
-- A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
-
 ### [0743](0743-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
 
 *Later* ([Later](0743-the-keys-in-a-signer-of-their-own.md#later)):
@@ -1818,7 +1812,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
 
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
-- Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
 
 ### [0828](0828-one-recovery-pushed-or-pulled.md) One recovery, pushed or pulled
 
@@ -1845,6 +1838,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0837-pairing-words-sooner-and-seen-coming.md#not-decided)):
 
 - Whether to show the words before the topic is announced, now that the taker looks again every three seconds for a minute (0748 step 1): they would come at once, at the risk of words typed faster than a slow network…
+
+### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
+
+*Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
+
+- Whether a claim handed back should say so to those who stay (the `founded` record still shows it as made in the owner's place, contesting it).
+
+*Later* ([Later](0862-an-owner-who-lost-everything-and-what-comes-back.md#later)):
+
+- Your settings for someone with no server: carried sealed by members' devices too (each device then holds each colleague's), or pushed to a personal backup and taken from it at the recovery door by its address.
+- The hand-back link tried in the app end to end (the claim dialog's step, People), not only by the host's test.
 
 ## Hosts, hubs and servers
 

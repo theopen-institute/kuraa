@@ -11,13 +11,16 @@ import crypto from 'hypercore-crypto';
 import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
 import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
+import backupXwingNamed from '../src/carries/backup-xwing-named.js';
 import gitHelperGone from '../src/carries/git-helper-gone.js';
 import settingsStartedLate from '../src/carries/settings-started-late.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
 import { Identity } from '../src/peers/identity.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { identityAct, identityKey, whileIdentityHeld, type Person } from '../src/peers/person.js';
+import { backupXwingFile, backupXwingHere } from '../src/peers/backupXwing.js';
+import { backupNamed } from '../src/peers/backupKey.js';
+import { createPerson, identityAct, identityKey, personInfo, recoverySaved, whileIdentityHeld, type Person } from '../src/peers/person.js';
 import { makeOp, type PolicyOp } from '../src/peers/policyOps.js';
 import { signRecord } from '../src/peers/records.js';
 import { repositoryAt } from '../src/repositoryAt.js';
@@ -294,5 +297,26 @@ describe('each carry in the list', () => {
     expect(existsSync(join(state, 'peer.json'))).toBe(false);
     expect(existsSync(join(state, 'kept.json'))).toBe(true);
     expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toEqual([]);
+  });
+
+  it('backup-xwing-named: an identity from before its backup key’s X-Wing half, the recovery key here, named with nothing asked; twice, nothing done; not where the key is not here (0862)', async () => {
+    const dir = folder();
+    const file = join(dir, 'person.json');
+    const made = await createPerson('Ada', file);
+    // As an identity made before 0806 step 4: no half named.
+    rmSync(backupXwingFile(file));
+    expect((await personInfo([], undefined, file)).identity?.backupXwing).toBe('asked');
+    const ctx = { person: dir, root: dir, log: () => undefined, server: false };
+    expect(await carryDevice(ctx, [backupXwingNamed as AnyCarry])).toMatchObject([{ id: 'backup-xwing-named', carried: true }]);
+    expect(await backupXwingHere(made.id, backupNamed(made.events), file)).not.toBeNull();
+    expect((await personInfo([], undefined, file)).identity?.backupXwing).toBeUndefined();
+    expect(await carryDevice(ctx, [backupXwingNamed as AnyCarry])).toEqual([]);
+    // Saved elsewhere, the key gone from here: nothing to name it with, so Settings › You asks for it as before.
+    rmSync(backupXwingFile(file));
+    await recoverySaved(file);
+    expect(await carryDevice(ctx, [backupXwingNamed as AnyCarry])).toEqual([]);
+    expect((await personInfo([], undefined, file)).identity?.backupXwing).toBe('asked');
+    // Nor on a server's own hub.
+    expect(await carryDevice({ ...ctx, server: true }, [backupXwingNamed as AnyCarry])).toEqual([]);
   });
 });

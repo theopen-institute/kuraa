@@ -39,6 +39,8 @@ export interface DeviceContext extends Place {
   person: string;
   /** Where their hub keeps its list of workspaces, and makes new ones. */
   root: string;
+  /** Their identity's file, where not `person.json` in their folder (a hub given its own). */
+  personFile?: string;
 }
 
 /** A workspace open, its host started. */

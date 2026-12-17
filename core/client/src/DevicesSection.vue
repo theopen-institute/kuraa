@@ -23,6 +23,7 @@ import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { claimWords, joinedWords } from './claims.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FormerServers from './FormerServers.vue';
+import HandBackOwner from './HandBackOwner.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
 import { deviceState, deviceSync, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
@@ -207,6 +208,8 @@ const noContact = (i: Info) =>
       <p class="menu-facts">{{ S.claim.join }}</p>
     </div>
     <!-- In a claim (0753): who has not joined yet, to send links to. -->
+    <!-- A claim you made in the place of an owner who lost everything, to hand back to their new identity (0862). -->
+    <HandBackOwner v-if="peopleHere?.handBack" :api="api" :owner="peopleHere.handBack.owner.name ?? S.claim.someone" :invited="peopleHere.handBack.invited" />
     <p v-if="peopleHere?.stillBefore?.length" class="menu-facts" data-testid="still-before">{{ S.claim.stillBefore(peopleHere.stillBefore.map((p) => p.name ?? S.claim.someone)) }}</p>
     <!-- Yours to decide (0702, H5): spaces to carry over to a new identity, places to give back. -->
     <template v-if="info.people?.proposed">

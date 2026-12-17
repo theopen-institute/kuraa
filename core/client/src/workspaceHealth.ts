@@ -5,7 +5,7 @@
 // records growing unusually fast, or put in the order again; what could not carry it to this version (0754); and past
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
 // could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
-// (0756: said here alone). Nothing here is kept or watched: read again as asked.
+// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
@@ -64,6 +64,11 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     const proposed = p.people?.proposed;
     if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
+    // Kept by your own devices alone (0862): no one else in it, no server, no personal backup. A recovery finds copies of
+    // it only where someone or something else keeps one (0806, 0828), so losing every device of yours loses it.
+    const ppl = p.people;
+    if (ppl?.founded && ppl.people.length && ppl.people.every((x) => x.you) && !ppl.servers?.length && !p.devices.some((d) => d.server) && !f.backups.length)
+      out.push({ level: 'delayed', text: S.health.yoursAlone });
   }
   // What keeps it from syncing, as the sync light says it (a server behind or full, another Kuraa, an online copy failing).
   for (const t of troubleLinesOf(syncStateOf(f.peers, f.backups), now)) out.push(t);

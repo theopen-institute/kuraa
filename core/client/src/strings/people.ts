@@ -39,6 +39,8 @@ export const peopleStrings = {
     /** The link made, where it goes through the workspace's server (0850): the surer way, offered first. */
     laterServer: 'Send them this link: the surer way, now or later',
     throughServer: 'It goes through the workspace’s server, which gets their computer in where yours and theirs cannot connect directly.',
+    /** The link made, where no server holds the workspace (0867): said plainly that it may not get through. */
+    noServer: 'With no server, their computer has to reach yours directly, which some networks (a phone’s hotspot, a campus network) do not allow. A server, added under Workspace settings › Add a server…, gets them in from anywhere.',
     howToUse: 'They add it under Add a workspace… › Invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */

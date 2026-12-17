@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 299 not decided and 390 left for later, in 329 records.
+296 not decided and 386 left for later, in 329 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 105
 - [Identity, keys and permissions](#identity-keys-and-permissions): 61
+- [Sync, history and backups](#sync-history-and-backups): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
@@ -1274,12 +1277,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Upstream: Not offered yet; until it is, and taken, Kuraa builds its own.
 - Negotiation: is simpler than git's: a device says the tips of its refs, not every commit it has, so a commit it got from a third device may be sent again.
 
-### [0246](0246-the-lead-of-a-session.md) The lead of a session: held by one device, known to all of it, taken from one that writes nothing
-
-*Later* ([Not done, for later](0246-the-lead-of-a-session.md#not-done-for-later)):
-
-- Merges by the lower key (0038, 0229) have the weakness this record takes out of rooms: of two devices, the one with the lower key makes merges and the other takes them, and work a device's merger holds is left to it.
-
 ### [0247](0247-merge-version-9.md) Merge version 9: what both started from, blocks moved, prose rewrapped
 
 *Later* ([Not done](0247-merge-version-9.md#not-done)):
@@ -1567,12 +1564,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The relay's limit of 128 connections at once, for a server with many members, once it is seen to be reached.
 
-### [0851](0851-what-a-busy-device-typed-comes-in-once.md) What a busy device typed comes in once
-
-*Later* ([Later](0851-what-a-busy-device-typed-comes-in-once.md#later)):
-
-- Four seeds still time out, as they did before this record.
-
 ### [0859](0859-a-rotated-key-packs-in-a-new-log.md) A rotated key packs in a new log
 
 *Later* ([Later](0859-a-rotated-key-packs-in-a-new-log.md#later)):
@@ -1616,6 +1607,23 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0865-sealed-packs-on-refs-of-their-own.md#later)):
 
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
+### [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) A device whose git is busy leads no session
+
+*Not decided* ([Not decided](0865-a-device-whose-git-is-busy-leads-no-session.md#not-decided)):
+
+- Devices of an older version: do not say `paused`, nor hear it.
+
+### [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) A merger that merges nothing is passed over
+
+*Not decided* ([Not decided](0866-a-merger-that-merges-nothing-is-passed-over.md#not-decided)):
+
+- A merger that merges differently (another version of kuraa, 0071) is passed over too, after the same wait.
+
+### [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) Pairing words of your own go through your relays, and a link with no server says so
+
+*Not decided* ([Not decided](0867-pairing-words-of-your-own-go-through-your-relays.md#not-decided)):
+
+- A relay known to the app (0850's open item) for someone with no server at all: words of their own, and workspaces with none, still go direct only.
 
 ## Identity, keys and permissions
 
@@ -1781,10 +1789,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
 
 - Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your settings still name it, so that your other devices stop naming it too.
-
-*Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
-
-- A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
 
 ### [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) A new identity made in the place of a lost one, and the ways back laid out by where you stand
 

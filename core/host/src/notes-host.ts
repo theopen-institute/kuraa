@@ -79,7 +79,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly spaces: Spaces;
   readonly features = { emit: async () => undefined };
   readonly budget = { budget: () => SPENDING, onBudget: () => () => undefined };
-  readonly timings: { readonly outsideCommitMs: number };
+  readonly timings: { readonly outsideCommitMs: number; readonly mergerStallMs?: number };
   gate: MergeGate = null;
   peers: Peers | null = null;
   private readonly registry = new TypeRegistry();

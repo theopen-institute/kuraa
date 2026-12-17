@@ -245,6 +245,7 @@ function escape() {
           <h3 id="invite-later-title">{{ made.throughServer ? S.invite.laterServer : S.invite.later }}</h3>
           <p class="naming-hint">{{ S.invite.laterAbout(made.once, until) }}</p>
           <p v-if="made.throughServer" class="naming-hint" data-testid="invite-through-server">{{ S.invite.throughServer }}</p>
+          <p v-else class="naming-hint" data-testid="invite-no-server">{{ S.invite.noServer }}</p>
           <textarea :value="made.code" readonly rows="3" spellcheck="false" aria-labelledby="invite-later-title" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
           <div class="menu-actions">
             <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>

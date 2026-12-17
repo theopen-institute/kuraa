@@ -171,7 +171,10 @@ runs one and prints its key, to name in Settings (Other computers › Advanced) 
 names it too. A device joining, which has none of the members' ways yet, gets through it: the device that answers it
 names that relay, as does the joining device from its link, and the words' offer from the link it carries, and each
 connection goes through the server until a direct one works
-([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Computers on the same local network find each other there too, with or without the
+([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Words for your own devices (Add a device…, Move…)
+and for your servers go through your workspaces' servers' relays the same way; where no server holds a workspace, its
+invite dialog says that its link and words need the two computers to connect directly
+([0867](../decisions/0867-pairing-words-of-your-own-go-through-your-relays.md)). Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
 nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
 without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
@@ -257,7 +260,8 @@ devices` and `people` list them; `remove-device`, `role <person> admin|member`, 
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
 
 Merges are the same on every device, so work done apart comes together into one history (of two
-devices, the one with the lower key makes the merges). A document open on several devices is one
+devices, the one with the lower key makes the merges; work it has not merged after a minute is merged by
+the other all the same). A document open on several devices is one
 live session there, led by one of them: it alone writes the file,
 commits it and brings changes from git into it; the others' copy of the file follows git, and an
 edit made outside the app on one of them is committed there and reaches the session through the
@@ -411,6 +415,7 @@ differently on this device** beside them, as the pointer is on them ([0241](../d
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with
-the lower key makes the merges between them and the other takes them, so their histories never part.
+the lower key makes the merges between them and the other takes them, so their histories never part
+(if it has not merged after a minute, the other merges, and the two merges are merged once more).
 **Devices** in the menu marks such a device *other version*. Merges read files with every format the
 host has.

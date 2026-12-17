@@ -257,7 +257,7 @@ export class Hub implements HubServed, HubParts {
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
-      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
+      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
@@ -619,7 +619,8 @@ export class Hub implements HubServed, HubParts {
           const vouched = await this.keys.vouchedHere();
           return vouched && { key: await this.keys.signingKey(), vouched };
         },
-        redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
+        // Through your workspaces' servers' relays too (0867), where the server cannot be reached directly.
+        redeem: async (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque, relays: (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [] }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
         youSource: async () => forServerDevice(await this.you?.source().catch(() => null)),
         // Your settings' store, for your servers to carry sealed (0830): handed by a link for a server, as a workspace is.

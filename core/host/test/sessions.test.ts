@@ -551,6 +551,51 @@ describe('one leader per session (0077)', () => {
     expect(kinds).toContain('fast-forward');
   });
 
+  it('a merger that merges nothing is passed over: the other merges its work itself once it has waited long enough, not before (0866)', async () => {
+    // Of two, the lower key makes the merges and the other takes them (0077). One that never merges (a key made to sort
+    // first, say) held the other's work apart from its own for as long as they were connected.
+    const GRACE = 3000;
+    const { net, devices } = await workspace(2, { mergerStallMs: GRACE });
+    const [low, high] = [...devices].sort((a, b) => (a.key < b.key ? -1 : 1)) as [Device, Device];
+    const post = (d: Device, path: string) => fetch(d.host.url + '/api/files', { method: 'POST', headers: { authorization: `Bearer ${d.host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: `# ${path}\n` }) });
+    const has = (d: Device, path: string) => git(d.dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes(path);
+    // The merger brings nothing in, ever.
+    low.host.host.bringBranch = async () => {
+      throw new Error('this merger merges nothing');
+    };
+    // When the other merges, and how.
+    const host = high.host.host;
+    const bring = host.bringBranch.bind(host);
+    const merged: number[] = [];
+    host.bringBranch = async (turn, branch, ref) => {
+      const outcome = await bring(turn, branch, ref);
+      if (outcome.kind === 'merge') merged.push(Date.now());
+      return outcome;
+    };
+    net.split([high]);
+    await until(() => !high.node.links.get(low.key)?.accepted, 10_000, 'apart');
+    expect((await post(low, 'lowest.md')).status).toBe(201);
+    expect((await post(high, 'highest.md')).status).toBe(201);
+    await until(() => has(low, 'lowest.md') && has(high, 'highest.md'), 20_000, 'each side committed');
+    net.heal();
+    await until(() => {
+      const l = high.node.links.get(low.key);
+      return !!l?.accepted && Object.values(l.heads ?? {}).includes(head(low));
+    }, 10_000, 'linked again, the merger’s head known');
+    const met = Date.now();
+    // Left to the merger meanwhile.
+    await sleep(GRACE / 2);
+    expect(has(high, 'lowest.md')).toBe(false);
+    expect(merged).toEqual([]);
+    // Then merged here, once.
+    // (The merge counted once bringing in returns, after the work that follows a merge: the commit is there before.)
+    await until(() => has(high, 'lowest.md') && has(high, 'highest.md') && merged.length > 0, GRACE * 4, 'merged by the other');
+    expect(merged.length).toBe(1);
+    expect(merged[0]! - met).toBeGreaterThanOrEqual(GRACE - 1000);
+    await sleep(1000);
+    expect(merged.length).toBe(1);
+  });
+
   it('the last device leaves: its text written, committed and let go of; opened again, a new session from the file', async () => {
     const { devices } = await workspace(2, { dropMs: 300 });
     const [a, b] = devices as [Device, Device];
@@ -848,6 +893,18 @@ describe('a holder that writes nothing (0246)', () => {
   });
 });
 
+/** Each device's room and last commit, for a wait for the rooms committed that timed out: what held it back. */
+function roomsDump(devices: Device[], rebasing: Set<number>): string {
+  return devices
+    .map((d, i) => {
+      const t = roomText(d);
+      const h = git(d.dir, 'show', 'HEAD:notes.md');
+      const rooms = d.host.host.liveRooms().map((r) => `${r.session}:lead=${r.leading}`);
+      return `\n[${d.key.slice(0, 6)}] busy=${rebasing.has(i)} rooms=${rooms.join(',')} same=${(t ?? '').trim() === h} head=${head(d).slice(0, 7)}\n  ROOM: ${JSON.stringify(t)}\n  HEAD: ${JSON.stringify(h)}`;
+    })
+    .join('');
+}
+
 /** A seeded random number generator (mulberry32), so a failing schedule can be run again. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -869,7 +926,8 @@ function rng(seed: number): () => number {
 async function atRandom(seed: number, widened: boolean): Promise<void> {
   const random = rng(seed);
   const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
-  const { net, devices } = await workspace(3);
+  // A merger whose git is busy merges nothing: passed over (0866) well within the waits below.
+  const { net, devices } = await workspace(3, widened ? { mergerStallMs: 5000 } : {});
   // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
   const anchors = ['The tide', 'We counted', 'The wind'];
   const outside = ['It rained', 'Clouds came', 'Night fell'];
@@ -911,7 +969,10 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
       else {
         // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
         // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
-        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed').catch((e: Error) => {
+          console.log(`ROOMS ${roomsDump(devices, rebasing)}`);
+          throw e;
+        });
         net.split([pick(devices)]);
       }
       apart = !apart && !cutOne;
@@ -931,12 +992,16 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
         const following = async () => {
           for (const [j, q] of ps.entries()) if (q && !rebasing.has(j)) await q.follow();
         };
-        await until(async () => (await following(), session(devices[third]!) !== null) && devices.every((d) => session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
+        // (Not where git is busy, 0865: a session led there, alone, moves to the others' only once it can commit what it holds.)
+        await until(async () => (await following(), session(devices[third]!) !== null) && devices.every((d, j) => rebasing.has(j) || session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
           console.log(`SESSIONS ${devices.map((d) => `${d.key.slice(0, 6)}=${session(d)}:${d.host.host.liveRooms().map((r) => `${r.key.replace(/\0/g, '|')} lead=${r.leading}`)}`).join(' ')}`);
           throw e;
         });
         // (As for a split: a device with the document not open has no room to commit, 0851.)
-        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed').catch((e: Error) => {
+          console.log(`ROOMS ${roomsDump(devices, rebasing)}`);
+          throw e;
+        });
         net.cut(d, devices[k]!);
       }
       cutOne = !apart && !cutOne;

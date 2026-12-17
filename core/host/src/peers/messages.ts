@@ -99,7 +99,7 @@ const roomOps = {
   state: room('state', { id, session: z.string().max(SESSION_ID_MOST).nullish(), state: bytes.optional(), base: commit.nullish() }),
   version: room('version', { id, message: z.string().max(2000), to: hexKey.optional(), from: hexKey.optional() }),
   versioned: room('versioned', { id, commit: commit.nullable(), to: hexKey.optional(), from: hexKey.optional() }),
-  view: room('view', { session, device: hexKey, seq: z.number(), sees: z.array(z.unknown()), holds: z.unknown().optional(), leader: hexKey.nullish() }),
+  view: room('view', { session, device: hexKey, seq: z.number(), sees: z.array(z.unknown()), holds: z.unknown().optional(), leader: hexKey.nullish(), paused: z.boolean().optional() }),
   views: room('views', { session, views: z.array(z.unknown()) }),
   lead: room('lead', { session, id, from: hexKey, to: hexKey, base: commit.nullish(), at: stateVector.optional(), sig: signature.optional() }),
   pass: room('pass', { session, id, over: hexKey, to: hexKey, sig: signature.optional() }),

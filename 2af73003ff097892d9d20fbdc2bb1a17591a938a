@@ -1,0 +1,22 @@
+Kuraa-Release: v0.33.0
+
+## Update every device
+
+**Devices on 0.32 still sync with this version**, but they miss what only 0.33 says: they can't take part in a workspace on sealed refs (below). Update every device. Servers update themselves within hours.
+
+**If you signed in to a device with a server account**, Settings › You on that device asks you to sign in again once it is on 0.33. Until you do, new spaces and keys are sealed for your other devices but not for it.
+
+## New
+
+- **Ghost sites in a workspace** (0873). Under **Sites**, link a Ghost site to a folder, or to a whole workspace, to keep a complete copy of it: its posts and pages as documents, with their images. The copy is kept in step with the site, so your posts get Kuraa's history, search and export, and a backup that is yours. For now it goes one way, from the site to Kuraa: changes you make in Kuraa are not sent back.
+- **Sealed refs, to try** (0868, experimental). When you add a workspace you can choose to keep its sealed spaces on git's own refs rather than in a separate log. This takes less room on disk, and large files are sealed one by one, so a device fetches only those it needs. Every device in such a workspace needs 0.33. If a device sends an incomplete pack, it is refused, and Health says so.
+
+## Changed
+
+- **Sealing is now quantum-safe throughout** (0871). Nothing new is sealed with the older X25519 keys any more, only with X-Wing ones. What was sealed with the older keys before still opens.
+- **Podman is off until you turn it on** (0874). On a computer without it, every workspace said its code environment was not available. To run R code on this computer again, turn Podman on in Settings › Components, on the Device tab. Servers keep running code as before.
+- **Settings › Components with no workspace open** no longer lists the editor's features as needing attention. Its Workspace tab says to open a workspace first.
+
+## Kuraa Notes
+
+- **Kuraa Notes for Mac now updates itself** (0872). Download it once more from this release. From then on it looks for updates once a day, and you can also choose **Check for Updates…** in its menu. The iPhone app still updates through TestFlight.

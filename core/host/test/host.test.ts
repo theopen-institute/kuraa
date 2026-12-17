@@ -782,6 +782,57 @@ describe('personal backups: a git server each save is pushed to, and work is fet
     }
   });
 
+  it('syncs with them in a round in the background, within its time, and not while offline (0861)', async () => {
+    const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
+    // No clock of its own (onlineMs a minute): only the round brings the backup's work in.
+    const own = await startHost({ dir, init: true, ...withBackups(), timings: { flushMs: 100, idleCommitMs: 300, maxCommitMs: 3000, dropMs: 300, onlineMs: 60_000 } });
+    const alone = await startHost({ dir: mkdtempSync(join(tmpdir(), 'kuraa-alone-')), init: true });
+    try {
+      giveWorkspaceId(dir);
+      const call = (path: string, init: RequestInit = {}) => fetch(own.url + path, { ...init, headers: { authorization: `Bearer ${own.token}`, 'content-type': 'application/json' } });
+      const branch = execFileSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).trim();
+      expect(await own.host.keepsBackups()).toBe(false);
+      expect((await call('/api/backups', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
+      expect(await own.host.keepsBackups()).toBe(true);
+      await until(() => {
+        try {
+          execFileSync('git', ['rev-parse', '--verify', '-q', branch], { cwd: bare, stdio: 'pipe' });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 10_000, 'the first push');
+
+      // Another computer of the person's pushed while this one slept.
+      const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-elsewhere-'));
+      execFileSync('git', ['clone', '-q', '-b', branch, bare, elsewhere]);
+      writeFileSync(join(elsewhere, 'away.md'), 'Written on the laptop\n');
+      execFileSync('git', ['add', '-A'], { cwd: elsewhere });
+      execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'From the laptop'], { cwd: elsewhere });
+      execFileSync('git', ['push', '-q', 'origin', `HEAD:${branch}`], { cwd: elsewhere });
+
+      // Offline: nothing tried.
+      own.host.budget.setFacts({ online: false });
+      expect(own.host.budget.budget().online).toBe(false);
+      expect(await own.host.backupRound(10_000)).toBeNull();
+      expect(existsSync(join(dir, 'away.md'))).toBe(false);
+
+      // Online again: the round fetches and merges it.
+      own.host.budget.setFacts({ online: true });
+      expect(await own.host.backupRound(10_000)).toEqual({ backups: 1, synced: 1 });
+      expect(readFileSync(join(dir, 'away.md'), 'utf8')).toBe('Written on the laptop\n');
+
+      // No time left, or no backup: nothing to say.
+      expect(await own.host.backupRound(0)).toBeNull();
+      expect(await alone.host.backupRound(10_000)).toBeNull();
+    } finally {
+      await own.close();
+      await alone.close();
+    }
+  });
+
   it('keeps one added on another computer of the person\'s, and lets go of its remote once removed there', async () => {
     const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });

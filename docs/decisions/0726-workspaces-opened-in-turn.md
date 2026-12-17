@@ -59,3 +59,7 @@ For every device (a computer's hub too), as a phone is not a special case.
   meanwhile would then join live editing without: to measure on the phone with the steps' times first.
 - Two workspaces on the owner's iPhone began settling in a new base and stopped for good, again and again every second
   or two (`peers: settling begun again … stopped for good`), work that never ends while the app runs: to look into.
+  *Settled by [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) and
+  [0737](0737-a-start-not-to-follow-let-go.md): the base loop of the same day (a device pinned to a fresh start its
+  records do not follow), held by [0733](0733-begun-again-by-itself-not-on-and-on.md)'s limit; the phone's log has had
+  none since 2026-12-13.*

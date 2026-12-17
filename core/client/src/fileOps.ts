@@ -75,7 +75,7 @@ export interface FileOpsOptions {
   mayMakeIn?: (folder: string) => Promise<boolean>;
   /** This workspace's name: Move to… calls its top level by it. */
   workspaceName: () => string | undefined;
-  /** How the open workspace names its documents (0877): by title (0022), or by file (0878: made and renamed by the title as typed, which is the file's name). */
+  /** How the open workspace names its documents (0878): by title (0022), or by file (0877: made and renamed by the title as typed, which is the file's name). */
   naming?: () => 'title' | 'file';
   /** The host's other workspaces, which Move to… offers too (0393): none where it has no others. */
   elsewhere: () => MoveElsewhere | undefined;
@@ -125,7 +125,7 @@ export interface FileDialogs {
   foldersIn: (id: string) => Promise<string[]>;
   elsewhere: ComputedRef<MoveElsewhere | undefined>;
   workspaceName: ComputedRef<string | undefined>;
-  /** The workspace's documents are named by their files (0877, 0878): made and renamed by the title as typed, which is the file's name. */
+  /** The workspace's documents are named by their files (0878, 0877): made and renamed by the title as typed, which is the file's name. */
   namedByFile: ComputedRef<boolean>;
 }
 
@@ -425,7 +425,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    */
   async function create(folder = '', c: { checked?: boolean } = {}): Promise<string | null> {
     folder = folder.replace(/\/+$/, '');
-    // Documents named by their files (0877, 0878): one is made by its title, as the notes app makes a note, since its
+    // Documents named by their files (0878, 0877): one is made by its title, as the notes app makes a note, since its
     // title is its file's name and it has no title line to be typed in; and no blank page (`checked`), which would be
     // a document with no name.
     if (o.naming?.() === 'file') {
@@ -526,7 +526,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     creating.value = null;
     const type = o.registry().get(file.type);
     // Named or titled, it has something in it: written at once (a draft is for a document with nothing yet: 0097).
-    // A document named by its file (0877, 0878): nothing written in it for its title.
+    // A document named by its file (0878, 0877): nothing written in it for its title.
     const titled = type?.header?.title;
     const content = file.title && titled && o.naming?.() !== 'file' ? titled.write('', file.title) : '';
     tell.reveal(file.path);
@@ -627,7 +627,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       return to;
     };
     if (type?.titled && o.naming?.() === 'file') {
-      // Named by its file (0877, 0878): its title is its file's name, as the notes app renames a note.
+      // Named by its file (0878, 0877): its title is its file's name, as the notes app renames a note.
       const title = typed.replace(/\s+/g, ' ').trim();
       if (!title) return fail(S.rename.needsTitle);
       const to = folder + noteFileName(title, name.slice(name.lastIndexOf('.')));

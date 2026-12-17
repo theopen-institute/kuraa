@@ -22,7 +22,7 @@ const props = defineProps<{
   type: string;
   /** The kind a path would open as, if any. */
   typeOf(path: string): string | null;
-  /** The workspace's documents are named by their files (0877, 0878): a document's title is its file's name, which follows it as typed, as the notes app renames a note. */
+  /** The workspace's documents are named by their files (0878, 0877): a document's title is its file's name, which follows it as typed, as the notes app renames a note. */
   namedByFile?: boolean;
 }>();
 const emit = defineEmits<{ rename: [change: { to: string; title?: string }]; cancel: [] }>();
@@ -96,7 +96,7 @@ function submit() {
     error.value = S.rename.exists(to);
     return;
   }
-  // A document named by its file (0877, 0878): nothing written in it for its title.
+  // A document named by its file (0878, 0877): nothing written in it for its title.
   emit('rename', titled.value && !props.namedByFile ? { to, title: t } : { to });
 }
 </script>

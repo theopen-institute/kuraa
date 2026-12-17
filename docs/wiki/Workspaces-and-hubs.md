@@ -140,7 +140,7 @@ in: one opened with **Open a folder…**, or one you moved or renamed yourself, 
 
 A workspace's own file, `.kuraa/workspace.json`, holds its name
 ([0061](../decisions/0061-one-name-for-a-workspace.md)) and may hold **parameters** beside it, how the workspace
-behaves, the same on every device ([0877](../decisions/0877-workspace-parameters.md)):
+behaves, the same on every device ([0878](../decisions/0878-workspace-parameters.md)):
 
 ```json
 {"name": "Field notes", "parameters": {"naming": "file", "search": "built-in"}}
@@ -153,5 +153,5 @@ behaves, the same on every device ([0877](../decisions/0877-workspace-parameters
   files always).
 
 A workspace of a kind presets them: Kuraa Notes' workspaces have both set as above. A parameter the file leaves out
-keeps its usual value; a Kuraa from before 0877 passes them over. For now they are set in the file by hand, or by a
+keeps its usual value; a Kuraa from before 0878 passes them over. For now they are set in the file by hand, or by a
 kind; Settings › Workspace does not show them yet.

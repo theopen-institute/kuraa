@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-310 not decided and 401 left for later, in 335 records.
-304 not decided and 401 left for later, in 334 records.
+308 not decided and 401 left for later, in 335 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1149,17 +1148,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
 
-### [0878](0878-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
+### [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
 
-*Not decided* ([Not decided](0878-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
+*Not decided* ([Not decided](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
 
 - Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
 - Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.
 - A note named `untitled-…` by an older Kuraa, or made by hand: it is shown by that name, where the notes app shows the same; nothing is renamed.
 
-### [0877](0877-workspace-parameters.md) Workspace parameters
+### [0878](0878-workspace-parameters.md) Workspace parameters
 
-*Not decided* ([Not decided](0877-workspace-parameters.md#not-decided)):
+*Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
 
 - Whether a kind should be more than a preset: a component could declare one (a manifest's `kind`), with its types, features and parameters, where the core's table holds only the notes kind now.
 - Whether a parameter set in the file may contradict the kind's preset (it may now: the file wins), or a kind should fix some of its parameters.

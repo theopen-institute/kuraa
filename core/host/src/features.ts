@@ -76,7 +76,7 @@ export interface FeaturePort {
    * true })`); null where this host keeps nobody's.
    */
   keptYours?(feature: string, name: string): Kept | null;
-  /** The kind of workspace this is, opened as one (0877; a notes workspace, 0601 §2): then this host knows, and writes, the kind's name. Null: none. */
+  /** The kind of workspace this is, opened as one (0878; a notes workspace, 0601 §2): then this host knows, and writes, the kind's name. Null: none. */
   kind?(): string | null;
   serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
@@ -916,7 +916,7 @@ export class HostFeatures {
 
   /**
    * Whether this host knows a name `.kuraa/format.json` requires: the core's (a feature's kept files have `format`, 0417
-   * §4), a kind's only where it opened the workspace as one of that kind (0877; a notes workspace, 0601).
+   * §4), a kind's only where it opened the workspace as one of that kind (0878; a notes workspace, 0601).
    */
   knowsFormat(name: string): boolean {
     return coreKnows(name, this.port.kind?.() ?? null);

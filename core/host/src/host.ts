@@ -515,14 +515,14 @@ export class Host implements HostPorts, HostServed {
     const identity = options.identity;
     this.git = repositoryAt(this.dir, {}, options.gitProgram === undefined ? {} : { program: options.gitProgram });
     if (identity) this.git.setAuthor(identity);
-    // A workspace of a kind (0877) holds the types the kind names alone (a notes workspace: Markdown, so that this host
+    // A workspace of a kind (0878) holds the types the kind names alone (a notes workspace: Markdown, so that this host
     // reads and merges its files as the notes app does, 0601 §2).
     const kind = options.kind ? WORKSPACE_KINDS[options.kind] : undefined;
     const formats = (options.types ?? []).filter((t) => !kind || (!isShownType(t) && kind.types.includes(t.id)));
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    // And the host halves of the features the kind names alone (0878: a notes workspace keeps Search, which changes no note).
+    // And the host halves of the features the kind names alone (0877: a notes workspace keeps Search, which changes no note).
     this.features = new HostFeatures(this.featurePort(), kind ? (options.features ?? []).filter((f) => kind.features.includes(f.id)) : options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
@@ -1270,10 +1270,10 @@ export class Host implements HostPorts, HostServed {
 
   /** The workspace's own name, the same on every device (.kuraa/workspace.json); null where it names itself nowhere. */
   sharedName: string | null = null;
-  /** The parameters the workspace's own file sets (0877), as last read with its name. */
+  /** The parameters the workspace's own file sets (0878), as last read with its name. */
   private fileParameters: ParametersSet = {};
 
-  /** How the workspace behaves (0877): the defaults, its kind's preset over them, and what its own file sets over both. */
+  /** How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both. */
   parameters(): WorkspaceParameters {
     return parametersOf(this.options.kind ? WORKSPACE_KINDS[this.options.kind]?.parameters : undefined, this.fileParameters);
   }

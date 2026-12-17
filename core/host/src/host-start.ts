@@ -47,7 +47,7 @@ export async function startHost(given: StartOptions): Promise<RunningHost | Kept
   // The components named by package (0196): their features, formats and data, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
-  // A workspace of a kind (0877; a notes workspace, 0601 §2): opened as one, with what the kind names alone, whatever
+  // A workspace of a kind (0878; a notes workspace, 0601 §2): opened as one, with what the kind names alone, whatever
   // this host was given.
   const kind = options.kind === undefined ? await workspaceKindOf(options.dir) : options.kind;
   const host = new Host({ ...options, token, kind });

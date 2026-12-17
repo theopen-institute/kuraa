@@ -409,7 +409,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .editor-title-block { cursor: default; }
-/* A document named by its file (0877; a note in a notes workspace, 0878): no title line, as a reference note has none (0239); its title is its file's name. */
+/* A document named by its file (0878; a note in a notes workspace, 0877): no title line, as a reference note has none (0239); its title is its file's name. */
 :root[data-workspace-naming="file"] .editor-title-block { display: none; }
 :root[data-workspace-naming="file"] .editor-prose > .editor-title-block + * { margin-top: 0; }
 /* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;

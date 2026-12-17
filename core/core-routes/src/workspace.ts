@@ -5,17 +5,17 @@ import { coreRoute, wire } from './route.js';
 import type { Asker } from './files.js';
 
 /**
- * How a workspace behaves (0877): parameters it sets, each with a default, by its kind (a notes workspace's preset,
+ * How a workspace behaves (0878): parameters it sets, each with a default, by its kind (a notes workspace's preset,
  * 0601) or in its own file (`.kuraa/workspace.json`, `parameters`), the same on every device. The page branches on
  * these, never on a kind.
  */
 export interface WorkspaceParameters {
   /**
    * How a document is known: `title`, by its header's title, its file a slug of it (0022); `file`, by its file's name,
-   * which is its title as typed (0878): no title line in it, ＋ asking the title first, no blank page.
+   * which is its title as typed (0877): no title line in it, ＋ asking the title first, no blank page.
    */
   naming: 'title' | 'file';
-  /** Where the workspace's search is: `view`, opened over the files by the magnifier (0276); `built-in`, its field above the files always (0878). */
+  /** Where the workspace's search is: `view`, opened over the files by the magnifier (0276); `built-in`, its field above the files always (0877). */
   search: 'view' | 'built-in';
 }
 
@@ -55,7 +55,7 @@ export interface WorkspaceInfo {
   run?: RunInfo;
   /** Whether the host opens a workspace file in this computer's own app for its kind (0301): a hub on this computer. */
   opensFiles?: boolean;
-  /** How the workspace behaves (0877): its parameters, as its kind and its file set them. Absent from a host before it: the defaults. */
+  /** How the workspace behaves (0878): its parameters, as its kind and its file set them. Absent from a host before it: the defaults. */
   parameters?: WorkspaceParameters;
 }
 

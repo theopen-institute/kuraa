@@ -824,12 +824,12 @@ document's menu as ⋯ does (Settings › You where no document is shown).
 
 The sidebar's top line names the place shown, the open workspace or one of yours. The bar below it has the workspace's
 light and the view's name (**Files**) at its left and, at its right, the magnifier (Search), then **＋**. In a workspace
-whose search is built in (a parameter of the workspace's, [0877](../decisions/0877-workspace-parameters.md); Kuraa
+whose search is built in (a parameter of the workspace's, [0878](../decisions/0878-workspace-parameters.md); Kuraa
 Notes' workspaces have it so), Search's field is on its own line under the bar instead: type, and the documents holding
 every word are in the files' place; clear it, and the files are back. In a workspace whose documents are named by their
 files (another parameter; Kuraa Notes' too), each is called by its file's name, as the notes app calls a note, with no
 title line in it; **＋** asks for the title first and names the file after it as typed, and Rename… renames the file the
-same way ([0878](../decisions/0878-a-notes-workspace-shown-as-the-notes-app-shows-it.md)). The view's
+same way ([0877](../decisions/0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md)). The view's
 name, with ▾ after it, is a menu: the workspace's other views, where it has some, then a new file of another kind, a new
 folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
 [0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).

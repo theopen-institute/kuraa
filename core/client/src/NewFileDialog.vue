@@ -19,7 +19,7 @@ const props = defineProps<{
   paths: string[];
   /** The type a path would open as, if any. */
   typeOf(path: string): string | null;
-  /** The workspace's documents are named by their files (0877, 0878): one's file is named by its title as typed, as the notes app names a note. */
+  /** The workspace's documents are named by their files (0878, 0877): one's file is named by its title as typed, as the notes app names a note. */
   namedByFile?: boolean;
 }>();
 const emit = defineEmits<{ create: [file: { path: string; type: string; title: string | null }]; cancel: [] }>();
@@ -74,7 +74,7 @@ function submit() {
       error.value = S.newFile.needsTitle;
       return;
     }
-    // Named by its file (0877, 0878), its name its title: one by that name already, whatever its case, is said.
+    // Named by its file (0878, 0877), its name its title: one by that name already, whatever its case, is said.
     if (props.namedByFile && props.paths.some((p) => p.toLowerCase() === path.value.toLowerCase())) {
       error.value = S.newFile.exists(path.value);
       return;

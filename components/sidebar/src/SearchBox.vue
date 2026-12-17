@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Search's field (0156): the magnifier, the placeholder, its keys while nothing is typed, × once something is. Drawn in
-// the bar above Search's view (0190), or built in above a notes workspace's files (0878). What is typed is the layout's
+// the bar above Search's view (0190), or built in above a notes workspace's files (0877). What is typed is the layout's
 // (`v-model`), which tells the search of it; the layout puts the cursor in it through what this exposes.
 import { useTemplateRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';

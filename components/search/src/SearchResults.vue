@@ -208,7 +208,7 @@ const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 /**
- * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0878: a note's
+ * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0877: a note's
  * is its file's name, which the host lists and no header holds). Told of one file edited alone (0835), that one alone.
  */
 const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null])));

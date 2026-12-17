@@ -3,15 +3,15 @@ status: done
 area: interface
 changes: [0601]
 ---
-# 0878 · A notes workspace shown as the notes app shows it
+# 0877 · A notes workspace shown as the notes app shows it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0877](0877-workspace-parameters.md).
+> Changed by [0878](0878-workspace-parameters.md).
 <!-- /made -->
 
 **Status: built; its branches on "notes" made parameters of the workspace's by
-[0877](0877-workspace-parameters.md)** (`naming: file`, `search: built-in`, the notes kind's preset): what follows
-says how each behaviour goes, and 0877 where it is switched on. Settles what [0601](0601-a-notes-app-on-kuraas-sync.md)
+[0878](0878-workspace-parameters.md)** (`naming: file`, `search: built-in`, the notes kind's preset): what follows
+says how each behaviour goes, and 0878 where it is switched on. Settles what [0601](0601-a-notes-app-on-kuraas-sync.md)
 left open: whether Kuraa shows a notes workspace in some way of its own.
 
 > The owner (2026-12-17): *"We need to improve the interface in Kuraa for Notes workspaces. Those files never have a

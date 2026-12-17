@@ -229,8 +229,8 @@ if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
-// How the open workspace names its documents (0877, a parameter of the workspace's): said on the page's root where
-// not by title, for what is drawn otherwise there (a document named by its file has no title line, 0878).
+// How the open workspace names its documents (0878, a parameter of the workspace's): said on the page's root where
+// not by title, for what is drawn otherwise there (a document named by its file has no title line, 0877).
 watch(() => workspace.value?.parameters?.naming ?? 'title', (naming) => {
   if (typeof document === 'undefined') return;
   if (naming === 'title') document.documentElement.removeAttribute('data-workspace-naming');

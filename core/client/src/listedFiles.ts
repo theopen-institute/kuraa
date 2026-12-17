@@ -38,7 +38,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
   /** Their conflicts as they are being edited, likewise. */
   const liveConflicts = shallowRef(new Map<string, number>());
   const setLiveTitle = (p: string, t: string | null) => {
-    // A document named by its file (0877, 0878) has its file's name for its title, as the host lists it: never what its
+    // A document named by its file (0878, 0877) has its file's name for its title, as the host lists it: never what its
     // header says as it is edited.
     if (workspace.value?.parameters?.naming === 'file') return;
     if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);

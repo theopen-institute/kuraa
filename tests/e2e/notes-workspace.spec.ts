@@ -1,4 +1,4 @@
-// A notes workspace (0601) shown as the notes app shows it (0878): each note called by its file's name, with no title
+// A notes workspace (0601) shown as the notes app shows it (0877): each note called by its file's name, with no title
 // line in the note; Search built in above the files, the notes holding every word typed in the files' place; ＋ asking
 // for the title and naming the file after it as typed; a name typed in a row renaming the file the same way.
 import { expect, test } from '@playwright/test';

@@ -1,4 +1,4 @@
-// A note's name in a notes workspace (0878): its title is its file's name, and its file is named by its title as typed,
+// A note's name in a notes workspace (0877): its title is its file's name, and its file is named by its title as typed,
 // as the notes app has them (0601), not by a slug (0022).
 import { describe, expect, it } from 'vitest';
 import { noteFileName, noteTitle } from '../src/filenames.js';

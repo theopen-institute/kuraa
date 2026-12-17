@@ -121,7 +121,7 @@ function keepSearch(on: boolean) {
 const first = computed(() => (workspace.value.open ? workspaceViews.value[0] ?? null : null));
 const yoursShown = computed(() => yourViews.value.find((v) => v.key === yours.value) ?? null);
 /**
- * Search built in (0878, a parameter of the workspace's, 0877: a notes workspace's): its field on a line of its own
+ * Search built in (0877, a parameter of the workspace's, 0878: a notes workspace's): its field on a line of its own
  * under the bar, above the files, as the notes app has one box over its notes; what it finds in the files' place while
  * something is typed, the files again once nothing is. No magnifier, no ‹: Search is not a view opened over another
  * there.
@@ -233,7 +233,7 @@ const stopViewAsked = nav.onViewAsked((key) => {
 onBeforeUnmount(stopViewAsked);
 
 // The search field (0156, SearchBox.vue), at the top of Search's view, in the bar (0190), or on its own line above a
-// notes workspace's files (0878): what is typed is the search's query; while there is any, what it finds is shown below
+// notes workspace's files (0877): what is typed is the search's query; while there is any, what it finds is shown below
 // it. What is typed is kept while another view is shown. (`query`, the field's words, is declared with the views above:
 // whether Search is open again reads it.)
 const box = useTemplateRef<InstanceType<typeof SearchBox>>('box');
@@ -278,7 +278,7 @@ const field: SearchField = {
 // What is found, below the field: once something is typed, or, for a search that says so (0217), at once.
 const searching = computed(() => searchShown.value && (query.value.trim() !== '' || !!search.value?.empty));
 const mountResults = (el: HTMLElement) => nav.mountSearch(el, field);
-/** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier; built in (0878), the cursor alone. */
+/** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier; built in (0877), the cursor alone. */
 function openSearch() {
   if (!builtIn.value) choose(SEARCH);
   void nextTick(() => {
@@ -289,7 +289,7 @@ function openSearch() {
 // After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
 const stopAsked = nav.onSearchAsked(openSearch);
 onBeforeUnmount(stopAsked);
-/** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276), or, built in (0878), to the files. */
+/** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276), or, built in (0877), to the files. */
 function escape() {
   if (query.value) query.value = '';
   else if (builtIn.value) focusShown();
@@ -437,7 +437,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
         ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
       </div>
-      <!-- Search built in (0878, 0877): its field on its own line above the files. -->
+      <!-- Search built in (0877, 0878): its field on its own line above the files. -->
       <div v-if="builtIn" class="sidebar-search-line" data-testid="sidebar-search-line">
         <SearchBox ref="box" v-model="query" :ctx="ctx" :search="search!" @escape="escape" @down="down" />
       </div>

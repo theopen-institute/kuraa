@@ -122,7 +122,7 @@ export interface PortOptions {
    */
   opensFiles?: boolean;
   /**
-   * The kind of workspace this is (0877, WORKSPACE_KINDS: a notes workspace, 0601 §2, whose format file requires
+   * The kind of workspace this is (0878, WORKSPACE_KINDS: a notes workspace, 0601 §2, whose format file requires
    * `kuraa-notes`), as startHost finds it: the host holds the types and the features' host halves the kind names alone,
    * whatever it is given, knows the kind's name, and presets the workspace's parameters by it. Null: of no kind.
    */
@@ -188,7 +188,7 @@ export interface PortOptions {
 export interface HostCore {
   readonly options: PortOptions;
   readonly dir: string;
-  /** How the workspace behaves (0877): its parameters, by its kind and its own file. */
+  /** How the workspace behaves (0878): its parameters, by its kind and its own file. */
   parameters(): WorkspaceParameters;
   /** Whether its folder is the workspace's now (0821: not where its disk was taken away). */
   readonly folder: { here(): Promise<boolean> };

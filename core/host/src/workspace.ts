@@ -28,11 +28,11 @@ export function cleanName(raw: unknown): string {
   return name;
 }
 
-/** The name file's text for a name, and the workspace's parameters where it sets any (0877). */
+/** The name file's text for a name, and the workspace's parameters where it sets any (0878). */
 export const nameText = (name: string, parameters: ParametersSet = {}): string => `${JSON.stringify(Object.keys(parameters).length ? { name, parameters } : { name })}\n`;
 
 /**
- * The parameters a name file's line sets (0877): each key of WorkspaceParameters whose value is one the parameter can
+ * The parameters a name file's line sets (0878): each key of WorkspaceParameters whose value is one the parameter can
  * take; anything else in it is passed over, as a Kuraa from before this passes the whole over.
  */
 export function parametersIn(v: unknown): ParametersSet {
@@ -60,7 +60,7 @@ export function parseName(text: string): string | null {
   return parseWorkspaceFile(text).name;
 }
 
-/** The name and the parameters (0877) in a name file's text: the first line that names the workspace, as parseName takes it. */
+/** The name and the parameters (0878) in a name file's text: the first line that names the workspace, as parseName takes it. */
 export function parseWorkspaceFile(text: string): { name: string | null; parameters: ParametersSet } {
   for (const line of text.split('\n')) {
     if (!line.trim() || MARKER.test(line)) continue;
@@ -83,7 +83,7 @@ export async function readWorkspaceName(dir: string): Promise<string | null> {
   }
 }
 
-/** The name and the parameters a workspace's file holds (0877), from its working tree; none where it has no file, or it is a link (0037). */
+/** The name and the parameters a workspace's file holds (0878), from its working tree; none where it has no file, or it is a link (0037). */
 export async function readWorkspaceInfo(dir: string): Promise<{ name: string | null; parameters: ParametersSet }> {
   try {
     return parseWorkspaceFile((await readWorkspaceFile(dir, NAME_FILE)).toString('utf8'));
@@ -94,7 +94,7 @@ export async function readWorkspaceInfo(dir: string): Promise<{ name: string | n
 
 /**
  * Write a workspace's name file (not committed); refused if it, or .kuraa, is a link (0037). The parameters it sets
- * (0877) are kept as they are, unless given.
+ * (0878) are kept as they are, unless given.
  */
 export async function writeWorkspaceName(dir: string, name: string, parameters?: ParametersSet): Promise<void> {
   await writeWorkspaceFile(dir, NAME_FILE, nameText(name, parameters ?? (await readWorkspaceInfo(dir)).parameters));
@@ -131,7 +131,7 @@ export async function gitIdentity(dir: string): Promise<{ name: string; email: s
 /**
  * Make a folder a git repository and commit what is already in it, with its name (`workspaceName`: the workspace is
  * named by whoever makes it, 0061) and what a Kuraa must know to change it (0208): with `kind`, that it is a workspace
- * of that kind (a notes workspace, 0601: NOTES); with `parameters`, how it behaves (0877), set in its file.
+ * of that kind (a notes workspace, 0601: NOTES); with `parameters`, how it behaves (0878), set in its file.
  */
 export async function initWorkspace(dir: string, workspaceName?: string, o: { kind?: string; parameters?: ParametersSet } = {}): Promise<void> {
   dir = resolve(dir);

@@ -3487,8 +3487,8 @@ interface NavigationRegion {
      * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
      * a host of one folder alone; none while none is open): steady while its name
      * settles as it opens, or is changed, so what navigation keeps for it (the view
-     * shown, 0176) is kept by this. `search`: where the workspace has its search (0877, a parameter of the workspace's):
-     * a view opened over the files (`view`, 0276), or built in above them (`built-in`, 0878: a notes workspace's);
+     * shown, 0176) is kept by this. `search`: where the workspace has its search (0878, a parameter of the workspace's):
+     * a view opened over the files (`view`, 0276), or built in above them (`built-in`, 0877: a notes workspace's);
      * absent from a core before it, a view.
      * @since shell.surfaces 2.6 (`search`)
      */

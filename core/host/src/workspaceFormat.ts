@@ -42,7 +42,7 @@ export const CORE_FORMAT: Readonly<Record<string, string>> = {
 export const NOTES = 'kuraa-notes';
 
 /**
- * A kind of workspace (0877): one of the core's names (CORE_FORMAT) says a workspace is of it, and a host opened there
+ * A kind of workspace (0878): one of the core's names (CORE_FORMAT) says a workspace is of it, and a host opened there
  * as one holds the types and the features' host halves the kind names alone, and presets the workspace's parameters
  * (`WorkspaceParameters`, which its own file may set further). A host that finds a kind's name come into a workspace it
  * opened as any other pauses saving, as for any name it does not know, until the workspace is opened again.
@@ -59,7 +59,7 @@ export interface WorkspaceKind {
 /** The kinds, by name. */
 export const WORKSPACE_KINDS: Readonly<Record<string, WorkspaceKind>> = {
   // A notes workspace (0601 §2): Markdown alone (the owner: "literally just markdown"); of the features' host halves
-  // Search alone (0878), which changes no note (its index is this device's; a saved search is a file of its own, which
+  // Search alone (0877), which changes no note (its index is this device's; a saved search is a file of its own, which
   // the notes app does not read), so that nothing is written to the notes but Markdown; its notes named by their files,
   // and Search built in, as the notes app has them.
   [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in' } },

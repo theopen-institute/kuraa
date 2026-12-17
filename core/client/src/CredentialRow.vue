@@ -18,8 +18,8 @@ const props = defineProps<{
   view: CredentialView;
   /** Whether credentials are added here (the host manages its person, 0047, or a server device keeps some, 0382, 0385). */
   canConnect: boolean;
-  /** A server device (0385): what is added is kept there, where the server can read it. */
-  onServer?: boolean;
+  /** A server device (0385): what is added is kept there, where the server can read it. (Not `onServer`: a prop named `on…` is taken for a listener.) */
+  keptOnServer?: boolean;
 }>();
 
 const shown = shallowRef<CredentialView>(props.view);
@@ -68,7 +68,7 @@ async function remove() {
     </template>
     <template v-else-if="canConnect">
       <!-- Where it is kept, behind a (?) beside its name (0657). -->
-      <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}<HelpTip :about="shown.credential.label"><span data-testid="credential-about">{{ onServer ? S.credentials.aboutOnServer : S.credentials.about }}</span></HelpTip></h4>
+      <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}<HelpTip :about="shown.credential.label"><span data-testid="credential-about">{{ keptOnServer ? S.credentials.aboutOnServer : S.credentials.about }}</span></HelpTip></h4>
       <template v-if="shown.account">
         <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.address"> {{ S.credentials.at(shown.account.address) }}</template><template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
         <button type="button" :disabled="!!busy" data-testid="credential-remove" @click="remove">{{ S.credentials.remove(shown.credential.label) }}</button>

@@ -326,11 +326,15 @@ const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
  * What keeps a feature from working here that someone can see to (0585, step 3): wanted on, it waits for a feature it
  * needs; written for another version of the page; refused by the shell; an environment of its not available. Not what
  * this device lacks (a device's own, as a browser lacks a menu bar) nor a key not added yet (its page and row say so).
+ * With no workspace open nothing waits (0874): what a feature needs is off because there is no workspace to have it on
+ * in, and nothing here is to be seen to but opening one.
  */
 function needsAttention(x: FeatureRow): boolean {
   const rel = props.featureRelations.get(x.id);
-  return (wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
+  return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
 }
+/** What a feature waits for (0146), said only with a workspace open (0874): with none, its row and page say what it needs. */
+const waitingFor = (x: FeatureRow): string[] => (props.workspaceName ? props.featureRelations.get(x.id)?.waitingFor ?? [] : []);
 /** How many need attention: the features that do, and those the workspace has on that this host lacks. */
 const attentionCount = computed(() => featureRows.value.filter(needsAttention).length + missingFeatures.value.length);
 /** How many are on for this person (every format the host has, a block no feature brings, the features on for them) and how many need attention; null until the host has said. */
@@ -441,6 +445,8 @@ const cards = computed<Card[]>(() => {
     ];
   }
   if (t === 'workspace') {
+    // No workspace open (0874): nothing to switch, so no rows of dashes; the tab says to open one (the template).
+    if (!props.workspaceName) return [];
     const missing: Card[] = missingFeatures.value.length
       ? [{ kind: 'features', key: 'workspace:missing', group: null, title: T.missing, n: missingFeatures.value.length, level, entries: [], missing: missingFeatures.value, foldable: false, about: null, testid: 'components-missing' }]
       : [];
@@ -630,12 +636,13 @@ const featurePage = computed(() => {
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];
   const needs = (rel?.needs ?? []).filter((l) => l !== parent?.label);
-  if (needs.length && !rel?.waitingFor.length) relations.push({ text: S.components.needs(needs), testid: `feature-needs-${x.id}` });
+  const waits = waitingFor(x);
+  if (needs.length && !waits.length) relations.push({ text: S.components.needs(needs), testid: `feature-needs-${x.id}` });
   if (addsToBesides(x, parent).length) relations.push({ text: S.components.addsTo(addsToBesides(x, parent)), testid: `feature-adds-to-${x.id}` });
   const builtOnBy = (rel?.builtOnBy ?? []).filter((l) => !partLabels.has(l));
   if (builtOnBy.length) relations.push({ text: S.components.builtOnBy(builtOnBy), testid: `feature-built-on-${x.id}` });
   const problems: PageLine[] = [];
-  if (rel?.waitingFor.length) problems.push({ text: S.components.waitsFor(rel.waitingFor), testid: `feature-needs-${x.id}` });
+  if (waits.length) problems.push({ text: S.components.waitsFor(waits), testid: `feature-needs-${x.id}` });
   if (rel && rel.otherVersion !== null) problems.push({ text: S.components.otherVersion(rel.otherVersion, POINTS['kuraa.page']), testid: `feature-other-version-${x.id}` });
   for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
   if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
@@ -653,8 +660,9 @@ const featurePage = computed(() => {
   return {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
     about, relations, problems, levels, exceptions, noLevel: null, panels,
-    // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw.
-    panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)),
+    // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw. With no
+    // workspace open, off because there is none to be on in (0874): said so.
+    panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)) ? (ws ? P.notInUse : P.notInUseNoWorkspace) : null,
     deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
     credentials: [x, ...listedHere].flatMap((r) => featureKeys(r.id)), tools: [x, ...listedHere].flatMap((r) => toolsOf(r.id)),
   };
@@ -674,7 +682,7 @@ const formatPage = computed(() => {
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
     about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, exceptions, noLevel: P.noLevel, panels: [],
-    panelsLater: false, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
+    panelsLater: null, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
   };
 });
 const shownPage = computed(() => featurePage.value ?? formatPage.value);
@@ -694,7 +702,7 @@ watch(shownPage, (p) => {
       :api="api"
       :credential-note="featureSettingsYou"
       :can-connect="!!credentials?.canConnect"
-      :on-server="!!credentials?.onServer"
+      :kept-on-server="!!credentials?.onServer"
       :allow-installs="!!tools?.allowInstalls"
       @back="back()"
       @open="(id) => openPage('feature', id)"
@@ -746,7 +754,7 @@ watch(shownPage, (p) => {
             </TabsTrigger>
           </TabsList>
           <component :is="attention ? 'div' : TabsContent" :value="tab" class="component-tab-body" :data-level="attention ? 'attention' : tab" :data-testid="attention ? undefined : `components-${tab}`">
-            <p v-if="!attention && !cards.length" class="muted components-note" data-testid="components-empty">{{ S.components.tabEmpty }}</p>
+            <p v-if="!attention && !cards.length" class="muted components-note" data-testid="components-empty">{{ tab === 'workspace' && !workspaceName ? S.components.noWorkspace : S.components.tabEmpty }}</p>
 
             <section v-for="c in cards" :key="c.key" class="settings-part component-panel component-card" :data-card="c.key" :data-testid="c.testid">
               <!-- A group of features (0585 §6, 0610): its name and how many, folded and unfolded from its head. -->
@@ -779,7 +787,7 @@ watch(shownPage, (p) => {
                           <span v-for="b in blocksOf(x.id)" :key="`block:${b.id}`" class="component-about" :data-testid="`block:${b.id}`">{{ S.components.draws(b.languages) }}</span>
                           <!-- What keeps it from working, in its row (0146). -->
                           <template v-if="featureRelations.get(x.id)">
-                            <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
+                            <span v-if="waitingFor(x).length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(waitingFor(x)) }}</span>
                             <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, POINTS['kuraa.page']) }}</span>
                             <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                           </template>

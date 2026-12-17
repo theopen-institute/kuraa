@@ -186,11 +186,17 @@ export class DeviceSettings {
     return this.deviceSlots() ?? {};
   }
 
-  /** Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one not here. */
+  /**
+   * Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one
+   * not here. A hub that keeps no settings of its own (a server's, a server device's) has no switch: every device's
+   * feature it was given is on, as whoever runs it chose them (0874; what runs code is the operator's, run-providers.ts).
+   */
   deviceFeatureOn(id: string): boolean {
     const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
     if (!f) return false;
-    return this.p.o.settings?.current.deviceFeatures[id] ?? f.onByDefault === true;
+    const store = this.p.o.settings;
+    if (!store) return true;
+    return store.current.deviceFeatures[id] ?? f.onByDefault === true;
   }
 
   /**

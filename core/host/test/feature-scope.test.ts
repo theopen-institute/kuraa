@@ -184,4 +184,21 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'theme', on: false }) })).status).toBe(409);
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'nothing', on: false }) })).status).toBe(404);
   });
+
+  it('are every one on where the hub keeps no settings of its own, whatever their default (0874): a server has no switch', async () => {
+    const base = temp('kuraa-scope-noswitch-');
+    // Off by default, as Podman is; a hub with no settings store (a server's) has it on, as whoever runs it gave it.
+    const quiet = defineHost({ id: 'quiet', contributes: [contribute(NOTICES, { heard: () => undefined })] });
+    const manifests = [manifestOf('quiet', { scope: 'device', onByDefault: false, uses: { 'kuraa.notices': '1.0' }, may: ['notify'] })];
+    const h: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(base, 'workspaces.json'), hosts: { timings: FAST, features: [quiet], manifests } });
+    closing.push(() => h.close());
+    expect(h.hub.device.deviceFeatureOn('quiet')).toBe(true);
+    expect(h.hub.device.deviceFeatureOn('nothing')).toBe(false);
+    // With a store, its default: off until switched.
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const s: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces2'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [quiet], manifests } });
+    closing.push(() => s.close());
+    expect(s.hub.device.deviceFeatureOn('quiet')).toBe(false);
+  });
 });

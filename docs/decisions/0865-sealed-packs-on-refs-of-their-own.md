@@ -10,7 +10,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > architectures on top of what already exists. Is there an even more git-like way to do it?"*, and, of this record's
 > way: *"yes, write the record."*
 
-**Status: proposed.** Nothing is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs.
+**Status: proposed.** Nothing is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -148,6 +148,30 @@ A chain let go of (its signer reads the space no more) takes with it only what n
 in is in their histories, and in their own later packs or their parents. A device's own history keeps its work either
 way.
 
+## Tried first, in workspaces that choose it
+
+Sealed refs come in as an experimental choice, beside the pack logs, before they replace them. Asked by the owner
+(2026-12-17): *"what about making this optional (and marking the feature experimental)?"*, and, of the way below: *"yes,
+add that to the record."* Why: carrying is where a workspace's safety lies (0849 and 0859 were both a server saying it
+held work it did not), and a few weeks on real devices (a phone, a computer, a server, a link that breaks) find what
+tests do not, while the pack logs are still there to fall back on.
+
+1. **A workspace's choice, not a device's.** Unlike 0803's choice, which each device makes and devices that differ
+   still sync, every device and carrier of a workspace must carry its sealed work one way: a server keeping pack logs
+   cannot pass on a chain, nor the other way round. So the choice is the workspace's, written in its start when it is
+   founded, as `sealed` is (0778, `StartState`), and every device and carrier follows it.
+2. **Made when a workspace is founded, and only then.** Off unless chosen. An existing workspace is not switched while
+   it is experimental, either way, so nothing is carried over between the two until step 7.
+3. **Said experimental wherever it shows,** as 0803 has it: where a workspace is made (*Sealed refs (experimental)*),
+   in the workspace's Health, and on the wiki's page for workspaces.
+4. **Joined only by devices that know it.** A device of a release before it cannot join such a workspace, or sync in
+   it, as a sealed workspace refuses releases before sealing (link.ts, `minProtocolFor`).
+5. **An end set now.** Two ways of carrying in the code means every change to carrying is made, and tried, twice
+   (0073, *Universal, not an option*). So within two minor versions of the release that brings step 6, sealed refs
+   become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
+   pack logs' code is marked `TRANSITION(0865, until <that version>)` once step 6 is released, so that
+   `transitions.mjs --due` names it.
+
 ## What is git's, and what is Kuraa's
 
 | Git's, used as it is | Kuraa's, as it is now | New |
@@ -187,7 +211,11 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
    - how long a new device takes to fetch and open the chains, over a link that breaks;
    - what Hypercore does for the pack logs that becomes Kuraa's code again (a chain checked as only growing, sparse
      and resumable fetching, clearing), and about how much code each is.
-2. **The write side:** the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
+Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), the pack logs going on unchanged in all
+others; step 7 ends the trial.
+
+2. **The choice and the write side:** the workspace's choice in its start, where a workspace is made, labelled, and in
+   Health; the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
    on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
    housekeeping.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
@@ -195,7 +223,9 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7).
-7. **Carried over.** Every device seals every space it reads once, as the first commit of each ref; for one release
+7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
+   one way, every workspace is **carried over**: every device seals every space it reads once, as the first commit of
+   each ref; for one release
    readers and carriers read the pack logs they hold as far as they go, and carriers hold both; then the pack logs,
    their store and the `pack-logs` message go (marked `TRANSITION(0865, …)`). PROTOCOL raised: a cost for the whole
    release, in bytes and time on every device, said in its notes.
@@ -207,6 +237,8 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
   carriers.
 - Whether the sealed repository is served on the link as a second service or as a field of the first.
+- What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a
+  computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
   workspace, unable to check signatures, readers judging all as they take it in.
 

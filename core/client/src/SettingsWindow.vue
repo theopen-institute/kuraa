@@ -146,8 +146,6 @@ const emit = defineEmits<{
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
-  /** Send a copy… (0701): the open workspace's files and settings, to save. */
-  sendCopy: [];
   invite: [];
   /** This workspace joined again by a new invite link (0730), where this device was removed from it. */
   rejoin: [];
@@ -406,7 +404,6 @@ function onEscape() {
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
-            @send-copy="emit('sendCopy')"
             @invite="thenClose(() => emit('invite'))"
             @rejoin="thenClose(() => emit('rejoin'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

@@ -22,11 +22,15 @@ export interface HealthFacts {
   counted: WorkspaceHealthInfo | null;
 }
 
-/** One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: the part it is told in full. */
+/**
+ * One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: the part it is told in full;
+ * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0876).
+ */
 export interface HealthLine {
   level: 'delayed' | 'failing';
   text: string;
   where?: 'people';
+  redo?: string;
 }
 
 /** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
@@ -98,6 +102,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
+  // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
+  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 
@@ -117,20 +123,13 @@ export function carriedLine(f: HealthFacts): string | null {
 }
 
 /**
- * The line said when all is well: how many of its devices are connected, its changes settled, its versions, and where
- * its whole history is kept, where it has other devices (0771).
+ * Where the whole history is kept, where the workspace has other devices and a device keeping it is known (0771): said in
+ * How it is kept (0876: Health shows nothing when all is well). Null where there is nothing to say.
  */
-export function allWell(f: HealthFacts): string {
-  const parts: string[] = [];
-  const p = f.peers?.enabled ? f.peers : null;
-  const devices = p?.devices.filter((d) => !d.related) ?? [];
-  if (devices.length) parts.push(S.health.connected(devices.filter((d) => d.online).length, devices.length));
-  if (p?.settling && p.settling.unmovedSince === null) parts.push(S.health.settled);
-  const h = f.counted?.history;
-  if (h) parts.push(S.health.versions(h.versions));
+export function wholeKeptLine(f: HealthFacts): string | null {
   const whole = f.counted?.wholeCopies;
-  if (whole && whole.devices > 1 && whole.known.length) parts.push(S.health.wholeKept(listOf(whole.known.map((k) => (k.here ? S.health.thisDevice : k.name)))));
-  return [S.health.allWell, ...parts].join(' · ');
+  if (!whole || whole.devices <= 1 || !whole.known.length) return null;
+  return S.health.wholeKept(listOf(whole.known.map((k) => (k.here ? S.health.thisDevice : k.name))));
 }
 
 /** The facts read, as the section opens and again when asked: each part's own failing left out, not the whole. */

@@ -33,14 +33,10 @@ export const peopleStrings = {
     anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
-    /** The link made, for someone to join whenever they like (0515). */
-    later: 'To join later: send them this link',
-    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Invite link.`,
-    /** The link made, where it goes through the workspace's server (0850): the surer way, offered first. */
-    laterServer: 'Send them this link: the surer way, now or later',
-    throughServer: 'It goes through the workspace’s server, which gets their computer in where yours and theirs cannot connect directly.',
-    /** The link made, where no server holds the workspace (0867): said plainly that it may not get through. */
-    noServer: 'With no server, their computer has to reach yours directly, which some networks (a phone’s hotspot, a campus network) do not allow. A server, added under Workspace settings › Add a server…, gets them in from anywhere.',
+    /** The link made (0515), to send: said in a heading and one line (0876), whom it lets in and until when. */
+    later: 'Send them this link',
+    madeFor: (once: boolean, until: string) => `${once ? 'For one person' : 'For anyone who has it'}, ${until}.`,
+    /** Sent with the link, for whoever gets it. */
     howToUse: 'They add it under Add a workspace… › Invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -59,15 +55,11 @@ export const peopleStrings = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515). */
-    now: 'To join right now: read them these words',
-    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Invite link.',
-    /** Once the words were stopped. */
-    nowAbout: 'Four words to read out, for someone with Kuraa open now.',
+    /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515): the heading says it all (0876). */
+    now: 'Or read them these words, while they have Kuraa open',
     showWords: 'Show the words',
-    /** The words, where the link goes through the workspace's server (0850): offered second, made only when asked for. */
-    nowServer: 'Or, to join right now: four words to read out',
-    nowServerAbout: 'Where sending the link is awkward: four words to read out, for someone with Kuraa open now.',
+    /** The words expired unused, where no server holds the workspace (0867): the one time the network is spoken of (0876). */
+    noServerExpired: 'If their computer could not reach yours, a server gets them in from anywhere: Workspace settings › Add a server….',
     /** The words used (0518): said in their place, then who was let in, once the link's record says. */
     handed: 'They have the link',
     handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',
@@ -246,14 +238,13 @@ export const peopleStrings = {
     read: 'Who can read it',
     write: 'Who can change it',
     readOnlyRead: 'Only someone who can change this document says who reads it.',
-    inherit: 'As its folder or the workspace says',
-    anyone: 'anyone in the workspace',
+    /** With no rule of its own (0876): the choice named by whom the rule above comes to, and where it is said, as a note. */
+    asSays: (path: string) => `(as ${path === '' ? 'the workspace' : path} says)`,
     /** Where fewer than everyone read it (0775): only someone who reads it has it to change. */
-    anyoneReading: 'anyone who can read it',
+    everyoneReading: 'Everyone who can read it',
     /** Where none of those who may change it can read it (0775). */
     noOne: 'No one: whoever may change it can’t read it',
     fromRule: (path: string, who: string[]) => `${list(who)}, by the rule for ${path === '' ? 'everything' : path}`,
-    writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',
     admins: 'The workspace’s admins',
     /** The owner as such (0073, step 5): whoever has the role. */
@@ -263,11 +254,10 @@ export const peopleStrings = {
     unchanged: 'Nothing changed.',
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
-    folderReadAbout: 'Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
+    /** Said once fewer than everyone are chosen (0876). */
+    folderReadAbout: 'Only they get this folder’s files on their devices. Whoever is taken out keeps what they had.',
     /** In a sealed workspace (0073, step 5): readers only. */
-    folderReadAboutSealed: 'Only those chosen get this folder’s files on their devices, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
-    asAbove: 'As the folder above says',
-    readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
+    folderReadAboutSealed: 'Only they get this folder’s files, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is taken out keeps what they had.',
     anyoneChoice: 'Everyone in the workspace',
     cannotRead: (names: string[]) => `${list(names)} could change it but not read it: let them read it too, or leave them out.`,
     saved: 'Permissions saved.',
@@ -277,9 +267,10 @@ export const peopleStrings = {
   readers: messages('core', {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
-    about: 'Only those chosen, and the workspace’s owner, get this file on their devices. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
+    /** Said once fewer than everyone are chosen (0876). */
+    about: 'Only they get this file on their devices. Whoever is taken out keeps what they had.',
     /** In a sealed workspace (0073, step 5): readers only. */
-    aboutSealed: 'Only those chosen get this file on their devices, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
+    aboutSealed: 'Only they get this file, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
     /** Only you, where the owner reads everything and it is not you (0110, 0687). */
@@ -342,8 +333,9 @@ export const peopleStrings = {
     /** How the workspace is read (0073, step 5): said first under Permissions. */
     readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for, until it is sealed: as soon as its owner opens it in Kuraa 0.31.1 or later.',
     readingSealed: 'Sealed: its servers know who is in it, never what is in it. A file only some people read is read by them alone: others’ computers keep it sealed, without being able to read it.',
-    ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'Its owner also reads everything in it, by the workspace’s rule.'),
-    ownerReads: 'I read everything in it, as its owner',
+    ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'The owner can read everything.'),
+    /** The owner's box (0876): short; what it does is its tip's. */
+    ownerReads: 'Owner can read everything',
     ownerReadsAbout: 'Files made from now on are yours to read at once. For each file there already, its readers are asked first. Said to everyone, and to whoever is invited before they join.',
     ownerReadsOffAsk: 'Stop reading everything? You keep what you have, but from now on read only what names you.',
     ownerReadsOffButton: 'Stop',
@@ -361,9 +353,7 @@ export const peopleStrings = {
     askedNo: 'No',
     askedYesAll: 'Yes to all',
     askedNoAll: 'No to all',
-    clashes: 'Changes that did not count',
-    clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
-    clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',
+    /** A change that did not count (0078, 0504), a line in Health (0876): made again by whoever may. */
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */

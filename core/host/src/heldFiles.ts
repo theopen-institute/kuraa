@@ -4,29 +4,19 @@
 // repositories (es-git), which close their files only once collected, as es-git has no call that frees one. So on
 // Windows, what is refused for a file held is tried again, a little later each time, garbage collected between.
 
+import { collector } from './collect.js';
+
 const WINDOWS = process.platform === 'win32';
 /** What Windows says of a file or folder another handle holds. */
 const HELD = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY']);
 
-let collect: Promise<(() => void) | null> | undefined;
-
 /**
  * On Windows, garbage collected now, so libgit2's repositories no longer referred to close their files (their
- * finalizers run soon after). Elsewhere, nothing: a file held there can be renamed and deleted. (Node's v8 and vm,
- * loaded only here, on Windows: the host runs under Bare too, on phones.)
+ * finalizers run soon after). Elsewhere, nothing: a file held there can be renamed and deleted.
  */
 export async function letGoOfFiles(): Promise<void> {
   if (!WINDOWS) return;
-  collect ??= (async () => {
-    try {
-      const [{ setFlagsFromString }, { runInNewContext }] = await Promise.all([import('node:v8'), import('node:vm')]);
-      setFlagsFromString('--expose-gc');
-      return runInNewContext('gc') as () => void;
-    } catch {
-      return null;
-    }
-  })();
-  (await collect)?.();
+  (await collector())?.();
 }
 
 /** `fn` again where Windows refuses it for a file still held, up to `tries` times over a few seconds. */

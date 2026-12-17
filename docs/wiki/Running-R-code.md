@@ -151,9 +151,12 @@ contributed to the core's point for it (`contribute(ENGINES, …)`, `ENVIRONMENT
 examples of [an engine](../../core/host/test/fixtures/echo-engine/),
 [environments](../../core/host/test/fixtures/environments/) and [a tool](../../core/host/test/fixtures/tools/),
 loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
-(`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › Host, and
-Settings › Components lists them, each on or off for this device (an environment not available is listed under
-*Needs attention*), its page saying what it gives and how it stands (a tool with its Download or Remove). Whether code
+(`tool-tinytex`) are Kuraa's own: R, Pandoc and TinyTeX are on for the device until turned off, and Podman is off
+until turned on, as it starts a machine and containers on the computer
+([decision 0873](../decisions/0873-components-with-no-workspace-open-and-podman-off-until-wanted.md)); Settings ›
+Components lists them in its Device tab, each on or off for this device (an environment not available is listed under
+*Needs attention*), its page saying what it gives and how it stands (a tool with its Download or Remove). A hub that
+keeps no settings of its own (a server's) has no switch: every one it was given is on there. Whether code
 runs at all, and where, stays the host's: the switches on Running code's page, and `--engine` and `--env`. Where
 they do not fit together (Podman switched off with R on, say, or two places to run with none chosen), code does not
 run and the log says why, but the workspaces open as ever

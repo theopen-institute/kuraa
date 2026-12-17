@@ -89,14 +89,15 @@ const props = defineProps<{
   /** Said where no level switches it (a format: every one the host has is on, 0201). */
   noLevel?: string | null;
   panels: PagePanel[];
-  /** It has settings, but is not in use, so they cannot be shown. */
-  panelsLater: boolean;
+  /** It has settings, but is not in use, so they cannot be shown: said so, in these words; null where they are, or it has none. */
+  panelsLater: string | null;
   /** Its settings for this device are in Settings › Host (they are not mounted twice). */
   deviceSettings: boolean;
   credentials: CredentialView[];
   credentialNote: string;
   canConnect: boolean;
-  onServer: boolean;
+  /** A server device keeps the keys added (0385): said on each row. */
+  keptOnServer: boolean;
   tools: ToolInfo[];
   allowInstalls: boolean;
 }>();
@@ -136,7 +137,7 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
     <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
       <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
-      <p v-if="panelsLater" class="pref-note">{{ S.components.page.notInUse }}</p>
+      <p v-if="panelsLater" class="pref-note" data-testid="component-settings-later">{{ panelsLater }}</p>
       <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
         <!-- A feature's listed with this one (0667) under its name, whom it is for behind a (?). -->
         <h5 v-if="p.title">{{ p.title }}<HelpTip :text="p.note" :about="p.title" /></h5>
@@ -162,7 +163,7 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
     <section v-if="credentials.length" class="settings-part" data-testid="component-keys">
       <h4>{{ S.components.page.keys }}<HelpTip :text="credentialNote" :about="S.components.page.keys" /></h4>
       <!-- Each its own row (`credential:<name>`), as Settings › You lists every one. -->
-      <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :on-server="onServer" />
+      <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :kept-on-server="keptOnServer" />
     </section>
 
     <!-- What this computer holds of it: what its owner decides of it (whether code runs, and where: 0585, step 3), its

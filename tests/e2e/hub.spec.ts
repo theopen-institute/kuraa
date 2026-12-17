@@ -42,6 +42,23 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toContainText('No workspaces yet');
 
+    // Settings › Components with no workspace (0873): nothing waits for the editor, as there is no workspace for it to
+    // be on in, so nothing needs attention; the Workspace tab says to open one; a page says what it needs, and that
+    // its settings show once a workspace is open.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-components').click();
+    await expect(page.getByTestId('components-you')).toBeVisible();
+    await expect(page.getByTestId('show-attention')).toHaveCount(0);
+    await expect(page.getByTestId('components-you').locator('[data-testid^="feature-needs-"]')).toHaveCount(0);
+    await page.getByTestId('components-tab:workspace').click();
+    await expect(page.getByTestId('components-empty')).toHaveText('Open a workspace to switch components for it.');
+    await expect(page.getByTestId('components-workspace').locator('[data-testid^="component:feature:"]')).toHaveCount(0);
+    await page.getByTestId('components-tab:you').click();
+    await page.getByTestId('open-component-composition').click();
+    await expect(page.getByTestId('feature-needs-composition')).toHaveText('Needs editor.');
+    await expect(page.getByTestId('component-settings-later')).toHaveText('Any settings it has show here once a workspace is open and it is on there.');
+    await page.getByTestId('settings-close').click();
+
     // A new one.
     await page.getByTestId('add-workspace-button').click();
     const dialog = page.getByTestId('add-workspace');

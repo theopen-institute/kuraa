@@ -30,5 +30,5 @@ onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, load));
 </script>
 
 <template>
-  <CredentialRow v-if="view && canConnect" :api="api" :view="view" :can-connect="canConnect" :on-server="onServer" />
+  <CredentialRow v-if="view && canConnect" :api="api" :view="view" :can-connect="canConnect" :kept-on-server="onServer" />
 </template>

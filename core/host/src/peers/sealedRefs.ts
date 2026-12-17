@@ -44,6 +44,10 @@
 // its name random and the envelope saying which file each is. A copy already sealed here, by this device or read from
 // another's chain, is named again, not sealed again: a whole pack holds each by name only. A reader opens each, checks it
 // by its id and writes it into the history before the pack, whose trees name it.
+//
+// **A whole pack stands on its own** (step 6, item 7): its writer checks so before sealing it, and each reader before
+// taking it in, by the pack alone (a quarantine seeing none of the device's objects): one with a hole is not written, or
+// not read, and said in Health (refused).
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -56,6 +60,7 @@ import { repositoryAt } from '../repositoryAt.js';
 import { signCommitObject } from '../signing.js';
 import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
+import { checkReached } from './objectCheck.js';
 import { packLeaving } from './packEntries.js';
 import { frame, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
@@ -182,6 +187,15 @@ interface Chain {
 }
 
 type State = Record<string, Chain>;
+
+/**
+ * Whole packs refused as not standing on their own (item 7, step 6), by `<space>/<device>`: why, and when. Another's,
+ * read no further until its chain moves; this device's own, not written, its chain left where it was.
+ */
+type Refused = Record<string, { why: string; at: number }>;
+
+/** A whole pack refused, as Health says it: whose chain (this device's own, not written), of which space, why, when. */
+export interface RefusedWhole { device: string; space: string; why: string; at: number }
 
 /**
  * A sealed commit's number in its device's chain of the space (`Kuraa-Sealed-Seq`), one more than the commit it follows
@@ -337,6 +351,18 @@ export class SealedRefs {
           this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
         }
       }
+      // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it names,
+      // checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays where it
+      // was, and Health says so, till the history is mended (0826, 0860).
+      if (whole) {
+        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)));
+        if (hole) {
+          this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
+          await this.refuse(space, device, hole);
+          return null;
+        }
+        await this.unrefuse(space, device);
+      }
       const parts: { name: string; oid: string }[] = [];
       for (let i = 0, from = 0; from < pack.length || i === 0; i++, from += PART_MOST) {
         const name = String(i + 1).padStart(4, '0');
@@ -447,6 +473,64 @@ export class SealedRefs {
     } finally {
       await held.drop();
     }
+  }
+
+  /**
+   * Why a whole pack does not stand on its own, or null where it does (item 7): taken in apart, seeing none of this
+   * device's objects, and every object `tips` reach looked for in it, the binary files `named` aside (item 6).
+   */
+  private async holeOf(pack: Buffer, tips: string[], named: Set<string>): Promise<string | null> {
+    const held = await this.ctx.git().quarantine({ alone: true });
+    try {
+      await held.repo.takePack((async function* () {
+        yield pack;
+      })());
+      return await checkReached(held.repo, tips, [], { blobs: async (absent) => absent.filter((id) => !named.has(id)) });
+    } catch (e) {
+      // A change of an object it does not hold, most often: the pack cannot be taken in by itself.
+      return `it cannot be read by itself: ${(e as Error).message}`;
+    } finally {
+      await held.drop();
+    }
+  }
+
+  private refusedState: Refused | null = null;
+
+  private get refusedFile(): string {
+    return join(this.ctx.stateDir(), 'sealed-refused.json');
+  }
+
+  private async loadRefused(): Promise<Refused> {
+    if (this.refusedState) return this.refusedState;
+    let r: Refused = {};
+    try {
+      r = JSON.parse((await readIfThere(this.refusedFile)) ?? '{}') as Refused;
+    } catch {
+      // Lost: each is found again as its whole pack is next read or written.
+    }
+    this.refusedState = r;
+    return r;
+  }
+
+  private async refuse(space: string, device: string, why: string): Promise<void> {
+    const r = await this.loadRefused();
+    r[`${space}/${device}`] = { why: why.slice(0, 300), at: Date.now() };
+    await writePrivate(this.refusedFile, JSON.stringify(r));
+  }
+
+  private async unrefuse(space: string, device: string): Promise<void> {
+    const r = await this.loadRefused();
+    if (!r[`${space}/${device}`]) return;
+    delete r[`${space}/${device}`];
+    await writePrivate(this.refusedFile, JSON.stringify(r));
+  }
+
+  /** The whole packs refused here (step 6), for Health: others' read no further, this device's own not written. */
+  async refused(): Promise<RefusedWhole[]> {
+    return Object.entries(await this.loadRefused()).flatMap(([name, r]) => {
+      const m = CHAIN.exec(name);
+      return m ? [{ space: m[1]!, device: m[2]!, why: r.why, at: r.at }] : [];
+    });
   }
 
   /** Each device's chain of a space held here, by the device's key (a server says those of the workspace's history: 0849). */
@@ -918,6 +1002,17 @@ export class SealedRefs {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
+      // A whole pack stands on its own (item 7), checked again here by the pack alone: a reader that has the history would
+      // otherwise never see a hole, only a device new to the space would. One with a hole is refused, said in Health,
+      // and its chain read no further until it moves.
+      if (envelope.kind === 'whole') {
+        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(Object.keys(envelope.large ?? {})));
+        if (hole) {
+          await this.refuse(space, device, hole);
+          return failed(`its whole pack does not hold the whole history: ${hole}`);
+        }
+        await this.unrefuse(space, device);
+      }
       // The binary files it left out (item 6), each opened from its sealed copy and checked by its id, into the
       // history before the pack, whose trees name them (and a change in it may be of one).
       const copies = ((await this.loadCopies())[space] ??= {});

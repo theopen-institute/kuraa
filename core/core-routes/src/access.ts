@@ -92,6 +92,11 @@ export interface WorkspaceHealthInfo {
    * from a host before.
    */
   fromServers?: { by: string; server: string; what: string; at: number }[];
+  /**
+   * Whole sealed packs refused as not holding the whole history (0868, step 6): whose (the member's name; `here`: this
+   * device's own, not written), why, when. None from a host before, or where the workspace has no sealed refs.
+   */
+  sealedRefused?: { name: string; here: boolean; why: string; at: number }[];
 }
 
 /** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */

@@ -21,7 +21,9 @@ any folder on the computer. A new workspace can be made with **Sealed refs (expe
 then travels between devices on git refs of its own rather than in pack logs. It is chosen as the workspace is made, or
 later by its owner with **Switch to sealed refs (experimental)…** under Permissions, beside how it is read; either way
 for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
-reads once; what devices wrote before still comes in. How it is kept (Settings › Workspace) says so
+reads once, and again from time to time; each full copy is checked to hold the whole history by itself, and one
+missing a part is not read (or, this device's own, not sent), said in Health. What devices wrote before still comes in.
+How it is kept (Settings › Workspace) says so
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch

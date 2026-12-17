@@ -93,6 +93,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // None known is failing only where a device let past versions go (0771), relying on one; one whole copy is not warned
   // of, only said where it is, in the all-well line.
   if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy) });
+  // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
+  // not written, till the history it was made from is mended.
+  for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));

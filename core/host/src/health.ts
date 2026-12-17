@@ -79,7 +79,12 @@ export interface WorkspaceHealth {
   wholeCopies: WholeCopiesHealth | null;
   /** Changes to the workspace itself in the last FROM_SERVERS_DAYS days signed by a person's server device (0870); none where it does not sync. */
   fromServers?: FromServer[];
+  /** Whole sealed packs refused as not holding the whole history (0868, step 6); none where it has no sealed refs. */
+  sealedRefused?: SealedRefused[];
 }
+
+/** A whole sealed pack refused (0868, step 6): whose (this device's own: not written), why, when. */
+export interface SealedRefused { name: string; here: boolean; why: string; at: number }
 
 /** A change to the workspace itself signed by a person's server device (0870): by whom, from which server, which change, when. */
 export interface FromServer { by: string; server: string; what: string; at: number }
@@ -235,7 +240,7 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and base, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -244,13 +249,14 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions, wholeCopies, fromServers] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused] = await Promise.all([
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
     pastVersionsHealth(o.repo, o.facts, o.fetched).catch(() => null),
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
     p?.fromServers ? p.fromServers(now - FROM_SERVERS_DAYS * DAY_MS).catch(() => []) : [],
+    p?.sealedRefused ? p.sealedRefused().catch(() => []) : [],
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused };
 }

@@ -142,4 +142,17 @@ describe('a workspace’s health', () => {
     expect(healthLines(f)).toEqual(healthLines(facts()));
     expect(fromServersLines(facts())).toEqual([]);
   });
+
+  it('says a whole sealed copy missing a part as failing, another’s read no further, this device’s own not sent (0868, step 6)', () => {
+    const sealedRefused = [
+      { name: 'Bo', here: false, why: 'the tree 1234 is not here', at: NOW },
+      { name: 'This Mac', here: true, why: 'the file 5678 is not here', at: NOW },
+    ];
+    const lines = healthLines(facts({ counted: { ...counted(), sealedRefused } }), NOW);
+    expect(lines.filter((l) => l.level === 'failing').map((l) => l.text)).toEqual([
+      expect.stringContaining('Bo’s full copy of the history'),
+      expect.stringContaining('This device’s full copy of the history'),
+    ]);
+    expect(lines[0]!.text).toContain('the tree 1234 is not here');
+  });
 });

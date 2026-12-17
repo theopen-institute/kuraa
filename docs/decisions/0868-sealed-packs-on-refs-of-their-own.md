@@ -13,7 +13,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
-let-go version; step 6 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -362,6 +362,13 @@ others; step 7 ends the trial.
    pack. The fetch asks by bytes. Not built: a device that let go of past versions fetching one back (*Later*); `large`,
    `away` and lent blocks are the pack logs' and go with them (step 7).
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
+   **Built** (2026-12-17; the whole packs themselves since step 2): a whole pack is taken in apart, in a quarantine that
+   sees none of the device's objects, and every object its branches reach looked for in it, its binary files aside
+   (item 6, named by its envelope); by its writer before it seals it, and by each reader before it takes it in. A writer's
+   with a hole is not written, its chain left where it was, and tried again at each change; a reader's is refused, its
+   chain read no further until it moves (a later whole pack); each said in the workspace's Health with whose it is
+   (`sealed-refused.json`, cleared once one stands). Mending the history is 0826's and 0860's, as ever; nothing here
+   starts it. **Done.**
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

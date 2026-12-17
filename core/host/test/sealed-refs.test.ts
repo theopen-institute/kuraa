@@ -39,7 +39,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: boolean } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -59,7 +59,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: bool
   const refs = new SealedRefs({
     stateDir: () => state,
     workspace: () => WS,
-    git: () => repositoryAt(dir),
+    git: () => (o.git ? o.git(repositoryAt(dir)) : repositoryAt(dir)),
     epoch: async () => ({ epoch, key: epoch }),
     signingKeyNow: async () => signing,
     myKey: () => device,
@@ -474,5 +474,55 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     expect(await sealed.objectAt(c2, 'large')).toBe(tree);
     expect(Object.keys((await envelopeOf(a, c2)).large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
     a.refs.close();
+  });
+});
+
+describe('sealed refs, whole packs standing on their own (0868, step 6)', () => {
+  const OTHER = '56'.repeat(32);
+  /**
+   * A history whose packs leave out what `first` holds (as a fault would): each pack thin on it. `blind`: its device's
+   * own check sees its history too, so finds no hole, as a check by more than the pack would.
+   */
+  const holed = (on: { first?: string }, o: { blind?: boolean } = {}) => (r: Repository): Repository =>
+    new Proxy(r, {
+      get(t, k, rec) {
+        if (k === 'writePack' && on.first) return (want: string[], _have: string[], file: string) => t.writePack(want, [on.first!], file);
+        if (k === 'quarantine' && o.blind) return () => t.quarantine();
+        const v = Reflect.get(t, k, rec) as unknown;
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    });
+
+  it('write no whole pack that does not hold the whole history, said for Health, and write one once it does', async () => {
+    const on: { first?: string } = {};
+    const a = workspace(DEVICE, { git: holed(on) });
+    on.first = a.commit('plan.md', 'p\n');
+    const second = a.commit('notes.md', 'n\n');
+    expect(await a.refs.append(SPACE, { main: second })).toBeNull();
+    expect(await (await a.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBeNull();
+    const refused = await a.refs.refused();
+    expect(refused).toMatchObject([{ space: SPACE, device: DEVICE }]);
+    expect(refused[0]!.why).toMatch(/not here|cannot be read by itself/);
+    // Mended: written, and no longer said.
+    delete on.first;
+    expect(await a.refs.append(SPACE, { main: second })).not.toBeNull();
+    expect(await a.refs.refused()).toEqual([]);
+    a.refs.close();
+  });
+
+  it('refuse another device’s whole pack that does not hold the whole history, by the pack alone, and read that chain no further', async () => {
+    const on: { first?: string } = {};
+    const a = workspace(DEVICE, { git: holed(on, { blind: true }) });
+    const b = workspace(OTHER);
+    on.first = a.commit('plan.md', 'p\n');
+    const second = a.commit('notes.md', 'n\n');
+    expect(await a.refs.append(SPACE, { main: second })).not.toBeNull();
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken).toEqual([]);
+    expect(await b.refs.refused()).toMatchObject([{ space: SPACE, device: DEVICE }]);
+    expect(b.said.some((m) => m.includes('does not hold the whole history'))).toBe(true);
+    a.refs.close();
+    b.refs.close();
   });
 });

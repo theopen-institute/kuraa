@@ -1,0 +1,280 @@
+---
+status: proposed
+area: sync
+changes: [0073, 0756, 0757, 0769, 0859]
+---
+# 0868 · Sealed packs on refs of their own
+
+> Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
+> top of git. Is there a more git-native way to handle it?"*, then *"I'm really trying to avoid building complex
+> architectures on top of what already exists. Is there an even more git-like way to do it?"*, and, of this record's
+> way: *"yes, write the record."*
+
+**Status: proposed.** Nothing is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+
+## Why
+
+0073 carries a space to devices that do not read it as sealed packs: thin git packs, sealed by the space's keys, in a
+Hypercore of each device's for each space it reads (sealedPacks.ts, step 3a). The pack inside is git's; everything
+around it is a second store and a second way to sync, beside git:
+
+- a Corestore of the device's (`pack-logs/`) beside its history, and its own record of what it holds (`pack-logs.json`),
+  a second Corestore beside the policy's base (`base/`), which stays;
+- a key for each log that is not the device's (Corestore keeps its cores' secret keys on disk), so a signed **binding**
+  that says whose the log is, judged by everyone; 0859 was a binding outliving its key;
+- an envelope in the first block of each pack, the pack cut into 1 MiB blocks, each sealed in Hypercore's padding;
+- snapshots, the last two kept and the gaps cleared, so that a new device need not read the whole log;
+- for large files (0756, 0769): where each sits inside a pack (`large`), what a snapshot left out and where it is
+  (`away`), blocks lent to carriers and checked (`lent`, `lentChecks`), all to reach one file inside a pack;
+- a message of its own on the link (`pack-logs`), and carriers that replicate logs rather than fetch refs.
+
+Kuraa already moves signed commits between devices on refs of each device's own, passed on by any device and judged by
+their signer: its device data (0319, `refs/kuraa/data/<channel>/<device key>`, deviceData.ts). And git already keeps
+anything as blobs. A sealed pack can be a blob, and a device's packs of a space a branch of signed commits.
+
+What is git's here is the format and the store: objects, refs, signatures, fast-forwards, collection. Moving them
+stays Kuraa's, on the link, as moving the history is since 0804; nothing standard fetches a sealed ref until the remote
+helper under *Later* exists.
+
+## What it decides
+
+**Each device's sealed packs of a space are a chain of signed commits on a ref of its own, in a bare repository kept for
+them alone, moved by the fetch the devices already use.** Hypercore keeps only the policy's base (0504): its Corestore,
+and the libraries, stay; the pack logs' store goes.
+
+1. **The sealed repository.** A bare git repository in the workspace's git folder, `kuraa/sealed.git`, beside what the
+   host keeps there now. Only sealed commits and blobs go in it: the history people read never holds a sealed object,
+   and nothing in either repository names an object of the other, so each is collected, packed and counted on its own.
+2. **One ref for each device and space:** `refs/sealed/<space>/<device key>`, the everyone-space (0757) among the
+   spaces. By the device's key, which a rotation does not change (0806): a device whose signing key is cut goes on
+   appending to the same ref, each commit signed by its key now. No binding, and no new log (0859's step 1 goes).
+3. **A sealed commit** is a commit as git writes it:
+   - its tree: `envelope`, the pack in sealed blobs of at most 8 MiB each (`pack/0001`, `pack/0002`, …), and
+     `large/…`, a sealed blob for each large file version the pack leaves out (item 6);
+   - its parents, as a merge commit's: first the ref's last commit (none for a chain's first); then, for each other
+     device's chain whose work this device took in since its last push, the commit of that chain it took it from. Its
+     pack builds on all of them, so it holds only what this device added: work one device wrote is carried once, in
+     its own chain, not again in the chain of each device that merged it (as each pack log carries it now, its packs
+     building on its own last pack alone). A chain's first commit builds on the chains it took the space from (0757),
+     or holds a whole pack and has no parent. So what a pack needs to be opened is always in its git ancestry:
+     fetching a chain brings it, and collecting never takes it while the chain is kept;
+   - signed as the device's commits are now (signing.ts: git's SSH signature, `gpgsig`), so `git log --show-signature`
+     checks it, given the allowed-signers file;
+   - its author and committer the device's key, never a name, and their time zero: a carrier learns when it was given
+     a commit, never when it was made; its message empty but for trailers that say nothing of what is sealed.
+4. **A sealed blob** is a header (the epoch's name, 32 bytes; a random nonce, 24), then the bytes sealed by the epoch's
+   key with XChaCha20-Poly1305, as each block is now (signer.ts, `sealBlock`). Its associated data: the space, the
+   device's key, and its name in the tree, so a blob opens only where it was sealed. The epochs, lockboxes and
+   keyring (spaceKeyring.ts) do not change.
+   - The `envelope` opens to what an envelope says now: the branches the pack leaves the space at (`refs`), the
+     commits it builds on (`builds`: what its own last pack and each chain it names as a parent left the space at),
+     and in the everyone-space the device's shelves (`data`).
+   - The `pack/…` blobs, put together in order, open to a thin git pack, from `builds` to `refs`, written as now
+     (`writePack`).
+5. **Moving them is fetching them, a blob at a time.** A device says its sealed refs as it says its branches, in the
+   link's `refs` message (a `sealed` field beside `heads`, `spaces` and `data`), and serves the sealed repository on
+   the link's streams as it serves its history (packs.ts), under a service of its own (`kuraa-sealed-pack`). A fetch
+   is in two parts, so that a poor link loses at most one blob:
+   - the new commits and their trees, which are small, as a pack of those alone;
+   - then the blobs they name that this device lacks, asked for by id a few at a time, as past versions are
+     (pastVersions.ts), each kept as it comes; a stream that breaks is taken up at the next blob.
+
+   Which sealed refs it gives:
+   - to a device of a person who reads the space, a carrier (a server of the workspace), or any device of a sealed
+     workspace (0073, step 6): that space's;
+   - to no one else.
+6. **Large files** (0756) are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
+   version's id keyed by that epoch's key. Someone no longer reading the space holds no later epoch's key, so cannot
+   ask whether a version they can name is held; nothing is sealed again when an epoch begins, as a version keeps the
+   name of the epoch it was sealed under. A reader asks for one by the names it can work out, one for each epoch it
+   holds, and opens it; the oid it opens to proves it. A device that lets past
+   versions go fetches them back this way, from any device that holds the sealed repository. `large`, `away`, `lent`
+   and the block proofs go; checks that a carrier still holds what a device let go of stay what they are, hash
+   challenges (letGo.ts), asked of a blob.
+7. **Whole packs.** A chain of thin packs grows as the history does, and keeps the chains it names as parents as long
+   as it is kept (item 3). So its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its
+   previous tip kept on `refs/sealed-before/…` until its next. That is the one move that is not a fast-forward. It
+   does so:
+   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now). Never by
+     the clock: so a chain is never much more than twice the history, what is sent again stays a small share of what
+     was written, a space that changes little is never packed again, and a busy one in step with what it writes;
+   - and sooner, where a chain it names as a parent has been let go of (its signer reads the space no more): until
+     then this chain alone keeps that one's objects. Its device knows its chain's parents, so this costs a look.
+
+   A whole pack packs the history afresh, each version's delta against the best of all the others, so it is mostly
+   smaller than the packs it replaces; a new device fetches one commit and its blobs; and once `sealed-before` goes,
+   the sealed repository's collection clears the old chain. What it costs: the whole history sent again to every
+   carrier and every device holding the chain, two copies held until the next, and one whole copy for each chain until
+   new packs share again (item 3).
+   - Its pack is the whole history, not the files as they are: every commit the space's branches reach, back to the
+     first, as 0073's snapshots were.
+   - Its tree names again every `large/…` blob of the chain that those commits still reach: the same blobs, by their
+     ids, so nothing is sealed or sent again, and git keeps them.
+   - What no branch reaches any more (a branch taken away or forced back) is left out, as a collection leaves it.
+
+   A device that let go of past versions never writes one (0756, *Whole copies* 7): its chain stays whole by its
+   parents. How soon one comes, step 1 says.
+
+   **A whole pack stands on its own.** It builds on nothing, so every object its branches reach is in it (its
+   `large/…` blobs aside, which its tree names). Its device checks so before it seals it, by the pack alone, not by
+   its own history; and a reader checks so again as it takes one in, in a quarantine that sees the pack alone, not the
+   reader's own objects: else a reader that has the history would never see a hole, only a device new to the space
+   would, by refusing it. A whole pack with a hole (a fault, or a device whose history is damaged) is refused, and said
+   in the workspace's Health with whose chain it is; the chain is read no further, and its device mends its history
+   from a whole copy (0826, 0860) before it writes another. Carriers check nothing of it, opening nothing: a broken
+   chain costs them only room, within its signer's budget.
+8. **A device builds on the furthest tip of its own ref.** Before it appends, a device takes its own ref as the devices
+   it meets hold it. Where one is ahead of its own (a device brought back from a backup, or one that lost its sealed
+   repository), it takes that tip, and seals what it has not passed on again on top of it: the sealed commits are
+   wrappers it can make again, as it reads what it seals. So a device's ref never forks, and never needs a new one, as
+   a pack log did (0830, 0859).
+
+### Taking a sealed ref
+
+A device fetches another's sealed refs into its sealed repository (as a fetch into a quarantine, objectCheck.ts), and
+sets `refs/sealed/<space>/<device>` only:
+
+- as a fast-forward of the ref it holds (or to a whole pack, item 7, from the ref's own device);
+- where each new commit is signed by that device's signing key now;
+- where that device's person reads the space now;
+- within what it keeps of that signer (CARRY_MOST), counted as the bytes its refs reach in the sealed repository that
+  the chains it names as parents (item 3) do not.
+
+**A key cut since.** A cut names commits of the plain history, and says whether a commit counts by its ancestry there
+(cuts.ts, `commitCounts`). A sealed commit is in no such ancestry, a carrier opens nothing, and a commit's time is its
+maker's word, so no one can tell which sealed commits were made before the cut. So, as 0859 step 2 has it: what a
+device holds of a ref when its key is cut it keeps, while that key's person reads the space; a carrier takes no new
+commit signed by a cut key; a reader may, and judges each plain commit inside it by the cut, at the write gate, as now.
+
+Who passed it on does not count, as device data has it (deviceData.ts, `adoptNow`). A ref of a signer who reads the
+space no more is let go of a week after (UNREAD_GRACE_MS), and collected; what another chain reaches through its
+parents stays until that chain's next whole pack.
+
+### Reading a sealed ref
+
+A device that reads the space opens, from where it left each ref, each new commit's `envelope`, its parents before it
+(as git walks a history, oldest first), waits until the commits it `builds` on are in the history, opens its `pack`,
+takes it in through a quarantine and checks what it reaches (`takePack`, `checkReached`; a whole pack by itself
+alone, item 7), and sets `refs/kuraa/sealed-spaces/<signer>/<space>/heads/<branch>` as now. Packs from different
+devices never match byte for byte (each packs what its branches reach, git chooses its deltas, every blob has its own
+nonce), and need not: their objects are named by their hashes, each checked as it is taken in, so what two packs both
+hold is the same, and each commit in them is still signed by whoever made it. From there nothing changes: the work is brought into
+the space (bringing.ts) and judged commit by commit, by its signer's cut, at the write gate (gate.ts).
+
+### What the chains hold
+
+Together, a space's chains hold its whole history: every commit, tree and version, as each pack holds what is new
+since those it builds on, and a whole pack the history entire. So a carrier is a whole copy of each space it carries,
+which it cannot read. Until a chain's next whole pack it holds a little more: work no branch reaches any more.
+
+A chain let go of (its signer reads the space no more) takes with it only what no one else took in: what readers took
+in is in their histories, and in their own later packs or their parents. A device's own history keeps its work either
+way.
+
+## Tried first, in workspaces that choose it
+
+Sealed refs come in as an experimental choice, beside the pack logs, before they replace them. Asked by the owner
+(2026-12-17): *"what about making this optional (and marking the feature experimental)?"*, and, of the way below: *"yes,
+add that to the record."* Why: carrying is where a workspace's safety lies (0849 and 0859 were both a server saying it
+held work it did not), and a few weeks on real devices (a phone, a computer, a server, a link that breaks) find what
+tests do not, while the pack logs are still there to fall back on.
+
+1. **A workspace's choice, not a device's.** Unlike 0803's choice, which each device makes and devices that differ
+   still sync, every device and carrier of a workspace must carry its sealed work one way: a server keeping pack logs
+   cannot pass on a chain, nor the other way round. So the choice is the workspace's, written in its start when it is
+   founded, as `sealed` is (0778, `StartState`), and every device and carrier follows it.
+2. **Made when a workspace is founded, and only then.** Off unless chosen. An existing workspace is not switched while
+   it is experimental, either way, so nothing is carried over between the two until step 7.
+3. **Said experimental wherever it shows,** as 0803 has it: where a workspace is made (*Sealed refs (experimental)*),
+   in the workspace's Health, and on the wiki's page for workspaces.
+4. **Joined only by devices that know it.** A device of a release before it cannot join such a workspace, or sync in
+   it, as a sealed workspace refuses releases before sealing (link.ts, `minProtocolFor`).
+5. **An end set now.** Two ways of carrying in the code means every change to carrying is made, and tried, twice
+   (0073, *Universal, not an option*). So within two minor versions of the release that brings step 6, sealed refs
+   become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
+   pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
+   `transitions.mjs --due` names it.
+
+## What is git's, and what is Kuraa's
+
+| Git's, used as it is | Kuraa's, as it is now | New |
+| --- | --- | --- |
+| A bare repository, blobs, trees, commits, refs; fast-forwards; collecting what no ref reaches | Kuraa's own packs and fetch on the link (packs.ts), refs hidden by who may read them | Sealing and opening a blob |
+| Commits signed by SSH (`gpgsig`), checked by plain git | Saying refs moved (`refs` message) | A ref per device and space, moved by its own signed fast-forwards |
+| Thin packs, and taking a pack in | Quarantine and checks (objectCheck.ts), the write gate, cuts, bringing | A service on the link for the sealed repository |
+| | Epochs, lockboxes, the keyring | Which sealed refs are offered to whom |
+
+Two git tools already work this way: **git-remote-gcrypt** keeps sealed packs as blobs on an ordinary git remote (its
+one list of packs is raced by two writers; a ref per device has none), and **Radicle** keeps each peer's refs apart and
+signed, held by seeds that store them (0073, *Elsewhere*).
+
+## What a device that does not read sees
+
+The sealed refs it is given: which space and device each is, how many commits, how large each blob is, which other
+devices' pushes each push built on (its parents: roughly, whose work a device took in before it pushed), and when it
+was given each (their own times are zero). That is about what a pack log shows now (its
+length, its blocks' sizes, when it grows). Branch names, commits and files are inside the sealed blobs.
+
+## What does not change
+
+- Readers keep plain git (`refs/spaces/<id>/…`), merge, and judge as now; rooms, and the link's own encryption.
+- Who reads a space, its epochs and lockboxes (0073, step 2; 0755).
+- The policy's base on Autobase (0504), its Corestore and Hypercore's libraries.
+- Personal backups, copies of their device read plain (0757).
+
+## Steps
+
+1. **Measure**, on a copy of the owner's workspace (its `pack-logs/` is now about as large as its history: 4.5 and 4.9
+   MB in one workspace, 2026-12-17):
+   - its history packed as thin packs at the pace Kuraa commits (30 s idle, 5 min most, `DEFAULT_TIMINGS`): the
+     chains' bytes beside the pack logs', month by month, and when item 7's whole packs come;
+   - the same with packs building on their own last pack alone, to show what the parents of item 3 save, beside what
+     they tell a carrier;
+   - how many sealed objects a busy day makes, and what a repack of the sealed repository costs;
+   - how long a new device takes to fetch and open the chains, over a link that breaks;
+   - what Hypercore does for the pack logs that becomes Kuraa's code again (a chain checked as only growing, sparse
+     and resumable fetching, clearing), and about how much code each is.
+Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), the pack logs going on unchanged in all
+others; step 7 ends the trial.
+
+2. **The choice and the write side:** the workspace's choice in its start, where a workspace is made, labelled, and in
+   Health; the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
+   on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
+   housekeeping.
+3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
+   time, the checks of *Taking a sealed ref*, the budget.
+4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
+5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
+6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
+7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
+   one way, every workspace is **carried over**:
+   - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,
+     and is done once the ref is there. No device waits on another, and each chain holds the whole history by itself.
+     About one whole copy for each device, once: half what carriers hold now (two snapshots a log), and what item 7
+     comes to anyway. A device that let go of past versions begins its chain on another reader's, as item 3 has it;
+   - **no pack log is written again** by a device that has carried over. Its own work is in its history, so its whole
+     pack holds it, and nothing of its old log needs reading;
+   - **pack logs are still carried and read**, by today's code, unchanged: what a device not yet updated still writes
+     comes in, no release stops another syncing, and a lost device's last work that only carriers hold stays where a
+     recovery finds it (0830, 0863);
+   - **they go at the transition's end**: their code, their store and the `pack-logs` message are marked
+     `TRANSITION(0868, until …)` two minor versions after the release that carries over (0754's default), and go when
+     `transitions.mjs --due` names them.
+
+   PROTOCOL raised: a cost for the whole release, in bytes and time on every device, said in its notes.
+
+## Not decided
+
+- Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
+- Whether what the parents of item 3 save is worth what they tell a carrier of who took in whose work (step 1).
+- Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
+  carriers.
+- Whether the sealed repository is served on the link as a second service or as a field of the first.
+- What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a
+  computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
+- Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
+  workspace, unable to check signatures, readers judging all as they take it in.
+
+## Later
+
+- A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, *Elsewhere*).

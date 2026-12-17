@@ -5,6 +5,10 @@ changes: [0073, 0830]
 ---
 # 0859 · A rotated key packs in a new log
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0868](0868-sealed-packs-on-refs-of-their-own.md).
+<!-- /made -->
+
 > Seen by the owner (2026-12-16), on 0.32.4, which has 0849: a sealed workspace's server said in red, again and again,
 > *Has not taken in your latest work since 08:31 PM*. This time it was true. The server's own state showed it carrying
 > the one pack log of the owner's computer that was bound to its signing key now, and none of the four bound to the key

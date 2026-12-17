@@ -1,6 +1,7 @@
 // The host's parts as the modules split off from it use them (0792 R1): ports, not the whole Host. Each module names the
 // members it touches (Pick<HostPorts, …>), and none of them imports host.ts, so they are no longer one type cycle with
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
+import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import type { Budget, Notice } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -121,6 +122,12 @@ export interface PortOptions {
    */
   opensFiles?: boolean;
   /**
+   * The kind of workspace this is (0878, WORKSPACE_KINDS: a notes workspace, 0601 §2, whose format file requires
+   * `kuraa-notes`), as startHost finds it: the host holds the types and the features' host halves the kind names alone,
+   * whatever it is given, knows the kind's name, and presets the workspace's parameters by it. Null: of no kind.
+   */
+  kind?: string | null;
+  /**
    * A server device's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
    * alone: a server device keeps no other credential), and every fetch and push kept from this computer's own git set-up
    * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
@@ -181,6 +188,8 @@ export interface PortOptions {
 export interface HostCore {
   readonly options: PortOptions;
   readonly dir: string;
+  /** How the workspace behaves (0878): its parameters, by its kind and its own file. */
+  parameters(): WorkspaceParameters;
   /** Whether its folder is the workspace's now (0821: not where its disk was taken away). */
   readonly folder: { here(): Promise<boolean> };
   readonly workspace: string;

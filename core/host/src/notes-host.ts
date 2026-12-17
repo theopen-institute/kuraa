@@ -34,7 +34,7 @@ import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
-import { coreKnows, isNotesWorkspace } from './workspaceFormat.js';
+import { coreKnows, isNotesWorkspace, NOTES } from './workspaceFormat.js';
 import { personFile } from './peers/person.js';
 import { PersonKeys } from './peers/personKeys.js';
 
@@ -141,7 +141,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /** Saving paused, or going again: said to the app as it changes (paused). */
   async readGitState(): Promise<GitState> {
-    const state = await readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => coreKnows(n, true));
+    const state = await readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => coreKnows(n, NOTES));
     const why = pausedBecause(state);
     if (why !== this.pausedWhy) {
       this.pausedWhy = why;
@@ -485,8 +485,9 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
 }
 
 // What the notes app needs beside, from this entry (`@kuraa-writer/host/notes`), not the host package's, which is Kuraa's.
-/** Make a folder a workspace (with `{ notes: true }`, a notes workspace) and join one by an invite link. */
+/** Make a folder a workspace (with `{ kind: NOTES }`, a notes workspace) and join one by an invite link. */
 export { initWorkspace } from './workspace.js';
+export { NOTES } from './workspaceFormat.js';
 export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
 export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';

@@ -5,7 +5,7 @@
 // asked for its filename, whose extension and type follow each other.
 import { computed, ref, watch } from 'vue';
 import type { FileTypeChoice } from './tree.js';
-import { pathForTitle } from './filenames.js';
+import { noteFileName, pathForTitle } from './filenames.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ModalDialog from './ModalDialog.vue';
@@ -19,6 +19,8 @@ const props = defineProps<{
   paths: string[];
   /** The type a path would open as, if any. */
   typeOf(path: string): string | null;
+  /** The workspace's documents are named by their files (0878, 0877): one's file is named by its title as typed, as the notes app names a note. */
+  namedByFile?: boolean;
 }>();
 const emit = defineEmits<{ create: [file: { path: string; type: string; title: string | null }]; cancel: [] }>();
 
@@ -32,7 +34,7 @@ const groups = computed(() => {
 });
 
 const title = ref('');
-const path = computed(() => (type.value ? pathForTitle(title.value, type.value.extension, props.folder, props.paths) : ''));
+const path = computed(() => (!type.value ? '' : props.namedByFile ? props.folder + noteFileName(title.value, type.value.extension) : pathForTitle(title.value, type.value.extension, props.folder, props.paths)));
 
 // A file known by its name: the name's extension and the type follow each other.
 const extensionOf = (p: string) => {
@@ -70,6 +72,11 @@ function submit() {
     const clean = title.value.replace(/\s+/g, ' ').trim();
     if (!clean) {
       error.value = S.newFile.needsTitle;
+      return;
+    }
+    // Named by its file (0878, 0877), its name its title: one by that name already, whatever its case, is said.
+    if (props.namedByFile && props.paths.some((p) => p.toLowerCase() === path.value.toLowerCase())) {
+      error.value = S.newFile.exists(path.value);
       return;
     }
     emit('create', { path: path.value, type: t.id, title: clean });

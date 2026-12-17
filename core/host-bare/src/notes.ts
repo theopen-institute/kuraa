@@ -151,7 +151,7 @@ async function main(): Promise<void> {
   env.KURAA_DHT_NODES ??= join(data, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(data, 'relay.json');
   const [notesHost, { pandocMarkdown }] = await Promise.all([import('@kuraa-writer/host/notes'), import('@kuraa-writer/format-pandoc')]);
-  const { initWorkspace, joinWorkspace, startNotesHost } = notesHost;
+  const { initWorkspace, joinWorkspace, NOTES, startNotesHost } = notesHost;
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
   const file = notesHost.personFile();
   const keys = new notesHost.PersonKeys(file);
@@ -163,7 +163,7 @@ async function main(): Promise<void> {
     await joinWorkspace({ dir, invitation: env.KURAA_INVITE, name: env.KURAA_DEVICE_NAME ?? 'notes', person, signing, bootstrap, keys, log: say });
   } else if (!existsSync(join(dir, '.git'))) {
     mkdirSync(dir, { recursive: true });
-    await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes', { notes: true });
+    await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes', { kind: NOTES });
   }
   const h = await startNotesHost({
     dir,

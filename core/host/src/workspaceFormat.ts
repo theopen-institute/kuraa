@@ -15,6 +15,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MergeResult } from '@kuraa-writer/kernel';
+import type { ParametersSet } from '@kuraa-writer/core-routes';
 import { stable } from './featureFiles.js';
 
 /** The file, in the workspace. */
@@ -40,18 +41,44 @@ export const CORE_FORMAT: Readonly<Record<string, string>> = {
  */
 export const NOTES = 'kuraa-notes';
 
-/** The document types a notes workspace holds, by id: Markdown alone (0601 §2, the owner: "literally just markdown"). */
-export const NOTES_TYPES: readonly string[] = ['pandoc-markdown'];
+/**
+ * A kind of workspace (0878): one of the core's names (CORE_FORMAT) says a workspace is of it, and a host opened there
+ * as one holds the types and the features' host halves the kind names alone, and presets the workspace's parameters
+ * (`WorkspaceParameters`, which its own file may set further). A host that finds a kind's name come into a workspace it
+ * opened as any other pauses saving, as for any name it does not know, until the workspace is opened again.
+ */
+export interface WorkspaceKind {
+  /** The document types it holds, by id (no shown type). */
+  types: readonly string[];
+  /** The features whose host halves it keeps, by id: every other is left out, whatever the host was given. */
+  features: readonly string[];
+  /** The parameters it presets; the rest their defaults. */
+  parameters: ParametersSet;
+}
 
-/** The core's names a host writes into a workspace it may change: every one, but the notes kind where it is not one. */
-export const coreWritten = (notes: boolean): string[] => Object.keys(CORE_FORMAT).filter((n) => n !== NOTES || notes);
+/** The kinds, by name. */
+export const WORKSPACE_KINDS: Readonly<Record<string, WorkspaceKind>> = {
+  // A notes workspace (0601 §2): Markdown alone (the owner: "literally just markdown"); of the features' host halves
+  // Search alone (0877), which changes no note (its index is this device's; a saved search is a file of its own, which
+  // the notes app does not read), so that nothing is written to the notes but Markdown; its notes named by their files,
+  // and Search built in, as the notes app has them.
+  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in' } },
+};
 
-/** Whether a host knows a core name: the notes kind only in a notes workspace, opened as one. */
-export const coreKnows = (name: string, notes: boolean): boolean => name in CORE_FORMAT && (name !== NOTES || notes);
+/** The core's names a host writes into a workspace it may change: every one, but a kind's where the workspace is not of it. */
+export const coreWritten = (kind: string | null): string[] => Object.keys(CORE_FORMAT).filter((n) => !(n in WORKSPACE_KINDS) || n === kind);
+
+/** Whether a host knows a core name: a kind's only in a workspace opened as one of that kind. */
+export const coreKnows = (name: string, kind: string | null): boolean => name in CORE_FORMAT && (!(name in WORKSPACE_KINDS) || name === kind);
+
+/** The kind of the workspace in `dir`, by its format file: the kind's name it requires; null for a workspace of no kind. */
+export async function workspaceKindOf(dir: string): Promise<string | null> {
+  return (await readFormat((p) => join(dir, p)))?.find((n) => n in WORKSPACE_KINDS) ?? null;
+}
 
 /** Whether the workspace in `dir` is a notes workspace: its format file requires NOTES. */
 export async function isNotesWorkspace(dir: string): Promise<boolean> {
-  return (await readFormat((p) => join(dir, p)))?.includes(NOTES) ?? false;
+  return (await workspaceKindOf(dir)) === NOTES;
 }
 
 /** The names a file's text requires: null where it cannot be read as such (not JSON, or `requires` not a list of names). */

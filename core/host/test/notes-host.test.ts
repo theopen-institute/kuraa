@@ -11,6 +11,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
+import { NOTES } from '../src/workspaceFormat.js';
 import { redeemPairing } from '../src/peers/pairing.js';
 import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
@@ -60,7 +61,7 @@ async function bothDevices(): Promise<{ kuraaDir: string; notesDir: string; told
   const kuraaDir = join(temp('kuraa'), 'Notes');
   mkdirSync(kuraaDir);
   writeFileSync(join(kuraaDir, 'tides.md'), '# Tides\n\nThe tide was out.\n\nWe counted crabs.\n');
-  await initWorkspace(kuraaDir, 'Notes', { notes: true });
+  await initWorkspace(kuraaDir, 'Notes', { kind: NOTES });
   const ada = await createPerson('Ada', join(temp('ada'), 'person.json'));
   kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada }, log: log('kuraa') });
   const invitation = await kuraa.host.peers!.inviteLink({ hours: 24, once: true });
@@ -132,7 +133,7 @@ describe('the notes host (0601)', () => {
     const notesDir = join(temp('app'), 'Notes');
     mkdirSync(notesDir);
     writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
-    await initWorkspace(notesDir, 'Notes', { notes: true });
+    await initWorkspace(notesDir, 'Notes', { kind: NOTES });
     const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
     notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: bo }, commitMs: 200, log: log('notes') });
     // Its window's Invite a Device…, then Kuraa's Add a workspace… › Join from an invite link.
@@ -154,7 +155,7 @@ describe('the notes host (0601)', () => {
     const notesDir = join(temp('app'), 'Notes');
     mkdirSync(notesDir);
     writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
-    await initWorkspace(notesDir, 'Notes', { notes: true });
+    await initWorkspace(notesDir, 'Notes', { kind: NOTES });
     const boFile = join(temp('bo'), 'person.json');
     const bo = await createPerson('Bo', boFile);
     const signing = await signingKey(signingFile(boFile));

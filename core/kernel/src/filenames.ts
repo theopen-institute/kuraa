@@ -146,3 +146,20 @@ export const untitledName = (path: string, now: Date = new Date()): string | nul
   const at = createdAt(path);
   return at ? spokenDate(at, now) : null;
 };
+
+/**
+ * A note's title in a notes workspace (0877): its file's name without its extension, as the notes app has it
+ * (0601: one note to a file, its title the file's name). Not a kit's: the core's own.
+ */
+export const noteTitle = (path: string): string => {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+};
+
+/**
+ * A note's file name for its title (0877), as the notes app makes it: the title as typed, its spaces made one, less
+ * what a file name cannot hold (`/` and `:` made `-`), and its extension. Not a slug (0022): the title is the name,
+ * on every device, as the notes app keeps it.
+ */
+export const noteFileName = (title: string, extension: string): string => `${title.replace(/\s+/g, ' ').trim().replace(/[/:]/g, '-')}${extension}`;

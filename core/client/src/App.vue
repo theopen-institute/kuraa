@@ -229,6 +229,13 @@ if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
+// How the open workspace names its documents (0878, a parameter of the workspace's): said on the page's root where
+// not by title, for what is drawn otherwise there (a document named by its file has no title line, 0877).
+watch(() => workspace.value?.parameters?.naming ?? 'title', (naming) => {
+  if (typeof document === 'undefined') return;
+  if (naming === 'title') document.documentElement.removeAttribute('data-workspace-naming');
+  else document.documentElement.setAttribute('data-workspace-naming', naming);
+}, { immediate: true });
 const files = shallowRef<TreeFile[]>([]);
 /** The same, by path: every lookup of a file by its path (0613 2H: components ask per row). */
 const fileByPath = computed(() => byPath(files.value));
@@ -665,6 +672,7 @@ const fileOps = useFileOps({
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   workspaceName: () => workspace.value?.name ?? S.app.files,
+  naming: () => workspace.value?.parameters?.naming ?? 'title',
   elsewhere: () => moveElsewhere.value,
   chosen: () => shownFolderView.value?.paths ?? null,
   documentSettings: (p) => openDocumentSettings(p),

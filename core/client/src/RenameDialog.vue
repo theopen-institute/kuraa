@@ -6,7 +6,7 @@
 // document becomes a text file, or the other way round, with the same text).
 import { computed, ref, watch } from 'vue';
 import type { FileTypeChoice } from './tree.js';
-import { pathForTitle } from './filenames.js';
+import { noteFileName, pathForTitle } from './filenames.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ModalDialog from './ModalDialog.vue';
@@ -22,6 +22,8 @@ const props = defineProps<{
   type: string;
   /** The kind a path would open as, if any. */
   typeOf(path: string): string | null;
+  /** The workspace's documents are named by their files (0878, 0877): a document's title is its file's name, which follows it as typed, as the notes app renames a note. */
+  namedByFile?: boolean;
 }>();
 const emit = defineEmits<{ rename: [change: { to: string; title?: string }]; cancel: [] }>();
 
@@ -44,12 +46,12 @@ const choice = computed(() => props.types.find((t) => t.id === typeId.value));
 const titled = computed(() => !!choice.value?.titled);
 /** Its own extension while it stays the kind it is; the kind's, once another is chosen. */
 const extension = computed(() => (typeId.value === props.type ? ownExtension : choice.value?.extension ?? ownExtension));
-const nameFor = (title: string) => pathForTitle(title, extension.value, folder, props.paths, props.path).slice(folder.length);
+const nameFor = (title: string) => (props.namedByFile ? noteFileName(title, extension.value) : pathForTitle(title, extension.value, folder, props.paths, props.path).slice(folder.length));
 
 const title = ref(props.title ?? '');
 const name = ref(oldName);
 /** The filename follows the title (it was made from it, or "Match the title" was chosen). */
-const follows = ref(!!props.title && nameFor(props.title) === oldName);
+const follows = ref(!!props.namedByFile || (!!props.title && nameFor(props.title) === oldName));
 // Another kind: the extension that goes with it. A file known by its name keeps its name.
 watch(extension, (ext, before) => {
   // A document's filename following its title takes the new extension by itself.
@@ -94,7 +96,8 @@ function submit() {
     error.value = S.rename.exists(to);
     return;
   }
-  emit('rename', titled.value ? { to, title: t } : { to });
+  // A document named by its file (0878, 0877): nothing written in it for its title.
+  emit('rename', titled.value && !props.namedByFile ? { to, title: t } : { to });
 }
 </script>
 
@@ -118,10 +121,11 @@ function submit() {
         <span>{{ S.rename.filename }}</span>
         <span class="naming-filename-row">
           <span v-if="folder" class="naming-folder" :title="folder">{{ folder }}</span>
-          <input v-focus="!titled" :value="shownName" name="filename" spellcheck="false" @input="onName">
+          <span v-if="namedByFile" class="naming-path" data-testid="rename-note-name">{{ shownName }}</span>
+          <input v-else v-focus="!titled" :value="shownName" name="filename" spellcheck="false" @input="onName">
         </span>
       </label>
-      <p v-if="titled && !follows" class="naming-filename">
+      <p v-if="titled && !follows && !namedByFile" class="naming-filename">
         <span>
           {{ S.rename.stays }}
           <button type="button" class="naming-link" data-testid="rename-match" @click="match">{{ S.rename.match }}</button>

@@ -193,6 +193,8 @@ const workspaceRoutes: Route[] = [
     run: await runInfo(host),
     // Whether a file may be opened in this computer's own app for its kind (0301).
     opensFiles: !!host.options.opensFiles,
+    // How it behaves (0878): its parameters, which the page branches on.
+    parameters: host.parameters(),
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.

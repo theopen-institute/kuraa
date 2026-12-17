@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-304 not decided and 401 left for later, in 334 records.
+308 not decided and 401 left for later, in 335 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 115
-- [The window](#the-window): 143
+- [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 105
 - [Identity, keys and permissions](#identity-keys-and-permissions): 63
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 38
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -1147,6 +1147,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md#later)):
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
+
+### [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
+
+*Not decided* ([Not decided](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
+
+- Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
+- Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.
+- A note named `untitled-…` by an older Kuraa, or made by hand: it is shown by that name, where the notes app shows the same; nothing is renamed.
+
+### [0878](0878-workspace-parameters.md) Workspace parameters
+
+*Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
+
+- Whether a kind should be more than a preset: a component could declare one (a manifest's `kind`), with its types, features and parameters, where the core's table holds only the notes kind now.
+- Whether a parameter set in the file may contradict the kind's preset (it may now: the file wins), or a kind should fix some of its parameters.
 
 ## Rendering, export and publishing
 
@@ -2329,12 +2344,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Node is still most of every desktop download; the desktop's move to Bare (0323) is what would change that.
 - Mermaid's served files are not kept by the browser (`no-cache`, as every download's): each page loads what it uses again from the host.
-
-### [0601](0601-a-notes-app-on-kuraas-sync.md) A notes app on Kuraa's sync
-
-*Not decided* ([Not decided](0601-a-notes-app-on-kuraas-sync.md#not-decided)):
-
-- Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
 
 ### [0644](0644-older-kuraa-says-the-data-is-newer.md) An older Kuraa says the data is newer, and finds its update
 

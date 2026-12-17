@@ -92,9 +92,20 @@ and the libraries, stay; the pack logs' store goes.
    and the block proofs go; checks that a carrier still holds what a device let go of stay what they are, hash
    challenges (letGo.ts), asked of a blob.
 7. **Whole packs.** A chain of thin packs grows as the history does, and keeps the chains it names as parents as long
-   as it is kept (item 3). So once the packs since a chain's last whole pack come to as much as one would (as snapshots
-   come now), its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its previous tip kept
-   on `refs/sealed-before/…` until its next. That is the one move that is not a fast-forward.
+   as it is kept (item 3). So its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its
+   previous tip kept on `refs/sealed-before/…` until its next. That is the one move that is not a fast-forward. It
+   does so:
+   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now). Never by
+     the clock: so a chain is never much more than twice the history, what is sent again stays a small share of what
+     was written, a space that changes little is never packed again, and a busy one in step with what it writes;
+   - and sooner, where a chain it names as a parent has been let go of (its signer reads the space no more): until
+     then this chain alone keeps that one's objects. Its device knows its chain's parents, so this costs a look.
+
+   A whole pack packs the history afresh, each version's delta against the best of all the others, so it is mostly
+   smaller than the packs it replaces; a new device fetches one commit and its blobs; and once `sealed-before` goes,
+   the sealed repository's collection clears the old chain. What it costs: the whole history sent again to every
+   carrier and every device holding the chain, two copies held until the next, and one whole copy for each chain until
+   new packs share again (item 3).
    - Its pack is the whole history, not the files as they are: every commit the space's branches reach, back to the
      first, as 0073's snapshots were.
    - Its tree names again every `large/…` blob of the chain that those commits still reach: the same blobs, by their
@@ -224,11 +235,21 @@ others; step 7 ends the trial.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7).
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
-   one way, every workspace is **carried over**: every device seals every space it reads once, as the first commit of
-   each ref; for one release
-   readers and carriers read the pack logs they hold as far as they go, and carriers hold both; then the pack logs,
-   their store and the `pack-logs` message go (marked `TRANSITION(0865, …)`). PROTOCOL raised: a cost for the whole
-   release, in bytes and time on every device, said in its notes.
+   one way, every workspace is **carried over**:
+   - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,
+     and is done once the ref is there. No device waits on another, and each chain holds the whole history by itself.
+     About one whole copy for each device, once: half what carriers hold now (two snapshots a log), and what item 7
+     comes to anyway. A device that let go of past versions begins its chain on another reader's, as item 3 has it;
+   - **no pack log is written again** by a device that has carried over. Its own work is in its history, so its whole
+     pack holds it, and nothing of its old log needs reading;
+   - **pack logs are still carried and read**, by today's code, unchanged: what a device not yet updated still writes
+     comes in, no release stops another syncing, and a lost device's last work that only carriers hold stays where a
+     recovery finds it (0830, 0863);
+   - **they go at the transition's end**: their code, their store and the `pack-logs` message are marked
+     `TRANSITION(0865, until …)` two minor versions after the release that carries over (0754's default), and go when
+     `transitions.mjs --due` names them.
+
+   PROTOCOL raised: a cost for the whole release, in bytes and time on every device, said in its notes.
 
 ## Not decided
 

@@ -588,7 +588,8 @@ describe('one leader per session (0077)', () => {
     expect(has(high, 'lowest.md')).toBe(false);
     expect(merged).toEqual([]);
     // Then merged here, once.
-    await until(() => has(high, 'lowest.md') && has(high, 'highest.md'), GRACE * 4, 'merged by the other');
+    // (The merge counted once bringing in returns, after the work that follows a merge: the commit is there before.)
+    await until(() => has(high, 'lowest.md') && has(high, 'highest.md') && merged.length > 0, GRACE * 4, 'merged by the other');
     expect(merged.length).toBe(1);
     expect(merged[0]! - met).toBeGreaterThanOrEqual(GRACE - 1000);
     await sleep(1000);

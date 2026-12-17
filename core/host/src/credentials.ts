@@ -62,7 +62,7 @@ export function keyStoreName(file: string): string {
 export interface KeptCredential {
   credential: string;
   /** Whose account it reaches, and what its plan keeps from what Kuraa does there (`limits`), where that matters. */
-  account: { name: string; limits?: string };
+  account: { name: string; limits?: string; address?: string };
   /** Taken from the person's settings' store (0206): forgotten here when it is taken out there. */
   fromStore?: boolean;
 }
@@ -79,7 +79,7 @@ export interface CredentialKeeper {
    */
   readSure(id: string): Promise<KeptCredential | null>;
   /** Kept as checked (or as taken from the store, `fromStore`), what the kind keeps beside it staying as it was. */
-  keep(id: string, checked: { credential: string; account: { name: string; limits?: string } }, o?: { fromStore?: boolean }): Promise<void>;
+  keep(id: string, checked: { credential: string; account: { name: string; limits?: string; address?: string } }, o?: { fromStore?: boolean }): Promise<void>;
   remove(id: string): Promise<void>;
   /** The ids something is kept for here. */
   ids(): Promise<string[]>;
@@ -210,7 +210,11 @@ export function plainKeeper(dir: string): CredentialKeeper {
   return {
     read: (id) => store.read(id),
     readSure: (id) => store.readSure(id),
-    keep: (id, c, o) => store.keep(id, { credential: c.credential, account: { name: c.account.name, ...(typeof c.account.limits === 'string' ? { limits: c.account.limits } : {}) }, ...(o?.fromStore ? { fromStore: true } : {}) }),
+    keep: (id, c, o) => store.keep(id, {
+      credential: c.credential,
+      account: { name: c.account.name, ...(typeof c.account.limits === 'string' ? { limits: c.account.limits } : {}), ...(typeof c.account.address === 'string' ? { address: c.account.address } : {}) },
+      ...(o?.fromStore ? { fromStore: true } : {}),
+    }),
     remove: (id) => store.remove(id),
     ids: () => store.ids(),
     cacheDir: (id) => store.cacheDir(id),

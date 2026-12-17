@@ -193,7 +193,7 @@ export async function siteSignIn(host: CredentialedHost, url: string): Promise<{
  * is; null where nothing is, or this host keeps none of its person's (a server, a server device), or the feature declares none of
  * that name (its part is refused that before: componentBase).
  */
-export async function featureCredential(host: CredentialedHost, feature: string, name: string): Promise<{ secret: string; account: { name: string } } | null> {
+export async function featureCredential(host: CredentialedHost, feature: string, name: string): Promise<{ secret: string; account: { name: string; limits?: string; address?: string } } | null> {
   const a = askers(host).find((x) => x.kind === 'features' && x.folder === featureFolder(feature) && x.id === name);
   if (!a || !keepsHere(host, a)) return null;
   const kept = await a.keeper.read(name);

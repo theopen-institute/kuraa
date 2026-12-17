@@ -513,6 +513,8 @@ export const settingsStrings = {
       useDefaultHere: 'Use your default here',
       placeLabel: (feature: string) => `Where ${feature}’s settings are for`,
       notInUse: 'Any settings it has show here once it is on.',
+      /** With no workspace open (0874): off because there is none to be on in. */
+      notInUseNoWorkspace: 'Any settings it has show here once a workspace is open and it is on there.',
       deviceSettings: 'Its settings for this device are in Settings › Host.',
       toHost: 'Host ›',
       hostDecides: 'Which components this host has is decided by whoever runs it.',
@@ -692,6 +694,8 @@ export const settingsStrings = {
   credentials: messages('core', {
     yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
     kept: (name: string) => `Added: ${name}.`,
+    /** The address entered with it (0873): the site it is for. */
+    at: (address: string) => `For ${address}.`,
     remove: (credential: string) => `Remove ${lowered(credential)}`,
     removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? What your workspaces already hold stays.`,
     add: 'Add',

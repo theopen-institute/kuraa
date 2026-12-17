@@ -163,7 +163,21 @@ computer onto a folder of the tablet there, or onto its name for the top, are ad
 ([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
 folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's operator can turn this
-off: `--no-device-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+off: `--no-device-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
+
+A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
+Admin API key of a custom integration given on *Ghost*'s page in Settings › Components (both stay on your computers),
+**Sites**' panel, on its page there, links the site to the whole workspace or to a folder of it. The place then holds
+the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
+pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
+authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
+among them; and the site's details, settings, tags, staff (without their addresses), newsletters, tiers and offers in
+*Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
+when you press **Keep in step now**, and what you change in those folders is put back; the place's other folders are
+left alone, so a workspace linked whole holds other writing too. Only your Kuraa keeps it in step; **Unlink** leaves the
+documents as the workspace's own ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
+
+Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).

@@ -11,7 +11,8 @@
 //                                  credential), and how it stands for sharing; with an address, the credential by
 //                                  site for that address's site too, kept or not (an online copy's); `onServer` in a
 //                                  server device, whose server can read what is kept
-//   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer
+//   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer; where
+//                                  its component takes an address as `user` (0873), read as one and kept with it
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
 //                                  component asks first, allowed or not
@@ -24,6 +25,7 @@ import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 import { askers, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
+import { checkedFetch, enteredAddress } from './network.js';
 
 /** What the credentials' routes need of the host (0792 R1: its port). */
 type CredentialsHost = Pick<HostPorts, 'device' | 'features' | 'keys' | 'log' | 'options'>;
@@ -46,7 +48,7 @@ async function viewOf(host: CredentialsHost, n: Named, shared: readonly string[]
   const manage = keepsHere(host, n.asker);
   const d = n.asker.declared;
   const k = manage ? await keptOf(n) : null;
-  const account = k ? (k.account as { name: string; limits?: unknown }) : null;
+  const account = k ? (k.account as { name: string; limits?: unknown; address?: unknown }) : null;
   return {
     name: n.name,
     kind: n.asker.kind,
@@ -57,7 +59,7 @@ async function viewOf(host: CredentialsHost, n: Named, shared: readonly string[]
     description: n.asker.description,
     ...(d.perSite ? { site: shownSite(n.id) } : {}),
     credential: { label: d.label, placeholder: d.placeholder ?? null, help: d.help ?? null, reach: d.reach ?? null, user: d.user ?? null },
-    account: account ? { name: account.name, ...(typeof account.limits === 'string' ? { limits: account.limits } : {}) } : null,
+    account: account ? { name: account.name, ...(typeof account.limits === 'string' ? { limits: account.limits } : {}), ...(typeof account.address === 'string' ? { address: account.address } : {}) } : null,
     // Shared among your computers only from one that keeps your settings (0206): a server device keeps none (0382).
     sharing: host.options.managePerson ? await sharingOf(host, n) : null,
     ...(shared ? { serverDevice: { here: manage, onComputers: shared.includes(n.name) } } : {}),
@@ -119,15 +121,30 @@ export const credentialRoutes: Route[] = [
     const n = credentialNamed(host, b.name);
     personal(host, n);
     const secret = b.secret.trim();
-    let checked: { credential: string; account: { name: string } };
+    // An address entered with it (0873: `user.address`): read here, not by the component; what checks the credential
+    // may reach its host, and it is kept with the account as read here, whatever the check gives.
+    let entered: { address: string; host: string } | null = null;
+    if (n.asker.declared.user?.address) {
+      try {
+        entered = enteredAddress(b.user ?? '');
+      } catch (e) {
+        throw new HttpError(422, (e as Error).message);
+      }
+    }
+    const fetch = entered && n.asker.feature && host.features
+      ? checkedFetch(host.features.networkRule(n.asker.feature, async () => [entered.host]))
+      : n.asker.fetch;
+    let checked: { credential: string; account: { name: string; limits?: string; address?: string } };
     try {
       checked = await n.asker.declared.check(
-        { secret, ...(b.user ? { user: b.user } : {}), ...(n.asker.declared.perSite ? { site: n.id } : {}) },
-        { cacheDir: await n.asker.keeper.cacheDir(n.id), log: (m) => host.log(`${labelOf(n)}: ${m}`), fetch: n.asker.fetch },
+        { secret, ...(entered ? { user: entered.address } : b.user ? { user: b.user } : {}), ...(n.asker.declared.perSite ? { site: n.id } : {}) },
+        { cacheDir: await n.asker.keeper.cacheDir(n.id), log: (m) => host.log(`${labelOf(n)}: ${m}`), fetch },
       );
     } catch (e) {
       throw new HttpError(422, (e as Error).message);
     }
+    const { address: _given, ...account } = checked.account;
+    checked = { credential: checked.credential, account: entered ? { ...account, address: entered.address } : account };
     await n.asker.keeper.keep(n.id, checked);
     host.device.credentialChanges.changed(n.name);
     // On all your computers, where it was: the new one goes to them too (0206).

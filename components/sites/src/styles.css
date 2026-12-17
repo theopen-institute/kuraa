@@ -1,0 +1,18 @@
+/* The Sites feature's look (0426 §3: sealed): every class it draws starts with "sites-", or is one the app shares
+   (COMMON_CLASSES: field, primary, menu-actions, pref-check, error-line, warn, …). Imported as a string (`?inline`)
+   and returned as its page part's `styles`. */
+
+.sites-settings { font-size: var(--fs-13, 13px); }
+.sites-settings h3 { margin: var(--sp-12) 0 var(--sp-6); font-size: var(--fs-13); }
+.sites-settings h4 { margin: 0 0 var(--sp-4); font-size: var(--fs-13); }
+.sites-note { color: var(--muted); font-size: var(--fs-12); margin: 0; }
+.sites-note.warn { color: var(--warn); }
+.sites-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.sites-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6); }
+.sites-inline { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--fs-12); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.sites-link { border-top: 1px solid var(--border); padding: var(--sp-8) 0; display: grid; gap: var(--sp-4); }
+.sites-why { margin: 0; padding-left: var(--sp-16, 16px); color: var(--muted); font-size: var(--fs-12); }
+.sites-why.warn { color: var(--warn); }
+.sites-form { border-top: 1px solid var(--border); padding-top: var(--sp-8); display: grid; gap: var(--sp-6); justify-items: start; }
+.sites-where { border: 0; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.sites-where legend { padding: 0; font-size: var(--fs-12); color: var(--muted); }

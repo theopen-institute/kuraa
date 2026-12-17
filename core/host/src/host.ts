@@ -224,7 +224,7 @@ export interface HostOptions extends PortOptions {
   notes?: boolean;
   /**
    * Whether one of the device's features is on here (0417 §10: Settings › Host), as the hub's settings say:
-   * what runs code (0427 §6) is read only from those on. Absent, each as its manifest's `onByDefault` says.
+   * what runs code (0427 §6) is read only from those on. Absent (no hub to switch them), every one given is on (0874).
    */
   deviceFeatureOn?: (id: string) => boolean;
   /**
@@ -671,8 +671,9 @@ export class Host implements HostPorts, HostServed {
   /** What runs code and renders, the formats' services, and its person's backups. */
   private async readyRunsAndRenders(steps: StepTimer): Promise<void> {
     const run = this.options.run;
-    // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
-    const deviceOn = this.options.deviceFeatureOn ?? ((id: string) => this.features.loaded.get(id)?.onByDefault === true);
+    // What runs code (0427 §6): what the features on for the device contribute to the core's points for it. A host
+    // started with no hub to switch them (a test's, a server's) has every one it was given on (0874).
+    const deviceOn = this.options.deviceFeatureOn ?? (() => true);
     const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.

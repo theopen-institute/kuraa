@@ -37,6 +37,7 @@
     "components/sets/src/contract.ts",
     "components/graph/src/contract.ts",
     "components/shapes/src/contract.ts",
+    "components/sites/src/contract.ts",
     "components/format-pandoc/src/contract.ts",
     "components/format-pandoc/src/editor-contract.ts",
     "contracts/feature-ui/src",

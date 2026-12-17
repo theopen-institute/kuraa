@@ -848,6 +848,18 @@ describe('a holder that writes nothing (0246)', () => {
   });
 });
 
+/** Each device's room and last commit, for a wait for the rooms committed that timed out: what held it back. */
+function roomsDump(devices: Device[], rebasing: Set<number>): string {
+  return devices
+    .map((d, i) => {
+      const t = roomText(d);
+      const h = git(d.dir, 'show', 'HEAD:notes.md');
+      const rooms = d.host.host.liveRooms().map((r) => `${r.session}:lead=${r.leading}`);
+      return `\n[${d.key.slice(0, 6)}] busy=${rebasing.has(i)} rooms=${rooms.join(',')} same=${(t ?? '').trim() === h} head=${head(d).slice(0, 7)}\n  ROOM: ${JSON.stringify(t)}\n  HEAD: ${JSON.stringify(h)}`;
+    })
+    .join('');
+}
+
 /** A seeded random number generator (mulberry32), so a failing schedule can be run again. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -911,7 +923,10 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
       else {
         // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
         // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
-        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed').catch((e: Error) => {
+          console.log(`ROOMS ${roomsDump(devices, rebasing)}`);
+          throw e;
+        });
         net.split([pick(devices)]);
       }
       apart = !apart && !cutOne;
@@ -936,7 +951,10 @@ async function atRandom(seed: number, widened: boolean): Promise<void> {
           throw e;
         });
         // (As for a split: a device with the document not open has no room to commit, 0851.)
-        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed').catch((e: Error) => {
+          console.log(`ROOMS ${roomsDump(devices, rebasing)}`);
+          throw e;
+        });
         net.cut(d, devices[k]!);
       }
       cutOne = !apart && !cutOne;

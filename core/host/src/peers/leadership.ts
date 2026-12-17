@@ -15,6 +15,8 @@ export interface View {
   seq: number;
   sees: string[];
   holds: boolean;
+  /** Git busy there (0865): it cannot save the session, so it is handed the lead after every other. */
+  paused?: boolean;
 }
 
 /** The most devices a view names, and the most views a room keeps (0136): far more than any session has. */
@@ -68,8 +70,8 @@ export function holderAmong(me: string, iHold: boolean, with_: ReadonlySet<strin
 }
 
 /** A view as a message holds it, checked: null if it is not one (devices' keys, at most VIEW_MOST of them). */
-export function readView(raw: { seq?: unknown; sees?: unknown; holds?: unknown }): View | null {
+export function readView(raw: { seq?: unknown; sees?: unknown; holds?: unknown; paused?: unknown }): View | null {
   if (typeof raw.seq !== 'number' || !Number.isFinite(raw.seq) || !Array.isArray(raw.sees) || raw.sees.length > VIEW_MOST) return null;
   if (!raw.sees.every(isHexKey)) return null;
-  return { seq: raw.seq, sees: [...new Set(raw.sees as string[])], holds: raw.holds === true };
+  return { seq: raw.seq, sees: [...new Set(raw.sees as string[])], holds: raw.holds === true, ...(raw.paused === true ? { paused: true } : {}) };
 }

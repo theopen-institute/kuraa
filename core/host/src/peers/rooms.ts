@@ -162,11 +162,13 @@ type RoomMessage =
   | { type: 'room'; op: 'versioned'; key: string; id: string; commit: string | null; to?: string; from?: string }
   /**
    * What a device of the session sees of it (0246): passed on through the session. Its own (`leader`: whom it knows
-   * to hold the lead) also to devices in other sessions of the file, which meet only a session led.
+   * to hold the lead) also to devices in other sessions of the file, which meet only a session led; and whether it
+   * cannot save the session now (`paused`, 0865: git busy there), so handed the lead last, and its session, if it
+   * holds the lead, not the one kept where two meet.
    */
-  | { type: 'room'; op: 'view'; key: string; session: string; device: string; seq: number; sees: string[]; holds: boolean; leader?: string | null }
+  | { type: 'room'; op: 'view'; key: string; session: string; device: string; seq: number; sees: string[]; holds: boolean; leader?: string | null; paused?: boolean }
   /** The views held, to a device just come into the session. */
-  | { type: 'room'; op: 'views'; key: string; session: string; views: { device: string; seq: number; sees: string[]; holds: boolean }[] }
+  | { type: 'room'; op: 'views'; key: string; session: string; views: { device: string; seq: number; sees: string[]; holds: boolean; paused?: boolean }[] }
   /** The lead handed on, by its holder (`from`) to one it names (`to`), on the commit the room holds (`base`, `at`). */
   /** Signed by `from` (`sig`, roomLeadText), so it is taken as `from`'s however far it is passed on (0613 L15). */
   | { type: 'room'; op: 'lead'; key: string; session: string; id: string; from: string; to: string; base?: string | null; at?: Bytes; sig?: string }
@@ -180,6 +182,8 @@ interface Said {
   base: string | null;
   /** Whom it said holds the lead of its session (0246): null, none it knows of. */
   leader: string | null;
+  /** Holding the lead, it said it cannot save the session now (0865). */
+  paused?: boolean;
 }
 
 /** This device's view of a room it is in, beyond the host's. */
@@ -232,6 +236,8 @@ interface Local {
   yielding: boolean;
   /** Holding the lead: looks in a row it could not save, and the timer that looks. */
   stuck: number;
+  /** Holding the lead, it cannot save now, as last looked (0865): said in its view, so another session is kept in a meeting. */
+  paused: boolean;
   stuckTimer: NodeJS.Timeout | null;
 }
 
@@ -354,6 +360,8 @@ export class Rooms {
   /** Why this device's edits could not be signed, said once (0807). */
   private unsigned = false;
   private closed = false;
+  /** Git here in the middle of an operation, or without a branch (0865): said in this device's views. */
+  private gitPaused = false;
 
   constructor(private readonly host: RoomsHost, private readonly node: PeerNode) {
     const relay = host.sessionRelay;
@@ -504,7 +512,7 @@ export class Rooms {
   }
 
   private fresh(session: string | null): Local {
-    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, stuckTimer: null };
+    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, paused: false, stuckTimer: null };
   }
 
   private stopTimers(l: Local): void {
@@ -685,7 +693,7 @@ export class Rooms {
     l.owed = null;
     this.log(`${room.path}: the device leading it (${holder.slice(0, 8)}) committed nothing of it for ${Math.round(this.stallMs / 1000)} s: passed over`);
     const writes = this.writes(room);
-    const next = first(room.session, l.with.filter((d) => d !== holder && writes(d)), l.passedOver);
+    const next = first(room.session, l.with.filter((d) => d !== holder && writes(d)), this.later(l));
     if (next === this.node.myKey) {
       const id = randomBytes(8).toString('hex');
       this.firstSeen(`pass:${id}`);
@@ -708,6 +716,7 @@ export class Rooms {
       if (l.stuckTimer) clearInterval(l.stuckTimer);
       l.stuckTimer = null;
       l.stuck = 0;
+      l.paused = false;
       return;
     }
     if (l.stuckTimer) return;
@@ -718,13 +727,21 @@ export class Rooms {
     const room = this.host.liveRoom(key);
     const l = this.local.get(key);
     if (!room?.session || !l || !room.leading || l.yielding) return;
+    const cannot = await this.host.cannotSave(room.name);
+    if (this.local.get(key) !== l) return;
+    // Said, so that, where this session meets another, the other is kept (meetOnce): alone in it, there is no one to hand on to.
+    if (cannot !== l.paused) {
+      l.paused = cannot;
+      this.sayView(room, l);
+      void this.meet(key);
+    }
     const writes = this.writes(room);
     if (!l.with.some((d) => d !== this.node.myKey && writes(d))) {
       l.stuck = 0;
       return;
     }
-    l.stuck = (await this.host.cannotSave(room.name)) ? l.stuck + 1 : 0;
-    if (l.stuck < 2 || this.local.get(key) !== l) return;
+    l.stuck = cannot ? l.stuck + 1 : 0;
+    if (l.stuck < 2) return;
     this.log(`${room.path}: it cannot be saved here; handing the lead of its session on`);
     l.yielding = true;
     this.review(key);
@@ -734,27 +751,28 @@ export class Rooms {
   private sayView(room: RoomView, l: Local): void {
     if (!this.node.mayWrite(this.node.myKey, room.path)) return;
     const sees = this.peersIn(room).map((p) => p.key).filter(this.writes(room)).sort().slice(0, VIEW_MOST);
-    const said = JSON.stringify([room.session, sees, room.leading, l.leader]);
+    const paused = this.gitPaused || (room.leading && l.paused);
+    const said = JSON.stringify([room.session, sees, room.leading, l.leader, paused]);
     if (said === l.said) return;
     l.said = said;
     l.seq = Math.max(l.seq + 1, Date.now());
     // To every device with the file: those of another session hear whether this one is led (meet).
-    for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds: room.leading, leader: l.leader });
+    for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds: room.leading, leader: l.leader, ...(paused ? { paused } : {}) });
   }
 
   /** This device's view as last said (none yet: null). */
   private ownView(room: RoomView, l: Local): RoomMessage | null {
     if (!l.said) return null;
-    const [, sees, holds, leader] = JSON.parse(l.said) as [string, string[], boolean, string | null];
-    return { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds, leader };
+    const [, sees, holds, leader, paused] = JSON.parse(l.said) as [string, string[], boolean, string | null, boolean];
+    return { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds, leader, ...(paused ? { paused } : {}) };
   }
 
   /** This device's view, and every view held, as one message (to a device just come into the session). */
   private viewsMessage(room: RoomView, l: Local): RoomMessage {
     const views = [...l.views].map(([device, v]) => ({ device, ...v }));
     if (l.said) {
-      const [, sees, holds] = JSON.parse(l.said) as [string, string[], boolean, string | null];
-      views.push({ device: this.node.myKey, seq: l.seq, sees, holds });
+      const [, sees, holds, , paused] = JSON.parse(l.said) as [string, string[], boolean, string | null, boolean];
+      views.push({ device: this.node.myKey, seq: l.seq, sees, holds, ...(paused ? { paused } : {}) });
     }
     return { type: 'room', op: 'views', key: room.key, session: room.session!, views };
   }
@@ -799,7 +817,7 @@ export class Rooms {
       // Only one still in the session it went on in (not one come back since, as two sessions meeting).
       if (f.from === room.session && writes(by) && this.said(by, key)?.session === f.to) candidates.set(by, f.to);
     }
-    const next = first(room.session, candidates.keys(), l.passedOver);
+    const next = first(room.session, candidates.keys(), this.later(l));
     if (!next) return;
     const to = candidates.get(next);
     const was = room.session;
@@ -950,7 +968,7 @@ export class Rooms {
   private handOn(key: string, l: Local, base: string | null, at: Uint8Array | null): void {
     const path = pathOf(key);
     if (!l.session || path === null) return;
-    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.node.mayWrite(d, path)), l.passedOver);
+    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.node.mayWrite(d, path)), this.later(l));
     l.holding = false;
     if (!to) return;
     l.handedTo = to;
@@ -991,6 +1009,24 @@ export class Rooms {
     if (room) this.review(room.key);
   }
 
+  /**
+   * Git here busy, or done (0865: FollowGit): said in this device's view of each room it is in, so that the lead is
+   * handed to it, or taken by it, after every other device; one whose git is busy saves nothing, nor brings anything in.
+   */
+  gitPausedChanged(paused: boolean): void {
+    if (paused === this.gitPaused) return;
+    this.gitPaused = paused;
+    for (const key of [...this.local.keys()]) this.review(key);
+  }
+
+  /** The devices a session's lead goes to after every other (first): those passed over, and those whose git is busy (0865). */
+  private later(l: Local): Set<string> {
+    const later = new Set(l.passedOver);
+    for (const [d, v] of l.views) if (v.paused) later.add(d);
+    if (this.gitPaused) later.add(this.node.myKey);
+    return later;
+  }
+
   /** This device held a session's lead and handed it on, staying in the session: its last commit, said, and the next named. */
   handedOver(name: string): void {
     const room = this.host.roomView(name);
@@ -1025,7 +1061,7 @@ export class Rooms {
    * The sessions connected devices say they are in for a room key (but `except`), each with the devices in it, and
    * whether one of them says who leads it; only those with one that may change it.
    */
-  private sessionsOf(key: string, except: string | null): { session: string; links: PeerLink[]; led: boolean; passed: boolean }[] {
+  private sessionsOf(key: string, except: string | null): { session: string; links: PeerLink[]; led: boolean; passed: boolean; paused: boolean }[] {
     const path = pathOf(key);
     if (path === null) return [];
     const by = new Map<string, PeerLink[]>();
@@ -1033,7 +1069,7 @@ export class Rooms {
       const s = this.said(l.key, key)?.session;
       if (s && s !== except) by.set(s, [...(by.get(s) ?? []), l]);
     }
-    return [...by].filter(([, links]) => links.some((l) => this.node.mayWrite(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader), passed: links.some((l) => this.passed(l.key, key)) }));
+    return [...by].filter(([, links]) => links.some((l) => this.node.mayWrite(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader), passed: links.some((l) => this.passed(l.key, key)), paused: links.some((l) => !!this.said(l.key, key)?.paused) }));
   }
 
   /**
@@ -1187,14 +1223,17 @@ export class Rooms {
       case 'views': {
         // A device's own view: whom it knows to lead its session, whichever session that is.
         const said = theirs.get(m.key);
-        if (m.op === 'view' && m.device === link.key && said?.session === m.session) said.leader = m.leader ?? null;
+        if (m.op === 'view' && m.device === link.key && said?.session === m.session) {
+          said.leader = m.leader ?? null;
+          said.paused = m.paused === true && m.holds === true;
+        }
         if (!room || m.session !== room.session || said?.session !== room.session) return;
         const l = this.localOf(m.key);
         if (l.session !== room.session) return;
         const all: unknown[] = m.op === 'view' ? [m] : m.views.slice(0, VIEW_MOST + 1);
         let changed = false;
         for (const raw of all) {
-          const one = raw as { device?: unknown; seq?: unknown; sees?: unknown; holds?: unknown } | null;
+          const one = raw as { device?: unknown; seq?: unknown; sees?: unknown; holds?: unknown; paused?: unknown } | null;
           const device = one && isHexKey(one.device) ? one.device : null;
           const v = device && readView(one!);
           if (device && v && this.takeView(room, l, link, device, v)) changed = true;
@@ -1216,7 +1255,7 @@ export class Rooms {
         if (l.session !== room.session || over !== this.node.myKey || !room.leading || l.yielding) return;
         // Passed over: handed on, if to the one it would name itself (so one it found to write nothing cannot take it so).
         const writes = this.writes(room);
-        if (first(room.session, l.with.filter((d) => d !== this.node.myKey && writes(d)), l.passedOver) !== to) return;
+        if (first(room.session, l.with.filter((d) => d !== this.node.myKey && writes(d)), this.later(l)) !== to) return;
         this.log(`${room.path}: found to have committed nothing of it; handing the lead of its session on`);
         l.yielding = true;
         this.review(m.key);
@@ -1357,11 +1396,17 @@ export class Rooms {
     const room = this.host.liveRoom(key);
     const others = room ? this.sessionsOf(key, room.session).filter((s) => s.led) : [];
     if (!room?.session || !others.length) return this.stopMeeting(key);
-    const kept = others.reduce((a, b) => (b.session < a.session ? b : a));
     const l = this.localOf(key);
     const anyWriter = [...this.withOf(room, l)].some(this.writes(room));
+    // Not kept, where another may be: a session whose holder cannot save it now (0865: git busy there), which brings in
+    // nothing either, so would never come to hold the others' commits. Alone in it, it cannot hand the lead on; it goes
+    // to another instead.
+    const free = others.filter((s) => !s.paused);
+    const minePaused = !!l.leader && (l.leader === this.node.myKey ? room.leading && (l.paused || this.gitPaused) : !!this.said(l.leader, key)?.paused);
+    const kept = (free.length ? free : others).reduce((a, b) => (b.session < a.session ? b : a));
+    const mineKept = minePaused ? !free.length && room.session < kept.session : !free.length || room.session < kept.session;
     // This session is kept: the others come to it.
-    if (anyWriter && l.leader && room.session < kept.session) return this.stopMeeting(key);
+    if (anyWriter && l.leader && mineKept) return this.stopMeeting(key);
     if (!this.meetings.has(key)) this.meetings.set(key, setInterval(() => void this.meet(key), MEET_MS));
     // No one in this session may change the document (0066): nothing in it is ever committed, so
     // there is nothing to wait for; it moves now. (Not while the one leading it is only missing for now.)
@@ -1377,6 +1422,7 @@ export class Rooms {
     const committed = me ? await this.host.committedOf(room.name) : l.committed.get(holder) ?? null;
     const now = this.host.sessionRelay.stateVector(room.name);
     if (!committed || !now || !covers(committed.sv, now)) {
+      if (process.env.PEER_LOG) this.log(`MEET ${pathOf(key)} gives way; holder ${holder.slice(0, 6)} me=${me} committed=${!!committed} now=${!!now}`);
       // Its holder commits what it has, now and again until the other holds it.
       if (me && Date.now() - (this.settled.get(key) ?? 0) > this.host.timings.flushMs) {
         this.settled.set(key, Date.now());
@@ -1392,7 +1438,10 @@ export class Rooms {
         break;
       }
     }
-    if (!held) return;
+    if (!held) {
+      if (process.env.PEER_LOG) this.log(`MEET ${pathOf(key)} gives way; ${committed.commit.slice(0, 7)} not held by the kept session (${kept.links.map((k) => `${k.key.slice(0, 6)}:${this.said(k.key, key)?.base?.slice(0, 7)}`).join(',')})`);
+      return;
+    }
     const moved = await this.moveTo(key, room.name, kept, () => {
       const v = this.host.sessionRelay.stateVector(room.name);
       return !!v && covers(committed.sv, v);

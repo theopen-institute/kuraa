@@ -35,7 +35,7 @@ interface LayingOut {
 
 /** Git followed as others move it. */
 export class FollowGit {
-  constructor(private readonly host: Pick<HostPorts, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths' | 'refsChanged'>, private readonly port: FollowGitPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths' | 'refsChanged' | 'peerRooms'>, private readonly port: FollowGitPort) {}
 
   /** The commit the branch checked out was at when last looked at, or told of (undefined: neither yet). */
   tip: string | null | undefined = undefined;
@@ -132,6 +132,8 @@ export class FollowGit {
     this.gitState = st;
     const paused = pausedBecause(st);
     const at = new Date().toISOString();
+    // Said to the other devices in sessions here (0865): the lead is handed to this one last while it is busy.
+    this.host.peerRooms?.gitPausedChanged(!!paused);
     if (paused) {
       if (paused !== pausedBecause(was)) {
         this.host.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : !st.branch ? 'no branch checked out: saving paused' : `saving paused: ${paused}`);

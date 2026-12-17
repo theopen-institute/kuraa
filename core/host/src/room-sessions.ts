@@ -142,12 +142,14 @@ export class RoomSessions {
 
   /**
    * Whether this device, leading a room, cannot save it now (0246): it has edits to write or commit, and saving
-   * fails, or is paused (git in the middle of an operation, a format this Kuraa does not know, no branch).
+   * fails; or saving is paused (git in the middle of an operation, a format this Kuraa does not know, no branch),
+   * edits to write or not (0865): paused, it brings in nothing either, so others' work brought in elsewhere would not
+   * come into the session while it led.
    */
   async cannotSave(name: string): Promise<boolean> {
     const rec = this.port.rooms().named(name);
-    if (!rec || !leads(rec) || !(rec.dirty || rec.uncommitted)) return false;
-    if (rec.failures > 0) return true;
+    if (!rec || !leads(rec)) return false;
+    if ((rec.dirty || rec.uncommitted) && rec.failures > 0) return true;
     return !!pausedBecause(await this.host.readGitState());
   }
 

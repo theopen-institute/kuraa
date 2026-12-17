@@ -1606,8 +1606,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0865-sealed-packs-on-refs-of-their-own.md#not-decided)):
 
-- Whether a large pack is one blob or several (step 1).
-- The space's key that names large files (item 6), and that someone who read the space once keeps it: they could ask whether a version they can name is held.
+- Whether 8 MiB is the right bound for a blob (step 1 may change the number, not the rule).
+- Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to carriers.
 - Whether the sealed repository is served on the link as a second service or as a field of the first.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
 

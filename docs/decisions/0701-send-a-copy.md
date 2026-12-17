@@ -4,6 +4,10 @@ area: sync
 ---
 # 0701 · Send a copy…
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0875](0875-the-invite-and-move-pages-say-less.md).
+<!-- /made -->
+
 > Step 5 of [0700](0700-a-workspaces-history-beside-its-folder.md), which keeps a workspace's history beside its folder,
 > and follows [0696](0696-a-copied-folder-is-not-that-device.md). Adds an action to Settings › Workspace.
 

@@ -1,7 +1,8 @@
 ---
 status: done
 area: people
-changes: [0078, 0515, 0744, 0767, 0771, 0850, 0867, 0868]
+changes: [0078, 0515, 0744, 0753, 0767, 0771, 0850, 0867, 0868]
+replaces: [0701]
 ---
 # 0875 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
@@ -69,6 +70,16 @@ the server keeps and that the recovery key takes it back. Add a device…, its t
    [0504](0504-policy-settled-on-autobase.md)) is a line in Health, failing, with **Make it again** for whoever may:
    something wrong, shown while it is, as the rest of Health is. The tile, and its explanation of the order, go.
    *Built.*
+8. **Send a copy… goes, and Claim ownership… is not offered to the owner.** Asked the same day: *"Why is there a
+   'claim ownership' button when I'm already owner? Why is there a 'send workspace' button? That seems like something
+   that should be done in export or via the operating system."* [0701](0701-send-a-copy.md) made the zip when the
+   folder still held the history and the device's key; since [0700](0700-a-workspaces-history-beside-its-folder.md) it
+   holds neither, and what the button's zip still left out, the files of private spaces the person reads, made it a
+   copy unlike the folder they see: *"it produces a zip that is different from what the user might expect"*. A zip of
+   the folder, made as any folder's, is the copy now: the button, its route (`GET /api/workspace/copy`) and its
+   confirmation go. [0753](0753-recovery-made-simple.md) offered Claim ownership… to anyone, always; the owner has
+   nothing to claim, and a workspace waiting to begin again offers them Claim ownership… in People already
+   ([0738](0738-lost-identity-succeeded.md)), so it is offered to everyone but the owner. *Built.*
 
 ## Why
 

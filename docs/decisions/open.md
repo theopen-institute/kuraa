@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-307 not decided and 400 left for later, in 334 records.
+304 not decided and 400 left for later, in 333 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 108
+- [Sync, history and backups](#sync-history-and-backups): 105
 - [Identity, keys and permissions](#identity-keys-and-permissions): 63
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
@@ -1427,14 +1427,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0666-the-light-says-how-it-syncs.md#not-decided)):
 
 - Whether a red light that lasts should also be said in the app, not only by the system's notification.
-
-### [0701](0701-send-a-copy.md) Send a copy…
-
-*Not decided* ([Not decided](0701-send-a-copy.md#not-decided)):
-
-- A copy with its history (a git bundle of the branch, no spaces): for someone who is to continue it elsewhere with its past.
-- A copy of part of it (a folder, a document with what it links to): a render's made from (0081) does the latter for a document's output.
-- Leaving anything of the workspace's own out (its settings, what it imported): the copy is what everyone in it has, said before it is saved.
 
 ### [0724](0724-thin-packs.md) Thin packs: a changed file sent as its change
 

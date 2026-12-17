@@ -109,8 +109,9 @@ test('a member claims ownership, contesting the owner’s; the owner’s copy sa
     const ada = await open(browser, a!, 'Ada');
     const bo = await open(browser, b!, 'Bo');
     await expect(bo.getByTestId('person:Ada')).toBeVisible({ timeout: 20_000 });
-    // Anyone may claim it, the owner too; Bo says he is not Ada, so the claim contests hers.
-    await expect(ada.getByTestId('menu-claim')).toBeVisible();
+    // Anyone but the owner may claim it (0875: Ada, who owns it, is not offered it); Bo says he is not Ada, so the claim contests hers.
+    await expect(bo.getByTestId('menu-claim')).toBeVisible();
+    await expect(ada.getByTestId('menu-claim')).toHaveCount(0);
     await bo.getByTestId('menu-claim').click();
     await expect(bo.getByTestId('claim-step-what')).toContainText('leaves this workspace for good');
     await expect(bo.getByTestId('claim-owner')).toContainText('Ada owns it');

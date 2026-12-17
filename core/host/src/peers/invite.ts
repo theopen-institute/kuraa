@@ -35,6 +35,11 @@ export interface IssuedLink {
    * a new one. Kept on this device alone, never in the link; let go of once given (or no longer theirs to give).
    */
   place?: string;
+  /**
+   * The owner a claim of ownership was made in the place of (0862): its holder, their new identity, is given the places
+   * the claim kept for them and the owner's role as their join counts. Kept on this device alone, as `place` is.
+   */
+  owner?: string;
 }
 
 /**

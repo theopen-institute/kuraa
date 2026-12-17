@@ -271,8 +271,11 @@ export class HostApi {
   /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
   setChanges(id: string, may: boolean) { return this.call(PEERS.changes, { params: { id }, body: { may } }); }
   /** `changes`: whether whoever joins may change the workspace, or only read it (0508); may, if not said. */
-  /** `place` (0738): whose place, of someone here who lost their identity, its holder is given as their join counts. */
-  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.call(PEERS.createLink, { body: o }); }
+  /**
+   * `place` (0738): whose place, of someone here who lost their identity, its holder is given as their join counts.
+   * `owner` (0862): a claim made in its owner's place handed back to its holder, their new identity, as their join counts.
+   */
+  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string; owner?: boolean }) { return this.call(PEERS.createLink, { body: o }); }
   revokeLink(id: string) { return this.call(PEERS.revokeLink, { params: { id } }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to

@@ -5,6 +5,10 @@ changes: [0756, 0804]
 ---
 # 0826 · This device's history checked, and mended from whole copies
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after a review of git, libgit2 and es-git; built.** What another device
 sends is checked as it comes (objectCheck.ts, 0136, 0804). What is already here was never checked again. A file of the
 history damaged on this disk (the disk's own fault, a file cut short by a stop before 0809's syncing, a pack another
@@ -37,6 +41,8 @@ them, by their id and where they were, from devices keeping a whole copy (0756).
 ## Later
 
 - A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it
-  has (not how a fetch is asked now, which counts on what is here being whole).
+  has (not how a fetch is asked now, which counts on what is here being whole). *Done in
+  [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md).*
 - A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
-  Mending then is the same as a commit's (above).
+  Mending then is the same as a commit's (above). *Done in
+  [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md).*

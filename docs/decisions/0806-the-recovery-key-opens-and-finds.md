@@ -6,7 +6,7 @@ changes: [0616, 0702, 0708, 0753, 0755, 0761]
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0828](0828-one-recovery-pushed-or-pulled.md) and [0830](0830-your-servers-carry-your-settings-sealed.md).
+> Changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md) and [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); all six steps built (0, 4, 1, 5, 2, 3: step 4 before step 1, by the owner's word:
@@ -180,4 +180,6 @@ door asks for one by address, or for a link from someone in one of your workspac
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken
   by, but a server device holds its copy in a process that runs only while it is opened (by a passkey of yours, 0709).
   Whether a server keeps a copy of the store apart, as it is (sealed by your settings key, which step 1 seals to your
-  backup), to give the recovery key's holder; or whether step 3 asks for a passkey where one is still in hand.
+  backup), to give the recovery key's holder; or whether step 3 asks for a passkey where one is still in hand. *Settled by
+  [0830](0830-your-servers-carry-your-settings-sealed.md): the store is sealed, every server of yours carries it, and the
+  recovery key alone opens it; with no server, it does not come back (0862).*

@@ -207,7 +207,12 @@ spaces that come along only once one of their readers joins; invite links that s
 workspace's name typed to confirm. The owner's page under People says the same for anyone else (**Lost their
 identity?**), and People suggests it where a copy can take part no more. The owner's new identity claims it from the
 workspace's folder (**Add a workspace… › Existing folder** offers **Claim ownership…** or **Make a copy…**, a
-separate workspace of one's own with the files and history, never syncing). The others open an invite link from the
+separate workspace of one's own with the files and history, never syncing). An owner who lost every device, and their
+recovery key, has no folder to claim it from: someone in the workspace claims it for them, saying they are not its
+owner, then gives it back by **Claimed for Ada?** › **Invite Ada back as its owner…**, in the claim's last step or under
+People for as long as the claim is theirs: a link for one person, sent once they are sure who it is, whose holder takes
+the places the owner had and the owner's role as they join, the claimant staying an admin
+([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)). The others open an invite link from the
 claimant and choose **Move my copy over** (with what the claim says, and *Move your copy over to Ana's new beginning of it?*): their copy goes on in it, their
 places given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
@@ -330,7 +335,8 @@ With no server of yours, an invite link to one of your workspaces from someone i
 every device in a workspace waits for each person in it at a meeting place made from the workspace's ID and that
 person's recovery key (so a link alone finds no one), and answers the recovery key's holder with their identity and the workspaces there they are in, so you come back as yourself, still in them, with no one
 letting you in again; that person's device must be on, with Kuraa open. Only your servers give back your settings
-([0828](../decisions/0828-one-recovery-pushed-or-pulled.md)).
+([0828](../decisions/0828-one-recovery-pushed-or-pulled.md)), and what was found says so where none came with it: your
+preferences start afresh, and credentials are entered again ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)).
 It lists every key your identity vouched for, with when, ticking
 at first only those your device knew to be yours: untick any you do not recognise. Before it does, it lists
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and

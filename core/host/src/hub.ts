@@ -117,6 +117,11 @@ export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Work
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
 const SHOWN_FIRST_MS = 3000;
+/**
+ * A round in the background's last part, kept for a workspace's personal backup where its devices are not yet in step
+ * (0861): a fetch and a push to a git host over https, each a second or two, with room for one refused and tried again.
+ */
+const BACKUP_SHARE_MS = 8000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 export async function shared(dir: string): Promise<boolean> {
@@ -480,7 +485,7 @@ export class Hub implements HubServed, HubParts {
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
     // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
-    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
+    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
       if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: this.profile.isServer });
@@ -744,24 +749,41 @@ export class Hub implements HubServed, HubParts {
    * A round in the background (a phone woken by the system to sync, 0327): every workspace's devices reached again, as
    * coming back does, and waited on until each workspace has taken its devices' work and they its (PeerNode.settle),
    * or `within` ms have gone. Going away again is the caller's (suspend), unless the app has come back meanwhile.
+   *
+   * A workspace that keeps a personal backup syncs with it too (0861), once its devices are in step, or for the round's
+   * last `BACKUP_SHARE_MS` where they are not: the backup is where its work is found when the computers are off.
    */
-  async round(within: number): Promise<{ workspaces: number; met: number; settled: number; ms: number; metMs: number | null; busyMs: number }> {
+  async round(within: number): Promise<{ workspaces: number; met: number; settled: number; ms: number; metMs: number | null; busyMs: number; backups: number; backedUp: number }> {
     const started = Date.now();
     const deadline = started + within;
     // Those still opening (an app started by the system for the round) too.
     await this.opened();
     await this.resume();
-    const nodes = [...this.hosts.values()].flatMap((h) => (h.host.peers ? [h.host.peers.node] : []));
-    const each = await Promise.all(nodes.map((n) => n.settle(deadline).catch(() => ({ met: 0, settled: false, metMs: null, busyMs: 0 }))));
-    const firsts = each.flatMap((e) => (e.metMs === null ? [] : [e.metMs]));
+    const hosts = [...this.hosts.values()].map((h) => h.host);
+    const each = await Promise.all(
+      hosts.map(async (host) => {
+        const backups = await host.keepsBackups().catch(() => false);
+        // The devices first; the backup its share of the round at the end, where there is time to share.
+        const cut = backups && within >= 2 * BACKUP_SHARE_MS ? deadline - BACKUP_SHARE_MS : deadline;
+        const node = host.peers?.node;
+        const s = node ? await node.settle(cut).catch(() => ({ met: 0, settled: false, metMs: null, busyMs: 0 })) : null;
+        const b = backups ? await host.backupRound(deadline - Date.now()).catch(() => null) : null;
+        return { s, b };
+      }),
+    );
+    const settles = each.flatMap((e) => (e.s ? [e.s] : []));
+    const firsts = settles.flatMap((e) => (e.metMs === null ? [] : [e.metMs]));
     return {
-      workspaces: nodes.length,
-      met: each.reduce((n, e) => n + e.met, 0),
-      settled: each.filter((e) => e.settled).length,
+      workspaces: settles.length,
+      met: settles.reduce((n, e) => n + e.met, 0),
+      settled: settles.filter((e) => e.settled).length,
       ms: Date.now() - started,
       // The first device let in, in any workspace; the longest any was busy.
       metMs: firsts.length ? Math.min(...firsts) : null,
-      busyMs: Math.max(0, ...each.map((e) => e.busyMs)),
+      busyMs: Math.max(0, ...settles.map((e) => e.busyMs)),
+      // Workspaces that keep a backup here, and those that synced with every one of theirs in the time.
+      backups: each.filter((e) => e.b).length,
+      backedUp: each.filter((e) => e.b && e.b.synced === e.b.backups).length,
     };
   }
 

@@ -344,7 +344,8 @@ export class Peers {
       // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
       // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5).
       void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
-      // Someone invited back in a lost identity's place by a link of this device's (0738): given as their join counts.
+      // Someone invited back in a lost identity's place by a link of this device's (0738), or a claim handed back to its
+      // owner's new identity by one (0862): given as their join counts.
       void this.members.givePlacesByLinks().catch((e: Error) => this.host.log(`giving a place by its link: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
@@ -662,7 +663,7 @@ export class Peers {
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
-  inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string }): Promise<string> {
+  inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }): Promise<string> {
     return this.members.inviteLink(o);
   }
 

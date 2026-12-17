@@ -3,13 +3,15 @@
 // bytes), a damaged one taken out first; and where no whole copy can be asked, what is wrong is said and kept.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync, writeSync, closeSync } from 'node:fs';
+import { duplexPair } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { checkHistory, fullDue, lastChecked, type HistoryCheckHost } from '../src/history-check.js';
 import type { WholeCopies } from '../src/peers/letGo.js';
+import { fetchWhole, servePack } from '../src/peers/packs.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const lg = libgit();
@@ -119,5 +121,112 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     rmSync(join(w.dir, '.git', 'objects', first.slice(0, 2), first.slice(2)));
     const { h } = host(w.dir, new Map());
     expect((await checkHistory(h, { full: false })).problem).toMatch(/the workspace's history/);
+  });
+
+  /**
+   * A whole copy that is a clone made before the damage, giving the whole of a history as a device does (0860): by its
+   * pack, served as servePack serves one, asked as fetchWhole asks. No file by itself (`get` has none).
+   */
+  function wholeCopy(dir: string, into: HistoryCheckHost['git']): { copies: WholeCopies; asked: string[] } {
+    const copyDir = mkdtempSync(join(tmpdir(), 'kuraa-history-copy-'));
+    dirs.push(copyDir);
+    git(copyDir, 'clone', '-q', '--no-local', dir, '.');
+    const copy = new LibgitRepository(lg!, copyDir);
+    const asked: string[] = [];
+    const copies = {
+      get: async () => new Map(),
+      prove: async () => new Map(),
+      history: async (space: string) => {
+        asked.push(space);
+        const [asking, serving] = duplexPair();
+        const served = servePack(copy, serving, { hidden: [] });
+        const held = await fetchWhole(into as LibgitRepository, asking, { want: space ? `refs/spaces/${space}/heads/` : 'refs/heads/', maxBytes: 1 << 30 });
+        await served;
+        return held;
+      },
+    } as WholeCopies;
+    return { copies, asked };
+  }
+
+  it('mends a commit gone from the middle of the history, from the whole of it as a whole copy has it (0860)', async () => {
+    const w = workspace();
+    const first = git(w.dir, 'rev-parse', 'HEAD~1');
+    const { h, logs } = host(w.dir, null);
+    const { copies, asked } = wholeCopy(w.dir, h.git);
+    rmSync(join(w.dir, '.git', 'objects', first.slice(0, 2), first.slice(2)));
+    h.wholeCopies = () => copies;
+    const checked = await checkHistory(h, { full: false });
+    expect(asked).toEqual(['']);
+    expect(checked).toMatchObject({ mended: 1, problem: null });
+    expect(git(w.dir, 'cat-file', '-t', first)).toBe('commit');
+    expect(logs.some((l) => /mended from a whole copy/.test(l))).toBe(true);
+    // Nothing of the whole copy's pack kept: only what was damaged was written.
+    expect(readdirSync(join(w.dir, '.git', 'objects')).filter((f) => f.startsWith('incoming-'))).toEqual([]);
+  });
+
+  it('mends a damaged tree, read where it lies as other bytes than its id says (0860)', async () => {
+    const w = workspace();
+    const tree = git(w.dir, 'rev-parse', 'HEAD~1^{tree}');
+    const { h } = host(w.dir, null);
+    const { copies } = wholeCopy(w.dir, h.git);
+    const file = join(w.dir, '.git', 'objects', tree.slice(0, 2), tree.slice(2));
+    chmodSync(file, 0o644);
+    writeFileSync(file, Buffer.from('not a git object at all'));
+    h.wholeCopies = () => copies;
+    expect(await checkHistory(h, { full: false })).toMatchObject({ mended: 1, problem: null });
+    expect(git(w.dir, 'cat-file', '-t', tree)).toBe('tree');
+  });
+
+  it('mends a file damaged in a pack where others are stored against it, taking the pack out whole (0860)', async () => {
+    const w = workspace();
+    // Versions of one long file, packed as deltas of each other.
+    const lines = Array.from({ length: 400 }, (_, i) => `Line ${i} of the long chapter, written out in full.`);
+    for (let v = 0; v < 4; v++) {
+      lines[v * 50] = `Changed in version ${v}.`;
+      writeFileSync(join(w.dir, 'long.md'), lines.join('\n') + '\n');
+      git(w.dir, 'add', '-A');
+      git(w.dir, 'commit', '-qm', `Version ${v}`);
+    }
+    git(w.dir, 'repack', '-adq', '--window=10', '--depth=50');
+    git(w.dir, 'prune-packed');
+    const packDir = join(w.dir, '.git', 'objects', 'pack');
+    const idx = readdirSync(packDir).find((f) => f.endsWith('.idx'))!;
+    // `<id> <type> <size> <size in pack> <offset> [<depth> <base>]`: a base others are stored against.
+    const rows = git(w.dir, 'verify-pack', '-v', join(packDir, idx)).split('\n').map((l) => l.split(/\s+/)).filter((r) => /^[0-9a-f]{40}$/.test(r[0]!) && r[1]);
+    const bases = new Set(rows.filter((r) => r.length >= 7).map((r) => r[6]!));
+    const base = rows.find((r) => bases.has(r[0]!) && r[1] === 'blob' && Number(r[3]) > 40)!;
+    expect(base).toBeTruthy();
+    const { h, logs } = host(w.dir, new Map());
+    const { copies } = wholeCopy(w.dir, h.git);
+    // Damaged inside the pack: its stored bytes written over, the base and all stored against it unreadable.
+    const packFile = join(packDir, idx.replace(/\.idx$/, '.pack'));
+    chmodSync(packFile, 0o644);
+    const fd = openSync(packFile, 'r+');
+    writeSync(fd, Buffer.alloc(16, 0xff), 0, 16, Number(base[4]) + 8);
+    closeSync(fd);
+    expect(() => git(w.dir, 'cat-file', '-p', base[0]!)).toThrow();
+    h.wholeCopies = () => copies;
+    const checked = await checkHistory(h, { full: true });
+    expect(checked).toMatchObject({ problem: null });
+    expect(checked.mended).toBeGreaterThan(1);
+    expect(git(w.dir, 'cat-file', '-p', base[0]!)).toContain('Line 399');
+    // The whole history whole again, as git's own check finds it.
+    expect(() => git(w.dir, 'fsck', '--full', '--no-dangling')).not.toThrow();
+    expect(logs.some((l) => /mended from a whole copy/.test(l))).toBe(true);
+  });
+
+  it('writes a commit kept from a mending cut short, by its kind (0860)', async () => {
+    const w = workspace();
+    const first = git(w.dir, 'rev-parse', 'HEAD~1');
+    const object = join(w.dir, '.git', 'objects', first.slice(0, 2), first.slice(2));
+    const raw = execFileSync('git', ['cat-file', 'commit', first], { cwd: w.dir });
+    rmSync(object);
+    const mending = join(w.dir, '.git', 'kuraa', 'mending');
+    mkdirSync(mending, { recursive: true });
+    writeFileSync(join(mending, `${first}.commit`), raw);
+    const { h } = host(w.dir, null);
+    expect(await checkHistory(h, { full: false })).toMatchObject({ mended: 1, problem: null });
+    expect(git(w.dir, 'cat-file', '-t', first)).toBe('commit');
+    expect(readdirSync(mending)).toEqual([]);
   });
 });

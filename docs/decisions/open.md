@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 294 not decided and 390 left for later, in 327 records.
+293 not decided and 389 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,9 +17,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 99
-- [Identity, keys and permissions](#identity-keys-and-permissions): 60
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Sync, history and backups](#sync-history-and-backups): 97
+- [Identity, keys and permissions](#identity-keys-and-permissions): 61
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1345,7 +1346,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done here](0383-a-phone-keeps-a-personal-backup.md#not-done-here)):
 
-- A background round that fetches from the backup: as well as from devices (0327's `round`).
 - A key the phone makes (way 4), for someone who wants no token.
 
 ### [0400](0400-waking-a-phone-to-sync.md) Waking a phone to sync
@@ -1365,13 +1365,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Left](0421-one-object-database-per-repository.md#left)):
 
 - Why `odb()` is never collected is es-git's, as 0404's was; another of its methods returning a wrapper per call (`index()`, `config()`, `revwalk()`) may hold memory alike.
-
-### [0422](0422-the-personal-backup-a-persons-feature.md) The personal backup, a person's feature on the core's copying
-
-*Not decided* ([Not decided here](0422-the-personal-backup-a-persons-feature.md#not-decided-here)):
-
-- Restoring a workspace from a backup (0418's "places to get a workspace from", on the welcome).
-- A background round that fetches from a backup on a phone (0383): as before.
 
 ### [0461](0461-your-workspaces-say-how-far-heard.md) Your workspaces offered where one is added, saying how far this device has heard
 
@@ -1535,13 +1528,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
 
-### [0826](0826-history-checked-and-mended.md) This device's history checked, and mended from whole copies
-
-*Later* ([Later](0826-history-checked-and-mended.md#later)):
-
-- A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it has (not how a fetch is asked now, which counts on what is here being whole).
-- A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
-
 ### [0829](0829-carrying-apart-from-past-versions.md) Carrying apart from past versions
 
 *Not decided* ([Not decided](0829-carrying-apart-from-past-versions.md#not-decided)):
@@ -1594,6 +1580,22 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The old log stays in the device's own store, and on its carriers, while its person reads the space.
 - The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to a new log.
+
+### [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) Damaged commits, trees and packs mended from the whole history
+
+*Not decided* ([Not decided](0860-damaged-commits-and-packs-mended-from-the-whole-history.md#not-decided)):
+
+- Whether a device should say "I have these" for the commits whose whole reach it has just read whole, so that the pack is smaller than the whole history.
+
+### [0861](0861-a-phones-round-syncs-with-its-backup.md) A phone's round in the background syncs with its backup too
+
+*Not decided* ([Not decided](0861-a-phones-round-syncs-with-its-backup.md#not-decided)):
+
+- Whether a round should reach the backup before the devices where none of them has been seen for a long while (the laptop shut for the weekend): the devices are waited on until the last eight seconds now.
+
+*Later* ([Later](0861-a-phones-round-syncs-with-its-backup.md#later)):
+
+- Tried on the iPhone over days: how often a round reaches the backup in its time, from the round lines.
 
 ## Identity, keys and permissions
 
@@ -1739,12 +1741,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the server-held sign-in again should ask the server by the identity (an ask naming the person), so that the wrong account is never offered on its page, rather than refused after.
 
-### [0738](0738-a-lost-identity-succeeded.md) A lost identity succeeded by a new one
-
-*Not decided* ([Not decided](0738-a-lost-identity-succeeded.md#not-decided)):
-
-- A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
-
 ### [0743](0743-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
 
 *Later* ([Later](0743-the-keys-in-a-signer-of-their-own.md#later)):
@@ -1818,7 +1814,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
 
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
-- Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
 
 ### [0828](0828-one-recovery-pushed-or-pulled.md) One recovery, pushed or pulled
 
@@ -1850,6 +1845,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0863-a-recovered-copy-waits-for-the-spaces-you-read.md#later)):
 
 - A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not say whether a space has any.
+### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
+
+*Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
+
+- Whether a claim handed back should say so to those who stay (the `founded` record still shows it as made in the owner's place, contesting it).
+
+*Later* ([Later](0862-an-owner-who-lost-everything-and-what-comes-back.md#later)):
+
+- Your settings for someone with no server: carried sealed by members' devices too (each device then holds each colleague's), or pushed to a personal backup and taken from it at the recovery door by its address.
+- The hand-back link tried in the app end to end (the claim dialog's step, People), not only by the host's test.
 
 ## Hosts, hubs and servers
 
@@ -2003,7 +2008,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0726-workspaces-opened-in-turn.md#not-decided)):
 
 - Whether a workspace is served before it starts syncing with its devices (the 1.1 s), which a document opened meanwhile would then join live editing without: to measure on the phone with the steps' times first.
-- Two workspaces on the owner's iPhone began settling in a new base and stopped for good, again and again every second or two (`peers: settling begun again … stopped for good`), work that never ends while the app runs:…
 
 ### [0742](0742-disk-use-in-settings-host.md) Disk use in Settings › Host
 

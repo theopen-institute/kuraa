@@ -1775,6 +1775,25 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.bringInFrom(name);
   }
 
+  /**
+   * A round in the background (a phone woken to sync, 0327): synced with its personal backups within `ms`, once its
+   * devices have had their turn (0383's Not done, 0861). Fetched, merged and pushed, as the backups' clock does; only
+   * pushed while saving data, as that clock then stops and a save's push still goes; nothing while offline. Null where
+   * this workspace keeps no backup here.
+   */
+  async backupRound(ms: number): Promise<{ backups: number; synced: number } | null> {
+    if (!this.backups || ms <= 0) return null;
+    const b = this.budget.budget();
+    if (!b.online) return null;
+    const r = await this.backups.syncWithin(ms, b.data !== 'save');
+    return r.backups ? r : null;
+  }
+
+  /** Whether this workspace keeps a personal backup here (a round in the background leaves it time: 0861). */
+  async keepsBackups(): Promise<boolean> {
+    return !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+  }
+
   /** Sync: commit, then bring in the work of connected devices, and sync with the online copies. */
   syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }> {
     return this.integrator.syncNow();

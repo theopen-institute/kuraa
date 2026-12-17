@@ -160,6 +160,43 @@ describe('a workspace founded again (0688, 0689)', () => {
     await until(async () => !(await a.host.peers!.node.identity.links()).some((l) => l.place), 15_000, 'the link’s place let go of');
     await until(async () => (await a.host.peers!.people()).people.find((p) => p.id === boNew)?.continues?.id === bo, 15_000, 'shown as continuing Bo');
   }, 120_000);
+
+  it('a member claims it for an owner who lost everything, and hands it back to their new identity by a link: the owner’s places and role theirs as they join (0862)', async () => {
+    const { a, b } = await pair();
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    mkdirSync(join(a.host.dir, 'field'), { recursive: true });
+    await a.host.peers!.setGroupRole('field', ada, 'member');
+    await a.host.peers!.setPermissions('field/', { write: [ada], read: [ada, bo] });
+    await until(async () => (await b.host.peers!.node.policy()).policy.mayWrite(ada, 'field/day.md') && !(await b.host.peers!.node.policy()).policy.mayWrite(bo, 'field/day.md'), 15_000, 'Bo sees field as Ada’s');
+    // Not before a claim, nor by anyone but its owner.
+    await expect(b.host.peers!.inviteLink({ hours: 24, once: false, owner: true })).rejects.toThrow('Only the owner of this claim');
+    // Bo, a member, claims it in Ada's place, contesting it (0753): nothing of hers swapped to him.
+    await b.host.fork();
+    expect((await b.host.peers!.people()).handBack).toEqual({ owner: { id: ada, name: 'Ada' } });
+    const link = await b.host.peers!.inviteLink({ hours: 24, once: false, owner: true });
+    expect(decodeLink(link).once).toBe(true);
+    expect((await b.host.peers!.people()).handBack?.invited).toBeGreaterThan(0);
+    // Ada's new identity joins by it, on a new computer of hers.
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-n-'));
+    dirs.push(parent);
+    const dirN = join(parent, 'notes');
+    await joinWorkspace({ dir: dirN, invitation: link, name: 'ada-again', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const n = await start(dirN);
+    const adaNew = (await n.host.peers!.node.me())!.id;
+    await until(async () => {
+      const p = (await b.host.peers!.node.policy()).policy;
+      return p.owner === adaNew && p.role(adaNew, 'field') === 'member' && p.mayWrite(adaNew, 'field/day.md');
+    }, 30_000, 'the claim handed to Ada’s new identity: her places and the owner’s role');
+    const { policy } = await b.host.peers!.node.policy();
+    expect(policy.role(bo)).toBe('admin');
+    expect(policy.mayWrite(bo, 'field/day.md')).toBe(false);
+    expect(policy.readFor('field/day.md')?.audience).toEqual(expect.arrayContaining([adaNew, bo]));
+    // Given once, and no longer Bo's to hand on.
+    await until(async () => !(await b.host.peers!.node.identity.links()).some((l) => l.owner), 15_000, 'the link’s hand-back let go of');
+    expect((await b.host.peers!.people()).handBack).toBeUndefined();
+    await until(async () => (await n.host.peers!.node.policy()).policy.owner === adaNew, 30_000, 'Ada’s new computer sees her its owner');
+  }, 120_000);
 });
 
 describe('equal members, and forks', () => {

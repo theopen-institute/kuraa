@@ -243,9 +243,9 @@ async function main(): Promise<void> {
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
   // Woken in the background by the app, which the system gave a little time to sync (0327), or by a push (0400): every
-  // workspace's devices reached, waited on until they and it have taken each other's work, then everything saved and
-  // let go of again, all before Bare's deadline (in ms), when it idles. Everyone's signed in (0479), side by side in the
-  // time given. The app told how it went, which ends its time.
+  // workspace's devices reached, waited on until they and it have taken each other's work, and its personal backups
+  // synced with (0861), then everything saved and let go of again, all before Bare's deadline (in ms), when it idles.
+  // Everyone's signed in (0479), side by side in the time given. The app told how it went, which ends its time.
   let rounding = false;
   bare?.on?.('wakeup', (deadline) => {
     if (rounding) return;
@@ -260,7 +260,7 @@ async function main(): Promise<void> {
         await Promise.all(hubs.map(async (h) => {
           const round = await h.hub.round(within);
           const whose = hubs.length > 1 ? `${h.hub.root}: ` : '';
-          say(`${whose}synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)`);
+          say(`${whose}synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)${round.backups ? `; ${round.backedUp} of ${round.backups} synced with their backups` : ''}`);
         }));
       } catch (e) {
         say(`could not sync: ${(e as Error).message}`);

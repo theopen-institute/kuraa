@@ -136,6 +136,8 @@ function start() {
           <p class="menu-facts">{{ S.settings.recoverAddressAbout }}</p>
         </div>
         <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.members ?? [], found.workspaces.length) }}</p>
+        <!-- Found, with no settings among it (0862): a member's device keeps none, only a server of yours does (0828, 0830). -->
+        <p v-if="found && !found.settings" class="menu-facts" data-testid="welcome-recover-no-settings">{{ S.settings.recoverNoSettings }}</p>
         <RecoveryPanel :preview="findYours" :recover="recoverYours" :action="S.settings.recoverAction" tid="welcome-recover" @recovered="arrivedHere" />
       </template>
       <template v-else-if="person.account">

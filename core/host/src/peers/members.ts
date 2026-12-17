@@ -15,7 +15,7 @@ import { foundedMessage, joinedMessage, sign, type MemberRecord } from './record
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
-import { carryOverSpaces, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { carryOverSpaces, continuing, handBack, mayGivePlace, mayHandBack, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
@@ -87,6 +87,12 @@ export interface PeopleInfo {
    * (0689), and places to give back to those who came to the workspace founded again (0688). Never done by themselves.
    */
   proposed?: { spaces: number; places: number };
+  /**
+   * A claim of ownership this person made in the place of an owner who is not them (0753), and owns still: the owner,
+   * whose new identity a link for one person hands it back to (0862), by their name where known; `invited`, when a link
+   * of this device's for it, not used or expired yet, was made.
+   */
+  handBack?: { owner: { id: string; name: string | null }; invited?: number };
   /**
    * Sealed (0073, *Decided* 15): each space read by its readers alone, servers carrying it unread; `ownerReads`, the owner
    * reads everything too, by the workspace's rule (step 5). Absent: the owner, and the servers, read everything (0110).
@@ -162,7 +168,7 @@ export class Members {
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */
-  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string }): Promise<string> {
+  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }): Promise<string> {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
@@ -172,10 +178,19 @@ export class Members {
       const why = mayGivePlace(policy, await this.node.identity.policyEntries(), me, o.place);
       if (why) throw new NotAllowed(why);
     }
+    // A claim made in the place of its owner, handed back to their new identity (0862): the claim's owner's to give, now.
+    let owner: string | undefined;
+    if (o.owner) {
+      const { policy, me } = await this.node.policy();
+      const here = (await this.founded()).here;
+      const why = mayHandBack(policy, me, here);
+      if (why) throw new NotAllowed(why);
+      owner = here!.owner!;
+    }
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
-    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}) } : undefined;
+    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}), ...(owner ? { owner } : {}) } : undefined;
     // A link for a server (0099), or to invite someone back in a place (0738), lets one in.
-    const made = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place, await this.node.linkHints(), grant);
+    const made = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place || !!owner, await this.node.linkHints(), grant);
     // Its holder reads the workspace's own history at once, whoever is online (0757): in a sealed workspace, for a person.
     const link = o.role === 'server' ? made : await this.historyKeyed(made);
     // On record, so every member announces its topic while it lets people in (0050).
@@ -388,6 +403,9 @@ export class Members {
       return waits.length ? { waitsForYou: waits } : {};
     };
     const proposed = policy.founded ? await this.proposals() : { spaces: 0, places: 0 };
+    // A claim made in the place of its owner, yours still, to hand back to their new identity (0862).
+    const handing = !mayHandBack(policy, me, here) ? here!.owner! : null;
+    const handLink = handing ? (await id.links()).filter((l) => l.owner === handing && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).at(-1) : undefined;
     return {
       founded: policy.founded,
       changers: changers.state,
@@ -399,6 +417,7 @@ export class Members {
       ...(stillBefore.length ? { stillBefore: stillBefore.map(named) } : {}),
       ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, genesis: c.genesis, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
+      ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads } } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);
@@ -543,12 +562,32 @@ export class Members {
     }
   }
 
+  /**
+   * A claim made in the place of its owner handed back to their new identity, `next`, in it now (0862, continuity.ts's
+   * handBack): the places the claim kept for the owner, then the owner's role.
+   */
+  async handBack(next: string): Promise<Recognised> {
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
+    const here = (await this.founded()).here;
+    try {
+      const { policy, me } = await this.node.policy();
+      const why = mayHandBack(policy, me, here);
+      if (why) throw new NotAllowed(why);
+      const r = await handBack(this.continuityWork(), (who) => this.makeOwner(who), here!, next);
+      await this.node.membersChanged();
+      return r;
+    } catch (e) {
+      throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
+    }
+  }
+
   /** Giving places by links (givePlacesByLinks), one run at a time. */
   private givingByLinks: Promise<void> | null = null;
 
   /**
    * The places this device's links invited people back in (0738) given, as their joins count: whoever joined by one takes
-   * the place of the one it names (recognise, 0686). Each once; a place no longer this person's to give let go of.
+   * the place of the one it names (recognise, 0686); and a claim handed back to its owner by one (0862). Each once; a
+   * place no longer this person's to give let go of.
    */
   givePlacesByLinks(): Promise<void> {
     return (this.givingByLinks ??= (async () => {
@@ -563,6 +602,19 @@ export class Members {
           }
           if (!next) continue;
           await this.recognise(l.place!, next).catch((e: Error) => this.node.log(`peers: could not give a place by its link: ${e.message}`));
+          await id.placeDone(l.id);
+        }
+        // A claim handed back to its owner's new identity by a link (0862): theirs as their join counts, each once.
+        for (const l of (await id.links()).filter((x) => x.owner)) {
+          const { policy, me } = await this.node.policy();
+          const here = (await this.founded()).here;
+          if (mayHandBack(policy, me, here) || here!.owner !== l.owner) {
+            await id.placeDone(l.id);
+            continue;
+          }
+          const next = policy.usedBy.get(l.id);
+          if (!next) continue;
+          await this.handBack(next).catch((e: Error) => this.node.log(`peers: could not hand the claim back by its link: ${e.message}`));
           await id.placeDone(l.id);
         }
       } finally {

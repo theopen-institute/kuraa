@@ -8,6 +8,7 @@ import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import { continuesMessage, sign, type MemberRecord } from './records.js';
 import type { SigningKey } from '../signer.js';
+import type { Founding } from './founding.js';
 
 /** What recognising someone reaches of the workspace (Members gives it). */
 export interface ContinuityWork {
@@ -167,4 +168,57 @@ export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entrie
   const carry = await spacesToCarry(w);
   for (const s of carry) await w.space(s.id, s.audience);
   return carry.length;
+}
+
+/**
+ * Why `me` may not hand this workspace's ownership on to its claimed owner's new identity (0862); null where they may:
+ * they own a claim made in the place of an owner who is not them and was not reclaimed (`here`, founding.ts), which no
+ * hand-back has passed on yet (they own it still).
+ */
+export function mayHandBack(policy: Policy, me: string | null, here: Founding | null): string | null {
+  if (!policy.founded || !me || !policy.isOwner(me)) return 'Only the owner of this claim hands it on';
+  if (!here?.owner || here.reclaims || here.owner === me) return 'This workspace was not claimed in the place of someone else';
+  return null;
+}
+
+/**
+ * Hand a claim made in the place of an owner who lost every device back to their new identity, `next`, once in it (0862):
+ * the places the claim kept for the owner given to `next` (each group they were in, with the same role), named
+ * wherever a permission or space you may change names the owner, then the owner's role given to `next` (you stay an
+ * admin). As recognise does for anyone else (0686), by the policy's own operations; the owner is in no group of the
+ * claim, so no one is taken out.
+ */
+export async function handBack(w: ContinuityWork, owner: (next: string) => Promise<void>, here: Founding, next: string): Promise<Recognised> {
+  const { policy, me } = await w.policy();
+  const why = mayHandBack(policy, me, here);
+  if (why) throw new Error(why);
+  const lost = here.owner!;
+  if (next === me || next === lost) throw new Error('Choose someone else: the claim is handed to the owner’s new identity');
+  if (!policy.role(next)) throw new Error('Whoever takes it must be in the workspace: invite them first');
+  const rank = (r: Role | undefined) => (r === 'admin' ? 2 : r === 'member' ? 1 : 0);
+  // The workspace first: another group takes only someone in it.
+  const kept = here.roles.filter(([, who]) => who === lost).sort(([a], [b]) => (a === WORKSPACE ? -1 : b === WORKSPACE ? 1 : a < b ? -1 : 1));
+  for (const [group, , role] of kept) {
+    const now = await w.policy();
+    if (rank(now.policy.groups.get(group)?.get(next)) >= rank(role)) continue;
+    await w.op({ t: 'grant', group, who: next, role });
+  }
+  const swap = (list: string[] | undefined) => (list?.includes(lost) ? [...new Set(list.map((x) => (x === lost ? next : x)))].sort() : list);
+  for (const [path, p] of policy.perms) {
+    if (!p.write?.includes(lost) && !p.read?.includes(lost)) continue;
+    const write = swap(p.write);
+    const read = swap(p.read);
+    await w.op({ t: 'perm', path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) });
+  }
+  let spacesLeft = 0;
+  for (const [id, s] of policy.spaces) {
+    if (!s.audience.includes(lost)) continue;
+    if (!policy.mayChangeSpace(me, id)) {
+      spacesLeft++;
+      continue;
+    }
+    await w.space(id, swap(s.audience)!);
+  }
+  await owner(next);
+  return { spacesLeft };
 }

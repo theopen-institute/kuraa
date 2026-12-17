@@ -425,7 +425,7 @@ export const peopleStrings = {
     /** Someone here who lost their identity, invited back in their place by a link (0738), on their page. */
     inviteBack: 'Lost their identity key?',
     /** The owner's page (0753): their place is never given; a claim is how ownership passes. */
-    ownerLost: (name: string) => `${name}’s place as owner can’t be given to anyone. The workspace goes on without them, but no one can make admins or do what only the owner may. If that is needed, anyone may claim ownership: a new beginning of the workspace, which the others choose whether to join.`,
+    ownerLost: (name: string) => `${name}’s place as owner can’t be given to anyone. The workspace goes on without them, but no one can make admins or do what only the owner may. If that is needed, anyone may claim ownership: a new beginning of the workspace, which the others choose whether to join. If ${name} lost every device and their recovery key, claim it for them: once it is claimed, invite their new identity key back as its owner.`,
     inviteBackAbout: (name: string) => `If ${name} lost their identity key and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity key is taken out.`,
     inviteBackButton: 'Invite back in their place…',
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
@@ -509,6 +509,13 @@ export const peopleStrings = {
     folded: (count: number) => (count === 1 ? 'Claims of ownership (1)' : `Claims of ownership (${count})`),
     someone: 'Someone',
     waitsForYou: (paths: string[]) => `Sealed, ${list(paths)} ${paths.length === 1 ? 'comes' : 'come'} along to it only if you move over, as no one there reads ${paths.length === 1 ? 'it' : 'them'} yet.`,
+    /** A claim made in the place of an owner who lost every device, handed back to their new identity (0862). */
+    handBackHead: (owner: string) => `Claimed for ${owner}?`,
+    handBackAbout: (owner: string) => `If you claimed it for ${owner}, who lost every device and their recovery key, invite their new identity key back as its owner: whoever joins by this link takes the places ${owner} had, and the owner’s role. You stay an admin.`,
+    handBackButton: (owner: string) => `Invite ${owner} back as its owner…`,
+    handBackAsk: (owner: string) => `Make a link that makes whoever joins by it this workspace’s owner, in place of you? Send it only to ${owner}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
+    handBackConfirm: 'Make the link',
+    handBackInvited: (when: string) => `A link to hand it back was made ${when} and hasn’t been used yet. Make another only if that one was lost.`,
     stillBefore: (names: string[]) => `${list(names)} ${names.length === 1 ? 'is' : 'are'} still in the workspace before: send ${names.length === 1 ? 'them an invite link' : 'each an invite link'} to move over, with their place offered back.`,
   }, 'claim'),
 };

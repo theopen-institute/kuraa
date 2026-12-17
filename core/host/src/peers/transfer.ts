@@ -6,8 +6,8 @@
 import { statfs } from 'node:fs/promises';
 import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
-import type { Repository } from '../repository.js';
-import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
+import type { Quarantine, Repository } from '../repository.js';
+import { fetchPack, fetchWhole, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
@@ -220,6 +220,7 @@ export class GitTransfer {
         if (plain.length && whole) for (const [oid, b] of (await this.askWholeCopies('get', plain.map(where))).bytes) got.set(oid, b);
         return got;
       },
+      ...(whole ? { history: (space: string) => this.wholeHistory(space) } : {}),
       prove: async (asked) => {
         const plain = asked.filter((a) => !a.item.sealed);
         const blocks = asked.flatMap((a): BlocksAsked[] => {
@@ -248,6 +249,35 @@ export class GitTransfer {
           }
         : {}),
     };
+  }
+
+  /**
+   * The whole of a space's history ('' for the workspace's own) from a whole copy (0860), each linked in turn (servers
+   * that read first) until one gives it: by a pack asked with nothing said to be had here, so that it leaves out nothing
+   * this device's damaged copy lacks. Bounded by the room on the disk; past versions of large files left out where this
+   * device lets them go (0769). Null where none gave it.
+   */
+  async wholeHistory(space: string): Promise<Quarantine | null> {
+    const server = (key: string) => this.ctx.can(key, 'wholeCopy');
+    const copies = [...this.ctx.links().values()]
+      .filter((l) => this.linked(l.key) && (server(l.key) || !!this.ctx.mayBeWholeCopy?.(l.key)))
+      .sort((x, y) => Number(server(y.key)) - Number(server(x.key)));
+    if (!copies.length) return null;
+    const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
+    const room = Math.max(0, free - MIN_FREE_BYTES);
+    const want = space ? `${SPACES}${space}/heads/` : 'refs/heads/';
+    const leaveOut = this.ctx.fullHistory?.() === false ? LARGE_FILE_BYTES : undefined;
+    for (const link of copies) {
+      try {
+        const held = await fetchWhole(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), {
+          want, maxBytes: Math.min(this.maxFetchBytes, room), maxObjectBytes: room, timeoutMs: 30 * 60_000, ...(leaveOut ? { leaveOut } : {}),
+        });
+        if (held) return held;
+      } catch (e) {
+        if (!this.ctx.closing()) this.ctx.log(`peers: the whole history from ${link.key.slice(0, 8)}: ${(e as Error).message}`);
+      }
+    }
+    return null;
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();

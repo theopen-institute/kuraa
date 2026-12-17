@@ -76,6 +76,8 @@ export const settingsStrings = {
       const where = [...servers, ...members.map((m) => `a device of ${m}’s`)];
       return `Found ${list(where)}${workspaces ? `, with ${workspaces === 1 ? 'one workspace' : `${workspaces} workspaces`} of yours` : ''}.`;
     },
+    /** 0862: found, but no server of yours keeps your settings (a member's device keeps only workspaces, 0828). */
+    recoverNoSettings: 'Your settings don’t come back from here: none of what answered keeps them, and only a server of yours does. Your workspaces come back; your preferences start afresh, and your credentials (sign-ins to other services) are entered again.',
     recoverAction: 'Recover',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
@@ -299,6 +301,8 @@ export const settingsStrings = {
     legend: 'Health',
     hint: 'How the workspace stands: anything keeping it from syncing or settling as it should, and anything unusual in its records. Only its owner and admins see this.',
     allWell: 'All well',
+    /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
+    yoursAlone: 'Only your own devices keep this workspace: no one else is in it, and no server or personal backup holds a copy. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy somewhere else.',
     connected: message('{online} of {count, plural, one {# device} other {# devices}} connected', 'online', 'count'),
     settled: 'all changes to who is in it settled',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),

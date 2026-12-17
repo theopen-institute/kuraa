@@ -16,6 +16,13 @@ const MOST_PAGES = 100;
 /** How long a request is waited on. */
 const WAIT_MS = 60_000;
 
+/**
+ * Where Ghost itself puts images besides the site (0871): photos chosen in its Unsplash picker, and its own stock
+ * images. Kept beside their documents like the site's; an image a writer embedded from anywhere else is shown from there.
+ * The manifest's `hosts` says them too.
+ */
+export const IMAGE_HOSTS = ['images.unsplash.com', 'static.ghost.org'];
+
 type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 /** A key as Ghost gives it: its id, a colon, its secret in hex. */
@@ -215,7 +222,7 @@ export function ghostSite(address: string, key: string, fetch: Fetch, now: () =>
         const u = new URL(url, api.base);
         // An image at the site's public address, where Ghost Admin is elsewhere: asked of Admin's host, which serves it too.
         if (u.host !== api.site && publicAt && u.host === new URL(publicAt).host) u.host = api.site;
-        if (u.host !== api.site) return null;
+        if (u.host !== api.site && !IMAGE_HOSTS.includes(u.host)) return null;
         const res = await fetch(u, { signal: AbortSignal.timeout(WAIT_MS) });
         if (!res.ok) return null;
         return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') };

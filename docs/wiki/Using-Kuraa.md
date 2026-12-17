@@ -170,7 +170,7 @@ Admin API key of a custom integration given on *Ghost*'s page in Settings › Co
 **Sites**' panel, on its page there, links the site to the whole workspace or to a folder of it. The place then holds
 the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
 pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
-authors and date, with its images kept beside it and Ghost's own record of it (its HTML, its Lexical, every field)
+authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
 among them; and the site's details, settings, tags, staff (without their addresses), newsletters, tiers and offers in
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
 when you press **Keep in step now**, and what you change in those folders is put back; the place's other folders are

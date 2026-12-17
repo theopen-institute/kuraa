@@ -63,9 +63,20 @@ Its header carries what Kuraa's documents already carry: its title; Document det
 Scheduled, Sent), `keywords` (its tags) and `synopsis` (its excerpt); Pandoc's `author` and `date`; `image` and `url`;
 and the link's own fields (`kuraa-ghost-document`, `kuraa-ghost-site`, who linked it). Its body is the site's HTML made
 Pandoc's Markdown by the host's converter (pandoc.wasm), kept as raw HTML where that fails. Beside it, in its own files,
-the images it shows that are on the site's host, and the site's record of it whole (`ghost.json`: its HTML, its Lexical,
+the images it shows, and the site's record of it whole (`ghost.json`: its HTML, its Lexical,
 every field), so that nothing of it is lost to the Markdown and the site could be made again from it. The site's own
 files (its details, settings, tags, staff, newsletters, tiers, offers) are JSON in *Site/*.
+
+### Images stay with the documents
+
+A document's images are kept beside it, and its text shows them from there, wherever the site keeps them: on its own
+host, and where its kind itself puts them (for Ghost, photos chosen in its Unsplash picker, `images.unsplash.com`, and
+its stock images, `static.ghost.org`, which the component declares as hosts it reaches). The owner, trying step 1 on
+their site, whose images missing were all Unsplash photos: *"They should stay with the files."* An image is named by
+its address, ending as the image does where the address does not say (Unsplash's). Documents made before this are made
+again once (each kept with the way it was made, `MADE`). An image a writer embedded from any other site stays shown
+from there, and its place says so: reaching any host would need a way for a feature to fetch an image from anywhere,
+which 0417 §9 does not give.
 
 ### Kept in step one way, by the linker's Kuraa
 
@@ -129,6 +140,8 @@ kind's.
 - Members: whether at all, and where (step 3).
 - Images at the site's public address where Ghost Admin is on another host and redirects there: refused as a redirect
   elsewhere, so shown from the site.
+- Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host,
+  without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
 
 ## Later

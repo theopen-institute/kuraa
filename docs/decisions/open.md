@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-304 not decided and 397 left for later, in 331 records.
+305 not decided and 397 left for later, in 331 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 114
+- [Reading and research](#reading-and-research): 115
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
@@ -629,6 +629,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether drafts belong in a backup by default, or only on the person's word.
 - Members: whether at all, and where (step 3).
 - Images at the site's public address where Ghost Admin is on another host and redirects there: refused as a redirect elsewhere, so shown from the site.
+- Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host, without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
 
 *Later* ([Later](0871-a-site-linked-whole.md#later)):

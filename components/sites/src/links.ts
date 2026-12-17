@@ -17,7 +17,7 @@
 // true })`), ten a batch, as many as five minutes allow, the rest at the next round.
 import type { Json, NewFile, OutsideLinks, OutsideLinkView, Person, WorkspaceContext } from '@kuraa-writer/host-kit';
 import { LINKED_DOCUMENTS_SERVICE } from '@kuraa-writer/host-kit';
-import { byView, fieldIn, linkerFields, linkerOf, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
+import { byView, fieldIn, linkerFields, linkerOf, sniffImage, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { SiteConnection, SiteConnections, SiteDocument, SiteKindView, SiteLinkView, SiteListed } from './contract.js';
 import { documentField, documentText, fileName, fileNameOf, headerValue, htmlPage, imagesIn, keepable, MOST_IMAGES, placeName, rawHtml, siteField, withImagesHere } from './writing.js';
 
@@ -77,7 +77,14 @@ const overlap = (a: string, b: string) => a === b || !a || !b || a.startsWith(`$
 type State = SiteLinkView['state'];
 interface Status { state: State; why: string[]; at: string | null; documents: number; waiting: number }
 
-/** What a link last had in step, on the linker's computer: each document's version there and path here. */
+/**
+ * How documents are made here (`made`): kept with the version each was written from, so that a document made before a
+ * change to how they are made (Ghost's Unsplash images kept beside it, 2) is made again once, though the site's is the same.
+ */
+const MADE = 2;
+const written = (version: string) => `${MADE}:${version}`;
+
+/** What a link last had in step, on the linker's computer: each document's version there (`written`) and path here. */
 interface Seen {
   docs: Record<string, { version: string; path: string }>;
 }
@@ -175,7 +182,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
         notKept++;
         continue;
       }
-      const name = fileNameOf(url, taken);
+      const name = fileNameOf(url, taken, sniffImage(got.bytes));
       taken.add(name);
       files.push({ name, bytes: got.bytes });
       here.set(url, `${own}/${name}`);
@@ -263,8 +270,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
           continue;
         }
       }
-      if (seen?.docs[x.id]?.version !== x.version) toWrite.push({ x, path: at, make: false });
-      else next.docs[x.id] = { version: x.version, path: at };
+      if (seen?.docs[x.id]?.version !== written(x.version)) toWrite.push({ x, path: at, make: false });
+      else next.docs[x.id] = { version: written(x.version), path: at };
     }
 
     // Gone from the site two rounds running: taken away here, as the file tree deletes (undoable).
@@ -298,7 +305,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
         if (!m.converted) unconverted++;
         if (b.make) creates.push({ path: b.path, text: m.text }, ...m.files.map((f) => ({ path: `${b.path}.files/${f.name}`, bytes: f.bytes })));
         else await ctx.edit(b.path, () => m.text, { message: `From ${label}: ${d.title}`, files: m.files.map((f) => ({ name: f.name, data: f.bytes })) });
-        next.docs[d.id] = { version: d.version, path: b.path };
+        next.docs[d.id] = { version: written(d.version), path: b.path };
       }
       if (creates.length) {
         const n = creates.filter((f) => f.text !== undefined).length;
@@ -311,7 +318,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       const was = seen?.docs[b.x.id];
       if (was && !b.make) next.docs[b.x.id] = { version: was.version, path: b.path };
     }
-    if (notKept) why.push(`${notKept === 1 ? 'An image' : `${notKept} images`} not kept here: not on the site itself, or not an image Kuraa keeps. ${notKept === 1 ? 'It is' : 'They are'} shown from where ${notKept === 1 ? 'it is' : 'they are'}.`);
+    if (notKept) why.push(`${notKept === 1 ? 'An image' : `${notKept} images`} not kept here: not on the site or where it keeps its images, or not an image Kuraa keeps. ${notKept === 1 ? 'It is' : 'They are'} shown from where ${notKept === 1 ? 'it is' : 'they are'}.`);
     if (unconverted) why.push(`${unconverted === 1 ? 'A document is' : `${unconverted} documents are`} kept as the site’s HTML: it could not be made Markdown here.`);
     const waiting = toWrite.length - done;
     said(l.path, { state: waiting ? 'filling' : 'in-step', why, documents: Object.keys(next.docs).length, waiting });

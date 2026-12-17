@@ -45,7 +45,7 @@ function site(o: { posts?: Record<string, unknown>[]; pages?: Record<string, unk
   const fetch = async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     asked.push(url);
-    if (url.pathname.startsWith('/content/images/')) return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), { headers: { 'content-type': 'image/jpeg' } });
+    if (url.pathname.startsWith('/content/images/') || url.host === 'images.unsplash.com') return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), { headers: { 'content-type': 'image/jpeg' } });
     const auth = verified(new Headers(init?.headers).get('authorization'));
     if (!url.pathname.startsWith('/ghost/api/admin/')) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/html' } });
     if (!auth || auth.body.aud !== '/admin/' || auth.head.kid !== ID) return json({ errors: [{ message: 'Invalid token' }] }, 401);
@@ -108,16 +108,19 @@ describe('Ghost’s Admin API (0871)', () => {
     expect(files.find((f) => f.name === 'staff.json')!.text).not.toMatch(/ana@example\.org/);
   });
 
-  it('gives an image on the site’s own host, or its public one as asked of Admin’s, and none elsewhere', async () => {
+  it('gives an image on the site’s own host, or its public one as asked of Admin’s, or Ghost’s Unsplash, and none elsewhere', async () => {
     const { fetch, asked } = site();
     const s = ghostSite(ADMIN, KEY, fetch);
     await s.files();
     expect((await s.asset(`${ADMIN}/content/images/a.jpg`))?.bytes).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
     expect(await s.asset('https://blog.example.org/content/images/b.jpg')).not.toBeNull();
     expect(asked.at(-1)!.href).toBe(`${ADMIN}/content/images/b.jpg`);
-    expect(await s.asset('https://images.unsplash.com/photo.jpg')).toBeNull();
-    // Images are asked without the key.
-    expect(asked.filter((u) => u.pathname.startsWith('/content/'))).toHaveLength(2);
+    // A photo chosen in Ghost's Unsplash picker, as Ghost gives its address.
+    expect(await s.asset('https://images.unsplash.com/photo-1623705267758-3894ca32651e?crop=entropy&fm=jpg&w=2000')).not.toBeNull();
+    expect(await s.asset('https://elsewhere.example.net/photo.jpg')).toBeNull();
+    // Images are asked without the key, and nothing elsewhere is asked at all.
+    expect(asked.filter((u) => u.pathname.startsWith('/content/') || u.host === 'images.unsplash.com')).toHaveLength(3);
+    expect(asked.some((u) => u.host === 'elsewhere.example.net')).toBe(false);
   });
 
   it('lays a post out by the year it was published, a draft among the drafts, a page at the top', () => {

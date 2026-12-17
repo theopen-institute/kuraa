@@ -28,6 +28,9 @@ describe('a site’s document written here (0871)', () => {
     expect(fileNameOf('https://s.org/content/images/2024/a.jpg', taken)).toBe('a-3.jpg');
     expect(fileNameOf('https://s.org/content/images/my%20photo.jpg', new Set())).toBe('my-photo.jpg');
     expect(fileNameOf('https://s.org/', new Set())).toBe('untitled');
+    // An address that does not say what it is ends as the image does; one that says it is left so.
+    expect(fileNameOf('https://images.unsplash.com/photo-1623705267758?fm=jpg&w=2000', new Set(), 'jpg')).toBe('photo-1623705267758.jpg');
+    expect(fileNameOf('https://s.org/content/images/a.png', new Set(), 'png')).toBe('a.png');
   });
 
   it('writes a header people and YAML read, leaving out what is empty, and reads its fields back', () => {

@@ -26,6 +26,10 @@
       "kuraa.host.credentials": "1.2",
       "sites.kinds": "1.0"
     },
+    "hosts": [
+      "images.unsplash.com",
+      "static.ghost.org"
+    ],
     "may": [
       "network"
     ]

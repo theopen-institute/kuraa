@@ -32,15 +32,19 @@ export function imagesIn(html: string): string[] {
   return out;
 }
 
-/** A name for a file kept beside a document, from its address: its last part, made safe, not among `taken`. */
-export function fileNameOf(url: string, taken: ReadonlySet<string>): string {
+/**
+ * A name for a file kept beside a document, from its address: its last part, made safe, not among `taken`; ending as its
+ * `type` does where the address does not say it (Unsplash's: `photo-1623…?fm=jpg`).
+ */
+export function fileNameOf(url: string, taken: ReadonlySet<string>, type: string | null = null): string {
   let last: string;
   try {
     last = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '');
   } catch {
     last = url.split(/[?#]/)[0]!.split('/').pop() ?? '';
   }
-  const base = fileName(last).replace(/\s+/g, '-') || 'image';
+  let base = fileName(last).replace(/\s+/g, '-') || 'image';
+  if (type && !/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(base)) base = `${base}.${type}`;
   if (!taken.has(base)) return base;
   const dot = base.lastIndexOf('.');
   const [stem, ext] = dot > 0 ? [base.slice(0, dot), base.slice(dot)] : [base, ''];

@@ -513,6 +513,9 @@ export class PeerNode {
     this.keepBase();
     if (!(await this.transport.start(steps))) return;
     this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
+    // Joined by a link carrying a key to the workspace's own history (0757): tried as it starts, not only as keys or
+    // members change, since a join keeps every record it was given and the device may hear nothing new for a while.
+    if (!this.o.joining) void this.history.historyFromLink().catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /** Dial a device for a while (reach.ts, dial): as the node and the tests ask. */

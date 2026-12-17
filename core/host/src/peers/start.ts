@@ -25,6 +25,7 @@ export function startStateOf(p: Policy, base?: string | null): StartState {
     ...(base ? { base } : {}),
     ...(p.sealed ? { sealed: true as const } : {}),
     ...(p.sealed && p.ownerReads ? { ownerReads: true as const } : {}),
+    ...(p.sealed && p.sealedRefs ? { sealedRefs: true as const } : {}),
   };
 }
 
@@ -55,6 +56,8 @@ export function foundedState(old: Policy, person: string, swap: string | null): 
   });
   if (old.sealed) state.sealed = true;
   if (old.sealed && old.ownerReads) state.ownerReads = true;
+  // Carried as it was (0868): a workspace founded again is not switched to the other way.
+  if (old.sealed && old.sealedRefs) state.sealedRefs = true;
   return state;
 }
 

@@ -399,6 +399,8 @@ export const settingsStrings = {
     clashes: message('{count, plural, one {# change} other {# changes}} did not count, as another came first', 'count'),
     sync: 'Sync',
     syncAbout: 'How changes travel: from device to device directly, and to any server or online copy.',
+    /** Its sealed work on refs of its own (0868), chosen as it was made: said experimental, as 0803's choice is. */
+    sealedRefs: 'Sealed work travels on refs of its own, a git-native way that is experimental.',
     noSync: 'It does not sync: it is on this device alone.',
     connectedNow: message('{online} of {count, plural, one {# other device} other {# other devices}} connected now', 'online', 'count'),
     viaLan: message('{count} on this network', 'count'),

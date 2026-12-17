@@ -88,7 +88,7 @@ export interface HubServed {
   readonly renderPage: RenderPage | null;
   newerDataHere(): NewerData | null;
   listing(): HubList;
-  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
+  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string, o?: { sealedRefs?: boolean }): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
   backupOffers(): Promise<BackupOffer[]>;
   remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
   mayDelete(id: string): Promise<string | null>;
@@ -712,13 +712,14 @@ const workspaceRoutes: HubRoute[] = [
     const b = await read(z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
-      body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }),
+      // `sealedRefs` (0868): its sealed work carried on refs of its own, experimental.
+      body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined), sealedRefs: z.boolean().optional() }),
       // `goOn` (0688): a link for a workspace held here founded again, the copy here going on there, as asked.
       // `replaces` (0730): the listed workspace joined again from its own People, whose removed copy the new one replaces.
       joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional(), replaces: z.string().max(200).optional() }),
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
-      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress);
+      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.sealedRefs ? { sealedRefs: true } : {});
       return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
     return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });

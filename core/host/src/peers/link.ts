@@ -131,9 +131,11 @@ export const CONTROL = 'kuraa/control/1';
  * settings key, nor server device's vault so sealed, and carries no such lockbox; it waits for its key, is told a
  * newer Kuraa is out, and syncs as before), and, not yet released then, 0806's step 4 (a backup key's X-Wing half, said
  * by a record of a kind an older device drops: it seals for your backup to its X25519 half alone, and makes a new epoch
- * where a newer device sealed one to the X-Wing half).
+ * where a newer device sealed one to the X-Wing half); 30: 0868 (a sealed workspace whose start says `sealedRefs`, its
+ * sealed work carried on refs of its own: an older device would drop the start's field, so judge its start unsigned, and
+ * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone).
  */
-export const PROTOCOL = 29;
+export const PROTOCOL = 30;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -161,8 +163,15 @@ export const MIN_PROTOCOL = 24;
  */
 export const SEALED_PROTOCOL = 27;
 
-/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed. */
-export const minProtocolFor = (sealed: boolean | undefined): number => (sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);
+/**
+ * The oldest protocol synced in within a workspace that carries its sealed work on refs of its own (0868, *Tried
+ * first*, item 4): one that knows the way. Elsewhere SEALED_PROTOCOL or MIN_PROTOCOL still holds.
+ */
+export const SEALED_REFS_PROTOCOL = 30;
+
+/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs. */
+export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean): number =>
+  sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

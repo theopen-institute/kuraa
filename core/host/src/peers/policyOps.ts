@@ -93,6 +93,11 @@ export interface StartState {
   sealed?: true;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: true;
+  /**
+   * Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): chosen when it is founded, and
+   * only then, while the way is experimental. Only in a sealed workspace.
+   */
+  sealedRefs?: true;
 }
 
 /** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
@@ -105,6 +110,7 @@ export function startStateText(s: StartState): string {
     ...(s.base ? { base: s.base } : {}),
     ...(s.sealed ? { sealed: true } : {}),
     ...(s.ownerReads ? { ownerReads: true } : {}),
+    ...(s.sealedRefs ? { sealedRefs: true } : {}),
   });
 }
 
@@ -233,8 +239,10 @@ const startState = z.object({
   base: hexKey.optional(),
   sealed: z.literal(true).optional(),
   ownerReads: z.literal(true).optional(),
+  sealedRefs: z.literal(true).optional(),
 })
-  .refine((s) => !s.ownerReads || s.sealed === true);
+  .refine((s) => !s.ownerReads || s.sealed === true)
+  .refine((s) => !s.sealedRefs || s.sealed === true);
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [

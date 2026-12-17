@@ -235,6 +235,7 @@ export class PeerNode {
       // Those named in its settings, and its own where it keeps its key (a server's, 0850).
       relays: () => this.transport.net.named(),
       sealed: () => !!this.membership.access.policy?.sealed,
+      sealedRefs: () => !!this.membership.access.policy?.sealedRefs,
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),
       hintsFrom: (device) => this.membership.access.hintsFrom(device),

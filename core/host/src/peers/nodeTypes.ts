@@ -70,6 +70,11 @@ export interface NodeOptions extends DeviceFor {
    */
   unsealed?: boolean;
   /**
+   * A workspace made here founded with its sealed work carried on refs of its own, not in pack logs (0868, *Tried
+   * first*): the person's choice where a workspace is made, experimental. Read only as it is founded.
+   */
+  sealedRefs?: boolean;
+  /**
    * Whether this device keeps the current content alone, not the full history: it lets go of past versions of large
    * files (0756), and still carries for others in a sealed workspace, whole (0829). Default: as the device's setting
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
@@ -121,7 +126,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions'> & DeviceFor;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

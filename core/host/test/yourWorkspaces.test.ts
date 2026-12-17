@@ -242,6 +242,24 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     return { h, call, you, home, host };
   }
 
+  it('founds a workspace made with sealed refs chosen so (0868): its start says it, kept on the list until then', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const policyOf = async (id: string) => {
+      const peers = laptop.host(id)?.peers as unknown as { node: { policy(): Promise<{ policy: { founded: boolean; sealed: boolean; sealedRefs: boolean } }> } } | undefined;
+      return peers ? (await peers.node.policy()).policy : null;
+    };
+    const chosen = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealedRefs: true }) });
+    const plain = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Packs' }) });
+    expect([chosen.status, plain.status]).toEqual([201, 201]);
+    await until(async () => !!(await policyOf(chosen.body.workspace.id))?.founded && !!(await policyOf(plain.body.workspace.id))?.founded, 30_000, 'both to be founded');
+    expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: true });
+    expect(await policyOf(plain.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: false });
+    const list = JSON.parse(readFileSync(join(laptop.home, 'workspaces.json'), 'utf8')) as { id: string; sealedRefs?: true }[];
+    expect(list.find((e) => e.id === chosen.body.workspace.id)?.sealedRefs).toBe(true);
+    expect(list.find((e) => e.id === plain.body.workspace.id)?.sealedRefs).toBeUndefined();
+  });
+
   it('lists a workspace made on one for the other, which copies it when asked, with no invite; removed there, off the list', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');

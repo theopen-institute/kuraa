@@ -35,6 +35,8 @@ export interface HellosContext {
   relays(): string[] | undefined;
   /** Whether the workspace is sealed (0073, *Decided* 15), as the policy said when the members last changed. */
   sealed(): boolean;
+  /** Whether its sealed work is carried on refs of its own (0868), as the policy said when the members last changed. */
+  sealedRefs(): boolean;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
   /** Whether a device is told none of the workspace's branches (0757: a server of a sealed workspace). */
@@ -79,8 +81,9 @@ export class Hellos {
     return {
       type: 'hello',
       protocol: PROTOCOL,
-      // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15).
-      minProtocol: minProtocolFor(this.ctx.sealed()),
+      // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15); on sealed refs,
+      // one that knows them (0868).
+      minProtocol: minProtocolFor(this.ctx.sealed(), this.ctx.sealedRefs()),
       ...(version && told ? { version } : {}),
       // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),

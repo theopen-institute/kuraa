@@ -116,6 +116,8 @@ export interface PeerOptions {
   spacesSealedOnly?: boolean;
   /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
   unsealed?: boolean;
+  /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
+  sealedRefs?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: past versions let go of, carrying kept (0756, 0829; NodeOptions.currentContent). */
@@ -517,6 +519,7 @@ export class Peers {
       spacesSealedOnly: this.opts.spacesSealedOnly,
       ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.unsealed ? { unsealed: true } : {}),
+      ...(this.opts.sealedRefs ? { sealedRefs: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...(this.host.device ? { pastVersionsFacts: this.host.device.pastVersions } : {}),
       ...(this.host.pastVersions ? { pastVersions: this.host.pastVersions } : {}),

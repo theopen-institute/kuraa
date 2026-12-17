@@ -45,6 +45,8 @@ export interface SelfContext {
   holdsWorkspace(): boolean;
   /** A workspace made here founded unsealed (NodeOptions.unsealed: your settings' store, a test's). */
   unsealed(): boolean;
+  /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
+  sealedRefs(): boolean;
 }
 
 export class Self {
@@ -172,7 +174,7 @@ export class Self {
     const me = await this.me();
     if (!me) return;
     try {
-      await this.ctx.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh, { unsealed: this.ctx.unsealed() });
+      await this.ctx.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh, { unsealed: this.ctx.unsealed(), sealedRefs: this.ctx.sealedRefs() });
     } catch (e) {
       this.ctx.log(`peers: could not write the workspace's policy down: ${(e as Error).message}`);
     }

@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: sync
 changes: [0073, 0756, 0757, 0769, 0859]
 ---
@@ -11,7 +11,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: decided (2026-12-17).** Step 1 measured, the same day; nothing else is built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; step 2's choice built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -268,7 +268,10 @@ Steps 2 to 6 are built for workspaces that choose sealed refs (*Tried first*), t
 others; step 7 ends the trial.
 
 2. **The choice and the write side:** the workspace's choice in its start, where a workspace is made, labelled, and in
-   Health; the sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
+   Health (**built**: `sealedRefs` in the start, signed, carried by a fresh start and a founding again; *Sealed refs
+   (experimental)* in Add a workspace; said in How it is kept; PROTOCOL 30, such a workspace synced in only from it,
+   `SEALED_REFS_PROTOCOL`; until the steps after are built, such a workspace's sealed work goes on in pack logs); the
+   sealed repository; sealing a pack into `envelope` and `pack/…` blobs; the commit, signed,
    on the device's ref, with its parents (item 3), built on its furthest tip (item 8); the sealed repository repacked in
    housekeeping.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a

@@ -48,6 +48,8 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
+// Its sealed work on refs of its own (0868, *Tried first*): chosen as it is made, off at first, said experimental.
+const sealedRefs = ref(false);
 onMounted(async () => {
   void props.hub.backupOffers().catch(() => []).then((o) => {
     offers.value = o;
@@ -177,6 +179,7 @@ async function submit() {
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
         id,
+        sealedRefs.value ? { sealedRefs: true } : {},
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -298,6 +301,13 @@ async function submit() {
           </label>
           <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
         </template>
+      </fieldset>
+      <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealed-refs">
+        <label class="check">
+          <input v-model="sealedRefs" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-refs-box">
+          {{ S.addWorkspace.sealedRefs }}
+        </label>
+        <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

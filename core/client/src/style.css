@@ -1160,6 +1160,9 @@ button.device-tag:disabled { cursor: progress; }
   .settings-nav { display: none; border-right: 0; border-radius: 0; padding: calc(var(--sp-18) + env(safe-area-inset-top)) var(--sp-12) var(--sp-12); gap: 0; }
   .settings.list-shown .settings-nav { display: flex; }
   .settings.list-shown .settings-content { display: none; }
+  /* No section shown while the list is: none of its rows marked as the one shown. */
+  .settings.list-shown .settings-tab.active { background: none; }
+  .settings.list-shown .settings-tab.active .settings-tab-label { font-weight: inherit; }
   .settings-nav .settings-tab { position: relative; padding: var(--sp-10) var(--sp-32) var(--sp-10) var(--sp-12); border-radius: 0; border-bottom: 1px solid var(--border); }
   .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
   .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }

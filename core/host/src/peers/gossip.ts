@@ -149,6 +149,48 @@ export class Gossip {
     parts.forEach((p, i) => link.send({ type: 'records', records: p, ...(unheld && i === parts.length - 1 ? { unheld } : {}) }));
   }
 
+  /**
+   * Whether the devices of the workspace connected now hold `made`, records this device made just before it leaves
+   * (Host.fork, goOnIn: a claim's notice, its leaving), waited on until each does, its link closes, or `ms` passes.
+   * Each is sent them again and asked for them back, by a want saying this device holds all it holds but them: a
+   * device sends what it holds that the want leaves out (answerWant), and asks nothing in turn (`reply`), so it sends
+   * them back once it holds them, and not before (its messages taken one at a time, in order: those sent it first). A
+   * device on an older version answers alike. The keys of those that hold them, and of those that did not show it.
+   */
+  async reached(made: MemberRecord[], ms: number): Promise<{ reached: string[]; not: string[] }> {
+    const ws = this.ctx.workspace();
+    const links = [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && l.hello?.workspace === ws);
+    if (!made.length || !links.length) return { reached: [], not: [] };
+    const wanted = new Set(made.map(shortKey));
+    const have = [...new Set((await this.ctx.identity.records()).map(shortKey))].filter((k) => !wanted.has(k));
+    const removed = new Set(await this.ctx.identity.removed());
+    const left = new Map(links.map((l) => [l, new Set(wanted)]));
+    const offs = links.map((link) => link.onMessage((m) => {
+      if (m.type !== 'records') return;
+      const still = left.get(link)!;
+      // Checked as any record is where it is taken (records.ts); here only which it is, a record not one of these ignored.
+      for (const r of m.records) {
+        try {
+          still.delete(shortKey(r as MemberRecord));
+        } catch {
+          // Not a record of a shape a key is made of: not one of these.
+        }
+      }
+    }));
+    for (const link of links) {
+      this.sendRecords(link, forDevice(made, link.key, removed));
+      link.send({ type: 'want', have, reply: true });
+    }
+    const until = Date.now() + ms;
+    const open = () => links.filter((l) => left.get(l)!.size && !l.closed);
+    try {
+      while (open().length && Date.now() < until && !this.ctx.closing()) await new Promise((r) => setTimeout(r, 50));
+    } finally {
+      for (const off of offs) off();
+    }
+    return { reached: links.filter((l) => !left.get(l)!.size).map((l) => l.key), not: links.filter((l) => left.get(l)!.size).map((l) => l.key) };
+  }
+
   /** Records already passed on: those this device held as it started (node.ts, start). */
   told(records: MemberRecord[]): void {
     for (const r of records) this.toldSigs.add(r.sig);

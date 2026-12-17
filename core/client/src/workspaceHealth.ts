@@ -98,6 +98,15 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 
+/**
+ * Changes to the workspace itself made from a server in the last 30 days (0870), a line each, newest first: a server
+ * someone made their device, or keeps their identity on, acts as them, so its owner and admins see what it did. Not
+ * wrong in itself (someone who only uses a browser makes them so): said quietly.
+ */
+export function fromServersLines(f: HealthFacts): string[] {
+  return (f.counted?.fromServers ?? []).map((c) => S.health.fromServer(c.by, c.server, S.health.fromWhat[c.what] ?? c.what, at(c.at)));
+}
+
 /** What carried it to how this version has it since Kuraa started (0754), in a line; null where nothing did. Not wrong: said quietly. */
 export function carriedLine(f: HealthFacts): string | null {
   const done = (f.counted?.carries ?? []).filter((c) => c.carried);

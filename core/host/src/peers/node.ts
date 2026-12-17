@@ -28,6 +28,7 @@ import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import type { Settling } from './baseKeeper.js';
 import { Gossip } from './gossip.js';
+import type { MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
 import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage } from './link.js';
@@ -925,6 +926,11 @@ export class PeerNode {
     this.keepBase();
     this.history.membersChanged();
     return this.gossiping.membersChanged(except);
+  }
+
+  /** Whether the devices connected now hold `made`, records made here as this device leaves (gossip.ts, reached). */
+  reached(made: MemberRecord[], ms: number): Promise<{ reached: string[]; not: string[] }> {
+    return this.gossiping.reached(made, ms);
   }
 
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */

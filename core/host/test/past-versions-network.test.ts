@@ -117,7 +117,15 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
     // A round of letting go, through the server as the whole copy: asked by a challenge, proved, let go of.
     const copies = versionSourceFor(dirA);
     expect(copies).not.toBeNull();
-    expect(await letGoRound(a.host.git, copies!, { minBytes: 1000 })).toEqual({ versions: 1, bytes: chapter.length });
+    // A round lets go of nothing while a ref of Ada's still has the chapter in its tree, or the server has not answered
+    // (once on CI: none let go of, the server's HEAD already hers): rounds, as the host makes them now and then, until one
+    // lets it go; one that does not says which refs still hold it.
+    const holders = () => git(dirA, 'for-each-ref', '--format=%(refname) %(objecttype)').split('\n').filter((l) => l.endsWith(' commit')).map((l) => l.split(' ')[0]!).filter((r) => git(dirA, 'ls-tree', '-r', r).includes(version));
+    let round = { versions: 0, bytes: 0 };
+    await until(async () => (round = await letGoRound(a.host.git, copies!, { minBytes: 1000 })).versions > 0, 20_000, 'a round letting the chapter go').catch((e: Error) => {
+      throw new Error(`${e.message}; refs holding it: ${holders().join(', ') || 'none'}`);
+    });
+    expect(round).toEqual({ versions: 1, bytes: chapter.length });
     expect(here(dirA, version)).toBe(false);
     const gitDir = await a.host.git.gitDir();
     expect(await letGoListFor(gitDir).get(version)).toMatchObject({ space: '', commit: made, path: 'chapter.md' });
@@ -212,8 +220,13 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect(await fetchBack(a.host.git, copies!)).toEqual({ back: 0, lacking: 0 });
     expect(existsSync(letGoFile(await a.host.git.gitDir()))).toBe(false);
     expect(await copies!.lend!()).toBeGreaterThan(2);
-    // Each block back here once it has come (two of seven were once still coming as the fetch back was said done).
-    await until(async () => (await a.host.peers!.node.sealedPacks.held(core))!.held.length === kept.length, 30_000, 'her log’s blocks back');
+    // Each block back here once it has come. A round fetches them back in order and stops at the first that does not come
+    // (fetchLentBack), the rest left for the next round: as the host lends now and then, rounds until all are here (two of
+    // seven, once, and on CI none more in 60 s, as nothing asked for them again).
+    await until(async () => {
+      await copies!.lend!();
+      return (await a.host.peers!.node.sealedPacks.held(core))!.held.length === kept.length;
+    }, 30_000, 'her log’s blocks back');
   }, 150_000);
 });
 

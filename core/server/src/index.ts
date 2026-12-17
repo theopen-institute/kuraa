@@ -282,6 +282,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       return keptKey(join(data, 'devices', `${workspace}.json`));
     },
     root: join(data, 'workspaces'),
+    // Its device in a workspace it joins is called as the server is (0856), from the join's first record on; a
+    // workspace it holds already takes the name as it opens (peers' deviceName, above).
+    deviceName: pairedName,
     host: o.host ?? '127.0.0.1',
     port: o.port ?? SERVER_PORT,
     token: o.token,

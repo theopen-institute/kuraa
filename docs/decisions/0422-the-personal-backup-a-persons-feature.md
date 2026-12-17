@@ -136,8 +136,10 @@ component's code, and every credential is entered in the one row Kuraa has for t
 ## Not decided here
 
 - **Restoring a workspace from a backup** (0418's "places to get a workspace from", on the welcome). A backup holds no
-  policy record and no space (0115), so it cannot bring back a shared workspace alone. A record of its own.
-- **A background round that fetches from a backup on a phone** (0383): as before.
+  policy record and no space (0115), so it cannot bring back a shared workspace alone. A record of its own. *Settled by
+  [0445](0445-a-workspace-copied-from-its-backup.md).*
+- **A background round that fetches from a backup on a phone** (0383): as before. *Done in
+  [0861](0861-a-phones-round-syncs-with-its-backup.md).*
 
 ## Taken as recommended
 

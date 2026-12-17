@@ -89,7 +89,15 @@ describe('a workspace founded again (0688, 0689)', () => {
     expect(old.role(cy)).toBeNull();
     expect(git(a.host.dir, 'config', 'kuraa.genesis')).not.toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
     // Those who stay are told of the claim, contesting whose place, and who joined it (0689, 0753).
-    await until(async () => !!(await a.host.peers!.people()).claims?.length, 15_000, 'Ada told of the claim');
+    // Shown once the founded record is here, its signer known as Bo, and Ada's policy's owner the one it names
+    // (foundedRecords): on timeout (once on CI), which of these was not so.
+    await until(async () => !!(await a.host.peers!.people()).claims?.length, 15_000, 'Ada told of the claim').catch(async (e: Error) => {
+      const id = a.host.peers!.node.identity;
+      const records = (await id.records()).filter((r) => r.kind === 'founded' || r.kind === 'joined');
+      const said = await Promise.all(records.map(async (r) => `${r.kind} by ${r.signer?.slice(0, 8)} (${(await id.personOfKey(r.signer!).catch(() => null))?.slice(0, 8) ?? 'unknown'}) of ${r.person?.slice(0, 8)}`));
+      const { policy } = await a.host.peers!.node.policy();
+      throw new Error(`${e.message}; Ada's records: ${said.join('; ') || 'none'}; her policy's owner ${policy.owner?.slice(0, 8)}, founded ${policy.founded}; Bo ${bo.slice(0, 8)}`);
+    });
     await until(async () => !!(await a.host.peers!.people()).claims?.[0]?.joined.some((j) => j.id === cy), 15_000, 'Ada told that Cy joined it');
     expect((await a.host.peers!.people()).claims).toEqual([expect.objectContaining({ claimant: { id: bo, name: 'Bo' }, owner: { id: ada, name: 'Ada' }, reclaims: false, genesis: git(b.host.dir, 'config', 'kuraa.genesis') })]);
     // Given back by whoever may (0689): Cy, an admin there, gives a place in a group, not an admin's (the owner's), and

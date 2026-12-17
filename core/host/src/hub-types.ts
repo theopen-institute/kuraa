@@ -157,6 +157,8 @@ export interface ServerHubOptions extends HubCommonOptions {
    * tried again (or the workspace joined again) is the same device, not one more the others look for.
    */
   deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
+  /** What its device is called in a workspace it joins: the server's name (0856), not the computer's. */
+  deviceName?: string;
 }
 
 /**

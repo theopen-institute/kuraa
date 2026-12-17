@@ -30,17 +30,19 @@ Sizes are git's packs, unsealed. Sealing adds 56 bytes a blob.
 
 ## What the chains cost
 
-In MB. *Held* is what a carrier holds at the end, every chain together. aging-project's 32.1 MB of jpgs are held once,
-on top of its figures.
+In MB. *Held* is what a carrier holds at the end, every chain together: what the refs reach, as git keeps it. A chain
+that built on another's commit (item 3) keeps that commit, and all it reaches, until its own next whole pack, whatever
+`sealed-before` says. The most held at any push was the end in every workspace. aging-project's 32.1 MB of jpgs are held
+once, on top of its figures.
 
 | | field-notes | aging-project | shared-workspace |
 |---|---|---|---|
 | Sent, every push and whole pack: alone | 5.40 | 103.3 | 255.7 |
 | Sent: with parents | **3.43** | **36.4** | **31.7** |
 | Held by pack logs, as modelled | 3.67 | 4.61 | 203.5 |
-| Held, 0868 as written (`sealed-before` the previous tip): alone / parents | 4.52 / 2.59 | 6.50 / 3.71 | 237.6 / 28.9 |
-| Held, `sealed-before` the previous whole pack only: alone / parents | 3.67 / **2.11** | 4.61 / **2.66** | 203.5 / **25.7** |
-| A new device fetches: alone / parents | 3.36 / **1.69** | 3.34 / **2.06** | 186.3 / **22.6** |
+| Held, 0868 as written (`sealed-before` the previous tip): alone / parents | 4.52 / 3.27 | 6.50 / 3.71 | 237.6 / 30.7 |
+| Held, `sealed-before` the previous whole pack only: alone / parents | 3.67 / **2.79** | 4.61 / **2.66** | 203.5 / **30.4** |
+| A new device fetches: alone / parents | 3.36 / **2.37** | 3.34 / **2.06** | 186.3 / **30.4** |
 | Whole packs written: alone / parents | 19 / 7 | 6 / 3 | 38 / 11 |
 
 What the table shows:
@@ -49,17 +51,23 @@ What the table shows:
   chain built on its own pushes alone carries everyone else's work again. With parents, the workspace sends 8 times
   less and carriers hold 8 times less. Where one device writes nearly everything (aging-project), parents still halve
   the packs. Without them 0868 would hold more than the pack logs do.
-- **`sealed-before` should keep the previous whole pack only, not the previous tip.**
-  - Keeping the previous tip keeps the old chain whole: its whole pack and every thin pack since. That holds more than
-    the pack logs do in every workspace.
-  - Keeping only the previous whole pack is what pack logs keep now: the older snapshot, without the packs after it.
-    With parents it holds less than either.
+- **Parents also keep old packs.** A chain keeps every commit it built on, and through them those chains' older commits,
+  until its own next whole pack. A device that pushes a few times and goes quiet never reaches the size rule, so its
+  chain keeps what it built on. In shared-workspace, 17 devices, most of them pushing a handful of times:
+  - carriers hold 30.4 MB, nearly all 31.7 MB ever sent: whole packs free almost nothing there;
+  - a new device fetches the same 30.4 MB, where the history packs to 17.9 MB.
+
+  That is about 1.7 times the history, against 5 times for `pack-logs/` on disk today. It grows as the history does,
+  with no extra growth over time: what is kept is the thin packs once each, and they are not sent again.
+- **`sealed-before` on the previous whole pack only holds a little less, and is what pack logs keep now:** the older
+  snapshot, without the packs after it. Where few devices write, it saves a fifth (field-notes, aging-project). Where
+  parents keep the old packs anyway, it saves almost nothing (shared-workspace).
   - A reader that finds the new whole pack broken falls back on the previous whole pack, as it does on the older
     snapshot now. Its own work since is in its history, which it seals again (item 8).
 - **Against `pack-logs/` on disk today, with parents and the previous whole pack only:**
-  - field-notes: 2.1 MB against 4.6 MB;
+  - field-notes: 2.8 MB against 4.6 MB;
   - aging-project: 2.7 MB plus the jpgs once (34.7 MB) against 66 MB;
-  - shared-workspace: 25.7 MB against 90 MB.
+  - shared-workspace: 30.4 MB against 90 MB.
 
   The model of today's logs is not exact. It begins each log with a whole snapshot, where 0757 builds a log's first
   pack on what its device has taken from others. So the disk is the fairer comparison.
@@ -93,8 +101,9 @@ What the table shows:
 
 - **Time.** Opening and taking in a whole pack takes a fraction of a second. A chain of a thousand thin packs takes
   more than a minute, before any sealing is opened.
-- **Whole packs are what keep a new device's catch-up short.** A new device takes in a chain's whole pack and the
-  packs since. With parents, that is 22.6 MB for shared-workspace, against 186 MB with chains built alone.
+- **Whole packs keep a new device's catch-up short in time.** Most of what a new device takes in comes as whole
+  packs, and the rest as thin packs. With parents, that is 30.4 MB for shared-workspace, against 186 MB with chains
+  built alone.
 - **The network.** It costs about as much as the bytes. Fetching a blob at a time (item 5) loses at most one blob, 8
   MiB, on a link that breaks. A Hypercore block is 1 MiB, but a whole pack fetched by blobs resumes as surely.
 

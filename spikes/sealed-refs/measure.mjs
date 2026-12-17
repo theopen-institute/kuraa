@@ -91,13 +91,35 @@ const ways = { alone: new Map(), parents: new Map() };
 // had dropped it, as a file taken out and put back): each chain's own, alone; any chain's, with parents.
 const largeSent = { alone: new Map(), parents: new Set() };
 const last = new Map(); // device → its latest push (commit index)
+// The sealed commits themselves, as git would keep them: each with its pack's bytes and its parents (its own last, and
+// with parents the other chains' tips it built on; a whole pack none). What a carrier holds is what the refs reach,
+// with `sealed-before` on the previous tip (as written) or on the previous whole pack (\`whole\`): another chain that
+// built on an old commit keeps it, and all it reaches, until that chain's own next whole pack.
+const dag = Object.fromEntries(['alone', 'parents'].map((w) => [w, { nodes: [], tip: new Map(), lastWhole: new Map(), before: { tip: new Map(), whole: new Map(), none: new Map() } }]));
+const node = (way, bytes, parents) => dag[way].nodes.push({ bytes, parents }) - 1;
+function reached(way, policy) {
+  const { nodes, tip, before } = dag[way];
+  const seen = new Uint8Array(nodes.length);
+  const todo = [...tip.values(), ...before[policy].values()].filter((n) => n !== undefined);
+  let bytes = 0;
+  while (todo.length) {
+    const n = todo.pop();
+    if (seen[n]) continue;
+    seen[n] = 1;
+    bytes += nodes[n].bytes;
+    todo.push(...nodes[n].parents);
+  }
+  return bytes;
+}
+const most = { alone: { tip: 0, whole: 0 }, parents: { tip: 0, whole: 0 } };
 const days = new Map();
 const pushes = [];
 const t0 = Date.now();
 for (const [i, c] of commits.entries()) {
   if (!c.by) continue;
   const own = last.get(c.by);
-  const others = [...last].filter(([d, j]) => d !== c.by && reaches(i, j)).map(([, j]) => commits[j].id);
+  const othersOf = [...last].filter(([d, j]) => d !== c.by && reaches(i, j));
+  const others = othersOf.map(([, j]) => commits[j].id);
   // Its own last push always (item 8: a chain builds on its own last commit, whether or not the history it seals still
   // reaches it, as after a branch forced back); others' only where this one reaches them (item 3).
   const ownEx = own !== undefined ? [commits[own].id] : [];
@@ -132,7 +154,12 @@ for (const [i, c] of commits.entries()) {
     // A chain's first push: whole where it builds on nothing (alone, always), else on the chains it took (parents).
     const firstWhole = !s.began && (way === 'alone' || others.length === 0);
     s.began = true;
+    const D = dag[way];
+    const sealedParents = [D.tip.get(c.by), ...(way === 'parents' ? othersOf.map(([dev]) => D.tip.get(dev)) : [])].filter((n) => n !== undefined);
+    const pushed = node(way, bytes, firstWhole ? [] : sealedParents);
+    D.tip.set(c.by, pushed);
     if (firstWhole) {
+      D.lastWhole.set(c.by, pushed);
       s.whole = bytes;
       s.wholes++;
       continue;
@@ -140,6 +167,11 @@ for (const [i, c] of commits.entries()) {
     s.since += bytes;
     const w = whole(c.id);
     if (s.since >= (s.whole || w)) {
+      const wn = node(way, w, []);
+      D.before.tip.set(c.by, pushed);
+      if (D.lastWhole.has(c.by)) D.before.whole.set(c.by, D.lastWhole.get(c.by));
+      D.lastWhole.set(c.by, wn);
+      D.tip.set(c.by, wn);
       // Item 7: replaced by a whole pack. The previous chain kept on sealed-before until the next.
       s.prevWhole = s.whole;
       s.prevSince = s.since;
@@ -150,6 +182,7 @@ for (const [i, c] of commits.entries()) {
       s.wholeSent += w;
     }
   }
+  for (const way of ['alone', 'parents']) for (const policy of ['tip', 'whole']) most[way][policy] = Math.max(most[way][policy], reached(way, policy));
   pushes.push({ at: c.at, by: c.by, ...sends, large: largeNew.parents ? large : 0, pack: packOf('parents') });
   last.set(c.by, i);
 }
@@ -164,6 +197,8 @@ const held = {
   asWritten: { alone: sum(ways.alone, (s) => s.prevWhole + s.prevSince + s.whole + s.since), parents: sum(ways.parents, (s) => s.prevWhole + s.prevSince + s.whole + s.since) },
   // sealed-before the previous whole pack alone.
   beforeWholeOnly: { alone: sum(ways.alone, (s) => s.prevWhole + s.whole + s.since), parents: sum(ways.parents, (s) => s.prevWhole + s.whole + s.since) },
+  // What the refs reach, as git keeps it: at the end, and the most at any push.
+  reached: Object.fromEntries(['alone', 'parents'].map((w) => [w, { beforeTip: reached(w, 'tip'), beforeWhole: reached(w, 'whole'), mostBeforeTip: most[w].tip, mostBeforeWhole: most[w].whole, newDevice: reached(w, 'none') }])),
   // What a device new to the space fetches: each chain as it is now.
   newDevice: { alone: sum(ways.alone, (s) => s.whole + s.since), parents: sum(ways.parents, (s) => s.whole + s.since) },
 };

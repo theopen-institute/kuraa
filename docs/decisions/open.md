@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-293 not decided and 389 left for later, in 328 records.
+294 not decided and 388 left for later, in 328 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -1274,12 +1274,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Upstream: Not offered yet; until it is, and taken, Kuraa builds its own.
 - Negotiation: is simpler than git's: a device says the tips of its refs, not every commit it has, so a commit it got from a third device may be sent again.
 
-### [0246](0246-the-lead-of-a-session.md) The lead of a session: held by one device, known to all of it, taken from one that writes nothing
-
-*Later* ([Not done, for later](0246-the-lead-of-a-session.md#not-done-for-later)):
-
-- Merges by the lower key (0038, 0229) have the weakness this record takes out of rooms: of two devices, the one with the lower key makes merges and the other takes them, and work a device's merger holds is left to it.
-
 ### [0247](0247-merge-version-9.md) Merge version 9: what both started from, blocks moved, prose rewrapped
 
 *Later* ([Not done](0247-merge-version-9.md#not-done)):
@@ -1601,6 +1595,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself, or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and…
 - The same on phones: Bare has no `gc()` to call.
+
+### [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) A merger that merges nothing is passed over
+
+*Not decided* ([Not decided](0866-a-merger-that-merges-nothing-is-passed-over.md#not-decided)):
+
+- A merger that merges differently (another version of kuraa, 0071) is passed over too, after the same wait.
 
 ## Identity, keys and permissions
 

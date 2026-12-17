@@ -551,6 +551,50 @@ describe('one leader per session (0077)', () => {
     expect(kinds).toContain('fast-forward');
   });
 
+  it('a merger that merges nothing is passed over: the other merges its work itself once it has waited long enough, not before (0866)', async () => {
+    // Of two, the lower key makes the merges and the other takes them (0077). One that never merges (a key made to sort
+    // first, say) held the other's work apart from its own for as long as they were connected.
+    const GRACE = 3000;
+    const { net, devices } = await workspace(2, { mergerStallMs: GRACE });
+    const [low, high] = [...devices].sort((a, b) => (a.key < b.key ? -1 : 1)) as [Device, Device];
+    const post = (d: Device, path: string) => fetch(d.host.url + '/api/files', { method: 'POST', headers: { authorization: `Bearer ${d.host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: `# ${path}\n` }) });
+    const has = (d: Device, path: string) => git(d.dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes(path);
+    // The merger brings nothing in, ever.
+    low.host.host.bringBranch = async () => {
+      throw new Error('this merger merges nothing');
+    };
+    // When the other merges, and how.
+    const host = high.host.host;
+    const bring = host.bringBranch.bind(host);
+    const merged: number[] = [];
+    host.bringBranch = async (turn, branch, ref) => {
+      const outcome = await bring(turn, branch, ref);
+      if (outcome.kind === 'merge') merged.push(Date.now());
+      return outcome;
+    };
+    net.split([high]);
+    await until(() => !high.node.links.get(low.key)?.accepted, 10_000, 'apart');
+    expect((await post(low, 'lowest.md')).status).toBe(201);
+    expect((await post(high, 'highest.md')).status).toBe(201);
+    await until(() => has(low, 'lowest.md') && has(high, 'highest.md'), 20_000, 'each side committed');
+    net.heal();
+    await until(() => {
+      const l = high.node.links.get(low.key);
+      return !!l?.accepted && Object.values(l.heads ?? {}).includes(head(low));
+    }, 10_000, 'linked again, the merger’s head known');
+    const met = Date.now();
+    // Left to the merger meanwhile.
+    await sleep(GRACE / 2);
+    expect(has(high, 'lowest.md')).toBe(false);
+    expect(merged).toEqual([]);
+    // Then merged here, once.
+    await until(() => has(high, 'lowest.md') && has(high, 'highest.md'), GRACE * 4, 'merged by the other');
+    expect(merged.length).toBe(1);
+    expect(merged[0]! - met).toBeGreaterThanOrEqual(GRACE - 1000);
+    await sleep(1000);
+    expect(merged.length).toBe(1);
+  });
+
   it('the last device leaves: its text written, committed and let go of; opened again, a new session from the file', async () => {
     const { devices } = await workspace(2, { dropMs: 300 });
     const [a, b] = devices as [Device, Device];

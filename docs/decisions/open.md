@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 294 not decided and 390 left for later, in 328 records.
+291 not decided and 389 left for later, in 327 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,8 +18,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 99
+- [Sync, history and backups](#sync-history-and-backups): 96
 - [Identity, keys and permissions](#identity-keys-and-permissions): 61
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1578,7 +1580,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0859-a-rotated-key-packs-in-a-new-log.md#later)):
 
 - The old log stays in the device's own store, and on its carriers, while its person reads the space.
-- The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to a new log.
 
 ### [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) Damaged commits, trees and packs mended from the whole history
 
@@ -1926,7 +1927,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Servers on networks that block UDP: A computer reaches a server here by the DHT alone, as pairing words do.
 - A browser making a workspace: A seat still makes none (0170).
-- Your identity's key replaced (its recovery key, `kel.ts`): the entries sealed under the old one no longer open, and nothing holds them open to seal again (as 0376's are, from what each computer holds).
 
 ### [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md) A browser on a server asks your computers for your workspaces
 

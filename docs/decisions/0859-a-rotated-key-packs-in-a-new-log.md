@@ -52,4 +52,10 @@ takes none of its old log in as another's.
   once the new log's first snapshot is held by every carrier, and no past version the device let go of (0756) is read
   from it.
 - The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to
-  a new log.
+  a new log. *Decided against: what the device needs of the old log is checked another way. Each past version it
+  let go of into it is in its let-go list with that place and challenges of its own, asked of the carriers by the
+  version audit whatever log the place is in (letGo.ts, `audit`), and read back from the old log by its binding
+  (`versionFrom`), also once past versions are kept again; tried by a test (sealed-pack-log.test.ts: the carrier
+  proves the same blocks after the rotation, and the device reads the version from the old log). The rest of the old
+  log's lent blocks hold commits that are in git on this device and on every reader; only a device with past versions
+  fetched when opened (experimental) lends any.*

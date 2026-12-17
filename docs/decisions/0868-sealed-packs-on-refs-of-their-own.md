@@ -188,8 +188,8 @@ tests do not, while the pack logs are still there to fall back on.
    still sync, every device and carrier of a workspace must carry its sealed work one way: a server keeping pack logs
    cannot pass on a chain, nor the other way round. So the choice is the workspace's, written in its start when it is
    founded, as `sealed` is (0778, `StartState`), and every device and carrier follows it.
-2. **Made when a workspace is founded, and only then.** Off unless chosen. An existing workspace is not switched while
-   it is experimental, either way, so nothing is carried over between the two until step 7.
+2. **Made when a workspace is founded, or by the owner switching one.** Off unless chosen. An existing workspace is
+   switched only by its owner's word (item 6), and only one way: nothing is carried back to pack logs before step 7.
 3. **Said experimental wherever it shows,** as 0803 has it: where a workspace is made (*Sealed refs (experimental)*),
    in the workspace's Health, and on the wiki's page for workspaces.
 4. **Joined only by devices that know it.** A device of a release before it cannot join such a workspace, or sync in
@@ -199,6 +199,21 @@ tests do not, while the pack logs are still there to fall back on.
    become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
    pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
    `transitions.mjs --due` names it.
+6. **An existing workspace switched, by its owner.** Asked by the owner (2026-12-17), told that otherwise only new
+   workspaces would be tried and the carrying over first run on every workspace at once: *"yes, add the switch to 0868
+   and keep going"*. Why: it is step 7's carrying over, for one workspace, while every other one keeps its pack logs to
+   fall back on, so the move is tried on real history, with a phone and a server, before it is every workspace's.
+   - **The owner's operation `sealed-refs`**, in a sealed workspace only, as `sealed` is (0073, *Decided* 15): the
+     owner's word alone, said once, never undone. Judged, the workspace's policy has `sealedRefs`, as a start that
+     chose it does; a fresh start and a founding again carry it on.
+   - **Every device follows it:** from then on the workspace needs `SEALED_REFS_PROTOCOL`, as one that chose sealed
+     refs at its founding does. A device of a release before it reads the operation as no record it knows and is
+     refused on the link until it is updated; what it wrote meanwhile comes in by its pack log.
+   - **Each device carries over on its own**, as step 7 has it: a whole pack of each space it reads as its chain's
+     first commit, and no pack log written again once reading chains is built (step 4). Pack logs already there, and
+     those a device not yet carried over writes, are still carried and read until the trial ends.
+   - **Said where the owner turns it on**, in the workspace's How it is kept, *experimental*, with what it costs: about
+     one whole copy of the history for each device, once, and devices of older releases left out until updated.
 
 ## What is git's, and what is Kuraa's
 
@@ -288,7 +303,9 @@ others; step 7 ends the trial.
    then each taken as checked, the signed number among the checks; a device's own chain, further on another, taken,
    and its next written whole on it (item 8). Left: the fetch in two parts, blobs by id a few at a time; CARRY_MOST
    counted for each signer's chains; and the parents of item 3, which need a chain's envelopes opened (step 4).
-4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
+4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
+   pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
+   reading chains a workspace switched could not stop writing pack logs.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the

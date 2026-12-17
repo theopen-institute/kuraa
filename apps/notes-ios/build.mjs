@@ -82,7 +82,7 @@ if (!kuraas.includes(`version: '${XCODEGEN.version}', sha256: '${XCODEGEN.sha256
   throw new Error('apps/ios/build.mjs pins another XcodeGen or BareKit than this build: pin the same here');
 }
 /** The files of the Mac app's that the phone's shares: the rest (its window, menus, hotkey) are the Mac's. */
-const SHARED_FILES = ['Notes.swift', 'NoteCache.swift', 'Conflicts.swift', 'Host.swift', 'Sheets.swift'];
+const SHARED_FILES = ['Notes.swift', 'NoteCache.swift', 'Conflicts.swift', 'Host.swift', 'Sheets.swift', 'MarkdownEditor.swift'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
   if (!existsSync(join(ROOT, 'core/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {

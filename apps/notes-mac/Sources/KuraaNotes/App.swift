@@ -221,6 +221,40 @@ struct ShortcutRecorder: View {
   }
 }
 
+/**
+ * The notes over the open note, parted where the person puts the divider: a third of the height for the notes at
+ * first, and the same share of it however the window is sized afterwards, kept across starts (SwiftUI's own split
+ * view moved its divider with the window and its contents). Each part keeps a least height.
+ */
+struct ListAndNote<Notes: View, Note: View>: View {
+  @AppStorage("notesShare") private var share = 1.0 / 3
+  @ViewBuilder let notes: () -> Notes
+  @ViewBuilder let note: () -> Note
+  private let least = (notes: 120.0, note: 160.0)
+
+  var body: some View {
+    GeometryReader { geo in
+      let total = geo.size.height
+      let height = min(max(share * total, least.notes), max(least.notes, total - least.note))
+      VStack(spacing: 0) {
+        notes().frame(height: height)
+        Color.clear
+          .frame(height: 9)
+          .overlay(Divider())
+          .contentShape(Rectangle())
+          .onHover { inside in inside ? NSCursor.resizeUpDown.push() : NSCursor.pop() }
+          .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("split")).onChanged { drag in
+            guard total > least.notes + least.note else { return }
+            share = min(max(drag.location.y, least.notes), total - least.note) / total
+          })
+          .padding(.vertical, -4)
+        note().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      .coordinateSpace(name: "split")
+    }
+  }
+}
+
 struct NotesView: View {
   @ObservedObject var store: NoteStore
   @ObservedObject var host: NotesHost
@@ -245,7 +279,7 @@ struct NotesView: View {
         }
         .onKeyPress(.downArrow) { move(1) }
         .onKeyPress(.upArrow) { move(-1) }
-      VSplitView {
+      ListAndNote {
         List(store.shown, selection: $store.selected) { note in
           HStack {
             if note.clashes { Text("⚠︎").help("Two devices changed this note in ways that clash: open it to choose") }
@@ -263,29 +297,26 @@ struct NotesView: View {
             Button("Move to Trash") { store.delete(note.file) }
           }
         }
-        .frame(minHeight: 120)
-        Group {
-          if let file = store.selected {
-            VStack(spacing: 0) {
-              if let clash = Conflicts.of(store.body(file)).first {
-                ClashView(clash: clash, count: Conflicts.of(store.body(file)).count) { store.edit(file, $0(store.body(file))) }
-              }
-              TextEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }))
-                .font(.body)
-                .focused($focus, equals: .editor)
-                .onKeyPress(.escape) {
-                  focus = .search
-                  return .handled
-                }
+      } note: {
+        if let file = store.selected {
+          VStack(spacing: 0) {
+            if let clash = Conflicts.of(store.body(file)).first {
+              ClashView(clash: clash, count: Conflicts.of(store.body(file)).count) { store.edit(file, $0(store.body(file))) }
             }
-          } else {
-            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note" + (hotkey.shortcut.map { "\n\n\($0.label) brings your notes forward from anywhere" } ?? "") : "Return makes “\(store.query)”")
-              .multilineTextAlignment(.center)
-              .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
+            MarkdownEditor(
+              text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }),
+              focused: Binding(get: { focus == .editor }, set: { if $0 { focus = .editor } }),
+              onEscape: { focus = .search }
+            )
+            .id(file)
           }
+        } else {
+          Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note" + (hotkey.shortcut.map { "\n\n\($0.label) brings your notes forward from anywhere" } ?? "") : "Return makes “\(store.query)”")
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minHeight: 160)
       }
       HStack {
         Text("\(store.shown.count) of \(store.notes.count) notes").foregroundStyle(.secondary)

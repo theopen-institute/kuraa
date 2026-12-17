@@ -14,6 +14,12 @@ export interface CredentialAccount {
   name: string;
   /** What the account's plan keeps from what Kuraa does there, in words, where that matters (a tablet's: 0181), kept with it and shown in its row. */
   limits?: string;
+  /**
+   * The address entered with it (`user.address`: a site's, `https://example.org`), as the core read and kept it, never
+   * as the component's `check` gave it: where the credential is used, and a host the feature's parts may reach (0871).
+   * @since kuraa.host.credentials 1.2
+   */
+  address?: string;
 }
 
 /**
@@ -52,8 +58,20 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
    * @since kuraa.host.credentials 1.1
    */
   revoke?: string;
-  /** A name entered with it, where the service takes one (a git host's user name); absent: none is asked. */
-  user?: { label: string; placeholder?: string };
+  /**
+   * A name entered with it, where the service takes one (a git host's user name); absent: none is asked. With
+   * `address` (0871, 1.2), it is the address of what the credential reaches (a site of the person's own, `https://…`,
+   * `http://` only on this computer): refused where it is none; given to `check` as `user`, its host reachable by the
+   * `fetch` that checks it; then kept with the account (`account.address`), and while it is kept, its host reachable
+   * by the feature's parts as if its `hosts` named it. For a service that lives wherever its owner puts it (a blog),
+   * whose hosts cannot be listed beforehand.
+   */
+  user?: {
+    label: string;
+    placeholder?: string;
+    /** @since kuraa.host.credentials 1.2 */
+    address?: boolean;
+  };
   /**
    * Whether it may go to the person's other computers (0206), sealed in their settings' store when they say so:
    * `true`, as a key, the same anywhere, may; `'if-allowed'`, only where they allow it first (a pairing the device's

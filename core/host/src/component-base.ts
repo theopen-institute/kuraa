@@ -8,7 +8,7 @@ import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, s
 import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
-import { checkedFetch } from './network.js';
+import { checkedFetch, hostOfKept } from './network.js';
 import type { PartScheduler } from './scheduler.js';
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
@@ -112,8 +112,17 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
       features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
       return kept(port.onCredentialsChange(f.id, fn));
     },
-    // The network, to the hosts its manifest and credentials declare, where it says it may (0417 §9).
-    fetch: checkedFetch(features.networkRule(f.id)),
+    // The network, to the hosts its manifest and credentials declare, where it says it may (0417 §9); and to the host of
+    // each address kept with one of its credentials that takes one (0871: a site of the person's own).
+    fetch: checkedFetch(features.networkRule(f.id, async () => {
+      const out: string[] = [];
+      for (const c of f.credentials ?? []) {
+        if (!c.user?.address) continue;
+        const host = hostOfKept((await port.credential(f.id, c.name).catch(() => null))?.account.address);
+        if (host) out.push(host);
+      }
+      return out;
+    })),
     // Only where its manifest says it may (0417 §9), refused as every other "may" is.
     notice: (n) => {
       if (!features.pointsOf(f.id).may.includes('notify')) throw new NotAllowed(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);

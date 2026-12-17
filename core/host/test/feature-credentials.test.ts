@@ -12,7 +12,9 @@ import { z } from 'zod';
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from './kuraa-host.js';
-import { checkedFetch, refusal, type NetworkRule } from '../src/network.js';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { checkedFetch, enteredAddress, hostOfKept, refusal, type NetworkRule } from '../src/network.js';
 import { manifestOf } from './manifest-of.js';
 import { withBackups } from './backupStore.js';
 
@@ -207,5 +209,103 @@ describe('a feature’s fetch (0417 §9)', () => {
     const refused = checkedFetch(rule(), f)('https://api.example.org/go');
     await expect(refused).rejects.toThrow(/reaches elsewhere\.example\.net.*redirected there from api\.example\.org/);
     await expect(refused).rejects.toMatchObject({ name: 'NotAllowed' });
+  });
+});
+
+// A credential entered with the address of what it reaches (0871: `user.address`, kuraa.host.credentials 1.2): a site of
+// the person's own, wherever its owner put it. The address is read by the host, not the component; what checks the
+// credential reaches its host, the feature's parts reach it while it is kept, and nothing else is opened up.
+const SITE_REACH = defineRoute({ method: 'GET', path: 'site-reach', query: z.object({ url: z.string() }), reply: z.string() });
+const SITE_KEY = defineRoute({ method: 'GET', path: 'site-key', reply: z.object({ secret: z.string(), account: z.object({ name: z.string(), address: z.string().optional() }) }).nullable() });
+const sited = defineHost({
+  id: 'sited',
+  credentials: [
+    {
+      name: 'site',
+      label: 'Admin key',
+      user: { label: 'Site address', placeholder: 'https://example.org', address: true },
+      async check({ secret, user }, ctx) {
+        // Reaches the site entered, before it is kept; says an address of its own, which the host does not keep.
+        const said = await (await ctx.fetch!(`${user}/ping`)).text();
+        if (said !== 'pong') throw new Error('Not a site of ours.');
+        return { credential: secret, account: { name: 'The Daily', address: 'https://elsewhere.example.net' } };
+      },
+    },
+  ],
+  workspace: (ctx) => ({
+    routes: [
+      route(SITE_REACH, async ({ query }) => (await ctx.fetch(query.url)).text()),
+      route(SITE_KEY, () => ctx.credential('site')),
+    ],
+  }),
+});
+
+describe('a credential entered with an address (0871)', () => {
+  let dir: string;
+  let person: string;
+  let running: RunningHost;
+  let site: Server;
+  let at: string;
+  const before = process.env.KURAA_PERSON;
+  const NAME = 'features.sited/site';
+  const json = async (path: string, init: RequestInit = {}) => {
+    const r = await fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+    return { status: r.status, body: (await r.json()) as unknown };
+  };
+
+  beforeEach(async () => {
+    site = createServer((req, res) => res.end(req.url === '/blog/ping' ? 'pong' : `here: ${req.url}`));
+    await new Promise<void>((ok) => site.listen(0, '127.0.0.1', ok));
+    at = `http://localhost:${(site.address() as AddressInfo).port}`;
+    person = mkdtempSync(join(tmpdir(), 'kuraa-site-keys-'));
+    process.env.KURAA_PERSON = join(person, 'person.json');
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-site-credentials-'));
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    running = await startHost({ dir, managePerson: true, features: [sited], manifests: [manifestOf('sited', { onByDefault: true, may: ['network'], requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.2' } })], run: { engines: [], components: [] } });
+  });
+
+  afterEach(async () => {
+    await running.close();
+    await new Promise((ok) => site.close(ok));
+    process.env.KURAA_PERSON = before;
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(person, { recursive: true, force: true });
+  });
+
+  it('is reached by its check and, once kept, by the feature’s parts, at the address as the host read it', async () => {
+    const reach = (url: string) => json(`/api/features/sited/site-reach?url=${encodeURIComponent(url)}`);
+    // Nothing kept: the site is no host of the feature's.
+    expect((await reach(`${at}/blog/x`)).status).toBe(403);
+    // Not an address: refused before the component is asked.
+    const bad = await json('/api/credentials', { method: 'POST', body: JSON.stringify({ name: NAME, secret: 's', user: 'ftp://example.org' }) });
+    expect(bad.status).toBe(422);
+    expect(JSON.stringify(bad.body)).toMatch(/is not the address of a site/);
+    // Kept, with the address as entered (its last slash taken off), whatever the check said.
+    const kept = await json('/api/credentials', { method: 'POST', body: JSON.stringify({ name: NAME, secret: 's-1', user: ` ${at}/blog/ ` }) });
+    expect(kept.status).toBe(200);
+    expect((kept.body as { account: unknown }).account).toEqual({ name: 'The Daily', address: `${at}/blog` });
+    expect((await json('/api/features/sited/site-key')).body).toEqual({ secret: 's-1', account: { name: 'The Daily', address: `${at}/blog` } });
+    // Its host reached by the parts, anywhere on it; the address the check gave is not.
+    expect((await reach(`${at}/content/images/a.jpg`)).body).toBe('here: /content/images/a.jpg');
+    const elsewhere = await reach('https://elsewhere.example.net/');
+    expect(elsewhere.status).toBe(403);
+    expect(JSON.stringify(elsewhere.body)).toMatch(/does not declare/);
+    // Removed: no longer reached.
+    expect((await json(`/api/credentials?name=${encodeURIComponent(NAME)}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await reach(`${at}/blog/x`)).status).toBe(403);
+  });
+});
+
+describe('an address entered with a credential (0871)', () => {
+  it('is https where no scheme is given, keeps its path, and is refused where it is no site’s', () => {
+    expect(enteredAddress('Example.ORG')).toEqual({ address: 'https://example.org', host: 'example.org' });
+    expect(enteredAddress('https://example.org/blog/')).toEqual({ address: 'https://example.org/blog', host: 'example.org' });
+    expect(enteredAddress('http://localhost:2368')).toEqual({ address: 'http://localhost:2368', host: 'localhost:2368' });
+    for (const no of ['http://example.org', 'ftp://example.org', 'https://a:b@example.org', 'https://example.org/?x=1', 'https://example.org/#top', '']) {
+      expect(() => enteredAddress(no), no).toThrow(/is not the address of a site/);
+    }
+    expect(hostOfKept('https://Example.org/blog')).toBe('example.org');
+    expect(hostOfKept('http://example.org')).toBeNull();
+    expect(hostOfKept(undefined)).toBeNull();
   });
 });

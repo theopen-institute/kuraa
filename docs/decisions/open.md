@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-295 not decided and 387 left for later, in 328 records.
+296 not decided and 386 left for later, in 329 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 143
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 98
-- [Identity, keys and permissions](#identity-keys-and-permissions): 61
+- [Sync, history and backups](#sync-history-and-backups): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 60
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 35
@@ -1602,6 +1602,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A merger that merges differently (another version of kuraa, 0071) is passed over too, after the same wait.
 
+### [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) Pairing words of your own go through your relays, and a link with no server says so
+
+*Not decided* ([Not decided](0867-pairing-words-of-your-own-go-through-your-relays.md#not-decided)):
+
+- A relay known to the app (0850's open item) for someone with no server at all: words of their own, and workspaces with none, still go direct only.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1766,10 +1772,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
 
 - Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your settings still name it, so that your other devices stop naming it too.
-
-*Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
-
-- A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
 
 ### [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) A new identity made in the place of a lost one, and the ways back laid out by where you stand
 

@@ -153,14 +153,23 @@ export interface PairOptions {
   bootstrap?: unknown[];
   /** Where OPAQUE's steps run (none: here; a host without WebAssembly, its render page's). */
   opaque?: OpaqueRunner;
+  /**
+   * Relays that keep their key, by key (0850, 0867): an offer names one in its answer to whoever comes (an invite
+   * link's: its workspace's server's), and the words typed name one as they connect (your workspaces' servers'), so the
+   * two go through it where they cannot connect directly. HyperDHT tries the direct way beside it, keeps whichever works
+   * first, and leaves the relay once the direct way works. The words' exchange stays between the two (OPAQUE): a relay
+   * passes on only what it cannot read.
+   */
+  relays?: string[];
 }
 
-/**
- * What an offer is made with besides (0850): relays that keep their key, by key, named in its answer to whoever comes
- * (an invite link's: its workspace's server's), who then goes through one too where the two cannot connect directly.
- */
-export interface OfferOptions extends PairOptions {
-  relays?: string[];
+/** What an offer is made with besides: as words typed are (relays, 0850). */
+export type OfferOptions = PairOptions;
+
+/** A relay from these to name as a connection is made, at random; none where there is none. */
+function relayAmong(relays: string[]): () => Buffer | null {
+  const keys = relays.filter(isHexKey).slice(0, 4);
+  return () => (keys.length ? Buffer.from(keys[Math.floor(Math.random() * keys.length)]!, 'hex') : null);
 }
 
 /** How an offer ended: the line taken, no one in time, too many wrong tries, or called off. */
@@ -411,7 +420,9 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   // Each try to reach an offer kept with why it failed (0836), to be said with the failure.
   const { dht: watched, tries } = watchedConnects(dht);
-  const swarm = new Hyperswarm({ dht: watched });
+  // Named at once, not only once a direct try failed (0867, as a joining device names its link's, 0850): the other is
+  // then reached through it where the two cannot connect directly, whichever of them is behind the harder router.
+  const swarm = new Hyperswarm({ dht: watched, ...(o.relays?.some(isHexKey) ? { relayThrough: relayAmong(o.relays) } : {}) });
   const begun = Date.now();
   try {
     return await new Promise<{ kind: PairKind; line: string; last?: string }>((resolve, reject) => {

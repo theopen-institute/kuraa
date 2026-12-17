@@ -85,6 +85,11 @@ export interface PersonScope {
    * person's founds each again from its folder (0738). None on a host on its own.
    */
   ownedAlone?(id: string): Promise<string[]>;
+  /**
+   * Relays that keep their key, as this person's workspaces here name them in invite links (0850: their servers', and
+   * those named in settings), for pairing words that go through no workspace (0867): your own devices', your servers'.
+   */
+  keptRelays?(): Promise<string[]>;
 }
 
 /** What a host on its own is, to act for its person in its own workspace alone. */
@@ -92,6 +97,7 @@ interface OneHost {
   readonly peers: {
     readonly node: {
       signingKey(): Promise<unknown>;
+      linkHints(): Promise<{ relays: string[] }>;
       readonly identity: {
         people(): Promise<{ key: string; keys: string[] }[]>;
         nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<boolean>;
@@ -113,6 +119,7 @@ export function hostScope(host: OneHost): PersonScope {
     pairings: new Pairings(),
     personChanged: async () => void (await host.peers?.node.signingKey()),
     knownKeys: async (id) => (host.peers ? (await host.peers.node.identity.people()).find((x) => x.key === id)?.keys ?? [] : []),
+    keptRelays: async () => (host.peers ? (await host.peers.node.linkHints().catch(() => ({ relays: [] }))).relays : []),
     keysSeen: async (id) => (host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] }),
     identityLog: async (id) => (host.peers ? host.peers.node.identity.identityEvents(id) : []),
     vouchesOf: async (id) => (host.peers ? host.peers.node.identity.vouchesOf(id) : []),

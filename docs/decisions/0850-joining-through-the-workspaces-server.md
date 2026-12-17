@@ -5,6 +5,10 @@ changes: [0053, 0112, 0171, 0515]
 ---
 # 0850 · Joining through the workspace's server
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-16): *"The process of joining a workspace by a link or words has proven to be very
 > unreliable. Once it's in place, syncing has been better, but it's hard to get started. Can something facilitate that
 > initial meeting?"* They had been surprised by how bad it was, since the person sharing had a server set up.

@@ -6,7 +6,7 @@ changes: [0171, 0454]
 # 0748 · Pairing words found when typed, and where your identity is said once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0836](0836-pairing-failures-say-what-was-seen.md) and [0837](0837-pairing-words-sooner-and-seen-coming.md).
+> Changed by [0836](0836-pairing-failures-say-what-was-seen.md), [0837](0837-pairing-words-sooner-and-seen-coming.md) and [0867](0867-pairing-words-of-your-own-go-through-your-relays.md).
 <!-- /made -->
 
 **Status: built.** The owner (2026-12-14) found adding a family member's iPhone to her Mac by words failing: the Mac
@@ -62,4 +62,6 @@ while its card said "Your identity is kept on another device of yours", above a 
 ## Later
 
 - A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict
-  router): the error now says so, and the same network works.
+  router): the error now says so, and the same network works. *Done in [0850](0850-joining-through-the-workspaces-server.md)
+  for a workspace's words (its server's relay) and [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) for
+  your own devices' and your servers' (your workspaces' servers' relays); with no server anywhere, still direct only.*

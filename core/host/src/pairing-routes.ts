@@ -44,6 +44,8 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
   const result = redeemPairing(typed, {
     bootstrap: bootstrapOf(host),
     opaque: host.options.opaque,
+    // Your workspaces' servers' relays (0867): a device of yours on mobile data reached through one.
+    relays: await ownRelays(host),
     respond: async (got, line) => {
       if (got !== kind) throw new HttpError(400, wrongPlace(got, kind));
       const r = o.read(line);
@@ -99,6 +101,11 @@ async function linkRelays(link: string): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+/** Relays that keep their key, as this person's workspaces here know them (0867): none where it cannot be told. */
+export async function ownRelays(host: Pick<PersonHere, 'person'>): Promise<string[]> {
+  return (await host.person.keptRelays?.().catch(() => [])) ?? [];
 }
 
 /** Words typed where a device's own are shown now (0454): where they go instead. */
@@ -171,8 +178,9 @@ export const pairingRoutes: Route<PersonHere>[] = [
     const { OFFER_MS, offerAhead, offerPairing } = await pairing();
     const bootstrap = bootstrapOf(host);
     // An invite link's relays (0850: its workspace's server's), named in the offer's answer, so that the computer
-    // typing the words gets through one where the two cannot connect directly.
-    const relays = kind === 'invite' ? await linkRelays(shown) : [];
+    // typing the words gets through one where the two cannot connect directly; and those your workspaces here know
+    // (0867), which a device asking to be yours has none of yet: the device typing the words names its own then.
+    const relays = [...new Set([...(kind === 'invite' ? await linkRelays(shown) : []), ...(await ownRelays(host))])];
     const offer = offerPairing(kind, shown, { bootstrap, opaque: host.options.opaque, relays, ...(answer ? { answer } : {}) });
     // Shown only once it can be found by them (0748): words typed before the offer was announced found no one. Until
     // then the page says it is making a code.

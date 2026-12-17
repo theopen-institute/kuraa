@@ -72,6 +72,24 @@ describe('pairing', () => {
     }
   }, 40_000);
 
+  it('goes through a relay the words typed name (0867), where the offer names none: a device asking to be yours knows none yet', async () => {
+    const relayDht = new HyperDHT({ bootstrap: bootstrap() });
+    const relay = new Relay(relayDht, HyperDHT.keyPair(), true);
+    await relay.start();
+    try {
+      // (Of any kind: an invite's here, whose offer names no relay.)
+      const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+      await offer.ready;
+      expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), relays: [relay.key], ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await offer.done).toBe('paired');
+      const stats = (relay as unknown as { relay: { stats: { pairings: { matched: number } } } }).relay.stats;
+      expect(stats.pairings.matched).toBeGreaterThan(0);
+    } finally {
+      await relay.close();
+      await relayDht.destroy();
+    }
+  }, 40_000);
+
   it('hands the line over from a swarm made ahead (0837), which nothing reaches before it is taken', async () => {
     offerAhead({ bootstrap: bootstrap() });
     offerAhead({ bootstrap: bootstrap() }); // one at most, made once

@@ -8,7 +8,7 @@ import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
 import type { Quarantine, Repository } from '../repository.js';
 import { fetchPack, fetchWhole, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
-import { SEALED_PACK_SERVICE, type SealedRefs } from './sealedRefs.js';
+import { SEALED_PACK_SERVICE, SEALED_VERSION, type SealedRefs } from './sealedRefs.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
@@ -115,7 +115,7 @@ export class GitTransfer {
     // The sealed repository (0868, step 3), to every device let in: each carries every space, unread (0073, step 6).
     if (service === SEALED_PACK_SERVICE) {
       const chains = this.ctx.sealedRefs?.();
-      if (!chains) return void stream.destroy();
+      if (!chains || protocol !== SEALED_VERSION) return void stream.destroy();
       return void chains.serve(stream).catch((e: Error) => {
         if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
         stream.destroy();

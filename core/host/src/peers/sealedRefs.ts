@@ -15,10 +15,20 @@
 //
 // **Offering and taking them** (step 3): a device says its sealed refs beside its branches (`sealed` in its hello and
 // `refs` messages), and serves the sealed repository on the link (`kuraa-sealed-pack`, packs.ts's protocol) to every
-// device let in, as every device of a sealed workspace carries every space (0073, step 6). Another device's refs that are
-// not as they are here are fetched into `refs/sealed-in/<giver>/…`, then each taken onto `refs/sealed/<space>/<device>`
-// only as *Taking a sealed ref* has it: a fast-forward of what is held, or a whole pack (no parent); each new commit
-// signed by that device's signing key now; that device's person reading the space now. Who passed it on does not count.
+// device let in, as every device of a sealed workspace carries every space (0073, step 6). A fetch is in two parts on one
+// stream (item 5), so that a link that breaks loses at most one part:
+//
+//   asking:   { have: [commit…] }, the tips of the chains it holds
+//   serving:  { refs: { <space>/<device>: commit }, objects: [{ type, size }] }, then the bytes of each, one after
+//             another: the commits its chains have that those do not reach, and their trees, which are small
+//   asking:   { blobs: [id…] }, a few at a time, as many times as it needs; then { done: true }
+//   serving:  { sizes: [size | null] }, then the bytes of each it gives: only blobs of the commits it sent
+//
+// Each object is kept as it comes, so a fetch broken off is taken up at the blob it broke at. Then each ref not as it is
+// here is taken onto `refs/sealed/<space>/<device>` only as *Taking a sealed ref* has it: a fast-forward of what is
+// held, or a whole pack (no parent); newer by its signed number; each new commit signed by that device's signing key now,
+// as a sealed commit is made, its parts all here; that device's person reading the space now; within what this device
+// carries for that device (CARRY_MOST). Who passed it on does not count.
 //
 // Until reading them is built (step 4), the chains are carried beside the pack logs, which still carry the work.
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -33,8 +43,9 @@ import { repositoryAt } from '../repositoryAt.js';
 import { signCommitObject } from '../signing.js';
 import { sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
-import { fetchPack, PACK_VERSION, servePack } from './packs.js';
+import { frame, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
+import { CARRY_MOST } from './sealedPacks.js';
 
 /** Each device's chain of a space: `<space>/<device key>`. */
 export const SEALED_REFS = 'refs/sealed/';
@@ -44,10 +55,18 @@ export const SEALED_BEFORE = 'refs/sealed-before/';
 export const PART_MOST = 8 * 1024 * 1024;
 /** What a part begins with: the epoch's name, the nonce and the tag. */
 const HEAD_BYTES = 32 + 24 + 16;
-/** Where another device's sealed refs are fetched to, before each is taken: `<giver>/<space>/<device>`. */
-export const SEALED_IN = 'refs/sealed-in/';
-/** The service the sealed repository is served under on a link (packs.ts's protocol). */
+/** The service the sealed repository is served under on a link, and its protocol's version. */
 export const SEALED_PACK_SERVICE = 'kuraa-sealed-pack';
+export const SEALED_VERSION = 'sealed=1';
+/** The most blobs asked at once: each at most a part (8 MiB), so a link that breaks loses little. */
+export const BLOBS_ASKED = 4;
+/** The most chains' tips a device says it has. */
+const MAX_HAVES = 1024;
+/** The most commits and trees a first part brings, and the most one of them may be. */
+const MOST_OBJECTS = 200_000;
+const MOST_OBJECT_BYTES = 1024 * 1024;
+const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+const CHAIN = /^([0-9a-f]{32})\/([0-9a-f]{64})$/;
 /** How long a fetch of sealed refs may take, and be quiet. */
 const FETCH_MS = 10 * 60_000;
 const IDLE_MS = 60_000;
@@ -73,6 +92,8 @@ export interface SealedRefsContext {
   roomBytes(): number;
   /** Its refs moved here (a chain of its written, or another's taken): said to the devices let in. */
   moved(): void;
+  /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
+  carryMost?(): number;
 }
 
 /** What a sealed commit's envelope says, sealed as its parts are. */
@@ -247,9 +268,63 @@ export class SealedRefs {
     return Object.fromEntries((await sealed.refs(SEALED_REFS)).map(({ name, oid }) => [name.slice(SEALED_REFS.length), oid]));
   }
 
-  /** The sealed repository served on a link (packs.ts), its own refs alone: none fetched in, nor the whole packs before. */
+  /**
+   * The sealed repository served on a link (item 5): its chains' refs, the commits and trees they have that the asking
+   * device's tips do not reach, then the blobs of those it asks for, a few at a time. Never the whole packs kept on
+   * `sealed-before`, nor any blob of a commit it did not send.
+   */
   async serve(stream: Duplex): Promise<void> {
-    await servePack(await this.sealed(), stream, { hidden: [SEALED_IN, SEALED_BEFORE] });
+    const reader = new Reader(stream);
+    try {
+      const sealed = await this.sealed();
+      const ask = (await reader.frame()) as { have?: unknown };
+      const refs = await sealed.refs(SEALED_REFS);
+      const tips = [...new Set(refs.map((r) => r.oid))];
+      const asked = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
+      // A have counts only where one of these chains reaches it: the asking device learns nothing of commits it is not
+      // given, and what it is sent is never cut by them.
+      const gone = new Set(await sealed.missing(asked));
+      const counted: string[] = [];
+      for (const h of asked) if (!gone.has(h) && (tips.includes(h) || (tips.length && (await sealed.mergeBases(h, tips)).includes(h)))) counted.push(h);
+      const objects: { type: 'commit' | 'tree'; data: Buffer }[] = [];
+      const blobs = new Set<string>();
+      for (const { oid } of tips.length ? await sealed.walk(tips, counted) : []) {
+        objects.push({ type: 'commit', data: (await sealed.rawCommit(oid))! });
+        const trees = [(await sealed.treeAt(oid))!, ...(await this.treesUnder(sealed, oid, ''))];
+        const got = await sealed.readMany(trees);
+        for (const t of trees) objects.push({ type: 'tree', data: got.get(t)!.data });
+        for (const e of await sealed.list(oid, { recursive: true })) blobs.add(e.oid);
+      }
+      await send(stream, frame({ refs: Object.fromEntries(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid])), objects: objects.map((o) => ({ type: o.type, size: o.data.length })) }));
+      for (const o of objects) await send(stream, o.data);
+      for (;;) {
+        const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; done?: unknown } | null;
+        if (!more || more.done || !Array.isArray(more.blobs)) break;
+        const ids = more.blobs.filter((b): b is string => typeof b === 'string' && ID.test(b)).slice(0, BLOBS_ASKED);
+        const given = ids.filter((id) => blobs.has(id));
+        const got = given.length ? await sealed.readMany(given) : new Map<string, { type: string; data: Buffer } | null>();
+        const bodies = ids.map((id) => (given.includes(id) && got.get(id)?.type === 'blob' ? got.get(id)!.data : null));
+        await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null) }));
+        for (const b of bodies) if (b) await send(stream, b);
+      }
+      await new Promise<void>((done) => {
+        stream.once('finish', done).once('close', done);
+        stream.end();
+      });
+    } catch (e) {
+      if (!stream.destroyed && !stream.writableEnded) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
+    }
+  }
+
+  /** The trees under a commit's tree, or under its folder `path`, each with those under it. */
+  private async treesUnder(repo: Repository, commit: string, path: string): Promise<string[]> {
+    const out: string[] = [];
+    for (const e of await repo.list(path ? `${commit}:${path}` : commit)) {
+      if (e.type !== 'tree') continue;
+      const under = path ? `${path}/${e.path}` : e.path;
+      out.push(e.oid, ...(await this.treesUnder(repo, commit, under)));
+    }
+    return out;
   }
 
   private fetching = new Set<string>();
@@ -268,30 +343,121 @@ export class SealedRefs {
     }
   }
 
-  /** What a device has of the sealed refs fetched into `refs/sealed-in/<giver>/`, then each taken as checked (take). */
+  /**
+   * What a device has of the sealed refs, fetched in two parts (item 5), each object kept as it comes; then each ref not
+   * as it is here taken as checked (take). How many were taken.
+   */
   async fetchFrom(link: PeerLink): Promise<number> {
     const sealed = await this.sealed();
-    const into = `${SEALED_IN}${link.key}/`;
-    // Each ref held here said had where it has none fetched in yet: what this device has is not sent again.
-    const staged = new Set((await sealed.refs(into)).map((r) => r.name));
-    for (const { name, oid } of await sealed.refs(SEALED_REFS)) {
-      const to = into + name.slice(SEALED_REFS.length);
-      if (!staged.has(to)) await sealed.setRef(to, oid, { mayFail: true });
+    const stream = link.openGit(SEALED_PACK_SERVICE, SEALED_VERSION);
+    let idle: NodeJS.Timeout | undefined;
+    const stop = (why: string) => stream.destroy(new Error(why));
+    const timer = setTimeout(() => stop(`not done within ${Math.round(FETCH_MS / 1000)} s`), FETCH_MS);
+    const quiet = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => stop(`nothing came for ${Math.round(IDLE_MS / 1000)} s`), IDLE_MS);
+    };
+    quiet();
+    const reader = new Reader(stream, quiet);
+    const wanted: { space: string; device: string; oid: string }[] = [];
+    try {
+      const mine = Object.fromEntries((await sealed.refs(SEALED_REFS)).map((r) => [r.name.slice(SEALED_REFS.length), r.oid]));
+      stream.write(frame({ have: [...new Set(Object.values(mine))].slice(0, MAX_HAVES) }));
+      const said = (await reader.frame()) as { refs?: unknown; objects?: unknown; error?: unknown };
+      if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
+      const objects = Array.isArray(said.objects) ? said.objects : null;
+      if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
+      let room = this.ctx.roomBytes();
+      for (const o of objects as { type?: unknown; size?: unknown }[]) {
+        const size = typeof o.size === 'number' && Number.isSafeInteger(o.size) && o.size >= 0 && o.size <= MOST_OBJECT_BYTES ? o.size : -1;
+        if ((o.type !== 'commit' && o.type !== 'tree') || size < 0 || (room -= size) < 0) throw new Error('the other device named its commits wrongly, or more than there is room for');
+        await sealed.writeObject(o.type, await reader.exactly(size));
+      }
+      // The refs not as they are here, and worth fetching for: the rest of the checks once their blobs are here (take).
+      for (const [name, oid] of Object.entries(said.refs as Record<string, unknown>)) {
+        const m = CHAIN.exec(name);
+        if (!m || typeof oid !== 'string' || !ID.test(oid) || mine[name] === oid) continue;
+        const why = await this.notTaken(m[1]!, m[2]!);
+        if (why) this.ctx.log(`peers: a sealed ref of ${m[2]!.slice(0, 8)}… not taken: ${why}`);
+        else wanted.push({ space: m[1]!, device: m[2]!, oid });
+      }
+      // The blobs their new commits name that are not here, a few at a time, each kept as it comes.
+      const needed = new Set<string>();
+      for (const w of wanted) {
+        if (!(await sealed.has(w.oid))) continue;
+        const held = mine[`${w.space}/${w.device}`];
+        const not = held && (await sealed.isAncestor(held, w.oid).catch(() => false)) ? [held] : [];
+        for (const { oid } of await sealed.walk([w.oid], not)) {
+          for (const id of await sealed.missing((await sealed.list(oid, { recursive: true, mayFail: true })).map((e) => e.oid))) needed.add(id);
+        }
+      }
+      const ids = [...needed];
+      for (let i = 0; i < ids.length; i += BLOBS_ASKED) {
+        const asked = ids.slice(i, i + BLOBS_ASKED);
+        stream.write(frame({ blobs: asked }));
+        const answer = (await reader.frame()) as { sizes?: unknown };
+        const sizes = Array.isArray(answer.sizes) && answer.sizes.length === asked.length ? answer.sizes : null;
+        if (!sizes) throw new Error('the other device answered wrongly');
+        for (const [j, size] of sizes.entries()) {
+          if (size === null) continue;
+          if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES || (room -= size) < 0) throw new Error('a blob larger than a part, or than there is room for');
+          if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
+        }
+      }
+      stream.write(frame({ done: true }));
+    } catch (e) {
+      this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}…: ${(e as Error).message}`);
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(idle);
+      if (!stream.destroyed) stream.end();
     }
-    const r = await fetchPack(sealed, link.openGit(SEALED_PACK_SERVICE, PACK_VERSION), {
-      refspecs: [`+${SEALED_REFS}*:${into}*`], maxBytes: this.ctx.roomBytes(), timeoutMs: FETCH_MS, idleMs: IDLE_MS,
-    });
-    if (!r.ok) {
-      this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}…: ${r.said}`);
-      return 0;
-    }
+    // Each taken that came whole, the rest left for the next fetch, which asks only for what is still missing.
     let taken = 0;
-    for (const { name, oid } of await sealed.refs(into)) {
-      const m = /^([0-9a-f]{32})\/([0-9a-f]{64})$/.exec(name.slice(into.length));
-      if (m && (await this.take(m[1]!, m[2]!, oid))) taken++;
-    }
+    for (const w of wanted) if (await this.take(w.space, w.device, w.oid)) taken++;
     if (taken) this.ctx.moved();
     return taken;
+  }
+
+  /** Why a device's chain of a space is not taken, before anything of it is fetched; null where it may be. */
+  private async notTaken(space: string, device: string): Promise<string | null> {
+    if (!this.ctx.reads(device, space)) return 'its person does not read the space';
+    if (!(await this.ctx.signingKeyOf(device))) return 'it is no one’s here';
+    if ((await this.heldOf(device)) >= this.carryMost) return this.overSaid;
+    return null;
+  }
+
+  private get carryMost(): number {
+    return this.ctx.carryMost?.() ?? CARRY_MOST;
+  }
+
+  private get overSaid(): string {
+    return `over what this device carries for one device (${Math.round(this.carryMost / 1024 ** 2)} MiB)`;
+  }
+
+  /** Each sealed commit's own blobs' bytes, counted once: the same commit always holds the same. */
+  private readonly bytesOf = new Map<string, number>();
+
+  /** The bytes a chain holds: each commit's own blobs, from its tip to its whole pack. */
+  private async chainBytes(sealed: Repository, tip: string): Promise<number> {
+    let bytes = 0;
+    for (const { oid } of await sealed.walk([tip])) {
+      let b = this.bytesOf.get(oid);
+      if (b === undefined) {
+        b = (await sealed.list(oid, { recursive: true, sizes: true, mayFail: true })).reduce((n, e) => n + (e.size ?? 0), 0);
+        this.bytesOf.set(oid, b);
+      }
+      bytes += b;
+    }
+    return bytes;
+  }
+
+  /** What this device holds of another's chains, every space's (CARRY_MOST counts it). */
+  private async heldOf(device: string): Promise<number> {
+    const sealed = await this.sealed();
+    let bytes = 0;
+    for (const r of await sealed.refs(SEALED_REFS)) if (r.name.endsWith(`/${device}`)) bytes += await this.chainBytes(sealed, r.oid);
+    return bytes;
   }
 
   /**
@@ -328,7 +494,12 @@ export class SealedRefs {
         if (!parts || sshSigner(parts.payload, parts.armored) !== signer) return refused('a commit of it is not signed by its key now');
         const text = parts.payload.toString('latin1');
         if (!text.includes(`\nauthor ${device} <sealed@kuraa> 0 +0000\n`) || !/\n\nKuraa-Sealed: (pack|whole)\nKuraa-Sealed-Seq: \d{1,15}\n$/.test(text)) return refused('a commit of it is not a sealed pack of that device');
+        const shape = await this.shapeOf(sealed, c);
+        if (shape) return refused(shape);
       }
+      // Within what this device carries for that device: its other chains, and this one as it would be.
+      const others = (await this.heldOf(device)) - (held ? await this.chainBytes(sealed, held) : 0);
+      if (others + (await this.chainBytes(sealed, oid)) > this.carryMost) return refused(this.overSaid);
       if (!(await sealed.setRef(ref, oid, { expect: held ?? null, mayFail: true }))) return false;
       // Its own chain, further elsewhere (item 8): this device's state of it set aside, so its next is whole on it.
       if (device === this.ctx.myKey()) {
@@ -340,10 +511,45 @@ export class SealedRefs {
     });
   }
 
+  /**
+   * Why a sealed commit is not as one is made (item 3), null where it is: an `envelope` and a `pack` of parts
+   * `0001`, `0002`, … and nothing else, each here. A chain is passed on only once all of it is.
+   */
+  private async shapeOf(sealed: Repository, commit: string): Promise<string | null> {
+    const top = await sealed.list(commit, { mayFail: true });
+    const parts = await sealed.list(`${commit}:pack`, { mayFail: true });
+    const made = top.map((e) => `${e.path}:${e.type}`).sort().join(',') === 'envelope:blob,pack:tree'
+      && parts.length > 0 && parts.every((e, i) => e.type === 'blob' && e.path === String(i + 1).padStart(4, '0'));
+    if (!made) return 'a commit of it is not a sealed pack as one is made';
+    if ((await sealed.missing([...top.filter((e) => e.type === 'blob'), ...parts].map((e) => e.oid))).length) return 'a part of it is not here yet';
+    return null;
+  }
+
   close(): void {
     this.repo?.close();
     this.repo = null;
   }
+}
+
+/** Bytes written to a stream, waited on where it asks to be (a part is 8 MiB). */
+async function send(stream: Duplex, bytes: Buffer): Promise<void> {
+  if (stream.destroyed) throw new Error('the stream closed');
+  if (stream.write(bytes)) return;
+  await new Promise<void>((done, failed) => {
+    const off = () => {
+      stream.off('drain', drained);
+      stream.off('close', closed);
+    };
+    const drained = () => {
+      off();
+      done();
+    };
+    const closed = () => {
+      off();
+      failed(new Error('the stream closed'));
+    };
+    stream.once('drain', drained).once('close', closed);
+  });
 }
 
 /** A sealed part or envelope as stored: its epoch's name, nonce, tag and sealed body; null where too short (step 4 opens it). */

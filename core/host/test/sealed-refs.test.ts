@@ -35,7 +35,7 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 const keysOf = new Map<string, string>();
 const notReading = new Set<string>();
 
-function workspace(device = DEVICE) {
+function workspace(device = DEVICE, o: { carryMost?: number } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -61,18 +61,30 @@ function workspace(device = DEVICE) {
     reads: (d) => !notReading.has(d),
     roomBytes: () => 1e9,
     moved: () => undefined,
+    ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
   });
   return { dir, commit, refs, signing, epoch, said, device };
 }
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
-async function linkTo(from: ReturnType<typeof workspace>): Promise<PeerLink> {
+async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number } } = {}): Promise<PeerLink> {
   return {
     key: from.device,
     sealed: await from.refs.said(),
     openGit: () => {
-      const [asking, serving] = duplexPair();
+      const [asking, near] = duplexPair();
+      const [far, serving] = duplexPair();
       asking.once('close', () => serving.destroy());
+      near.on('data', (c: Buffer) => far.write(c));
+      // What comes counted on its way, and the link broken once that much has passed (a poor link).
+      let n = 0;
+      far.on('data', (c: Buffer) => {
+        if (o.got) o.got.bytes += c.length;
+        const room = o.cutAt === undefined ? c.length : o.cutAt - n;
+        n += c.length;
+        if (room > 0) near.write(c.subarray(0, room));
+        if (room < c.length) setImmediate(() => asking.destroy());
+      });
       void from.refs.serve(serving);
       return asking;
     },
@@ -203,6 +215,39 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     keysOf.set(DEVICE, crypto.keyPair().publicKey.toString('hex'));
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
     expect(b.said.join('\n')).toContain('not signed by its key now');
+    expect(await b.refs.said()).toEqual({});
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('take up a fetch broken off at the blob it broke at, the chain taken only once all of it is here', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const fresh = workspace('34'.repeat(32));
+    await a.refs.append(SPACE, { main: a.commit('photo.bin', crypto.randomBytes(300_000)) });
+    // Broken in its pack's part: nothing taken, but what came whole (its commit, trees and envelope) kept.
+    expect(await b.refs.fetchFrom(await linkTo(a, { cutAt: 100_000 }))).toBe(0);
+    expect(b.said.join('\n')).toContain('sealed refs not fetched');
+    expect(await b.refs.said()).toEqual({});
+    const tip = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    const envelope = (await (await a.refs.sealed()).list(tip, { recursive: true })).find((e) => e.path === 'envelope')!.oid;
+    expect(await (await b.refs.sealed()).has(envelope)).toBe(true);
+    // Taken up: the envelope not asked for again, the chain taken.
+    const again = { bytes: 0 };
+    expect(await b.refs.fetchFrom(await linkTo(a, { got: again }))).toBe(1);
+    const whole = { bytes: 0 };
+    expect(await fresh.refs.fetchFrom(await linkTo(a, { got: whole }))).toBe(1);
+    expect(again.bytes).toBeLessThan(whole.bytes);
+    expect(await b.refs.said()).toEqual(await a.refs.said());
+    for (const w of [a, b, fresh]) w.refs.close();
+  });
+
+  it('take no more of one device’s chains than it carries for one device', async () => {
+    const a = workspace();
+    const b = workspace(OTHER, { carryMost: 1000 });
+    await a.refs.append(SPACE, { main: a.commit('photo.bin', crypto.randomBytes(5000)) });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    expect(b.said.join('\n')).toContain('over what this device carries for one device');
     expect(await b.refs.said()).toEqual({});
     a.refs.close();
     b.refs.close();

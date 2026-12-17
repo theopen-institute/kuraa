@@ -11,7 +11,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for a fetch a blob at a time, the budget and the parents of item 3. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -296,13 +296,16 @@ others; step 7 ends the trial.
    sealed by the epoch's key, each bound to the workspace, space, device and path (the commit's signature binds them to
    it); a whole pack first and by the size rule, the previous whole on `sealed-before`; housekeeping after each.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
-   time, the checks of *Taking a sealed ref*, the budget. **Built**, but fetching a blob at a time and the budget:
-   `sealed` in the hello and `refs` messages, said again as a chain moves; the sealed repository served on the link
-   under `kuraa-sealed-pack` with packs.ts's protocol, to every device let in; another device's refs fetched into
-   `refs/sealed-in/<giver>/…` as one pack (commits, trees and blobs together, so a link that breaks loses the fetch),
-   then each taken as checked, the signed number among the checks; a device's own chain, further on another, taken,
-   and its next written whole on it (item 8). Left: the fetch in two parts, blobs by id a few at a time; CARRY_MOST
-   counted for each signer's chains; and the parents of item 3, which need a chain's envelopes opened (step 4).
+   time, the checks of *Taking a sealed ref*, the budget. **Built**: `sealed` in the hello and `refs` messages, said
+   again as a chain moves; the sealed repository served on the link under `kuraa-sealed-pack` (`sealed=1`, a protocol
+   of its own on packs.ts's frames) to every device let in; a fetch in two parts on one stream, the new commits and
+   their trees as plain objects, then the blobs they name that are not here, asked for by id four at a time and each
+   kept as it comes, so a fetch broken off is taken up at the blob it broke at (a device gives only blobs of the
+   commits it sent); each ref then taken as checked, the signed number among the checks, and each commit as one is
+   made (an `envelope` and parts `0001` on), all of it here; CARRY_MOST counted as the bytes of the signer's chains, a
+   chain over it neither fetched nor taken; a device's own chain, further on another, taken, and its next written whole
+   on it (item 8). Left: the parents of item 3, which need a chain's envelopes opened (step 4), and letting go of a
+   signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS).
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
    pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
    reading chains a workspace switched could not stop writing pack logs.

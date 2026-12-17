@@ -1,0 +1,26 @@
+// The Sites feature's page part (0871): its panel in Settings, on its page in Settings › Components: your sites, and
+// the places of the open workspace linked to one.
+import { createApp } from 'vue';
+import { contribute, definePage, SHELL_SETTINGS } from '@kuraa-writer/page-kit';
+import SitesSettings from './SitesSettings.vue';
+import { S } from './strings.js';
+import STYLES from './styles.css?inline';
+
+export const sitesClient = definePage('sites', (ctx) => ({
+  // Its look (0426 §3): its own classes, each starting "sites-", from styles.css.
+  styles: STYLES,
+  contributes: [
+    contribute(SHELL_SETTINGS, {
+      place: 'you',
+      label: S.settings,
+      mount(element) {
+        const app = createApp(SitesSettings, { ctx });
+        app.mount(element);
+        return () => app.unmount();
+      },
+    }),
+  ],
+}));
+
+// Its manifest's page module (0333): the feature's page part.
+export default sitesClient;

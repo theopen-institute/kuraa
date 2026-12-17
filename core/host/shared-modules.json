@@ -161,6 +161,11 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/sites/contract",
+      "host": true,
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/shapes/contract",
       "host": true,
       "page": true

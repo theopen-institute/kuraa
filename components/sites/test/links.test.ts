@@ -1,0 +1,239 @@
+// A site linked to a place of the workspace (0871), kept in step one way by the linker's Kuraa: a Ghost-like site of the
+// test's own (its posts by year, its drafts, its pages, its own files, images on its host) and a workspace in memory.
+// The whole workspace or a folder linked; documents made with their images and the site's record beside them; nothing
+// written again where nothing changed; what changed there followed (a post edited, a draft published and moved, one
+// deleted, taken away at the second round); what changed here put back; and what may not be linked refused.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { callRoute, type DocumentType, type OutsideLinks } from '@kuraa-writer/host-kit';
+import { FAKE_ME, fakeHostContext } from '@kuraa-writer/component-fakes';
+import type { SiteConnection, SiteConnections, SiteDocument, SiteKindView } from '../src/contract.js';
+import { sitesFeature } from '../src/index.js';
+import { LINK_FILE } from '../src/links.js';
+import { KEEP, LINK, LINKS, UNLINK } from '../src/routes.js';
+import { headerValue } from '../src/writing.js';
+
+const SITE = 'https://admin.example.org';
+const KIND: SiteKindView = {
+  id: 'ghost', label: 'Ghost', feature: 'site-ghost', siteFolder: 'Site',
+  collections: [{ id: 'posts', folder: 'Posts', one: 'post' }, { id: 'pages', folder: 'Pages', one: 'page' }],
+};
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+const doc = (id: string, o: Partial<SiteDocument> = {}): SiteDocument => ({
+  id, collection: 'posts', version: 'v1', place: ['2024'], name: id, title: `Title ${id}`,
+  fields: { status: 'Published', keywords: ['Essays'] }, html: `<p>Text of ${id}</p>`, record: { id, lexical: '{}' }, image: null, url: null, ...o,
+});
+
+/** A site of the test's own: its documents and files, changed by the test; what was read, counted. */
+function fakeSite() {
+  const docs = new Map<string, SiteDocument>([
+    ['p1', doc('p1', { html: `<p>One</p><img src="${SITE}/content/images/a.jpg" srcset="x 2x"><img src="https://elsewhere.example.net/b.jpg">`, image: `${SITE}/content/images/cover.jpg` })],
+    ['p2', doc('p2')],
+    ['d1', doc('d1', { place: ['Drafts'], fields: { status: 'Draft' } })],
+    ['g1', doc('g1', { collection: 'pages', place: [], name: 'about' })],
+  ]);
+  const own = [{ name: 'settings.json', text: '{"title":"The Daily"}\n' }];
+  const reads: string[][] = [];
+  const connection: SiteConnection = {
+    list: async () => [...docs.values()].map(({ id, collection, version, place, name }) => ({ id, collection, version, place, name })),
+    read: async (ids) => {
+      reads.push(ids);
+      return ids.flatMap((id) => (docs.has(id) ? [structuredClone(docs.get(id)!)] : []));
+    },
+    files: async () => ({ files: own.map((f) => ({ ...f })), unread: [{ name: 'offers.json', why: 'An integration’s key may not read offers.' }] }),
+    asset: async (url) => (url.startsWith(SITE) ? { bytes: JPEG, type: 'image/jpeg' } : null),
+  };
+  return { docs, own, reads, connection };
+}
+
+/** A header written as the core writes one, for the test's documents: each field set, or taken out where null. */
+const md = {
+  id: 'markdown',
+  header: {
+    write(text: string, fields: Record<string, unknown>) {
+      const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)!;
+      let lines = m[1]!.split('\n');
+      for (const [k, v] of Object.entries(fields)) {
+        lines = lines.filter((l) => !l.startsWith(`${k}:`));
+        if (v !== null && v !== undefined && v !== '') lines.push(`${k}: ${JSON.stringify(v)}`);
+      }
+      return `---\n${lines.join('\n')}\n---\n${m[2]}`;
+    },
+  },
+} as unknown as DocumentType;
+
+function setup(o: { files?: Record<string, string>; me?: string; account?: boolean } = {}) {
+  const site = fakeSite();
+  let account = o.account ?? true;
+  const sites: SiteConnections = {
+    kinds: () => [KIND],
+    account: async () => (account ? { name: 'The Daily', address: SITE } : null),
+    connection: async () => (account ? site.connection : null),
+    onAccount: () => () => undefined,
+  };
+  // The core's linked documents, by their headers: each document's fields as the test's header says them.
+  const linked = {
+    find: async (fields: string[]) => [...host.files].flatMap(([path, text]) => {
+      if (!path.endsWith('.md')) return [];
+      return fields.flatMap((field) => {
+        const value = headerValue(text, field);
+        return value === null ? [] : [{ path, field, value, fields: { [field]: value, 'kuraa-ghost-site': headerValue(text, 'kuraa-ghost-site') } }];
+      });
+    }),
+  };
+  const host = fakeHostContext({
+    feature: sitesFeature,
+    files: o.files ?? { 'Notes/idea.md': '---\ntitle: "Idea"\n---\n\nMine.\n' },
+    me: o.me ?? FAKE_ME,
+    services: { 'sites.connections': sites, 'kuraa.linked-documents': linked },
+    yours: {},
+    typeOf: (p) => (p.endsWith('.md') ? md : undefined),
+    // Pandoc, as the test's: the HTML's body kept, marked, so that what reached it can be read.
+    convert: (_name, bytes) => ({ ok: true, markdown: `MD ${/<body>\n([\s\S]*)\n<\/body>/.exec(new TextDecoder().decode(bytes))?.[1] ?? ''}`, media: [] }),
+  });
+  const part = sitesFeature.workspace!(host);
+  const keep = () => callRoute(part.routes, KEEP, {});
+  return { host, part, site, keep, setAccount: (on: boolean) => void (account = on) };
+}
+
+describe('a site linked to a place (0871)', () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => {
+    t = setup();
+  });
+
+  it('linked to the whole workspace, brings in its posts, pages and own files, with their images and its record beside them', async () => {
+    expect(await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' }, person: { name: 'Ana', email: 'ana@example.org', color: '#3366cc' } })).toEqual({ path: '' });
+    expect(JSON.parse(t.host.files.get(LINK_FILE)!)).toMatchObject({ kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME, left: [] });
+
+    const { links } = await t.keep();
+    expect(links).toEqual([expect.objectContaining({ path: '', state: 'in-step', documents: 4, waiting: 0, why: [expect.stringMatching(/^offers\.json not read/), expect.stringMatching(/An image not kept here/)] })]);
+    const files = [...t.host.files.keys()].sort();
+    expect(files).toEqual([
+      '.kuraa-link', 'Notes/idea.md',
+      'Pages/about.md', 'Pages/about.md.files/ghost.json',
+      'Posts/2024/p1.md', 'Posts/2024/p1.md.files/a.jpg', 'Posts/2024/p1.md.files/cover.jpg', 'Posts/2024/p1.md.files/ghost.json',
+      'Posts/2024/p2.md', 'Posts/2024/p2.md.files/ghost.json',
+      'Posts/Drafts/d1.md', 'Posts/Drafts/d1.md.files/ghost.json',
+      'Site/settings.json',
+    ]);
+    const p1 = t.host.files.get('Posts/2024/p1.md')!;
+    expect(p1).toBe([
+      '---', 'title: "Title p1"', 'status: "Published"', 'keywords: ["Essays"]', 'image: "p1.md.files/cover.jpg"',
+      'kuraa-ghost-document: "p1"', `kuraa-ghost-site: "${SITE}"`, 'kuraa-linked-by: "Ana"', `kuraa-linked-by-id: "${FAKE_ME}"`, '---', '',
+      // The image kept here shown from beside it, its other sizes taken off; the one elsewhere left as the site has it.
+      'MD <p>One</p><img src="p1.md.files/a.jpg"><img src="https://elsewhere.example.net/b.jpg">', '',
+    ].join('\n'));
+    expect(t.host.fileBytes.get('Posts/2024/p1.md.files/a.jpg')).toEqual(JPEG);
+    expect(JSON.parse(t.host.files.get('Posts/2024/p1.md.files/ghost.json')!)).toEqual({ id: 'p1', lexical: '{}' });
+    // Their own commit for the site's files; the four documents in one.
+    expect(t.host.commits.map((c) => c.message)).toEqual(['Link The Daily (Ghost) to the whole workspace', 'From Ghost: The Daily’s own files', 'From Ghost: 4 documents of The Daily']);
+    expect(t.host.files.get('Notes/idea.md')).toContain('Mine.');
+  });
+
+  it('writes nothing again where nothing changed, and follows what changed on the site', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    await t.keep();
+    const commits = t.host.commits.length;
+    t.site.reads.length = 0;
+    await t.keep();
+    expect(t.host.commits.length).toBe(commits);
+    expect(t.site.reads).toEqual([]);
+
+    // Edited there; a draft published, so in its year; a page gone; the site's settings changed.
+    t.site.docs.set('p2', doc('p2', { version: 'v2', title: 'Retitled', html: '<p>New text</p>' }));
+    t.site.docs.set('d1', doc('d1', { version: 'v2', place: ['2025'] }));
+    t.site.docs.delete('g1');
+    t.site.own[0]!.text = '{"title":"The Weekly"}\n';
+    await t.keep();
+    expect(t.host.files.get('Posts/2024/p2.md')).toMatch(/title: "Retitled"[\s\S]*MD <p>New text<\/p>/);
+    expect(t.host.files.has('Posts/Drafts/d1.md')).toBe(false);
+    expect(t.host.files.get('Posts/2025/d1.md')).toContain('kuraa-ghost-document: "d1"');
+    expect(t.host.files.get('Site/settings.json')).toContain('The Weekly');
+    expect(t.site.reads).toEqual([['p2', 'd1']]);
+    // A page gone there is taken away here only when it is gone at the next round too.
+    expect(t.host.files.has('Pages/about.md')).toBe(true);
+    await t.keep();
+    expect(t.host.files.has('Pages/about.md')).toBe(false);
+    expect(t.host.files.has('Pages/about.md.files/ghost.json')).toBe(false);
+    expect(t.host.commits.at(-1)!.message).toBe('From Ghost: about is no longer on the site');
+  });
+
+  it('puts back what changed here: a document deleted made again, one moved moved back', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    await t.keep();
+    await t.host.remove('Posts/2024/p2.md');
+    await t.host.rename('Pages/about.md', 'Notes/about.md');
+    await t.keep();
+    expect(t.host.files.get('Posts/2024/p2.md')).toContain('kuraa-ghost-document: "p2"');
+    expect(t.host.files.has('Notes/about.md')).toBe(false);
+    expect(t.host.files.get('Pages/about.md')).toContain('kuraa-ghost-document: "g1"');
+  });
+
+  it('linked to a folder, lays the site out inside it, beside what else the workspace holds', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog/' } });
+    await t.keep();
+    expect(t.host.files.has(`Blog/${LINK_FILE}`)).toBe(true);
+    expect(t.host.files.has('Blog/Posts/2024/p1.md')).toBe(true);
+    expect(t.host.files.has('Blog/Site/settings.json')).toBe(true);
+    expect((await callRoute(t.part.routes, LINKS, {})).links.map((l) => l.path)).toEqual(['Blog']);
+  });
+
+  it('refuses a place it cannot hold the site in', async () => {
+    const refused = async (path: string, re: RegExp, o?: Parameters<typeof setup>[0]) => {
+      const s = o ? setup(o) : t;
+      await expect(callRoute(s.part.routes, LINK, { body: { kind: 'ghost', path } })).rejects.toThrow(re);
+    };
+    // A folder it would claim holding files already.
+    await refused('', /Posts\/ holds files already/, { files: { 'Posts/mine.md': 'Mine.' } });
+    // Inside a tablet's folder link (0465), or claiming one.
+    await refused('Notebooks/Blog', /is inside Notebooks\/, which is linked already/, { files: { 'Notebooks/.kuraa-link': '{"device":"remarkable","folder":""}' } });
+    await refused('', /Posts\/ would hold the site’s documents, but it is part of Posts\//, { files: { 'Posts/.kuraa-link': '{"device":"remarkable","folder":""}' } });
+    // An app's folder; no key given here.
+    await refused('.kuraa', /not a folder to link a site to/);
+    await refused('', /Enter your Ghost site’s address and key first/, { account: false });
+    // The site linked twice.
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await refused('Other', /The Daily is linked already, to Blog\//);
+    await refused('Blog', /Blog\/ is linked already/);
+  });
+
+  it('is kept in step by its linker’s Kuraa alone; another’s says whose, and writes nothing', async () => {
+    const theirs = setup({ files: { [LINK_FILE]: JSON.stringify({ kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Bo', 'kuraa-linked-by-id': 'someone-else', left: [] }) } });
+    const { links } = await theirs.keep();
+    expect(links[0]).toMatchObject({ state: 'elsewhere', by: { name: 'Bo', you: false } });
+    expect(theirs.host.commits).toEqual([]);
+  });
+
+  it('says why where the key here is missing or for another site', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    t.setAccount(false);
+    expect((await t.keep()).links[0]).toMatchObject({ state: 'problem', why: [expect.stringMatching(/Enter your Ghost site’s address and key on this computer/)] });
+  });
+
+  it('unlinked, leaves its documents as the workspace’s own, their link’s fields taken out', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    await t.keep();
+    await callRoute(t.part.routes, UNLINK, { body: { path: '' } });
+    expect(t.host.files.has(LINK_FILE)).toBe(false);
+    const p1 = t.host.files.get('Posts/2024/p1.md')!;
+    expect(p1).toContain('title: "Title p1"');
+    expect(p1).not.toMatch(/kuraa-ghost-document|kuraa-ghost-site|kuraa-linked-by/);
+    expect((await callRoute(t.part.routes, LINKS, {})).links).toEqual([]);
+  });
+
+  it('shows a banner above each of its documents, and one unlinked there is left out from then', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    await t.keep();
+    const outside = t.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;
+    const banners = await outside.statuses();
+    expect(banners.map((b) => b.path).sort()).toEqual(['Pages/about.md', 'Posts/2024/p1.md', 'Posts/2024/p2.md', 'Posts/Drafts/d1.md']);
+    expect(banners[0]).toMatchObject({ source: 'Ghost', label: 'Linked to The Daily', both: false, keptHere: true, state: 'in-step' });
+    expect(await outside.unlink('Posts/2024/p2.md', null)).toBe(true);
+    expect(JSON.parse(t.host.files.get(LINK_FILE)!).left).toEqual(['p2']);
+    t.site.docs.set('p2', doc('p2', { version: 'v9' }));
+    await t.keep();
+    expect(t.host.files.get('Posts/2024/p2.md')).not.toContain('kuraa-ghost-document');
+    expect(t.host.files.get('Posts/2024/p2.md')).toContain('Text of p2');
+  });
+});

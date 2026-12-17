@@ -1,0 +1,491 @@
+// A site linked to a place of the workspace, a folder or the whole workspace (decision 0871): declared once, in the
+// place (`.kuraa-link`, as a tablet's folder link is, 0465: the kind, the site's address and name, who linked it, the
+// documents left out), and kept in step by the linker's Kuraa alone, as any link is (0191). The site is canonical: each
+// round, its documents are made, written again, moved or taken away in the place as the site has them now, and its own
+// files (settings, tags, people) written in the site's folder. Step 1 keeps it one way: what is changed here is put
+// back as the site has it at the next round (a document deleted here is made again, one moved or renamed is moved
+// back); a document edited here is written over when the site's changes.
+//
+// A link claims only what its kind lays out in the place: each collection's folder (Posts, Pages) and the site's own
+// folder (Site), never the place's other folders or files, so a workspace whose top is linked to a site holds other
+// writing too, and another link (a tablet's folder) beside them. A site has no folders of its own: where each document
+// goes in its collection's folder is its kind's to say (a post by its year, a draft among the drafts), the same on every
+// computer.
+//
+// A round reads what changed, not what is linked: the site listed (a few requests), each document read and written only
+// where its version there is not the one last written here (kept on the linker's computer, `kept('sites', { yours:
+// true })`), ten a batch, as many as five minutes allow, the rest at the next round.
+import type { Json, NewFile, OutsideLinks, OutsideLinkView, Person, WorkspaceContext } from '@kuraa-writer/host-kit';
+import { LINKED_DOCUMENTS_SERVICE } from '@kuraa-writer/host-kit';
+import { byView, fieldIn, linkerFields, linkerOf, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
+import type { SiteConnection, SiteConnections, SiteDocument, SiteKindView, SiteLinkView, SiteListed } from './contract.js';
+import { documentField, documentText, fileName, fileNameOf, headerValue, htmlPage, imagesIn, keepable, MOST_IMAGES, placeName, rawHtml, siteField, withImagesHere } from './writing.js';
+
+/** The file declaring a place's link (0465's name: an app's file about its folder, 0093, not shown). */
+export const LINK_FILE = '.kuraa-link';
+/** Documents read and written in a batch: the made ones committed together. */
+export const SITE_BATCH = 10;
+/** How long a round brings documents in before it leaves the rest to the next. */
+export const SITE_FILL_MS = 5 * 60_000;
+
+/** A place's link, as its file declares it and where it is. */
+export interface SiteLink {
+  /** The workspace's folder, without a slash at its end; `''` for the whole workspace. */
+  path: string;
+  kind: string;
+  /** The site's address, as its credential was entered with it. */
+  site: string;
+  /** The site's name when it was linked. */
+  name: string;
+  by: Linker | null;
+  /** The site's documents unlinked here: not brought in again. */
+  left: string[];
+}
+
+/** The place a link file declares a link for: its folder, `''` for the top; null where the file is not a link file. */
+const placeOfFile = (file: string): string | null => (file === LINK_FILE ? '' : file.endsWith(`/${LINK_FILE}`) ? file.slice(0, -(LINK_FILE.length + 1)) : null);
+
+/** A link file's declaration read, where it is a site's; null otherwise (a tablet's folder link, 0465, among them). */
+export function readDeclared(file: string, text: string | null): SiteLink | null {
+  const path = placeOfFile(file);
+  if (path === null || text === null) return null;
+  let d: Record<string, unknown>;
+  try {
+    d = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!d || typeof d !== 'object' || typeof d.kind !== 'string' || typeof d.site !== 'string') return null;
+  const left = Array.isArray(d.left) ? d.left.filter((x): x is string => typeof x === 'string') : [];
+  return { path, kind: d.kind, site: d.site, name: typeof d.name === 'string' ? d.name : '', by: linkerOf(d), left };
+}
+
+/** A link file's text: its declaration, as JSON people can read. */
+export const declared = (l: { kind: string; site: string; name: string; left: string[] }, linker: Record<string, string>) =>
+  `${JSON.stringify({ kind: l.kind, site: l.site, name: l.name, ...linker, left: l.left }, null, 2)}\n`;
+
+/** A place as people read it: its folder, or the whole workspace. */
+export const shownPlace = (path: string) => (path ? `${path}/` : 'the whole workspace');
+
+/** The folders a site's link claims in its place: each collection's, and the site's own. */
+export const claimsOf = (path: string, kind: Pick<SiteKindView, 'collections' | 'siteFolder'>) =>
+  [...kind.collections.map((c) => c.folder), kind.siteFolder].map((f) => (path ? `${path}/${f}` : f));
+
+/** Whether two folders are one, or one is inside the other (`''`, the top, holds every folder). */
+const overlap = (a: string, b: string) => a === b || !a || !b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+
+type State = SiteLinkView['state'];
+interface Status { state: State; why: string[]; at: string | null; documents: number; waiting: number }
+
+/** What a link last had in step, on the linker's computer: each document's version there and path here. */
+interface Seen {
+  docs: Record<string, { version: string; path: string }>;
+}
+
+/** A document of the place as it is here: where, and what it is on the site. */
+interface Here { id: string; path: string }
+
+/** The places of one workspace linked to a site: kept in step in its rounds (`round`), linked and undone from its routes. */
+export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | null) {
+  const queue = ctx.serial();
+  let known = new Map<string, SiteLink>();
+  const statuses = new Map<string, Status>();
+  /** The documents of each link missing from the site at the last round: taken away here only when missing two rounds running. */
+  const missing = new Map<string, Set<string>>();
+
+  const keyOf = (l: { kind: string; site: string }) => `${l.kind}:${l.site}`;
+  const store = () => ctx.kept('sites', { yours: true });
+  const readSeen = async (): Promise<Record<string, Seen>> => {
+    try {
+      const text = await store()?.read();
+      return text ? ((JSON.parse(text) as { links?: Record<string, Seen> }).links ?? {}) : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeSeen = async (links: Record<string, Seen>) => {
+    await store()?.write(JSON.stringify({ links }));
+  };
+
+  const kindOf = (id: string) => sites()?.kinds().find((k) => k.id === id) ?? null;
+  const labelOf = (id: string) => kindOf(id)?.label ?? id;
+  const said = (path: string, s: Partial<Status> & { state: State }) => {
+    const was = statuses.get(path);
+    statuses.set(path, { why: [], documents: was?.documents ?? 0, waiting: 0, ...s, at: new Date().toISOString() });
+  };
+
+  /** The site links declared in the workspace now, read from their files. */
+  const read = async (files?: string[]): Promise<Map<string, SiteLink>> => {
+    const out = new Map<string, SiteLink>();
+    for (const f of files ?? await ctx.list()) {
+      if (placeOfFile(f) === null) continue;
+      const l = readDeclared(f, await ctx.read(f));
+      if (l) out.set(l.path, l);
+    }
+    known = out;
+    return out;
+  };
+
+  /** Every link declared here, a site's or a device's (0465), with what it claims: a device's folder link its whole folder. */
+  const everyClaim = async (files: string[]) => {
+    const out: { path: string; site: string | null; claims: string[] }[] = [];
+    for (const f of files) {
+      const path = placeOfFile(f);
+      if (path === null) continue;
+      const text = await ctx.read(f);
+      const l = readDeclared(f, text);
+      if (l) {
+        const kind = kindOf(l.kind);
+        out.push({ path, site: l.site, claims: kind ? claimsOf(path, kind) : [path] });
+        continue;
+      }
+      try {
+        const d = JSON.parse(text ?? '') as { device?: unknown };
+        if (typeof d?.device === 'string') out.push({ path, site: null, claims: [path] });
+      } catch {
+        // Not a link anything here reads.
+      }
+    }
+    return out;
+  };
+
+  /** The documents of a link here: where it last wrote each, where it is still there, then those the core's headers name. */
+  const documentsHere = async (l: SiteLink, files: Set<string>, seen: Seen | undefined): Promise<Map<string, string>> => {
+    const out = new Map<string, string>();
+    for (const [id, s] of Object.entries(seen?.docs ?? {})) if (files.has(s.path)) out.set(id, s.path);
+    const found = (await ctx.service(LINKED_DOCUMENTS_SERVICE)?.find([documentField(l.kind)]).catch(() => [])) ?? [];
+    for (const d of found) {
+      if (fieldIn(d.fields, siteField(l.kind)) !== l.site || out.has(d.value) || [...out.values()].includes(d.path)) continue;
+      out.set(d.value, d.path);
+    }
+    return out;
+  };
+
+  /** What a document of the site becomes here: its text, and its own files (its images, the site's record of it). */
+  const made = async (l: SiteLink, c: SiteConnection, d: SiteDocument, path: string) => {
+    const own = `${path.slice(path.lastIndexOf('/') + 1)}.files`;
+    const recordName = `${l.kind}.json`;
+    const taken = new Set([recordName]);
+    const here = new Map<string, string>();
+    const files: { name: string; bytes: Uint8Array }[] = [];
+    let notKept = 0;
+    for (const url of [...new Set([...imagesIn(d.html), ...(d.image ? [d.image] : [])])].slice(0, MOST_IMAGES)) {
+      const got = await c.asset(url);
+      if (!got || !keepable(got.bytes)) {
+        notKept++;
+        continue;
+      }
+      const name = fileNameOf(url, taken);
+      taken.add(name);
+      files.push({ name, bytes: got.bytes });
+      here.set(url, `${own}/${name}`);
+    }
+    const converted = await ctx.convert(`${fileName(d.name)}.html`, new TextEncoder().encode(htmlPage(withImagesHere(d.html, here))));
+    const body = converted.ok ? converted.markdown : rawHtml(d.html);
+    const image = d.image ? here.get(d.image) ?? d.image : null;
+    const fields: { [field: string]: Json } = {
+      ...d.fields,
+      ...(image ? { image } : {}),
+      ...(d.url ? { url: d.url } : {}),
+      [documentField(l.kind)]: d.id,
+      [siteField(l.kind)]: l.site,
+      ...(l.by ? linkerFields(l.by.id, { name: l.by.name }) : {}),
+    };
+    files.push({ name: recordName, bytes: new TextEncoder().encode(`${JSON.stringify(d.record, null, 2)}\n`) });
+    return { text: documentText(d.title, fields, body), files, notKept, converted: converted.ok };
+  };
+
+  /**
+   * One link kept as the site has it now: the site's own files written; each of its documents moved where its kind
+   * lays it out, written again where it changed there, made where it is not here; those gone there two rounds running
+   * taken away here. What is in step now, and how many are still to bring in.
+   */
+  const keep = async (l: SiteLink, kind: SiteKindView, c: SiteConnection, files: string[], deadline: number, seen: Seen | undefined): Promise<{ next: Seen; waiting: number }> => {
+    const label = kind.label;
+    const root = l.path ? `${l.path}/` : '';
+    const why: string[] = [];
+    const listing = new Set(files);
+
+    // The site's own files, in its folder, where they differ from what is there.
+    const own = await c.files();
+    const ownFolder = `${root}${kind.siteFolder}`;
+    const wanted = own.files.map((f) => ({ path: `${ownFolder}/${fileName(f.name)}`, text: f.text }));
+    const there = files.filter((f) => f.startsWith(`${ownFolder}/`));
+    let same = there.length === wanted.length;
+    for (const w of wanted) if (same) same = (await ctx.read(w.path)) === w.text;
+    if (!same && wanted.length) await ctx.replaceFolder(ownFolder, wanted, { message: `From ${label}: ${l.name || l.site}’s own files` });
+    for (const u of own.unread) why.push(`${u.name} not read: ${u.why}`);
+
+    const listed = await c.list();
+    const folderOf = new Map(kind.collections.map((x) => [x.id, x.folder]));
+    const wantAt = (x: SiteListed) => `${root}${[folderOf.get(x.collection) ?? placeName(x.collection), ...x.place.map(placeName)].join('/')}/${fileName(x.name)}.md`;
+    const docs = await documentsHere(l, listing, seen);
+    const paths = new Set(docs.values());
+    const left = new Set(l.left);
+    const next: Seen = { docs: {} };
+    const toWrite: { x: SiteListed; path: string; make: boolean }[] = [];
+
+    /** A free path for a document: where its kind lays it out, else with a number, where something else is there. */
+    const freePath = async (x: SiteListed, at: string): Promise<{ path: string; ours: boolean }> => {
+      if (!listing.has(at)) return { path: at, ours: false };
+      // Ours already, as its header says, and not yet found by the core's headers (just made, say).
+      if (headerValue((await ctx.read(at)) ?? '', documentField(l.kind)) === x.id) return { path: at, ours: true };
+      for (let n = 2; ; n++) {
+        const p = at.replace(/\.md$/, `-${n}.md`);
+        if (!listing.has(p)) return { path: p, ours: false };
+      }
+    };
+
+    for (const x of listed) {
+      if (left.has(x.id)) continue;
+      const want = wantAt(x);
+      let at = docs.get(x.id);
+      if (at && at !== want) {
+        // Moved here, or there (a draft published, its year): moved where the site's kind lays it out, if that is free.
+        if (listing.has(want)) why.push(`${at} is not moved to ${want}, where something else is.`);
+        else {
+          await ctx.rename(at, want, { message: `From ${label}: ${x.name} moved as on the site` });
+          listing.delete(at);
+          listing.add(want);
+          paths.delete(at);
+          paths.add(want);
+          at = want;
+        }
+      }
+      if (!at) {
+        const free = await freePath(x, want);
+        if (free.ours) {
+          at = free.path;
+          paths.add(at);
+        } else {
+          listing.add(free.path);
+          toWrite.push({ x, path: free.path, make: true });
+          continue;
+        }
+      }
+      if (seen?.docs[x.id]?.version !== x.version) toWrite.push({ x, path: at, make: false });
+      else next.docs[x.id] = { version: x.version, path: at };
+    }
+
+    // Gone from the site two rounds running: taken away here, as the file tree deletes (undoable).
+    const onSite = new Set(listed.map((x) => x.id));
+    const missed = missing.get(l.path) ?? new Set<string>();
+    const now = new Set<string>();
+    for (const [id, at] of docs) {
+      if (onSite.has(id) || left.has(id)) continue;
+      if (!missed.has(id)) {
+        now.add(id);
+        next.docs[id] = seen?.docs[id] ?? { version: '', path: at };
+        continue;
+      }
+      await ctx.remove(at, { message: `From ${label}: ${at.slice(at.lastIndexOf('/') + 1).replace(/\.md$/, '')} is no longer on the site` });
+    }
+    missing.set(l.path, now);
+
+    // Read and written, ten a batch, while there is time; the made ones of a batch in one commit.
+    let done = 0;
+    let notKept = 0;
+    let unconverted = 0;
+    while (done < toWrite.length && Date.now() < deadline) {
+      const batch = toWrite.slice(done, done + SITE_BATCH);
+      const read = new Map((await c.read(batch.map((b) => b.x.id))).map((d) => [d.id, d]));
+      const creates: NewFile[] = [];
+      for (const b of batch) {
+        const d = read.get(b.x.id);
+        if (!d) continue;
+        const m = await made(l, c, d, b.path);
+        notKept += m.notKept;
+        if (!m.converted) unconverted++;
+        if (b.make) creates.push({ path: b.path, text: m.text }, ...m.files.map((f) => ({ path: `${b.path}.files/${f.name}`, bytes: f.bytes })));
+        else await ctx.edit(b.path, () => m.text, { message: `From ${label}: ${d.title}`, files: m.files.map((f) => ({ name: f.name, data: f.bytes })) });
+        next.docs[d.id] = { version: d.version, path: b.path };
+      }
+      if (creates.length) {
+        const n = creates.filter((f) => f.text !== undefined).length;
+        await ctx.create(creates, { message: n === 1 ? `From ${label}: ${batch[0]!.x.name}` : `From ${label}: ${n} documents of ${l.name || l.site}` });
+      }
+      done += batch.length;
+    }
+    // Those left for the next round: as they were, so that they are read then.
+    for (const b of toWrite.slice(done)) {
+      const was = seen?.docs[b.x.id];
+      if (was && !b.make) next.docs[b.x.id] = { version: was.version, path: b.path };
+    }
+    if (notKept) why.push(`${notKept === 1 ? 'An image' : `${notKept} images`} not kept here: not on the site itself, or not an image Kuraa keeps. ${notKept === 1 ? 'It is' : 'They are'} shown from where ${notKept === 1 ? 'it is' : 'they are'}.`);
+    if (unconverted) why.push(`${unconverted === 1 ? 'A document is' : `${unconverted} documents are`} kept as the site’s HTML: it could not be made Markdown here.`);
+    const waiting = toWrite.length - done;
+    said(l.path, { state: waiting ? 'filling' : 'in-step', why, documents: Object.keys(next.docs).length, waiting });
+    return { next, waiting };
+  };
+
+  /** Every place this person links, kept as its site has it now (one round; another waits for it). Whether some are still filling. */
+  const round = () => queue(async (): Promise<{ more: boolean }> => {
+    const svc = sites();
+    if (!svc) return { more: false };
+    const files = await ctx.list();
+    const links = await read(files);
+    if (!links.size) return { more: false };
+    const me = ctx.me();
+    const seen = await readSeen();
+    const deadline = Date.now() + SITE_FILL_MS;
+    let more = false;
+    let failed: Error | null = null;
+    for (const l of links.values()) {
+      const label = labelOf(l.kind);
+      if (l.by && whose(me, l.by) === 'other') {
+        said(l.path, { state: 'elsewhere', why: [`Kept by ${l.by.name}’s Kuraa: what changes on the site comes in when theirs next looks.`] });
+        continue;
+      }
+      try {
+        const kind = kindOf(l.kind);
+        if (!kind) {
+          said(l.path, { state: 'problem', why: [`This Kuraa has no way to reach a ${l.kind} site: turn on its component in Settings › Components.`] });
+          continue;
+        }
+        const account = await svc.account(l.kind);
+        const c = account ? await svc.connection(l.kind) : null;
+        if (!account || !c) {
+          said(l.path, { state: 'problem', why: [`Enter your ${label} site’s address and key on this computer (Settings › Components › ${label}) to keep it in step here.`] });
+          continue;
+        }
+        if (account.address !== l.site) {
+          said(l.path, { state: 'problem', why: [`Your ${label} key here is for ${account.address}; this place is linked to ${l.site}.`] });
+          continue;
+        }
+        const kept = await keep(l, kind, c, await ctx.list(), deadline, seen[keyOf(l)]);
+        seen[keyOf(l)] = kept.next;
+        if (kept.waiting) more = true;
+      } catch (e) {
+        failed = e as Error;
+        const was = statuses.get(l.path);
+        if (!(was?.state === 'problem' && was.why[0] === failed.message)) ctx.log(`could not keep ${shownPlace(l.path)} in step with ${l.site}: ${failed.message}`);
+        said(l.path, { state: 'problem', why: [failed.message] });
+      }
+    }
+    const linkedNow = new Set([...links.values()].map(keyOf));
+    for (const k of Object.keys(seen)) if (!linkedNow.has(k)) delete seen[k];
+    await writeSeen(seen);
+    if (failed && !more) throw failed;
+    return { more };
+  });
+
+  /**
+   * The person's site of a kind linked to a place (`''`: the whole workspace): declared there, kept in step from the
+   * next round. Refused, in words, where it cannot be: no credential for it here, the place linked already or inside a
+   * place another link claims, a folder it would claim claimed by another or holding files already, the site linked
+   * elsewhere here already.
+   */
+  const link = (kindId: string, path: string, by: Person | null) => queue(async () => {
+    const svc = sites();
+    if (!svc) throw new Error('Sites are linked from a computer of yours, where your key for the site is kept.');
+    const kind = svc.kinds().find((k) => k.id === kindId);
+    if (!kind) throw new Error(`This Kuraa has no way to reach a ${kindId} site.`);
+    const account = await svc.account(kindId);
+    if (!account) throw new Error(`Enter your ${kind.label} site’s address and key first, in Settings › Components › ${kind.label}.`);
+    const at = path.trim().replace(/^\/+|\/+$/g, '');
+    if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ is not a folder to link a site to: choose another.`);
+    const files = await ctx.list();
+    const claims = claimsOf(at, kind);
+    for (const o of await everyClaim(files)) {
+      if (o.path === at) throw new Error(`${shownPlace(at)} is linked already.`);
+      if (o.site === account.address) throw new Error(`${account.name} is linked already, to ${shownPlace(o.path)}.`);
+      if (o.claims.some((c) => !c || at === c || at.startsWith(`${c}/`))) throw new Error(`${at}/ is inside ${shownPlace(o.path)}, which is linked already.`);
+      const both = claims.find((c) => o.claims.some((x) => overlap(x, c)));
+      if (both) throw new Error(`${both}/ would hold the site’s documents, but it is part of ${shownPlace(o.path)}, which is linked already.`);
+    }
+    const full = claims.find((c) => files.some((f) => f.startsWith(`${c}/`)));
+    if (full) throw new Error(`${full}/ holds files already: link the site somewhere else, or move them first.`);
+    const file = at ? `${at}/${LINK_FILE}` : LINK_FILE;
+    await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
+    await read();
+    said(at, { state: 'waiting', documents: 0 });
+    return { path: at };
+  });
+
+  /** A place's link undone: each of its documents the workspace's own from now (its link's fields taken out, one commit), the declaration taken away. */
+  const unlink = (path: string, by: Person | null) => queue(async () => {
+    const at = path.trim().replace(/^\/+|\/+$/g, '');
+    const l = (await read()).get(at);
+    if (!l) throw new Error(`${shownPlace(at)} is not linked to a site.`);
+    const seen = await readSeen();
+    const files = new Set(await ctx.list());
+    const docs = await documentsHere(l, files, seen[keyOf(l)]);
+    const strip = writingFields({ [documentField(l.kind)]: null, [siteField(l.kind)]: null });
+    if (docs.size) await ctx.setHeaders([...docs.values()].map((p) => ({ path: p, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}: its documents copies now`, by });
+    await ctx.remove(at ? `${at}/${LINK_FILE}` : LINK_FILE, { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}`, by });
+    delete seen[keyOf(l)];
+    await writeSeen(seen);
+    statuses.delete(at);
+    missing.delete(at);
+    await read();
+  });
+
+  /** The links, as the page shows them. */
+  const views = async (): Promise<SiteLinkView[]> => {
+    const me = ctx.me();
+    return [...(await read()).values()].map((l) => {
+      const s = statuses.get(l.path);
+      const other = !!(l.by && whose(me, l.by) === 'other');
+      return {
+        path: l.path, kind: { id: l.kind, label: labelOf(l.kind) }, site: l.site, name: l.name,
+        by: byView(me, l.by, !other), state: other ? 'elsewhere' : s?.state ?? 'waiting', why: s?.why ?? [], at: s?.at ?? null,
+        documents: s?.documents ?? 0, waiting: s?.waiting ?? 0,
+      };
+    });
+  };
+
+  /** Each linked document here, by its link: from what was last written, where it is still there. */
+  const linkedHere = async (): Promise<{ l: SiteLink; doc: Here }[]> => {
+    const links = known.size ? known : await read();
+    const seen = await readSeen();
+    const files = new Set(await ctx.list());
+    const out: { l: SiteLink; doc: Here }[] = [];
+    for (const l of links.values()) for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
+    return out;
+  };
+
+  // The banner above each document of a place linked to a site, and a document's own unlinking.
+  const outside: OutsideLinks = {
+    statuses: async () => {
+      const me = ctx.me();
+      const out: OutsideLinkView[] = [];
+      for (const { l, doc } of await linkedHere()) {
+        const label = labelOf(l.kind);
+        const other = !!(l.by && whose(me, l.by) === 'other');
+        const s = statuses.get(l.path);
+        out.push({
+          path: doc.path, field: documentField(l.kind), source: label, label: `Linked to ${l.name || l.site}`,
+          about: `A document of your ${label} site ${l.name ? `${l.name} (${l.site})` : l.site}, linked with ${shownPlace(l.path)}: kept in step from the site, read only here`,
+          name: null, both: false, by: byView(me, l.by, !other), keptHere: !other,
+          state: other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'problem' ? 'problem' : 'waiting',
+          ...(s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),
+        });
+      }
+      return out;
+    },
+    sync: async () => {
+      await round();
+    },
+    unlink: async (path, by) => {
+      const found = (await linkedHere()).find((x) => x.doc.path === path);
+      if (!found) return false;
+      const { l, doc } = found;
+      await ctx.setHeader(path, { ...writingFields({ [documentField(l.kind)]: null, [siteField(l.kind)]: null }), ...UNLINKED } as { [field: string]: Json }, { message: `Unlink ${path} from ${l.name || l.site}`, by });
+      await queue(async () => {
+        const file = l.path ? `${l.path}/${LINK_FILE}` : LINK_FILE;
+        await ctx.edit(file, (t) => {
+          const now = readDeclared(file, t);
+          if (!now || now.left.includes(doc.id)) return t;
+          return `${JSON.stringify({ ...(JSON.parse(t!) as object), left: [...now.left, doc.id] }, null, 2)}\n`;
+        }, { message: `Leave ${path} out of ${shownPlace(l.path)}` });
+        const seen = await readSeen();
+        delete seen[keyOf(l)]?.docs[doc.id];
+        await writeSeen(seen);
+        await read();
+      });
+      return true;
+    },
+  };
+
+  return { round, link, unlink, views, outside };
+}

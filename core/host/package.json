@@ -31,6 +31,8 @@
     "@kuraa-writer/run-kit": "workspace:*",
     "@kuraa-writer/session": "workspace:*",
     "@kuraa-writer/session-prosemirror": "workspace:*",
+    "@kuraa-writer/site-ghost": "workspace:*",
+    "@kuraa-writer/sites": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
     "@kuraa-writer/theme-kit": "workspace:*",
     "@noble/curves": "^2.4.0",

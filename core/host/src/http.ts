@@ -887,6 +887,13 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.ownerReads(on));
     return { ownerReads: on };
   }),
+  // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
+  served(ACCESS.sealedRefs, async ({ host }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+    await allowed(() => peers.switchSealedRefs());
+    return { sealedRefs: true as const };
+  }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
   served(ACCESS.publications, async ({ host, query }) => {
     const peers = host.peers;

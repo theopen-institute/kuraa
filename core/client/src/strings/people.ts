@@ -347,6 +347,12 @@ export const peopleStrings = {
     ownerReadsAbout: 'Files made from now on are yours to read at once. For each file there already, its readers are asked first. Said to everyone, and to whoever is invited before they join.',
     ownerReadsOffAsk: 'Stop reading everything? You keep what you have, but from now on read only what names you.',
     ownerReadsOffButton: 'Stop',
+    /** Sealed refs, switched to by the owner (0868, Tried first 6): experimental, once, for good. */
+    sealedRefsSwitch: 'Switch to sealed refs (experimental)…',
+    sealedRefsAbout: 'Passes the workspace’s sealed work between devices on git refs of its own, in place of its logs. Each device sends its whole history once as it switches; devices on older versions of Kuraa cannot sync it until they update.',
+    sealedRefsAsk: 'Switch this workspace to sealed refs? It is experimental, and cannot be undone. Each device sends a whole copy of what it reads once, and devices on older versions of Kuraa stop syncing it until they update.',
+    sealedRefsButton: 'Switch',
+    sealedRefsLine: 'Its sealed work travels on refs of its own (experimental).',
     /** Readers asked about whom their files' audiences propose (0073, step 5). */
     asked: (n: number) => (n === 1 ? 'A file you read asks whether someone else may read it too.' : `${n} files you read ask whether someone else may read them too.`),
     askedRow: (proposed: string, readers: string) => `${proposed.charAt(0).toUpperCase()}${proposed.slice(1)} would read it too. Now: ${readers}.`,

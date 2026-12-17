@@ -12,7 +12,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
-built but for the switch, and for step 3's letting go of a chain no longer read. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -213,7 +213,7 @@ tests do not, while the pack logs are still there to fall back on.
    - **Each device carries over on its own**, as step 7 has it: a whole pack of each space it reads as its chain's
      first commit, and no pack log written again once reading chains is built (step 4). Pack logs already there, and
      those a device not yet carried over writes, are still carried and read until the trial ends.
-   - **Said where the owner turns it on**, in the workspace's How it is kept, *experimental*, with what it costs: about
+   - **Said where the owner turns it on**, under Permissions beside how the workspace is read, *experimental*, with what it costs: about
      one whole copy of the history for each device, once, and devices of older releases left out until updated.
 
 ## What is git's, and what is Kuraa's
@@ -328,7 +328,13 @@ others; step 7 ends the trial.
    and counting (CARRY_MOST), the commits of other chains in its ancestry taken only whole, as made; a device reads
    those it names first, each checked by its own device's key now, so one that holds that chain's ref no more, or never
    did, reads it all the same. A chain's first commit stays a whole pack (not built on the chains it took the space
-   from, as 0757 has a log's: later, where a first whole pack is found to cost). Left: the switch.
+   from, as 0757 has a log's: later, where a first whole pack is found to cost). **The switch built** (*Tried first*
+   6): the owner's operation `sealed-refs`, judged only from the owner, only in a sealed workspace, once; *Switch to
+   sealed refs (experimental)…* for the owner under Permissions, beside how the workspace is read (not in How it is
+   kept, which says facts and offers no action), asked first, said once done; on the wiki's page for workspaces. Tried
+   between two readers' devices with spaces by sealed work alone: work before it by pack logs, then refused to the one
+   who is not the owner, made by the owner; each device's chain begun, and the next change carried by it with no pack
+   log written again. **Done**, but for step 3's letting go of a chain no longer read.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the

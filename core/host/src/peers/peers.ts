@@ -869,6 +869,11 @@ export class Peers {
   }
 
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
+  /** The workspace switched to sealed refs, by its owner (0868, *Tried first* 6). */
+  async switchSealedRefs(): Promise<void> {
+    await this.node.identity.switchSealedRefs(await this.node.signingKeyNow());
+  }
+
   async ownerReads(on: boolean): Promise<void> {
     await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
     await this.node.membersChanged();

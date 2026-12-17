@@ -59,6 +59,11 @@ export type PolicyOp =
    */
   | { t: 'owner-reads'; on: boolean }
   /**
+   * Its sealed work carried on refs of its own from now on (0868, *Tried first* 6): the owner's word, in a sealed
+   * workspace, that switches it as a start that chose it is; once said, said for good.
+   */
+  | { t: 'sealed-refs' }
+  /**
    * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
    * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
    * pins a genesis: nothing before it is judged again.
@@ -146,6 +151,7 @@ function encodeOp(op: PolicyOp): string {
     case 'unpublish': return signedText('unpublish', op.id);
     case 'sealed': return signedText('sealed');
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
+    case 'sealed-refs': return signedText('sealed-refs');
     case 'start': return signedText('start', op.from, startStateText(op.state));
   }
 }
@@ -275,6 +281,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('unpublish'), id: publicationId }),
   z.object({ t: z.literal('sealed') }),
   z.object({ t: z.literal('owner-reads'), on: z.boolean() }),
+  z.object({ t: z.literal('sealed-refs') }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 

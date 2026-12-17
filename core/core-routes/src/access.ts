@@ -114,6 +114,8 @@ export const ACCESS = {
   decline: coreRoute({ method: 'POST', path: '/api/audience/decline', body: wire<{ path: string }>(), reply: wire<FileAccess>() }),
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
   ownerReads: coreRoute({ method: 'POST', path: '/api/workspace/owner-reads', body: wire<{ on: boolean }>(), reply: wire<{ ownerReads: boolean }>() }),
+  /** The workspace switched to sealed refs (0868), by its owner: once, for good. */
+  sealedRefs: coreRoute({ method: 'POST', path: '/api/workspace/sealed-refs', reply: wire<{ sealedRefs: true }>() }),
   /** A file's pages published (0268). */
   publications: coreRoute({ method: 'GET', path: '/api/publications', query: wire<{ path: string }>(), reply: wire<Publications>() }),
   /** A file published as it is now; `update`, a page of it shown as the file is now instead, at the same link. */

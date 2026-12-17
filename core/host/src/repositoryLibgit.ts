@@ -1539,6 +1539,48 @@ export class LibgitRepository implements Repository {
     return { bytes: pb.writeFile(file), left };
   }
 
+  async binaryFiles(want: string[], have: string[], minBytes: number): Promise<{ oid: string; path: string; size: number }[]> {
+    const repo = await this.repo();
+    const odb = await this.odb();
+    const commits = await this.walk(want, have);
+    const walked = new Set(commits.map((c) => c.oid));
+    // What the commits `have` hold (and those the walk stopped at): not new.
+    const seen = new Set<string>();
+    const edges = new Set([...have, ...commits.flatMap((c) => c.parents.filter((p) => !walked.has(p)))]);
+    const roots = async (oids: Iterable<string>) => (await Promise.all([...oids].map((c) => this.treeAt(c)))).filter((t): t is string => !!t);
+    await this.eachInTrees(await roots(edges), seen, () => true);
+    const large: { oid: string; path: string; size: number }[] = [];
+    for (const c of [...commits].reverse()) {
+      const root = await this.treeAt(c.oid);
+      if (!root || seen.has(root)) continue;
+      await this.eachInTrees([root], seen, (e, path) => {
+        if (e.mode === '160000') return false;
+        if (e.mode.startsWith('40')) return true;
+        if (odb.exists(e.oid)) {
+          const size = Number(odb.readHeader(e.oid).size);
+          if (size >= minBytes) large.push({ oid: e.oid, path, size });
+        }
+        return false;
+      });
+    }
+    const said = (path: string): boolean | null => {
+      try {
+        const attr = (name: string) => repo.getAttr(path, name, { checkIndexOnly: true });
+        const text = attr('text');
+        if (text === false || attr('diff') === false) return true;
+        return text === true ? false : null;
+      } catch {
+        return null;
+      }
+    };
+    const out: typeof large = [];
+    for (const f of large) {
+      const binary = said(f.path) ?? (await this.object(f.oid))?.data.subarray(0, 8000).includes(0) ?? false;
+      if (binary) out.push(f);
+    }
+    return out;
+  }
+
   /**
    * Each entry of the trees `roots` and the trees under them, a level at a time, but those in `seen` (to which each is
    * added), with its path; `into` says whether to go into a tree.

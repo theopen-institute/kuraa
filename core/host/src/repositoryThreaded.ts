@@ -51,7 +51,7 @@ export interface Opened {
 }
 
 /** The calls that may take long (seconds, on a large workspace): made on a worker of their own. */
-const LONG = new Set(['writePack', 'writePackLeaving', 'takePack', 'tidy', 'dropVersions', 'zip', 'unpack']);
+const LONG = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'takePack', 'tidy', 'dropVersions', 'zip', 'unpack']);
 
 // —— The workers ——
 
@@ -424,7 +424,7 @@ let longFailed = false;
 export function longOnThread(repo: LibgitRepository, env: Record<string, string>): Repository {
   const h = nextHandle++;
   const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
-  const onThread = new Set(['writePack', 'writePackLeaving', 'tidy', 'dropVersions', 'zip']);
+  const onThread = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'tidy', 'dropVersions', 'zip']);
   const wrapped = new Proxy(repo, {
     get: (target, key, receiver) => {
       if (key === 'close') return () => (threads.long.close(h), target.close());

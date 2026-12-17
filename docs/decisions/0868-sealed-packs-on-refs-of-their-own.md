@@ -12,7 +12,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
-built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
+let-go version; step 6 next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -85,8 +86,8 @@ and the libraries, stay; the pack logs' store goes.
    - to a device of a person who reads the space, a carrier (a server of the workspace), or any device of a sealed
      workspace (0073, step 6): that space's;
    - to no one else.
-6. **Binary files** are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
-   version's id keyed by that epoch's key. Which: a file git takes as binary (a zero byte in its first 8,000 bytes, as
+6. **Binary files** are sealed one by one, each version a copy of its own in the commit's tree, `large/<ab>/<name>/0001`
+   on, its name random and the envelope saying which version each copy is (as built in step 5; below). Which: a file git takes as binary (a zero byte in its first 8,000 bytes, as
    `git diff` tells), or that `.gitattributes` says is (`binary`, `-text`), of 64 KiB or more; text stays in the packs at
    any size, where its versions are deltas of each other. Decided by the owner (2026-12-17), asked whether 0756's 1 MiB
    was right, *"I would think that this would be appropriate for nearly all binary files"*, then: *"go with binary over
@@ -94,15 +95,21 @@ and the libraries, stay; the pack logs' store goes.
    gains nothing from them, and sealed alone each version is sent once however often it is put back, and fetched alone;
    below 64 KiB that saves little, and each is an entry in every whole pack's tree. What it costs: a binary that deltas
    well (a Stata `.dta`, a SQLite file, a TIFF) is sent whole at each change; `.gitattributes` (`-binary`, `text`)
-   keeps one in the packs. Each is sealed in parts of at most 8 MiB, `large/<epoch>/<id>/0001` on, and under a folder of
-   its name's first two characters (`large/<epoch>/<ab>/<id>/…`), so no tree grows past a few hundred entries; a fetch
-   asks for blobs by their bytes (about 8 MiB a round), not a few at a time. A version already sealed under a name it
-   would have is used again, whoever sealed it; two devices that seal the same version at once each hold one. 0756's
-   1 MiB stays what it is: which past versions a device may let go of. Someone no longer reading the space holds no later epoch's key, so cannot
-   ask whether a version they can name is held; nothing is sealed again when an epoch begins, as a version keeps the
-   name of the epoch it was sealed under. A reader asks for one by the names it can work out, one for each epoch it
-   holds, and opens it; the oid it opens to proves it. A device that lets past
-   versions go fetches them back this way, from any device that holds the sealed repository. `large`, `away`, `lent`
+   keeps one in the packs. Each is sealed in parts of at most 8 MiB, under a folder of its name's first two characters,
+   so no tree grows past a few hundred entries; a fetch asks for blobs by their bytes (the serving device gives those
+   asked in order until they come to 8 MiB, the rest asked again), not a few at a time. A version already sealed, by
+   this device or in a chain it read, is named again, not sealed again, so a whole pack holds each by name only; two
+   devices that seal the same version at once each hold one. Nothing is sealed again when an epoch begins: a copy
+   keeps the epoch it was sealed under. A copy's parts are bound to their place and to no device, so each chain may
+   name the one copy; the id the opened file hashes to proves it. 0756's 1 MiB stays what it is: which past versions a
+   device may let go of.
+
+   **Named at random, not by a keyed hash** (step 5, 2026-12-17): the record first had `large/<epoch>/<id>`, `<id>` the
+   version's id keyed by the epoch's key, so a reader could work out where a version is. The signer holds the epoch keys
+   and offers no keyed hash, only sealing, so that way meant a new operation in the signer, its pipe and its fallback;
+   a random name, said in the sealed envelope, tells someone who cannot open it as little, and a reader finds a version
+   by the envelopes it has opened (`sealed-copies.json`, each version's copy, its own and those it read). A device that
+   lets past versions go fetches one back from those (*Later*). `large`, `away`, `lent`
    and the block proofs go; checks that a carrier still holds what a device let go of stay what they are, hash
    challenges (letGo.ts), asked of a blob.
 7. **Whole packs.** A chain of thin packs grows as the history does, and keeps the chains it names as parents as long
@@ -347,7 +354,13 @@ others; step 7 ends the trial.
    between two readers' devices with spaces by sealed work alone: work before it by pack logs, then refused to the one
    who is not the owner, made by the owner; each device's chain begun, and the next change carried by it with no pack
    log written again. **Done**, but for step 3's letting go of a chain no longer read.
-5. **Binary files one by one** (item 6), in place of `large`, `away` and lent blocks.
+5. **Binary files one by one** (item 6). **Built** (2026-12-17): which by `binaryFiles` (git's zero-byte test, the
+   attributes over it), left out of the pack git writes (thin or whole) by taking it in apart to learn each entry's id
+   (a version may be a change of its last) and writing the pack again without them (`packLeaving`: libgit2 writes no
+   change by offset, so the rest stand as they were); each sealed in parts by a random name, or a copy held named
+   again; the shape checked with `large`; a reader opens each, checks its id and writes it into the history before the
+   pack. The fetch asks by bytes. Not built: a device that let go of past versions fetching one back (*Later*); `large`,
+   `away` and lent blocks are the pack logs' and go with them (step 7).
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
@@ -377,6 +390,10 @@ others; step 7 ends the trial.
   workspace, unable to check signatures, readers judging all as they take it in.
 
 ## Later
+
+- **A let-go version fetched back from the sealed copies.** A device that let a past version go (0756) finds its copy by
+  the envelopes it opened (`sealed-copies.json`) and fetches that copy's parts from any device holding the sealed
+  repository, as it now asks a carrier for blocks of a log (step 5 left it, as pack logs still carry it).
 
 - **A chain that keeps too much of others'.** A quiet device's chain keeps what it built on until a whole pack it never
   comes to (step 1: about 1.7 times the history where 17 devices write). Should that grow further, item 7 could count

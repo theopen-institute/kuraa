@@ -390,6 +390,12 @@ export interface Repository {
    */
   writePackLeaving(want: string[], have: string[], file: string, o?: { minBytes?: number; most?: number }): Promise<PackLeaving>;
   /**
+   * The binary files the commits `want` hold that the commits `have` do not, of `minBytes` or more (0868, item 6), with
+   * a path one of them has it at: binary as git takes one (a zero byte in its first 8000), but where the repository's
+   * attributes say otherwise for that path (`binary`, `-text` or `-diff`: binary; `text`: not). Each here only.
+   */
+  binaryFiles(want: string[], have: string[], minBytes: number): Promise<{ oid: string; path: string; size: number }[]>;
+  /**
    * A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). Held
    * to `bounds` as it comes, before any object is made (a pack that says more is refused, nothing of it kept): a delta
    * is made whole in memory, and a few megabytes of pack can say gigabytes.

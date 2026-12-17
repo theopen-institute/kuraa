@@ -764,6 +764,11 @@ export class ProgramRepository implements Repository {
     return Promise.reject(new Error('git pack-objects names no file it leaves out (0769): the libgit2 repository alone writes such a pack'));
   }
 
+  /** None: the git program's packs are written whole, binary files with the rest (the libgit2 repository alone leaves them out, 0868). */
+  binaryFiles(): Promise<{ oid: string; path: string; size: number }[]> {
+    return Promise.resolve([]);
+  }
+
   async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
     // --revs: what the wants reach, less what the haves do; thin where there are haves (a file changed sent as a delta
     // of the version they have), as libgit2's writes one (0073's spike). Into the file as git writes it.

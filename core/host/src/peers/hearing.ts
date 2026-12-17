@@ -207,6 +207,7 @@ export class Hearing {
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
       link.data = readData(h.data);
+      link.sealed = readHeads(h.sealed);
       if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
@@ -311,6 +312,7 @@ export class Hearing {
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
     link.data = readData(h.data);
+    link.sealed = readHeads(h.sealed);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
     if (same) this.ctx.carry(link);
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a

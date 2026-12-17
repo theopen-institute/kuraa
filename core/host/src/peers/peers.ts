@@ -293,6 +293,7 @@ export class Peers {
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
+      this.node.sealedHeard(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
       this.statusChanged();
@@ -329,6 +330,8 @@ export class Peers {
         if (this.toldUnheld) void this.dropSpaces();
       }
       this.syncData(link);
+      // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
+      this.node.sealedHeard(link);
     },
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
     sealed: (by, space) => void this.sync.bringSealed(by, space),

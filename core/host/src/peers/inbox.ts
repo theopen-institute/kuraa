@@ -75,6 +75,7 @@ export class Inbox {
       link.heads = readHeads(m.heads);
       link.spaces = readHeads(m.spaces);
       link.data = readData(m.data);
+      link.sealed = readHeads(m.sealed);
       if (link.heads) this.ctx.saying.wakes.refs(link.key, link.heads);
       this.ctx.events().refs?.(link);
     }

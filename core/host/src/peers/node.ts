@@ -82,6 +82,11 @@ export class PeerNode {
   private readonly gossiping: Gossip;
   /** The history between devices: git served and fetched, space keys and sealed pack logs, past versions (nodeHistory.ts). */
   private readonly history: NodeHistory;
+
+  /** Another device's sealed refs heard, in a workspace that chose them (0868): fetched and taken as checked. */
+  sealedHeard(link: PeerLink): void {
+    this.history.sealedHeard(link);
+  }
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
@@ -236,6 +241,7 @@ export class PeerNode {
       relays: () => this.transport.net.named(),
       sealed: () => !!this.membership.access.policy?.sealed,
       sealedRefs: () => !!this.membership.access.policy?.sealedRefs,
+      sealedSaid: () => this.history.sealedSaid(),
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),
       hintsFrom: (device) => this.membership.access.hintsFrom(device),

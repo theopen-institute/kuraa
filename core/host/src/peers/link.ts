@@ -442,6 +442,8 @@ export type ControlMessage =
       spaces?: Record<string, string>;
       /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */
       data?: Record<string, string>;
+      /** Its sealed refs (0868), in a workspace that chose them: `<space>/<device key>` → commit. Only to a device it is paired with. */
+      sealed?: Record<string, string>;
       /** The key of the relay it offers members (relay.ts): only to a device it is paired with. */
       relay?: string;
       /** Its relay is on a public address (anyone can reach it): the best kind. */
@@ -495,7 +497,7 @@ export type ControlMessage =
       parts?: number;
     }
   /** This device's branches changed, to these (name → commit): fetch them, unless this device has them already. */
-  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string> }
+  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string>; sealed?: Record<string, string> }
   /** Signed membership records the other device lacks: just taken or made here, or asked for (want); `unheld`: policy operations asked for (ops) that it does not hold. */
   | { type: 'records'; records: unknown[]; unheld?: string[] }
   /** Asking for policy operations that commits it sent name (gate.ts): sent those it holds, and told of those it does not (records, unheld). */
@@ -610,6 +612,8 @@ export class PeerLink {
   spaces: Record<string, string> | null = null;
   /** The device data it has, as it last said (`<shelf>/<device key>` → commit); null: not said. */
   data: Record<string, string> | null = null;
+  /** Its sealed refs as it last said (0868: `<space>/<device key>` → commit); null: not said. */
+  sealed: Record<string, string> | null = null;
   /** How it stands, a server, as it last said (0121); null: not said. */
   health: ServerHealth | null = null;
   /** A sealed workspace's server's, as it last said with its health (0849): how far it holds each log of the workspace's history, by its key; null, never said. */

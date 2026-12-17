@@ -115,6 +115,8 @@ export class NodeHistory {
       },
       spacesSealedOnly: () => !!o().spacesSealedOnly,
       sealed: () => this.sealedPacks,
+      // The sealed repository served, where the workspace chose sealed refs (0868, step 3).
+      sealedRefs: () => (access.policy?.sealedRefs ? this.sealedRefs : null),
       fullHistory: () => this.fullHistory(),
       // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
       // it alone knows: asked, it answers or refuses.
@@ -163,6 +165,14 @@ export class NodeHistory {
       signingKeyNow: () => ctx.signingKeyNow(),
       myKey: () => ctx.myKey(),
       log: (m) => ctx.log(m),
+      signingKeyOf: (device) => ctx.identity.signingKeyOf(device),
+      // Whose a device is, and whether they read the space now (the everyone-space: everyone in the workspace, 0757).
+      reads: (device, space) => {
+        const person = access.personOfDevice(device);
+        return !!person && !!access.policy?.mayRead(person, space);
+      },
+      roomBytes: () => this.transfer.maxBytes(),
+      moved: () => void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e)),
     });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,
@@ -367,6 +377,7 @@ export class NodeHistory {
   async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.ctx.options().git.refs(SPACES);
+    const sealed = await this.sealedSaid();
     // Each space's moves sealed in this device's pack log of it, where its person reads it (0073, step 3a).
     void this.sealedPacks.spacesMoved().catch((e: Error) => this.ctx.logUnlessClosing(e));
     for (const link of this.ctx.links().values()) {
@@ -378,7 +389,7 @@ export class NodeHistory {
       }
       // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
       const withheld = this.ctx.access.withholdsBranches(link.key);
-      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed) });
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed), ...(sealed ? { sealed } : {}) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -404,7 +415,31 @@ export class NodeHistory {
     const [heads, data] = await Promise.all([this.ctx.heads(), this.ctx.dataRefs()]);
     if (link.closed || this.ctx.isOut(link.key)) return;
     const withheld = this.ctx.access.withholdsBranches(link.key);
-    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key) });
+    const sealed = await this.sealedSaid();
+    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
+  }
+
+  /** This device's sealed refs, where the workspace chose them (0868): `<space>/<device key>` → commit; else null. */
+  async sealedSaid(): Promise<Record<string, string> | null> {
+    return this.ctx.access.policy?.sealedRefs ? this.sealedRefs.said().catch(() => null) : null;
+  }
+
+  /**
+   * Its sealed refs moved here (0868: a chain of its written, or another's taken): every device let in told where all
+   * its refs are now, as a device let in late is (refsMissed).
+   */
+  async sealedMoved(): Promise<void> {
+    for (const link of this.ctx.links().values()) {
+      if (!link.accepted || link.closed || this.ctx.isOut(link.key) || this.ctx.heldBack(link.key)) continue;
+      this.refsUnsaid.add(link);
+      await this.refsMissed(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    }
+  }
+
+  /** Another device's sealed refs heard (0868): fetched where they are not as they are here, then each taken as checked. */
+  sealedHeard(link: PeerLink): void {
+    if (!this.ctx.access.policy?.sealedRefs || !link.sealed) return;
+    void this.sealedRefs.heard(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
   }
 
   /** The node closing: past versions no longer kept nor fetched by it, nor what it offers of them followed. */

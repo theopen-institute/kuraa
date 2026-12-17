@@ -11,7 +11,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; step 2 built but its parents and furthest tip, which come with step 3. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for a fetch a blob at a time, the budget and the parents of item 3. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -137,6 +137,9 @@ A device fetches another's sealed refs into its sealed repository (as a fetch in
 sets `refs/sealed/<space>/<device>` only:
 
 - as a fast-forward of the ref it holds (or to a whole pack, item 7, from the ref's own device);
+- where it is newer than what it holds, by the number its device signed in each sealed commit (`Kuraa-Sealed-Seq`, one
+  more than the commit it follows on the ref, a whole pack's too): else anyone passing a chain on could put a device's
+  older whole pack back in the place of its newer, as a whole pack need not be a fast-forward (found building step 3);
 - where each new commit is signed by that device's signing key now;
 - where that device's person reads the space now;
 - within what it keeps of that signer (CARRY_MOST), counted as the bytes its refs reach in the sealed repository that
@@ -278,7 +281,13 @@ others; step 7 ends the trial.
    sealed by the epoch's key, each bound to the workspace, space, device and path (the commit's signature binds them to
    it); a whole pack first and by the size rule, the previous whole on `sealed-before`; housekeeping after each.
 3. **Offering and taking sealed refs:** the `sealed` field, the `kuraa-sealed-pack` service and fetching a blob at a
-   time, the checks of *Taking a sealed ref*, the budget.
+   time, the checks of *Taking a sealed ref*, the budget. **Built**, but fetching a blob at a time and the budget:
+   `sealed` in the hello and `refs` messages, said again as a chain moves; the sealed repository served on the link
+   under `kuraa-sealed-pack` with packs.ts's protocol, to every device let in; another device's refs fetched into
+   `refs/sealed-in/<giver>/…` as one pack (commits, trees and blobs together, so a link that breaks loses the fetch),
+   then each taken as checked, the signed number among the checks; a device's own chain, further on another, taken,
+   and its next written whole on it (item 8). Left: the fetch in two parts, blobs by id a few at a time; CARRY_MOST
+   counted for each signer's chains; and the parents of item 3, which need a chain's envelopes opened (step 4).
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.

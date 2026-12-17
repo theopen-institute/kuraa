@@ -85,8 +85,20 @@ and the libraries, stay; the pack logs' store goes.
    - to a device of a person who reads the space, a carrier (a server of the workspace), or any device of a sealed
      workspace (0073, step 6): that space's;
    - to no one else.
-6. **Large files** (0756) are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
-   version's id keyed by that epoch's key. Someone no longer reading the space holds no later epoch's key, so cannot
+6. **Binary files** are sealed one by one, `large/<epoch>/<id>` in the commit's tree, `<id>` a hash of the
+   version's id keyed by that epoch's key. Which: a file git takes as binary (a zero byte in its first 8,000 bytes, as
+   `git diff` tells), or that `.gitattributes` says is (`binary`, `-text`), of 64 KiB or more; text stays in the packs at
+   any size, where its versions are deltas of each other. Decided by the owner (2026-12-17), asked whether 0756's 1 MiB
+   was right, *"I would think that this would be appropriate for nearly all binary files"*, then: *"go with binary over
+   64 KiB"*. Why: most binary files a writer keeps are compressed already (jpg, png, pdf, docx, xlsx, zip), so a pack
+   gains nothing from them, and sealed alone each version is sent once however often it is put back, and fetched alone;
+   below 64 KiB that saves little, and each is an entry in every whole pack's tree. What it costs: a binary that deltas
+   well (a Stata `.dta`, a SQLite file, a TIFF) is sent whole at each change; `.gitattributes` (`-binary`, `text`)
+   keeps one in the packs. Each is sealed in parts of at most 8 MiB, `large/<epoch>/<id>/0001` on, and under a folder of
+   its name's first two characters (`large/<epoch>/<ab>/<id>/…`), so no tree grows past a few hundred entries; a fetch
+   asks for blobs by their bytes (about 8 MiB a round), not a few at a time. A version already sealed under a name it
+   would have is used again, whoever sealed it; two devices that seal the same version at once each hold one. 0756's
+   1 MiB stays what it is: which past versions a device may let go of. Someone no longer reading the space holds no later epoch's key, so cannot
    ask whether a version they can name is held; nothing is sealed again when an epoch begins, as a version keeps the
    name of the epoch it was sealed under. A reader asks for one by the names it can work out, one for each epoch it
    holds, and opens it; the oid it opens to proves it. A device that lets past
@@ -335,7 +347,7 @@ others; step 7 ends the trial.
    between two readers' devices with spaces by sealed work alone: work before it by pack logs, then refused to the one
    who is not the owner, made by the owner; each device's chain begun, and the next change carried by it with no pack
    log written again. **Done**, but for step 3's letting go of a chain no longer read.
-5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
+5. **Binary files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:

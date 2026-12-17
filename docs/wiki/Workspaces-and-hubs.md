@@ -22,7 +22,7 @@ then travels between devices on git refs of its own rather than in pack logs. It
 later by its owner with **Switch to sealed refs (experimental)…** under Permissions, beside how it is read; either way
 for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
 reads once; what devices wrote before still comes in. How it is kept (Settings › Workspace) says so
-([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); large files go one by one in a later step). **Add a workspace › Repository** copies a git repository by its address
+([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); binary files go one by one in a later step). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch
 (else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Components ›
 Personal backup), or your own git sign-in for an SSH address. Its address stays its remote `origin`, which Kuraa

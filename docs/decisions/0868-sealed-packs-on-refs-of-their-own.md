@@ -11,8 +11,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > way: *"yes, write the record."* Decided by the owner the same day: *"mark 0868 decided and start step 1."* Step 1's
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
-**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built, but for the parents of item 3 and letting go of a chain its signer no longer reads; step 4's
-reading and what a server holds built, the parents and the switch next. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
+built but for the switch, and for step 3's letting go of a chain no longer read. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
 
 ## Why
 
@@ -322,7 +322,13 @@ others; step 7 ends the trial.
    of each device's chain of the workspace's history it holds (`chains`, said again as it takes one); a member's latest
    work is held once its chain's last commit has its branch at that commit or past it, and the server holds that commit
    or a later one, by the number it was signed with: as a log held to where the pack with it ends. Tried on the chains
-   alone; untried with a server on a link. Left: the parents of item 3; the switch.
+   alone; untried with a server on a link. **The parents built** (item 3): a commit names its last, then the commit
+   of each other device's chain it read since its last push (`named` in its state), and its pack builds on what each
+   left the space at (kept as each is read); a chain is followed by its first parents, in taking (signatures), reading
+   and counting (CARRY_MOST), the commits of other chains in its ancestry taken only whole, as made; a device reads
+   those it names first, each checked by its own device's key now, so one that holds that chain's ref no more, or never
+   did, reads it all the same. A chain's first commit stays a whole pack (not built on the chains it took the space
+   from, as 0757 has a log's: later, where a first whole pack is found to cost). Left: the switch.
 5. **Large files one by one** (item 6), in place of `large`, `away` and lent blocks.
 6. **Whole packs** (item 7), each checked as standing on its own by its writer and its readers, a failed one said in Health.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the

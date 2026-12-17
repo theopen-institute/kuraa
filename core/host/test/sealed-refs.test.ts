@@ -312,6 +312,40 @@ describe('sealed refs, read (0868, step 4)', () => {
     b.refs.close();
   });
 
+  it('name the chains whose work it took in as parents, its pack building on them; a device holding its chain alone reads theirs too', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const c = workspace('bc'.repeat(32));
+    const fromA = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: fromA });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    // Bo works on Ada's: his chain begins whole.
+    git(b.dir, 'reset', '-q', '--hard', fromA);
+    const b1 = await b.refs.append(SPACE, { main: b.commit('notes.md', 'n\n') });
+    // Ada goes on; Bo takes it in and merges it.
+    const a2 = await a.refs.append(SPACE, { main: a.commit('more.md', `${crypto.randomBytes(2000).toString('hex')}\n`) });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    git(b.dir, 'merge', '-q', '--no-edit', git(a.dir, 'rev-parse', 'HEAD'));
+    const merged = git(b.dir, 'rev-parse', 'HEAD');
+    const b2 = await b.refs.append(SPACE, { main: merged });
+    // His commit names his last and Ada's chain's commit he took it from; its pack builds on both, so holds little.
+    const sealedB = await b.refs.sealed();
+    expect((await sealedB.commit(b2!))!.parents).toEqual([b1, a2]);
+    const pack = (await sealedB.list(b2!, { recursive: true, sizes: true })).find((e) => e.path === 'pack/0001')!;
+    expect(pack.size!).toBeLessThan(2000);
+    // Cy meets Bo alone, who holds no ref of Ada's chain (let go of): Bo's chain, with Ada's commits in its ancestry,
+    // taken; and read, Ada's first where Bo's builds on them.
+    await sealedB.deleteRef(`refs/sealed/${SPACE}/${DEVICE}`);
+    expect(await c.refs.fetchFrom(await linkTo(b))).toBe(1);
+    await c.refs.read();
+    const [byA, byB] = [a.signing.publicKey.toString('hex'), b.signing.publicKey.toString('hex')];
+    expect(c.taken.map((t) => t.by)).toEqual([byB, byA, byA, byB]);
+    expect(git(c.dir, 'cat-file', '-t', merged)).toBe('commit');
+    for (const w of [a, b, c]) w.refs.close();
+  });
+
   it('read nothing of a space its person does not read, nor what its epoch does not open here yet', async () => {
     const a = workspace();
     const b = workspace(OTHER, { readsNothing: true });

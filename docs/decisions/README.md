@@ -41,10 +41,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 ## Areas
 
-- [Writing in the editor](#writing-in-the-editor): 64 records, 1 replaced
+- [Writing in the editor](#writing-in-the-editor): 65 records, 1 replaced
 - [Formats and files](#formats-and-files): 41 records
 - [Reading and research](#reading-and-research): 65 records
-- [The window](#the-window): 179 records, 4 replaced
+- [The window](#the-window): 180 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 132 records, 2 replaced
@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 54 records
-- [How Kuraa is made](#how-kuraa-is-made): 55 records
+- [How Kuraa is made](#how-kuraa-is-made): 56 records
 - [Open](#open): 49 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -65,7 +65,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | # | Decision | Where it stands |
 |---|---|---|
 | [0002](0002-declarative-node-views.md) | Declarative node views | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
-| [0008](0008-markdown-cues.md) | No toolbar or top bar; formatting comes from typing markdown | done; changed by [0396](0396-a-formatting-bar-over-the-text.md) |
+| [0008](0008-markdown-cues.md) | No toolbar or top bar; formatting comes from typing markdown | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0015](0015-editable-source.md) | The Source view is editable | done |
 | [0022](0022-titles-and-filenames.md) | Documents are known by their title; filenames are made from it | done |
 | [0040](0040-writing-in-the-editor.md) | Writing in the editor: citations, images, math, tables, find, the outline | done |
@@ -119,7 +119,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done |
 | [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done |
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
-| [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md) |
+| [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
 | [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
@@ -128,6 +128,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0791](0791-the-texts-right-click-menu.md) | The text's right-click menu, and no bar beside a selection | done; changed by [0794](0794-a-shown-files-right-click-menu.md) |
 | [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) | A causal diagram's variables as circles, and its editor kept open in WebKit | done |
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | in progress |
+| [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done |
 
 ## Formats and files
 
@@ -164,7 +165,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0359](0359-found-in-a-pdf.md) | Found in a PDF | done |
 | [0362](0362-svgo-weighed.md) | svgo, weighed | withdrawn |
 | [0428](0428-format-4-a-formats-meaning-the-editors-look.md) | Format 4.0: a format's meaning, apart from the editor's look | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
-| [0447](0447-images-dropped-beside-the-text.md) | Images dropped beside the text | done |
+| [0447](0447-images-dropped-beside-the-text.md) | Images dropped beside the text | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0448](0448-images-cropped-the-picture-kept-whole.md) | Images cropped, the picture kept whole | done |
 | [0449](0449-images-turned-a-quarter-at-a-time.md) | Images turned a quarter at a time | done |
 | [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
@@ -348,7 +349,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md) |
 | [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
-| [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md) |
+| [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0397](0397-undo-for-files.md) | Undo for files | done; changed by [0814](0814-narrower-losses-closed.md) |
 | [0405](0405-a-theme-saved-as-it-changes.md) | A theme saved as it changes | done |
 | [0406](0406-no-tabs-for-one-on-a-phone.md) | No tabs for one on a phone, as on a computer | done; changed by [0443](0443-one-pane-where-one-is-seen.md) |
@@ -433,11 +434,12 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0847](0847-a-folder-called-by-its-workspaces-name.md) | A folder called by its workspace's name | done |
 | [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) | A tester's fourth round: a phone's page top, and files brought in | done |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |
-| [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done |
+| [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) | A notes workspace shown as the notes app shows it | done; changed by [0878](0878-workspace-parameters.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done |
 | [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) | Workspaces hidden from the menu, and those on your other devices in Settings › You alone | done |
+| [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 
 ## Rendering, export and publishing
 
@@ -574,7 +576,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0518](0518-a-join-copied-from-another.md) | A join copied from another device, and the words' handover said | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md) |
 | [0534](0534-adding-a-workspace-says-how-it-goes.md) | Adding a workspace says how it goes | done; changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) |
 | [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) | A repository Kuraa made, deleted with its backup where you tick it | done |
-| [0551](0551-a-device-says-when-it-last-synced.md) | A device says when it last synced | done |
+| [0551](0551-a-device-says-when-it-last-synced.md) | A device says when it last synced | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) | A workspace not ready, greyed with a sync icon | done |
 | [0588](0588-workspaces-made-before-0376-sync-too.md) | Workspaces made before 0376 sync too | done |
 | [0615](0615-frames-under-the-connections-limit-and-before-hello.md) | Records in parts under the connection's limit; what a link takes before it is let in | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
@@ -790,7 +792,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) | A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33 | done; changed by [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0871](0871-nothing-sealed-to-a-box-key.md) | Nothing sealed to a box key, now: X-Wing alone, and devices signed in with an account name theirs | done |
 | [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done |
-| [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done |
+| [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 
 ## Hosts, hubs and servers
 
@@ -834,7 +836,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0506](0506-a-command-line-that-says-and-helps.md) | A command line that says what it does, and helps | done |
 | [0507](0507-add-a-server-one-dialog.md) | Add a server…: one dialog, your servers and a link | done |
 | [0509](0509-the-hubs-workspaces-in-its-own-process.md) | The hub's workspaces answered in its own process | done |
-| [0520](0520-your-servers-said-reached.md) | Your servers said reached, or not | done |
+| [0520](0520-your-servers-said-reached.md) | Your servers said reached, or not | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0528](0528-server-people-shown-at-once.md) | A server's people shown at once | done |
 | [0533](0533-a-server-and-its-browsers-one-row.md) | A server and its browsers, one row among your devices | done; changed by [0550](0550-a-browser-named-in-its-vouch.md) |
 | [0536](0536-a-quiet-console.md) | A quiet console: a gone workspace let go, nothing found said as nothing | done |
@@ -1027,7 +1029,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0193](0193-tests-for-the-change.md) | Tests for the change, the whole suite on CI | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
 | [0226](0226-what-the-audit-found-next.md) | What the audit of the core found next, and what changed | done |
-| [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md) |
+| [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md) |
 | [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done |
@@ -1057,7 +1059,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
-| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
+| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
@@ -1069,6 +1071,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0884](0884-the-fixtures-among-the-tests.md) | The fixtures among the tests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done; changed by [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
+| [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
 
 ## Open
 

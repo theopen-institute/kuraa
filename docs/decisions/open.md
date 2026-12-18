@@ -9,11 +9,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 313 not decided and 403 left for later, in 341 records.
+313 not decided and 403 left for later, in 342 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 149
+- [The window](#the-window): 150
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 106
@@ -21,7 +22,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
-- [How Kuraa is made](#how-kuraa-is-made): 29
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -1198,6 +1199,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
 
 - Hiding the open workspace: leaves it in the menu until another is opened.
+
+### [0890](0890-a-testers-fifth-round-the-quick-ones.md) A tester's fifth round: the quick ones
+
+*Later* ([Later](0890-a-testers-fifth-round-the-quick-ones.md#later)):
+
+- The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
 
 ## Rendering, export and publishing
 
@@ -2548,3 +2555,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
+
+### [0889](0889-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing
+
+*Not decided* ([Not decided](0889-fewer-merges-stopped-for-nothing.md#not-decided)):
+
+- Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.

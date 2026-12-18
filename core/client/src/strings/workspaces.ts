@@ -43,7 +43,7 @@ export const workspacesStrings = {
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',
-    namePlaceholder: 'Field notes',
+    namePlaceholder: 'Writings',
     progress: {
       pairing: 'Fetching the invite link from the computer showing the words…',
       waiting: 'Waiting for another workspace to finish being added…',
@@ -186,7 +186,8 @@ export const workspacesStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
     newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
-    serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
+    /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
+    serverBehind: (server: string, since: string) => `The server ${server} has been missing some of your work since ${since}.`,
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
     keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',

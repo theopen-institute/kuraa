@@ -146,7 +146,7 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -718,6 +718,7 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   canOpenFolder,
   ownerOff,
   workspacesFolder,
+  hasTrash,
   loadHub,
   whileUnderWay,
   shell: () => props.shell,

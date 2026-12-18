@@ -59,7 +59,8 @@ the seconds it has taken: making the folder, handing it to each server ticked, m
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to
 another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
-move its folder to the Trash**; the dialog says so first where this device has work no other device has yet
+move its folder to the Trash** (on a device with no Trash, such as an iPhone, **Also remove its folder**: kept 30
+days, then deleted); the dialog says so first where this device has work no other device has yet
 ([0545](../decisions/0545-a-workspace-deleted.md)).
 
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
@@ -130,7 +131,7 @@ first shared (its first invite link names it, as that device calls it) or rename
 once keep the first of them, the same on every device, until someone renames it again.
 
 **Its folder is called by its name** ([0847](../decisions/0847-a-folder-called-by-its-workspaces-name.md)):
-`Field notes` is in `field-notes` (or `field-notes-2`, where that folder is taken), a joined workspace
+`Writings` is in `writings` (or `writings-2`, where that folder is taken), a joined workspace
 as soon as it is copied, and a renamed one is moved with its name, on every device it is on (closed
 and opened again for it, a moment's wait). Only folders Kuraa named, in the folder new workspaces go
 in: one opened with **Open a folder…**, or one you moved or renamed yourself, stays as you called it.
@@ -142,7 +143,7 @@ A workspace's own file, `.kuraa/workspace.json`, holds its name
 behaves, the same on every device ([0878](../decisions/0878-workspace-parameters.md)):
 
 ```json
-{"name": "Field notes", "parameters": {"naming": "file", "search": "built-in"}}
+{"name": "Writings", "parameters": {"naming": "file", "search": "built-in"}}
 ```
 
 - `naming`: `title` (the usual: a document is known by its header's title, its file a slug of it) or `file` (a

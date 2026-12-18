@@ -321,6 +321,14 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
         if (fromServer) {
           const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
+          // A server of a sealed workspace still holding the plain history it had before the workspace was sealed
+          // (0832) offers a copy from before what the link's maker had: none of it taken, and the copy starts with none
+          // (0846), its history coming sealed, as from a server that offers none (the trial, 2026-12-18).
+          if (why === STALE && (await node.identity.policy()).sealed) {
+            for (const { name } of await git.refs(`refs/remotes/${remote}/`)) await git.deleteRef(name, { mayFail: true });
+            emptyFrom ??= source;
+            return `${from} (a server) carries the workspace sealed, and offered only the plain history it had before`;
+          }
           if (why) return `${REFUSED}the copy ${from} (a server) offered ${why}`;
         }
         return null;
@@ -374,6 +382,8 @@ const EMPTY_MS = 5_000;
 
 /** What a first copy refused says first (Could not join: …): a join with it fails, never left waiting (0846). */
 const REFUSED = 'Could not join: ';
+/** A server's first copy from before what the link's maker had (firstCopyRefused): stale, where the workspace is sealed. */
+const STALE = 'a history that does not hold what the link’s maker had';
 
 /** Things as they come, each taken once: waited for a while where none is here yet. */
 export class Arrivals<T> {
@@ -443,7 +453,7 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   // What the link's maker had, signed in the link: taken as it is (what came before it is the workspace's own history,
   // signed or not); only what came after it is the server's to answer for. No such commit in the copy: not taken.
   if (!link.tip || !linkSigned(link)) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
-  if (!(await git.isAncestor(link.tip, tip))) return 'a history that does not hold what the link’s maker had';
+  if (!(await git.isAncestor(link.tip, tip))) return STALE;
   const id = node.identity;
   const records = await id.records();
   const policy = await id.policy(records);

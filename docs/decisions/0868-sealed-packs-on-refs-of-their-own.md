@@ -384,6 +384,14 @@ others; step 7 ends the trial.
    first*, item 5: step 6 shipped in v0.33.0). From the server's log on v0.33.1: any chain said behind what is held,
    by its device's number (which runs on across its whole packs), is passed over in silence too, as the phone, waking
    each quarter hour, says the Mac's chain as it last saw it; a chain moved back is still not taken, only not logged.
+   From Stage 3 the same day (the phone joining App Testing by a link, only the server on): the join failed, "the
+   server offered a history that does not hold what the link's maker had". The server still held the plain copy it had
+   before the workspace was sealed (0832 keeps it until a member's sealed packs it carries are known to hold it), and
+   offered that. Mended: a joiner of a sealed workspace sets such a copy aside and starts with none (0846), its history
+   read from the chains by the key in the link, as from a server that offers none; a server counts the devices whose
+   chains it holds among those whose packs it carries; and two first uses of the sealed repository at once share one
+   `init` (the second failed on git's lock). Still open: what a member said in the clear is known only while the server
+   runs (0832), so a server restarted since keeps that copy for good.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

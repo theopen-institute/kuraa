@@ -375,6 +375,23 @@ function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows:
  */
 function headerGuard(block: DocumentHeaderBlock, isRemote: EditorContext['isRemote']): Plugin {
   return new Plugin({
+    props: {
+      /**
+       * Backspace at the very start of the text, under the title: nothing before it to join with. ProseMirror's own
+       * joined the block into the header's, which holds text alone, so what else it held went (a picture: 0891), the
+       * header itself unchanged. An empty block is still taken away, as ever.
+       */
+      handleKeyDown(view, e) {
+        if (e.key !== 'Backspace') return false;
+        const { selection, doc } = view.state;
+        if (!selection.empty) return false;
+        const start = Selection.findFrom(doc.resolve(headerEnd(doc, block)), 1);
+        const $at = selection.$from;
+        if (!start || selection.from !== start.from || $at.depth !== 1 || $at.parent.content.size === 0) return false;
+        e.preventDefault();
+        return true;
+      },
+    },
     filterTransaction(tr) {
       if (!tr.docChanged || tr.getMeta(DELIBERATE_EDIT) || isRemote(tr)) return true;
       const before = tr.before.firstChild;

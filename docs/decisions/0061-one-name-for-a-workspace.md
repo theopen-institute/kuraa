@@ -5,7 +5,7 @@ area: interface
 # 0061 · One name for a workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0847](0847-a-folder-called-by-its-workspaces-name.md).
+> Changed by [0847](0847-a-folder-called-by-its-workspaces-name.md) and [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md).
 <!-- /made -->
 
 Until now a workspace's name was each device's own: the hub's list of workspaces kept a label for

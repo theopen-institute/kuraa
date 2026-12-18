@@ -1519,7 +1519,7 @@ const paneApp = makePaneApp(shellState, {
 // one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
 // told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
-watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
+watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.filesComing(), () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

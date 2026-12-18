@@ -196,6 +196,12 @@ export interface TabNavigation {
    */
   workspaceId(): string | undefined;
   files(): NavigationFile[];
+  /**
+   * The open workspace's files asked for and not come yet (0911): as it opens, for a while on a slow line. `files()` has
+   * none meanwhile, and a view says they are coming rather than drawing nothing; `onChange` tells when they have come.
+   * Since shell.views 1.3 and shell.tabs 2.2: a core before them gives none.
+   */
+  filesComing?(): boolean;
   /** Folders with permissions of their own (0069), by path ending in `/`: who reads, who may change, in words. */
   folders(): { path: string; readers?: string; writers?: string }[];
   /** The open file. */

@@ -2,7 +2,10 @@
 // own StaticFiles for its folder, and what sirv listed of it, in place of caches shared by the whole process.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import sirv from 'sirv';
 import { requestUrl } from './http-core.js';
 
@@ -11,6 +14,53 @@ function cacheFor(res: ServerResponse, pathname: string): void {
   res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
   // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
   if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
+}
+
+/**
+ * Whether a file of the web client is named by its content, so a browser may keep it for good: Vite's (assets/), and the
+ * modules components share (shared/, 0333), each asked for by the import map with its content's hash (`?v=`) or named
+ * by it (a chunk). Asked again otherwise (0911: the shared ones were asked again on every load, some 70 of them).
+ */
+export function keptForGood(pathname: string, search: string): boolean {
+  if (pathname.startsWith('/assets/')) return true;
+  if (!pathname.startsWith('/shared/')) return false;
+  return /(?:^|&|\?)v=[\w-]+/.test(search) || /^\/shared\/chunk-[\w-]+\.js$/.test(pathname);
+}
+
+/** The files worth compressing, and their types (as sirv names them). */
+const COMPRESSIBLE: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.map': 'application/json',
+  '.txt': 'text/plain',
+};
+/** Below this, a file is sent as it is: compressing it would save less than the headers it costs. */
+const COMPRESS_FROM = 1024;
+const brotli = promisify(brotliCompress);
+const gzipped = promisify(gzip);
+
+/**
+ * Whether a request comes from a browser on this computer (the desktop app's page, a phone's, `pnpm dev`): its files
+ * are not worth compressing there (0911). A request passed on by a proxy on this computer (nginx before a server's
+ * host, Cloudflare's tunnel) says where it came from, and is from elsewhere.
+ */
+function fromThisComputer(req: IncomingMessage): boolean {
+  const at = req.socket.remoteAddress ?? '';
+  const loopback = at === '127.0.0.1' || at === '::1' || at === '::ffff:127.0.0.1';
+  const h = req.headers;
+  return loopback && !h['x-forwarded-for'] && !h.forwarded && !h['x-real-ip'] && !h['cf-connecting-ip'];
+}
+
+/** The encoding to send a file in, of those the browser takes: Brotli where it can, else gzip; null for neither. */
+function encodingFor(req: IncomingMessage): 'br' | 'gzip' | null {
+  const accepts = String(req.headers['accept-encoding'] ?? '');
+  if (/\bbr\b/.test(accepts)) return 'br';
+  if (/\bgzip\b/.test(accepts)) return 'gzip';
+  return null;
 }
 
 /**
@@ -30,6 +80,11 @@ export class StaticFiles {
   private listed: { serve: ReturnType<typeof sirv>; index: number } | null = null;
   /** index.html with a tag in its head (`serve`'s `head`), made again when index.html changes. */
   private headed: { index: number; head: string; html: Buffer } | null = null;
+  /**
+   * Files compressed for browsers elsewhere (0911), by path and encoding, as the file was when compressed (its time and
+   * size): each compressed once, as first asked for, and kept while the host runs. A compression under way is shared.
+   */
+  private readonly compressed: Compressed = new Map();
 
   constructor(readonly root: string | undefined) {}
 
@@ -70,6 +125,7 @@ export class StaticFiles {
       res.end(req.method === 'HEAD' ? undefined : h.html);
       return true;
     }
+    if (servedCompressed(this.compressed, base, req, res)) return true;
     let s = this.listed;
     if (s?.index !== index.mtimeMs) {
       s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
@@ -81,6 +137,62 @@ export class StaticFiles {
     });
     return true;
   }
+}
+
+/** Files compressed, by path and encoding, as each was when compressed (its time and size). */
+type Compressed = Map<string, { mtimeMs: number; size: number; body: Promise<Buffer> }>;
+
+/**
+ * Whether it is sending a file of the folder compressed (0911): a script, a style or the like, to a browser elsewhere
+ * that takes Brotli or gzip. Otherwise sirv sends it as it is.
+ */
+function servedCompressed(cache: Compressed, base: string, req: IncomingMessage, res: ServerResponse): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const url = requestUrl(req);
+  if (!url) return false;
+  const type = COMPRESSIBLE[extname(url.pathname).toLowerCase()];
+  const encoding = type ? encodingFor(req) : null;
+  if (!type || !encoding || fromThisComputer(req)) return false;
+  const path = decodeURIComponent(url.pathname);
+  const file = resolve(base, `.${path}`);
+  // Within the folder, never a dotfile (as sirv serves it).
+  if (!file.startsWith(base + sep) || path.split('/').some((part) => part.startsWith('.'))) return false;
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size < COMPRESS_FROM) return false;
+  const tag = `W/"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}-${encoding}"`;
+  const headers: Record<string, string> = {
+    'content-type': type,
+    'cache-control': keptForGood(url.pathname, url.search) ? 'public, max-age=31536000, immutable' : 'no-cache',
+    vary: 'accept-encoding',
+    etag: tag,
+  };
+  if (req.headers['if-none-match'] === tag) {
+    res.writeHead(304, headers);
+    res.end();
+    return true;
+  }
+  const key = `${file}\0${encoding}`;
+  let kept = cache.get(key);
+  if (!kept || kept.mtimeMs !== stat.mtimeMs || kept.size !== stat.size) {
+    // Quick enough to wait for on a first visit (some 80 ms for the 3 MB of the page's main script), small enough to keep.
+    const body = readFile(file).then((raw) =>
+      encoding === 'br' ? brotli(raw, { params: { [zlib.BROTLI_PARAM_QUALITY]: 6, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : gzipped(raw, { level: 6 }),
+    );
+    kept = { mtimeMs: stat.mtimeMs, size: stat.size, body };
+    cache.set(key, kept);
+    body.catch(() => cache.delete(key));
+  }
+  kept.body.then(
+    (body) => {
+      res.writeHead(200, { ...headers, 'content-encoding': encoding, 'content-length': String(body.length) });
+      res.end(req.method === 'HEAD' ? undefined : body);
+    },
+    () => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    },
+  );
+  return true;
 }
 
 /** Whether sirv would answer with index.html: a GET or HEAD for no file of the folder's, with no extension (single mode). */

@@ -13,6 +13,8 @@ export const S = {
   label: 'Files',
   /** The space below the files, with none yet: its menu has a new file or folder. */
   space: 'New file or folder…',
+  /** The workspace's files asked for and not come yet (0911). */
+  coming: 'Loading files…',
   conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
   conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
   noType: (path: string) => `${path}: Kuraa does not show this kind of file; opening it uses your computer’s own app.`,

@@ -52,6 +52,8 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await expect(page.getByTestId('cork-title')).toHaveText(folder);
   await expect.poll(cardsIn(page)).toBe('coast a.md b.md');
   await expect(page.getByTestId(`card:${folder}/coast`)).toContainText('1 document');
+  // A folder's card names what is in it, by title (0908).
+  await expect(page.getByTestId(`card-peek:${folder}/coast`)).toHaveText('Cliffs');
   await expect(page.getByTestId(`card-synopsis:${folder}/b.md`)).toHaveText('Small ones.');
   await expect(page.getByTestId(`card:${folder}/a.md`)).toContainText('First draft');
   await expect(page.getByTestId(`card:${folder}/a.md`)).toContainText('4 words');

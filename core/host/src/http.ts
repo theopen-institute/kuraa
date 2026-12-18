@@ -742,14 +742,6 @@ const peerRoutes: Route[] = [
     return { ok: true };
   }),
 
-  // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
-  served(PEERS.settleAgain, async ({ host }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
-    await allowed(() => peers.settleAgain());
-    return { ok: true };
-  }),
-
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
   served(PEERS.removeServer, async ({ host, params, q }) => {
@@ -910,7 +902,7 @@ const peerRoutes: Route[] = [
     return workspaceHealth({
       dir: host.dir,
       repo: host.git,
-      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused() } : null,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused() } : null,
       facts: host.device.pastVersions,
       fetched: host.pastVersions.fetched,
     });

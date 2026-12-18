@@ -133,9 +133,12 @@ export const CONTROL = 'kuraa/control/1';
  * by a record of a kind an older device drops: it seals for your backup to its X25519 half alone, and makes a new epoch
  * where a newer device sealed one to the X-Wing half); 30: 0868 (a sealed workspace whose start says `sealedRefs`, its
  * sealed work carried on refs of its own: an older device would drop the start's field, so judge its start unsigned, and
- * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone).
+ * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone); 31: 0903 (the policy's order
+ * settled by checkpoints in the records, the base gone: an older device would judge by its base's order, write to a
+ * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
+ * the order: MIN_PROTOCOL).
  */
-export const PROTOCOL = 30;
+export const PROTOCOL = 31;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

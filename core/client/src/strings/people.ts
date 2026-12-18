@@ -143,18 +143,13 @@ export const peopleStrings = {
     waitingYoursElsewhere: (rejoin: boolean) => `Claimed it already on another device? Then don’t claim it again here, which would make a second beginning of it. On that device, choose Invite people…, and paste the link here${rejoin ? ' with Join again….' : ' in Add a workspace….'}`,
     waitingStartedBy: (name: string) => `Kuraa no longer counts ${name} as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.`,
     waitingStartedByWhy: (name: string, rejoin: boolean) => `Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with. Once ${name} claims ownership, they send you a new invite link${rejoin ? ': choose Join again and paste it there.' : '.'}`,
-    /** 0504: changes to who is in it and what they may do, not settled for long. */
-    unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
-    unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
-    unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
-    settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
-    settlingUncounted: 'Kuraa does not begin settling again here: as the workspace’s shared records have it, this device is not in the workspace, so a new start would stop the same way. Someone may need to claim ownership of it.',
+    /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
+    unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}: none of the owner’s devices has seen them yet. They still count, but a late change from a device that was offline could still come before them.`,
+    unsettledAwaiting: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}: one the owner’s device placed in the order has not arrived here yet.`,
+    unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order by the owner’s devices, as each sees them, and every device reads the same order. Once a change is placed, a late change from a device that was offline can no longer come before it.',
     /** 0745: something Kuraa writes by itself, made too often lately, held back. */
     writesHeld: (made: number, what: string) => `Kuraa wrote ${what} by itself ${made} times in the last hour, far more than it should, so it holds off for now in case something is wrong. Your work is not affected; if this stays, say so to whoever looks after Kuraa for you.`,
     writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),
-    settleAgain: 'Begin settling again…',
-    settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
-    settleAgainButton: 'Begin again',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed while it was offline.`,
     renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',

@@ -1,24 +1,24 @@
 // What a workspace is made of, as counts (docs/decisions/0744-a-workspaces-health-in-settings-workspace.md), for
 // Settings › Workspace's Health and How it is kept, its owner's and admins': its records by kind (as this device holds
-// them, as the base's order holds them, and how many came lately), the records the order holds more than once, its
-// bases (when the first began, how often one began again); its history's versions (since when, lately, by whom); its
+// them, how many the policy's order has settled, and how many came lately), its checkpoints (when the first was
+// written, how many); its history's versions (since when, lately, by whom); its
 // folder's files by kind, and the largest; what was carried in it to this version (0754). Facts alone: what is wrong among them is the page's to say, as the sync
 // light's warnings are (syncTrouble.ts). Read as asked, never kept.
 import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
-import { recordKey, type MemberRecord, type RecordKind } from './peers/records.js';
-import type { BaseOrder } from './peers/recordStore.js';
+import type { MemberRecord, RecordKind } from './peers/records.js';
+import type { SettledRecords } from './peers/policyOrder.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
 import { pastVersionsHealth, type PastVersionsFacts, type PastVersionsHealth } from './peers/letGo.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
-/** One kind of record: how many this device holds, how many the base's order holds, and how many came lately. */
+/** One kind of record: how many this device holds, how many the policy's order has settled, and how many came lately. */
 export interface RecordKindCount {
   kind: RecordKind;
   held: number;
-  /** In the base's order, each where it fell (a record put in it twice, twice). */
+  /** Settled: placed by the order's checkpoints (0903). */
   inOrder: number;
   /** Made in the last day, and in the last week (by when their makers say they were), of those held. */
   lastDay: number;
@@ -33,10 +33,10 @@ export interface RecordsHealth {
   weekBefore: number;
   /** By kind, the kinds there are. */
   kinds: RecordKindCount[];
-  /** The base's order as last written here: how many records, how many settled, and how many it holds again. Null: none. */
-  order: { records: number; settled: number; repeats: number } | null;
-  /** The workspace's bases (0504): when the first began, how many began again (0504 step 4, 0733), and how many in the last day. */
-  bases: { first: number | null; begunAgain: number; lastDay: number };
+  /** The policy's order (0903): how many records it places or waits to place, how many it has settled. Null: no checkpoint yet. */
+  order: { records: number; settled: number } | null;
+  /** The order's checkpoints (0903): when the first was written, how many there are, and how many in the last day. */
+  checkpoints: { first: number | null; count: number; lastDay: number };
 }
 
 export interface HistoryHealth {
@@ -102,10 +102,9 @@ export interface WholeCopiesHealth {
   known: { name: string; here: boolean; server: boolean; said: number | null }[];
 }
 
-/** The records of a workspace counted, as this device holds them and as its base's order does. */
-export function recordsHealth(all: readonly MemberRecord[], order: BaseOrder | null, workspace: string, now = Date.now()): RecordsHealth {
+/** The records of a workspace counted, as this device holds them and as the policy's order has settled them. */
+export function recordsHealth(all: readonly MemberRecord[], settled: SettledRecords | null, workspace: string, now = Date.now()): RecordsHealth {
   const records = all.filter((r) => r.workspace === workspace);
-  const ordered = order?.records.filter((r) => r.workspace === workspace) ?? [];
   const kinds = new Map<RecordKind, RecordKindCount>();
   const kind = (k: RecordKind) => {
     let c = kinds.get(k);
@@ -124,26 +123,18 @@ export function recordsHealth(all: readonly MemberRecord[], order: BaseOrder | n
     } else if (age < 8 * DAY_MS) weekBefore++;
     if (age < 7 * DAY_MS) c.lastWeek++;
   }
-  const seen = new Set<string>();
-  let repeats = 0;
-  for (const r of ordered) {
-    kind(r.kind).inOrder++;
-    const key = recordKey(r);
-    if (seen.has(key)) repeats++;
-    seen.add(key);
-  }
-  const bases = records.filter((r) => r.kind === 'base');
-  const firsts = bases.filter((r) => !r.previous).map((r) => r.at);
+  for (const r of settled?.placed ?? []) kind(r.kind).inOrder++;
+  const checkpoints = records.filter((r) => r.kind === 'checkpoint');
   return {
     held: records.length,
     lastDay,
     weekBefore,
     kinds: [...kinds.values()].sort((a, b) => b.held - a.held || a.kind.localeCompare(b.kind)),
-    order: order ? { records: ordered.length, settled: Math.min(order.settled, ordered.length), repeats } : null,
-    bases: {
-      first: firsts.length ? Math.min(...firsts) : bases.length ? Math.min(...bases.map((r) => r.at)) : null,
-      begunAgain: bases.filter((r) => r.previous).length,
-      lastDay: bases.filter((r) => now - r.at < DAY_MS).length,
+    order: settled?.chain.length ? { records: settled.placed.length + settled.tail.length, settled: settled.placed.length } : null,
+    checkpoints: {
+      first: checkpoints.length ? Math.min(...checkpoints.map((r) => r.at)) : null,
+      count: checkpoints.length,
+      lastDay: checkpoints.filter((r) => now - r.at < DAY_MS).length,
     },
   };
 }
@@ -239,8 +230,8 @@ export async function filesHealth(dir: string): Promise<FilesHealth | null> {
 export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
-  /** Its records and base, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]> } | null;
+  /** Its records and their order, where it syncs. */
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -250,7 +241,7 @@ export async function workspaceHealth(o: {
   const now = o.now ?? Date.now();
   const p = o.peers;
   const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused] = await Promise.all([
-    p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
+    p ? Promise.all([p.records(), p.settled()]).then(([all, settled]) => recordsHealth(all, settled, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
     pastVersionsHealth(o.repo, o.facts, o.fetched).catch(() => null),

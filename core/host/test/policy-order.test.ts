@@ -1,12 +1,13 @@
-// The policy in the workspace's base (0504, step 3): who writes and who settles as the order says, and a workspace from
-// before moved into it as what counted.
+// The policy's records in the one order (0504, 0903: policyOrder.ts, recordOrder) where no checkpoint counts yet: who is
+// who first, the operations parents first, each revocation after what its maker had seen, a recovery's changes after
+// its own revocations' heads; as a workspace from before was moved into its base, and as the tail is read today.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { firstBase, membersOf, movingOrder, policyOf, recordsIn } from '../src/peers/policyOrder.js';
+import { movingOrder, policyOf } from '../src/peers/policyOrder.js';
 import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -22,7 +23,7 @@ function person(): Person {
   return { id: identityId(icp), key, events: [icp] };
 }
 
-/** A device: its own key, the key it signs with, its log in the base. */
+/** A device: its own key, the key it signs with, and the log in the base its `signs` named (0504: read still, said no more). */
 interface Device { device: Key; signing: Key; writer: string }
 const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair(), writer: log() });
 
@@ -43,8 +44,6 @@ const ada = person();
 const bo = person();
 const laptop = device();
 const phone = device();
-const desk = device();
-const boLaptop = device();
 
 /** Ada's workspace: its genesis and its start (0712) by her laptop, then each operation on the one before: `ops[2]` the first. */
 function history(...made: [PolicyOp, Device][]) {
@@ -54,33 +53,7 @@ function history(...made: [PolicyOp, Device][]) {
   return { ops, records: ops.map((e, i) => record(e, (i < 2 ? laptop : made[i - 2]![1]).device)) };
 }
 
-describe('who writes to the base and who settles (0504)', () => {
-  it('a laptop and a phone: both write, the one that came first settles', () => {
-    const h = history();
-    const m = membersOf([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records], WS);
-    expect(m.writers).toEqual([laptop.writer, phone.writer]);
-    expect(m.indexers).toEqual([laptop.writer]);
-  });
-
-  it('three of the owner’s devices settle; someone else’s writes only; one naming no log, neither', () => {
-    const h = history([{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, laptop]);
-    const m = membersOf([...of(laptop, ada, 'Ada'), ...of(boLaptop, bo, 'Bo'), ...of(phone, ada, 'Ada'), ...of(desk, ada, 'Ada'), ...h.records], WS);
-    expect(m.indexers).toEqual([laptop.writer, phone.writer, desk.writer]);
-    expect(m.writers).toContain(boLaptop.writer);
-    const none = membersOf([...of(laptop, ada, 'Ada'), ...of(boLaptop, bo, 'Bo', ''), ...h.records], WS);
-    expect(none.writers).toEqual([laptop.writer]);
-  });
-
-  it('no one in until the order says so', () => {
-    const h = history();
-    // Bo's device, its records in the base, Bo never let in: no writer.
-    expect(membersOf([...of(laptop, ada, 'Ada'), ...of(boLaptop, bo, 'Bo'), ...h.records], WS).writers).toEqual([laptop.writer]);
-    // Before the genesis: no policy, so every device with a person is in (as with no policy: 0038), the laptop settling.
-    expect(membersOf([...of(laptop, ada, 'Ada')], WS).indexers).toEqual([]);
-  });
-});
-
-describe('a workspace from before, moved into its base (0504)', () => {
+describe('the records in one order, with no checkpoint yet (0504, 0903)', () => {
   const revoke = (d: Device, p: Person, policyHeads?: string[]) =>
     signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(d.signing)), p.key, 'identity'), ...(policyHeads ? { policyHeads } : {}) }, laptop.device);
   const member = (id: string): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: id, role: 'member' });
@@ -145,29 +118,5 @@ describe('a workspace from before, moved into its base (0504)', () => {
     expect(order.length).toBe(held.length);
     expect(order.slice(0, 3).map((r) => r.kind)).toEqual(['key-event', 'signs', 'vouch']);
     expect(order.slice(3).map((r) => r.subject)).toEqual(h.ops.map((e) => e.id));
-  });
-});
-
-// 0747: a device that settled appended its own `signs` again each time its base opened (0751); the order read carries
-// each record once, in the place it first came.
-describe('the order as read (recordsIn)', () => {
-  it('carries each record once, where it first came', () => {
-    const key = crypto.keyPair();
-    const a = signRecord({ kind: 'rekey', workspace: WS, subject: 'aa'.repeat(32) }, key);
-    const b = signRecord({ kind: 'rekey', workspace: WS, subject: 'bb'.repeat(32) }, key);
-    const order = [a, b, a, a, b].map((entry) => ({ entry: entry as unknown as Record<string, unknown>, writer: 'w' }));
-    expect(recordsIn(order, WS).map((r) => r.subject)).toEqual([a.subject, b.subject]);
-  });
-});
-
-describe('the base begun again, of two from one (firstBase)', () => {
-  it('takes the least key, whatever the clocks said', () => {
-    const key = crypto.keyPair();
-    const base = (subject: string, at: number) => ({ ...signRecord({ kind: 'base', workspace: WS, subject, previous: 'cc'.repeat(32) }, key), at });
-    const earlier = base('bb'.repeat(32), 1_000);
-    const later = base('aa'.repeat(32), 2_000);
-    expect(firstBase([earlier, later])?.subject).toBe(later.subject);
-    expect(firstBase([later, earlier])?.subject).toBe(later.subject);
-    expect(firstBase([])).toBeUndefined();
   });
 });

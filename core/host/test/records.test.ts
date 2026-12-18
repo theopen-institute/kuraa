@@ -1078,7 +1078,7 @@ describe('the records’ count (0831 R3)', () => {
     const key = crypto.keyPair();
     return signRecord({ kind: 'signs', workspace: WS, subject: hex(key), proof: sign(signsMessage(hex(device)), key, 'device') }, device);
   });
-  type Step = { k: 'keep'; i: number } | { k: 'drop'; i: number } | { k: 'batch'; is: number[] } | { k: 'restore'; is: number[] } | { k: 'elsewhere'; is: number[] } | { k: 'gone' } | { k: 'order'; i: number };
+  type Step = { k: 'keep'; i: number } | { k: 'drop'; i: number } | { k: 'batch'; is: number[] } | { k: 'restore'; is: number[] } | { k: 'elsewhere'; is: number[] } | { k: 'gone' };
   const at = fc.nat({ max: pool.length - 1 });
   const step: fc.Arbitrary<Step> = fc.oneof(
     fc.record({ k: fc.constant('keep' as const), i: at }),
@@ -1087,7 +1087,6 @@ describe('the records’ count (0831 R3)', () => {
     fc.record({ k: fc.constant('restore' as const), is: fc.array(at, { maxLength: 4 }) }),
     fc.record({ k: fc.constant('elsewhere' as const), is: fc.array(at, { maxLength: 6 }) }),
     fc.constant({ k: 'gone' as const }),
-    fc.record({ k: fc.constant('order' as const), i: at }),
   );
 
   it('the same count is always the same records, a list handed out never changes, and a change by another process is counted', async () => {
@@ -1099,7 +1098,6 @@ describe('the records’ count (0831 R3)', () => {
           const store = new RecordStore(dir);
           const file = join(dir, 'records.json');
           const seen = new Map<number, string>();
-          const orders = new Map<number, string>();
           let held: MemberRecord[] = [];
           const sigs = (l: readonly MemberRecord[]) => l.map((r) => r.sig).sort().join();
           const check = async () => {
@@ -1110,10 +1108,6 @@ describe('the records’ count (0831 R3)', () => {
             const was = seen.get(store.generation);
             if (was !== undefined) expect(sigs(list)).toBe(was);
             seen.set(store.generation, sigs(list));
-            const order = JSON.stringify((await store.order())?.records.map((r) => r.sig) ?? null);
-            const o = orders.get(store.orderGeneration);
-            if (o !== undefined) expect(order).toBe(o);
-            orders.set(store.orderGeneration, order);
           };
           for (const s of steps) {
             const before = await store.records();
@@ -1142,12 +1136,10 @@ describe('the records’ count (0831 R3)', () => {
               writeFileSync(file, JSON.stringify(held));
               const t = new Date(Date.UTC(2020, 0, 1) + ++n * 1000);
               utimesSync(file, t, t);
-            } else if (s.k === 'gone') {
+            } else {
               // Another process removes the file: none, and the next record kept is kept alone (not the ones it had).
               rmSync(file, { force: true });
               held = [];
-            } else {
-              await store.writeOrder({ base: 'b'.repeat(64), settled: 0, records: [pool[s.i]!] });
             }
             // A list handed out before stays as it was.
             expect(sigs(before)).toBe(had);

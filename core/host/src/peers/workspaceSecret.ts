@@ -11,7 +11,7 @@ import type { RecordStore } from './recordStore.js';
 import { currentSecret, secretAnewSince } from './policyOrder.js';
 import { secretHashOf, type InviteLink } from './invite.js';
 
-/** The kinds of record that say which secret counts (0517): secrets, and the marks the base orders them by. */
+/** The kinds of record that say which secret counts (0517): secrets, and the marks the order places them by. */
 export const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** What the secret's life reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
@@ -28,8 +28,10 @@ export interface SecretContext {
   inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null>;
   /** This device's clock (Identity.clock). */
   clock(): number;
+  /** The policy's heads as this device has them (Identity.policy): what a mark says its maker had seen (0903). */
+  heads(): Promise<string[]>;
   /** Identity.decide, in turn already (serial). */
-  decideNow(kind: RecordKind, subject: string, extra?: { at?: number }): Promise<MemberRecord>;
+  decideNow(kind: RecordKind, subject: string, extra?: { at?: number; policyHeads?: string[] }): Promise<MemberRecord>;
 }
 
 export class WorkspaceSecret {
@@ -97,8 +99,8 @@ export class WorkspaceSecret {
    * to a removed device): devices find each other by it, so a device removed,
    * which knew the old one, can no longer find them. The new one is the secret
    * from now on, here and on each member as the record reaches it. With it, in the
-   * same step, the mark that it was made (0517: `rekey`, naming its record, not
-   * the secret), which the base orders, and whose place there makes it count.
+   * same step, the mark that it was made (0517: `rekey`, naming its record, not the secret, and the policy's heads its
+   * maker had seen, 0903), which the checkpoints order, and whose place there makes it count.
    */
   async newSecret(): Promise<string> {
     const secret = randomBytes(32).toString('hex');
@@ -107,7 +109,7 @@ export class WorkspaceSecret {
       const latest = Math.max(0, ...(await this.ctx.records()).filter((r) => r.kind === 'secret').map((r) => r.at));
       const at = Math.max(this.ctx.clock(), latest + 1);
       const made = await this.ctx.decideNow('secret', secret, { at });
-      await this.ctx.decideNow('rekey', rekeyOf(made), { at });
+      await this.ctx.decideNow('rekey', rekeyOf(made), { at, policyHeads: await this.ctx.heads() });
     }));
     return secret;
   }

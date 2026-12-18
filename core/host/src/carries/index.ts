@@ -3,6 +3,7 @@
 // `node dev/scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
 import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
+import checkpointFromBase from './checkpoint-from-base.js';
 import gitHelperGone from './git-helper-gone.js';
 import settingsSealed from './settings-sealed.js';
 import workspaceSealed from './workspace-sealed.js';
@@ -12,6 +13,7 @@ export const CARRIES: readonly AnyCarry[] = [
   workspaceSealed,
   gitHelperGone,
   backupXwingNamed,
+  checkpointFromBase,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

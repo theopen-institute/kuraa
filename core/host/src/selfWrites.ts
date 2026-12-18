@@ -13,9 +13,10 @@ export const WITHIN_MS = 60 * 60_000;
 /**
  * At most so many of one kind in an hour, by one device, in one workspace. The busiest hours on the owner's devices
  * (2026-12-14) came to 15 policy changes, 8 links revoked and 5 made, and 4 or fewer of anything else; 0731's loop to
- * 900 bases. A base is begun again by itself at most three times an hour (0733), and more from Settings is the owner's.
+ * 900 bases, before the base went (0903). A checkpoint of the policy's order (0903) is written once for each batch of
+ * changes that reach the owner's device: more than one a minute for an hour is a loop.
  */
-export const MOST: Readonly<Record<string, number>> = { base: 6 };
+export const MOST: Readonly<Record<string, number>> = { checkpoint: 60 };
 export const MOST_OTHERWISE = 200;
 
 export const mostOf = (kind: string): number => MOST[kind] ?? MOST_OTHERWISE;

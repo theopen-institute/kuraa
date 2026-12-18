@@ -220,8 +220,8 @@ export const shellStrings = {
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
     /** A workspace whose folder is gone (0700 step 3): where it was, if this person may know. */
-    whereGone: (name: string, path?: string) =>
-      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history goes to the Trash.`,
+    whereGone: (name: string, path?: string, trash = true) =>
+      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history ${trash ? 'goes to the Trash' : 'is kept 30 days, then deleted'}.`,
     findIt: 'Find it…',
     removeGone: 'Take it off the list',
     /** `onlyHere` (0545): this device holds work no other has, said before its folder may go; `trash`: it has a Trash for it. */

@@ -24,6 +24,8 @@ export interface WorkspaceActionsContext {
   ownerOff: Readonly<Ref<string | null>>;
   /** The host's folder for workspaces, where it lets this person move one. */
   workspacesFolder: Readonly<Ref<string | null>>;
+  /** The host's device has a Trash for what it puts away (0545); else (a phone) it keeps it 30 days. */
+  hasTrash: Readonly<Ref<boolean>>;
   /** The host's list read again, and the workspace of that id chosen, if one is given. */
   loadHub: (choose?: string) => Promise<void>;
   /** Work that adds a workspace, awaited while the host's list is read every second, so it shows as it begins. */
@@ -73,7 +75,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       }
       // Its folder gone (0700 step 3): asked where it went, before it is taken off.
       if (w.gone) {
-        const said = await askChoice(S.app.whereGone(w.name, w.shownAt ?? w.path), S.app.findIt, S.app.removeGone);
+        const said = await askChoice(S.app.whereGone(w.name, w.shownAt ?? w.path, ctx.hasTrash.value), S.app.findIt, S.app.removeGone);
         if (said === 'ok') await findWorkspace(id);
         if (said !== 'other') return;
       } else if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
@@ -231,7 +233,8 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (!w) return;
     // Its folder too, where ticked (0545): said first where this device holds work no other has; and, where it has no
     // Trash (a phone), that Kuraa keeps the folder thirty days instead.
-    const { onlyHere: only, trash } = await hubApi.value.onlyHere(id).catch(() => ({ onlyHere: false, trash: true }));
+    const only = await hubApi.value.onlyHere(id).catch(() => false);
+    const trash = ctx.hasTrash.value;
     const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.shownAt ?? w.path, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
     if (!asked.yes) return;
     await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));

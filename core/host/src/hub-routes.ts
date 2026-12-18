@@ -94,8 +94,6 @@ export interface HubServed {
   mayDelete(id: string): Promise<string | null>;
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
-  /** Whether the device's app gives the hub the system's Trash, where a workspace's folder is put away (0545). */
-  readonly hasTrash: boolean;
 }
 
 /**
@@ -756,8 +754,8 @@ const workspaceRoutes: HubRoute[] = [
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
   served(HUB_WORKSPACES.whyNotDelete, ['owner', 'add'], async ({ hub, params }) => ({ why: await hub.mayDelete(params.id) })),
   served(HUB_WORKSPACES.delete, ['owner', 'add'], async ({ hub, params }) => ({ ok: true as const, went: await hub.deleteWorkspace(params.id) })),
-  // Whether this device holds work no other does, and has a Trash for its folder (0545: said before it is put away).
-  served(HUB_WORKSPACES.onlyHere, 'token', async ({ hub, params }) => ({ onlyHere: await hub.onlyHereOf(params.id), trash: hub.hasTrash })),
+  // Whether this device holds work no other does (0545: said before its folder is put away).
+  served(HUB_WORKSPACES.onlyHere, 'token', async ({ hub, params }) => ({ onlyHere: await hub.onlyHereOf(params.id) })),
   // Taken off the list. `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days: the
   // owner's alone, as deleting is (0613 L1).
   served(HUB_WORKSPACES.remove, (url) => (url.searchParams.get('folder') === 'away' ? ['owner', 'add'] : 'add'), async ({ hub, q, params }) => {

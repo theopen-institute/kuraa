@@ -1,4 +1,4 @@
-// The room's presence as an editor has it (0881): a field this page tells, what every page says of it, and a word
+// The room's presence as an editor has it (0882): a field this page tells, what every page says of it, and a word
 // when any changes, on y-protocols' awareness, as cursors and typing are told.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
@@ -15,7 +15,7 @@ const awareness = () => {
   return a;
 };
 
-describe('a room’s presence (0881)', () => {
+describe('a room’s presence (0882)', () => {
   it('tells a field for this page, in place of what it said, beside the fields others keep there', () => {
     const a = awareness();
     a.setLocalStateField('user', { name: 'Ada' });

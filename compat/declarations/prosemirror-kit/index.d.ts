@@ -43,7 +43,7 @@ interface EditorContext {
     /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
     files?: WorkspaceFiles;
     /**
-     * The room's presence (0881): what this editor tells the document's other editors in passing, and what they tell
+     * The room's presence (0882): what this editor tells the document's other editors in passing, and what they tell
      * it. Absent for a past version, and on a page before it.
      * @since kuraa.prosemirror 1.7
      */
@@ -306,7 +306,7 @@ interface ProseMirrorRoom {
     /** The room's content now, as a document of this schema. */
     snapshot(): Node;
     /**
-     * What this page tells the room's other editors in passing, and what they tell it (0881: an image's size, so that
+     * What this page tells the room's other editors in passing, and what they tell it (0882: an image's size, so that
      * a device the file has not reached yet shows a frame of its shape). Absent on a page before it.
      * @since kuraa.prosemirror 1.7
      */

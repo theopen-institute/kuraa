@@ -137,13 +137,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
 
-### [0881](0881-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
+### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
 
-*Not decided* ([Not decided](0881-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
+*Not decided* ([Not decided](0882-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
 
 - Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
 
-*Later* ([Later](0881-a-picture-not-here-yet-shown-on-its-way.md#later)):
+*Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
 
 - A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
 

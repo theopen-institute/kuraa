@@ -138,7 +138,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     };
     onCleanup(followChanges(() => host.changesSocket(), {
       files: (paths) => {
-        // What shows a file that was not there looks again (0881: a document's images), then the list.
+        // What shows a file that was not there looks again (0882: a document's images), then the list.
         filesChanged(host.baseUrl);
         treeSoon(paths);
       },

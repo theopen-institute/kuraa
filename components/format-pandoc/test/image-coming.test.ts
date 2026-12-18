@@ -1,9 +1,9 @@
-// A picture not here yet (0881): the shape a device adding an image tells through the session, read back as it comes
+// A picture not here yet (0882): the shape a device adding an image tells through the session, read back as it comes
 // (checked: another page may say anything), and told again whole with each image this page adds.
 import { describe, expect, it } from 'vitest';
 import { IMAGES_TOLD, shapeTold, tellImage } from '../src/editor/images.js';
 
-describe('the shape the session tells of an image (0881)', () => {
+describe('the shape the session tells of an image (0882)', () => {
   it('finds the image by its path among what every page tells, rounded to pixels', () => {
     const told = [{ 'a/b.png': { width: 10, height: 20 } }, { 'report.md.files/plot.png': { width: 1200.4, height: 800.6 } }];
     expect(shapeTold(told, 'report.md.files/plot.png')).toEqual({ width: 1200, height: 801 });

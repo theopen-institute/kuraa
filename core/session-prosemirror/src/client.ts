@@ -15,7 +15,7 @@ import { undoSteps } from './undoSteps.js';
 export { typedHere } from './presence.js';
 export { roomContent } from './index.js';
 
-/** The room's presence as an editor has it (prosemirror-kit's `RoomPresence`, 0881): a field told, and what every page says of it. */
+/** The room's presence as an editor has it (prosemirror-kit's `RoomPresence`, 0882): a field told, and what every page says of it. */
 export interface RoomPresence {
   tell(field: string, value: unknown): void;
   told(field: string): unknown[];
@@ -42,11 +42,11 @@ export interface ProseMirrorBinding {
   unsent(): { base: PMNode; ours: PMNode } | null;
   /** Edits an earlier room of this file held here that the host never had, as documents (the session's `left`). */
   left(): Promise<{ base: PMNode; ours: PMNode } | null>;
-  /** What this page tells the room's other editors in passing, and they it (0881): the room's awareness, by field. */
+  /** What this page tells the room's other editors in passing, and they it (0882): the room's awareness, by field. */
   presence: RoomPresence;
 }
 
-/** The room's awareness as an editor's presence (0881): a field told, every page's word of it, and told as any changes. */
+/** The room's awareness as an editor's presence (0882): a field told, every page's word of it, and told as any changes. */
 export function roomPresence(awareness: Awareness): RoomPresence {
   return {
     tell: (field, value) => awareness.setLocalStateField(field, value),

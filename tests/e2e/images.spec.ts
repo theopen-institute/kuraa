@@ -94,7 +94,7 @@ test('a pasted image is kept with the document and shown; a typed one too; both 
   await expect(editor.getByTestId('image')).toHaveCount(3);
   await expect(editor.getByTestId('image').nth(1).locator('img')).toHaveAttribute('src', /^blob:/);
   await expect(editor.getByTestId('image').nth(2)).toHaveClass(/image-missing/);
-  // Its file arriving later (0881: synced from another device, here written into the folder): looked for again as the
+  // Its file arriving later (0882: synced from another device, here written into the folder): looked for again as the
   // workspace's files change, and shown.
   mkdirSync(join(E2E.dir, dir, 'images'), { recursive: true });
   writeFileSync(join(E2E.dir, dir, 'images', 'none.png'), Buffer.from(PNG, 'hex'));
@@ -297,7 +297,7 @@ test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.close().catch(() => undefined);
 });
 
-test('an image added in one browser shows in another the file has not reached as a frame of its shape, on its way, until it has (0881)', async ({ browser }) => {
+test('an image added in one browser shows in another the file has not reached as a frame of its shape, on its way, until it has (0882)', async ({ browser }) => {
   const dir = `img-way-${Date.now().toString(36)}`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',

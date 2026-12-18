@@ -3,7 +3,7 @@ status: in progress
 area: editor
 changes: [0108, 0109]
 ---
-# 0881 · A picture not here yet, shown on its way
+# 0882 · A picture not here yet, shown on its way
 
 An image a document names whose file is not in the workspace yet is shown as a frame of its shape, *On its way*, and
 looked for again as the workspace's files change, so that it shows the moment its file has come; the device that added

@@ -183,7 +183,7 @@ how large it is, lets you make it smaller, and says what it removes from the fil
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
 On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
 *On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
-found*, and shows the moment the file is there ([0881](../decisions/0881-a-picture-not-here-yet-shown-on-its-way.md)).
+found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).
 An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
 end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
 the app ([0447](../decisions/0447-images-dropped-beside-the-text.md)).

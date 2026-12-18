@@ -26,7 +26,7 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
   };
   return {
     text: (path) => api().fileText(path).catch(missing),
-    // Told as the workspace's files change (0881): the page's follow of the feed says so, by the host's address.
+    // Told as the workspace's files change (0882): the page's follow of the feed says so, by the host's address.
     changed: (listener) => onFilesChanged(api().baseUrl, listener),
     imageUrl(path) {
       let url = urls.get(path);

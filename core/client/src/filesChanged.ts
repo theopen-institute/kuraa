@@ -1,4 +1,4 @@
-// The workspace's files changed, told to what shows them (0881): the page follows each workspace's change feed once
+// The workspace's files changed, told to what shows them (0882): the page follows each workspace's change feed once
 // (workspaceTree.ts) and says here, by the host's address, that its files changed; a document's files
 // (workspaceFiles.ts) pass it on to the editor, so that an image whose file was not there yet is looked for again.
 

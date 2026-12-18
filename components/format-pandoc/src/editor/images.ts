@@ -56,14 +56,14 @@ export function imageRules(schema: Schema): InputRule[] {
 /** Web addresses the person chose to load images from, while this page is open: shown at once from then on. */
 const loadedRemote = new Set<string>();
 
-/** The presence field by which a device adding an image tells its size (0881): by the file's path in the workspace. */
+/** The presence field by which a device adding an image tells its size (0882): by the file's path in the workspace. */
 export const IMAGES_TOLD = 'images';
 /** An image's size in pixels. */
 export interface ImageShape { width: number; height: number }
 /** The most an image's side is taken to be, as told. */
 const SHAPE_MOST = 100_000;
 
-/** The shape the session tells of the image at `path`, where any page tells one (0881): checked as it comes. */
+/** The shape the session tells of the image at `path`, where any page tells one (0882): checked as it comes. */
 export function shapeTold(told: unknown[], path: string): ImageShape | null {
   for (const t of told) {
     const s = t && typeof t === 'object' ? (t as Record<string, unknown>)[path] : undefined;
@@ -75,10 +75,10 @@ export function shapeTold(told: unknown[], path: string): ImageShape | null {
   return null;
 }
 
-/** What this page has told of the images it added, by room (0881): told again whole, with each new one. */
+/** What this page has told of the images it added, by room (0882): told again whole, with each new one. */
 const toldImages = new WeakMap<object, Record<string, ImageShape>>();
 
-/** Tell the room the size of the image kept at `path` (0881), for the devices its file has not reached yet. */
+/** Tell the room the size of the image kept at `path` (0882), for the devices its file has not reached yet. */
 export function tellImage(presence: EditorContext['presence'], path: string, shape: ImageShape): void {
   if (!presence) return;
   const mine = toldImages.get(presence) ?? {};
@@ -192,9 +192,9 @@ class ImageView implements NodeView {
   private readonly turn: HTMLElement;
   private readonly img: HTMLImageElement;
   private shown = '';
-  /** A workspace image whose file is not here yet (0881): its path, and what stops looking again for it. */
+  /** A workspace image whose file is not here yet (0882): its path, and what stops looking again for it. */
   private waiting: { path: string; stop: (() => void)[] } | null = null;
-  /** *On its way*, in the frame, while the file is not here and the session tells its shape (0881). */
+  /** *On its way*, in the frame, while the file is not here and the session tells its shape (0882). */
   private coming: HTMLElement | null = null;
   /** Asks to load an image at a web address, until it is. */
   private ask: HTMLButtonElement | null = null;
@@ -641,7 +641,7 @@ class ImageView implements NodeView {
   }
 
   /**
-   * A workspace image whose file is not here (0881): looked for again as the workspace's files change and as the
+   * A workspace image whose file is not here (0882): looked for again as the workspace's files change and as the
    * session tells of it; meanwhile a frame of the shape the device adding it told, *On its way*, or *Image not found*
    * where no one tells of it.
    */
@@ -842,7 +842,7 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
     try {
       const src = await files$.uploadImage(file, name);
       if (view.isDestroyed) return;
-      // Its size told to the document's other editors (0881): a frame of its shape where its file is not yet.
+      // Its size told to the document's other editors (0882): a frame of its shape where its file is not yet.
       const kept = imageSource(ctx.path, src);
       if (kept.kind === 'workspace' && ctx.presence) void shapeOf(file).then((shape) => shape && tellImage(ctx.presence, kept.path, shape));
       const at = placeOf(view, id);

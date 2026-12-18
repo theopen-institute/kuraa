@@ -82,6 +82,12 @@ export interface PaletteCommand {
   keys?: string;
   /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
   group?: string;
+  /**
+   * Listed but not to be done now (0909: the open workspace, in Go): the menu bar shows it greyed, without its keys;
+   * Go to file leaves it out. `run` does nothing then.
+   * @since kuraa.page.window 1.2
+   */
+  disabled?: boolean;
   run(): void;
 }
 

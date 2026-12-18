@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHELL_MENUS_2, SHELL_SURFACES_2, type NavigationFile } from '@kuraa-writer/page-kit';
 import { contributionsOf, fakePageContext } from '@kuraa-writer/component-fakes';
-import { find, MAX_LISTED, parts } from '../src/match.js';
+import { find, findCommands, MAX_LISTED, parts } from '../src/match.js';
 import manifest from '../package.json' with { type: 'json' };
 import { quickOpenClient } from '../src/client.js';
 
@@ -56,5 +56,16 @@ describe('quick open (0157)', () => {
     const many = Array.from({ length: MAX_LISTED + 10 }, (_, i) => ({ path: `n${i}.md`, type: 'pandoc-markdown', title: `Note ${i}` }));
     expect(find(many, '')).toHaveLength(MAX_LISTED);
     expect(find(many, 'note')).toHaveLength(MAX_LISTED);
+  });
+
+  it('lists the commands that can be done now, leaving out one listed but not (0909: the open workspace)', () => {
+    const run = () => undefined;
+    const commands = [
+      { id: 'core:workspace:a', label: 'Fieldwork', group: 'Workspaces', disabled: true, run },
+      { id: 'core:workspace:b', label: 'Thesis', group: 'Workspaces', keys: 'Mod-2', run },
+    ];
+    expect(findCommands(commands, '').map((c) => c.command.id)).toEqual(['core:workspace:b']);
+    expect(findCommands(commands, 'workspaces').map((c) => c.command.id)).toEqual(['core:workspace:b']);
+    expect(findCommands(commands, 'field')).toEqual([]);
   });
 });

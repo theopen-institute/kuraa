@@ -5,6 +5,7 @@
 // shown from addresses made for this page (object URLs), let go when it closes.
 import type { DocumentFiles } from '@kuraa-writer/page-kit';
 import { ApiError, type HostApi } from './api.js';
+import { onFilesChanged } from './filesChanged.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
 
@@ -25,6 +26,8 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
   };
   return {
     text: (path) => api().fileText(path).catch(missing),
+    // Told as the workspace's files change (0882): the page's follow of the feed says so, by the host's address.
+    changed: (listener) => onFilesChanged(api().baseUrl, listener),
     imageUrl(path) {
       let url = urls.get(path);
       if (!url) {

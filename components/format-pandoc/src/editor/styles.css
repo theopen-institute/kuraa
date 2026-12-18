@@ -128,6 +128,10 @@
 .format-pandoc-image.format-pandoc-image-missing::after { content: attr(data-missing); font: 12px var(--mono); font-variation-settings: var(--mono-axes); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .format-pandoc-image.format-pandoc-image-missing .format-pandoc-image-frame { display: none; }
 .format-pandoc-image.format-pandoc-image-remote .format-pandoc-image-frame { display: none; }
+/* On its way (0882): a frame of the shape the session told, its own width at most the line's, until the file is here. */
+.format-pandoc-image.format-pandoc-image-on-its-way .format-pandoc-image-frame { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; box-sizing: border-box; background: var(--panel); border: 1px dashed var(--border); border-radius: var(--r-4); }
+.format-pandoc-image.format-pandoc-image-on-its-way .format-pandoc-image-turn { display: none; }
+.format-pandoc-image-coming { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); padding: var(--sp-2) var(--sp-6); text-align: center; }
 .format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .format-pandoc-image-uploading { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 

@@ -3,14 +3,45 @@
 // own files (0109: `report.md.files/`, not shown in the file list) and shown
 // from the workspace; `![alt](src)` typed becomes an image too; renaming the
 // document takes its files and their references with it.
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { E2E, KEYS } from './env.js';
 
 const MAC = process.platform === 'darwin';
 const PNG = '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082';
+
+/** A plain blue PNG of a size, well formed (the 1 × 1 above is a bit off: an img shows it, a bitmap decoder refuses it). */
+function png(w: number, h: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (b: Buffer) => {
+    let c = 0xffffffff;
+    for (const x of b) c = crcTable[(c ^ x) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head[8] = 8;
+  head[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => [40, 110, 200]).flat())]);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
 
 test('a pasted image is kept with the document and shown; a typed one too; both follow a rename', async ({ page }) => {
   const dir = `img-${Date.now().toString(36)}`;
@@ -63,6 +94,12 @@ test('a pasted image is kept with the document and shown; a typed one too; both 
   await expect(editor.getByTestId('image')).toHaveCount(3);
   await expect(editor.getByTestId('image').nth(1).locator('img')).toHaveAttribute('src', /^blob:/);
   await expect(editor.getByTestId('image').nth(2)).toHaveClass(/image-missing/);
+  // Its file arriving later (0882: synced from another device, here written into the folder): looked for again as the
+  // workspace's files change, and shown.
+  mkdirSync(join(E2E.dir, dir, 'images'), { recursive: true });
+  writeFileSync(join(E2E.dir, dir, 'images', 'none.png'), Buffer.from(PNG, 'hex'));
+  await expect(editor.getByTestId('image').nth(2).locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+  await expect(editor.getByTestId('image').nth(2)).not.toHaveClass(/image-missing/);
 
   const file = join(E2E.dir, dir, 'report.md');
   await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('none.png');
@@ -252,4 +289,70 @@ test('a photo is kept without where it was taken, at a smaller size if chosen; c
   const shown = n < 10 * 1024 ? `${(n / 1024).toFixed(1)} KB` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   expect(total).toContain(`Adds ${shown} to the workspace.`);
   expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' })).toContain(`Add image ${dir}/trip.md.files/img-0042.jpg`);
+});
+
+// Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
+const contexts: BrowserContext[] = [];
+test.afterEach(async () => {
+  for (const c of contexts.splice(0)) await c.close().catch(() => undefined);
+});
+
+test('an image added in one browser shows in another the file has not reached as a frame of its shape, on its way, until it has (0882)', async ({ browser }) => {
+  const dir = `img-way-${Date.now().toString(36)}`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: `${dir}/report.md`, content: '# Report\n\nThe plot:\n' }),
+  });
+  expect(res.status).toBe(201);
+  const open = async (name: string, email: string) => {
+    const context = await browser.newContext();
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', (e) => console.error(`[${name}] page error: ${e.message}`));
+    await page.goto(`/?token=${E2E.token}&name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}`);
+    await page.getByTestId(`file:${dir}/report.md`).click();
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    return page;
+  };
+  const alice = await open('Alice Ng', 'alice@example.org');
+  const bob = await open('Bob Ferreira', 'bob@example.org');
+  // Bob's is a device the file has not reached yet: its host answers 404 for the document's files, until let through.
+  let withheld = true;
+  await bob.route(
+    (url) => url.pathname === '/api/raw' && (url.searchParams.get('path') ?? '').startsWith(`${dir}/report.md.files/`),
+    (route) => (withheld ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"not here"}' }) : route.continue()),
+  );
+
+  // Alice pastes an image, 40 × 20.
+  const editor = alice.getByTestId('editor');
+  await editor.locator('p', { hasText: 'The plot:' }).click();
+  await alice.keyboard.press(MAC ? 'Meta+ArrowRight' : 'End');
+  await alice.waitForTimeout(100);
+  await alice.keyboard.press('Enter');
+  await editor.evaluate((el, hex) => {
+    const bytes = new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'Growth Curve.png', { type: 'image/png' }));
+    el.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, png(40, 20).toString('hex'));
+  const dialog = alice.getByTestId('add-images');
+  await expect(dialog.getByTestId('add-images-ok')).toBeEnabled();
+  await alice.keyboard.press('Enter');
+  await expect(editor.getByTestId('image').first().locator('img')).toHaveAttribute('src', /^blob:/);
+
+  // Bob: the image's line is here in a moment, its file not; the session told its size, so a frame of its shape shows.
+  const image = bob.getByTestId('editor').getByTestId('image').first();
+  const coming = image.getByTestId('image-coming');
+  await expect(coming).toHaveText('On its way: growth-curve.png', { timeout: 15_000 });
+  await expect(image).toHaveClass(/image-on-its-way/);
+  await expect(image).not.toHaveClass(/image-missing/);
+  await expect(image.locator('.format-pandoc-image-frame')).toHaveAttribute('style', /width: 40px; aspect-ratio: 40 \/ 20/);
+
+  // The file comes (synced; here let through), and the workspace's files change: looked for again, and shown.
+  withheld = false;
+  writeFileSync(join(E2E.dir, dir, 'arrived.txt'), 'the pack came\n');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+  await expect(coming).toHaveCount(0);
+  await expect(image).not.toHaveClass(/image-on-its-way/);
 });

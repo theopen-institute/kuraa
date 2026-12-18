@@ -264,11 +264,13 @@ export const settingsStrings = {
   /** Settings › Host, Disk use (0742): what each workspace here takes on this computer's disk. */
   diskUse: messages('core', {
     legend: 'Disk use',
-    hint: 'What each workspace takes on this computer’s disk: its folder, with your files; its history, every version saved; and Kuraa’s records, who is in it and what this device keeps for it.',
+    hint: 'What each workspace takes on this device’s disk: its folder, with your files; its history, every version saved; and Kuraa’s records, who is in it and what this device keeps for it.',
     working: 'Adding it up…',
     failed: message('Could not add it up: {why}', 'why'),
     inAll: message('{size} in all, for {count, plural, one {# workspace} other {# workspaces}}.', 'size', 'count'),
     free: message('{free} free of {size} on this disk.', 'free', 'size'),
+    /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
+    kept: message('Kept of workspaces deleted or taken off, for 30 days: {size}.', 'size'),
     each: message('Each of the {count} workspaces', 'count'),
     workspace: 'Workspace',
     folder: 'Folder',
@@ -363,7 +365,7 @@ export const settingsStrings = {
     data: message('{count, plural, one {# data file} other {# data files}}', 'count'),
     other: message('{count, plural, one {# other file} other {# other files}}', 'count'),
     inAll: message('{size} in all', 'size'),
-    largest: 'The largest',
+    largest: 'The largest files',
     history: 'History',
     historyAbout: 'Every version of every file, kept beside the folder, so nothing saved is lost. Its size on this computer is in Settings › Host.',
     noHistory: 'Nothing saved yet.',
@@ -376,7 +378,7 @@ export const settingsStrings = {
     noOrder: 'No order yet: everyone in it has the same say.',
     orderBegan: message('The order began {when}.', 'when'),
     begunAgain: message('It has begun again {count, plural, one {once} other {# times}}.', 'count'),
-    byKind: 'By kind',
+    byKind: 'Records by kind',
     kindRow: message('{held} here, {inOrder} in the order, {week} in the last week', 'held', 'inOrder', 'week'),
     kinds: {
       vouch: 'Devices said to be someone’s',
@@ -422,8 +424,9 @@ export const settingsStrings = {
     noOther: 'No other device yet.',
     releases: message('{count, plural, one {# device runs} other {# devices run}} Kuraa {version}', 'count', 'version'),
     releasesUnknown: message('{count, plural, one {# device runs} other {# devices run}} a Kuraa that is not a release, or did not say which', 'count'),
-    device: message('{name}: Kuraa {release}', 'name', 'release'),
-    deviceUnknown: message('{name}: its release not known', 'name'),
+    /** Beside the device's name (0900). */
+    device: message('Kuraa {release}', 'release'),
+    deviceUnknown: 'its release not known',
     lastSynced: message('last synced {when}', 'when'),
   }, 'kept'),
 
@@ -690,7 +693,8 @@ export const settingsStrings = {
     runsOn: (where: string[]) => `Runs on ${where.join(' and ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
-    removed: 'Removed: in use until the app starts again.',
+    removed: 'Removed. Still in use until Kuraa restarts.',
+    restart: 'Restart Kuraa',
     added: (label: string) => `${label} added: the page loads again to use it.`,
   }, 'elsewhere'),
 

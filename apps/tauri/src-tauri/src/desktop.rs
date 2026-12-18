@@ -593,6 +593,7 @@ pub fn run() {
             bridge::update_held,
             bridge::update_anyway,
             bridge::restart_to_update,
+            bridge::restart_app,
             bridge::spelling,
             bridge::learn_word,
             bridge::menu_bar_set,

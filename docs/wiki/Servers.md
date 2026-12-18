@@ -248,7 +248,7 @@ browser. Each has a **server device**
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
 workspaces, holding only what they may read, kept in `server-devices/` in the server's folder (called seats before
 [0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md), their folder `seats/` moved
-there as the server first starts). There is no open sign-up and no password:
+there as the server first starts). There is no password, and no sign-up but for an account where the server keeps them:
 
 - someone with the Kuraa app, on the device keeping their identity, makes the server **one of their devices**:
   in its own view under Settings › You › Your servers, **Make it one of your devices…** (said plainly first: whoever
@@ -262,7 +262,9 @@ there as the server first starts). There is no open sign-up and no password:
   browser, on a server**, by the server's address; the sign-in page's **I use the Kuraa app** says how;
 - someone with only a browser has an account on a server that keeps accounts (below), and chooses **I have an
   account here**: its passkey, and the identity the server keeps vouches for their server device's key. A browser no longer
-  holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md));
+  holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md)). Without one yet, **Make an
+  account** makes it there, where the server's accounts are open to them (below,
+  [0912](../decisions/0912-an-account-made-from-the-sign-in-page.md));
 - after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app (or, with an
   account, a passkey made by a passcode to its address).
 
@@ -346,7 +348,12 @@ With `--accounts`, a server with a web side keeps accounts, and the identities o
 server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
 account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
 server's web address. A person makes an account from the app (Settings › You › *Sign in with a server account…*, or the
-welcome), which opens that page: their email address, proved by a passcode the server mails to it, then a passkey. The
+welcome), which opens that page, or on the server's sign-in page, with **Make an account**
+([0912](../decisions/0912-an-account-made-from-the-sign-in-page.md)): their email address, proved by a passcode the
+server mails to it, then a name and a passkey. Made on the sign-in page, the account goes on to the app, as an
+invitation's does (below): the browser signs in by it once a workspace on the server has them in. Where accounts are by
+invitation, the button says so, and where *This is a shared or public computer* is ticked, it says to make the account
+on a device of their own. The
 server makes their identity and holds its key; its recovery key is made in their browser and shown to save there, the
 server never having it, so they can always take their identity back with it; and each device they sign in on is vouched for by it. Whatever the app
 asks to do as the account (sign in, an act it signs for the identity, move it, change its address) is approved there

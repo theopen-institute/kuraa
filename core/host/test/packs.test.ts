@@ -14,7 +14,7 @@ import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
-import { fetchPack, frame, isHidden, Reader, refNameOk, servePack } from '../src/peers/packs.js';
+import { fetchPack, frame, isHidden, NO_ANSWER, Reader, refNameOk, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/peers/letGo.js';
@@ -551,3 +551,16 @@ if (lg) {
     });
   });
 }
+
+// 0901: a stream the other device closed with nothing on it said "the stream ended before its frame", as one cut short
+// in its first bytes did: one is a refusal or a link replaced, asked again; the other a fault.
+describe('a stream closed unanswered (0901)', () => {
+  it('is said as unanswered where nothing came on it, and as ended before its frame where a part of one did', async () => {
+    const [x, y] = duplexPair();
+    y.end();
+    await expect(new Reader(x).frame()).rejects.toThrow(NO_ANSWER);
+    const [p, q] = duplexPair();
+    q.end(Buffer.from([0, 0]));
+    await expect(new Reader(p).frame()).rejects.toThrow('the stream ended before its frame');
+  });
+});

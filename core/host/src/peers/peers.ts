@@ -213,12 +213,6 @@ export interface PeersStatus {
    * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
    */
   mayComeBack: boolean;
-  // TRANSITION(0727, until 0.31): with Identity.addedBefore
-  /**
-   * Out only because its person vouched for this device's key before statements (0702, 0727: Identity.addedBefore), not
-   * removed by anyone: signing in again brings it back.
-   */
-  addedBefore?: true;
   /**
    * Since when (ms since 1970) no other device has been connected here: the last
    * time one was, or when syncing started here if later. Null while one is
@@ -231,6 +225,11 @@ export interface PeersStatus {
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;
+  /**
+   * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has
+   * waited while some device was connected to ask (null: none asked yet). Each is given up on after an hour of that.
+   */
+  policyWaits: { what: string; from: string; since: number | null }[];
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
@@ -328,8 +327,12 @@ export class Peers {
         this.syncFrom(link);
         this.statusChanged();
         this.saidClear(link);
-        // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now.
-        if (this.toldUnheld) void this.dropSpaces();
+        // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now;
+        // and a server of a sealed workspace told heads at all (vouchSealed: a member saying which of its own its sealed
+        // work holds), which after a restart has not looked yet.
+        if (this.toldUnheld || (Object.keys(link.heads ?? {}).length && this.node.withholdsBranches(this.node.myKey))) this.dropSpacesAgain();
+        // Its plain heads, said by a server of a sealed workspace: which this device's sealed work holds, said back.
+        if (this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
       }
       this.syncData(link);
       // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
@@ -379,7 +382,12 @@ export class Peers {
       void this.waitingRuns?.tryAll();
       this.statusChanged();
     },
-    shown: () => this.statusChanged(),
+    shown: (link) => {
+      this.statusChanged();
+      // A server of a sealed workspace saying what it holds (its health): told at once which of its plain heads this
+      // device's sealed work holds (vouchSealed), not at the next minute's look.
+      if (link.accepted && this.sameWorkspace(link) && this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
+    },
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
     yours: (link, m) => this.yours.received(link, m),
   };
@@ -648,7 +656,9 @@ export class Peers {
         }
         const theirs = link.heldChains.get(this.node.myKey);
         const holdsOne = (h: { branch: string; commit: string }) => this.node.sealedHolds(policy.everyone!, h.branch, h.commit, theirs).catch(() => false);
-        return this.held(link, mine, await holdsOne(mine), last, theirs ?? '', holdsOne);
+        const holds = await holdsOne(mine);
+        if (holds) await this.vouchSealed(link, mine);
+        return this.held(link, mine, holds, last, theirs ?? '', holdsOne);
       }
       const logs = link.heldLogs;
       if (!logs) {
@@ -660,7 +670,9 @@ export class Peers {
         return !!to && (logs.get(to.core) ?? -1) >= to.length;
       };
       const to = await this.node.sealedPacks.packedTo(mine.branch, mine.commit).catch(() => null);
-      return this.held(link, mine, await holdsOne(mine), last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
+      const holds = await holdsOne(mine);
+      if (holds) await this.vouchSealed(link, mine);
+      return this.held(link, mine, holds, last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
     }
     const theirs = mine ? link.heads?.[mine.branch] : undefined;
     const holdsOne = async (h: { branch: string; commit: string }) => {
@@ -676,6 +688,20 @@ export class Peers {
       return holds;
     };
     return this.held(link, mine, !mine || (await holdsOne(mine)), last, theirs ?? '', holdsOne);
+  }
+
+  /**
+   * A server of a sealed workspace that holds this device's latest work sealed, told which of the plain heads it still
+   * says it has are in that work (0832, the trial of 0868): its own commits said back, nothing it did not know. It takes
+   * them as said in the clear by a device whose sealed packs it carries, and lets go of that plain history: after a
+   * restart too, which forgets what members said before the workspace was sealed, and they never say it since (0757).
+   */
+  private async vouchSealed(link: PeerLink, mine: { branch: string; commit: string }): Promise<void> {
+    const held: Record<string, string> = {};
+    for (const [name, oid] of Object.entries(link.heads ?? {})) {
+      if (oid === mine.commit || (await this.host.git.isAncestor(oid, mine.commit).catch(() => false))) held[name] = oid;
+    }
+    await this.node.sayHeldSealed(link, held);
   }
 
   /**
@@ -823,6 +849,12 @@ export class Peers {
       // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
       const b = await this.host.serial((turn) => this.host.dropBranches(turn));
       if (b) this.host.log(`peers: the workspace is sealed, so this server let go of its ${b === 1 ? 'branch' : `${b} branches`} and their files: it carries the workspace's history sealed now`);
+      // And of their objects, which nothing here reaches then: once each run, and after letting go of more.
+      if (n || b || !this.emptied) {
+        this.emptied = true;
+        const o = await this.host.serial((turn) => this.host.dropUnreached(turn));
+        if (o) this.host.log(`peers: the workspace is sealed, so this server let go of ${o} objects of its plain history that nothing here reaches`);
+      }
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }
@@ -830,6 +862,9 @@ export class Peers {
 
   /** How many refs of plain history this server last said it keeps, not yet held sealed (notHeldSealed): said once. */
   private toldUnheld = 0;
+
+  /** Whether this run has let go of the objects nothing here reaches (dropUnreached): once, and after each let-go. */
+  private emptied = false;
 
   /**
    * What each device last said of its branches and spaces in the clear (0832): a member of a sealed workspace says this
@@ -855,7 +890,7 @@ export class Peers {
     }
     this.droppingAgain = this.dropSpaces().finally(() => {
       this.droppingAgain = null;
-      if (this.dropAgain && this.toldUnheld) {
+      if (this.dropAgain) {
         this.dropAgain = false;
         this.dropSpacesAgain();
       }
@@ -989,17 +1024,6 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
-  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and startLate below)
-  /** Whether your settings wait, since the 0.29 releases, to be started in place by this device (0750). */
-  mayStartLate(): Promise<boolean> {
-    return this.members.mayStartLate();
-  }
-
-  /** Your settings, waiting since the 0.29 releases, started in place (0750). */
-  startLate(): Promise<boolean> {
-    return this.members.startLate();
-  }
-
   keysOf(person: string): Promise<KeysKnown> {
     return this.members.keysOf(person);
   }
@@ -1125,10 +1149,10 @@ export class Peers {
       mayFoundAlone: removed && (await this.mayFoundAlone()),
       ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
-      ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
+      policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
       writesHeld: this.node.identity.writes.list(),

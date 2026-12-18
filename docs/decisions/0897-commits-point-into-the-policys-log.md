@@ -40,4 +40,7 @@ indexers (the workspace's servers where it has any). A commit's line could name 
 - Whether the settled length alone is enough: work made under an operation not settled yet names that operation by id
   (step 1); how often that is, and whether a maker should wait for settling before it commits, is not known.
 - Whether the line should name the log by its key or by the start that began it.
-- Whether this belongs with the wider review of the policy's design, and waits for it.
+- Whether this belongs with the wider review of the policy's design, and waits for it. *It does: the review
+  ([0899](0899-what-the-policy-audit-of-18-december-found.md)) bounds the wait instead (R2, built: every device asked,
+  an hour, then judged without), and its R6 replaces the base whose log this would name; where a commit should point
+  is the checkpoint's question.*

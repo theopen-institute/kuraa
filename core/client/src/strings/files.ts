@@ -40,6 +40,8 @@ export const filesStrings = {
     label: 'Files',
     /** New file or New folder where you may not make one (0508). */
     mayNotMake: 'You can read this workspace, but not add to it.',
+    /** A copy still waiting for its history (0846): nothing made in it until that has come. */
+    notYetMade: 'This workspace is still being copied. You can add to it once its history has come.',
     mayNotMakeIn: (folder: string) => `You can’t add files to ${folder}.`,
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,

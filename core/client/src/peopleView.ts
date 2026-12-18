@@ -87,8 +87,9 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
 
 /**
  * Whether a device has this computer's latest work (0551), beside how it is connected: connected, *synced*, *syncing…*
- * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did. A server
- * connected says so in its own words instead (serverHolds), and a separate workspace's device nothing.
+ * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did (its time
+ * not said twice where it is when it was last seen, 0900). A server connected says so in its own words instead
+ * (serverHolds), and a separate workspace's device nothing.
  */
 export function deviceSync(d: Device, now = Date.now()): { text: string; title: string; behind: boolean } | null {
   if (d.related) return null;
@@ -100,7 +101,11 @@ export function deviceSync(d: Device, now = Date.now()): { text: string; title: 
       ? { text: S.devices.syncing, title: S.devices.syncingTitle, behind: false }
       : { text: S.devices.notSynced(time(new Date(since).toISOString())), title: S.devices.notSyncedTitle, behind: true };
   }
-  return d.lastSynced ? { text: S.devices.lastSynced(time(new Date(d.lastSynced).toISOString())), title: S.devices.lastSyncedTitle, behind: false } : null;
+  if (!d.lastSynced) return null;
+  const synced = time(new Date(d.lastSynced).toISOString());
+  // Away since the time it last had it (deviceState's "last seen", to the minute): the time said once (0900).
+  const seen = !d.online && !d.through.length && d.lastSeen ? time(new Date(d.lastSeen).toISOString()) : null;
+  return { text: synced === seen ? S.devices.hadAll : S.devices.lastSynced(synced), title: S.devices.lastSyncedTitle, behind: false };
 }
 
 /** Behind for this long, a server is said to be (0112): until then it is said to be taking your work in (0459). */
@@ -129,6 +134,17 @@ export function serverHealth(ds: Device[]): NonNullable<Device['health']> | null
   if (!said.length) return null;
   return said.reduce((a, b) => ((b.lastFetch ?? 0) > (a.lastFetch ?? 0) ? b : a));
 }
+
+/**
+ * Whether you own the workspace (0070), as its people say: on a device still in it or one taken out, the same owner the
+ * People list and Leave this workspace go by (0902).
+ */
+export const youOwn = (i: Info) => !!i.people?.people.some((p) => p.you && (p.role === 'owner' || p.id === i.people?.owner));
+/**
+ * Whether Claim ownership… is offered among Workspace settings' commands (0753, 0876): to anyone with a copy that syncs
+ * but its owner, who has nothing to claim (0902); a workspace waiting to begin again offers it in People, with why.
+ */
+export const mayClaim = (i: Info) => !!i.people && !youOwn(i) && !i.waiting;
 
 /** Whether you may invite here: an admin, or anyone where there is no policy yet. */
 export const isAdmin = (i: Info) => i.people?.admin ?? true;

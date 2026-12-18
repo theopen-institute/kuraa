@@ -24,6 +24,7 @@ import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
+import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
@@ -440,12 +441,14 @@ const fileRoutes: Route[] = [
   }),
 
   served(FILES.create, { body: { max: MAX_BODY } }, async ({ host, body: read }) => {
-    const b = await read(body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
+    const b = await read(body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined), by: opaque }));
     const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
     if (await exists(abs)) throw new HttpError(409, 'File exists');
     const content = b.content;
+    // Credited to whoever made it (0902), as every change made in the app is.
+    const by = creditFor(personOf(b.by));
     // Private (0687): into a space of its own that its maker alone reads, made first, so nothing of it, not even its
     // name, is on the workspace's own branch. Else made in a folder fewer read: into their space, never onto the
     // workspace's own branch (0069). A workspace no one else shares is private as it is.
@@ -454,7 +457,7 @@ const fileRoutes: Route[] = [
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       // Written whole and committed, or not left there (0136).
-      return host.makeFiles(turn, [{ path, abs, data: content }], () => (space ? host.commitIntoSpace(turn, space, [path], `Create ${path}`) : host.commitPaths(turn, [path], `Create ${path}`)));
+      return host.makeFiles(turn, [{ path, abs, data: content }], () => (space ? host.commitIntoSpace(turn, space, [path], `Create ${path}`, by) : host.commitPaths(turn, [path], `Create ${path}`, by)));
     });
     // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
@@ -464,7 +467,9 @@ const fileRoutes: Route[] = [
   // A folder. git keeps no empty folders, so it gets a .gitkeep (which clients
   // hide) and is committed, so collaborators and other clones have it too.
   served(FILES.folder, async ({ host, body: read }) => {
-    const path = host.relPath((await read(PathIn)).path).replace(/\/+$/, '');
+    const asked = await read(PathIn.extend({ by: opaque }));
+    const path = host.relPath(asked.path).replace(/\/+$/, '');
+    const by = creditFor(personOf(asked.by));
     if (!path) throw new HttpError(400, 'Missing path');
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -475,7 +480,7 @@ const fileRoutes: Route[] = [
       if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
       const keep = `${path}/.gitkeep`;
       // Made and committed, or not left there (0136).
-      return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(turn, space, [keep], `Create folder ${path}`) : host.commitPaths(turn, [keep], `Create folder ${path}`)));
+      return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(turn, space, [keep], `Create folder ${path}`, by) : host.commitPaths(turn, [keep], `Create folder ${path}`, by)));
     });
     await host.placeNew([path]);
     return withStatus(201, { path, commit });
@@ -489,17 +494,21 @@ const fileRoutes: Route[] = [
       to: given('to'),
       // On one line, its spaces one each.
       title: z.string().transform((t) => t.replace(/\s+/g, ' ').trim()).optional().catch(undefined),
+      by: opaque,
     }));
     const from = host.relPath(b.from, { link: 'self' });
     const to = host.relPath(b.to);
-    // As the file tree renames, so a feature's part (0465): file-moves.ts.
-    const { commit, left } = await renameFile(host, from, to, b.title !== undefined ? { title: b.title } : {});
+    // As the file tree renames, so a feature's part (0465): file-moves.ts. Credited to whoever moved it (0902), not to
+    // git's author for this device alone.
+    const { commit, left } = await renameFile(host, from, to, { ...(b.title !== undefined ? { title: b.title } : {}), by: creditFor(personOf(b.by)) });
     return { from, to, commit, ...(left.length ? { left } : {}) };
   }),
 
   served(FILES.delete, async ({ host, query }) => {
-    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }));
+    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined), by: z.string().optional().catch(undefined), email: z.string().optional().catch(undefined) }));
     const path = host.relPath(asked.path, { link: 'self' });
+    // Credited to whoever deleted it (0902), from the query, as a delete has no body.
+    const by = creditFor(asked.by ? personOf({ name: asked.by, email: asked.email }) : null);
     // Only where nothing is written in it (0682: a document New file made, left empty): kept, said so, where something
     // is, or it cannot be told; nothing done where it was never made.
     if (asked.unwritten) {
@@ -511,11 +520,11 @@ const fileRoutes: Route[] = [
       const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
       if (text === null) return { path, commit: null, undo: null, kept: true };
       if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return { path, commit: null, undo: null, kept: true };
-      const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)` });
+      const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)`, by });
       return { path, commit, undo };
     }
     // As the file tree deletes, so a feature's part (0465): file-moves.ts.
-    const { commit, undo } = await deleteFile(host, path);
+    const { commit, undo } = await deleteFile(host, path, { by });
     return { path, commit, undo };
   }),
 
@@ -533,7 +542,7 @@ const fileRoutes: Route[] = [
     return { path, changed };
   }),
   served(FILES.restore, async ({ host, body: read }) => {
-    const { undo } = await read(body({ undo: z.string().regex(HELD_ID) }));
+    const { undo, by } = await read(body({ undo: z.string().regex(HELD_ID), by: opaque }));
     const held = await host.deleted.held(undo);
     if (!held) throw new HttpError(410, 'That delete can no longer be undone');
     if (host.peers) {
@@ -544,7 +553,7 @@ const fileRoutes: Route[] = [
       const clashes = await host.deleted.clashes(undo);
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
       // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
-      return commitRestored(turn, host, undo, held);
+      return commitRestored(turn, host, undo, held, creditFor(personOf(by)));
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);

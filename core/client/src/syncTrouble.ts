@@ -67,7 +67,7 @@ export function syncStateOf(peers: PeersInfo | null, backups: (SyncTargetInfo & 
   if (!peers?.enabled) return { removed: false, offline: false, noContactSince: null, standings: online };
   const i: Info = peers;
   const devices = i.devices.filter((d) => !d.related).map(deviceStanding);
-  return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, keyAwaitedSince: i.keyAwaitedSince ?? null, standings: [...online, ...devices] };
+  return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, keyAwaitedSince: i.keyAwaitedSince ?? null, ...(i.policyWaits?.length ? { policyWaits: i.policyWaits } : {}), standings: [...online, ...devices] };
 }
 
 /**
@@ -123,6 +123,10 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
     out.push({ level: 'delayed', text: S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())) });
   // Work shared with you whose key only another reader's device passes on (0777): said once it has waited a while.
   if (state.keyAwaitedSince && now - state.keyAwaitedSince >= LONG_BEHIND_MS) out.push({ level: 'delayed', text: S.syncTrouble.keyAwaited });
+  // Work held back for part of the policy no device connected has brought (0899, R2): said once it has waited a while.
+  for (const w of state.policyWaits ?? []) {
+    if (w.since && now - w.since >= LONG_BEHIND_MS) once('delayed', S.syncTrouble.policyAwaited(w.from, w.what === 'space' ? null : w.what, time(new Date(w.since).toISOString())));
+  }
   return out;
 }
 

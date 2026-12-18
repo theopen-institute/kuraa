@@ -5,7 +5,7 @@ area: interface
 # 0274 · Typography for writing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md) and [0558](0558-a-page-for-writing.md).
+> Changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) and [0902](0902-a-testers-fifth-round-third-quick-batch.md).
 <!-- /made -->
 
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)

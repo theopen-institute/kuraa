@@ -41,6 +41,21 @@ export interface HubAsk {
   call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<CoreReply<D>>;
 }
 
+/**
+ * Whom the file tree's changes are credited to (0902): files made, moved, deleted and put back, each commit naming the
+ * person, as every other change made in the app does; without it, git's author for the device alone. Said once by the
+ * window, whose person it is (App.vue); none where no window says.
+ */
+let credited: () => Asker | null = () => null;
+export function creditChangesTo(who: () => Asker | null): void {
+  credited = who;
+}
+/** The same in a query, for a delete, which has no body. */
+function creditedQuery(): { by?: string; email?: string } {
+  const who = credited();
+  return who?.name ? { by: who.name, email: who.email } : {};
+}
+
 export class HostApi {
   /** `onGone`: told as the hub answers that this workspace is not one of its (any longer), so its list is read again. */
   constructor(readonly baseUrl: string, protected readonly token: string, private readonly onGone?: () => void) {}
@@ -206,19 +221,19 @@ export class HostApi {
   storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
-  createFolder(path: string) { return this.call(FILES.folder, { body: { path } }); }
+  createFolder(path: string) { return this.call(FILES.folder, { body: { path, by: credited() } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
-  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}) } }); }
+  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
-  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title } }); }
+  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title, by: credited() } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
-  deleteFile(path: string) { return this.call(FILES.delete, { query: { path } }); }
+  deleteFile(path: string) { return this.call(FILES.delete, { query: { path, ...creditedQuery() } }); }
   /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
-  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1' } }); }
+  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1', ...creditedQuery() } }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
-  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo } }); }
+  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo, by: credited() } }); }
   version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
   history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
@@ -356,7 +371,6 @@ export class HostApi {
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
   personSigned() { return this.call(PERSON.signed).then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.call(PERSON.revoke, { body: { key, elsewhere } }); }
-  personAgainHere() { return this.call(PERSON.againHere, { body: {} }); }
   createPerson(name: string) { return this.call(PERSON.create, { body: { name } }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
   addDevice(words: string) { return this.call(PERSON.addDevice, { body: { line: words } }); }

@@ -63,6 +63,8 @@ export interface SyncHost {
   dropSpaces(turn: Turn, also?: readonly string[]): Promise<number>;
   /** Let go of the workspace's branches and their files: a server of a sealed workspace's (0757). */
   dropBranches(turn: Turn): Promise<number>;
+  /** Where no ref is left, every object let go of, with what the index still lists: a server of a sealed workspace's (0868). */
+  dropUnreached(turn: Turn): Promise<number>;
   /** Make a merge's tree again, of two commits. */
   remakeMergeTree(a: string, b: string): Promise<string>;
   /** Who may change what, where work comes in (0066): set by the peer layer while it runs. */

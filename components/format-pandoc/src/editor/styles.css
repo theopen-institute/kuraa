@@ -77,6 +77,9 @@
 .format-pandoc-doc p.format-pandoc-image-alone { text-align: center; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="left"] { text-align: left; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="right"] { text-align: right; }
+/* Pictures one under another in a paragraph of their own (images.ts, imagesOnly) kept apart, as far as two paragraphs
+   are, so that they do not read as one (0902): half the space above each and half below. */
+.format-pandoc-doc p.format-pandoc-images .format-pandoc-image { margin-block: calc(var(--doc-paragraph, 0.75em) / 2); }
 /* A little room on each side, inside its box: the text's caret beside it is drawn at its box's edge, under the picture
    (positioned, so painted over the line's text and caret), and would not show there. Its width takes the room in. */
 .format-pandoc-image { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 0 2px; position: relative; vertical-align: bottom; }

@@ -240,6 +240,59 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
+  it('take a chain made whole since what is held, its whole pack under its tip: offered only with packs on it (the Issues review, 2026-12-18)', async () => {
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // Made whole while b was away, and a pack written on it before b fetches again.
+    const sealedA = await a.refs.sealed();
+    let tip = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    for (let n = 0; (await sealedA.commit(tip))!.parents.length; n++) {
+      tip = (await a.refs.append(SPACE, { main: a.commit(`f${n}.md`, `${crypto.randomBytes(400).toString('hex')}\n`) }))!;
+      expect(n).toBeLessThan(10);
+    }
+    const on = await a.refs.append(SPACE, { main: a.commit('after.md', 'after\n') });
+    expect((await sealedA.commit(on!))!.parents).toEqual([tip]);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(on);
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('refuse a fork of a chain once, saying its numbers and its first commit, and fetch that tip no more (0868, item 8)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const stateFile = join(a.dir, '.git', 'kuraa', 'sealed-refs.json');
+    const c1 = await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const atC1 = readFileSync(stateFile);
+    await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+    await a.refs.append(SPACE, { main: a.commit('more.md', 'm\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // a's chain set back to its first commit, its state with it, and written on again: a line beside the one b holds,
+    // on the same whole pack, numbered past it.
+    const sealedA = await a.refs.sealed();
+    await sealedA.setRef(a.refs.refOf(SPACE), c1!, { mayFail: true });
+    writeFileSync(stateFile, atC1);
+    // Read again, as a device started again reads it.
+    (a.refs as unknown as { state: unknown }).state = undefined;
+    for (const f of ['x.md', 'y.md', 'z.md']) await a.refs.append(SPACE, { main: a.commit(f, `${f}\n`) });
+    const forked = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    expect(await sealedA.isAncestor(c1!, forked)).toBe(true);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    const refusals = () => b.said.filter((m) => m.includes('not taken'));
+    expect(refusals()).toHaveLength(1);
+    expect(refusals()[0]).toContain(`nor made whole since (4, on ${c1!.slice(0, 8)}… whole at 1)`);
+    // Said again as it is: neither fetched nor said again.
+    await b.refs.heard(await linkTo(a));
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    expect(refusals()).toHaveLength(1);
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('fetch again what a device says while a fetch from it is still going, once that one ends', async () => {
     const a = workspace();
     const b = workspace(OTHER);

@@ -54,4 +54,5 @@ it was, and so is any device updating now from before 0.29:
 
 - A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they
   were), from a fresh start on record that names them: turned down in 0712 (only the old judging could say it was so),
-  and the reason holds while that code is gone.
+  and the reason holds while that code is gone. *Decided against: the old judging is not coming back, and
+  [0899](0899-what-the-policy-audit-of-18-december-found.md) R1 removes the last of the break's transitions.*

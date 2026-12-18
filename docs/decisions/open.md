@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 404 left for later, in 345 records.
+320 not decided and 406 left for later, in 348 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 150
+- [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 107
-- [Identity, keys and permissions](#identity-keys-and-permissions): 67
+- [Sync, history and backups](#sync-history-and-backups): 108
+- [Identity, keys and permissions](#identity-keys-and-permissions): 68
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1205,6 +1205,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
 
+### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
+
+*Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
+
+- What the rest of the tester's 814 MB is (item 7), on their Mac: the kept folder and the people's histories measured there.
+
+### [0902](0902-a-testers-fifth-round-third-quick-batch.md) A tester's fifth round: the third quick batch
+
+*Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
+
+- What was off-centre in the tester's picture of a caret beside "Surf".
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1706,6 +1718,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
 
+### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
+
+*Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
+
+- Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1859,12 +1877,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
-
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
@@ -1983,6 +1995,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether the settled length alone is enough: work made under an operation not settled yet names that operation by id (step 1); how often that is, and whether a maker should wait for settling before it commits, is not…
 - Whether the line should name the log by its key or by the start that began it.
 - Whether this belongs with the wider review of the policy's design, and waits for it.
+
+### [0899](0899-what-the-policy-audit-of-18-december-found.md) What the policy audit of 18 December found
+
+*Not decided* ([Not decided](0899-what-the-policy-audit-of-18-december-found.md#not-decided)):
+
+- Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
+
+*Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
+
+- B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
 
 ## Hosts, hubs and servers
 

@@ -5,6 +5,10 @@ changes: [0518, 0757]
 ---
 # 0846 · A copy holds the workspace's history, or waits for it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Shown a member let into a sealed workspace whose copy was called
 "Shared workspace" and held nothing of it, and asked whether it could be mended so that a network that fails at the
 wrong moment does no lasting harm: *"yes, do all three steps"*.
@@ -47,7 +51,9 @@ Three things let that happen, and each alone would have been mended:
    the workspace's name and on its row in the menu of workspaces until it has come, with what it waits for as its host
    tells it (`waits` in the hub's list: the disk all but full, the devices whose work waits on the policy, its history
    coming, or no device online that has it). *Built* (base/historyAwaited.ts, git-state.ts, integrate.ts, the hub's
-   list, peers.ts `historyWait`, workspaceActions.ts, the sidebar).
+   list, peers.ts `historyWait`, workspaceActions.ts, the sidebar). Nor is a new document begun in it meanwhile: no blank
+   page, no ＋, and the host opens no draft (409), as what were typed in one was kept and written into the workspace
+   once its history came (the trial of 0868: a phone's stray note holding "0").
 3. **A copy that began a history of its own carries its work onto the workspace's.** Of two histories with no commit in
    common, the workspace's is the one that holds the tip of the link the device joined by, which the link's maker
    signed; on a device that joined by none, its own, if it made links (each made from its own history). The device

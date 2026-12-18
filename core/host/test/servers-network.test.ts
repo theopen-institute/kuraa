@@ -352,10 +352,20 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await s.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'both members online to the server');
     expect(read(dirS, 'notes.md')).toBe(NOTES);
 
-    // The owner seals the workspace: the server lets go of its branches and their files.
+    // The owner seals the workspace: the server lets go of its branches and their files, and of their objects (0868).
+    const first = git(dirA, 'rev-list', '--max-parents=0', 'HEAD');
     await a.host.peers!.seal();
     const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
     await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server');
+    const holdsObject = (dir: string, id: string) => {
+      try {
+        git(dir, 'cat-file', '-e', id);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    await until(() => !holdsObject(dirS, first), 30_000, 'the server’s plain objects let go of');
     const packLogs = (dir: string) => {
       try {
         return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
@@ -775,6 +785,30 @@ describe('a server in a workspace (0099)', () => {
     const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
     await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server, held by Ada’s chain');
   }, 120_000);
+
+  it('in a sealed workspace that chose sealed refs, lets go of plain history from before after a restart too: a member whose chain it carries says which of its heads that chain holds (0832; the trial of 0868)', async () => {
+    const { a, dirA, s, dirS, serverKey } = await withServer();
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
+    await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
+    const old = git(dirS, 'rev-parse', 'refs/heads/main');
+    await a.host.peers!.seal();
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
+    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
+    await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried by the server');
+    // Restarted, still holding the plain history it had before (as App Testing's server did): what Ada said in the clear
+    // before sealing is forgotten, and she says the server no branch since (0757).
+    await stop(s);
+    git(dirS, 'update-ref', 'refs/heads/main', old);
+    const logged: string[] = [];
+    await start(dirS, null, serverKey, logged);
+    expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
+    // Ada's device, which the server holds the latest work of, says back the server's own head as held by her chain: let go.
+    const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
+    await until(() => branchesOn(dirS) === '', 40_000, 'the plain history let go of on the restarted server').catch((e: Error) => {
+      throw new Error(`${e.message}; the server said:\n${logged.filter((m) => /let go|plain|sealed|chain|keep/i.test(m)).slice(-20).join('\n')}`);
+    });
+  }, 150_000);
 
   it('in a sealed workspace that chose sealed refs, one still holding plain history from before lets someone in by a link while every member is away, who starts with none of that history and reads it by the chains (0868; the trial, 2026-12-18)', async () => {
     const { a, dirA, s, dirS, serverKey } = await withServer();

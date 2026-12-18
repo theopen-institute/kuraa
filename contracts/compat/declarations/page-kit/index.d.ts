@@ -441,6 +441,12 @@ interface DocumentHeaderBlock {
      * has a `title`.
      */
     title?(node: Node | null, title: string): string;
+    /**
+     * What a character typed in the title becomes, as the format makes it typed in its text (smart punctuation: a
+     * quotation mark by the document's language, an apostrophe), given the title's text before it and the document's
+     * language (null, unknown); null to keep it as typed. Asked only where the person has smart punctuation on (0902).
+     */
+    typed?(before: string, typed: string, language: string | null): string | null;
     /** A header block holding this text, for a document with none yet. */
     make(text: string): Node;
 }
@@ -2865,6 +2871,17 @@ interface SyncState {
      * @since kuraa.sync-state 1.1
      */
     keyAwaitedSince?: number | null;
+    /**
+     * Work from other devices held back here for part of the workspace's policy this device lacks: whose (the device's
+     * name), on what (a branch's name, or `space`), and since when it has waited while some device was connected to ask
+     * (ms since 1970; null, none asked yet). Absent or empty where none waits.
+     * @since kuraa.sync-state 1.2
+     */
+    policyWaits?: {
+        what: string;
+        from: string;
+        since: number | null;
+    }[];
     /** Each other device and online copy. */
     standings: SyncStanding[];
 }

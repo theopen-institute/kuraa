@@ -339,8 +339,8 @@
         "doc-measure": {
           "type": "number",
           "minimum": 50,
-          "maximum": 80,
-          "description": "A document’s line length, in characters of its face, 50 to 80."
+          "maximum": 120,
+          "description": "A document’s line length, in characters of its face, 50 to 120."
         },
         "doc-paragraph": {
           "type": "number",

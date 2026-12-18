@@ -35,7 +35,8 @@ A flag given at start wins over its setting, and the window says so. The desktop
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
 many files), its history (with how many versions, and the sealed copy of it kept for the other devices) and Kuraa's
-records for it (with how many records), the whole, and how much is free on the disk; added up from the disk each time
+records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
+phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
 Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
 [0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
@@ -608,7 +609,8 @@ In a narrow window it offers only what differs there: no New pane where one pane
 at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
 at the top of the list, adds a document by its title (click it and type,
 [0787](../decisions/0787-a-sets-new-document-field-reads-as-an-action.md)); it shows just under it, newest first, until the list is
-sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). A picture pasted
+sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). Return adds it, and
+Return again, nothing typed, opens it (as a click on it would; ⌘ and ⌥ too). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their

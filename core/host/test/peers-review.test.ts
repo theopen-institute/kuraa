@@ -627,7 +627,7 @@ describe('a stream between devices', () => {
 
   // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
   // and one taken out kept fetching on the link it had. Since 0804 a device serves its packs alone, and git's fetch not.
-  it('serves a few packs for a device at once, the rest refused; none for one out of the workspace, nor git\'s fetch', async () => {
+  it('serves a few packs for a device at once, the rest refused saying why (0901); none for one out of the workspace, nor git\'s fetch', async () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
@@ -637,25 +637,32 @@ describe('a stream between devices', () => {
       (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, service, '', stream);
       return stream;
     };
+    // Refused saying why (0901): its stream ended with a frame saying so, as each service's asking end reads it.
+    const said = (s: PassThrough) => {
+      if (!s.writableEnded) return null;
+      const b = s.read() as Buffer | null;
+      return b ? (JSON.parse(b.subarray(4, 4 + b.readUInt32BE(0)).toString('utf8')) as { error?: string }).error ?? null : null;
+    };
     const bo = 'b'.repeat(64);
     // Git's own fetch: refused at once.
     expect(serve(bo, 'git-upload-pack').destroyed).toBe(true);
     const streams = Array.from({ length: 6 }, () => serve(bo));
-    expect(streams.map((s) => s.destroyed)).toEqual([false, false, false, false, true, true]);
+    expect(streams.map((s) => s.writableEnded)).toEqual([false, false, false, false, true, true]);
+    expect(said(streams[4]!)).toMatch(/busy: 4 fetches of yours are going already/);
     // Another device's not counted against them.
     const cy = serve('c'.repeat(64));
     expect(cy.destroyed).toBe(false);
     // One done, another may begin.
     streams[0]!.destroy();
     let again = serve(bo);
-    for (let i = 0; i < 200 && again.destroyed; i++) {
+    for (let i = 0; i < 200 && again.writableEnded; i++) {
       await new Promise((r) => setTimeout(r, 10));
       again = serve(bo);
     }
-    expect(again.destroyed).toBe(false);
+    expect(again.writableEnded).toBe(false);
     // A device out of the workspace (0072), its link being let go of: nothing served it.
     (node as unknown as { membership: { removedKeys: Set<string> } }).membership.removedKeys = new Set(['d'.repeat(64)]);
-    expect(serve('d'.repeat(64)).destroyed).toBe(true);
+    expect(said(serve('d'.repeat(64)))).toBe('your device is out of the workspace');
     for (const s of [...streams, cy, again]) s.destroy();
   });
 });
@@ -869,7 +876,7 @@ describe('a device its own person removed comes back (0433)', () => {
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
 
-  it('tells a device vouched for before statements from one removed, and a statement brings it back (0727)', async () => {
+  it('a device vouched for before statements is out, and a statement brings it back (0702)', async () => {
     // Made as an older Kuraa made it: this device's key vouched for naming no box key, so a device of no one's now.
     const dir = tmp('review');
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
@@ -883,19 +890,9 @@ describe('a device its own person removed comes back (0433)', () => {
     await id.ensureGenesis(ada.id, adaKey, true);
     expect(await id.removed()).toContain(hex(await id.deviceKey()));
     expect((await id.keysOf(ada.id)).cut).toContain(hex(adaKey));
-    expect(await id.addedBefore()).toBe(true);
     // Stated as a device of hers: in again, nothing to say.
     await id.vouch(adaPerson, adaKey, { box: 'cd'.repeat(32) });
     expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
-    expect(await id.addedBefore()).toBe(false);
-  });
-
-  it('never calls a device whose key was revoked one added before statements (0727)', async () => {
-    const { id, ada, adaKey } = await workspace();
-    expect(await id.addedBefore()).toBe(false);
-    await id.revokeKey(ada.id, hex(ada.key), hex(adaKey), revocation(ada, adaKey));
-    expect(await id.removed()).toContain(hex(await id.deviceKey()));
-    expect(await id.addedBefore()).toBe(false);
   });
 
   it('takes a lost key’s revocation passed on by an admin’s device, where no device of its person is in (0708)', async () => {

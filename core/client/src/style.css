@@ -1410,7 +1410,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-tip { display: inline-flex; vertical-align: middle; margin-left: 5px; }
 .help-tip-button {
   width: 16px; height: 16px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface);
-  color: var(--muted); font: 600 10.5px/1 var(--font); font-variation-settings: var(--font-axes); cursor: help; display: inline-grid; place-items: center; flex: none;
+  color: var(--muted); cursor: help; display: inline-grid; place-items: center; flex: none;
 }
 .help-tip-pop > span { display: block; }
 .help-tip-pop > span + span { margin-top: 4px; }

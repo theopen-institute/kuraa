@@ -97,7 +97,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     return withStatus(201, { ...asked, server: origin });
   }),
   // Signed in, by a grant: this device vouched for by your identity on the server, and your settings' workspace taken from it.
-  // `again`: signing in again on a device of yours removed, or added before Kuraa 0.29 (0433, 0727), where the server keeps
+  // `again`: signing in again on a device of yours removed (0433), where the server keeps
   // your identity: only as the identity kept here, which this device goes on as, with a new key stated by the server.
   gated(ACCOUNT.signIn, async ({ host, body: read }) => {
     const before = await hostPerson(host);

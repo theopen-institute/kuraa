@@ -10,7 +10,7 @@ import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { parseText, serializeText, textFile, textSchema, textTypes } from '../src/index.js';
 import { rng } from '../../../tests/format-helpers.js';
 
-const DIR = join(import.meta.dirname, '../../../fixtures/text');
+const DIR = join(import.meta.dirname, '../../../tests/fixtures/text');
 const files = readdirSync(DIR).map((name) => ({ name, text: readFileSync(join(DIR, name), 'utf8') }));
 
 const registry = new TypeRegistry();

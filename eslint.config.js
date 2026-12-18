@@ -161,7 +161,7 @@ const kuraaRules = {
     },
   },
 };
-// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (fixtures/, 0839): `dir`
+// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (tests/fixtures/, 0839, 0881): `dir`
 // its folder's name, `at` where it is.
 const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
   try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }
@@ -626,7 +626,7 @@ export default tseslint.config(
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
     // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
     // rooms' cache; a person's own themes' fonts, 0212).
-    files: ['{core,contracts,components,tools}/*/src/**', 'fixtures/*/src/**'],
+    files: ['{core,contracts,components,tools}/*/src/**', 'tests/fixtures/*/src/**'],
     ignores: ['contracts/feature-kit/src/storage.ts', 'core/session/src/client.ts', 'core/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173), so each person’s are their own.' }))],
@@ -652,7 +652,7 @@ export default tseslint.config(
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with
     // offer(), and names a contribution point by its name since 0468; the old forms stay for components made before it,
     // until each kit's next planned major (0434 §2). Tests may still try them.
-    files: ['{core,contracts,components,tools}/*/src/**', 'fixtures/*/src/**', 'apps/*/src/**'],
+    files: ['{core,contracts,components,tools}/*/src/**', 'tests/fixtures/*/src/**', 'apps/*/src/**'],
     ignores: ['contracts/feature-kit/src/extensions.ts'],
     rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX] },
   },

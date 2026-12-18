@@ -48,7 +48,7 @@ beforeAll(() => {
   }
   for (const name of PROSEMIRROR) symlinkSync(installed(name), join(modules, name), 'dir');
   // And what the example itself depends on besides them (zod, for its routes' schemas: 0417 §6), bundled into it.
-  const own = JSON.parse(readFileSync(join(ROOT, 'fixtures/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
+  const own = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
   for (const name of Object.keys(own.dependencies)) {
     if (name.startsWith('@kuraa-writer/') || existsSync(join(modules, name))) continue;
     symlinkSync(installed(name, 'feature-example'), join(modules, name), 'dir');
@@ -66,7 +66,7 @@ beforeAll(() => {
   // The example feature's sources, as they are in the repository (its host module, src/host.ts, among them): what the host loads.
   const src = join(work, 'src');
   mkdirSync(src);
-  const example = join(ROOT, 'fixtures/feature-example/src');
+  const example = join(ROOT, 'tests/fixtures/feature-example/src');
   for (const f of readdirSync(example)) copyFileSync(join(example, f), join(src, f));
   writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: false, types: [] },

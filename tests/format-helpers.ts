@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 
-export const CORPUS = join(import.meta.dirname, '..', 'fixtures', 'corpus');
+export const CORPUS = join(import.meta.dirname, 'fixtures', 'corpus');
 
 export function corpusFiles(ext: RegExp): { name: string; text: string }[] {
   if (!existsSync(CORPUS)) return [];

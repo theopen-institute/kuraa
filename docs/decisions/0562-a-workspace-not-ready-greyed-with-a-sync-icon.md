@@ -5,6 +5,10 @@ changes: [0103, 0534]
 ---
 # 0562 · A workspace not ready, greyed with a sync icon
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0916](0916-the-other-workspaces-ready-as-they-open.md).
+<!-- /made -->
+
 > Revises [0534](0534-adding-a-workspace-says-how-it-goes.md) (a copy's step said in the workspaces' menu) and
 > [0103](0103-workspaces-out-of-cloud-folders.md)'s *(opening…)*.
 

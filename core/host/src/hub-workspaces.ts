@@ -40,6 +40,8 @@ export class WorkspaceTable {
   private readonly ownIds = new Map<string, string>();
   /** Its host answering what is read from disk while it opens (hub-pass's EARLY): until it has opened. */
   private readonly early = new Map<string, Host>();
+  /** Those waiting for a workspace's host to answer early (whenEarly), by its id. */
+  private readonly earlyWaits = new Map<string, (() => void)[]>();
   /** The list's saves, one after another (save). */
   private saving: Promise<void> = Promise.resolve();
 
@@ -102,6 +104,7 @@ export class WorkspaceTable {
     this.clouds.delete(id);
     this.ownIds.delete(id);
     this.early.delete(id);
+    this.wakeEarly(id);
     this.openings.delete(id);
   }
 
@@ -175,6 +178,7 @@ export class WorkspaceTable {
   /** A workspace's host open: its early host, why it was not open and its being newer forgotten, then told as open. */
   opened(id: string, h: KeptHost): void {
     this.early.delete(id);
+    this.wakeEarly(id);
     this.errors.delete(id);
     this.newer.delete(id);
     this.open.set(id, h);
@@ -183,6 +187,7 @@ export class WorkspaceTable {
   /** A workspace that could not open, and why; `newer`: a newer Kuraa wrote what it needs (0644). */
   failed(id: string, why: string, newer: boolean): void {
     this.early.delete(id);
+    this.wakeEarly(id);
     this.errors.set(id, why);
     if (newer) this.newer.add(id);
     else this.newer.delete(id);
@@ -220,6 +225,22 @@ export class WorkspaceTable {
   /** Its host answering what is read from disk as it opens (hub-pass's EARLY), until it has opened. */
   answersEarly(id: string, host: Host): void {
     this.early.set(id, host);
+    this.wakeEarly(id);
+  }
+
+  /**
+   * Once workspace `id`'s host answers early, or it has opened, or could not, or is off the list: whichever first
+   * (0916: a request waiting for one that had not begun to open is answered as soon as it can be).
+   */
+  whenEarly(id: string): Promise<void> {
+    if (this.early.has(id)) return Promise.resolve();
+    return new Promise((r) => this.earlyWaits.set(id, [...(this.earlyWaits.get(id) ?? []), r]));
+  }
+
+  private wakeEarly(id: string): void {
+    const waits = this.earlyWaits.get(id);
+    this.earlyWaits.delete(id);
+    for (const r of waits ?? []) r();
   }
 
   earlyOf(id: string): Host | undefined {

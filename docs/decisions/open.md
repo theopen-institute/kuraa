@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-330 not decided and 420 left for later, in 357 records.
+331 not decided and 421 left for later, in 358 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 108
+- [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 77
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
@@ -1743,6 +1743,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
 
 - Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
+
+### [0916](0916-the-other-workspaces-ready-as-they-open.md) The other workspaces shown ready as they open, and opened one at a time
+
+*Not decided* ([Not decided](0916-the-other-workspaces-ready-as-they-open.md#not-decided)):
+
+- Whether the list's order is the right one for the others, or the order the page arranges them in (0880), which the hub does not know.
+
+*Later* ([Later](0916-the-other-workspaces-ready-as-they-open.md#later)):
+
+- Your settings' workspace (0205) still opens beside the shown one, as it did: to see in the measure whether it should take a turn too.
 
 ## Identity, keys and permissions
 

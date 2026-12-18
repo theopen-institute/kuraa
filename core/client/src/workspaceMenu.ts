@@ -63,10 +63,10 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...s.workspaces.map((w) => {
       const icons = w.error ? [] : warning(w);
       const keys = s.keyOf?.(w);
-      // Not ready yet (0562): greyed, its step said by a turning sync icon when pointed at.
-      // A copy waiting for its history (0846) the same, saying what it waits for.
-      const pending = !w.error && (w.copy || w.opening)
-        ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
+      // Being copied here, not ready yet (0562): greyed, its step said by a turning sync icon when pointed at. A copy
+      // waiting for its history (0846) the same, saying what it waits for. Not one merely opening, as the host starts
+      // (0916): it is here, its name kept, and chosen before it has opened it says so in its place ("Opening…").
+      const pending = !w.error && w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied))
         : !w.error && w.awaiting ? `${S.workspaceSwitcher.waiting}. ${S.workspaceSwitcher.waitingFor(w.waits?.why ?? 'devices', w.waits?.from)}`
         : null;
       return {

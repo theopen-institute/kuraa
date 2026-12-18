@@ -30,7 +30,7 @@ function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
 }
 
 describe('the workspaces menu', () => {
-  it('greys one opening or copied here, its name alone, a turning sync icon saying how it goes (0562, 0534)', () => {
+  it('greys one copied here, its name alone, a turning sync icon saying how it goes (0562, 0534)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
     const item = (copy?: JoinStatus, opening = true) => workspaceMenuItems({
       workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening, ...(copy ? { copy } : {}) }],
@@ -44,7 +44,6 @@ describe('the workspaces menu', () => {
       expect(i.status).toMatchObject({ icon: 'syncing', testid: 'workspace-pending:ipq' });
       return i.status!.label;
     };
-    expect(copying()).toBe('Opening…');
     expect(copying({ step: 'looking', slowNetwork: false })).toBe('Finding your other device…');
     expect(copying({ step: 'letting-in', slowNetwork: false })).toBe('Connecting…');
     expect(copying({ step: 'copying', slowNetwork: false, from: 'Laptop' })).toBe('Downloading…');
@@ -52,9 +51,11 @@ describe('the workspaces menu', () => {
     expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects: 7% (3.2 MiB)' })).toBe('Downloading 7%, 3.2 MiB…');
     expect(copying({ step: 'copying', slowNetwork: false, copied: 'Resolving deltas:  80% (8/10)' })).toBe('Downloading resolving deltas 80%…');
     expect(copying({ step: 'opening', slowNetwork: false })).toBe('Opening…');
-    // Open: neither greyed nor marked.
-    expect(item(undefined, false)).not.toHaveProperty('pending');
-    expect(item(undefined, false)).not.toHaveProperty('status');
+    // Open, or merely opening as the host starts (0916): neither greyed nor marked.
+    for (const opening of [false, true]) {
+      expect(item(undefined, opening)).not.toHaveProperty('pending');
+      expect(item(undefined, opening)).not.toHaveProperty('status');
+    }
   });
 
   it('greys a copy waiting for its history, saying what for, and says it under the workspace’s name (0846, the trial of 0868)', () => {

@@ -40,7 +40,9 @@ export interface HubPassPort {
   entries(): Entry[];
   /** A workspace's host that answers what is read from disk while it opens (EARLY): told the hub so as it opened. */
   early(id: string): { answer(req: IncomingMessage, res: ServerResponse): void } | undefined;
-  /** A page's own workspace, its file list asked for (`?shown=1`): opened first the next time the hub starts. */
+  /** Once a workspace opening answers what is read from disk (early), or has opened, or could not. */
+  whenEarly(id: string): Promise<void>;
+  /** A page's own workspace, its file list asked for (`?shown=1`): opened now if it waits its turn, and first the next time the hub starts. */
   shown(id: string): void;
   /** Opening, at start or as it is copied here: what is handed on waits for it. */
   openingWait(id: string): Promise<void> | undefined;
@@ -101,7 +103,9 @@ export class HubPass {
         req.once('end', () => done(Buffer.concat(parts)));
         req.once('close', () => done(Buffer.concat(parts)));
       });
-      return void Promise.all([opening, body]).then(([, b]) => {
+      // What it answers early (EARLY) handed on as soon as it does (0916: one asked for before it had begun to open).
+      const ready = req.method === 'GET' && asked && EARLY.has(asked.pathname) ? Promise.race([opening, this.p.whenEarly(id)]) : opening;
+      return void Promise.all([ready, body]).then(([, b]) => {
         if (!over && !res.destroyed) this.pass(heldRequest(req, b), res, id, path);
       });
     }

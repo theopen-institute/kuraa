@@ -465,12 +465,10 @@ describe('a hub', () => {
     await h.close();
     running.splice(running.indexOf(h), 1);
     h = await hub(root, h.token);
-    // Letters opened, the others still waiting for it; then all of them.
+    // Letters opened, the others still waiting for it; then each in its turn, in the list's order (0916).
     await until(async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; opening?: boolean }[] }).workspaces.some((w) => w.id === 'letters' && !w.opening), 10_000, 'letters open');
     await h.hub.opened();
-    const order = [...(h.hub as unknown as { hosts: Map<string, unknown> }).hosts.keys()];
-    expect(order[0]).toBe('letters');
-    expect(order.slice(1).sort()).toEqual(['diary', 'thesis']);
+    expect([...(h.hub as unknown as { hosts: Map<string, unknown> }).hosts.keys()]).toEqual(['letters', 'thesis', 'diary']);
   });
 
   it('closes with a room asked for while its workspace was opening: the WebSocket let go of, not passed through after', async () => {

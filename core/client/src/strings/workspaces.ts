@@ -129,11 +129,10 @@ export const workspacesStrings = {
     /** Not open as a newer Kuraa last opened it (0644). */
     needsNewer: ' (needs a newer Kuraa)',
     /**
-     * Still opening (0103), or being copied here (0376, 0467) by its step: what its turning sync icon says when pointed
-     * at (0562, in place of words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for
-     * your other device.
+     * Being copied here (0376, 0467), by its step: what its turning sync icon says when pointed at (0562, in place of
+     * words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for your other device. One
+     * merely opening is not marked (0916).
      */
-    opening: 'Opening…',
     copyStep: (step: string, howFar: string | null) => {
       if (step === 'looking') return 'Finding your other device…';
       if (step === 'letting-in') return 'Connecting…';

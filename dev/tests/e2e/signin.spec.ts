@@ -177,7 +177,7 @@ test('someone with the app makes the server one of her devices, and signs in the
   }
 });
 
-test('someone with only a browser makes an account from the sign-in page (0912)', async ({ browser }) => {
+test('someone with only a browser makes an account from the sign-in page (0913)', async ({ browser }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);
   const mails: Mail[] = [];

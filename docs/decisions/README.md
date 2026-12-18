@@ -44,11 +44,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 67 records, 1 replaced
 - [Formats and files](#formats-and-files): 41 records
 - [Reading and research](#reading-and-research): 65 records
-- [The window](#the-window): 184 records, 4 replaced
+- [The window](#the-window): 185 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 135 records, 2 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 141 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 142 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 55 records, 4 replaced
 - [Components and the core](#components-and-the-core): 68 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
@@ -446,6 +446,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
 | [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
 | [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
+| [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done |
 
 ## Rendering, export and publishing
 
@@ -723,7 +724,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0620](0620-a-vault-the-server-cannot-open.md) | A third way to keep your identity: in a vault the server cannot open | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
 | [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md), [0854](0854-the-welcome-in-two-parts.md) |
-| [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0805](0805-a-passkey-added-by-mail-waits.md), [0912](0912-an-account-made-from-the-sign-in-page.md) |
+| [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0805](0805-a-passkey-added-by-mail-waits.md), [0913](0913-an-account-made-from-the-sign-in-page.md) |
 | [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0766](0766-fields-and-settings-for-every-file.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) |
 | [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) | A document's permissions in the body of its settings | done; changed by [0691](0691-a-documents-permissions-said-in-its-settings.md) |
@@ -743,7 +744,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
-| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md), [0727](0727-devices-of-before-removed-and-added-again.md), [0736](0736-renewing-without-the-recovery-key.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0806](0806-the-recovery-key-opens-and-finds.md) |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md), [0727](0727-devices-of-before-removed-and-added-again.md), [0736](0736-renewing-without-the-recovery-key.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0912](0912-a-browser-on-a-server-made-from-your-devices.md) |
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0801](0801-the-identity-played-on-several-devices.md), [0806](0806-the-recovery-key-opens-and-finds.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0805](0805-a-passkey-added-by-mail-waits.md), [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
@@ -806,7 +807,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided |
-| [0912](0912-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done |
+| [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done |
+| [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done |
 
 ## Hosts, hubs and servers
 

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0643]
 ---
-# 0912 · An account made from the sign-in page
+# 0913 · An account made from the sign-in page
 
 **Status: asked for by the owner (2026-12-18); built.** Looking at kuraa.theopen.institute's sign-in page, which keeps
 accounts open to anyone: *"how do i create a new account from the front page? Everything there seems to assume I've

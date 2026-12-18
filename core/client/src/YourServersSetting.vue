@@ -9,7 +9,8 @@
 //
 // A server's own view (0647): whether it is reached, with Check again where it is not; its New workspaces box (ticked in
 // Add workspace where on); its owner and admins, asked of it as the view opens (its owner has Add an admin…, words to
-// pass on, and Make owner… and Remove… on each admin); its settings and how it stands (0638: YourServerSettings.vue),
+// pass on, and Make owner… and Remove… on each admin); not made one of your devices here, but in Your devices' Add a
+// device… (0912), as any other server is; its settings and how it stands (0638: YourServerSettings.vue),
 // changed by its owner; and, apart at its foot, Remove… (you leave it, where it is reached). Not reached as they are
 // asked, that is said once, by its dot with Check again, which asks for them again once it is (the tester saw both errors
 // stay after Check again had reached it).
@@ -21,7 +22,6 @@
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
-import { usePlatform } from './webPlatform.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { ApiError } from './hostApi.js';
 import HelpTip from './HelpTip.vue';
@@ -151,7 +151,7 @@ const error = shallowRef<unknown>(null);
 /** What was just done, said under the list, or in the open server's view. */
 const said = ref('');
 /** In the open server's view, the card that action was done in, where what it said is shown (0722). */
-type Part = 'workspaces' | 'people' | 'device' | 'remove';
+type Part = 'workspaces' | 'people' | 'remove';
 const saidIn = ref<Part>('workspaces');
 
 /** The server whose own view is open, by key; the line shown is the list's, so it follows what the hub says. */
@@ -189,7 +189,6 @@ function open(s: YourServer) {
 /** Back to the list; what was said in the view goes with it. */
 function back() {
   openKey.value = null;
-  deviceLink.value = null;
   people.value = null;
   error.value = null;
   said.value = '';
@@ -256,35 +255,6 @@ async function refreshPeople(s: YourServer) {
   }
   // Its role there, and its name, as it now says (none: its owner and admins, and its settings, not shown; pair it again).
   servers.value = await props.hub.servers.yourServers().catch(() => servers.value);
-}
-
-const platform = usePlatform();
-
-/** The one-time link for a passkey on the server just made one of your devices (0702), shown until the view closes. */
-const deviceLink = ref<{ key: string; link: string } | null>(null);
-const deviceCopied = ref(false);
-
-async function makeDevice(s: YourServer) {
-  if (!(await askConfirm(S.yourServers.makeDeviceAsk(s.name), S.yourServers.makeDeviceYes))) return;
-  deviceCopied.value = false;
-  await act(async () => {
-    const { link } = await props.hub.servers.yourServerDevice(s.key);
-    deviceLink.value = { key: s.key, link };
-  }, 'device');
-}
-
-/** Opened in the browser, as other addresses are (never in this window). */
-function openDeviceLink() {
-  if (!deviceLink.value) return;
-  const open = platform().get('open');
-  if (open) open.link(deviceLink.value.link);
-  else window.open(deviceLink.value.link, '_blank', 'noopener');
-}
-
-async function copyDeviceLink() {
-  if (!deviceLink.value) return;
-  await navigator.clipboard.writeText(deviceLink.value.link).catch(() => undefined);
-  deviceCopied.value = true;
 }
 
 function addAdmin(s: YourServer) {
@@ -400,29 +370,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
               <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(shown)">{{ S.yourServers.addAdmin }}</button>
             </div>
             <template v-if="saidIn === 'people'">
-              <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
-              <ErrorBanner v-if="error" :error="error" inline />
-            </template>
-          </fieldset>
-        </section>
-
-        <!-- Made one of your devices (0702), for your browsers: a one-time link for a passkey there. -->
-        <section class="settings-part">
-          <fieldset class="pref-group" :data-testid="`your-server-device:${shown.key}`">
-            <legend>{{ S.yourServers.deviceHeading }}</legend>
-            <p class="muted">{{ S.yourServers.deviceAbout(shown.name) }}</p>
-            <template v-if="deviceLink?.key === shown.key">
-              <p class="menu-facts">{{ S.yourServers.deviceLinkAbout }}</p>
-              <input class="device-link" readonly :value="deviceLink.link" :aria-label="S.yourServers.deviceHeading" data-testid="your-server-device-link" @focus="($event.target as HTMLInputElement).select()">
-              <div class="menu-actions">
-                <button type="button" data-testid="your-server-device-open" @click="openDeviceLink">{{ S.yourServers.deviceLinkOpen }}</button>
-                <button type="button" data-testid="your-server-device-copy" @click="copyDeviceLink">{{ deviceCopied ? S.yourServers.deviceLinkCopied : S.yourServers.deviceLinkCopy }}</button>
-              </div>
-            </template>
-            <div v-else class="menu-actions">
-              <button type="button" :disabled="busy" data-testid="your-server-make-device" @click="makeDevice(shown)">{{ S.yourServers.makeDevice }}</button>
-            </div>
-            <template v-if="saidIn === 'device'">
               <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
               <ErrorBanner v-if="error" :error="error" inline />
             </template>

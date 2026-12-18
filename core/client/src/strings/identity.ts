@@ -120,6 +120,8 @@ export const identityStrings = {
     asksNo: 'Not mine',
     notAdded: (name: string) => `${name} was not added. Nothing was signed for it.`,
     addBrowser: 'A browser, on a server',
+    /** A server device's view (0912): a new link, for another browser to sign in there. */
+    anotherBrowser: 'Another browser…',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity key',
     /** 0753, in a dialog since 0759: the button opening it. */
@@ -391,7 +393,10 @@ export const identityStrings = {
   person: messages('core', {
     notManagedHere: 'Your identity key is managed only on the computer running this host, while it is not open to the network',
     markedHelp: 'What you save on this computer is marked as yours.',
-    serverIntro: 'Make a server one of your devices, to use Kuraa there from any browser, signed in with a passkey. Its address, as its sign-in page shows it:',
+    serverIntro: 'Make a server one of your devices, to use Kuraa there from any browser, signed in with a passkey. It is trusted as your phone is.',
+    /** Which server (0912): yours with a role, by name, then another by its address. */
+    serverWhich: 'The server',
+    serverOther: 'Another server, by its address',
     serverAddress: 'The server’s address',
     serverAddressPlaceholder: 'https://kuraa.example.org',
     serverContinue: 'Continue',
@@ -500,10 +505,7 @@ export const identityStrings = {
     noOwner: 'No owner.',
     you: '(you)',
     addAdmin: 'Add an admin…',
-    /** The server made one of your devices (0702), for your browsers to sign in to. */
-    deviceHeading: 'From a browser',
-    deviceAbout: (server: string) => `Make ${server} one of your devices to use Kuraa there from any browser, signed in with a passkey. It is trusted as your phone is.`,
-    makeDevice: 'Make it one of your devices…',
+    /** Made one of your devices (0702), from Settings › You › Add a device… (0912): asked, then its link. */
     makeDeviceAsk: (server: string) => `Make ${server} one of your devices? Whoever runs it can then read your settings and credentials, and act as you in your workspaces, as with any device of yours. Your identity key stays on this device, and you can remove ${server} from your devices at any time.`,
     makeDeviceYes: 'Make it one',
     deviceLinkAbout: 'Open this link in the browser you will use, within an hour, and make a passkey there. It works once.',

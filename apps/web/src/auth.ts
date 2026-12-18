@@ -141,7 +141,7 @@ function start(): void {
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
       button('I use the Kuraa app', fromApp, { testid: 'auth-pair' }),
-      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself. Made here too (0912).
+      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself. Made here too (0913).
       server.accounts ? button('Make an account', makeAccount, { testid: 'auth-new-account' }) : null,
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
     ),
@@ -511,7 +511,7 @@ function invitation(): void {
 }
 
 /**
- * An account made from this page's first screen (0912): by an address proved, as the Kuraa app's sign-in makes one, then
+ * An account made from this page's first screen (0913): by an address proved, as the Kuraa app's sign-in makes one, then
  * as an invitation's goes on. Where accounts are by invitation, or this is a shared computer (where its passkey would
  * stay for the next person), it says so instead.
  */
@@ -547,7 +547,7 @@ function makeAccount(): void {
 
 /**
  * The account made (0642, 0698), by an invitation's link (`byLink`, which keeps working) or this page's first screen
- * (0912): Kuraa got, if it is not on this computer yet, then opened to sign in to it.
+ * (0913): Kuraa got, if it is not on this computer yet, then opened to sign in to it.
  */
 function invited(name: string, byLink = true): void {
   const open = el('a', { href: `kuraa://settings?section=you&open=sign-in&server=${encodeURIComponent(location.origin)}`, className: 'button primary', textContent: 'Open Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });

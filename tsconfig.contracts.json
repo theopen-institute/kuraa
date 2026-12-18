@@ -45,6 +45,7 @@
     "dev/tools/component-test/src",
     // The host the test kit carries: its declarations of packages that have none.
     "components/format-pdf/src/pdfjs-worker.d.ts",
+    "components/format-pandoc/src/lucide-icons.d.ts",
     "core/host/src/peers/vendor.d.ts",
     // What Vite gives a module (`?url`: feature-ui's pdf.js worker), as the app's build has it.
     "apps/web/src/vite-env.d.ts",

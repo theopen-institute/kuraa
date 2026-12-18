@@ -82,3 +82,29 @@ test('Create section… on ＋’s menu: a new folder by name, a section at once
   await expect(page.getByTestId('notice')).toContainText(`There is a folder called taken-${folder} already`);
   expect(readIn(`taken-${folder}/.kuraa-section.yml`)).toBe('');
 });
+
+test('a section renamed keeps its place among those beside it', async ({ page }) => {
+  // A tester's report (0903): "When you rename a section for some reason it moves to the top."
+  const id = Date.now().toString(36);
+  const parent = `courses-${id}`;
+  for (const f of ['physics', 'socio', 'geo']) expect((await doc(`${parent}/${f}/notes.md`, `# ${f}\n`)).status).toBe(201);
+  // Arranged by hand, not by name: physics, socio, geo.
+  expect((await api('/api/order', { method: 'POST', body: JSON.stringify({ folder: parent, names: ['physics', 'socio', 'geo'] }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const shown = () => page.locator('[role="treeitem"][data-path]').evaluateAll((rows, p) =>
+    rows.map((r) => (r as HTMLElement).dataset.path!).filter((x) => x.startsWith(`${p}/`) && !x.slice(p.length + 1).includes('/')), parent);
+  await expect.poll(shown).toEqual([`${parent}/physics`, `${parent}/socio`, `${parent}/geo`]);
+
+  await page.getByTestId(`folder:${parent}/socio`).click({ button: 'right' });
+  await page.getByTestId('context:make-section').click();
+  await expect(page.getByTestId(`mark:section:${parent}/socio`)).toBeVisible();
+
+  // Renamed to a name that by name alone would come first.
+  await page.getByTestId(`folder:${parent}/socio`).click({ button: 'right' });
+  await page.getByTestId('context:rename-folder').click();
+  await page.getByTestId('ask').getByRole('textbox').fill(`${parent}/a-sociology`);
+  await page.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByTestId(`mark:section:${parent}/a-sociology`)).toBeVisible();
+  await expect.poll(shown).toEqual([`${parent}/physics`, `${parent}/a-sociology`, `${parent}/geo`]);
+  await expect.poll(() => readIn(`${parent}/.kuraa-order`)).toContain('physics\na-sociology\ngeo\n');
+});

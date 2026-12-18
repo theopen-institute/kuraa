@@ -5,7 +5,7 @@ area: interface
 # 0274 · Typography for writing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) and [0902](0902-a-testers-fifth-round-third-quick-batch.md).
+> Changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) and [0903](0903-a-testers-fifth-round-the-editor-group.md).
 <!-- /made -->
 
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
@@ -269,7 +269,8 @@ As built (`style.css`, the `.prose` rules after a document's language):
   may not, hence `tabular-nums`. A face without old-style figures shows its own.
 - **Hanging punctuation**: `hanging-punctuation: first allow-end last` on the text: an opening quote or bracket
   before a paragraph's first line, a closing one after its last, a stop or comma past a line's end. Not in code, nor
-  in a table's cells, where it would cross the cell's rule. Only WebKit has it; elsewhere the text is as before.
+  in a table's cells, where it would cross the cell's rule; nor before a heading's first line, where a bracket hung at
+  its size read as the heading set too far left (0903), though a stop still hangs at a heading's end. Only WebKit has it; elsewhere the text is as before.
 - **Small caps**: `font-synthesis-small-caps: none`. Nothing in a document asks for them now (Pandoc's
   `[…]{.smallcaps}` is a span with a class); a theme's style that did would get none faked.
 - **Contextual alternates** are cut out of Kuraa's faces (step 1), not turned off by CSS: the system's fonts for

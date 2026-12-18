@@ -388,6 +388,14 @@ export class Identity {
     const ws = await this.workspace();
     const pin = await this.pin();
     const w = (await this.who(await this.records()));
+    // A new device of a person in it, signing with a key of theirs vouched for here already (0789: a copy of one of
+    // your workspaces, its key new, from a server; the trial of 0868, 2026-12-18): its word that it signs with that key
+    // is all it has to show, the vouch being known. Weighed in full below (proven), as any other.
+    if (mine.some((r) => {
+      if (r.kind !== 'signs') return false;
+      const person = w.personOf.get(r.subject)?.key ?? null;
+      return person !== null && (policy.role(person) !== null || policy.out.people.has(person));
+    })) return true;
     return mine.some((r) => {
       const op = r.op;
       if (r.kind !== 'policy' || op?.t !== 'join' || op.issuer === undefined) return false;

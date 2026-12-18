@@ -211,6 +211,23 @@ describe('what a device not known to be in sends', () => {
     expect((await id.members()).map((m) => m.key)).not.toContain(hex(eve.device));
   });
 
+  it('of a new device of a person in it, signing with a key of theirs vouched for here already: its word that it does, taken, and it is in (0789; the trial of 0868)', async () => {
+    const { id, ws, adaKey } = await workspace();
+    // A copy of one of Ada's workspaces on her phone, from a server: a new device key, signing with her key.
+    const phone = crypto.keyPair();
+    const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(adaKey), proof: sign(signsMessage(hex(phone)), adaKey, 'device') }, phone);
+    expect((await id.members()).map((m) => m.key)).not.toContain(hex(phone));
+    const kept = await id.proven(hex(phone), [signs]);
+    expect(kept.map((r) => r.sig)).toEqual([signs.sig]);
+    await id.takeRecords(kept);
+    expect((await id.members()).map((m) => m.key)).toContain(hex(phone));
+    // A stranger's key, signing with a key no one here vouched for: nothing.
+    const eve = crypto.keyPair();
+    const eveSigning = crypto.keyPair();
+    const eveSigns = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(eveSigning), proof: sign(signsMessage(hex(eve)), eveSigning, 'device') }, eve);
+    expect(await id.proven(hex(eve), [eveSigns])).toEqual([]);
+  });
+
   it('of one whose join counts, only what is about it and counts', async () => {
     const { id, ws, adaKey } = await workspace();
     const dee = deviceOf(ws.id, identity(), 'Dee');

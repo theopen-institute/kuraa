@@ -22,6 +22,20 @@ describe('TypeRegistry', () => {
       expect(reg.resolve('notes/a.md')?.id).toBe('other-markdown');
     }
   });
+
+  it('gives a file to the type its extension is read by, whatever else claims it, where that type is held (0888)', () => {
+    const reg = new TypeRegistry();
+    reg.register(pandocMarkdown);
+    reg.register(rmarkdown);
+    reg.readAs({ '.TXT': 'pandoc-markdown', '.rmd': 'pandoc-markdown', '.cards': 'acme.cards:deck' });
+    expect(reg.resolve('notes/Old.txt')?.id).toBe('pandoc-markdown');
+    expect(reg.resolve('analysis/report.Rmd')?.id).toBe('pandoc-markdown');
+    expect(reg.resolve('a.cards')).toBeUndefined();
+    expect(reg.resolve('notes.txt.bak')).toBeUndefined();
+    expect(reg.readsInForce()).toEqual({ '.txt': 'pandoc-markdown', '.rmd': 'pandoc-markdown' });
+    reg.readAs({});
+    expect(reg.resolve('analysis/report.Rmd')?.id).toBe('rmarkdown');
+  });
 });
 
 describe('hashText', () => {

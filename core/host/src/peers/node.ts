@@ -119,6 +119,17 @@ export class PeerNode {
   get sealedRefs(): SealedRefs {
     return this.history.sealedRefs;
   }
+
+  /** The disk all but full at the last fetch: nothing is fetched until it has room again (transfer.ts). */
+  get roomShort(): boolean {
+    return this.history.transfer.roomShort;
+  }
+
+  /** Whether some device is connected and let in now (a member's, or a server). */
+  get anyConnected(): boolean {
+    for (const link of this.links.values()) if (link.accepted) return true;
+    return false;
+  }
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;

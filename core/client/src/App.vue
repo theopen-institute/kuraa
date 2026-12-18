@@ -85,7 +85,7 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
-import { connectionInfo, navigationEvents, Prefetcher } from './navigation.js';
+import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
 import { makeNavApp } from './navApp.js';
 import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
@@ -546,7 +546,10 @@ const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hu
 // The same as before kept, where the standing changed but not what is said of it (edits on their way, at each
 // keystroke): navigation is told only of a change (0831 R5).
 const connection = computed<ConnectionInfo>((was) => {
-  const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) });
+  // A copy still waiting for its history (0846): said under the workspace's name until it has come.
+  const shown = ready.value ? hub.value?.find((w) => w.id === chosen.value) : undefined;
+  const waiting = shown?.awaiting ? waitingWords(shown.waits) : undefined;
+  const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) }, waiting);
   return was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
 });
 // What navigation is given of the app (navApp.ts).

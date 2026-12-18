@@ -156,8 +156,9 @@ you that way, and while one is missing the workspace is looked up again, less an
 A join copies the workspace's history from a computer of someone in it. Where none of it comes (the copy stopped, or
 only a sealed workspace's server was there, which holds it sealed), you are in the workspace all the same, and its
 history comes as soon as one of its computers is online, after a restart too. Until then the app says the workspace is
-*still being copied*, and nothing can be written in it, so that nothing written there starts apart from the
-workspace. A copy an older Kuraa left that way, written in, is mended as it updates: what was written in it is carried
+*still being copied*, under its name in the sidebar and in the menu of workspaces, with what it waits for: one of its
+other devices online with Kuraa open (named, where the app knows which), room on this device's disk, or its history
+coming in. Nothing can be written in it meanwhile, so that nothing written there starts apart from the workspace. A copy an older Kuraa left that way, written in, is mended as it updates: what was written in it is carried
 onto the workspace's history, a document of the same name kept beside the workspace's
 ([0846](../decisions/0846-a-copy-holds-the-workspaces-history.md)).
 

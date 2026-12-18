@@ -140,6 +140,17 @@ export const workspacesStrings = {
       if (step === 'copying') return howFar ? `Downloading ${howFar}…` : 'Downloading…';
       return 'Opening…';
     },
+    /**
+     * A copy still waiting for its history (0846), and what for, as far as this device can tell (the trial of 0868): said
+     * under the workspace's name and in this menu, until it has come.
+     */
+    waiting: 'Still being copied',
+    waitingFor: (why: 'room' | 'policy' | 'arriving' | 'devices', from: string[] = []) => {
+      if (why === 'room') return 'This device is almost out of space. Free up some room and the copy carries on.';
+      if (why === 'arriving') return 'Its history is coming in from its other devices.';
+      if (why === 'policy' && from.length) return `Waiting for ${either(from)} to be online with Kuraa open.`;
+      return 'Waiting for one of its other devices to be online with Kuraa open.';
+    },
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',

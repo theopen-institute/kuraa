@@ -437,6 +437,15 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
           @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
         ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
       </div>
+      <!-- The workspace not all here yet (a copy waiting for its history, 0846): said plainly under its name, with what it
+           waits for, until it has come (shell.surfaces 2.7). -->
+      <div v-if="workspace.open && connection.waiting" class="sidebar-waiting" role="status" data-testid="workspace-waiting">
+        <svg class="sidebar-waiting-turn" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <span class="sidebar-waiting-words">
+          <span class="sidebar-waiting-heading">{{ connection.waiting.heading }}</span>
+          <span class="sidebar-waiting-line" data-testid="workspace-waiting-line">{{ connection.waiting.line }}</span>
+        </span>
+      </div>
       <!-- Search built in (0877, 0878): its field on its own line above the files. -->
       <div v-if="builtIn" class="sidebar-search-line" data-testid="sidebar-search-line">
         <SearchBox ref="box" v-model="query" :ctx="ctx" :search="search!" @escape="escape" @down="down" />

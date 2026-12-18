@@ -17,6 +17,7 @@ import type { WakeAddress } from './wake.js';
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { SyncHost } from './sync-host.js';
 import { onlyHere } from './onlyHere.js';
+import type { HistoryWait } from '@kuraa-writer/core-routes';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
@@ -581,6 +582,26 @@ export class Peers {
 
   /** When the announcement waiting is due (ms since 1970). */
   private announceAt = 0;
+
+  /**
+   * Why a copy still waiting for its history (0846) waits, said to whoever looks at the workspace: the disk all but full;
+   * the policy its history names, which the devices named hold; connected, its history coming; or no device online
+   * that has it (the trial, 2026-12-18: a phone joining showed an empty workspace and said nothing of why).
+   */
+  historyWait(): HistoryWait {
+    if (this.node.roomShort) return { why: 'room' };
+    const keys = this.sync.policyWaitsOn();
+    if (keys.length) {
+      // Named as each signed its name in the workspace's records, read again for the next time it is asked (the list is
+      // asked every few seconds while a copy waits); a device not named yet left out (none: "one of its other devices").
+      void this.node.identity.deviceNames().then((n) => void (this.namesForWait = n), () => undefined);
+      return { why: 'policy', from: keys.flatMap((k) => this.namesForWait.get(k) ?? []) };
+    }
+    return { why: this.node.anyConnected ? 'arriving' : 'devices' };
+  }
+
+  /** The devices' names, as historyWait last read them. */
+  private namesForWait = new Map<string, string>();
 
   /** When work from another device was last brought in here (0112: a server's status says it); null, not since starting. */
   get lastBrought(): number | null {

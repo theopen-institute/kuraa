@@ -37,6 +37,7 @@ import { WorkElsewhere, type OfferingDevice } from './workElsewhere.js';
 import type { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
+import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
@@ -311,7 +312,7 @@ export class Peers {
       // when it comes back (a server's is kept: one that keeps not taking work in is not relied on, syncsThroughServer).
       if (link.accepted && this.sameWorkspace(link)) {
         void this.holding(link, undefined, true).catch(() => undefined).finally(() => {
-          if (!this.node.can(link.key, 'relay') && !this.node.links.get(link.key)?.accepted) this.behind.delete(link.key);
+          if (!this.node.can(link.key, 'relay') && !this.node.links.get(link.key)?.accepted) this.behind.forget(link.key);
           this.statusChanged();
         });
       } else this.statusChanged();
@@ -435,7 +436,7 @@ export class Peers {
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.elsewhere = new WorkElsewhere(host, this.node, stateDir, { closed: () => this.closed, savingBattery: () => this.savingBattery() });
-    this.sync = new Bringing(host, this.node, { closed: () => this.closed, data: () => this.data, behind: this.behind });
+    this.sync = new Bringing(host, this.node, { closed: () => this.closed, data: () => this.data, behind: this.behind.since });
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.sync.gate(x, y, space ?? null, o?.ours ?? false);
     // Whether each device connected holds this device's work (0112: servers; 0551: every device, to say when it last
@@ -586,8 +587,8 @@ export class Peers {
     return this.sync.lastBrought;
   }
 
-  /** Since when each device connected has not held this device's latest work (0112, 0551), by its device key. */
-  private readonly behind = new Map<string, number>();
+  /** Since when each device connected has not held this device's latest work (0112, 0551, 0896), by its device key. */
+  private readonly behind = new Behind();
 
   /** This device's branch and its commit now: the work each device is asked to hold (holding). */
   private async myHead(): Promise<{ branch: string; commit: string } | null> {
@@ -612,6 +613,7 @@ export class Peers {
    */
   private async holding(link: PeerLink, head?: { branch: string; commit: string } | null, last = false): Promise<{ holdsMine: boolean; behindSince: number | null } | null> {
     const mine = head === undefined ? await this.myHead() : head;
+    if (mine) this.behind.noteHead(mine);
     // A server of a sealed workspace holds no branch, and is said none (0757): it holds this device's latest work once
     // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
     // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
@@ -620,44 +622,57 @@ export class Peers {
       const policy = await this.node.identity.policy();
       if (policy.sealedRefs && policy.everyone) {
         if (!link.heldChains) {
-          if (this.behind.delete(link.key)) this.statusChanged();
+          if (this.behind.forget(link.key)) this.statusChanged();
           return null;
         }
         const theirs = link.heldChains.get(this.node.myKey);
-        return this.held(link, mine, await this.node.sealedHolds(policy.everyone, mine.branch, mine.commit, theirs).catch(() => false), last);
+        const holdsOne = (h: { branch: string; commit: string }) => this.node.sealedHolds(policy.everyone!, h.branch, h.commit, theirs).catch(() => false);
+        return this.held(link, mine, await holdsOne(mine), last, theirs ?? '', holdsOne);
       }
-      if (!link.heldLogs) {
-        if (this.behind.delete(link.key)) this.statusChanged();
+      const logs = link.heldLogs;
+      if (!logs) {
+        if (this.behind.forget(link.key)) this.statusChanged();
         return null;
       }
+      const holdsOne = async (h: { branch: string; commit: string }) => {
+        const to = await this.node.sealedPacks.packedTo(h.branch, h.commit).catch(() => null);
+        return !!to && (logs.get(to.core) ?? -1) >= to.length;
+      };
       const to = await this.node.sealedPacks.packedTo(mine.branch, mine.commit).catch(() => null);
-      return this.held(link, mine, !!to && (link.heldLogs.get(to.core) ?? -1) >= to.length, last);
+      return this.held(link, mine, await holdsOne(mine), last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
     }
     const theirs = mine ? link.heads?.[mine.branch] : undefined;
-    let holds = !mine || theirs === mine.commit;
-    if (mine && theirs && !holds) {
-      const k = `${mine.commit} ${theirs}`;
+    const holdsOne = async (h: { branch: string; commit: string }) => {
+      const at = link.heads?.[h.branch];
+      if (at === h.commit) return true;
+      if (!at) return false;
+      const k = `${h.commit} ${at}`;
       const known = this.holdsCache.get(k);
-      holds = known ?? (await this.host.git.isAncestor(mine.commit, theirs));
-      if (known === undefined) {
-        if (this.holdsCache.size >= 64) this.holdsCache.delete(this.holdsCache.keys().next().value!);
-        this.holdsCache.set(k, holds);
-      }
-    }
-    return this.held(link, mine, holds, last);
+      if (known !== undefined) return known;
+      const holds = await this.host.git.isAncestor(h.commit, at);
+      if (this.holdsCache.size >= 64) this.holdsCache.delete(this.holdsCache.keys().next().value!);
+      this.holdsCache.set(k, holds);
+      return holds;
+    };
+    return this.held(link, mine, !mine || (await holdsOne(mine)), last, theirs ?? '', holdsOne);
   }
 
-  /** Whether a device holds this device's latest work, as worked out (holding): kept, and since when it has not. */
-  private held(link: PeerLink, mine: { branch: string; commit: string } | null, holds: boolean, last: boolean): { holdsMine: boolean; behindSince: number | null } {
-    if (holds) {
-      if (this.behind.delete(link.key)) this.statusChanged();
-      // Nothing written here yet: nothing it could have synced.
-      if (mine) this.node.noteSynced(link.key, last);
-    } else if (!this.behind.has(link.key)) {
-      this.behind.set(link.key, Date.now());
-      this.statusChanged();
-    }
-    return { holdsMine: holds, behindSince: this.behind.get(link.key) ?? null };
+  /**
+   * Whether a device holds this device's latest work, as worked out (holding): kept, with since when it has not (Behind:
+   * from its oldest head still lacked, once it is seen to take more in, 0896), and when it does, the time it synced.
+   */
+  private async held(
+    link: PeerLink,
+    mine: { branch: string; commit: string } | null,
+    holds: boolean,
+    last: boolean,
+    mark: string,
+    holdsOne: (head: { branch: string; commit: string }) => Promise<boolean>,
+  ): Promise<{ holdsMine: boolean; behindSince: number | null }> {
+    if (await this.behind.seen(link.key, holds, mark, mine?.branch, holdsOne)) this.statusChanged();
+    // Nothing written here yet: nothing it could have synced.
+    if (holds && mine) this.node.noteSynced(link.key, last);
+    return { holdsMine: holds, behindSince: this.behind.since.get(link.key) ?? null };
   }
 
   syncFrom(link: PeerLink): Promise<void> {

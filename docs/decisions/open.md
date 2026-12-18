@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 317 not decided and 403 left for later, in 344 records.
+315 not decided and 404 left for later, in 344 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 105
 - [Identity, keys and permissions](#identity-keys-and-permissions): 67
+- [Sync, history and backups](#sync-history-and-backups): 107
+- [Identity, keys and permissions](#identity-keys-and-permissions): 64
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1695,6 +1698,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0892-merge-version-12-fewer-conflicts-kept.md#not-decided)):
 
 - Where both sides put in blocks at one place, the two sides' own come in the order of their text.
+
+### [0896](0896-behind-since-the-oldest-work-it-lacks.md) Behind since the oldest work it lacks
+
+*Not decided* ([Not decided](0896-behind-since-the-oldest-work-it-lacks.md#not-decided)):
+
+- Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
+
+*Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
+
+- A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
 
 ## Identity, keys and permissions
 

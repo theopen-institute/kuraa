@@ -1,0 +1,30 @@
+Kuraa-Release: v0.33.3
+
+Devices on 0.33.0 and this version work together: nothing in how they sync changed. Servers update themselves within hours. This is a whole-app update: the desktop app downloads itself anew.
+
+## New
+
+- **Make an account from a server's sign-in page** (0913). Someone new to a server that keeps accounts can now make one where they sign in: *Make an account*, under *First time here?*, asks for their address (proved by a passcode mailed to it), a name, a passkey and the recovery key, then goes on to the app as an invitation's link does. Where a server takes people by invitation only, or on a shared computer, the page says so at once.
+- **The workspaces in the Go menu** (0909). On a computer, Go lists your workspaces beneath Back and Forward, each with its key (⌘1 to ⌘9), the open one greyed. They are listed in Go to file too, under *Workspaces*.
+- **A folder's card says what is in it** (0908). On the corkboard a folder is a card like a document's, its first four documents and folders named by title, then how many more, its documents and words at its foot.
+- **Restart Kuraa** (0900). A component removed while in use says *Removed. Still in use until Kuraa restarts.*, with a button beside it that saves every workspace and starts the app again.
+- **Callout kinds from components** (0906). A component can add its own kinds of box (`::: <name>`), with a label, a colour and an icon, drawn in the editor, offered under the formatting bar's *Box*, and drawn in every render. A kind nobody knows is shown as a box and kept as written.
+
+## Changed
+
+- **The web app opens much sooner on a slow line** (0910, 0911). What a server sends a browser is compressed, and the first screen loads only what it draws: windows, dialogs and views come when first opened. On a slow line the files showed after 38 seconds; now after 12. Until they come, the sidebar and the page say they are loading, and a workspace just joined is named by its link's maker until its own name comes.
+- **A document opens with the cursor at the end of its text** (0905), the page still shown from its top; the first key typed brings the end into view. A new document keeps the cursor at the start.
+- **Dragging in the file tree** (0905). A folder opens under a drag only after a second's hold over its middle, so one passed over on the way stays shut, and every folder a drag opened shuts again when it ends, but the one the drop went into.
+- **A browser on a server is added in one place** (0912): *Add a device… › A browser, on a server*, which lists the servers where you are owner or admin by name. The *From a browser* card is gone from a server's own view; a server device's view has *Another browser…* for a new link.
+- **A tester's fifth round, continued** (0900, 0902, 0904). A device's row says its state in one line. How a workspace is kept is one *Details* box, not four. The recovery key's field stays closed until *Use your recovery key…* is chosen. The help tip's ? is centred. A workspace's size on a server is said *with its history*. Disk use counts what is kept of workspaces let go of. Search's *Narrow by* names fields in plain words. History names the person who made, moved or deleted a file, not the device's git name. Quotation marks in a title curl as in the text. A theme's line length goes to 120 characters. In a set, Return adds a document and Return again on the empty field opens it. A workspace's key works over Go to file. Pictures one per line have room between them. Headings no longer hang an opening bracket into the margin. Selected list items read as even bands, their bullets never tinted.
+
+## Fixed
+
+- **Cancel on an empty new comment** takes it away in the desktop app (0902), as Escape did.
+- **Claim ownership** is never offered to the workspace's owner (0902).
+- **Fetches at a link's start** (0901). A device asking another for work no longer fails because the other had not let it in yet: it waits for that, a refusal says why, and a fetch closed unanswered is asked again once.
+- **A workspace waiting on a change to who may do what** (0899) asks every device for it, and after an hour says so as sync trouble, rather than waiting silently.
+- **Sealed refs** (0868, experimental). A server restarted after a workspace went over to sealed refs lets go of its plain copy, and of its files, once members say their sealed work holds it. Copying one of yours dials your servers' addresses, and waits for your computers only a while where there is a server. No new document can be made while a copy waits for its history. A chain made whole since what a device holds is taken, rather than refused.
+- The Release's iPhone apps no longer wait on Kuraa Notes for Mac's build, and Kuraa Notes' update feed is uploaded under the name its app looks for.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.33.2...v0.33.3

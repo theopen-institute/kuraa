@@ -69,6 +69,25 @@ test('the formatting bar over the text: bold and a heading level a click away, t
   await expect(editor.locator('h2')).toHaveCount(0);
   await expect(editor.locator('p', { hasText: 'Tidewater rising.' })).toBeVisible();
 
+  // The style list opened with the pointer and left with nothing chosen: what is typed next goes to the text, not to
+  // the list, where H chose Heading 1 and N Normal text, the text changing size at each key (0891).
+  // The cursor put after the text by hand (a click here at times selected the whole line in WebKit), and taken: Bold
+  // not pressed there.
+  await page.evaluate(() => {
+    const p = [...document.querySelectorAll('[data-testid=editor] p')].find((p) => p.textContent?.startsWith('Tidewater'))!;
+    const text = p.lastChild!.nodeType === Node.TEXT_NODE ? p.lastChild! : p.lastChild!.lastChild!;
+    document.getSelection()!.collapse(text, text.textContent!.length);
+  });
+  await expect(button('bold')).toHaveAttribute('aria-pressed', 'false');
+  await style.click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('Hn');
+  await expect(editor.locator('p', { hasText: 'Tidewater' })).toHaveText('Tidewater rising.Hn');
+  await expect(editor.locator(':is(h1, h2, h3)', { hasText: 'Tidewater' })).toHaveCount(0);
+  await expect(style).toHaveValue('paragraph');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+
   // In the Source view, none.
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('toggle-source').click();

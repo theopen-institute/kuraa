@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-314 not decided and 403 left for later, in 343 records.
+317 not decided and 404 left for later, in 344 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 105
-- [Identity, keys and permissions](#identity-keys-and-permissions): 64
+- [Identity, keys and permissions](#identity-keys-and-permissions): 68
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1965,6 +1965,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0883-a-device-in-already-let-in-by-a-link.md#not-decided)):
 
 - Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join, should be let in by it there too, as a stranger is.
+
+### [0896](0896-what-the-policy-audit-of-18-december-found.md) What the policy audit of 18 December found
+
+*Not decided* ([Not decided](0896-what-the-policy-audit-of-18-december-found.md#not-decided)):
+
+- R6's choice between (a) and (b), and whether three servers' majority is worth a consensus engine: the owner's.
+- Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
+- B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
+
+*Later* ([Later](0896-what-the-policy-audit-of-18-december-found.md#later)):
+
+- B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
 
 ## Hosts, hubs and servers
 

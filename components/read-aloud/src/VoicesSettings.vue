@@ -20,7 +20,11 @@ let stop: (() => void) | null = null;
 let stopReader: (() => void) | null = null;
 onMounted(() => {
   stop = props.you.onChanged((settings) => (listing.value = readListing(settings)));
-  stopReader = reader.onChange((s) => (host.value = s.host));
+  // Its sources as they stand, and the voices again as a download ends (a group of them new).
+  stopReader = reader.onChange((s) => {
+    host.value = s.host;
+    if (voices.value !== null && s.voices !== voices.value) voices.value = s.voices;
+  });
   void reader.voices(true).then((vs) => (voices.value = vs));
   void reader.refreshHost();
 });

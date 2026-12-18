@@ -9,7 +9,7 @@ import { pages } from '../made/page.js';
 import { isFormatManifest, providerOf } from './manifest.js';
 import { placed } from './order.js';
 
-export { standardManifests } from './index.js';
+export { standardFormatManifests, standardManifests } from './index.js';
 
 const own = placed(pages.map(({ folder, page }) => {
   const manifest = manifests.find((m) => m.folder === folder)?.manifest;

@@ -234,6 +234,16 @@ describe('features in the client', () => {
     ]);
   });
 
+  it('take a format’s own points as offered (0906): a contribution to one is not passed over', () => {
+    const CALLOUTS = contributionPoint<object>('format-pandoc.callouts', 1);
+    const boxes = page('boxes', { contributes: [contribute(CALLOUTS, { kinds: [] })] });
+    const all: FeatureStatus[] = [{ ...named('boxes', true, { uses: { 'format-pandoc.callouts': '1.0' } }), label: 'Boxes', contributes: ['format-pandoc.callouts@1'] }];
+    boxes.start(new FeatureContexts(app, new FeatureMessages(), () => all).of(boxes, all[0]!).ctx);
+    expect(featureRelations(all, { boxes }).get('boxes')!.passedOver).toHaveLength(2);
+    const formats = new Map([['format-pandoc', { requires: {}, uses: {}, provides: { 'format-pandoc.callouts': '1.0' }, may: [], label: 'Pandoc Markdown' }]]);
+    expect(featureRelations(all, { boxes }, undefined, undefined, formats).get('boxes')).toMatchObject({ passedOver: [], addsTo: ['Pandoc Markdown'] });
+  });
+
   it('are given what the device offers that they use, and not started where it lacks what they need (0369)', async () => {
     const said: unknown[][] = [];
     const mac = makePlatform({ speech: 1 }, async (service, method, args) => {

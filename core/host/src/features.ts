@@ -26,7 +26,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
@@ -236,6 +236,8 @@ export class HostFeatures {
   private readonly headers = new Map<string, FeatureHeaderFields>();
   /** The hosts each feature's manifest says it reaches (0417 §9: `hosts`), besides its credentials'. */
   private readonly manifestHosts = new Map<string, string[]>();
+  /** The formats' own points (0906), by the format's component, as their manifests provide them: gathered for them (`toFormat`). */
+  private readonly formatPoints = new Map<string, { [point: string]: string }>();
 
   constructor(
     private readonly port: FeaturePort,
@@ -259,6 +261,7 @@ export class HostFeatures {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
       const v = parsed.data;
+      if (v.brings?.formats?.length && Object.keys(v.provides ?? {}).length) this.formatPoints.set(v.id, { ...v.provides });
       for (const id of v.brings?.features ?? []) {
         this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
         if (v.header) this.headers.set(id, { own: [...(v.header.own ?? [])], kept: [...(v.header.kept ?? [])] });
@@ -534,6 +537,18 @@ export class HostFeatures {
       }
     }
     return out;
+  }
+
+  /**
+   * The contributions to one of a format's own points (0906: format-pandoc's `format-pandoc.callouts`, the callout kinds
+   * components add), from the features in use whose manifests name it, as `toCore`'s: a format runs no part of its own to
+   * gather them, so the host does, for what renders its documents. None for a point no format loaded provides in the
+   * token's major. Not guarded: what each is is as given, for the reader to check.
+   */
+  toFormat<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
+    const offered = this.formatPoints.get(point.id.slice(0, point.id.lastIndexOf('.')))?.[point.id];
+    if (offered === undefined || versionParts(offered as PointVersion).major !== point.version) return [];
+    return this.toCore(point);
   }
 
   /**

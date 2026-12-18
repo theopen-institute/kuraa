@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, ServicePoint, Budget, ContributionPoint, Contributed, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
+import { Json, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, ServicePoint, Budget, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
@@ -825,6 +825,15 @@ interface FormatsService {
      * page started): `editor` may say otherwise now. Returns how to stop.
      */
     onChange(fn: () => void): () => void;
+    /**
+     * The contributions of the page parts in use to one of a format's own contribution points (0906), its component's
+     * manifest providing it in the token's major (format-pandoc's `format-pandoc.callouts`, the callout kinds components
+     * add): a format runs no part of its own to gather them, so the page does, and what edits its documents hands them on
+     * (prosemirror-kit's `EditorContext.contributions`). From the parts whose manifests name the point, each guarded; none
+     * for a point no format here provides. Asked each time: what is in use may change.
+     * @since kuraa.formats 2.1
+     */
+    contributions?<T>(point: ContributionPoint<T>): Contributed<T>[];
 }
 /**
  * The formats' service in `kuraa.formats` 1 (0434 §2, §6): the same shape as 2's, a type's `editor` given whatever its
@@ -2922,7 +2931,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.1";
     readonly 'kuraa.rooms': "2.0";
-    readonly 'kuraa.formats': "2.0";
+    readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
 }>;

@@ -9,7 +9,10 @@
 //               last paragraph, whose it is, aligned right.
 //
 // The title's colour is a colour class (`.blue`), given its look by looks.ts, which runs after. The callouts and their
-// colours are format-pandoc's divs.ts's (the editor's), kept the same by a test.
+// colours are format-pandoc's (its contract's `readCallouts`, the editor's own reading): Quarto's five, and those the
+// workspace's components add (0906, `format-pandoc.callouts`, as the host gives them: `RendererContext.contributions`),
+// a hex colour's title in it in HTML and EPUB (looks.ts colours the theme's alone); any other `callout-<name>` a box of its
+// own, named by its class, in grey, as the editor draws it.
 //
 // And what the document makes where it is written (0499; the lists of figures and tables are crossrefs.ts's):
 //
@@ -20,20 +23,13 @@
 //
 // One with nothing in it and no heading before it is given the title the editor shows: Contents, References.
 import { DEFAULT_COLOURS } from '@kuraa-writer/theme-kit';
+import { BUILT_IN_CALLOUTS, calloutClass, type Callouts, type ShownCallout } from '@kuraa-writer/format-pandoc/contract';
 import type { LayoutFormat } from './layout.js';
 
 type Attr = [string, string[], [string, string][]];
 interface El { t: string; c?: unknown }
 type Inline = El;
 type Block = El;
-
-export const CALLOUTS: Readonly<Record<string, { label: string; colour: 'blue' | 'green' | 'orange' | 'red' | 'purple' }>> = Object.freeze({
-  note: { label: 'Note', colour: 'blue' },
-  tip: { label: 'Tip', colour: 'green' },
-  warning: { label: 'Warning', colour: 'orange' },
-  caution: { label: 'Caution', colour: 'red' },
-  important: { label: 'Important', colour: 'purple' },
-});
 
 const kv = (a: Attr, key: string) => a[2].find(([k]) => k === key)?.[1] ?? null;
 const words = (text: string): Inline[] => text.split(/(\s+)/).filter(Boolean).map((w) => (/^\s+$/.test(w) ? { t: 'Space' } : { t: 'Str', c: w }));
@@ -47,9 +43,24 @@ const isText = (b: Block | undefined): b is Block => !!b && (b.t === 'Para' || b
 /** Attributes without keys said in its words (a title, a name): HTML would show a `title` again as a tooltip. */
 const without = (a: Attr, ...keys: string[]): Attr => [a[0], a[1], a[2].filter(([k]) => !keys.includes(k))];
 
+/** A hex colour mixed with white, `share` of it: a hex colour's tint behind its box, as the editor's `color-mix` gives it. */
+function tint(hex: string, share: number): string {
+  const full = hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
+  const mix = (i: number) => Math.round(255 - (255 - parseInt(full.slice(i, i + 2), 16)) * share).toString(16).padStart(2, '0');
+  return `#${mix(1)}${mix(3)}${mix(5)}`;
+}
+
+/** A kind's colours as paper has them: a theme's light ones by its name, else its hex and a tint of it. */
+function coloursOf(kind: ShownCallout): { text: string; bg: string; named: string | null } {
+  if (kind.colour.startsWith('#')) return { text: kind.colour, bg: tint(kind.colour, 0.12), named: null };
+  const c = kind.colour as 'blue';
+  return { text: DEFAULT_COLOURS.light[`text-${c}`], bg: DEFAULT_COLOURS.light[`bg-${c}`], named: c };
+}
+
 /** A callout: its title line over its text, boxed in its colour. */
-function callout(attr: Attr, inner: Block[], type: string, format: LayoutFormat): Block[] {
-  const { label, colour } = CALLOUTS[type]!;
+function callout(attr: Attr, inner: Block[], kind: ShownCallout, format: LayoutFormat): Block[] {
+  const { label } = kind;
+  const { text, bg, named } = coloursOf(kind);
   let title: Inline[] = kv(attr, 'title') ? words(kv(attr, 'title')!) : [];
   // Quarto's other way: a heading it starts with is its title.
   if (!title.length && inner[0]?.t === 'Header') {
@@ -57,10 +68,10 @@ function callout(attr: Attr, inner: Block[], type: string, format: LayoutFormat)
     inner = inner.slice(1);
   }
   if (!title.length) title = words(label);
-  const head: Block = { t: 'Para', c: [{ t: 'Span', c: [['', [colour], []], [{ t: 'Strong', c: title }]] }] };
+  // A theme's colour by its class, given its look by looks.ts; a hex colour said in HTML and EPUB, which take a style.
+  const headAttr: Attr = named ? ['', [named], []] : ['', [], format === 'html' || format === 'epub' ? [['style', `color:${text}`]] : []];
+  const head: Block = { t: 'Para', c: [{ t: 'Span', c: [headAttr, [{ t: 'Strong', c: title }]] }] };
   attr = without(attr, 'title');
-  const text = DEFAULT_COLOURS.light[`text-${colour}`];
-  const bg = DEFAULT_COLOURS.light[`bg-${colour}`];
   if (format === 'html' || format === 'epub') {
     return [{ t: 'Div', c: [withStyle(attr, `border-left:3px solid ${text};background:${bg};padding:0.1em 1em;border-radius:3px;margin:1em 0`), [head, ...inner]] }];
   }
@@ -168,36 +179,44 @@ function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | 
   return [{ t: 'Div', c: [attr, inner] }];
 }
 
-function blocks(list: Block[], format: LayoutFormat, heads: Heading[]): Block[] {
-  return list.flatMap((b, i) => block(b, format, heads, list[i - 1]));
+/** What the blocks are shaped with: the format, the document's headings, and the callout kinds there are. */
+interface Shaping { format: LayoutFormat; heads: Heading[]; callouts: Callouts }
+
+function blocks(list: Block[], o: Shaping): Block[] {
+  return list.flatMap((b, i) => block(b, o, list[i - 1]));
 }
 
-function block(b: Block, format: LayoutFormat, heads: Heading[], before?: Block): Block[] {
+function block(b: Block, o: Shaping, before?: Block): Block[] {
+  const { format, heads } = o;
   switch (b.t) {
     case 'Div': {
       const [attr, inner0] = b.c as [Attr, Block[]];
-      const inner = blocks(inner0, format, heads);
+      const inner = blocks(inner0, o);
       if (isMade(attr)) return made(attr, inner, format, before, heads);
-      const type = attr[1].map((c) => /^callout-(\w+)$/.exec(c)?.[1]).find((t) => t && t in CALLOUTS);
-      if (type) return callout(attr, inner, type, format);
+      // Any kind by its class (0906): Quarto's, a component's, or one none here adds, as the editor reads it.
+      const type = calloutClass(attr[1]);
+      if (type) return callout(attr, inner, o.callouts.of(type), format);
       if (attr[1].includes('proof')) return proof(attr, inner, format);
       if (attr[1].includes('epigraph')) return epigraph(attr, inner, format);
       return [{ t: 'Div', c: [attr, inner] }];
     }
     case 'BlockQuote':
-      return [{ t: 'BlockQuote', c: blocks(b.c as Block[], format, heads) }];
+      return [{ t: 'BlockQuote', c: blocks(b.c as Block[], o) }];
     case 'BulletList':
-      return [{ t: 'BulletList', c: (b.c as Block[][]).map((item) => blocks(item, format, heads)) }];
+      return [{ t: 'BulletList', c: (b.c as Block[][]).map((item) => blocks(item, o)) }];
     case 'OrderedList': {
       const c = b.c as [unknown, Block[][]];
-      return [{ t: 'OrderedList', c: [c[0], c[1].map((item) => blocks(item, format, heads))] }];
+      return [{ t: 'OrderedList', c: [c[0], c[1].map((item) => blocks(item, o))] }];
     }
     default:
       return [b];
   }
 }
 
-/** pandoc's tree with its callouts, proofs and epigraphs given their look in the format, and what it makes made. */
-export function shapeBlocks(tree: { blocks?: Block[] }, format: LayoutFormat): void {
-  if (Array.isArray(tree.blocks)) tree.blocks = blocks(tree.blocks, format, headingsOf(tree.blocks));
+/**
+ * pandoc's tree with its callouts, proofs and epigraphs given their look in the format, and what it makes made; the
+ * callout kinds those there are (0906: Quarto's alone where none is given).
+ */
+export function shapeBlocks(tree: { blocks?: Block[] }, format: LayoutFormat, callouts: Callouts = BUILT_IN_CALLOUTS): void {
+  if (Array.isArray(tree.blocks)) tree.blocks = blocks(tree.blocks, { format, heads: headingsOf(tree.blocks), callouts });
 }

@@ -113,8 +113,9 @@ export const POINTS = Object.freeze({
   // renderers draw in it (0423 §4, formats.ts): page parts', by name; 1.1 a page half by its type (`format(type)`, 0428
   // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5). 2.0 (0434
   // §6): without a type's editor module (`editor`, ProseMirror's), now `kuraa.prosemirror`'s; 1.1 served, a component
-  // naming it given the module as before (src/translate/kuraa-formats-1.ts).
-  'kuraa.formats': '2.0', // service point
+  // naming it given the module as before (src/translate/kuraa-formats-1.ts). 2.1 (0906): the contributions to a format's
+  // own points (`contributions`), for what edits its documents to hand on.
+  'kuraa.formats': '2.1', // service point
   // kuraa.blocks 1.1 (0475): what a renderer needs downloaded (`needs`, `fetch`), and a block changed from its drawing
   // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
   'kuraa.blocks': '1.2', // service point

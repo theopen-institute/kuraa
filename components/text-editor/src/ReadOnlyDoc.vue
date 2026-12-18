@@ -27,6 +27,8 @@ const props = defineProps<{
   blocks?: BlocksService | null;
   /** The questions its format's editor module asks, as the editor's part's window asks them. */
   questions: Questions;
+  /** The contributions to its format's own points (0906: the callout kinds components add), handed on to its editor module. */
+  contributions?: EditorContext['contributions'];
   /** What features show on it (0082: a past version, with what was kept beside it then): their plugins, and how to let go of them. */
   extend?: (doc: PMNode) => { plugins: Plugin[]; destroy(): void };
   /**
@@ -61,8 +63,8 @@ function render() {
   const { type, text, path, formatEditor } = props;
   const layout = type.lines;
   const ctx = props.editable
-    ? editorContext(type, props.questions, { history: { undo: nothing, redo: nothing }, isRemote: () => false, path, ...(props.typing ? { typing: props.typing } : {}) })
-    : editorContext(type, props.questions);
+    ? editorContext(type, props.questions, { history: { undo: nothing, redo: nothing }, isRemote: () => false, path, ...(props.typing ? { typing: props.typing } : {}) }, props.contributions)
+    : editorContext(type, props.questions, undefined, props.contributions);
   base = type.parse(text).doc;
   const doc = was?.doc ?? base;
   language = null;

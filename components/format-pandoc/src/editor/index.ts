@@ -29,7 +29,7 @@ import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 import { markerPlugin } from './markers.js';
 import { texDefinitions } from './math.js';
 import { crossrefPlugin } from './crossrefs.js';
-import { divOnEnter } from './blockdivs.js';
+import { calloutsOf, divOnEnterWith } from './blockdivs.js';
 import { definitionEnter, definitionRule } from './deflists.js';
 
 export { arrangeNotes } from './notes.js';
@@ -313,7 +313,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     'Mod-Alt-c': setBlockType(n.code_block!),
     'Mod-Alt-t': insertTable,
     ...notes.keys,
-    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnter, mathOnEnter(schema), ...tableEnter, definitionEnter, splitTask(splitListItem(n.list_item!))),
+    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnterWith(() => calloutsOf(ctx)), mathOnEnter(schema), ...tableEnter, definitionEnter, splitTask(splitListItem(n.list_item!))),
     'Shift-Enter': chainCommands(
       (state, dispatch, view) => (notes.inNote(state) ? newParagraph(state, dispatch, view) : false),
       exitCode,
@@ -450,7 +450,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     }),
     commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path), editLink: editLink(ctx.schema, ctx) }),
     // The formatting bar on a touch screen (0315): its buttons do what the keys do.
-    bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext))),
+    bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext), calloutsOf(ctx))),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],
   };
 }

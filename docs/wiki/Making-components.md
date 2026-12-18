@@ -144,7 +144,7 @@ component that names it.
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
-| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.callouts` (`CALLOUT_KINDS`: a kind of callout, and `readCallouts`, the one reading of them, the editor's and the renders'); `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
@@ -282,7 +282,32 @@ draws none of them. A format built on Pandoc's Markdown builds on format-pandoc'
 `createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Its header's form and Source
 view's look it has from format-pandoc's page service, which format-pandoc's page half offers (`services`) and draws:
 `ctx.service(PANDOC_PAGE)` (`format-pandoc.page`, named in `uses`) in its `headerForm` and its `source`, whose context
-gives the services formats offer each other. Since format 4.0 a format's
+gives the services formats offer each other.
+
+A component adds a **kind of callout** at format-pandoc's contribution point `format-pandoc.callouts` 1.0
+([decision 0906](../decisions/0906-callout-kinds-components-add.md)), from its page part (for the editor) and its host
+part (for Kuraa's renders), naming the point in `uses`:
+
+```ts
+import { CALLOUT_KINDS } from '@kuraa-writer/format-pandoc/contract';
+
+const KINDS = { kinds: [{ name: 'claude', label: 'Claude', colour: '#c15f3c', icon: [['circle', { cx: 12, cy: 12, r: 9 }]] }] };
+contribute(CALLOUT_KINDS, KINDS);
+```
+
+A kind is data, checked and never run: its `name` is its class (`::: {.callout-claude}`) and the word that makes one
+(`::: claude` and Enter): lowercase letters, digits and hyphens, not one of Quarto's five (note, tip, warning, caution,
+important), which cannot be changed, nor a word `:::` makes already (theorem, proof…). Its `label` is its head where the
+box has no title, and its name among the formatting bar's **Box** choices, after Quarto's; its `colour` one of the
+theme's (`gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `red`: it follows a light or dark theme)
+or a hex colour; its `icon`, optional, Lucide's form (`IconNode`: shapes and their geometry alone; else a speech bubble).
+One that will not do is left out, said in the console (the editor) or the render's log, with why; a name two components
+give is the first's. A document naming a kind no component here adds still opens: a box in grey named by its class,
+its text and its Markdown as written. Quarto and Pandoc outside Kuraa know only their five, and show any other as a
+plain div. A format runs no part of its own, so the core gathers the contributions to a format's own points for it:
+the page hands them to its editor module (`EditorContext.contributions`, `kuraa.prosemirror` 1.8, from the formats'
+service's `contributions`, `kuraa.formats` 2.1), the host to what renders its documents (`RendererContext.contributions`,
+`kuraa.run.renderers` 1.1). Since format 4.0 a format's
 manifest requires `kuraa.format` 4.0, and its peer is `@kuraa-writer/format-kit` `>=5.0.0`; one with an editor module
 requires `kuraa.prosemirror` 1.0 too, its peer `@kuraa-writer/prosemirror-kit` `>=1.0.0`.
 

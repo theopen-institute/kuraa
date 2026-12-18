@@ -1314,6 +1314,10 @@ button.device-tag:disabled { cursor: progress; }
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
 /* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */
+/* The band the crumbs are over, along the window's top: the window dragged by it (its height the formatting bar's
+   room above it, else the page's clear top). */
+.crumbs-band { position: absolute; top: 0; left: 0; right: 0; height: var(--page-top-clear, 38px); z-index: 14; }
+.centre-stack:has(> .format-bar-place > *) > .crumbs-band { height: 38px; }
 .pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: var(--sp-2); }
 .pane-history button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); }
 .pane-history button svg { display: block; }

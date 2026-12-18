@@ -308,8 +308,8 @@ async function leave(w: YourServerAbout['workspaces'][number]) {
   if (!(await askConfirm(T.leaveAsk(w.name, props.server.name), T.leave.replace(/…$/, ''), true))) return;
   void act(async () => {
     await props.hub.servers.yourServerLeave(props.server.key, w.id);
+    // Said by its row, gone or taken out, not by a line below them all (0876: said where it happens).
     about.value = await props.hub.servers.yourServerAbout(props.server.key).catch(() => about.value);
-    return T.left(w.name);
   }, 'standing');
 }
 

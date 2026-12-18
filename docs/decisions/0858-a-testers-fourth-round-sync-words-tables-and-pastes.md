@@ -5,6 +5,10 @@ changes: [0159, 0412, 0666]
 ---
 # 0858 · A tester's fourth round: syncing's words, a table's columns, pastes and folders
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-16), from a tester's fourth round (0853 and 0857 have the rest of it); built.**
 The last of the round's reports, each friction more than a fault: what the light and the closing page say of syncing,
 a server's copy's size, a table's columns, a paste from Google Docs, and opening a folder. (A server's device named by

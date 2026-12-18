@@ -127,22 +127,8 @@ export const peopleStrings = {
     comeBack: 'Sign in again…',
     /** Out with no way back in (0138): this copy founded again alone (0740). */
     foundAloneAbout: 'Or claim ownership of it from this copy: a new beginning of it with you its owner, history and all, which the others may join.',
-    /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
-    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
-    /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
-    waitingLink: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
-    /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
+    /** Beside it (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
-    waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
-    /** 0747: waiting, and the fresh start not followed is this person's, or someone's by name. */
-    waitingYours: 'Kuraa no longer counts you as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.',
-    /** Beneath it: why, and what Claim ownership… does; doing nothing is the other choice. */
-    waitingYoursWhy: 'Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with, listed below.',
-    waitingYoursClaim: 'Claim ownership… makes you its owner, from a new beginning: your files and history stay, and you invite the others again by a new link. Until then, it stays as it is.',
-    /** 0813: beneath the claim, the case where it was claimed already, on another device of this person's. */
-    waitingYoursElsewhere: (rejoin: boolean) => `Claimed it already on another device? Then don’t claim it again here, which would make a second beginning of it. On that device, choose Invite people…, and paste the link here${rejoin ? ' with Join again….' : ' in Add a workspace….'}`,
-    waitingStartedBy: (name: string) => `Kuraa no longer counts ${name} as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.`,
-    waitingStartedByWhy: (name: string, rejoin: boolean) => `Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with. Once ${name} claims ownership, they send you a new invite link${rejoin ? ': choose Join again and paste it there.' : '.'}`,
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}: none of the owner’s devices has seen them yet. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledAwaiting: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}: one the owner’s device placed in the order has not arrived here yet.`,
@@ -458,7 +444,8 @@ export const peopleStrings = {
     whatTitle: 'What a claim is',
     what: 'Claiming ownership doesn’t change this workspace. It starts a new beginning of it, with you its owner. Your copy leaves this workspace for good and never syncs with it again. Everyone else stays where they are, unless they choose to move their copy over to yours.',
     notIn: 'Your copy isn’t in this workspace now, so nothing changes there. Your claim starts a new beginning of it, with you its owner. Everyone in it stays where they are, unless they choose to move their copy over to yours.',
-    waiting: 'This workspace was made by an older Kuraa and waits for its owner. Claiming it starts it anew with you its owner, from nothing: no one else is in it until they join.',
+    /** No policy here to claim a place in (no genesis, 0915): the claim begins it with you its owner. */
+    waiting: 'This copy has no record yet of who is in the workspace. Claiming it starts it with you its owner: no one else is in it until they join.',
     ownerSeen: (owner: string, seen: string) => `${owner} owns it. Their devices were last seen ${seen}.`,
     ownerOnline: (owner: string) => `${owner} owns it. A device of theirs is online now.`,
     ownerNotSeen: (owner: string) => `${owner} owns it. This device has never seen a device of theirs.`,

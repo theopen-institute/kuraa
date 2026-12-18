@@ -49,11 +49,10 @@ describe('a workspace’s health', () => {
     ]);
   });
 
-  it('says changes not settled for long, one placed that has not come, and waiting (0903)', () => {
+  it('says changes not settled for long, and one placed that has not come (0903)', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 10 * 60_000, waitingFor: null } }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettled(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledAwaiting(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
-    expect(healthLines(facts({ peers: peers({ waiting: { mayBegin: true } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.waiting, where: 'people' }]);
   });
 
   it('says what the sync light says, the failing first', () => {

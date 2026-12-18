@@ -12,13 +12,10 @@
 // them, parents first, then by hash (linearOrder). So every device holding the
 // same order reaches the same policy, whatever order the operations arrived in.
 //
-// - genesis: the first, naming the workspace's first admin, its owner; and right after it, made by the same device,
-//   the start (below) every policy is judged from (0712). A workspace is pinned to its start (`kuraa.genesis`, and
-//   every invite link carries it): nothing else counts. One pinned to a genesis with no start was made by a Kuraa
-//   from before 0712, and is judged no more: it waits for its owner, as its genesis names them, to begin it again
-//   (Policy.waiting).
-// - start (0712): the owner's word for the policy as it stands, from which it is judged by one set of rules: what
-//   comes before it is not judged again (start.ts).
+// - genesis: the first, carrying the policy as its founder signs it (0915: its owner, groups, permissions, spaces,
+//   servers, keys dropped, publications, sealed or not), from which every device judges what follows by one set of
+//   rules (0712). A workspace is pinned to its genesis (`kuraa.genesis`, and every invite link carries it): nothing
+//   else counts.
 // - grant, revoke: a person put in a group (as admin or member) or taken out.
 //   An admin of the group, or of the workspace, may. Taking someone out of the
 //   workspace takes them out of every group. Anyone may leave a group.
@@ -253,13 +250,11 @@ export interface PolicyParts {
   sealed?: boolean;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: boolean;
-  /** Its sealed work carried on refs of its own (0868), as its start says. */
+  /** Its sealed work carried on refs of its own (0868), as its genesis says. */
   sealedRefs?: boolean;
-  /** Pinned to a genesis with no start (0712, step 5): judged no more, it waits for its owner to begin it again. */
-  waiting?: boolean;
   /** Pages published (0268), by ID. */
   publications?: Map<string, Publication>;
-  /** Their IDs unpublished, gone for good (0268): said again in a fresh start (0712). */
+  /** Their IDs unpublished, gone for good (0268): said again by a genesis founded again (0915). */
   unpublished?: Set<string>;
 }
 
@@ -289,13 +284,8 @@ export class Policy {
    * everything anyway (0110).
    */
   readonly ownerReads: boolean;
-  /** Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): as its start says, sealed alone. */
+  /** Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): as its genesis says, sealed alone. */
   readonly sealedRefs: boolean;
-  /**
-   * Pinned to a genesis with no start (0712, step 5): a workspace from before 0712, judged no more. Its owner, as its
-   * genesis names them, alone is in it, so their devices still pass a start on; it waits for them to begin it again.
-   */
-  readonly waiting: boolean;
   /** Pages published (0268), by ID: those not unpublished. */
   readonly publications: Map<string, Publication>;
   readonly unpublished: Set<string>;
@@ -317,7 +307,6 @@ export class Policy {
     this.unlinked = p.unlinked ?? new Set();
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
-    this.waiting = p.waiting === true;
     this.sealed = p.sealed === true;
     this.ownerReads = this.sealed && p.ownerReads === true;
     this.sealedRefs = this.sealed && p.sealedRefs === true;

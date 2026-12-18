@@ -11,8 +11,8 @@ import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { startHost } from './kuraa-host.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { evaluate, startAfter } from './policyOf.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
 
@@ -54,9 +54,8 @@ function policy(...ops: PolicyOp[]) {
   const entries: PolicyEntry[] = [];
   const add = (op: PolicyOp, by: typeof ada) => entries.push(makeOp(WS, op, op.t === 'genesis' ? [] : evaluate(entries, ctx()).heads, by.key));
   const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
-  add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
-  entries.push(startAfter(WS, entries[0]!, ada.key));
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  add({ t: 'genesis', state: firstState(ada.id) }, ada);
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
   for (const op of ops) add(op, ada);
   return { policy: evaluate(entries, ctx()), known: new Set(entries.map((e) => e.id)), personOf, nameOf: (id: string) => (id === bo.id ? 'Bo' : 'Ada') };

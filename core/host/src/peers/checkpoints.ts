@@ -56,7 +56,7 @@ export interface Chain {
 }
 
 /** Whether an operation placed could change who owns the workspace (the policy judged again after it: readChain). */
-const changesOwner = (r: MemberRecord) => r.kind === 'policy' && (r.op?.t === 'genesis' || r.op?.t === 'start' || r.op?.t === 'owner');
+const changesOwner = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner');
 
 /**
  * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): the longest valid chain from

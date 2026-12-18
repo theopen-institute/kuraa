@@ -39,11 +39,10 @@ import { edSigner } from '../src/peers/keyKinds.js';
 import { recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { firstState } from '../src/peers/start.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -92,10 +91,9 @@ function again(held: MemberRecord, heads: string[], policyHeads: string[], by: K
 
 // The workspace: Ada's genesis and its start (0712), Ada the owner, Bo an admin, Cy a member; Dee not in.
 const byFirst = <T,>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : 1);
-const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop.signing);
-const startState = { ...firstState(ada.id), groups: [[WORKSPACE, ([[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'member']] as [string, Role][]).sort(byFirst)]] as [string, [string, Role][]][] };
-const start = makeOp(WS, { t: 'start', from: genesis.id, state: startState }, [genesis.id], laptop.signing);
-const PIN = start.id;
+const genesisState = { ...firstState(ada.id), groups: [[WORKSPACE, ([[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'member']] as [string, Role][]).sort(byFirst)]] as [string, [string, Role][]][] };
+const genesis = makeOp(WS, { t: 'genesis', state: genesisState }, [], laptop.signing);
+const PIN = genesis.id;
 /**
  * What every device holds at first, passed on by a device of no one's (as a workspace's records reach a device joining):
  * so none of it is any of the three's own, which each keeps whatever its maker's share (0793).
@@ -106,7 +104,7 @@ function beginning(): MemberRecord[] {
     ...people.map((p) => keyEventOf(p.id, p.icp, relay)),
     stated(laptop, ada, ada.key, relay), stated(phone, ada, ada.key, relay), stated(boDevice, bo, bo.key, relay),
     signsOf(laptop), signsOf(phone), signsOf(boDevice),
-    opOf(genesis, relay), opOf(start, relay),
+    opOf(genesis, relay),
   ];
 }
 

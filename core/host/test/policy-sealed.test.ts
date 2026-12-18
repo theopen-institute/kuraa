@@ -3,11 +3,11 @@
 // adds whom it names only once a reader agrees, saying it again. Before the marker, as ever.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { firstState, makeOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { foundedState, startStateOf } from '../src/peers/start.js';
-import { minProtocolFor, PROTOCOL, protocolsMeet } from '../src/peers/link.js';
-import { evaluate, startAfter } from './policyOf.js';
+import { foundedState, genesisStateOf } from '../src/peers/founding.js';
+import { minProtocolFor, PROTOCOL, protocolsMeet, SEALED_PROTOCOL } from '../src/peers/link.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -17,7 +17,7 @@ function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const now = () => evaluate(entries, { workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const now = () => evaluate(entries, { workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const add = (op: PolicyOp, key: Key) => {
     const e = makeOp(WS, op, op.t === 'genesis' ? [] : now().heads, key);
     entries.push(e);
@@ -29,7 +29,7 @@ function history() {
     return p;
   };
   const O = person();
-  entries.push(startAfter(WS, add({ t: 'genesis', admins: [O.id], legacy: false }, O.key), O.key));
+  add({ t: 'genesis', state: firstState(O.id) }, O.key);
   /** A space of its maker's (a nonce of its own): its ID. */
   const space = (by: { key: Key; id: string }, audience: string[]) => {
     const nonce = crypto.randomBytes(16).toString('hex');
@@ -63,10 +63,11 @@ describe('the sealed marker (0073, Decided 15)', () => {
     expect(h.now().sealed).toBe(true);
   });
 
-  it('turns away, in a sealed workspace alone, a device that does not know it', () => {
-    const before = { protocol: 24, min: 24 };
-    expect(protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(false) }, before)).toBe(true);
+  it('turns away, in a sealed workspace, a device that does not know it: its floor never below the marker’s protocol, nor the floor everywhere', () => {
+    const before = { protocol: SEALED_PROTOCOL - 1, min: SEALED_PROTOCOL - 1 };
     expect(protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(true) }, before)).toBe(false);
+    expect(minProtocolFor(true)).toBeGreaterThanOrEqual(SEALED_PROTOCOL);
+    expect(minProtocolFor(true)).toBeGreaterThanOrEqual(minProtocolFor(false));
     expect(protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(true) }, { protocol: PROTOCOL, min: minProtocolFor(false) })).toBe(true);
   });
 
@@ -133,16 +134,16 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     expect([...h.now().audienceReaders(s)].sort()).toEqual([B.id, C.id].sort());
   });
 
-  it('a fresh start says the marker and what readers agreed to, and is judged the same from it', () => {
+  it('a genesis founded again says the marker and what readers agreed to, and is judged the same from it', () => {
     const { h, B, C } = workspace();
     const s = h.space(B, [B.id]);
     h.add({ t: 'sealed' }, h.O.key);
     h.say(s, [B.id, C.id], h.O);
-    const state = startStateOf(h.now());
+    const state = genesisStateOf(h.now());
     expect(state.sealed).toBe(true);
     expect(state.spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [B.id, C.id].sort(), by: B.id, agreed: [B.id] });
-    const start = makeOp(WS, { t: 'start', from: h.entries[0]!.id, state }, [h.entries[0]!.id], h.O.key);
-    const p = evaluateInOrder(linearOrder([h.entries[0]!, start]), { workspace: WS, pin: start.id, personOf: h.personOf });
+    const genesis = makeOp(WS, { t: 'genesis', state }, [], h.O.key);
+    const p = evaluateInOrder(linearOrder([genesis]), { workspace: WS, pin: genesis.id, personOf: h.personOf });
     expect(p.sealed).toBe(true);
     expect([...p.audienceReaders(s)]).toEqual([B.id]);
     expect([...p.proposed(s)]).toEqual([C.id]);
@@ -157,9 +158,8 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     const state = foundedState(h.now(), A.id, h.O.id);
     expect(state.sealed).toBe(true);
     expect(state.spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [A.id, B.id, C.id].sort(), by: A.id, agreed: [B.id, C.id].sort() });
-    const genesis = makeOp(WS, { t: 'genesis', admins: [A.id], legacy: false }, [], A.key);
-    const start = makeOp(WS, { t: 'start', from: genesis.id, state }, [genesis.id], A.key);
-    const p = evaluateInOrder(linearOrder([genesis, start]), { workspace: WS, pin: start.id, personOf: h.personOf });
+    const genesis = makeOp(WS, { t: 'genesis', state }, [], A.key);
+    const p = evaluateInOrder(linearOrder([genesis]), { workspace: WS, pin: genesis.id, personOf: h.personOf });
     expect(p.sealed).toBe(true);
     expect([...p.proposed(s)]).toEqual([A.id]);
     // Founded alone by its owner, nothing waits: as it was.
@@ -255,15 +255,15 @@ describe('readers only (0073, step 5)', () => {
     expect(p.mayRead(h.O.id, theirs)).toBe(true);
   });
 
-  it('a fresh start says the rule; founded again by someone else, the owner as an audience waits for a reader’s yes', () => {
+  it('a genesis founded again says the rule; founded again by someone else, the owner as an audience waits for a reader’s yes', () => {
     const { h, A, B } = workspace();
     h.add({ t: 'sealed' }, h.O.key);
     h.add({ t: 'owner-reads', on: true }, h.O.key);
     const s = h.space(B, [B.id]);
-    const state = startStateOf(h.now());
+    const state = genesisStateOf(h.now());
     expect(state.ownerReads).toBe(true);
-    const start = makeOp(WS, { t: 'start', from: h.entries[0]!.id, state }, [h.entries[0]!.id], h.O.key);
-    const p = evaluateInOrder(linearOrder([h.entries[0]!, start]), { workspace: WS, pin: start.id, personOf: h.personOf });
+    const genesis = makeOp(WS, { t: 'genesis', state }, [], h.O.key);
+    const p = evaluateInOrder(linearOrder([genesis]), { workspace: WS, pin: genesis.id, personOf: h.personOf });
     expect(p.ownerReads).toBe(true);
     expect(p.mayRead(h.O.id, s)).toBe(true);
     const again = foundedState(h.now(), A.id, h.O.id);

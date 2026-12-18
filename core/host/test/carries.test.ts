@@ -307,7 +307,7 @@ describe('each carry in the list', () => {
     writeFileSync(join(state, 'base', 'db'), 'x');
     writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length - 1, records: order }));
     const settledOps = order.slice(0, -1).filter((r) => r.kind === 'policy').map(recordKey);
-    expect(settledOps).toHaveLength(2);
+    expect(settledOps).toHaveLength(1);
     // Nothing written over the base's order while it is there (checkpointing.ts).
     expect(await checkpointing.writeNow()).toBeNull();
     expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);

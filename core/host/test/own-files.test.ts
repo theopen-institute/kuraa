@@ -10,8 +10,8 @@ import crypto from 'hypercore-crypto';
 import { commitSigned } from '../src/signing.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { Policy } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { evaluate, startAfter } from './policyOf.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
 
@@ -30,10 +30,9 @@ const BO_FILE = `notes.md.annotations/@${bo.id}.jsonld`;
 function policy(...ops: PolicyOp[]) {
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const add = (op: PolicyOp) => entries.push(makeOp(WS, op, op.t === 'genesis' ? [] : evaluate(entries, ctx()).heads, ada.key));
-  add({ t: 'genesis', admins: [ada.id], legacy: false });
-  entries.push(startAfter(WS, entries[0]!, ada.key));
+  add({ t: 'genesis', state: firstState(ada.id) });
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   for (const op of ops) add(op);
   return { policy: evaluate(entries, ctx()), known: new Set(entries.map((e) => e.id)), personOf, nameOf: (id: string) => (id === bo.id ? 'Bo' : 'Ada') };

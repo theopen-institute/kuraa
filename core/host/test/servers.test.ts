@@ -3,9 +3,9 @@
 // changing nothing, acting in nothing, taken out by the owner's drop of its key.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, startAfter } from './policyOf.js';
+import { evaluate, joinOp } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -24,16 +24,15 @@ const ISSUER = 'ee'.repeat(32);
 
 function history() {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
     entries.push(e);
     return e;
   };
-  // Its genesis, and its start (0712), which joins name.
-  const genesis = startAfter(WS, add({ t: 'genesis', admins: [ada.id], legacy: false }, ada), ada.key);
-  entries.push(genesis);
+  // Its genesis, which joins name.
+  const genesis = add({ t: 'genesis', state: firstState(ada.id) }, ada);
   /** `who` joins by a link `granter` made, let in by `admitter`'s device first. */
   const join = (who: { key: Key }, granter: { key: Key }, o: { link?: string; role?: JoinRole; once?: boolean; admitter?: { key: Key } | null; parents?: string[] } = {}) => {
     const link = o.link ?? crypto.randomBytes(8).toString('hex');

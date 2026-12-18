@@ -80,8 +80,7 @@ describe('Claim ownership… offered to anyone but the owner (0753, 0876, 0902)'
     expect(mayClaim(info(bo))).toBe(true);
   });
 
-  it('not where there are no people to claim it from, nor where People offers it, waiting to begin again', () => {
+  it('not where there are no people to claim it from', () => {
     expect(mayClaim(info(bo, { people: undefined }))).toBe(false);
-    expect(mayClaim(info(bo, { waiting: { mayBegin: false } }))).toBe(false);
   });
 });

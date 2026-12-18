@@ -5,6 +5,10 @@ changes: [0121, 0712]
 ---
 # 0819 · A fresh start held whole by its genesis
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0915](0915-the-genesis-carries-its-state.md).
+<!-- /made -->
+
 The owner's settings stopped coming in from their iPhone on 13 December: every round, the computer logged *iphone's
 work on master is waiting for the workspace's policy (8e6ef188) before bringing this work in*, though its own commits
 named that same operation, the settings' fresh start (0712).

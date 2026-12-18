@@ -307,7 +307,6 @@ export const settingsStrings = {
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices keep this workspace: no one else is in it, and no server or personal backup holds a copy. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy somewhere else.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
-    waiting: 'It is waiting for its owner to begin it again.',
     unsettled: message('Changes to who is in it have not settled since {since}: none of the owner’s devices has seen them.', 'since'),
     unsettledAwaiting: message('Changes to who is in it have not settled since {since}: one the owner’s device placed has not arrived here.', 'since'),
     tooLarge: 'Changes to who is in it are no longer taken here: its records grew too large to work out.',

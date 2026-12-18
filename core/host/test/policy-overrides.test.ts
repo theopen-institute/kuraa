@@ -5,9 +5,9 @@
 // parents falls where it came, after what was made before it (with no base, where its ID puts it: 0616).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder } from '../src/peers/judging.js';
-import { joinOp as boundJoin, startAfter } from './policyOf.js';
+import { joinOp as boundJoin } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -18,7 +18,7 @@ function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key, parents?: string[]) => {
     const e = makeOp(WS, op, parents ?? (op.t === 'genesis' ? [] : now().heads), key);
@@ -31,10 +31,8 @@ function history() {
     return p;
   };
   const O = person();
-  const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  const start = startAfter(WS, genesis, O.key);
-  entries.push(start);
-  return { entries, now, add, person, O, genesis: start };
+  const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
+  return { entries, now, add, person, O, genesis };
 }
 
 describe('the rules of 0121: who may override whom', () => {

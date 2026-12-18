@@ -16,8 +16,12 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 export type JoinRole = Role | 'server';
 
 export type PolicyOp =
-  /** `legacy`: always false, as every genesis has said since 0066 (0163: workspaces from before are no longer read). */
-  | { t: 'genesis'; admins: string[]; legacy: false }
+  /**
+   * The first operation (0066), and what the policy is judged from (0915): the workspace's policy as its founder signs
+   * it, its owner the state's, from which every device judges what follows by one set of rules (0712). A device pins
+   * it (`kuraa.genesis`), and every invite link names it: nothing else counts.
+   */
+  | { t: 'genesis'; state: GenesisState }
   | { t: 'grant'; group: string; who: string; role: Role }
   | { t: 'revoke'; group: string; who: string; cutoff?: string[] }
   | {
@@ -62,19 +66,27 @@ export type PolicyOp =
    * Its sealed work carried on refs of its own from now on (0868, *Tried first* 6): the owner's word, in a sealed
    * workspace, that switches it as a start that chose it is; once said, said for good.
    */
-  | { t: 'sealed-refs' }
-  /**
-   * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
-   * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
-   * pins a genesis: nothing before it is judged again.
-   */
-  | { t: 'start'; from: string; state: StartState };
+  | { t: 'sealed-refs' };
+
+// TRANSITION(0915, until 0.36): the two operations a workspace from before began with, read as the one genesis.
+/**
+ * The forms a workspace from before was signed in (0712): a genesis naming its first admin, its owner, and after it a
+ * fresh start from that genesis saying the policy as it stood, which every device pinned. Still read, as the records
+ * hold them signed; judged as one genesis (readEntry): the start as a genesis with its state and no parents, its ID its
+ * own; a genesis of the old form as one whose state is its owner alone (firstState).
+ */
+export type OldOp =
+  | { t: 'genesis'; admins: string[]; legacy: false }
+  | { t: 'start'; from: string; state: GenesisState };
+
+/** An operation as a record holds it, signed: today's, or a form from before (OldOp). What judging reads is a PolicyOp (readEntry). */
+export type SignedOp = PolicyOp | OldOp;
 
 /**
- * A workspace's policy as a fresh start says it (0712): each list sorted, so that it is said one way. Links are not in
- * it: every link made before it names the genesis it went on from, and lets no one in after it.
+ * A workspace's policy as its genesis says it (0915; 0712's start): each list sorted, so that it is said one way. Links
+ * are not in it: every link names the genesis it was made under.
  */
-export interface StartState {
+export interface GenesisState {
   owner: string;
   /** Each group, and its people and groups by role. */
   groups: [string, [string, Role][]][];
@@ -92,10 +104,14 @@ export interface StartState {
   publications: Publication[];
   /** Publications' IDs unpublished, gone for good (0268). */
   unpublished: string[];
-  /** The base its order goes on in (0504), as the owner names it (0712: never chosen by a clock); none, none yet. */
+  /** TRANSITION(0915, until 0.36): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
   base?: string;
-  /** Sealed (0073, *Decided* 15). */
-  sealed?: true;
+  /**
+   * Sealed (0073, *Decided* 15): `true`, sealed as it was founded; `false`, founded unsealed by its owner's choice (0914,
+   * reserved here: nothing writes it yet); absent, not said (a genesis carried from a start of before), so the owner's
+   * device seals it as it opens (0778).
+   */
+  sealed?: boolean;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: true;
   /**
@@ -105,21 +121,26 @@ export interface StartState {
   sealedRefs?: true;
 }
 
-/** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
-export function startStateText(s: StartState): string {
+/** A workspace's first state (0712, step 5; 0915): its owner its one admin, nothing else said yet. */
+export const firstState = (owner: string): GenesisState => ({
+  owner, groups: [[WORKSPACE, [[owner, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [],
+});
+
+/** A genesis's state as it is signed: its fields in one order, so that every device reads the same text. */
+export function stateText(s: GenesisState): string {
   const perm = (p: Perm) => ({ ...(p.write ? { write: p.write } : {}), ...(p.read ? { read: p.read } : {}), ...(p.space ? { space: p.space } : {}) });
   const publication = (p: Publication) => ({ id: p.id, path: p.path, space: p.space, version: p.version, kind: p.kind, by: p.by, op: p.op });
   return JSON.stringify({
     owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by, ...(x.agreed ? { agreed: x.agreed } : {}) }]),
     servers: s.servers, dropped: s.dropped, cutoffs: s.cutoffs, takenOut: s.takenOut, publications: s.publications.map(publication), unpublished: s.unpublished,
     ...(s.base ? { base: s.base } : {}),
-    ...(s.sealed ? { sealed: true } : {}),
+    ...(s.sealed !== undefined ? { sealed: s.sealed } : {}),
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
   });
 }
 
-/** A policy operation as a record carries it (records.ts, kind `policy`). */
+/** A policy operation as judging reads it (records.ts, kind `policy`: readEntry). */
 export interface PolicyEntry {
   /** Its hash (opHash): what operations after it name as parents. */
   id: string;
@@ -130,13 +151,31 @@ export interface PolicyEntry {
   proof: string;
 }
 
+/** An operation as its signer made it and a record holds it (SignedOp): what its hash and signature are checked on. */
+export interface SignedEntry extends Omit<PolicyEntry, 'op'> {
+  op: SignedOp;
+}
+
+/**
+ * The operation judging reads (0915): as signed, but for the forms from before (OldOp), read as the one genesis: a
+ * start as a genesis with its state and no parents (its ID its own, so what names it still does), a genesis of the old
+ * form as one whose state is its owner alone. TRANSITION(0915, until 0.36): the conversion.
+ */
+export function readEntry(e: SignedEntry): PolicyEntry {
+  const op = e.op;
+  if (op.t === 'start') return { ...e, op: { t: 'genesis', state: op.state }, parents: [] };
+  if (op.t === 'genesis' && 'admins' in op) return { ...e, op: { t: 'genesis', state: firstState(op.admins[0] ?? '') } };
+  return { ...e, op };
+}
+
 const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** Whether a name is one a group can have. */
 export const isGroupName = (name: string) => groupName.test(name);
 
-function encodeOp(op: PolicyOp): string {
+function encodeOp(op: SignedOp): string {
   switch (op.t) {
-    case 'genesis': return signedText('genesis', signedList(op.admins), '');
+    // TRANSITION(0915, until 0.36): a genesis of the old form, by its admins.
+    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
@@ -152,7 +191,8 @@ function encodeOp(op: PolicyOp): string {
     case 'sealed': return signedText('sealed');
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
     case 'sealed-refs': return signedText('sealed-refs');
-    case 'start': return signedText('start', op.from, startStateText(op.state));
+    // TRANSITION(0915, until 0.36): a start from before.
+    case 'start': return signedText('start', op.from, stateText(op.state));
   }
 }
 
@@ -161,11 +201,11 @@ function encodeOp(op: PolicyOp): string {
  * (0361): how many there are is told by its kind, and an optional one at its end (a cutoff, a space) by its form,
  * none of them the form of the parents' hashes or the signer's key that follow.
  */
-export const policyMessage = (workspace: string, op: PolicyOp, parents: string[], signer: string) =>
+export const policyMessage = (workspace: string, op: SignedOp, parents: string[], signer: string) =>
   Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer)].join('\0'));
 
 /** An operation's hash. */
-export const opHash = (workspace: string, op: PolicyOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
+export const opHash = (workspace: string, op: SignedOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
 
 /**
  * What an admin's signing key signs, since 0121, to let an invite link's holder in: with when the link stops letting
@@ -191,11 +231,11 @@ export const linkHolderMessage = (workspace: string, link: string, signer: strin
 /** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
 export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
 
-/** Make an operation, signed with a person's signing key. */
-export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
+/** Make an operation, signed with a person's signing key (a form from before too, for the tests: readEntry reads it). */
+export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair): O extends PolicyOp ? PolicyEntry : SignedEntry {
   const signer = key.publicKey.toString('hex');
   const sorted = [...new Set(parents)].sort();
-  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer)) };
+  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer)) } as O extends PolicyOp ? PolicyEntry : SignedEntry;
 }
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
@@ -230,8 +270,8 @@ const firstsAscending = (list: readonly (readonly [string, unknown])[]) => list.
 const idsAscending = (list: readonly { id: string }[]) => list.every((v, i) => i === 0 || list[i - 1]!.id < v.id);
 const heads = sortedUnique(commit);
 const permShape = z.object({ write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional() });
-/** A start's state (0712), each list sorted and said once. */
-const startState = z.object({
+/** A genesis's state (0915; 0712's start's), each list sorted and said once. */
+const genesisState = z.object({
   owner: hexKey,
   groups: z.array(z.tuple([group, z.array(z.tuple([who, role])).refine(firstsAscending)])).refine(firstsAscending),
   perms: z.array(z.tuple([z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)), permShape])).refine(firstsAscending),
@@ -243,7 +283,7 @@ const startState = z.object({
   publications: z.array(z.object({ id: publicationId, path: z.string().min(1), space: spaceId.nullable(), version: commit, kind: z.literal('document'), by: hexKey, op: hexKey })).refine(idsAscending),
   unpublished: sortedUnique(publicationId),
   base: hexKey.optional(),
-  sealed: z.literal(true).optional(),
+  sealed: z.boolean().optional(),
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
 })
@@ -252,7 +292,7 @@ const startState = z.object({
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
+  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState) }),
   z.object({ t: z.literal('grant'), group, who, role }),
   z.object({ t: z.literal('revoke'), group, who, cutoff }),
   z.object({
@@ -282,14 +322,22 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('sealed') }),
   z.object({ t: z.literal('owner-reads'), on: z.boolean() }),
   z.object({ t: z.literal('sealed-refs') }),
-  z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 
+// TRANSITION(0915, until 0.36): the forms from before (OldOp), as records hold them signed.
+const oldOp = z.union([
+  z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
+  z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => genesisState) }),
+]);
+
+/** An operation as a record holds it (0163), checked for shape (not for who may make it): today's, or a form from before. */
+export const signedOp = z.union([policyOp, oldOp]);
+
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
-export const readOp = (v: unknown): PolicyOp | null => parsed(policyOp, v);
+export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);
 
 /** Whether an entry is as its signer made it, for this workspace: shape, hash and signature. */
-export function entrySigned(workspace: string, e: PolicyEntry): boolean {
+export function entrySigned(workspace: string, e: SignedEntry): boolean {
   if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
   if (e.id !== opHash(workspace, e.op, e.parents, e.signer)) return false;

@@ -99,11 +99,11 @@ export class Checkpointing {
     const read = await this.ctx.identity.settled();
     if (read.chain.length || !(await this.ownersDevice(read))) return false;
     const held = new Set((await this.ctx.identity.records()).map(recordKey));
-    // At least through the start the policy is judged from (0712): the first checkpoint counts only where its own
-    // places say who owns the workspace.
+    // At least through the genesis the policy is judged from (0915: a start from before, read as one): the first
+    // checkpoint counts only where its own places say who owns the workspace.
     const pin = await this.ctx.identity.pin();
-    const start = order.records.findIndex((r) => r.kind === 'policy' && r.subject === pin);
-    const settled = Math.max(order.settled, start + 1);
+    const genesis = order.records.findIndex((r) => r.kind === 'policy' && r.subject === pin);
+    const settled = Math.max(order.settled, genesis + 1);
     const keys = order.records.slice(0, settled).filter((r) => PLACED_KINDS.has(r.kind)).map(recordKey).filter((k) => held.has(k));
     if (!keys.length) return false;
     let previous: string | null = null;
@@ -129,13 +129,13 @@ export class Checkpointing {
    * Whether this is a device of the workspace's owner as the policy stands at the end of the chain (what the chain
    * places, who is who first), which is who may write the next checkpoint (checkpoints.ts): so the old owner's device
    * places a handover, its last, and the new owner's write from the next. With no checkpoint yet, as the policy stands
-   * over everything held (the first's own places), and not while it waits for its start (0712).
+   * over everything held (the first's own places).
    */
   private async ownersDevice(read: SettledRecords): Promise<boolean> {
     const id = this.ctx.identity;
     const ws = await id.workspace();
     const policy = read.chain.length && ws ? policyInOrder(read.order.filter((r) => !read.tail.includes(r)), ws.id, await id.pin()) : await id.policy();
-    if (policy.waiting || !policy.owner) return false;
+    if (!policy.owner) return false;
     const key = await id.signingKeyOf(this.ctx.self());
     return !!key && (await id.personOfKey(key)) === policy.owner;
   }

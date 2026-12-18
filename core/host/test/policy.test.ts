@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { hashedPath, pathsAbove, permissionPaths, type Role } from '../src/peers/policy.js';
-import { makeOp, readOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, readOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, startAfter } from './policyOf.js';
+import { evaluate, joinOp } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -19,8 +19,8 @@ const people = [ada, bo, cy, dee];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
 
 /**
- * A history being made: each operation after all before it. Its genesis followed at once by its start (0712), which is
- * what it is pinned to and judged from, and what adding the genesis returns.
+ * A history being made: each operation after all before it. Its genesis (the first added) is what it is pinned to and
+ * judged from.
  */
 function history(pin = true) {
   const entries: PolicyEntry[] = [];
@@ -30,11 +30,8 @@ function history(pin = true) {
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
     entries.push(e);
-    if (op.t !== 'genesis' || pinned) return e;
-    const start = startAfter(WS, e, by.key);
-    entries.push(start);
-    pinned = start.id;
-    return start;
+    if (op.t === 'genesis' && !pinned) pinned = e.id;
+    return e;
   };
   return { entries, ctx, now, add };
 }
@@ -46,7 +43,7 @@ const keyOf = (p: { key: Key }) => p.key.publicKey.toString('hex');
 describe('a workspace’s policy', () => {
   it('lets admins, and only admins, change who is in it; keeps one admin', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     expect(h.now().role(ada.id)).toBe('admin');
     h.add(grant(bo, 'member'), ada);
     expect(h.now().role(bo.id)).toBe('member');
@@ -70,7 +67,7 @@ describe('a workspace’s policy', () => {
 
   it('has groups the workspace’s admins make, each managed by its own admins too, inside the workspace', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     h.add(grant(cy, 'member'), ada);
     // Bo may not make a group; Ada may, and makes him its admin.
@@ -94,7 +91,7 @@ describe('a workspace’s policy', () => {
 
   it('puts whoever an admin’s invite link let in in its group, as it says; a link for one person, once', () => {
     const h = history();
-    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     const link = '0123456789abcdef';
     /** `who` joins by a link with a grant `by` signed (as `signedAs` says, if not what the join says), let in by Ada's device first. */
     const join = (who: { key: Key }, by: { key: Key }, role: Role, once: boolean, o: { genesis?: string; link?: string; signedAs?: Role } = {}) => {
@@ -129,7 +126,7 @@ describe('a workspace’s policy', () => {
 
   it('lets no one in by a link whose maker’s computer was removed before (0702, M12)', () => {
     const h = history();
-    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'admin'), ada);
     const link = '0123456789abcdef';
     const joinBy = (who: { key: Key }) => {
@@ -148,7 +145,7 @@ describe('a workspace’s policy', () => {
 
   it('keeps someone taken out out of links for anyone, their cutoff kept; one who left comes back by any (0702, M13)', () => {
     const h = history();
-    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     const joinBy = (who: { key: Key }, link: string, once: boolean) => {
       h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
       return h.add(joinOp(WS, g.id, { signer: keyOf(who), granter: ada.key, link, role: 'member', once, issuer: ISSUER }), who);
@@ -172,7 +169,7 @@ describe('a workspace’s policy', () => {
 
   it('lets a group admin’s link put in the group only someone in the workspace; a workspace admin’s, anyone (0702, M14)', () => {
     const h = history();
-    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     h.add(grant(cy, 'member'), ada);
     h.add(grant(bo, 'admin', 'editors'), ada);
@@ -193,7 +190,7 @@ describe('a workspace’s policy', () => {
 
   it('is the same from its operations in any order, and counts only those from the start it is pinned to', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'admin'), ada);
     h.add(grant(cy, 'member'), bo);
     h.add(grant(dee, 'member'), cy);
@@ -204,7 +201,7 @@ describe('a workspace’s policy', () => {
     expect(again.heads).toEqual(want.heads);
     expect(again.version).toBe(want.version);
     // A second genesis, by someone who would be its admin, counts for nothing; nor what descends from it.
-    const rival = makeOp(WS, { t: 'genesis', admins: [dee.id], legacy: false }, [], dee.key);
+    const rival = makeOp(WS, { t: 'genesis', state: firstState(dee.id) }, [], dee.key);
     const after = makeOp(WS, grant(cy, 'admin'), [rival.id], dee.key);
     expect(evaluate([...h.entries, rival, after], h.ctx()).people()).toEqual(want.people());
     // Missing an operation's parent: it waits.
@@ -213,7 +210,7 @@ describe('a workspace’s policy', () => {
 
   it('puts operations in one order whatever order they come in: parents first, then the least ID among those ready', () => {
     const h = history();
-    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     // Many made at the same time, all after the genesis alone; then one after all of them, and some after that.
     const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'rule', path: `d${i}/`, by: ['admins'] }, ada, [g.id]));
     const join = h.add({ t: 'perm', path: 'x/', write: ['admins'] }, ada, side.map((e) => e.id));
@@ -245,7 +242,7 @@ describe('a workspace’s policy', () => {
 
   it('says who may change what: the most specific rule for a file, people, groups or admins; anyone where none', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     h.add(grant(cy, 'member'), ada);
     h.add(grant(cy, 'member', 'editors'), ada);
@@ -278,7 +275,7 @@ describe('a workspace’s policy', () => {
     /** A workspace whose admins are Ada and Bo, Cy a member: the point both branches start from. */
     const start = () => {
       const h = history();
-      h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+      h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
       h.add(grant(bo, 'admin'), ada);
       h.add(grant(cy, 'member'), ada);
       return { h, base: h.now().heads };
@@ -477,7 +474,7 @@ describe('a workspace’s policy', () => {
 
   it('has permissions on files and folders: who may change, who reads what is made there; nearest first; private paths by their hash (0069)', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     h.add(grant(cy, 'member'), ada);
     // A member may not; an admin may.
@@ -507,7 +504,7 @@ describe('a workspace’s policy', () => {
 
   it('has folders that hold a space of their own: who reads them is that space’s audience, changed in place (0072)', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     const space = '33'.repeat(16);
     h.add({ t: 'space', id: space, audience: [ada.id] }, ada);
@@ -524,7 +521,7 @@ describe('a workspace’s policy', () => {
 
   it('has an owner above the admins: only the owner makes and unmakes admins, and gives the role away (0070)', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     expect(h.now().owner).toBe(ada.id);
     h.add(grant(bo, 'admin'), ada);
     h.add(grant(cy, 'member'), ada);
@@ -567,7 +564,7 @@ describe('a document’s own files (0109)', () => {
 
   it('are changed by whoever may change their document, its own permission theirs, in the clear or private', () => {
     const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
     h.add(grant(cy, 'member'), ada);
     h.add({ t: 'perm', path: 'ch/', write: [cy.id] }, ada);

@@ -877,7 +877,7 @@ export class Members {
     if (!me) throw new NotAllowed('This computer has no identity');
     const known = new Map((await id.people()).map((p) => [p.key, p]));
     const named = (who: string) => ({ id: who, name: known.get(who)?.name || null });
-    const live = policy.founded && !policy.waiting;
+    const live = policy.founded;
     const people = live ? policy.people().filter((p) => p.id !== me).map((p) => ({ ...named(p.id), role: policy.isOwner(p.id) ? ('owner' as const) : p.role })) : [];
     const sealed: ClaimPlan['sealed'] = [];
     if (live && policy.sealed) {
@@ -917,7 +917,7 @@ export class Members {
     const ws = await id.workspace();
     if (!person || !ws) throw new NotAllowed('This computer has no identity');
     const key = await this.node.signingKeyNow();
-    await this.sayFounded(ws.id, genesisOf(ws.id, person.id, key.publicKey.toString('hex')), f, key);
+    await this.sayFounded(ws.id, genesisOf(ws.id, f.state, key.publicKey.toString('hex')), f, key);
   }
 
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
@@ -930,7 +930,7 @@ export class Members {
 
   /**
    * This person goes on in the claim a link is for (0753), said before their device leaves, so those who stay see it.
-   * The link names the claim's pin (its start, 0712) and who signed it; the notices name its genesis: the claim is the
+   * The link names the claim's genesis and who signed it; the notices name its genesis: the claim is the
    * one its granter made, or joined, as the records here say; else, none known, the link's pin.
    */
   async sayJoined(link: { genesis: string; granter: string }): Promise<void> {
@@ -970,10 +970,10 @@ export class Members {
     if (!person) throw new NotAllowed('This computer has no identity');
     const key = await this.node.signingKeyNow();
     const id = this.node.identity;
-    const genesis = await id.forkUnder(person.id, key, f.reclaims ? f.owner : null);
+    const genesis = await id.forkUnder(person.id, key, f.state);
     // Signed by another key than foreseen (a key a server holds: made by the present one), said again as it is.
     const ws = (await id.workspace())!.id;
-    if (f.owner && genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
+    if (f.owner && genesis !== genesisOf(ws, f.state, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
   }
 
   /** The claims of ownership, as the records say (founding.ts, foundedRecords). */
@@ -1031,8 +1031,6 @@ export class Members {
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;
     if (!me) throw new NotAllowed('This computer has no identity');
-    // Never started (0712, step 5): judged no more, so no leaving on record either.
-    if ((await this.node.policy()).policy.waiting) return;
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, cutoff: await this.node.branchTips() });
   }
 

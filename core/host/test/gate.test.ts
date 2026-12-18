@@ -9,7 +9,7 @@ import { isShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
-import { gate, type GateContext } from '../src/peers/gate.js';
+import { gate, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluate, startAfter } from './policyOf.js';
@@ -84,6 +84,41 @@ describe('the gate, step 4', () => {
     // From no device (this device's own work): as before, no one's (refused only where a rule says).
     expect((await judged(undefined, new Set())).refused.map((x) => x.path)).toEqual(['notes.md']);
     void unsigned;
+  });
+
+  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0896)', async () => {
+    const r = repo();
+    const p = policy();
+    const heads = [...p.known].slice(-1);
+    // Before the fresh start: Ada's commits name operations of the old policy, which no device holds since (0712).
+    const gone = ['cd'.repeat(32), 'ef'.repeat(32)];
+    const named = (ops: string[]) => (message: string) => `${message}\n\nKuraa-Policy: ${ops.join(' ')}`;
+    const signed = async (path: string, text: string, line: (m: string) => string) => {
+      writeFileSync(join(r.dir, path), text);
+      return commitSigned(r.git, [path], line(`Change ${path}`), ada.key, join(r.dir, '.git', 'tmp'));
+    };
+    await signed('notes.md', '# Notes\n\nBefore.\n', named([gone[0]!]));
+    const before = await signed('free.md', 'Before too.\n', named([gone[1]!]));
+    // A copy with nothing of it yet: only those two would do, and nothing has built on them yet: waited for, as ever.
+    expect(await policyWaits(r.git, null, before, p.known)).toEqual([...gone].sort());
+    expect((await gate(r.git, null, before, p)).waitFor).toEqual([...gone].sort());
+    // Since the start: Ada's work on top of it, under the policy as this device holds it.
+    const since = await signed('free.md', 'Since.\n', named(heads));
+    expect(await policyWaits(r.git, null, since, p.known)).toEqual([]);
+    const g = await gate(r.git, null, since, p);
+    expect(g.waitFor).toEqual([]);
+    // Judged all the same, by the policy as it stands: all Ada's to make.
+    expect(g.refused).toEqual([]);
+    // Later work naming an operation not here yet (on its way, with the records): waited for, as ever; the old ones
+    // still not, as the work before it built on them.
+    const coming = 'aa'.repeat(32);
+    const ahead = await signed('notes.md', '# Notes\n\nAhead.\n', named([...heads, coming]));
+    expect(await policyWaits(r.git, null, ahead, p.known)).toEqual([coming]);
+    expect(await policyWaits(r.git, since, ahead, p.known)).toEqual([coming]);
+    // Built on only by work that names it: nothing vouches for the old ones then, and they are waited for with it.
+    run(r.dir, 'reset', '-q', '--hard', before);
+    const aside = await signed('free.md', 'Aside.\n', named([...heads, coming]));
+    expect(await policyWaits(r.git, null, aside, p.known)).toEqual([...gone, coming].sort());
   });
 
   it('counts a key as someone’s only where the workspace has or had them: an identity no one let in is no one (0112)', async () => {

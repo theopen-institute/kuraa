@@ -372,7 +372,11 @@ others; step 7 ends the trial.
    with a hole is not written, its chain left where it was, and tried again at each change; a reader's is refused, its
    chain read no further until it moves (a later whole pack); each said in the workspace's Health with whose it is
    (`sealed-refused.json`, cleared once one stands). Mending the history is 0826's and 0860's, as ever; nothing here
-   starts it. **Done.**
+   starts it. **Done.** Mended in the trial (2026-12-18): the owner's workspace switched refused its own whole pack
+   ("missing delta bases"), as a pack keeps an entry stored as a change of a binary file left out (a version of a picture
+   under the size, of one over it), which a reader has before the pack but an empty quarantine did not. Checked now with
+   the binary files it names beside it: the writer's with those its kept entries are changes of (`packLeaving` says
+   which), a reader's with all it names, opened first.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

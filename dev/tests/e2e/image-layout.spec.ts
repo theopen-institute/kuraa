@@ -339,15 +339,17 @@ test('an image copied gives other apps its picture as shown; pasted into this wo
   // Pasted into a document in another folder of this workspace: the same file, placed as it was; no dialog, no copy.
   await page.getByTestId(`file:${dir}/later/other.md`).click();
   // After its text (the line is wider than it), once the editor has that caret: it reads it as the browser says the
-  // selection changed, a moment after the click; a paste sooner went where the caret was, the start.
+  // selection changed, a moment after the click; a paste sooner went where the caret was, the start. A document opens
+  // with its caret there already (0905), where the click changes nothing and no change is said: that counts too.
   const moved = await page.evaluateHandle(() => ({
     done: new Promise<void>((r) => {
       const changed = () => {
-        if (window.getSelection()?.anchorNode?.textContent !== 'Here:') return;
+        if (window.getSelection()?.anchorNode?.textContent !== 'Here:') return false;
         document.removeEventListener('selectionchange', changed);
         setTimeout(r);
+        return true;
       };
-      document.addEventListener('selectionchange', changed);
+      if (!changed()) document.addEventListener('selectionchange', changed);
     }),
   }));
   await editor.locator('p', { hasText: 'Here:' }).click();

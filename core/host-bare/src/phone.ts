@@ -7,6 +7,7 @@
 //   KURAA_APP_DIR      the app's own folder, kept from its person (iOS: Application Support): the list of workspaces,
 //                      settings, your identity and keys, what the DHT and relays need
 //   KURAA_WORKSPACES_DIR  where workspaces are made and joined (iOS: Documents, which the Files app shows)
+//   KURAA_WORKSPACES_SHOWN  what the Files app calls that folder (iOS: On My iPhone › Kuraa), said in place of its path
 //   KURAA_WEB_DIR      the page (apps/web's build), as the app carries it
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_HOST_TOKEN   its access code (tests); else one of its own each time it starts
@@ -163,6 +164,8 @@ async function main(): Promise<void> {
         registry: registryOf(person.data),
         // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
         defaultRoot: person.first ? root : () => join(root, person.label()),
+        // A workspace's folder said as the Files app shows it: its path, in the app's container, means nothing to anyone.
+        ...(env.KURAA_WORKSPACES_SHOWN ? { filesShows: { dir: root, as: env.KURAA_WORKSPACES_SHOWN } } : {}),
         settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
         staticDir: env.KURAA_WEB_DIR,
         // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).

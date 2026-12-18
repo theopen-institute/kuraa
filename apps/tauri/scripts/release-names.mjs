@@ -2,7 +2,7 @@
 // three groups, what people download, servers' archives, and what installed copies update from:
 //
 //   Kuraa-<platform>.dmg | -setup.exe | .AppImage | .deb | .rpm              for people to install
-//   kuraa-server-<version>-<platform>.tar.gz (and .sig)                       a server (scripts/build-server.mjs)
+//   kuraa-server-<version>-<platform>.tar.gz (and .sig)                       a server (dev/scripts/build-server.mjs)
 //   latest.json                                                               what installed copies ask for first
 //   update-<version>-<platform>.app.tar.gz                                    a Mac's whole app, for its updater
 //   update-<version>-<platform>.code.json | .code.tar.br                      the code alone (0145)

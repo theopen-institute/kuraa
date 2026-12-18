@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs run-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs run-kit"
   },
   "dependencies": {
     "which": "7.0.0"

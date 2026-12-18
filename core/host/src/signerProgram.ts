@@ -1,5 +1,5 @@
 // The signer as a program of its own, started by the host (0743, step 3): a server's, the command line's, where there
-// is no app. Carried beside the host in the server's archive for its platform (scripts/build-server.mjs:
+// is no app. Carried beside the host in the server's archive for its platform (dev/scripts/build-server.mjs:
 // `native/<platform>-<arch>/kuraa-signer`); started as the host starts (the server's release.ts), its channel made here:
 // two FIFOs in a folder of the host's own on a Mac and Linux, which the signer opens and the host then takes out; a named
 // pipe the signer makes on Windows, its first ask the token the host gave it. Where it is not carried (development,

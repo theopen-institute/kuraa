@@ -1,4 +1,4 @@
-// Kuraa's bundled faces (decision 0274): the files scripts/fonts.mjs wrote are all there, are fonts, and are the
+// Kuraa's bundled faces (decision 0274): the files dev/scripts/fonts.mjs wrote are all there, are fonts, and are the
 // faces the page and the theme editor name; those whose licence reserves their name are as their
 // makers made them.
 import { readdirSync, readFileSync } from 'node:fs';

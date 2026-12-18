@@ -1,4 +1,4 @@
-// What pnpm install fetches for rendering (scripts/fetch-render-tools.mjs
+// What pnpm install fetches for rendering (dev/scripts/fetch-render-tools.mjs
 // --quiet-fail): being offline is forgiven; a download that is not what its
 // checksum says is not (0136). Either way nothing half fetched is left; Mermaid,
 // placed from node_modules with no network (0492), is there whole either way.
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
-const SCRIPT = resolve(import.meta.dirname, '../../../scripts/fetch-render-tools.mjs');
+const SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/fetch-render-tools.mjs');
 
 /** Run the script as pnpm install does, with nothing fetched yet and the network answering as `fetch` (a module's text) says. */
 function install(fetch: string): { status: number | null; stderr: string; left: string[] } {

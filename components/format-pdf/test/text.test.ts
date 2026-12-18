@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfTextOf, type PdfTextItem } from '../src/pdfText.js';
 import { pdfFile } from '../src/index.js';
-import { pagesPdf, tinyPdf } from '../../../tests/e2e/pdfs.js';
+import { pagesPdf, tinyPdf } from '../../../dev/tests/e2e/pdfs.js';
 
 describe('a PDF’s text (0213)', () => {
   const pdf = pagesPdf([['The tide (came) back', 'over the flats'], [], ['Kelp at dusk']]);

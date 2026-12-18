@@ -32,7 +32,7 @@ function cacheDir(): string {
   return join(base, 'kuraa', 'render-tools');
 }
 
-/** Where it is kept: one folder for each version (scripts/fetch-render-tools.mjs puts a checkout's own there too). */
+/** Where it is kept: one folder for each version (dev/scripts/fetch-render-tools.mjs puts a checkout's own there too). */
 const folder = () => join(cacheDir(), `mermaid-${M.version}`);
 
 /** Where Mermaid is on this computer, whole; null where it is not. */

@@ -3,7 +3,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "publish-", beside feature-ui's common ones).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { KURAA_PUBLICATIONS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import PublishDialog from './PublishDialog.vue';

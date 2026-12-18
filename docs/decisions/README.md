@@ -1,4 +1,4 @@
-<!-- Made by `node scripts/decisions.mjs --write` from areas.md and each record's header: change those, not this. -->
+<!-- Made by `node dev/scripts/decisions.mjs --write` from areas.md and each record's header: change those, not this. -->
 
 # Decisions
 
@@ -36,7 +36,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - **What it leaves open** goes under `## Not decided` (questions) and `## Later` (work put off), one list item each,
   and is gathered into [open.md](open.md). When a later record settles or builds one, mark the item in the record that
   left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*.
-- **After changing a header or an open item**, `node scripts/decisions.mjs --write` makes this index, open.md and the
+- **After changing a header or an open item**, `node dev/scripts/decisions.mjs --write` makes this index, open.md and the
   records' lines again. `pnpm lint` says when they are not as made.
 
 ## Areas
@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 53 records
-- [How Kuraa is made](#how-kuraa-is-made): 54 records
+- [How Kuraa is made](#how-kuraa-is-made): 55 records
 - [Open](#open): 49 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -1062,9 +1062,10 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
 | [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | done |
 | [0831](0831-what-the-core-audit-of-15-december-found.md) | What the core audit of 15 December found | done |
-| [0844](0844-packages-by-what-they-are.md) | Packages by what they are | done; changed by [0884](0884-the-fixtures-among-the-tests.md) |
-| [0884](0884-the-fixtures-among-the-tests.md) | The fixtures among the tests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md) |
-| [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done |
+| [0844](0844-packages-by-what-they-are.md) | Packages by what they are | done; changed by [0884](0884-the-fixtures-among-the-tests.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
+| [0884](0884-the-fixtures-among-the-tests.md) | The fixtures among the tests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
+| [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done; changed by [0886](0886-how-kuraa-is-made-under-dev.md) |
+| [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
 
 ## Open
 

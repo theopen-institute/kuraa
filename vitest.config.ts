@@ -6,7 +6,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const TESTS = ['core/*/test/**/*.test.ts', 'contracts/*/test/**/*.test.ts', 'components/*/test/**/*.test.ts', 'tools/*/test/**/*.test.ts', 'tests/fixtures/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts'];
+const TESTS = ['core/*/test/**/*.test.ts', 'contracts/*/test/**/*.test.ts', 'components/*/test/**/*.test.ts', 'dev/tools/*/test/**/*.test.ts', 'dev/tests/fixtures/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts'];
 
 // Two projects (0193), and a third for builds (below): integration, the tests that start a host or a server or open real network
 // connections (the slow ones: most of the suite's time), and unit, the rest. Told apart by what a
@@ -29,9 +29,9 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 60_000,
     // On CI a test that fails is tried twice more (0341, as Playwright's once, 0188): one that passes then is said to
-    // be flaky (scripts/flaky-tests.mjs: a warning on the run and a line of the job's summary), to be fixed, not left.
+    // be flaky (dev/scripts/flaky-tests.mjs: a warning on the run and a line of the job's summary), to be fixed, not left.
     // Here, a failure is a failure.
-    ...(process.env.CI ? { retry: 2, reporters: ['default', 'github-actions', './scripts/flaky-tests.mjs'] } : {}),
+    ...(process.env.CI ? { retry: 2, reporters: ['default', 'github-actions', './dev/scripts/flaky-tests.mjs'] } : {}),
     // Never the keys of whoever runs the tests (core/host/src/peers/person.ts): a folder of their own.
     // Nor their Keychain: git asked by a test to reach a host with its token in the address (`git clone
     // http://kuraa:<token>@127.0.0.1:<port>/git`) would keep the token in the credential helper the system's git names

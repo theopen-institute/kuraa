@@ -1,7 +1,7 @@
 // Marks on what is not text (an image, maths, a citation, a note's mark, a line
 // break, raw HTML) go through a room as they are: y-prosemirror keeps marks only
 // on text, and kuraa's patch of it keeps the rest in an attribute of the node's
-// element (patches/y-prosemirror@1.3.7.patch).
+// element (dev/patches/y-prosemirror@1.3.7.patch).
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { Transform } from 'prosemirror-transform';

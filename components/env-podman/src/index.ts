@@ -40,7 +40,7 @@
 //
 // Sealed (0426): its host half imports only run-kit (and run-kit/node) and feature-kit's /host, which the host shares,
 // and Node's own modules;
-// tools/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
+// dev/tools/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { statSync, type Dirent } from 'node:fs';

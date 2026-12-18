@@ -1,6 +1,6 @@
 import { pandocMarkdown } from '../src/index.js';
 import { pandocViews } from '../src/editor/index.js';
-import { corpusFiles, runFormatSuite } from '../../../tests/format-suite.js';
+import { corpusFiles, runFormatSuite } from '../../../dev/tests/format-suite.js';
 
 runFormatSuite(pandocMarkdown, corpusFiles(/\.md$/i), {
   // See docs/decisions/0004-oracle-known-differences.md

@@ -10,6 +10,6 @@ export default defineConfig({
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [/^@kuraa-writer\/kernel(\/|$)/],
   external: [/^prosemirror-/],
-  // Declarations: scripts/contract-types.mjs, after.
+  // Declarations: dev/scripts/contract-types.mjs, after.
   clean: true,
 });

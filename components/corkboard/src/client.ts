@@ -5,7 +5,7 @@
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "corkboard-"). Its cards
 // and rows are dragged with the page's drags (`ctx.drag`: items carrying the board's own data, sticky targets by their
 // edges, `onDrag` to show what is dragged), never a copy of Pragmatic drag and drop of its own.
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_TABS_2, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import CorkboardView from './CorkboardView.vue';

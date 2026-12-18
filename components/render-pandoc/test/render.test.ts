@@ -1,7 +1,7 @@
 // Markdown rendered with pandoc.wasm and Typst (decision 0107): each format, the
 // files a document refers to copied in only as the host gives them, nothing
 // else of the computer reachable, by pandoc or by a document's own Typst.
-// Skipped where the programs have not been fetched (scripts/fetch-render-tools.mjs).
+// Skipped where the programs have not been fetched (dev/scripts/fetch-render-tools.mjs).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

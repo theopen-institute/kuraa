@@ -14,7 +14,7 @@ import { resolveShell } from './shell.js';
 
 const features: Record<string, Page> = { ...standardFeatureClients };
 // The browser tests' build (vite build --mode e2e) has the example feature too, whose host half
-// their host loads (tests/e2e/serve.ts); in any other build this is not there at all.
+// their host loads (dev/tests/e2e/serve.ts); in any other build this is not there at all.
 if (import.meta.env.MODE === 'e2e') Object.assign(features, (await import('@kuraa-writer/feature-example/client')).clients);
 
 // Awaited: a link naming a server this browser does not know asks first (M4, 0613).

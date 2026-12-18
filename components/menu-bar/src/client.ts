@@ -1,7 +1,7 @@
 // The System menu bar's page part (0369, step 4; 0417 §3): what can be done now (`commandList`) put in the app's menu
 // bar, again whenever it changes; an item chosen, its command done, as from Go to file's list (0192). Started only where
 // the device has a menu bar (its manifest requires it). Sealed (0426): it imports only the page's kit and its own
-// files, and draws nothing in the page; tools/component-test/test/sealed.test.ts checks it so.
+// files, and draws nothing in the page; dev/tools/component-test/test/sealed.test.ts checks it so.
 import { definePage } from '@kuraa-writer/page-kit';
 import { menusOf } from './menus.js';
 

@@ -21,7 +21,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs host-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs host-kit"
   },
   "peerDependencies": {
     "@kuraa-writer/feature-kit": ">=6.0.0",

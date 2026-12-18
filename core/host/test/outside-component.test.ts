@@ -3,14 +3,14 @@
 // makes them (nothing of the kernel, the formats or the host), built with esbuild as a third party would, and named
 // to a host as a package with a manifest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { packageDir } from '../../../scripts/package-folders.mjs';
+import { packageDir } from '../../../dev/scripts/package-folders.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
-import { withKitsBuilt } from '../../../tests/kits-built.js';
+import { withKitsBuilt } from '../../../dev/tests/kits-built.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
@@ -48,7 +48,7 @@ beforeAll(() => {
   }
   for (const name of PROSEMIRROR) symlinkSync(installed(name), join(modules, name), 'dir');
   // And what the example itself depends on besides them (zod, for its routes' schemas: 0417 §6), bundled into it.
-  const own = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
+  const own = JSON.parse(readFileSync(join(ROOT, 'dev/tests/fixtures/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
   for (const name of Object.keys(own.dependencies)) {
     if (name.startsWith('@kuraa-writer/') || existsSync(join(modules, name))) continue;
     symlinkSync(installed(name, 'feature-example'), join(modules, name), 'dir');
@@ -66,7 +66,7 @@ beforeAll(() => {
   // The example feature's sources, as they are in the repository (its host module, src/host.ts, among them): what the host loads.
   const src = join(work, 'src');
   mkdirSync(src);
-  const example = join(ROOT, 'tests/fixtures/feature-example/src');
+  const example = join(ROOT, 'dev/tests/fixtures/feature-example/src');
   for (const f of readdirSync(example)) copyFileSync(join(example, f), join(src, f));
   writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: false, types: [] },
@@ -139,11 +139,11 @@ describe('a component built outside the repository (0196)', () => {
   });
 
   it('shares one copy of ProseMirror with a host shipped as the desktop app and the server ship it', async () => {
-    // A host bundled as they bundle it (scripts/host-shared.mjs): the shared modules left out of the bundle and
+    // A host bundled as they bundle it (dev/scripts/host-shared.mjs): the shared modules left out of the bundle and
     // beside it, given by the entry's resolve hook to the bundle and to the component alike; run by plain Node.
     const shipped = join(work, 'shipped');
     mkdirSync(shipped);
-    const { HOST_SHARED, NODE_BANNER, buildHostShared, writeHostEntry } = (await import(join(ROOT, 'scripts/host-shared.mjs'))) as {
+    const { HOST_SHARED, NODE_BANNER, buildHostShared, writeHostEntry } = (await import(join(ROOT, 'dev/scripts/host-shared.mjs'))) as {
       HOST_SHARED: string[];
       NODE_BANNER: string;
       buildHostShared(dir: string): Promise<void>;

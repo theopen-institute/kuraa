@@ -1,5 +1,5 @@
 {
-  // The published contracts' declarations (0196, step 6; scripts/contract-types.mjs): the repository's settings,
+  // The published contracts' declarations (0196, step 6; dev/scripts/contract-types.mjs): the repository's settings,
   // emitting, for the kits and for the packages they take types from that are not published (written so that they
   // can be taken in, as TypeScript writes nothing for what it finds through node_modules).
   "extends": "./tsconfig.json",
@@ -42,7 +42,7 @@
     "components/format-pandoc/src/editor-contract.ts",
     "contracts/feature-ui/src",
     "contracts/feature-ui/src/**/*.vue",
-    "tools/component-test/src",
+    "dev/tools/component-test/src",
     // The host the test kit carries: its declarations of packages that have none.
     "components/format-pdf/src/pdfjs-worker.d.ts",
     "core/host/src/peers/vendor.d.ts",

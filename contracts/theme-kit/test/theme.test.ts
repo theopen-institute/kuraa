@@ -202,8 +202,8 @@ describe('sizes as factors (0196, step 13; theme 1.3)', () => {
   });
 
   it('scale every interface size of the page: none is written as a number outside a document’s own styles', () => {
-    // scripts/theme-scale.mjs --check: each text size, radius and inner spacing from the page's scale (`--fs-12`…).
-    expect(() => execFileSync(process.execPath, [join(import.meta.dirname, '../../../scripts/theme-scale.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();
+    // dev/scripts/theme-scale.mjs --check: each text size, radius and inner spacing from the page's scale (`--fs-12`…).
+    expect(() => execFileSync(process.execPath, [join(import.meta.dirname, '../../../dev/scripts/theme-scale.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();
     // Each token of the scale is its number times its factor.
     const css = readFileSync(join(import.meta.dirname, '../../../core/client/src/style.css'), 'utf8');
     expect(css).toContain('--fs-12: calc(12px * var(--ui-text));');

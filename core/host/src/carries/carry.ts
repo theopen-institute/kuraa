@@ -7,7 +7,7 @@
 // it later, or a backup restored, is carried as the first was; and what it does, which may run again at any time and
 // changes nothing where nothing is to change (no record written twice: 0745). A carry stays until it is dropped by hand:
 // where it has an `until`, its file's first line is marked TRANSITION with its record and that version too, which
-// `node scripts/transitions.mjs` lists and `--check` holds to the carry's own.
+// `node dev/scripts/transitions.mjs` lists and `--check` holds to the carry's own.
 import type { HostPorts } from '../host-ports.js';
 import type { Person } from '../peers/person.js';
 

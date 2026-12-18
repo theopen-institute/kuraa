@@ -6,7 +6,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's and the inspector's
 // contracts, Vue) and its own files; its look is its own (`styles`, from styles.css, every class it draws starting
-// "words-", beside feature-ui's common ones). tools/component-test/test/sealed.test.ts builds and checks it as a
+// "words-", beside feature-ui's common ones). dev/tools/component-test/test/sealed.test.ts builds and checks it as a
 // component from elsewhere. The panel reads the open document's common reads (`OpenDocument`: path, header, and its
 // text where its surface has no ProseMirror view); ProseMirror's view is read to count as it is typed, and where a
 // point gives nothing else: the ⋯ menu's foot (`editor.footer`'s document) and the inspector's section

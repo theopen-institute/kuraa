@@ -4,7 +4,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, Devices' contract, Vue) and its own files; its look is its
 // own (`styles`, from styles.css, every class it draws starting "import-", beside feature-ui's common ones). Its host half
 // imports the kit, compile's and annotations' contracts (a folder's compile settings and comments, which its plans write)
-// and its own libraries. tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// and its own libraries. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem } from '@kuraa-writer/page-kit';
 import ImportDialog from './ImportDialog.vue';

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "description": "Kuraa's own components as the programs carry them (0841), made from their manifests by scripts/own-components.mjs into made/ at install: the groups each program passes, read from what each manifest says. No list is kept.",
+  "description": "Kuraa's own components as the programs carry them (0841), made from their manifests by dev/scripts/own-components.mjs into made/ at install: the groups each program passes, read from what each manifest says. No list is kept.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

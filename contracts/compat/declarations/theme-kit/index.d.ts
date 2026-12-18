@@ -112,7 +112,7 @@ declare const FACE_FALLBACKS: Record<FaceKind, string>;
  * by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
- * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
+ * may name them, as any font. Written into the page by dev/scripts/fonts.mjs, which has the same families.
  */
 declare const BUNDLED_FACES: readonly BundledFace[];
 /** The families of the faces Kuraa bundles, each once: a font a theme brings may not be loaded under one of them. */

@@ -1,4 +1,4 @@
-<!-- Made by `node scripts/decisions.mjs --write` from the records' own sections: change those, not this. -->
+<!-- Made by `node dev/scripts/decisions.mjs --write` from the records' own sections: change those, not this. -->
 
 # Not decided, and left for later
 

@@ -79,7 +79,7 @@ async function pair(code: string) {
 
 /** The sample rendered as Kuraa's Export renders a PDF (pandoc.wasm and Typst, 0107/0113). */
 async function renderSample(): Promise<Uint8Array> {
-  if (!pandocWasm() || !typstParts()) throw new Error('pandoc and Typst are not fetched here (scripts/fetch-render-tools.mjs).');
+  if (!pandocWasm() || !typstParts()) throw new Error('pandoc and Typst are not fetched here (dev/scripts/fetch-render-tools.mjs).');
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-rm-'));
   try {
     const ws = join(dir, 'workspace');

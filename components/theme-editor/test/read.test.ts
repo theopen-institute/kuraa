@@ -24,7 +24,7 @@ describe('a font read for what it says of itself', () => {
   });
 
   it('a TrueType font; and none from what is not a font', async () => {
-    expect(await readFont(bytes('tests/e2e/fixtures/fonts/KaTeX_Fraktur-Regular.ttf'))).toMatchObject({ family: 'KaTeX Fraktur', weight: '400', style: 'normal' });
+    expect(await readFont(bytes('dev/tests/e2e/fixtures/fonts/KaTeX_Fraktur-Regular.ttf'))).toMatchObject({ family: 'KaTeX Fraktur', weight: '400', style: 'normal' });
     expect(await readFont(new TextEncoder().encode('wOF2 not really').buffer as ArrayBuffer)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
 // look is its own (`styles`, from styles.css, every class it draws starting "files-"). Its rows are dragged with the
 // page's drags (`ctx.drag`: each row an item carrying its file's drag and a target with a tree's hitbox, the space
 // below them the top level's, all taking the computer's files too; the list scrolled near its edges), never a copy
-// of Pragmatic drag and drop of its own. tools/component-test/test/sealed.test.ts builds and checks it as a
+// of Pragmatic drag and drop of its own. dev/tools/component-test/test/sealed.test.ts builds and checks it as a
 // component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';

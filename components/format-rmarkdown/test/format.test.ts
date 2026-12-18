@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knitrHeader, rmarkdown } from '../src/index.js';
 import { rmarkdownEditor } from '../src/editor/index.js';
-import { corpusFiles, runFormatSuite } from '../../../tests/format-suite.js';
+import { corpusFiles, runFormatSuite } from '../../../dev/tests/format-suite.js';
 
 runFormatSuite(rmarkdown, corpusFiles(/\.rmd$/i), {
   oracleKnownDiffs: {},

@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs feature-kit"
   },
   "peerDependencies": {
     "prosemirror-model": "^1.25.13"

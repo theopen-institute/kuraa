@@ -9,7 +9,7 @@
 //                                            `inside` path where it is used
 //   tools/<id>/.staging-<random>/            an install under way, renamed into
 //                                            place only once it has finished
-//   tools/.work/<id>/                        the installer's scratch and scripts
+//   dev/tools/.work/<id>/                        the installer's scratch and scripts
 //
 // The installer runs through the environment, as package installers do: the
 // network, no workspace, only the tool's folder writable. One install, add or

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { described } from '../src/attributes.js';
-import { hasPandoc, normalise, pandocAst } from '../../../tests/format-helpers.js';
+import { hasPandoc, normalise, pandocAst } from '../../../dev/tests/format-helpers.js';
 
 /**
  * Time enough to read a long file once, on a busy computer too (KURAA_TEST_SLOW=2 on CI: twice as long). What is read in

@@ -1,0 +1,50 @@
+{
+  "name": "@example/kuraa-hello",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "Says hello: the start of a Kuraa component.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "example.hello",
+    "label": "Hello",
+    "description": "Says hello in the page.",
+    "scope": "person",
+    "onByDefault": true,
+    "host": "./dist/host.js",
+    "page": "./dist/client.js",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["example.hello"]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "shell.menus": "2.0"
+    },
+    "may": ["notify"]
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "test": "vitest run --root ../.. dev/tools/component-template"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-test": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "vite": "^8.3.8",
+    "vue": "^3.5.45"
+  }
+}

@@ -6,7 +6,7 @@
 // the workspace, and this shows it through the page's own notifications, only while the page is not in front.
 //
 // Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`) or
-// feature-ui's common classes (`pref-check`, `pref-hint`), so it brings no styles. tools/component-test/test/sealed.test.ts
+// feature-ui's common classes (`pref-check`, `pref-hint`), so it brings no styles. dev/tools/component-test/test/sealed.test.ts
 // checks it as a component from elsewhere.
 import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';

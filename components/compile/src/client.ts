@@ -7,7 +7,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, Devices' contract, Vue) and its own files; its look is its
 // own (`styles`, from styles.css, every class it draws starting "compile-", beside feature-ui's common ones). A book's
 // documents are those whose type gives Pandoc's Markdown (`toPandoc`), each joined through it, never read by its nodes.
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import CompilePanel from './CompilePanel.vue';

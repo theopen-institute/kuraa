@@ -54,7 +54,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs graph"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs graph"
   },
   "dependencies": {
     "@kuraa-writer/coding": "workspace:*",

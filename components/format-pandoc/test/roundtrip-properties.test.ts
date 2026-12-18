@@ -8,7 +8,7 @@ import fc from 'fast-check';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown as md } from '../src/index.js';
 import { decodeDoc, encodeDoc } from '../../../core/session-prosemirror/src/server.js';
-import { textblocks } from '../../../tests/format-helpers.js';
+import { textblocks } from '../../../dev/tests/format-helpers.js';
 
 const RUNS = Number(process.env.KURAA_FUZZ_RUNS ?? 200);
 const SEED = Number(process.env.KURAA_FUZZ_SEED ?? 816);

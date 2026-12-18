@@ -1,7 +1,7 @@
 # Releasing
 
 ```sh
-node scripts/ci-main.mjs        # first: how CI stands on main (as last pushed), and since which merges it fails
+node dev/scripts/ci-main.mjs        # first: how CI stands on main (as last pushed), and since which merges it fails
 pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
 pnpm release 0.2.0              # released on green: at once if it passed, else by GitHub once it does; 0.3.0-beta.1 for a pre-release
 pnpm release 0.2.0 --at <commit>  # a commit of origin's main that passed, other than main's tip; --dry-run says what it would do
@@ -11,7 +11,7 @@ pnpm release 0.2.0 --at <commit>  # a commit of origin's main that passed, other
 [0478](../decisions/0478-ci-on-main-pushed-by-the-owner.md)). Chats merge into `main` here and push nothing; nothing
 pushes it after a merge. Push `main` when you want it tested: **Check**, **Tauri**, **Browsers** and **iOS** run on
 each push to `main` (and on candidates, and pull requests). A run on `main` is not cancelled by the next push: it goes
-on to its end, and the newest push waits. `node scripts/ci-main.mjs` says how each stands there, and for one failing,
+on to its end, and the newest push waits. `node dev/scripts/ci-main.mjs` says how each stands there, and for one failing,
 the merges between the commit it last passed on and the first it failed on: where to look, before a candidate fails on
 it.
 
@@ -40,7 +40,7 @@ is no candidate.
 The release is a commit on top of the commit tested that sets the app's version (`apps/tauri/package.json`) and the
 kits' (below) and nothing else, tagged `v0.2.0`; the two are pushed alone, to `candidate/v0.2.0` and the tag, and it
 says what origin's `main` has after the commit released, left for the next. Tauri and Browsers skip that commit
-(`scripts/version-only.mjs`): its parent passed them. The candidate branch here is moved to it (or made at it, in its
+(`dev/scripts/version-only.mjs`): its parent passed them. The candidate branch here is moved to it (or made at it, in its
 worktree), and `merge-to-main` there brings the version, and any fix, into `main`.
 
 The **Release: on green** workflow runs each time Check, Tauri or Browsers finishes on a candidate; once all three have
@@ -54,7 +54,7 @@ notes, `pnpm release` refuses where GitHub has none, and says when it was set ov
 The kits' packages (`@kuraa-writer/feature-kit`, `format-kit`, `run-kit`) are versioned by their tables of points
 ([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last
 release takes its next minor, and its next major where a point's major went up or a point went. `node
-scripts/kit-versions.mjs` says what each would be released at. A major is refused until the repository's peer
+dev/scripts/kit-versions.mjs` says what each would be released at. A major is refused until the repository's peer
 ranges of the kit take it: set them, and the kit's version, on the candidate. text-type, feature-ui and
 component-test carry no point and are versioned by hand. Nothing is published to npm yet.
 
@@ -68,7 +68,7 @@ Its notes are written first ([0261](../decisions/0261-release-notes-written-befo
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
 when devices on the last version and this one no longer work together (or, where the protocol changed and
 they still sync, says so, for you to say what an older device misses), the decision records added, and
-every merge (`node scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
+every merge (`node dev/scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
 the people who will install it, delete the draft's first line, and run the same command again: the notes go
 in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so
 installed copies show them with the update ([0262](../decisions/0262-release-notes-shown-in-the-app.md)).
@@ -100,7 +100,7 @@ the release once it passes.
 **Kuraa Notes** goes out with it, at the same version, as a release of its own on GitHub, *Kuraa Notes 0.2.0*
 (`notes-v0.2.0`), where it changed since its last release
 ([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md)); else Kuraa is released alone. The workflow's **notes**
-job says which, and why (`node scripts/notes-changed.mjs` says the same here: its apps, what builds them, and what its
+job says which, and why (`node dev/scripts/notes-changed.mjs` says the same here: its apps, what builds them, and what its
 host is made of). Then **notes-draft** makes its draft, never the latest release (installed apps and servers read the
 latest); **notes-mac** adds the Mac app to it, signed and notarized, and the appcast installed copies update from,
 signed with the updater key; **notes-ios** sends the iPhone app to TestFlight once Kuraa's release is published;
@@ -130,7 +130,7 @@ the Tauri workflow rehearses the release's build (unsigned, with an updater key 
   | `IOS_DISTRIBUTION_P12`, `IOS_DISTRIBUTION_PASSWORD`, `IOS_APP_STORE_PROFILE` | The iPhone app's signing, for TestFlight ([0308](../decisions/0308-testflight-from-the-release.md)): the Apple Distribution certificate as a `.p12`, base64, its password, and the App Store profile for `org.kuraa.ios`, base64 |
   | `NOTES_APP_STORE_PROFILE` | Kuraa Notes' App Store profile for `org.kuraa.notes`, made by hand on developer.apple.com with the same certificate, base64 ([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md)); without it, Kuraa Notes for iPhone is not sent |
   | `NOTES_UPDATER_PRIVATE_KEY` | The key installed copies of Kuraa Notes for Mac take updates signed with ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)): from Sparkle's `generate_keys`, exported with `-x` (keep a copy); without it, and `NOTES_UPDATER_PUBKEY`, Kuraa Notes is built without its updater |
-  | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
+  | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node dev/scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
 
   | Variable | What |
   |---|---|

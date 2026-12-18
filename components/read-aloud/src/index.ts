@@ -18,7 +18,7 @@
 // said, it keeps on this computer, in its own folder of the computer's cache (kept-passages.ts, 0298).
 //
 // Sealed (0426 §3): it imports only what the host and the page share, and its own files and dependencies.
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { defineHost, RENDERED_SERVICE, route, type RouteCall } from '@kuraa-writer/host-kit';
 import { SPEECH, type Speech } from './contract.js';

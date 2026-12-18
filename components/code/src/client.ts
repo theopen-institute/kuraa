@@ -7,7 +7,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "code-", beside feature-ui's common ones), the chunks' controls and
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
-// shares. tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// shares. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { KURAA_CODE, CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';

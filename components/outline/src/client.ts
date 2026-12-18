@@ -3,7 +3,7 @@
 // document whose format lays it out as text (not a line-by-line source file).
 //
 // Sealed (0426): it imports only what the page shares (the kit, ProseMirror, Vue) and its own files; its look is its own
-// (`styles`, from styles.css, every class it draws starting "outline-"). tools/component-test/test/sealed.test.ts
+// (`styles`, from styles.css, every class it draws starting "outline-"). dev/tools/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere. It reads the document's headings by its type's meaning
 // (`semantics.heading`, outline.ts), over ProseMirror's view (`SurfaceDocument.view()`): `semantics` says what
 // ProseMirror's nodes mean, and going to a heading is a selection made there. Its menu is offered by the type's `lines`.

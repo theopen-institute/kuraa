@@ -1,6 +1,6 @@
 // The hub's side of the render page (0300), with a page made up for the test: let in by the access code, handed jobs
 // and answering them, told to stop one given up, taken over by a page that connects after it, and jobs failing when it
-// goes. The page itself, in a browser: tests/e2e/render-page.spec.ts.
+// goes. The page itself, in a browser: dev/tests/e2e/render-page.spec.ts.
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

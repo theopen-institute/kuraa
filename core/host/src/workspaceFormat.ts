@@ -54,11 +54,6 @@ export interface WorkspaceKind {
   features: readonly string[];
   /** The parameters it presets; the rest their defaults. */
   parameters: ParametersSet;
-  /**
-   * Files a type it holds reads beside its own, by the type's id: the extensions, lowercase with their dot (0888). Only
-   * read so: a new file is still made with the type's own extension.
-   */
-  reads?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** The kinds, by name. */
@@ -66,22 +61,10 @@ export const WORKSPACE_KINDS: Readonly<Record<string, WorkspaceKind>> = {
   // A notes workspace (0601 §2): Markdown alone (the owner: "literally just markdown"); of the features' host halves
   // Search alone (0877), which changes no note (its index is this device's; a saved search is a file of its own, which
   // the notes app does not read), so that nothing is written to the notes but Markdown; its notes named by their files,
-  // and Search built in, as the notes app has them. A `.txt` note read as Markdown too (0888), as the notes app reads it:
+  // and Search built in, as the notes app has them; a `.txt` note read as Markdown (0888), as the notes app reads it:
   // notes kept by other notes apps before are plain text, which is Markdown.
-  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in' }, reads: { 'pandoc-markdown': ['.txt'] } },
+  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } } },
 };
-
-/**
- * The types a host of a kind holds (0878), each reading the files the kind says it reads beside its own (`reads`, 0888):
- * the same type, which opens, shows and merges them as its own.
- */
-export function typesOfKind<T extends { id: string; match(path: string, head: string): boolean }>(types: readonly T[], kind: WorkspaceKind | undefined): T[] {
-  return types.filter((t) => !kind || kind.types.includes(t.id)).map((t) => {
-    const also = kind?.reads?.[t.id];
-    if (!also?.length) return t;
-    return { ...t, match: (path: string, head: string) => t.match(path, head) || also.some((e) => path.toLowerCase().endsWith(e)) };
-  });
-}
 
 /** The core's names a host writes into a workspace it may change: every one, but a kind's where the workspace is not of it. */
 export const coreWritten = (kind: string | null): string[] => Object.keys(CORE_FORMAT).filter((n) => !(n in WORKSPACE_KINDS) || n === kind);

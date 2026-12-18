@@ -41,8 +41,20 @@ export function parametersIn(v: unknown): ParametersSet {
   if (!set) return out;
   if (set.naming === 'title' || set.naming === 'file') out.naming = set.naming;
   if (set.search === 'view' || set.search === 'built-in') out.search = set.search;
+  if (set.reads && typeof set.reads === 'object' && !Array.isArray(set.reads)) {
+    const reads = Object.entries(set.reads as Record<string, unknown>)
+      .filter((e): e is [string, string] => READ_EXTENSION.test(e[0]) && typeof e[1] === 'string' && TYPE_ID.test(e[1]))
+      .slice(0, 64)
+      .map(([ext, id]) => [ext.toLowerCase(), id]);
+    out.reads = Object.fromEntries(reads);
+  }
   return out;
 }
+
+/** An extension `reads` may name (0888): its dot and a name, `.txt`, `.tar.gz` not (the last part alone is read). */
+const READ_EXTENSION = /^\.[A-Za-z0-9][A-Za-z0-9_-]{0,15}$/;
+/** A type's id, as components name them: `pandoc-markdown`, `acme.cards:deck`. */
+const TYPE_ID = /^[a-z][a-z0-9.:-]{0,63}$/;
 
 /** The parameters a workspace has: its kind's preset under the defaults, and what its file sets over both. */
 export const parametersOf = (kind: ParametersSet | undefined, file: ParametersSet): WorkspaceParameters => ({ ...DEFAULT_PARAMETERS, ...kind, ...file });

@@ -321,7 +321,7 @@ export default tseslint.config(
   {
     // Two parts of an editor module draw beside the editor (0298): the header form in Document settings, with Vue as a
     // view module draws, and the Source view's look, with the page's CodeMirror.
-    files: ['components/format-*/src/editor/header-form/**', 'components/format-*/src/editor/source.ts'],
+    files: ['components/format-*/src/editor/header-form/**', 'components/format-*/src/editor/source.ts', 'components/format-*/src/editor/source-language.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['node:*'], 'Editor modules run in the page.'),
@@ -432,9 +432,10 @@ export default tseslint.config(
     { files: [`${at}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
   // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
-  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
+  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them;
+  // its language a module of its own, loaded when first shown (0910).
   {
-    files: ['components/format-pandoc/src/editor/source.ts'],
+    files: ['components/format-pandoc/src/editor/source.ts', 'components/format-pandoc/src/editor/source-language.ts'],
     rules: merge(restrict(['node:*'], 'The Source view’s look runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
   },
   // The editor of text documents (0423 steps 4 and 5, §7, §8), sealed: its page part is all of it, with a sealed page

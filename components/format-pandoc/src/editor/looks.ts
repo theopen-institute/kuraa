@@ -5,7 +5,7 @@ import type { Mark, Node as PMNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { findWrapping } from 'prosemirror-transform';
-import { TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart } from 'lucide';
+import { TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart } from './icons.js';
 import type { IconNode } from '@kuraa-writer/prosemirror-kit';
 import { placeBy } from '@kuraa-writer/feature-ui';
 import { ALIGNS, ALIGN_NAMES, COLOURS, COLOUR_NAMES, alignOf, colourOf, withAlign, withColour, type Align, type Colour, type ColourKind } from '../looks.js';

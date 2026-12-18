@@ -8,11 +8,13 @@
 // dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // header by its type's meaning (`header.block`), and ProseMirror's view of each embedded editor only for the arrow keys
 // that go on from one document into the next (where its text ends, a view's own question).
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
-import OneTextView from './OneTextView.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const OneTextView = defineAsyncComponent(() => import('./OneTextView.vue'));
 
 export const oneTextClient = definePage('onetext', (ctx) => ({
   contributes: [contribute(SHELL_TABS_2, {

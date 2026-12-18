@@ -3,15 +3,17 @@
 // (./ShapeLine.vue); in the text, what its shapes keep guarded, cues, and its answers drawn as inputs (./editor.ts).
 // The page of shapes, the components' and the workspace's own (./ShapesPage.vue), shown from Settings. Its host half
 // lists the shapes and the documents a link may name (./index.ts).
-import { createApp, type Component } from 'vue';
+import { createApp, defineAsyncComponent, type Component } from 'vue';
 import { definePage, contribute, SHELL_SETTINGS, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import ShapeLine from './ShapeLine.vue';
-import ShapesPage from './ShapesPage.vue';
 import { shapesEditor } from './editor.js';
 import { forget, load } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const ShapesPage = defineAsyncComponent(() => import('./ShapesPage.vue'));
 
 /** The page of shapes' id, as `showPage` names it. */
 export const SHAPES_PAGE = 'shapes';

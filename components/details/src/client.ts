@@ -8,16 +8,18 @@
 // its sections share its own too (`details-section-field`, `-quiet`, `-link`, with the inspector's rules for its own).
 // dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // details from its header, as its type reads it (`header.read`), never its nodes.
-import { createApp, type Component } from 'vue';
+import { createApp, defineAsyncComponent, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
-import DetailsSettings from './DetailsSettings.vue';
 import FieldsSection from './FieldsSection.vue';
 import { hasDetails, labelColour } from './details.js';
 import { forget, known, load } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const DetailsSettings = defineAsyncComponent(() => import('./DetailsSettings.vue'));
 
 /** A section drawn by a Vue component of its own, given this component's context and where it is. */
 const drawn = (ctx: PageContext, component: Component, more: Record<string, unknown> = {}) => (element: HTMLElement, here: InspectorHere) => {

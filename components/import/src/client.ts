@@ -5,12 +5,14 @@
 // own (`styles`, from styles.css, every class it draws starting "import-", beside feature-ui's common ones). Its host half
 // imports the kit, compile's and annotations' contracts (a folder's compile settings and comments, which its plans write)
 // and its own libraries. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem } from '@kuraa-writer/page-kit';
-import ImportDialog from './ImportDialog.vue';
 import { into } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const ImportDialog = defineAsyncComponent(() => import('./ImportDialog.vue'));
 
 /** Its dialog's id: the feature's own. */
 const SURFACE = 'import';

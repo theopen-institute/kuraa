@@ -1576,3 +1576,5 @@ legend .device-set { margin-left: var(--sp-8); font-weight: 400; }
 .who-is-person { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .who-is-person .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .who-is-forget { margin-top: var(--sp-6); }
+/* A window or dialog loading when first shown (0910, later.ts): the page busy under it for that moment. */
+.later-busy { position: fixed; inset: 0; z-index: 1000; cursor: progress; }

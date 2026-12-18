@@ -4,16 +4,18 @@
 // to other features' page parts as services (0298: `devices.devices` and `devices.pdf-links`, its contract's), and uses
 // them itself. Its view is drawn by navigation, so it is started before the host has said how features stand
 // (`navigation: true`).
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, offer, SHELL_SETTINGS, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
-import DevicesView from './DevicesView.vue';
-import DocumentPage from './DocumentPage.vue';
-import DevicesSettings from './DevicesSettings.vue';
 import { S } from './strings.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
 import { deviceService } from './device-service.js';
 import { pdfLinkService } from './pdf-link-service.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const DevicesView = defineAsyncComponent(() => import('./DevicesView.vue'));
+const DocumentPage = defineAsyncComponent(() => import('./DocumentPage.vue'));
+const DevicesSettings = defineAsyncComponent(() => import('./DevicesSettings.vue'));
 
 /** A tablet with lines written on it, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M4 1.75h8a1.25 1.25 0 0 1 1.25 1.25v10a1.25 1.25 0 0 1-1.25 1.25h-8a1.25 1.25 0 0 1-1.25-1.25v-10a1.25 1.25 0 0 1 1.25-1.25z', 'M5.5 5h5', 'M5.5 7.5h5', 'M5.5 10h3'] };

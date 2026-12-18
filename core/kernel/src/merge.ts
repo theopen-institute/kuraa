@@ -170,23 +170,39 @@ function settled<T>(o: readonly T[], x: readonly T[], y: readonly T[], key: Merg
   return null;
 }
 
+/** The longer of two versions and the shorter, the first side's where they are as long. */
+const longFirst = <T>(x: readonly T[], y: readonly T[]): [readonly T[], readonly T[]] => (x.length >= y.length ? [x, y] : [y, x]);
+
 /**
- * Words both sides put in at one place where there was nothing, one side with more beside them (0851): what both put
- * in alike at the start or end is put in once, and what one side alone put in beside it is kept, as git's merges take
- * lines both sides added alike at a conflict's edges out of it. So the same words committed on both sides of a fork,
- * and typed beside on one of them, come in once. Null where each side still puts in words of its own there: those
- * clash, rather than interleave.
+ * Whether one side's version holds the other's whole, in its order, with more of its own, and the shorter is at least
+ * half the longer: the two came to mostly the same, one with more (0851, widened in 0892). The same words committed on
+ * both sides of a fork (two devices that each committed what a session typed), one typing on beside or between them.
+ * Of the whole text merged, not of each stretch: a word or two met by chance in two different rewritings does not make
+ * one hold the other.
  */
-function addedOnce<T>(x: readonly T[], y: readonly T[], key: MergeKey<T>): T[] | null {
-  const n = Math.min(x.length, y.length);
-  let start = 0;
-  while (start < n && key(x[start]!) === key(y[start]!)) start++;
-  let end = 0;
-  while (end < n - start && key(x[x.length - 1 - end]!) === key(y[y.length - 1 - end]!)) end++;
-  if (start + end === 0) return null;
-  // What is left of the shorter is nothing: the longer holds all of it, in its order.
-  if (start + end < n) return null;
-  return [...(x.length >= y.length ? x : y)];
+function holdsTheOther<T>(x: readonly T[], y: readonly T[], key: MergeKey<T>): boolean {
+  const [long, short] = longFirst(x, y);
+  return short.length > 0 && short.length < long.length && short.length * 2 >= long.length && matchesBy(short, long, key).every((j) => j >= 0);
+}
+
+/**
+ * Where one side's version holds the other's (`holdsTheOther`), a stretch both changed is the longer's there, so long as
+ * what the longer adds is new: a word of the base there that the longer kept and the shorter took away is a deletion
+ * against a keeping, which clashes as before. So a list rewritten alike on both sides, one with a box added to each
+ * item, is the one with the boxes; words put in alike at one place, one side with more beside them, come in once; and
+ * words one side took away and the other put others in place of are the other's, as a document keeps a block deleted
+ * on one side and changed on the other, changed.
+ * Null otherwise: each side has words of its own there, which clash rather than interleave.
+ */
+function heldWhole<T>(o: readonly T[], x: readonly T[], y: readonly T[], key: MergeKey<T>): T[] | null {
+  const [long, short] = longFirst(x, y);
+  if (short.length === long.length) return null;
+  const m = matchesBy(short, long, key);
+  if (m.some((j) => j < 0)) return null;
+  const held = new Set(m);
+  const before = new Set(o.map(key));
+  for (let j = 0; j < long.length; j++) if (!held.has(j) && before.has(key(long[j]!))) return null;
+  return [...long];
 }
 
 /**
@@ -326,6 +342,10 @@ export function mergeWords(base: string, a: string, b: string, options: WordMerg
   const x = wordTokens(a);
   const y = wordTokens(b);
   const key = options.looseSpaces ? loose : itself;
+  // Whether one holds the other is asked of the words without the space after them (a paragraph's end still one), so
+  // that a word typed after the last, which then has a space, is the same word.
+  const bare = (t: string) => t.replace(/\s+$/u, (sp) => (/\n[^\S\n]*\n/u.test(sp) ? '\n\n' : ''));
+  const held = holdsTheOther(x, y, bare);
   let out = '';
   for (const r of regions(o, x, y, key)) {
     if (r.same) {
@@ -344,9 +364,9 @@ export function mergeWords(base: string, a: string, b: string, options: WordMerg
       out += (side === 'a' ? xs : ys).join('');
       continue;
     }
-    const added = r.o[0] === r.o[1] ? addedOnce(xs, ys, key) : null;
-    if (!added) return null;
-    out += added.join('');
+    const longer = held ? heldWhole(o.slice(...r.o), xs, ys, bare) : null;
+    if (!longer) return null;
+    out += longer.join('');
   }
   return out;
 }

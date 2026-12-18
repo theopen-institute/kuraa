@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0025, 0247, 0851]
 ---
-# 0890 · Merge version 12: fewer conflicts kept for nothing
+# 0892 · Merge version 12: fewer conflicts kept for nothing
 
 **Status: built.** Every conflict Kuraa's merges kept in the owner's workspaces was made again with merge version 11
 (`pnpm merge-history`, over each workspace's history, read only): four in all, in about 150 merges. The one in

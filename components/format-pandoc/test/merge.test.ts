@@ -80,7 +80,7 @@ describe('merging documents', () => {
     expect(countConflicts(r.text)).toBe(1);
   });
 
-  it('keeps blocks both sides put in at one place, beside each other, the same whichever side is first (0890)', () => {
+  it('keeps blocks both sides put in at one place, beside each other, the same whichever side is first (0892)', () => {
     expect(merge(doc('One.'), doc('One.', 'Bo’s.'), doc('One.', 'Ada’s.'))).toEqual({ text: doc('One.', 'Ada’s.', 'Bo’s.'), conflicts: 0 });
     expect(merge(doc('One.'), doc('One.', 'Ada’s.'), doc('One.', 'Bo’s.'))).toEqual({ text: doc('One.', 'Ada’s.', 'Bo’s.'), conflicts: 0 });
     // What both put in alike comes once, what each alone put in beside it.
@@ -96,7 +96,7 @@ describe('merging documents', () => {
     expect(merge(o, ada.replace('type this is', 'type that was'), bo.replace('I can connect and type\n', 'I cannot type\n')).conflicts).toBe(1);
   });
 
-  it('reads an emptied document as every block deleted: changed on the other side, kept changed (0890)', () => {
+  it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
     const changed = doc('# Notes', 'One, changed.', 'Two.');
     expect(merge(base, changed, '')).toEqual({ text: changed, conflicts: 0 });
     expect(merge(base, '\n', changed)).toEqual({ text: changed, conflicts: 0 });

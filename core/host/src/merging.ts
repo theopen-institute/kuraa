@@ -46,7 +46,7 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    the first side has keeps its name, the other goes beside it (0832, sameOnSomeDisk).
 // 11: words both sides put in at one place, one side with more beside them, put in once, not a conflict (0851).
 // 12: words one side's version holds whole, with more of its own (more than half its words the other's), the longer's,
-//    where there were words before too (0890); and in a document (Pandoc's merge 2), an emptied document deleted, not
+//    where there were words before too (0892); and in a document (Pandoc's merge 2), an emptied document deleted, not
 //    changed, and blocks both sides put in at one place both kept, beside each other.
 export const MERGE_VERSION = 12;
 

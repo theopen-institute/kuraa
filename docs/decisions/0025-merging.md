@@ -5,7 +5,7 @@ area: sync
 # 0025 · Merges read documents, and keep conflicts in them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0513](0513-the-header-merged-by-its-fields.md) and [0890](0890-merge-version-12-fewer-conflicts-kept.md).
+> Changed by [0513](0513-the-header-merged-by-its-fields.md) and [0892](0892-merge-version-12-fewer-conflicts-kept.md).
 <!-- /made -->
 
 Merging two versions of a file never stops and never loses either side. Documents are merged as

@@ -175,7 +175,7 @@ const longFirst = <T>(x: readonly T[], y: readonly T[]): [readonly T[], readonly
 
 /**
  * Whether one side's version holds the other's whole, in its order, with more of its own, and the shorter is at least
- * half the longer: the two came to mostly the same, one with more (0851, widened in 0890). The same words committed on
+ * half the longer: the two came to mostly the same, one with more (0851, widened in 0892). The same words committed on
  * both sides of a fork (two devices that each committed what a session typed), one typing on beside or between them.
  * Of the whole text merged, not of each stretch: a word or two met by chance in two different rewritings does not make
  * one hold the other.

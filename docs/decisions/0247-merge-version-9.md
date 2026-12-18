@@ -5,7 +5,7 @@ area: sync
 # 0247 · Merge version 9: what both started from, blocks moved, prose rewrapped
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md) and [0890](0890-merge-version-12-fewer-conflicts-kept.md).
+> Changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md) and [0892](0892-merge-version-12-fewer-conflicts-kept.md).
 <!-- /made -->
 
 Interprets [0025](0025-merging.md) and builds on [0222](0222-kuraa-makes-its-own-merges.md): Kuraa still makes its

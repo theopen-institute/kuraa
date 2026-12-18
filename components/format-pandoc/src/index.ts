@@ -74,7 +74,7 @@ export const PANDOC_VERSION = 10;
  * each other a type's merge as `id@mergeVersion`, here its `version` and this. Every type built on Pandoc's merges by
  * it, so each says it with its own version.
  * 1: the header merged by its fields, not its lines (0247, as amended in 0513).
- * 2: an emptied document's blocks deleted, not changed; blocks both sides put in at one place both kept (0890).
+ * 2: an emptied document's blocks deleted, not changed; blocks both sides put in at one place both kept (0892).
  */
 const PANDOC_MERGE_VERSION = 2;
 

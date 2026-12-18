@@ -331,7 +331,7 @@ const byCodeUnit = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
 
 export function createMerge(parse: (text: string) => ParsedDocument) {
   const read = (text: string): { leading: string; blocks: Block[] } => {
-    // A blank document has no blocks (0890): emptied, every block is deleted, not one changed to nothing.
+    // A blank document has no blocks (0892): emptied, every block is deleted, not one changed to nothing.
     if (!text.trim()) return { leading: '', blocks: [] };
     const p = parse(text);
     const blocks = p.blocks.map((r, i) => {
@@ -362,7 +362,7 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
       return mergeWords(joined(go), joined(gx), joined(gy), { looseSpaces });
     };
     /**
-     * Blocks both sides put in at one place (0890): both kept, beside each other, not a conflict. The blocks of the
+     * Blocks both sides put in at one place (0892): both kept, beside each other, not a conflict. The blocks of the
      * base there, where there were some, are those the sides start or end with, each merged as both changed it (they
      * must merge without a clash, and be of one kind on all three); what each put in after them (or before) comes
      * after (or before) them: what both put in alike once, then what one alone did, the two sides' own blocks in the

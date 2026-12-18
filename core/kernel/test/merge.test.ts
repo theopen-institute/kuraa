@@ -39,7 +39,7 @@ describe('words to merge by', () => {
     expect(mergeWords('东京大', '东京很太大', '东京太大')).toBe('东京很太大');
   });
 
-  it('takes the version that holds the other whole, with more of its own, where there were words before too (0890)', () => {
+  it('takes the version that holds the other whole, with more of its own, where there were words before too (0892)', () => {
     // Both put the same words where others were, one with more beside or between them.
     expect(mergeWords('a red boat', 'a big blue boat', 'a blue boat')).toBe('a big blue boat');
     expect(mergeWords('We counted birds.', 'H0 H1 H2 We counted birds.', 'H1 We counted birds.')).toBe('H0 H1 H2 We counted birds.');

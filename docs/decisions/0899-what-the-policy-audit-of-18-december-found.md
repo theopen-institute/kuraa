@@ -2,7 +2,7 @@
 status: in progress
 area: people
 ---
-# 0896 · What the policy audit of 18 December found
+# 0899 · What the policy audit of 18 December found
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
 > made, carried, ordered and judged, from [0066](0066-permissions-without-a-centre.md) to
@@ -147,7 +147,7 @@ carry; the last two follow.
 - **R4. The genesis carries its state (B3).** The `start` folded into the `genesis` (0712's state inside the first
   operation): the pin is the genesis, always; `startFrom`, `pinIn`, `whyNotFollow`, `followable`, `waitingPolicy`,
   `droppedByOwner`, `Policy.waiting` and `start.ts` but `firstState` go. A workspace from before is read as one (a
-  genesis followed by its followed start is the new genesis), `TRANSITION(0896, until 0.36)`. Founding again makes the
+  genesis followed by its followed start is the new genesis), `TRANSITION(0899, until 0.36)`. Founding again makes the
   one record. A protocol bump.
 - **R5. The removal carries the secret (B4).** A `revoke` or `drop` that takes a device, person or server out carries
   the new secret sealed to each remaining member's box key (0702's statements name them), in the same signed

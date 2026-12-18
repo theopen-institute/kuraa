@@ -70,7 +70,7 @@ describe('a hub', () => {
   it.skipIf(!SERVES_GIT)('makes a new workspace as a git folder, and serves it under /w/<id> like a host of its own', async () => {
     const h = await hub();
     expect((await fetch(`${h.url}/hub/api/workspaces`)).status).toBe(401);
-    expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({ workspaces: [], canAdd: true, canInvite: true, canOpenFolder: true, canChangeSettings: false, folder: h.hub.root });
+    expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({ workspaces: [], canAdd: true, canInvite: true, canOpenFolder: true, canChangeSettings: false, folder: h.hub.root, trash: false });
     const made = await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) });
     expect(made.status).toBe(201);
     const { workspace } = (await made.json()) as { workspace: { id: string; path: string; name: string } };
@@ -198,7 +198,7 @@ describe('a hub', () => {
     const id = slugOf(basename(dir));
     // Invites are always on: every member has the same say (0038). Opening other folders is not (one folder).
     expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({
-      workspaces: [{ id, name: basename(dir), path: dir, peers: false }], canAdd: false, canInvite: true, canOpenFolder: false, canChangeSettings: false,
+      workspaces: [{ id, name: basename(dir), path: dir, peers: false }], canAdd: false, canInvite: true, canOpenFolder: false, canChangeSettings: false, trash: false,
     });
     expect(((await (await call(h, `/w/${id}/api/tree`)).json()) as { files: { path: string }[] }).files.map((f) => f.path)).toContain('notes.md');
     expect((await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'More' }) })).status).toBe(403);

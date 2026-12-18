@@ -49,6 +49,11 @@ export interface AppHubOptions extends HubCommonOptions {
   /** Where new workspaces go when neither `root` nor the settings say (defaultWorkspacesFolder). */
   defaultRoot?: string | (() => string);
   /**
+   * A folder the device's files app shows by a name of its own, as its path means nothing to its person (a phone's:
+   * Documents, "On My iPhone › Kuraa"): a workspace's folder in it said by that name (HubWorkspace's `shownAt`).
+   */
+  filesShows?: { dir: string; as: string };
+  /**
    * What the device saves (0389): the app that runs the hub tells it what the device says (`setFacts`); the hub puts
    * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
    */
@@ -375,6 +380,8 @@ export interface HubWorkspace {
   name: string;
   /** Its folder. */
   path: string;
+  /** Its folder as the device's files app shows it, where that is not its path (a phone's: On My iPhone › Kuraa › Notes). */
+  shownAt?: string;
   /** It syncs with other devices. */
   peers: boolean;
   /** Why it is not open, if it is not. */
@@ -439,6 +446,8 @@ export interface HubList {
   folder?: string;
   /** A newer Kuraa wrote this device's data (0644): nothing of it is opened until this one is updated. */
   newer?: true;
+  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
+  trash: boolean;
 }
 
 /** What GET /hub/api/folders answers: the folders in one, to choose one from. */

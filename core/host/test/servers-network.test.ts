@@ -140,6 +140,12 @@ const read = (dir: string, path: string) => {
 /** The spaces a copy holds (refs/spaces/), one ref a line. */
 const spacesIn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
 
+/** The chains a copy's sealed repository holds (0868), `<space>/<device> <commit>`, one a line. */
+const chainsIn = (dir: string) => {
+  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git');
+  return existsSync(sealed) ? git(sealed, 'for-each-ref', '--format=%(refname:lstrip=2) %(objectname)', 'refs/sealed/') : '';
+};
+
 /** Ada's workspace, with a server in it (its host started), and the keys of each. */
 async function withServer() {
   const ada = await person('Ada');
@@ -751,6 +757,70 @@ describe('a server in a workspace (0099)', () => {
     // By the key in the link: no member was online to seal it for him (said as it opens, the packs read meanwhile).
     await until(() => onBo.some((m) => m.includes('opened by the key in the link')), 10_000, 'Bo’s device saying the link’s key opened it').catch((e: Error) => {
       throw new Error(`${e.message}; Bo's device said:\n${onBo.filter((m) => /key|lockbox|sealed|history|space/i.test(m)).slice(-40).join('\n')}`);
+    });
+  }, 180_000);
+
+  it('in a sealed workspace that chose sealed refs, lets go of the plain history it held before, once a member’s chain it carries holds it (0868; the trial, 2026-12-18)', async () => {
+    const { a, dirA, s, dirS } = await withServer();
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
+    // Ada's work, said in the clear to the server before the workspace is sealed (0832: what a member's packs must hold).
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'before.md', content: '# Before\n\nWritten before sealing.\n' }) })).status).toBe(201);
+    await until(() => read(dirS, 'before.md') !== null, 20_000, 'the server’s plain copy, before the workspace is sealed');
+    await a.host.peers!.seal();
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
+    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
+    // Ada's chain, carried by the server: the sealed packs that hold what it would let go of (0832), as pack logs were.
+    await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried by the server');
+    const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
+    await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server, held by Ada’s chain');
+  }, 120_000);
+
+  it('in a sealed workspace that chose sealed refs, one still holding plain history from before lets someone in by a link while every member is away, who starts with none of that history and reads it by the chains (0868; the trial, 2026-12-18)', async () => {
+    const { a, dirA, s, dirS, serverKey } = await withServer();
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
+    await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
+    // What the server held in the clear before the workspace was sealed: Ada's first commit.
+    const old = git(dirS, 'rev-parse', 'refs/heads/main');
+    await a.host.peers!.seal();
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
+    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
+    const before = git(dirA, 'rev-parse', 'HEAD');
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n\nWritten once sealed.\n' }) })).status).toBe(201);
+    await until(() => git(dirA, 'rev-parse', 'HEAD') !== before, 20_000, 'Ada’s commit after sealing');
+    // Her link carries a key to the workspace's own history (0757), sealed for which the server keeps a lockbox.
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: true });
+    const seed = decodeLink(link).historyKey;
+    expect(seed).toMatch(/^[0-9a-f]{64}$/);
+    const everyone = (await a.host.peers!.node.identity.policy()).everyone;
+    const forLink = lockboxFor(xwingPublicOf(Buffer.from(seed!, 'hex')).toString('hex'));
+    await until(async () => (await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink), 20_000, 'the link’s lockbox on the server');
+    await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried whole by the server');
+    // The server keeps plain history from before, behind what her link vouches for, across a restart, as the owner's did
+    // (what its members said in the clear, which would let it go, is not kept across one: 0832).
+    await stop(s);
+    git(dirS, 'update-ref', 'refs/heads/main', old);
+    await start(dirS, null, serverKey);
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 20_000, 'the server online again');
+    expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
+    await new Promise((r) => setTimeout(r, 1000));
+    await stop(a);
+
+    // Bo joins by it, only the server online: its plain copy, from before what the link's maker had, is not taken, and
+    // his copy starts with none, then reads the history from Ada's chain, opened by the key in the link.
+    const boFile = join(tmp('bo-person'), 'person.json');
+    const bo = await createPerson('Bo', boFile);
+    const boKeys = new PersonKeys(boFile);
+    const boKey = crypto.keyPair();
+    const dirB = join(tmp('bee'), 'notes');
+    await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee') });
+    expect(read(dirB, 'notes.md')).toBeNull();
+    const onBo: string[] = [];
+    const shown = log('bee');
+    hosts.push(await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true }, log: (m) => { onBo.push(m); shown?.(m); } }));
+    await until(() => read(dirB, 'notes.md') === NOTES && read(dirB, 'later.md') !== null, 45_000, 'the workspace’s history on Bo’s device, by the chains and the key in the link').catch((e: Error) => {
+      throw new Error(`${e.message}; Bo's device said:\n${onBo.filter((m) => /key|lockbox|sealed|history|space|chain/i.test(m)).slice(-40).join('\n')}`);
     });
   }, 180_000);
 

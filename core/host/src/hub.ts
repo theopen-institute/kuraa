@@ -34,7 +34,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -1002,10 +1002,18 @@ export class Hub implements HubServed, HubParts {
    * others who reach it are told nothing of this computer's folders (its user's name, where they keep things).
    */
   private shown(w: HubWorkspace): ShownWorkspace {
-    if (this.owner) return w;
+    if (this.owner) return this.inFilesApp(w);
     const { path, ...rest } = w;
     void path;
     return rest;
+  }
+
+  /** A workspace's folder said as the device's files app shows it, where it is in the folder that app names (filesShows). */
+  private inFilesApp(w: HubWorkspace): HubWorkspace {
+    const f = this.o.filesShows;
+    const rel = f ? relative(f.dir, w.path) : '..';
+    if (!f || rel.startsWith('..') || isAbsolute(rel)) return w;
+    return { ...w, shownAt: [f.as, ...rel.split(sep).filter(Boolean)].join(' › ') };
   }
 
   /** The workspaces, and what people may do with them. */
@@ -1019,6 +1027,7 @@ export class Hub implements HubServed, HubParts {
       ...(this.owner ? {} : { ownerOff: this.ownerOff }),
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
       ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
+      trash: this.hasTrash,
     };
   }
 
@@ -1341,6 +1350,11 @@ export class Hub implements HubServed, HubParts {
       this.log(`removed workspace ${e.name} from the list, its folder ${'trash' in went ? 'in the Trash' : 'kept' in went ? `kept ${KEPT_DAYS} days as ${went.kept}` : 'gone already'}`);
       return went;
     }
+  }
+
+  /** Whether the device's app gives the hub the system's Trash (0545): else a folder put away is kept thirty days. */
+  get hasTrash(): boolean {
+    return !!this.platform.get('trash');
   }
 
   /** Whether this device holds work of a workspace no other device is known to hold (0402, 0545: said before its folder is put away). */

@@ -29,8 +29,9 @@
 // --tidy <main>, in a branch's worktree with main merged in: a record numbered as one of main's that main lacks (two
 // chats took the same next number) is given the next free number, and the lines this branch added are changed to say
 // it: every mention in Markdown, and in other files those on a comment line or that say `decisions/`; any other line
-// still saying the old number is listed and nothing is committed, for whoever merges to look at. Then the index and the
-// records' lines are made again, and committed if that changed anything.
+// still saying the old number is listed and nothing is committed, for whoever merges to look at (the index and the
+// records' lines made again all the same, so what they commit is as made). Then the index and the records' lines are
+// made again, and committed if that changed anything.
 import { execFileSync, spawnSync } from 'node:child_process';
 import console from 'node:console';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -531,6 +532,10 @@ if (mode === '--check') {
   const { moves, left } = renumber(arg);
   const said = moves.map((m) => `${m.from} → ${m.to} (${m.toFile})`).join(', ');
   if (left.length) {
+    // The index and the records' lines made again even so, from the records as renumbered: what is left for whoever
+    // merges to commit is then as made (lint passes), not README.md's and open.md's union of both sides' lines.
+    const state = load();
+    if (!state.problems.length) for (const [f, text] of stale(state)) writeFileSync(path(f), text);
     console.error(`decisions: main has its own record ${moves.map((m) => m.from).join(', ')}, so this branch's is renumbered: ${said}.`);
     console.error('These lines the branch added still say the old number and were left as they are:');
     for (const l of left) console.error(`  ${l}`);

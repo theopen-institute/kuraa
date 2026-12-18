@@ -589,10 +589,18 @@ export class Peers {
    */
   historyWait(): HistoryWait {
     if (this.node.roomShort) return { why: 'room' };
-    const from = this.sync.policyWaitsOn();
-    if (from.length) return { why: 'policy', from };
+    const keys = this.sync.policyWaitsOn();
+    if (keys.length) {
+      // Named as each signed its name in the workspace's records, read again for the next time it is asked (the list is
+      // asked every few seconds while a copy waits); a device not named yet left out (none: "one of its other devices").
+      void this.node.identity.deviceNames().then((n) => void (this.namesForWait = n), () => undefined);
+      return { why: 'policy', from: keys.flatMap((k) => this.namesForWait.get(k) ?? []) };
+    }
     return { why: this.node.anyConnected ? 'arriving' : 'devices' };
   }
+
+  /** The devices' names, as historyWait last read them. */
+  private namesForWait = new Map<string, string>();
 
   /** When work from another device was last brought in here (0112: a server's status says it); null, not since starting. */
   get lastBrought(): number | null {

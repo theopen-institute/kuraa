@@ -76,10 +76,19 @@ describe('a hub’s table of workspaces', () => {
     Object.assign(awaiting, { awaitingHistory: false });
     expect(t.rows()[0]).not.toHaveProperty('awaiting');
     // Why, as a copy's peers tell it: the disk all but full first, then the policy and whose, then connected or not.
-    const why = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[] }) =>
-      Peers.prototype.historyWait.call({ node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected }, sync: { policyWaitsOn: () => o.from ?? [] } } as unknown as Peers);
-    expect(why({ roomShort: true, anyConnected: true, from: ['Ada’s Mac'] })).toEqual({ why: 'room' });
-    expect(why({ anyConnected: true, from: ['Ada’s Mac'] })).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
+    // The devices whose work waits on the policy by name, as signed in the records; one not named, left out.
+    const named = new Map([['ab'.repeat(32), 'Ada’s Mac']]);
+    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[] }) => ({
+      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named } },
+      sync: { policyWaitsOn: () => o.from ?? [] },
+      namesForWait: new Map<string, string>(),
+    }) as unknown as Peers;
+    const why = (o: Parameters<typeof peers>[0]) => Peers.prototype.historyWait.call(peers(o));
+    expect(why({ roomShort: true, anyConnected: true, from: ['ab'.repeat(32)] })).toEqual({ why: 'room' });
+    const asked = peers({ anyConnected: true, from: ['ab'.repeat(32), 'cd'.repeat(32)] });
+    expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: [] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
     expect(why({ anyConnected: true })).toEqual({ why: 'arriving' });
     expect(why({})).toEqual({ why: 'devices' });
   });

@@ -694,6 +694,5 @@ export const identityStrings = {
     forPeopleChanged: (by: string, when: string) => `Last changed by ${by} ${when}.`,
     leave: 'Let go…',
     leaveAsk: (workspace: string, server: string) => `Have ${server} let go of its copy of ${workspace}? It stays one of the workspace’s members until the workspace’s owner takes it out, under Workspace settings › People.`,
-    left: (workspace: string) => `It let go of ${workspace}.`,
   }, 'yourServerSettings'),
 };

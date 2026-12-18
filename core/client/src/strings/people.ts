@@ -104,7 +104,8 @@ export const peopleStrings = {
     syncingTitle: 'It is taking in what was just written on this computer.',
     notSynced: (since: string) => `not synced since ${since}`,
     notSyncedTitle: 'It is connected, but has not taken in what was written on this computer since then.',
-    lastSynced: (when: string) => `last synced ${when}`,
+    /** Not when it was last connected (`lastSeen`), but when it last held all of it (0890: the two read as one). */
+    lastSynced: (when: string) => `last had all your work ${when}`,
     lastSyncedTitle: 'When it last had everything written on this computer.',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
@@ -202,10 +203,10 @@ export const peopleStrings = {
     holdsMine: 'Holds your latest work.',
     /** It lacks your latest work, for a moment only: on its way (0459). */
     takingMine: 'Taking in your latest work…',
-    /** How it says it stands (0121): room on its disk, when it last took in work. */
-    health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
+    /** How it says it stands (0121): room on its disk, when it last took in work, anyone's (0890: not yours, which `behind` says). */
+    health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in anyone’s work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
     lowOnSpace: 'It has stopped taking in work: less than 1 GB is free on its disk. Make room there, or move it to a larger disk.',
-    behind: (since: string) => `Has not taken in your latest work since ${since}. Check that the server is running and up to date.`,
+    behind: (since: string) => `Has been missing some of your work since ${since}. Check that the server is running and up to date.`,
     behindTag: 'behind',
     behindTitle: 'It has not taken in your latest work for a while: see its view',
     block: 'Block this server’s access…',

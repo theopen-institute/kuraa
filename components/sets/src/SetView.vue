@@ -131,7 +131,14 @@ const names = computed(() => {
 });
 const navTitle = computed(() => new Map(files.value.map((f) => [f.path, f.title ?? null])));
 /** A document's title: its header's, else as navigation has it, else its file's name without its extension. */
-const titleOf = (i: SetItem) => i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '');
+/**
+ * A title emptied in its document (its header's title there, but blank): untitled, said as such, never its file's name
+ * (which reads as a name given to it).
+ */
+const untitled = (i: SetItem) => !i.title && typeof i.fields.title === 'string';
+/** As it is shown, where it is edited: nothing where it was emptied, the field saying Untitled. */
+const shownTitle = (i: SetItem) => (untitled(i) ? '' : (i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '')));
+const titleOf = (i: SetItem) => shownTitle(i) || S.untitled;
 
 /** Its documents in the folder's order (those it does not name, after). */
 const ordered = computed(() => {
@@ -637,12 +644,12 @@ function saveField(i: SetItem, p: Property, text: string) {
 }
 function titleText(i: SetItem): string {
   const k = draftKey(i, 'title');
-  return k in drafts.value ? drafts.value[k]! : titleOf(i);
+  return k in drafts.value ? drafts.value[k]! : shownTitle(i);
 }
 function saveTitle(i: SetItem, text: string) {
   forgetDraft(i, 'title');
   const next = text.trim().replace(/\s+/g, ' ');
-  if (!next || next === titleOf(i)) return;
+  if (!next || next === shownTitle(i)) return;
   void setField(i, 'title', next);
 }
 /**
@@ -1020,6 +1027,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               <input
                 v-if="renaming === i.path"
                 :value="titleText(i)"
+                :placeholder="S.untitled"
                 :aria-label="S.title"
                 :data-testid="`set-item-title:${i.path}`"
                 @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
@@ -1028,7 +1036,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                 @keydown.esc="revert($event, i, 'title')"
               />
-              <span v-else class="sets-card-title-text" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) }}</span>
+              <span v-else :class="['sets-card-title-text', { 'sets-untitled': !titleText(i) }]" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) || S.untitled }}</span>
               <button
                 type="button"
                 class="sets-x sets-rename"
@@ -1070,6 +1078,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             <span v-if="!p" role="cell" class="sets-cell sets-item-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
               <input
                 :value="titleText(i)"
+                :placeholder="S.untitled"
                 :aria-label="S.title"
                 :data-testid="`set-item-title:${i.path}`"
                 @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"

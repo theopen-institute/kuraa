@@ -320,7 +320,10 @@ export class YourServers {
     } catch (e) {
       this.saidPeople.delete(s.at);
       if (e instanceof ServerAskError) {
-        if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), why: e.message });
+        // Reached all the same (a refusal is its word, 0520); but what it refused is the status's to say only where it was
+        // the status's own question, who its people are: not another ask's (0890: the given workspaces' top-up, refused
+        // where accounts are off, said as the server's state for a minute).
+        if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), ...(request.t === 'people' ? { why: e.message } : {}) });
         else this.heard.delete(s.at);
         throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
       }

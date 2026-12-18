@@ -801,11 +801,18 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
-    // First opened with nothing of the kind, and no place to go back to: the cursor at the start of its text (0641).
+    // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
+    // shown from its top all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
     if (first && !back && !typingAt && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
-        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v, type);
+        if (v.isDestroyed || view.value !== v || revealAsked || !mayTakeFocus(focusAsOpening)) return;
+        cursorOnOpening(v, type);
+        const top = () => {
+          if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = 0;
+        };
+        top();
+        requestAnimationFrame(top);
       });
     }
     // The title and conflicts are read from the whole document: after it is on the screen.

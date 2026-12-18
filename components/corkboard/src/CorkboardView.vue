@@ -80,6 +80,18 @@ onBeforeUnmount(() => {
   asked++;
 });
 
+/** How many of what is in a folder its card names (0908): with a synopsis above them, one fewer. */
+const PEEK = 4;
+/**
+ * What a folder's card shows of what is in it (0908): its first few documents and folders by title, in the file tree's
+ * order, as its board would show them, and how many more there are. Its own text (0147) is its synopsis, not among them.
+ */
+function peekOf(dir: Folder<NavigationFile>): { titles: { title: string; folder: boolean }[]; more: number } {
+  const room = dir.text ? PEEK - 1 : PEEK;
+  const titles = dir.children.slice(0, room).map((c) => (c.folder ? { title: c.folder.text ? shownName(c.folder.text) : c.name, folder: true } : { title: shownName(c.file), folder: false }));
+  return { titles, more: dir.children.length - titles.length };
+}
+
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
@@ -87,7 +99,7 @@ const items = computed(() => {
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
-    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER };
+    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER, peek: peekOf(c.folder) };
     const isDoc = !!c.file.type && !!page.files.typeOf(c.file.path)?.prose;
     return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: nav.icon(c.file) };
   });
@@ -371,7 +383,14 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         <template v-else-if="i.kind === 'folder'">
           <!-- A folder with text of its own (0147): its text's synopsis too. -->
           <p v-if="folderCard(i)?.synopsis" class="corkboard-synopsis corkboard-folder-synopsis" :data-testid="`card-synopsis:${i.path}`">{{ folderCard(i)!.synopsis }}</p>
-          <p v-if="loaded" class="corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</p>
+          <!-- Its first few things by title (0908): what is in it, seen without going in. -->
+          <ul v-if="i.peek.titles.length" class="corkboard-peek" :data-testid="`card-peek:${i.path}`">
+            <li v-for="(t, n) in i.peek.titles" :key="n" :class="{ 'corkboard-peek-folder': t.folder }">{{ t.title }}</li>
+            <li v-if="i.peek.more" class="corkboard-peek-more">{{ S.andMore(i.peek.more) }}</li>
+          </ul>
+          <footer class="corkboard-card-foot">
+            <span v-if="loaded" class="corkboard-words">{{ S.folderCounts(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</span>
+          </footer>
         </template>
         <p v-else class="corkboard-muted">{{ S.file }}</p>
       </li>

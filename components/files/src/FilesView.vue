@@ -283,6 +283,22 @@ const onto = ref<string | null>(null);
 /** What components do with a drop onto a document (`files.rows`): those in use, as they are now. */
 const rowExtensions = () => ctx.contributions(ROWS).map((c) => c.value);
 let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = null;
+/** How long a closed folder is held over before a drag opens it: long enough that one passed over on the way stays shut (0905). */
+const OPEN_AFTER = 1000;
+/**
+ * The folders a drag opened, held over: shut again once it ends, but for those what it dropped went into (`droppedIn`,
+ * '' the top level), as a writer who only passed through one did nothing with it (0905).
+ */
+const openedByDrag = new Set<string>();
+let droppedIn: string | null = null;
+let shutting = false;
+function shutOpenedByDrag() {
+  shutting = false;
+  const kept = droppedIn;
+  droppedIn = null;
+  for (const folder of openedByDrag) if (kept === null || (kept !== folder && !kept.startsWith(`${folder}/`))) collapse(folder);
+  openedByDrag.clear();
+}
 /**
  * Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in; and not a
  * folder into a whole one (0149: a set), where nothing shows a folder (its list has documents only).
@@ -399,10 +415,12 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
       drop: (d, where) => {
         current = null;
         if (d.outside) {
-          droppedOutside(outsideFolder(get()), d.items);
+          droppedIn = outsideFolder(get());
+          droppedOutside(droppedIn, d.items);
           return;
         }
         const landed = at(d, where);
+        droppedIn = landed?.folder ?? null;
         dragEnd();
         if (d.file && landed) dropped(d.file, landed);
       },
@@ -423,6 +441,12 @@ function dragEnd() {
   beside.value = null;
   onto.value = null;
   stopOpening();
+  // After the drop, whichever of the two (the drop, the drag's end) is told first.
+  if (!openedByDrag.size) droppedIn = null;
+  else if (!shutting) {
+    shutting = true;
+    setTimeout(shutOpenedByDrag);
+  }
 }
 
 /** Where the drag is now: shown (a line, a folder, a document), and a closed folder held over opened after a moment. */
@@ -442,7 +466,8 @@ function shown(at: Landing | null) {
       timer: setTimeout(() => {
         opening = null;
         expand(folder);
-      }, 600),
+        openedByDrag.add(folder);
+      }, OPEN_AFTER),
     };
   }
 }

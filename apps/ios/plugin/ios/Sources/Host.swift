@@ -131,6 +131,8 @@ final class KuraaHost {
         "KURAA_GIT_WORKER=\(resources.appendingPathComponent("git-worker.bundle").path)",
         "KURAA_APP_DIR=\(app.path)",
         "KURAA_WORKSPACES_DIR=\(documents.path)",
+        // What the Files app calls Documents ("On My iPhone › Kuraa"): said in place of a path no one can open.
+        "KURAA_WORKSPACES_SHOWN=On My \(UIDevice.current.model) › \(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Kuraa")",
         "KURAA_WEB_DIR=\(resources.appendingPathComponent("web").path)",
         // pandoc, Typst and its fonts, which the render page runs (0300): the app's own, as it may download no code.
         "KURAA_PANDOC_WASM=\(resources.appendingPathComponent("render/pandoc/pandoc.wasm").path)",

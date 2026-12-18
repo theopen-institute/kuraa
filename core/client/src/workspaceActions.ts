@@ -73,7 +73,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       }
       // Its folder gone (0700 step 3): asked where it went, before it is taken off.
       if (w.gone) {
-        const said = await askChoice(S.app.whereGone(w.name, w.path), S.app.findIt, S.app.removeGone);
+        const said = await askChoice(S.app.whereGone(w.name, w.shownAt ?? w.path), S.app.findIt, S.app.removeGone);
         if (said === 'ok') await findWorkspace(id);
         if (said !== 'other') return;
       } else if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
@@ -232,7 +232,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     // Its folder too, where ticked (0545): said first where this device holds work no other has; and, where it has no
     // Trash (a phone), that Kuraa keeps the folder thirty days instead.
     const { onlyHere: only, trash } = await hubApi.value.onlyHere(id).catch(() => ({ onlyHere: false, trash: true }));
-    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.path, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
+    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.shownAt ?? w.path, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
     if (!asked.yes) return;
     await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));
   }

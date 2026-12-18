@@ -27,6 +27,8 @@ export interface HubWorkspace {
   name: string;
   /** Its folder, on the hub's computer: told only where this is the hub's owner (0047). */
   path?: string;
+  /** Its folder as the device's files app shows it, where its path would mean nothing (a phone's: On My iPhone › Kuraa › Notes). */
+  shownAt?: string;
   /** It syncs with other devices. */
   peers: boolean;
   /** Why it is not open, if it is not. */

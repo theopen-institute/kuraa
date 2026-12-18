@@ -398,6 +398,47 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
   });
 
+  // 0899, R3 (B2): the chain of bases was read by who the owner is now, so a handover dropped the base the former
+  // owner's device had begun, and every device went back to the one before it.
+  it('stays in the base begun again after the owner hands the workspace over', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await start(repo(), { person: ada });
+    const idA = a.host.peers!.node.identity;
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: bo });
+    const idB = b.host.peers!.node.identity;
+    const bKey = b.host.peers!.node.myKey;
+    const writes = (o: Awaited<ReturnType<typeof idA.baseOrder>>) => !!o?.records.some((r) => r.kind === 'signs' && r.by === bKey && r.writer);
+    await until(async () => writes(await idA.baseOrder()) && writes(await idB.baseOrder()), 15_000, 'Bo’s device’s log named in the order');
+    const first = (await idA.baseRecord())!.subject;
+    expect((await api(a, '/api/peers/settle-again', { method: 'POST' })).status).toBe(200);
+    const again = (await idA.baseRecord())!;
+    expect(again.previous).toBe(first);
+    await until(async () => {
+      const [x, y] = [await idA.baseOrder(), await idB.baseOrder()];
+      return !!x && !!y && x.base === again.subject && y.base === again.subject && x.settled === x.records.length && y.settled === y.records.length;
+    }, 20_000, 'both devices in the new base, all of it settled');
+    // Ada gives Bo the owner's role: the base her device began while she owned it is still the workspace's, on both.
+    await a.host.peers!.makeOwner(bo.id);
+    const owner = async (h: RunningHost) => (await h.host.peers!.people()).owner ?? null;
+    await until(async () => (await owner(a)) === bo.id && (await owner(b)) === bo.id, 15_000, 'Bo the owner on both devices');
+    expect((await idA.baseRecord())!.subject).toBe(again.subject);
+    expect((await idB.baseRecord())!.subject).toBe(again.subject);
+    // And it stays so: no device goes back to the first base, nor begins another.
+    await new Promise((r) => setTimeout(r, 4000));
+    expect((await idA.baseOrder())?.base).toBe(again.subject);
+    expect((await idB.baseOrder())?.base).toBe(again.subject);
+    expect((await idA.records()).filter((r) => r.kind === 'base')).toHaveLength(2);
+    expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
+  });
+
   it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0517)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);

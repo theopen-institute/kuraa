@@ -78,6 +78,16 @@ describe('what keeps a workspace from syncing', () => {
     expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), []), NOW)).toBe('delayed');
   });
 
+  it('says work held back for part of the policy once it has waited a while with someone to ask (0899, R2)', () => {
+    const waits = (since: number | null) => ({ policyWaits: [{ what: 'main', from: 'phone', since }] });
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], waits(null)), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], waits(NOW - 2 * MIN)), [], NOW)).toEqual([]);
+    const said = syncTrouble(peers([device({ name: 'srv', server: true })], waits(NOW - 20 * MIN)), [], NOW);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('Work from phone on main has waited since');
+    expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], waits(NOW - 20 * MIN)), []), NOW)).toBe('delayed');
+  });
+
   it('says a device removed, and nothing of its devices then', () => {
     expect(syncTrouble(peers([device({ name: 'desk', kuraa: 'newer' })], { removed: true }), [], NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
   });

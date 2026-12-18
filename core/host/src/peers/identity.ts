@@ -676,7 +676,8 @@ export class Identity {
    * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
    * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
    * owner's made after it, naming it. Null: none yet. No one else's device names it. Since a fresh start (0712), the
-   * base the start names begins the chain.
+   * base the start names begins the chain. Whose device made each is judged by who owned the workspace then (0899, R3):
+   * a handover keeps the chain as it was.
    */
   async baseRecord(): Promise<MemberRecord | null> {
     const ws = await this.workspace();
@@ -686,13 +687,29 @@ export class Identity {
     const pin = await this.pin();
     const root = records.find((r) => r.kind === 'policy' && r.subject === pin)?.op;
     const founders = root?.t === 'genesis' ? root : undefined;
-    const owner = (await this.policy(records)).owner;
+    const policy = await this.policy(records);
     const w = (await this.who(records));
     const personOf = (device: string) => {
       const key = latestBy('signs', device, records)?.subject;
       return key ? (w.personOf.get(key)?.key ?? null) : null;
     };
-    const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
+    // Whose device a base was begun by is judged by who owned the workspace when it was begun (0899, R3: B2), not by
+    // who owns it now: the first owner (the genesis's admin, or the start's), then each handover the policy applied,
+    // by when it was made. Else a handover drops the bases the former owner's device began out of the chain, and
+    // every device goes back to the one before them.
+    const first = root?.t === 'start' ? root.state.owner : founders?.admins[0] ?? policy.owner;
+    const handovers = records
+      .filter((r) => r.kind === 'policy' && r.op?.t === 'owner' && policy.applied.includes(r.subject))
+      .sort((x, y) => x.at - y.at);
+    const ownerAt = (at: number) => {
+      let who = first ?? null;
+      for (const h of handovers) if (h.at <= at && h.op?.t === 'owner') who = h.op.who;
+      return who;
+    };
+    const ofOwner = (r: MemberRecord) => {
+      const owner = ownerAt(r.at);
+      return !!owner && personOf(r.by) === owner;
+    };
     // Since a fresh start (0712), the base it names; of others begun alike, the least key (0749): never a clock.
     let at = root?.t === 'start'
       ? (root.state.base ? made.find((r) => r.subject === root.state.base) : firstBase(made.filter((r) => !r.previous && ofOwner(r))))

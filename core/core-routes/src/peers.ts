@@ -43,6 +43,11 @@ export type PeersInfo =
       noContactSince?: number | null;
       /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
       keyAwaitedSince?: number | null;
+      /**
+       * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or
+       * `space`), and since when it has waited while some device was connected to ask; null, none asked yet.
+       */
+      policyWaits?: { what: string; from: string; since: number | null }[];
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
       tooLarge?: string;
       /** The workspace's people, as its policy says (0066). */

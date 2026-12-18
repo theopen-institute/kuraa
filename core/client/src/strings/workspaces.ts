@@ -202,6 +202,8 @@ export const workspacesStrings = {
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
     keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',
+    /** Work held back for part of the workspace's policy no device online holds (0899, R2); `branch` null: work in a space. */
+    policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ' in a space'} has waited since ${since} for a change to the workspace's policy that no device online holds. It comes in once one holding it is online, or is judged without it after an hour.`,
     /** The light's words for what clicking it does. */
     more: 'Click to try again and see more.',
     /** A workspace not open: clicking its warning opens it. */

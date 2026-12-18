@@ -231,6 +231,11 @@ export interface PeersStatus {
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;
+  /**
+   * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has
+   * waited while some device was connected to ask (null: none asked yet). Each is given up on after an hour of that.
+   */
+  policyWaits: { what: string; from: string; since: number | null }[];
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
@@ -1165,6 +1170,7 @@ export class Peers {
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
+      policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
       writesHeld: this.node.identity.writes.list(),

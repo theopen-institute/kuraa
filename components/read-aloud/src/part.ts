@@ -70,6 +70,8 @@ export function readAloudPart(ctx: PersonContext): PersonPart {
     const account = await accountOf(s);
     // A source with a credential: its languages known once its voices can be listed with it.
     const listed = account === null ? [] : await voicesOf(s);
+    // Its choice (1.1), the first option where it could not say which is chosen.
+    const choice = s.choice ? { label: s.choice.label, options: s.choice.options, chosen: (await s.choice.chosen()) ?? s.choice.options[0]?.id ?? '' } : null;
     return {
       id: s.id,
       label: s.label,
@@ -81,7 +83,20 @@ export function readAloudPart(ctx: PersonContext): PersonPart {
       ready: !unusable && all && account !== null,
       unusable,
       download,
+      ...(choice ? { choice } : {}),
     };
+  };
+
+  /** Each of a source's downloads not here nor under way, fetched: resolved once each is started. */
+  const startFetch = async (id: string): Promise<void> => {
+    for (const d of source(id).downloads ?? []) {
+      try {
+        const now = await d.state();
+        if (now.state !== 'ready' && now.state !== 'downloading') d.fetch().catch((e: Error) => ctx.log(`${id}: ${e.message}`));
+      } catch (e) {
+        ctx.log(`${id}: ${(e as Error).message}`);
+      }
+    }
   };
 
   const speech: Speech = {
@@ -109,9 +124,14 @@ export function readAloudPart(ctx: PersonContext): PersonPart {
     },
     version: (id) => source(id).version,
     fetch(id) {
-      for (const d of source(id).downloads ?? []) {
-        void d.state().then((now) => (now.state === 'ready' || now.state === 'downloading' ? undefined : d.fetch())).catch((e: Error) => ctx.log(`${id}: ${e.message}`));
-      }
+      void startFetch(id);
+    },
+    async choose(id, option) {
+      const s = source(id);
+      if (!s.choice) throw new Refused(`${s.label} offers no choice.`, 404);
+      if (!s.choice.options.some((o) => o.id === option)) throw new Refused(`${s.label} has no such option.`, 404);
+      await s.choice.choose(option);
+      await startFetch(id);
     },
     async consent(workspace, id, yes) {
       const s = source(id);

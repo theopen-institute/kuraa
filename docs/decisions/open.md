@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-309 not decided and 400 left for later, in 336 records.
+310 not decided and 400 left for later, in 337 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 115
+- [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
@@ -607,7 +607,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
-- Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower…
 
 ### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
 
@@ -639,6 +638,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Sites in a server device (a browser signed in to a server).
 - A Sites view beside Devices, and linking from a folder's menu.
 - A site made again from a workspace that holds it.
+
+### [0881](0881-kokoros-model-a-choice-for-the-device.md) Kokoro's model, a choice for the device
+
+*Not decided* ([Not decided](0881-kokoros-model-a-choice-for-the-device.md#not-decided)):
+
+- Whether the 16-bit should become a computer's default: once an ONNX Runtime runs it without NaN: the owner's, after reading with it for a while.
+
+*Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
+
+- Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
 
 ## The window
 

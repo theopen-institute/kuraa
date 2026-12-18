@@ -406,7 +406,9 @@ window, in the background, with the screen locked; the lock screen, Control Cent
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
 ([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer and, in English, on an iPhone
 ([0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 123 MB, kept once per device and listed
-on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
+on Kokoro's page in Settings › Components), and once they are here they come first for English; on a computer, Read aloud's
+settings offer Kokoro's 16-bit model as well, fuller to the ear and 163 MB more, fetched as you choose it
+([0881](../decisions/0881-kokoros-model-a-choice-for-the-device.md)); in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
 Settings › Components, on a computer and an iPhone alike, and read on there in the background too

@@ -141,6 +141,16 @@
       }
     }
   },
+  "kokoro16": {
+    "model": "Kokoro-82M v1.0, timestamped, fp16: a computer’s by choice (0881), fetched on its own beside the 8-bit",
+    "files": {
+      "model_fp16.onnx": {
+        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/onnx/model_fp16.onnx",
+        "sha256": "220724d5c5e0cc01be30f38faa6cf0c895a7cde6e7773e91db2973c8c7e5123c",
+        "bytes": 163232776
+      }
+    }
+  },
   "languages": {
     "espeak": "1.0.2",
     "files": {

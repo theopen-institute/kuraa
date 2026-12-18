@@ -208,6 +208,12 @@ select.read-aloud-voice {
   color: var(--muted, #666);
   font-size: var(--fs-12);
 }
+.read-aloud-list-choice {
+  margin: 0.75em 0 0.25em;
+}
+.read-aloud-list-choice .pref-check {
+  margin-left: 1em;
+}
 .read-aloud-list-actions {
   display: flex;
   gap: var(--sp-4);

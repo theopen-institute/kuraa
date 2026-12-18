@@ -18,7 +18,7 @@ import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
 import { base, listedVoices, RULES, speaksAny, yourLanguages, type VoiceListing } from './listing.js';
-import { CONSENT, FETCH, SAY } from './routes.js';
+import { CHOOSE, CONSENT, FETCH, SAY } from './routes.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
 
@@ -303,15 +303,7 @@ export class Reader {
     this.fetching.add(id);
     try {
       await this.host(FETCH, { body: { source: id } });
-      for (;;) {
-        const s = (await this.refreshHost()).find((x) => x.id === id);
-        if (!s || s.download?.state !== 'downloading') {
-          if (s?.download?.error) this.onError(new Error(s.download.error));
-          if (!s?.ready) return;
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 700));
-      }
+      if (!(await this.followed(id))) return;
       this.voiceList = null;
       const voices = await this.voices();
       const best = pickVoice(this.listed(voices).filter((v) => v.id.startsWith(`host:${id}:`)), this.lang(), {});
@@ -321,6 +313,33 @@ export class Reader {
       this.onError(e);
     } finally {
       this.fetching.delete(id);
+    }
+  }
+
+  /** A host source's download followed to its end (its error said): whether its voices are ready then. */
+  private async followed(id: string): Promise<boolean> {
+    for (;;) {
+      const s = (await this.refreshHost()).find((x) => x.id === id);
+      if (!s || s.download?.state !== 'downloading') {
+        if (s?.download?.error) this.onError(new Error(s.download.error));
+        return !!s?.ready;
+      }
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
+  /**
+   * Choose a host source's option (Kokoro's model, 0881): the host keeps it for this device and fetches what it needs,
+   * followed here to its end; then the voices are read again (the source's version has changed).
+   */
+  async choose(id: string, option: string): Promise<void> {
+    if (!this.host) return;
+    try {
+      await this.host(CHOOSE, { body: { source: id, option } });
+      await this.followed(id);
+      await this.voices(true);
+    } catch (e) {
+      this.onError(e);
     }
   }
 

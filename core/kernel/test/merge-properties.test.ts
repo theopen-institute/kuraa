@@ -101,11 +101,10 @@ describe('merging prose word by word, whatever was done', () => {
   });
 
   it('takes the version that holds the other whole, with new words of its own put in, whatever both did first (0892)', () => {
-    // Words that do not repeat, and the first side's change puts in words of its own (each new) or takes words out:
-    // where a word is there twice, diff3's two matchings, each side's apart, can take a different one for the same
-    // (0892, Later).
+    // The first side's change puts in words of its own (each new) or takes words out, among words that repeat: where a
+    // word is there twice, the two sides matched with the base apart can take a different one for the same (0894).
     const own = fc.oneof(edit(fc.nat(999).map((n) => `ada${n}`)), edit(word).map((e) => ({ ...e, kind: 'out' as const })));
-    fc.assert(fc.property(fc.uniqueArray(word, { minLength: 1, maxLength: 10 }), fc.array(own, { minLength: 1, maxLength: 5 }), fc.array(fc.record({ at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { minLength: 1, maxLength: 3 }), (o, ea, puts) => {
+    fc.assert(fc.property(fc.array(word, { minLength: 1, maxLength: 10 }), fc.array(own, { minLength: 1, maxLength: 5 }), fc.array(fc.record({ at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { minLength: 1, maxLength: 3 }), (o, ea, puts) => {
       const x = edited(o, ea);
       if (!x.length || x.join(' ') === o.join(' ')) return;
       // The same change on both sides, one with words no version has put in among it: fewer than it has words.

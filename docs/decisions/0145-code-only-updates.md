@@ -5,7 +5,7 @@ area: apps
 # 0145 · Code-only updates
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md) and [0852](0852-a-releases-files-named-one-way.md).
+> Changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md), [0852](0852-a-releases-files-named-one-way.md) and [0893](0893-started-again-in-its-own-dock-tile.md).
 <!-- /made -->
 
 > Follows [0051](0051-the-app-updates-itself.md) (the app updates itself), which kept updating only the

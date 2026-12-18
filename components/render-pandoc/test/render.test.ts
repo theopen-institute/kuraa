@@ -465,7 +465,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
   });
 
   // 0471: export styles, the workspace's, in .kuraa/styles/<id>/style.yml.
-  const FRAKTUR = readFileSync(join(import.meta.dirname, '..', '..', '..', 'tests', 'e2e', 'fixtures', 'fonts', 'KaTeX_Fraktur-Regular.ttf'));
+  const FRAKTUR = readFileSync(join(import.meta.dirname, '..', '..', '..', 'dev', 'tests', 'e2e', 'fixtures', 'fonts', 'KaTeX_Fraktur-Regular.ttf'));
   const addStyle = (id: string, yaml: string, files: Record<string, Buffer | string> = {}) => {
     const at = join(ws, '.kuraa', 'styles', id);
     mkdirSync(join(at, 'fonts'), { recursive: true });

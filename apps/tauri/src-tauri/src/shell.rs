@@ -516,7 +516,7 @@ impl Shell {
                         crate::tray::before_restart(&app);
                         to_the_closing_page(&app);
                         shell.close_down(&app, true);
-                        app.restart();
+                        crate::relaunch::restart(&app);
                     }
                     Ok(false) => {}
                     Err(e) => tauri::async_runtime::block_on(error_box(&app, S::updates::TITLE, &S::updates::not_installed(&e))),
@@ -529,7 +529,7 @@ impl Shell {
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));
             }
-            app.restart();
+            crate::relaunch::restart(&app);
         });
     }
 

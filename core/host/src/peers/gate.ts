@@ -125,9 +125,31 @@ export function trailers(message: string, key: string): string[] {
 
 /** The policy operations the commits in `theirs` that `ours` does not hold name and this device lacks (0071): cheap, to know before anything else is done. */
 export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
-  const log = (await git.log({ from: [theirs], not: ours ? [ours] : [] })).map((c) => c.message).join('\n');
+  return unheldNamed(await git.log({ from: [theirs], not: ours ? [ours] : [] }), known);
+}
+
+/**
+ * The policy operations these commits name and this device lacks (0071), save those named only by commits that later
+ * work was built on, a commit whose own policy line this device holds whole (0898). That commit's maker judged them
+ * with the policy it names, which holds all an honest maker held; what they name that it does not is an operation no
+ * device holds, as those before a fresh start (0712) are: never coming, and never to be waited for.
+ */
+function unheldNamed(commits: { oid: string; parents: string[]; message: string }[], known: Set<string>): string[] {
+  const named = (message: string) => trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey);
+  const byOid = new Map(commits.map((c) => [c.oid, c]));
+  const builtOn = new Set<string>();
+  const stack = commits.filter((c) => {
+    const n = named(c.message);
+    return n.length > 0 && n.every((h) => known.has(h));
+  }).flatMap((c) => c.parents);
+  for (let oid = stack.pop(); oid !== undefined; oid = stack.pop()) {
+    const c = byOid.get(oid);
+    if (!c || builtOn.has(oid)) continue;
+    builtOn.add(oid);
+    stack.push(...c.parents);
+  }
   const out = new Set<string>();
-  for (const named of trailers(log, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (isHexKey(h) && !known.has(h)) out.add(h);
+  for (const c of commits) if (!builtOn.has(c.oid)) for (const h of named(c.message)) if (!known.has(h)) out.add(h);
   return [...out].sort();
 }
 
@@ -191,12 +213,12 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   const ctx = membersOnly(given);
   const none: GateResult = { keeps: new Map(), refused: [], waitFor: [] };
   const not = ours ? [ours] : [];
-  // The policy operations they name, all at once first (0071): if one has not come, nothing else is judged yet.
-  const messages = new Map<string, string>();
-  for (const c of await git.log({ from: [theirs], not })) messages.set(c.oid, c.message);
-  const waitFor = new Set<string>();
-  for (const message of messages.values()) for (const named of trailers(message, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (isHexKey(h) && !ctx.known.has(h)) waitFor.add(h);
-  if (waitFor.size) return { ...none, waitFor: [...waitFor].sort() };
+  // The policy operations they name, all at once first (0071): if one has not come, nothing else is judged yet; save
+  // those that later work built on says no device holds (0898: unheldNamed).
+  const logged = await git.log({ from: [theirs], not });
+  const messages = new Map<string, string>(logged.map((c) => [c.oid, c.message]));
+  const waitFor = unheldNamed(logged, ctx.known);
+  if (waitFor.length) return { ...none, waitFor };
   const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;
   const cutKeys = ctx.cutKeys ?? new Map<string, Cut>();

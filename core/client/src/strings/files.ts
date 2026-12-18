@@ -166,7 +166,7 @@ export const filesStrings = {
     full: (w: number, h: number) => (w && h ? `Full size, ${w} × ${h}` : 'Full size'),
     smaller: (w: number, h: number) => `${w} × ${h}`,
     choiceSize: (bytes: string | null) => (bytes === null ? '…' : bytes),
-    alt: 'Description, for people who cannot see it (alt text)',
+    alt: 'Description (alt text)',
     working: 'Getting it ready…',
     removed: (details: string[]) => `Removed from the file: ${listOf(details)}.`,
     nothingHidden: 'Nothing else is stored in the file: only the picture.',

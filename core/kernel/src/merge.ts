@@ -159,6 +159,36 @@ function regions<T>(base: readonly T[], a: readonly T[], b: readonly T[], key: M
     ib = mb[i]! + (j - i);
     io = j;
   }
+  return oneChangeOnce(out, base, a, b, key);
+}
+
+/**
+ * Where an item is there more than once, the base matched with each side apart can take one copy as the one kept on
+ * one side and another on the other: the same change then lies before it on one side and after it on the other, and
+ * would be taken twice (`counted the` to `counted counted the` and to `new0 counted counted the`: three `counted`; and
+ * `out out out the` to `out out the` and `new0 out out the`: one `out` taken out on each side, two in all). That can
+ * only be where the stretch changed before a run both left alone holds a copy of its first item and the one after it a
+ * copy of its last: there the run could be matched with another copy. Where it is, and one side's version of the
+ * three holds the other's whole with only new items of its own (heldWhole), they are one stretch both sides changed:
+ * it settles as the longer version in words, as a conflict in lines, never with the change twice (0894). Changes on
+ * either side of a run that are not one in another (`x` to `y x` and to `x z`), or with no copy of it, stay apart,
+ * each taken.
+ */
+function oneChangeOnce<T>(rs: Region[], base: readonly T[], a: readonly T[], b: readonly T[], key: MergeKey<T>): Region[] {
+  const holds = (r: Region, k: unknown) => [base.slice(...r.o), a.slice(...r.a), b.slice(...r.b)].some((xs) => xs.some((x) => key(x) === k));
+  const out: Region[] = [];
+  for (const r of rs) {
+    const kept = out[out.length - 1];
+    const before = out[out.length - 2];
+    if (!r.same && kept?.same && before && !before.same && holds(before, key(base[kept.o[0]]!)) && holds(r, key(base[kept.o[1] - 1]!))) {
+      const joined: Region = { same: false, o: [before.o[0], r.o[1]], a: [before.a[0], r.a[1]], b: [before.b[0], r.b[1]] };
+      if (heldWhole(base.slice(...joined.o), a.slice(...joined.a), b.slice(...joined.b), key)) {
+        out.splice(out.length - 2, 2, joined);
+        continue;
+      }
+    }
+    out.push(r);
+  }
   return out;
 }
 

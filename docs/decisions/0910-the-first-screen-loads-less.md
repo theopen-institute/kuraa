@@ -7,7 +7,7 @@ area: interface
 > Follows [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) (the PDF viewer loaded when a PDF is shown) for
 > the rest of the page; keeps the shared modules of [0196](0196-components-from-elsewhere.md) and
 > [0426](0426-every-component-sealed.md) as they are. Compression, loading states and duplicate requests are another
-> record's (0909, written beside this one).
+> record's: [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md).
 
 **Status: asked for by the owner (2026-12-18), after the web app took 38 s to show its files on a slow connection;
 built.**

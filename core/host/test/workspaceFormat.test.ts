@@ -170,7 +170,7 @@ describe('a notes workspace (0601 §2)', () => {
     writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
     running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
     // The workspace says it is one, and the list names each note by its file, not its header.
-    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in' });
+    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; title?: string | null }[] };
     expect(tree.files.filter((f) => f.path.endsWith('.md')).map((f) => [f.path, f.title])).toEqual([['Harbour plan.md', 'Harbour plan'], ['Kelp survey.md', 'Kelp survey']]);
     // Of the features' host halves, Search's alone; features with a page half alone (the file tree) as before.
@@ -181,6 +181,22 @@ describe('a notes workspace (0601 §2)', () => {
     // And it searches the notes, each found by its name or its words.
     const found = await until(async () => ((await (await api('/api/features/search/search?q=kelp')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the notes indexed');
     expect(found).toEqual(['Kelp survey.md']);
+  });
+
+  it('reads a .txt note as Markdown, as the notes app does (0888)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Notes', { kind: NOTES });
+    writeFileSync(join(dir, 'Old ideas.TXT'), 'Kept by the notes app before: *seaweed* and_this.\n');
+    running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
+    // Markdown opens it, the list names it by its file and says so, Search finds it, and it is merged as Markdown.
+    expect(running.host.typeFor('Old ideas.TXT')?.id).toBe('pandoc-markdown');
+    expect(running.host.typeFor('a.log')).toBeUndefined();
+    const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string | null; title?: string | null }[] };
+    expect(tree.files.find((f) => f.path === 'Old ideas.TXT')).toMatchObject({ type: 'pandoc-markdown', title: 'Old ideas' });
+    expect(running.host.mergeSignature).toContain('pandoc-markdown@');
+    expect(running.host.mergeSignature).toContain('+.txt');
+    const found = await until(async () => ((await (await api('/api/features/search/search?q=seaweed')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the note indexed');
+    expect(found).toEqual(['Old ideas.TXT']);
   });
 });
 
@@ -203,17 +219,53 @@ describe('a workspace\'s parameters (0878)', () => {
     running = await startHost({ dir, timings: FAST });
     const info = () => api('/api/workspace').then((r) => r.json()) as Promise<{ name: string; parameters: unknown }>;
     const titles = () => api('/api/tree').then((r) => r.json()).then((t) => (t as { files: { path: string; title?: string | null }[] }).files.filter((f) => f.path.endsWith('.md')).map((f) => f.title));
-    expect((await info()).parameters).toEqual({ naming: 'title', search: 'view' });
+    expect((await info()).parameters).toEqual({ naming: 'title', search: 'view', reads: {} });
     expect(await titles()).toEqual(['The plan']);
     await running.close();
     // Its file sets a parameter (of no kind: no name in format.json is needed for it, an older Kuraa passing it over).
     writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { naming: 'file', other: 'ignored' } })}\n`);
     running = await startHost({ dir, timings: FAST });
-    expect((await info()).parameters).toEqual({ naming: 'file', search: 'view' });
+    expect((await info()).parameters).toEqual({ naming: 'file', search: 'view', reads: {} });
     expect(await titles()).toEqual(['Harbour plan']);
     // Renamed, the file keeps what it set.
     expect((await api('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name: 'Plainer', by: { name: 'Bo', email: 'bo@example.org' } }) })).status).toBe(200);
-    expect(await info()).toEqual(expect.objectContaining({ name: 'Plainer', parameters: { naming: 'file', search: 'view' } }));
+    expect(await info()).toEqual(expect.objectContaining({ name: 'Plainer', parameters: { naming: 'file', search: 'view', reads: {} } }));
     expect(readFileSync(join(dir, NAME_FILE), 'utf8')).toBe('{"name":"Plainer","parameters":{"naming":"file"}}\n');
+  });
+
+  it('read files by the type the workspace names for their extension, as it opens, a type not here passed over (0888)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Plain');
+    running = await startHost({ dir, timings: FAST });
+    const plain = running.host.mergeSignature;
+    expect(running.host.typeFor('drafts/one.txt')?.id).toBe('text');
+    await running.close();
+    // Its file has .txt read as Markdown (over the text type, which claims it too), .MD as text (over Markdown's own
+    // claim), and .cards by a type this device lacks; an extension of two parts, and a type's id unlike one, passed over.
+    const reads = { '.TXT': 'pandoc-markdown', '.md': 'text', '.cards': 'acme.cards:deck', '.tar.gz': 'text', '.x': 'Not An Id' };
+    writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { reads } })}\n`);
+    running = await startHost({ dir, timings: FAST });
+    expect(running.host.typeFor('drafts/one.txt')?.id).toBe('pandoc-markdown');
+    expect(running.host.typeFor('Notes.MD')?.id).toBe('text');
+    expect(running.host.typeFor('a.cards')).toBeUndefined();
+    expect(running.host.typeFor('a.markdown')?.id).toBe('pandoc-markdown');
+    expect(running.host.parameters().reads).toEqual({ '.txt': 'pandoc-markdown', '.md': 'text' });
+    expect(running.host.mergeSignature).not.toBe(plain);
+    // A file changed while it is open: taken as it opens again, so that how it merges is what it says.
+    writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { reads: {} } })}\n`);
+    await running.host.refreshName();
+    expect(running.host.typeFor('drafts/one.txt')?.id).toBe('pandoc-markdown');
+    await running.close();
+    running = await startHost({ dir, timings: FAST });
+    expect(running.host.typeFor('drafts/one.txt')?.id).toBe('text');
+    expect(running.host.mergeSignature).toBe(plain);
+  });
+
+  it('a notes workspace\'s file may take its kind\'s .txt away (0888)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Notes', { kind: NOTES, parameters: { reads: {} } });
+    running = await startHost({ dir, timings: FAST });
+    expect(running.host.typeFor('a.txt')).toBeUndefined();
+    expect(running.host.mergeSignature).not.toContain('+.txt');
   });
 });

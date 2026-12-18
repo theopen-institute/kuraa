@@ -294,7 +294,8 @@ export class Host implements HostPorts, HostServed {
    */
   private readonly mergeTypes = new TypeRegistry();
   /** How this device merges, for other devices to compare (merging.ts). */
-  readonly mergeSignature: string;
+  /** How this device merges (merging.ts): its types, and the files the workspace has read by one (0888), as it opened. */
+  mergeSignature: string;
   readonly git: Repository;
   /** The spaces this device holds: files read only by an audience (spaces.ts, 0066); set at start. */
   spaces!: Spaces;
@@ -624,6 +625,8 @@ export class Host implements HostPorts, HostServed {
     this.letGoOfFolder = await holdFolder(this.gitDirPath);
     steps.begin('reading its name');
     await this.refreshName();
+    // Before anything is read by its type or merged: the files the workspace has read by a given type (0888).
+    this.takeReads();
     this.paths.realDir = realpathSync(this.dir);
     this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
@@ -1273,9 +1276,32 @@ export class Host implements HostPorts, HostServed {
   /** The parameters the workspace's own file sets (0878), as last read with its name. */
   private fileParameters: ParametersSet = {};
 
-  /** How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both. */
+  /** The files read by a given type (0888), as the workspace opened: those naming a type held here. */
+  private readsInForce: Readonly<Record<string, string>> = {};
+
+  /**
+   * How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both;
+   * `reads` as it is in force, taken as the workspace opened (takeReads).
+   */
   parameters(): WorkspaceParameters {
+    return { ...this.parametersSet(), reads: this.readsInForce };
+  }
+
+  private parametersSet(): WorkspaceParameters {
     return parametersOf(this.options.kind ? WORKSPACE_KINDS[this.options.kind]?.parameters : undefined, this.fileParameters);
+  }
+
+  /**
+   * The files the workspace has read by a given type, whatever else claims them (0888), taken as it opens: what a file
+   * is read and merged by, and the signature it is merged under, stay as they began until it is opened again, so that
+   * what this device says of its merging is what it does. One naming a type this host does not have is passed over.
+   */
+  private takeReads(): void {
+    const { reads } = this.parametersSet();
+    for (const r of [this.registry, this.mergeTypes]) r.readAs(reads);
+    this.readsInForce = this.mergeTypes.readsInForce();
+    for (const [ext, id] of Object.entries(reads)) if (!(ext in this.readsInForce)) this.log(`the workspace has ${ext} files read as ${id}, a type this device does not have: read as ever`);
+    this.mergeSignature = mergeSignature(this.mergeTypes.all(), this.readsInForce);
   }
 
   /** What the workspace is called: its own name, else what this device calls it. */

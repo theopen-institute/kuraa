@@ -8,10 +8,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-312 not decided and 401 left for later, in 339 records.
+312 not decided and 402 left for later, in 340 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
-- [Formats and files](#formats-and-files): 67
+- [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
@@ -312,6 +312,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
 - A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
 - Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
+
+### [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) A notes workspace's .txt notes read as Markdown
+
+*Later* ([Later](0888-a-notes-workspaces-txt-notes-read-as-markdown.md#later)):
+
+- Settings › Workspace to set it, with 0878's others (0878 step 2).
 
 ## Reading and research
 

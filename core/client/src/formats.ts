@@ -85,6 +85,8 @@ export function useFormats(ctx: FormatsContext) {
     if (!on) return registry.value;
     const r = new TypeRegistry();
     for (const t of registry.value.all()) if (on.includes(t.id)) r.register(t);
+    // And the files the workspace has read by a given type, as the host reads them (0888).
+    r.readAs(ctx.workspace()?.parameters?.reads ?? {});
     return markRaw(r);
   });
 

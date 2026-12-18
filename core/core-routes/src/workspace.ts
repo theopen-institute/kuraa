@@ -17,10 +17,16 @@ export interface WorkspaceParameters {
   naming: 'title' | 'file';
   /** Where the workspace's search is: `view`, opened over the files by the magnifier (0276); `built-in`, its field above the files always (0877). */
   search: 'view' | 'built-in';
+  /**
+   * Files read by a given type whatever else claims them (0888): extension (lowercase, with its dot) → the type's id. A
+   * notes workspace has `{ ".txt": "pandoc-markdown" }`. Taken as the workspace opens; one naming a type the host does
+   * not have is passed over.
+   */
+  reads: Readonly<Record<string, string>>;
 }
 
 /** What each parameter is where nothing sets it: an ordinary workspace. */
-export const DEFAULT_PARAMETERS: Readonly<WorkspaceParameters> = Object.freeze({ naming: 'title', search: 'view' });
+export const DEFAULT_PARAMETERS: Readonly<WorkspaceParameters> = Object.freeze({ naming: 'title', search: 'view', reads: Object.freeze({}) });
 
 /** The parameters as a kind or a workspace's file sets them: each may be left to its default. */
 export type ParametersSet = Partial<WorkspaceParameters>;

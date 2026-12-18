@@ -166,8 +166,10 @@ is in the order. Going through it, every device does the same:
    used, …), and listed in Workspace settings' **Health**, for its owner and admins
    ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)), which says it: "You took
    Bo out: it did not count, as they were already out". Whoever may can **Make it again**: the same change,
-   made now, so it falls after both and counts; not offered where it would change nothing (someone taken
-   out who is out now).
+   made now, so it falls after both and counts. Not said at all once what it would have done holds (someone
+   taken out who is out now, a join or grant whose person is in the group now, a link unlinked, a key dropped):
+   on record still, but nothing to say, nor to make again
+   ([0883](../decisions/0883-a-device-in-already-let-in-by-a-link.md)).
 5. **Taking effect, then taking its place.** A change counts on a device as soon as it arrives there, so
    someone let in can work at once, and a removal closes links at once. Until it is settled, a change made
    elsewhere at the same time may still be put before it, and what it did may then change (a grant refused

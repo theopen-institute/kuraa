@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-311 not decided and 401 left for later, in 338 records.
+312 not decided and 401 left for later, in 339 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 104
-- [Identity, keys and permissions](#identity-keys-and-permissions): 63
+- [Identity, keys and permissions](#identity-keys-and-permissions): 64
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1941,6 +1941,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0876-the-invite-and-move-pages-say-less.md#not-decided)):
 
 - Whether the joiner's dialog should know the link names no server, and say the network's part only then.
+
+### [0883](0883-a-device-in-already-let-in-by-a-link.md) A device in already, let in by a link
+
+*Not decided* ([Not decided](0883-a-device-in-already-let-in-by-a-link.md#not-decided)):
+
+- Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join, should be let in by it there too, as a stranger is.
 
 ## Hosts, hubs and servers
 

@@ -169,7 +169,7 @@ export class HubJoins {
       // workspace is known once those opening have opened: waited for before the turn (0831 R10d), so that a slow one
       // holds no one else's turn; in it, only one begun meanwhile.
       await this.p.opened();
-      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
+      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { inPlace: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
         this.p.mayAdd();
         let link: ReturnType<typeof decodeLink>;
         try {
@@ -204,6 +204,15 @@ export class HubJoins {
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
+          // A copy of it here, in it (0883): that copy is let in by the link where it is, as any device joining is, so
+          // its join by it counts (into a group: 0729, every link for someone who may change puts them in one). Not a
+          // second copy, as before, whose join counted for nothing (no device let in one in already: hearing.ts).
+          // Syncing off there, nothing lets it in: said, rather than a second copy made.
+          if (here && !out) {
+            if (!peers) throw new HttpError(409, `${here.name} is here already: turn its syncing on, and the link lets this copy in there`);
+            this.joiningWorkspaces.add(workspace);
+            return { inPlace: here, workspace };
+          }
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again (as the same device: deviceKeyFor).
@@ -231,6 +240,17 @@ export class HubJoins {
           tell({ step: 'letting-in', slowNetwork: false });
           await this.p.table.hostOf(prep.goOn.id)!.host.goOnIn(invitation);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
+        } finally {
+          this.joiningWorkspaces.delete(prep.workspace);
+        }
+      }
+      if ('inPlace' in prep) {
+        try {
+          tell({ step: 'letting-in', slowNetwork: false });
+          await this.p.table.hostOf(prep.inPlace.id)!.host.joinInPlace(invitation);
+          return this.p.list().find((w) => w.id === prep.inPlace.id)!;
+        } catch (err) {
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
         }

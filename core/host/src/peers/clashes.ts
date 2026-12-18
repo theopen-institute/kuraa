@@ -26,13 +26,16 @@ const SHOWN = 20;
  */
 export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null): Promise<ClashInfo[]> {
   const at = new Map(policy.judged.map((id, i) => [id, i]));
-  const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0)).slice(0, SHOWN);
+  const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? `${id.slice(0, 8)}…`);
   const out: ClashInfo[] = [];
   for (const c of list) {
+    if (out.length >= SHOWN) break;
     const lost = entries.get(c.lost);
     if (!lost) continue;
     const lostBy = await personOf(lost.signer);
+    // What it would have done holds now anyway (0883): nothing to say, nor to make again.
+    if (holdsNow(policy, lost.op, lostBy)) continue;
     // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
     const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}`;
     out.push({ lost: c.lost, won: c.won, why: c.why, words, redo: mayRedo(policy, lost.op, lostBy, me, c.refused) });
@@ -41,6 +44,24 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Whether what a refused change would have done holds now anyway (0883): made again, or by another (a join that
+ * counted for nothing, its person put in the group by an admin since), so there is nothing to say, nor to make again.
+ * Someone's join or grant, where they are in the group (an admin of it, where it made one; a server, where it let one
+ * in); a removal, where they are out; a link unlinked; a key dropped. Any other change is said.
+ */
+function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
+  const has = (who: string, group: string, role: string) => (role === 'admin' ? policy.isAdmin(who, group) : policy.role(who, group) !== null);
+  switch (op.t) {
+    case 'join': return !!by && (op.role === 'server' ? policy.isServer(by) : has(by, op.group, op.role));
+    case 'grant': return has(op.who, op.group, op.role);
+    case 'revoke': return policy.role(op.who, op.group) === null;
+    case 'unlink': return !!policy.unlinked?.has(op.link);
+    case 'drop': return policy.out.keys.has(op.key);
+    default: return false;
+  }
+}
 
 const inGroup = (g: string) => (g === WORKSPACE ? '' : ` of ${g}`);
 

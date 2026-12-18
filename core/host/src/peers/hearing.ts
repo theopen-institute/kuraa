@@ -269,9 +269,22 @@ export class Hearing {
       if (told.length) link.send({ type: 'records', records: told });
       return bye('this device was removed from the workspace');
     }
-    // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
-    // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
-    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) await this.ctx.welcome(link);
+    // A device in already, joining again by a link: a server whose join got as far as its join, then stopped, tried
+    // again as the same device (0099); or a device of someone in the workspace joining by a link into a group (0883:
+    // every link for someone who may change is one, 0729), its copy going on in place (hub-joins.ts). Welcomed as one
+    // let in is, so its join goes on, rather than waiting for ever; and where no device has let its holder in by the
+    // link yet, let in here first, the link checked, as a stranger's is (admit), else its join would count for nothing
+    // (notLetIn); not by a device that may not (0711), which leaves it to one that may, as for a stranger. Only one
+    // joining anew, which knows no secret yet (belongs): a member showing the link it came in by (joinedProof) is
+    // welcomed as before.
+    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) {
+      if (!link.belongs) {
+        const again = await this.ctx.admission.again(link, h);
+        if ('why' in again) return bye(again.why);
+        if (!again.before) this.ctx.log(`peers: let ${member.name} (${link.key.slice(0, 8)}…), in already, in by invite link ${again.l.id}${again.l.once ? ', now used' : ''}`);
+      }
+      await this.ctx.welcome(link);
+    }
     // Let in by a link here a moment ago, connecting again before its join came (0072). Not one out since (0433: its
     // key revoked a moment after it joined, it is heard out above, and not let in by the link it no longer counts by).
     const recently = this.ctx.admission.letIn.get(link.key);

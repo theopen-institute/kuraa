@@ -5,6 +5,10 @@ changes: [0131]
 ---
 # 0244 · Kept in the menu bar
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0893](0893-started-again-in-its-own-dock-tile.md).
+<!-- /made -->
+
 > Changes [0131](0131-closing-says-so.md) (closing the window quits the app) where the person asks
 > for it; follows [0047](0047-browser-equals-desktop.md) (a browser on this computer is as much the
 > owner as the desktop app) and [0136](0136-what-a-review-of-the-whole-application-found.md) (one app

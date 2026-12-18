@@ -61,3 +61,21 @@ it('keeps Document in the menu bar with no document open, a greyed line in it (0
     noDocument,
   ]);
 });
+
+it('lists the workspaces in Go beneath Back and Forward, a line between, each with its key; the open one greyed, without its key (0909)', () => {
+  const ws = (id: string, label: string, keys?: string, disabled?: boolean): PaletteCommand => ({ ...c(`core:workspace:${id}`, label, keys, 'Workspaces'), ...(disabled ? { disabled } : {}) });
+  const [go] = menusOf([c('core:back', 'Back', 'Ctrl-Mod-ArrowLeft'), ws('a', 'Fieldwork', 'Mod-1'), ws('b', 'Thesis', 'Mod-2', true), ws('c', 'Letters')]);
+  expect(go).toEqual({
+    id: 'go',
+    label: 'Go',
+    items: [
+      { id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' },
+      { id: 'core:forward', label: 'Forward', disabled: true },
+      null,
+      { id: 'core:workspace:a', label: 'Fieldwork', keys: 'Mod-1' },
+      { id: 'core:workspace:b', label: 'Thesis', disabled: true },
+      // After the ninth, none has a key (0532).
+      { id: 'core:workspace:c', label: 'Letters' },
+    ],
+  });
+});

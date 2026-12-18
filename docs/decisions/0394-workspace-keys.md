@@ -5,7 +5,7 @@ area: interface
 # 0394 · Workspace keys: a number given in Settings, none by default
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0532](0532-workspace-keys-by-their-place.md).
+> Changed by [0532](0532-workspace-keys-by-their-place.md) and [0909](0909-the-workspaces-in-the-go-menu.md).
 <!-- /made -->
 
 > Adds to the app's keys ([0044](0044-polish.md), [0085](0085-a-tidier-shortcuts-sheet.md)) and to your settings
@@ -44,7 +44,7 @@ Switching workspaces took the workspaces' menu: a click on the workspace's name,
 ## Not done
 
 - **A Window menu in the desktop app's menu bar** listing the workspaces with their keys: the menu bar is a component's
-  (0369, step 4), and this page's keys work without it.
+  (0369, step 4), and this page's keys work without it. *Done in [0909](0909-the-workspaces-in-the-go-menu.md), in Go.*
 - **Keys for workspaces on your other computers** (0376's, offered in the menu): opening one copies it, which is asked
   first; not a key's to start. *Decided against: since [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) the menu does not offer them.*
 - **Keys for other commands** (0196's *keys a person can change*): this setting is by number and workspace, kept apart

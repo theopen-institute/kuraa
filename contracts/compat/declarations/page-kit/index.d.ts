@@ -2937,7 +2937,7 @@ interface SyncStateService {
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.1";
     readonly 'kuraa.page.files': "1.4";
-    readonly 'kuraa.page.window': "1.1";
+    readonly 'kuraa.page.window': "1.2";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.7";
     readonly 'editor.footer': "1.0";
@@ -3080,6 +3080,12 @@ interface PaletteCommand {
     keys?: string;
     /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
     group?: string;
+    /**
+     * Listed but not to be done now (0909: the open workspace, in Go): the menu bar shows it greyed, without its keys;
+     * Go to file leaves it out. `run` does nothing then.
+     * @since kuraa.page.window 1.2
+     */
+    disabled?: boolean;
     run(): void;
 }
 /** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */

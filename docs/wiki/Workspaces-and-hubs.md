@@ -118,6 +118,9 @@ key, and moving a workspace moves its key. The menu lists them as they were adde
 goes at the bottom. **Untick the box at a row's right to leave that workspace out of the menu**: it stays on this
 device, greyed in the list so it can be ticked again, and in Move to…, but has no key; the open workspace is listed
 in the menu whether or not ([0880](../decisions/0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).
+In the desktop app, the menu bar's **Go** lists the same workspaces beneath Back and Forward, each with its key, the open
+one greyed; and Go to file lists them after `>`, under *Workspaces*, so those after the ninth open by the keyboard too
+([0909](../decisions/0909-the-workspaces-in-the-go-menu.md)).
 The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
 device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).

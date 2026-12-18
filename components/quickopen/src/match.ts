@@ -62,12 +62,13 @@ export interface ListedCommand {
 
 /**
  * The commands the query (after `>`) matches, best first, by their names and whose they are; without a query, all of
- * them, as they were given (the core's first).
+ * them, as they were given (the core's first). One listed but not to be done now (0909: the open workspace) is left out.
  */
 export function findCommands(commands: readonly PaletteCommand[], query: string): ListedCommand[] {
   const q = query.trim();
-  if (!q) return commands.map((command) => ({ command, shownAt: [] }));
-  return fuzzysort.go(q, commands, { keys: ['label', 'group'], threshold: 0 }).map((r) => ({ command: r.obj, shownAt: [...(r[0]?.indexes ?? [])] }));
+  const doable = commands.filter((c) => !c.disabled);
+  if (!q) return doable.map((command) => ({ command, shownAt: [] }));
+  return fuzzysort.go(q, doable, { keys: ['label', 'group'], threshold: 0 }).map((r) => ({ command: r.obj, shownAt: [...(r[0]?.indexes ?? [])] }));
 }
 
 /** A text in parts, each matched or not. */

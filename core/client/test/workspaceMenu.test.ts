@@ -3,8 +3,8 @@
 // those on your other devices are Settings › You's to offer.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
-import type { JoinStatus } from '../src/api.js';
-import { syncLines } from '../src/navigation.js';
+import type { HubWorkspace, JoinStatus } from '../src/api.js';
+import { connectionInfo, syncLines, waitingWords } from '../src/navigation.js';
 
 const workspaces = [
   { id: 'a', name: 'Thesis', path: '/a', peers: true },
@@ -55,6 +55,29 @@ describe('the workspaces menu', () => {
     // Open: neither greyed nor marked.
     expect(item(undefined, false)).not.toHaveProperty('pending');
     expect(item(undefined, false)).not.toHaveProperty('status');
+  });
+
+  it('greys a copy waiting for its history, saying what for, and says it under the workspace’s name (0846, the trial of 0868)', () => {
+    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
+    const row = (waits?: HubWorkspace['waits']) => workspaceMenuItems({
+      workspaces: [{ id: 'at', name: 'App Testing', peers: true, awaiting: true, ...(waits ? { waits } : {}) }],
+      current: 'at', name: 'App Testing', canAdd: true, trouble: {},
+    }, act)[0]!;
+    const i = row({ why: 'policy', from: ['Ada’s Mac', 'Ada’s phone'] });
+    expect(i.label).toBe('App Testing');
+    expect(i.pending).toBe(true);
+    expect(i.status).toMatchObject({ icon: 'syncing', testid: 'workspace-pending:at' });
+    expect(i.status!.label).toBe('Still being copied. Waiting for Ada’s Mac or Ada’s phone to be online with Kuraa open.');
+    expect(row({ why: 'room' }).status!.label).toMatch(/almost out of space/);
+    expect(row({ why: 'arriving' }).status!.label).toMatch(/coming in/);
+    // Not said why (a host from before): waiting for a device.
+    expect(row().status!.label).toMatch(/one of its other devices to be online/);
+    // Under its name: a heading and a line, while it waits, and nothing once it has come.
+    const waiting = waitingWords({ why: 'devices' });
+    expect(waiting).toEqual({ heading: 'Still being copied', line: 'Waiting for one of its other devices to be online with Kuraa open.' });
+    const link = { reachable: true, devices: { online: 0, total: 2 }, online: null, trouble: [] };
+    expect(connectionInfo(null, false, link, waiting).waiting).toEqual(waiting);
+    expect(connectionInfo(null, false, link)).not.toHaveProperty('waiting');
   });
 
   it('marks the row of each workspace kept from syncing, red or yellow as its light (0662), and no other (0377)', () => {

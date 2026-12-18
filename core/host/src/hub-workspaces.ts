@@ -300,8 +300,15 @@ export class WorkspaceTable {
       ...(this.errors.get(e.id)?.startsWith(GONE) ? { gone: true as const } : {}),
       ...(this.openings.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
-      ...(this.open.get(e.id)?.host.awaitingHistory ? { awaiting: true as const } : {}),
+      ...awaiting(this.open.get(e.id)?.host),
       ...(this.ownIds.has(e.id) ? { workspace: this.ownIds.get(e.id) } : {}),
     }));
   }
+}
+
+/** A copy still waiting for its history (0846), and why, as its row says it. */
+function awaiting(host: Host | undefined): Pick<HubWorkspace, 'awaiting' | 'waits'> {
+  if (!host?.awaitingHistory) return {};
+  const waits = host.historyWait;
+  return { awaiting: true, ...(waits ? { waits } : {}) };
 }

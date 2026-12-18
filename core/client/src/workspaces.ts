@@ -19,6 +19,8 @@ import type { Settings } from './settings.js';
 const DIRECT = '';
 /** How often the list is read again while a workspace is still opening, or one is being copied here. */
 const OPENING_POLL_MS = 1000;
+/** How often while a copy waits for its history (0846): to say why it waits, and that it has come, without a reload. */
+const AWAITING_POLL_MS = 3000;
 /** How long after a workspace is answered gone the list is read again: once for the burst of answers saying so. */
 const GONE_WAIT_MS = 300;
 
@@ -61,11 +63,11 @@ export function useWorkspaces(options: {
   const hasTrash = ref(true);
   let againTimer: ReturnType<typeof setTimeout> | undefined;
   /** Read the list again in a moment, while the address is the same. */
-  function again(asked: HubApi) {
+  function again(asked: HubApi, ms = OPENING_POLL_MS) {
     clearTimeout(againTimer);
     againTimer = setTimeout(() => {
       if (asked === hubApi.value && active()) void load();
-    }, OPENING_POLL_MS);
+    }, ms);
   }
 
   /**
@@ -116,6 +118,8 @@ export function useWorkspaces(options: {
         // Some still opening (0103), or one being copied here: asked again shortly, to learn how each stands once it
         // has opened (and to list the one being copied, from as its copy begins).
         if (underWay || list.some((w) => w.opening)) again(asked);
+        // A copy waiting for its history (0846): asked again now and then, so the list says why, and when it has come.
+        else if (list.some((w) => w.awaiting)) again(asked, AWAITING_POLL_MS);
         const stored = browserStorage().local.get(chosenKey());
         const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);
         chosen.value = [prefer, chosen.value, preferred(), stored, list.find((w) => !w.error)?.id].find(ok) ?? null;
@@ -125,7 +129,7 @@ export function useWorkspaces(options: {
       if (asked === hubApi.value) onError((e as Error).message);
       // One read not answered (the network, a proxy, a server busy) stops no asking while a copy goes on, nor while
       // one was opening at the last answer: else it is left "opening" until the page is loaded again.
-      if (asked === hubApi.value && (underWay || workspaces.value?.some((w) => w.opening))) again(asked);
+      if (asked === hubApi.value && (underWay || workspaces.value?.some((w) => w.opening || w.awaiting))) again(asked, AWAITING_POLL_MS);
     } finally {
       if (asked === hubApi.value) known.value = true;
     }

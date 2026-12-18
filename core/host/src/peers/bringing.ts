@@ -269,7 +269,15 @@ export class Bringing {
   }
 
   /** Work held back until the policy it names has come: tried again shortly (gate.ts). */
-  private readonly waitingForPolicy = new Set<string>();
+  private readonly waitingForPolicy = new Map<string, string>();
+
+  /**
+   * The devices whose work waits for the workspace's policy, by key: for a copy still waiting for its history, the
+   * devices whose being online would bring it (the trial, 2026-12-18).
+   */
+  policyWaitsOn(): string[] {
+    return [...new Set(this.waitingForPolicy.values())];
+  }
 
   /**
    * Whether this device has every branch the device says it has, as far as it
@@ -647,7 +655,7 @@ export class Bringing {
         // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.
         if (from.link) this.askFor(from.link, e.heads);
         if (!this.waitingForPolicy.has(key)) this.host.log(`peers: ${from.name}'s work in a space is ${e.message}`);
-        this.waitingForPolicy.add(key);
+        this.waitingForPolicy.set(key, from.key);
         return true;
       }
     });
@@ -817,7 +825,7 @@ export class Bringing {
         if (source.link) this.askFor(source.link, e.heads);
         // The policy travels with the records, which come with every hello: soon (retryLater, retryNow).
         if (!this.waitingForPolicy.has(`${from}/${branch}`)) this.host.log(`peers: ${from}'s work on ${branch} is ${e.message}`);
-        this.waitingForPolicy.add(`${from}/${branch}`);
+        this.waitingForPolicy.set(`${from}/${branch}`, source.key);
         return true;
       }
       this.waitingForPolicy.delete(`${from}/${branch}`);

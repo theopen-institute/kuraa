@@ -9,6 +9,7 @@ import { serialQueue } from '../src/base/serial.js';
 import type { KeptHost } from '../src/host-start.js';
 import type { Host } from '../src/host.js';
 import type { Entry } from '../src/hub-types.js';
+import { Peers } from '../src/peers/peers.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -60,6 +61,36 @@ describe('a hub’s table of workspaces', () => {
     // An id given again finds nothing of the one dropped.
     await t.add(entry('thesis'));
     expect(t.rows().find((w) => w.id === 'thesis')).toEqual({ id: 'thesis', name: 'thesis', path: entry('thesis').dir, peers: false });
+  });
+
+  it('says of a copy waiting for its history why it waits, and nothing once it has come (0846, the trial of 0868)', async () => {
+    const { t } = table();
+    await t.add(entry('testing'));
+    const awaiting = { awaitingHistory: true, historyWait: { why: 'policy', from: ['Ada’s Mac'] } as Host['historyWait'] };
+    t.opened('testing', { host: awaiting as unknown as Host, token: 't', close: async () => undefined });
+    expect(t.rows()[0]).toMatchObject({ awaiting: true, waits: { why: 'policy', from: ['Ada’s Mac'] } });
+    // Where it does not sync, waiting all the same: said to wait, the why left to the app.
+    Object.assign(awaiting, { historyWait: null });
+    expect(t.rows()[0]!.awaiting).toBe(true);
+    expect(t.rows()[0]).not.toHaveProperty('waits');
+    Object.assign(awaiting, { awaitingHistory: false });
+    expect(t.rows()[0]).not.toHaveProperty('awaiting');
+    // Why, as a copy's peers tell it: the disk all but full first, then the policy and whose, then connected or not.
+    // The devices whose work waits on the policy by name, as signed in the records; one not named, left out.
+    const named = new Map([['ab'.repeat(32), 'Ada’s Mac']]);
+    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[] }) => ({
+      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named } },
+      sync: { policyWaitsOn: () => o.from ?? [] },
+      namesForWait: new Map<string, string>(),
+    }) as unknown as Peers;
+    const why = (o: Parameters<typeof peers>[0]) => Peers.prototype.historyWait.call(peers(o));
+    expect(why({ roomShort: true, anyConnected: true, from: ['ab'.repeat(32)] })).toEqual({ why: 'room' });
+    const asked = peers({ anyConnected: true, from: ['ab'.repeat(32), 'cd'.repeat(32)] });
+    expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: [] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
+    expect(why({ anyConnected: true })).toEqual({ why: 'arriving' });
+    expect(why({})).toEqual({ why: 'devices' });
   });
 
   it('keeps a workspace listed where its host would not close', async () => {

@@ -43,8 +43,11 @@ Three things let that happen, and each alone would have been mended:
    branch has no commit, saving is paused, as it is in the middle of a git operation: *still being copied from its
    other devices*. Bringing the history in goes on through the pause; the branch's first commit ends it. A copy's first
    history comes from a device of someone in the workspace, or the sealed packs, never a server's plain copy, which a
-   join judges and a fast-forward would not. The app says it as the workspace opens. *Built* (base/historyAwaited.ts,
-   git-state.ts, integrate.ts, the hub's list, workspaceActions.ts).
+   join judges and a fast-forward would not. The app says it as the workspace opens, and, since the trial of 0868, under
+   the workspace's name and on its row in the menu of workspaces until it has come, with what it waits for as its host
+   tells it (`waits` in the hub's list: the disk all but full, the devices whose work waits on the policy, its history
+   coming, or no device online that has it). *Built* (base/historyAwaited.ts, git-state.ts, integrate.ts, the hub's
+   list, peers.ts `historyWait`, workspaceActions.ts, the sidebar).
 3. **A copy that began a history of its own carries its work onto the workspace's.** Of two histories with no commit in
    common, the workspace's is the one that holds the tip of the link the device joined by, which the link's maker
    signed; on a device that joined by none, its own, if it made links (each made from its own history). The device

@@ -5,6 +5,7 @@
 // the hub's modules (hub-*.ts) and those it uses name them without importing hub.ts, which imports them.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Platform } from '@kuraa-writer/platform-kit';
+import type { HistoryWait } from '@kuraa-writer/core-routes';
 import type { HostOptions } from './host.js';
 import type { DeviceBudget } from './budget.js';
 import type { DeviceMemory } from './memory.js';
@@ -396,6 +397,8 @@ export interface HubWorkspace {
   cloud?: string;
   /** A copy that holds none of the workspace's history yet, and waits for it: nothing is written in it meanwhile (0846). */
   awaiting?: true;
+  /** While `awaiting`: why, as far as this device can tell (the trial of 0868, 2026-12-18). */
+  waits?: HistoryWait;
   /** The workspace's own id, the same on every device that holds it, where it syncs (0394: what a key of yours opens). */
   workspace?: string;
   /** Being copied here from another device (0376, 0467): how it is going, while it is (and `opening`). */

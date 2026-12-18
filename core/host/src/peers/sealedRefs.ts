@@ -97,6 +97,8 @@ const MAX_HAVES = 1024;
 /** The most commits and trees a first part brings, and the most one of them may be. */
 const MOST_OBJECTS = 200_000;
 const MOST_OBJECT_BYTES = 1024 * 1024;
+/** A fetch stopped where it would bring more than this device has room for (the disk less 1 GB kept free, or a fetch's most). */
+const NO_ROOM = 'more than this device has room for (it keeps 1 GB of its disk free)';
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const CHAIN = /^([0-9a-f]{32})\/([0-9a-f]{64})$/;
 /** How long a fetch of sealed refs may take, and be quiet. */
@@ -120,8 +122,8 @@ export interface SealedRefsContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** Whether a device's person reads a space now (the everyone-space: everyone in the workspace). */
   reads(device: string, space: string): boolean;
-  /** The most a fetch may bring, in bytes: the room on the disk (transfer.ts). */
-  roomBytes(): number;
+  /** The most a fetch may bring, in bytes: the room on the disk, measured as it is asked (transfer.ts). */
+  roomBytes(): number | Promise<number>;
   /** Its refs moved here (a chain of its written, or another's taken): said to the devices let in. */
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
@@ -710,10 +712,12 @@ export class SealedRefs {
       if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
-      let room = this.ctx.roomBytes();
+      let room = await this.ctx.roomBytes();
       for (const o of objects as { type?: unknown; size?: unknown }[]) {
         const size = typeof o.size === 'number' && Number.isSafeInteger(o.size) && o.size >= 0 && o.size <= MOST_OBJECT_BYTES ? o.size : -1;
-        if ((o.type !== 'commit' && o.type !== 'tree') || size < 0 || (room -= size) < 0) throw new Error('the other device named its commits wrongly, or more than there is room for');
+        if ((o.type !== 'commit' && o.type !== 'tree') || size < 0) throw new Error('the other device named its commits wrongly');
+        // Said as what it is (the trial, 2026-12-18): this device's room, not the other's doing.
+        if ((room -= size) < 0) throw new Error(NO_ROOM);
         await sealed.writeObject(o.type, await reader.exactly(size));
       }
       // The refs not as they are here, and worth fetching for: the rest of the checks once their blobs are here (take).
@@ -744,7 +748,8 @@ export class SealedRefs {
         ids = ids.slice(sizes.length);
         for (const [j, size] of sizes.entries()) {
           if (size === null) continue;
-          if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES || (room -= size) < 0) throw new Error('a blob larger than a part, or than there is room for');
+          if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES) throw new Error('a blob larger than a part');
+          if ((room -= size) < 0) throw new Error(NO_ROOM);
           if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
         }
       }

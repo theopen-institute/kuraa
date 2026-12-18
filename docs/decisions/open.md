@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-321 not decided and 408 left for later, in 349 records.
+323 not decided and 408 left for later, in 350 records.
 
-- [Writing in the editor](#writing-in-the-editor): 35
+- [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 152
@@ -145,6 +145,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
 
 - A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
+
+### [0904](0904-a-testers-fifth-round-the-editor-group.md) A tester's fifth round: the editor group
+
+*Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
+
+- Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
+- Whether a rename in a folder kept by name should arrange the folder (above).
 
 ## Formats and files
 

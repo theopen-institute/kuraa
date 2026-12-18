@@ -849,14 +849,14 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink), 20_000, 'the link’s lockbox on the server');
     await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried whole by the server');
     // The server keeps plain history from before, behind what her link vouches for, across a restart, as the owner's did
-    // (what its members said in the clear, which would let it go, is not kept across one: 0832).
+    // (what its members said in the clear, which would let it go, is not kept across one: 0832). Ada away first: a member
+    // online as it starts says back which of its heads her chain holds, and it lets them go at once (0868's first gap).
+    await new Promise((r) => setTimeout(r, 1000));
+    await stop(a);
     await stop(s);
     putBack();
     await start(dirS, null, serverKey);
-    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 20_000, 'the server online again');
     expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
-    await new Promise((r) => setTimeout(r, 1000));
-    await stop(a);
 
     // Bo joins by it, only the server online: its plain copy, from before what the link's maker had, is not taken, and
     // his copy starts with none, then reads the history from Ada's chain, opened by the key in the link.

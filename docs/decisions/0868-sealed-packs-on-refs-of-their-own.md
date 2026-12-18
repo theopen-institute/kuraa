@@ -120,7 +120,9 @@ and the libraries, stay; the pack logs' store goes.
    as it is kept (item 3). So its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its
    previous whole pack kept on `refs/sealed-before/…` until its next: that commit alone, not the thin packs after it,
    as a pack log keeps its older snapshot (step 1). That is the one move that is not a fast-forward. It does so:
-   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now). Never by
+   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now), and to a
+     floor of 4 MiB at least (`WHOLE_LEAST`, the trial, 2026-12-18: a small history was made whole again every few
+     kilobytes, its chain replaced under each fetch; a busy device's week still comes to one). Never by
      the clock: so a chain is never much more than twice the history, what is sent again stays a small share of what
      was written, a space that changes little is never packed again, and a busy one in step with what it writes;
    - and sooner, where a chain it names as a parent has been let go of (its signer reads the space no more): until
@@ -376,7 +378,10 @@ others; step 7 ends the trial.
    ("missing delta bases"), as a pack keeps an entry stored as a change of a binary file left out (a version of a picture
    under the size, of one over it), which a reader has before the pack but an empty quarantine did not. Checked now with
    the binary files it names beside it: the writer's with those its kept entries are changes of (`packLeaving` says
-   which), a reader's with all it names, opened first.
+   which), a reader's with all it names, opened first. Tidied the same day, from the Mac's log: its own chain, said by
+   the phone behind its own (as every push leaves it), was logged as not taken at every refs message, now passed over
+   in silence; and the whole-pack floor (item 7). The pack logs' code is marked `TRANSITION(0868, until 0.35)` (*Tried
+   first*, item 5: step 6 shipped in v0.33.0).
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

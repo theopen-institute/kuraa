@@ -135,7 +135,7 @@ export interface AccountShell {
   passcode(email: string): Promise<{ id: string } | string>;
   /** The passcode typed: a proof the address is yours. */
   confirm(id: string, code: string): Promise<{ proof: string } | string>;
-  /** `again`: signing in again on this device (0433, 0727), as the identity kept here only. */
+  /** `again`: signing in again on this device (0433), as the identity kept here only. */
   signIn(o: { server: string; grant: AccountGrant; again?: boolean }): Promise<string | null>;
   /** Your identity moved from this device, which keeps it, to an account on the server. */
   moveIn(o: { server: string; grant: AccountGrant }): Promise<string | null>;
@@ -194,8 +194,6 @@ export interface PersonShell {
    * each workspace it is in gets a new secret. An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
-  /** Sign in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727): asking for your presence. An error message, or null. */
-  againHere(): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */
   copyRecovery(): Promise<boolean>;
   /** Your recovery key, where it is still on this device, to recover with at once (0435); else null. */

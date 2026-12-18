@@ -135,7 +135,12 @@ carry; the last two follow.
 - **R1. The break's leftovers go.** The three transitions due at 0.31 (0727, 0746, 0750) and their carry, `startLate`,
   `mayStartLate`, `addedBefore`, the kept-start conversion in `pin`, 0747's *Not decided* answered as *decided
   against*. A workspace still waiting since 0.29 is founded again by its owner (the Notes workspace is in this state
-  already). One merge.
+  already). One merge. *Done (worktree-policy-r1): `addedBefore` and its route, strings, marks and sign-in-here section
+  gone; `startLate`, `mayStartLate`, `lateStart`, the `settings-started-late` carry and `makePolicy`'s `after` gone;
+  0730's sign-in-first line and 0747's open item closed; the wiki's paragraph on devices of before gone. Not gone:
+  `followStart` putting a kept start back to its genesis, which 0746 marked a transition but which every device joining
+  by a link needs still (a link names the claim's start, and the joined copy's `kuraa.genesis` must match the founder's:
+  peers-forks.test); its marker dropped, the line kept until a link names the genesis itself (R4).*
 - **R2. The wait for an operation bounded and shown (B1).** Health says what work waits, for which operation, since
   when, and from whom; the operation is asked of every member connected, not the one the work came from; and past a
   limit, or at the owner's word, the work is judged with the operation absent, refused if it was needed, said so. One

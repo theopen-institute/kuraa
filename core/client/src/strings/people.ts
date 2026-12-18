@@ -123,8 +123,6 @@ export const peopleStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link, then choose Join again.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
-    /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
-    addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     /** Out with no way back in (0138): this copy founded again alone (0740). */
     foundAloneAbout: 'Or claim ownership of it from this copy: a new beginning of it with you its owner, history and all, which the others may join.',
@@ -132,8 +130,6 @@ export const peopleStrings = {
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
     /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
     waitingLink: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
-    /** Waiting for you, its owner, on a device that signs in again first (0727). */
-    waitingSignIn: 'This workspace was made by an older Kuraa and needs to begin again. Sign in again first: then you, its owner, can begin it again here.',
     /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',

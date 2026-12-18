@@ -37,8 +37,6 @@ export type PeersInfo =
       waiting?: { mayBegin: boolean; startedBy?: { you: boolean; name: string } };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
-      /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */
-      addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */

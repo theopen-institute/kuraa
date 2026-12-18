@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-320 not decided and 405 left for later, in 346 records.
+319 not decided and 405 left for later, in 345 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 107
-- [Identity, keys and permissions](#identity-keys-and-permissions): 70
+- [Identity, keys and permissions](#identity-keys-and-permissions): 69
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1858,12 +1858,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
-
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
 
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 

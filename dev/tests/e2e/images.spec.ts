@@ -288,7 +288,8 @@ test('a photo is kept without where it was taken, at a smaller size if chosen; c
   const n = kept.length;
   const shown = n < 10 * 1024 ? `${(n / 1024).toFixed(1)} KB` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   expect(total).toContain(`Adds ${shown} to the workspace.`);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' })).toContain(`Add image ${dir}/trip.md.files/img-0042.jpg`);
+  // Among the latest commits, not the last alone: other tests' files are committed in the same workspace meanwhile.
+  await expect.poll(() => execFileSync('git', ['log', '-30', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' })).toContain(`Add image ${dir}/trip.md.files/img-0042.jpg`);
 });
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.

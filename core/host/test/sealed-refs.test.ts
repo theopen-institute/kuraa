@@ -483,6 +483,40 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     b.refs.close();
   }, 60_000);
 
+  it('write a whole pack whose kept entry is a change of a binary file left out, and read it by itself with that file beside it (2026-12-18)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    // A picture over the size, then a version of it under: git stores the small one as a change of the large one,
+    // which is left out of the pack; the pack by itself then has a hole, which the whole pack's check must not see.
+    const picture = randomBytes(100 * 1024);
+    const first = a.commit('picture.png', picture);
+    const second = a.commit('picture.png', picture.subarray(0, 40 * 1024));
+    const c1 = await a.refs.append(SPACE, { main: second });
+    expect(c1).not.toBeNull();
+    const envelope = await envelopeOf(a, c1!);
+    expect(envelope.kind).toBe('whole');
+    expect(Object.keys(envelope.large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
+    // The case is real: the pack cannot be indexed alone, and can with the large version beside it.
+    const pack = await packOf(a, c1!);
+    const alone = temp();
+    git(alone, 'init', '-q', '--bare');
+    expect(() => execFileSync('git', ['index-pack', '--stdin'], { cwd: alone, input: pack, stdio: 'pipe' })).toThrow();
+    const beside = temp();
+    git(beside, 'init', '-q', '--bare');
+    execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: beside, input: picture });
+    execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: beside, input: pack, stdio: 'pipe' });
+    expect(await a.refs.refused()).toEqual([]);
+    // Another device reads it: the large version from its copy, the small one from the pack, as a change of it.
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([second]);
+    expect(await b.refs.refused()).toEqual([]);
+    expect(git(b.dir, 'cat-file', '-s', `${second}:picture.png`)).toBe(String(40 * 1024));
+    expect(git(b.dir, 'cat-file', '-s', `${first}:picture.png`)).toBe(String(picture.length));
+    a.refs.close();
+    b.refs.close();
+  }, 60_000);
+
   it('name the copies already sealed again in a whole pack, not sealing them again', async () => {
     const a = workspace();
     const first = a.commit('picture.png', randomBytes(100 * 1024));

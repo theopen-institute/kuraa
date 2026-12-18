@@ -321,7 +321,7 @@ test('fine detail (0274, step 5): old-style figures in text, lining in headings,
     const box = p.getBoundingClientRect();
     return { supported: CSS.supports('hanging-punctuation', 'first'), by: box.left - quote.left, width: quote.width };
   });
-  // Not before a heading's first line, nor the title's (0903): "[4] 1.3.1: …" read as set too far left.
+  // Not before a heading's first line, nor the title's (0904): "[4] 1.3.1: …" read as set too far left.
   const headings = await editor.locator('h1, h2, h3').evaluateAll((hs) => hs.map((h) => getComputedStyle(h).getPropertyValue('hanging-punctuation')));
   if (hung.supported) {
     expect(hung.by).toBeGreaterThan(hung.width * 0.8);

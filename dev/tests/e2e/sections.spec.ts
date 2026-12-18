@@ -84,7 +84,7 @@ test('Create section… on ＋’s menu: a new folder by name, a section at once
 });
 
 test('a section renamed keeps its place among those beside it', async ({ page }) => {
-  // A tester's report (0903): "When you rename a section for some reason it moves to the top."
+  // A tester's report (0904): "When you rename a section for some reason it moves to the top."
   const id = Date.now().toString(36);
   const parent = `courses-${id}`;
   for (const f of ['physics', 'socio', 'geo']) expect((await doc(`${parent}/${f}/notes.md`, `# ${f}\n`)).status).toBe(201);

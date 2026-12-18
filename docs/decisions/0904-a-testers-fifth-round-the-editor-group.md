@@ -3,7 +3,7 @@ status: done
 area: editor
 changes: [0274]
 ---
-# 0903 · A tester's fifth round: the editor group
+# 0904 · A tester's fifth round: the editor group
 
 **Status: asked for by the owner (2026-12-18), from the round's reports about the editor left after 0890 to 0902;
 built where a cause was found.** Two reports with a cause in how the desktop app's engine (WebKit) draws the text are

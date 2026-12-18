@@ -103,7 +103,7 @@ In `core/host/src/peers/checkpoints.ts` (the reading rule and the next checkpoin
 
 - Whether this goes out in the same protocol bump as 0899's R4, R5 and R7 (0.34), so phones are cut off once, or in
   one of its own first. The spike's module is ready; the bump's other three are not begun. Recommended: one bump, R6
-  built first on the branch, the others following on it.
+  built first on the branch, the others following on it. *Settled by the owner (2026-12-18): one bump; the build begun.*
 - Whether a checkpoint should also place the `signs` records (which log a device writes to), as the base did, or
   whether their order never matters once the base is gone. Read as never: a `signs` record names a log the base kept.
 

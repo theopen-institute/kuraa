@@ -48,7 +48,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 12: words one side's version holds whole, with more of its own (more than half its words the other's), the longer's,
 //    where there were words before too (0892); and in a document (Pandoc's merge 2), an emptied document deleted, not
 //    changed, and blocks both sides put in at one place both kept, beside each other.
-export const MERGE_VERSION = 12;
+// 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
+//    anchor: a change both made alike taken once, not twice (0894).
+export const MERGE_VERSION = 13;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-314 not decided and 404 left for later, in 343 records.
+314 not decided and 403 left for later, in 343 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 150
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 106
+- [Sync, history and backups](#sync-history-and-backups): 105
 - [Identity, keys and permissions](#identity-keys-and-permissions): 64
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
@@ -1695,10 +1695,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0892-merge-version-12-fewer-conflicts-kept.md#not-decided)):
 
 - Where both sides put in blocks at one place, the two sides' own come in the order of their text.
-
-*Later* ([Later](0892-merge-version-12-fewer-conflicts-kept.md#later)):
-
-- A word put in that the text has already can be put in twice.
 
 ## Identity, keys and permissions
 

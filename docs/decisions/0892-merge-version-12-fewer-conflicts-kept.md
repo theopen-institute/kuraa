@@ -5,6 +5,10 @@ changes: [0025, 0247, 0851]
 ---
 # 0892 · Merge version 12: fewer conflicts kept for nothing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md).
+<!-- /made -->
+
 **Status: built.** Every conflict Kuraa's merges kept in the owner's workspaces was made again with merge version 11
 (`pnpm merge-history`, over each workspace's history, read only): four in all, in about 150 merges. The one in
 `.kuraa/features.json` (`{}` against `{"annotations": …}`) merged already, since version 6. The other three still kept
@@ -85,4 +89,4 @@ merges (0038).
   base's `counted` with the first `counted` on one side and the second on the other, so the merge has three. And one
   taken out can be taken out twice: base `out out out the`, one side `out out the`, the other that with a word before
   it, merges to `new0 out the`. Found by this record's random test; version 11 merges both so too. The same can happen
-  with lines and blocks that repeat.
+  with lines and blocks that repeat. *Done in [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md).*

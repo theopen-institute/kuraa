@@ -146,6 +146,11 @@ describe('invites and pairing, under a policy', () => {
     await id.takeRecords([record(join)]);
     expect((await id.members()).map((m) => m.key)).toContain(hex(dee.device));
     expect((await id.policy()).role(deeId.id)).toBe('member');
+    // Her early join, refused where it fell, stays on record, but is not said: what it would have done holds (0883).
+    const { clashWords } = await import('../src/peers/clashes.js');
+    const policy = await id.policy();
+    expect(policy.clashes.map((c) => c.refused)).toEqual(['notLetIn']);
+    expect(await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), new Map(), null, (k) => k)).toEqual([]);
   });
 
   it('a new secret is dated after the latest on record, whatever this computer’s clock says', async () => {

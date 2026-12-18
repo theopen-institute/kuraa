@@ -141,7 +141,10 @@ them all. Anyone sent one who has not joined yet is then sent a new one
 ([0659](../decisions/0659-links-after-a-removal.md), [0676](../decisions/0676-every-open-link-closed-on-a-removal.md)).
 A link made by a computer since blocked lets no one in. Someone taken out by another comes back only by a link for
 them alone, or an admin's adding them, not by a link for anyone; and a group admin's link puts in the group only
-someone already in the workspace ([0702](../decisions/0702-one-holder-and-devices.md)).
+someone already in the workspace ([0702](../decisions/0702-one-holder-and-devices.md)). A link for a workspace this
+computer is in already (one for someone who may change it, given to someone who only read, say) lets the copy here in
+where it is: no second copy, and the link's grant counts for it once a device that may let someone in by the link is
+online ([0883](../decisions/0883-a-device-in-already-let-in-by-a-link.md)).
 
 Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
 copying, opening; and, on a network that makes direct connections take a few tries, that it may take

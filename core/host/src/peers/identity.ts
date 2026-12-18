@@ -1550,6 +1550,11 @@ export class Identity {
     return this.inviting.admit(link, signer, key);
   }
 
+  /** Whether a device has said in the policy that it let the holder of `signer` in by the link (inviting.ts, letInBy). */
+  letInBy(link: string, signer: string): Promise<boolean> {
+    return this.inviting.letInBy(link, signer);
+  }
+
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
   useLink(id: string): Promise<void> {
     return this.inviting.useLink(id);

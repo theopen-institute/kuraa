@@ -109,37 +109,73 @@ export class Admission {
    */
   byLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; name: string }> {
     return this.oneAtATime(async () => {
-      const why = await this.refuseLink(h.link!);
-      if (why) return { why: `not paired with this device, and ${why}` };
-      const l = decodeLink(h.link!);
-      const exposed = this.ctx.can(this.ctx.myKey(), 'exposed');
-      // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
-      // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
-      if (exposed && !l.once) return { why: SERVER_ONE_PERSON };
-      // Only someone who could have made the link lets its holder in (0711, rules 22): a device of anyone else leaves it
-      // to one of theirs, as its admit would count for nothing. Its expiry is this device's clock, taken at their word.
-      const notMine = exposed ? null : await this.ctx.identity.refuseLetIn(l, (await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-      if (notMine) return { why: `not paired with this device, and ${notMine}` };
-      // A link granting a role with no key of its own, from before 0121: no device lets anyone in by one (0754: a server
-      // never did), as whoever saw it could be let in by it.
-      if (l.grant && !l.grant.linkKey) return { why: 'the link was made by a much older Kuraa: ask for a new link' };
-      // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key.
-      if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
-      // And that the signing key the link's key named joins from this very device (0654): the link's key's word is
-      // shown to whomever a joining device reaches (a device removed, a stranger on the link's topic), and from a key
-      // of its own one of them could show it again and be let in, given the workspace's secret.
-      if (!holderProven(l, h.signer, link.key, h.holderProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
-      // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
-      // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
-      if (link.closed) return { why: 'its connection closed' };
+      const checked = await this.checkByLink(link, h);
+      if ('why' in checked) return checked;
       const name = await this.admit(link.key, h.name ?? 'device');
       if (!name) return { why: 'this device was removed from the workspace' };
-      // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
-      if (l.once) await this.ctx.identity.useLink(l.id);
-      // Let in by it, in the policy (admit): its holder's join counts, the link checked here, by this device's clock.
-      if (h.signer !== undefined) await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not say in the policy who was let in: ${e.message}`));
-      return { l, name };
+      await this.letInBy(checked.l, h);
+      return { l: checked.l, name };
     });
+  }
+
+  /**
+   * Let in by a link, here, a device in the workspace already (0883): a device of someone in it joining by a link into
+   * a group (0729: every link for someone who may change puts them in one), or a server's join tried again (0099). The
+   * device is in, so nothing of its own is let in; but its join by the link counts only for whom a device that may let
+   * someone in by it said so in the policy (admit, 0711), which a device in was welcomed without, so its join never
+   * counted (notLetIn). The link checked and its holder said let in, as a stranger's is; where a device said so before,
+   * nothing again (`before`). Why not, or the link.
+   */
+  again(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; before: boolean }> {
+    return this.oneAtATime(async () => {
+      let l: InviteLink;
+      try {
+        l = decodeLink(h.link!);
+      } catch (e) {
+        return { why: (e as Error).message };
+      }
+      if (h.signer !== undefined && (await this.ctx.identity.letInBy(l.id, h.signer))) return { l, before: true };
+      const checked = await this.checkByLink(link, h);
+      if ('why' in checked) return checked;
+      await this.letInBy(checked.l, h);
+      return { l: checked.l, before: false };
+    });
+  }
+
+  /** A link for one person used up, and who was let in by it said in the policy (admit): the link checked here, by this device's clock. */
+  private async letInBy(l: InviteLink, h: Hello): Promise<void> {
+    // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
+    if (l.once) await this.ctx.identity.useLink(l.id);
+    // Let in by it, in the policy (admit): its holder's join counts.
+    if (h.signer !== undefined) await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not say in the policy who was let in: ${e.message}`));
+  }
+
+  /** The link a device shows checked (byLink), and that the device holds it: why not, or the link. */
+  private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink }> {
+    const why = await this.refuseLink(h.link!);
+    if (why) return { why: `not paired with this device, and ${why}` };
+    const l = decodeLink(h.link!);
+    const exposed = this.ctx.can(this.ctx.myKey(), 'exposed');
+    // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
+    // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
+    if (exposed && !l.once) return { why: SERVER_ONE_PERSON };
+    // Only someone who could have made the link lets its holder in (0711, rules 22): a device of anyone else leaves it
+    // to one of theirs, as its admit would count for nothing. Its expiry is this device's clock, taken at their word.
+    const notMine = exposed ? null : await this.ctx.identity.refuseLetIn(l, (await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+    if (notMine) return { why: `not paired with this device, and ${notMine}` };
+    // A link granting a role with no key of its own, from before 0121: no device lets anyone in by one (0754: a server
+    // never did), as whoever saw it could be let in by it.
+    if (l.grant && !l.grant.linkKey) return { why: 'the link was made by a much older Kuraa: ask for a new link' };
+    // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key.
+    if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
+    // And that the signing key the link's key named joins from this very device (0654): the link's key's word is
+    // shown to whomever a joining device reaches (a device removed, a stranger on the link's topic), and from a key
+    // of its own one of them could show it again and be let in, given the workspace's secret.
+    if (!holderProven(l, h.signer, link.key, h.holderProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
+    // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
+    // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
+    if (link.closed) return { why: 'its connection closed' };
+    return { l };
   }
 
   /** Why an invite link does not let a device in here, or null if it does. */

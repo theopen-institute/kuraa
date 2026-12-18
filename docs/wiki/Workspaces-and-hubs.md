@@ -130,7 +130,7 @@ first shared (its first invite link names it, as that device calls it) or rename
 once keep the first of them, the same on every device, until someone renames it again.
 
 **Its folder is called by its name** ([0847](../decisions/0847-a-folder-called-by-its-workspaces-name.md)):
-`Field notes` is in `field-notes` (or `field-notes-2`, where that folder is taken), a joined workspace
+`Writings` is in `writings` (or `writings-2`, where that folder is taken), a joined workspace
 as soon as it is copied, and a renamed one is moved with its name, on every device it is on (closed
 and opened again for it, a moment's wait). Only folders Kuraa named, in the folder new workspaces go
 in: one opened with **Open a folder…**, or one you moved or renamed yourself, stays as you called it.
@@ -142,7 +142,7 @@ A workspace's own file, `.kuraa/workspace.json`, holds its name
 behaves, the same on every device ([0878](../decisions/0878-workspace-parameters.md)):
 
 ```json
-{"name": "Field notes", "parameters": {"naming": "file", "search": "built-in"}}
+{"name": "Writings", "parameters": {"naming": "file", "search": "built-in"}}
 ```
 
 - `naming`: `title` (the usual: a document is known by its header's title, its file a slug of it) or `file` (a

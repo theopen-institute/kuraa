@@ -21,6 +21,7 @@ import { readBackups, shownUrl } from '../src/you.js';
 import { giveWorkspaceId, memoryBackups, withBackups } from './backupStore.js';
 import { ProgramRepository } from './programRepository.js';
 import { NON_INTERACTIVE } from '../src/git.js';
+import { HISTORY_AWAITED } from '../src/base/historyAwaited.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
@@ -152,6 +153,19 @@ describe('host', () => {
     c.write(pandocMarkdown.parse(`${typed}\n`).doc);
     await until(() => file('drafts/harbour.md').includes(typed), 15_000, 'the file written');
     await until(() => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md') !== '', 15_000, 'the file committed');
+  });
+
+  it('opens no draft in a copy still waiting for its history: what were typed in it would be written in once it came (0846; the trial of 0868)', async () => {
+    const draftRoom = (path: string) => api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1`);
+    // As a join leaves a copy that holds none of the history yet: the mark, and a branch with no commit.
+    writeFileSync(join(dir, '.git', 'kuraa', HISTORY_AWAITED), '');
+    git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/copied');
+    const refused = await draftRoom('untitled-20261218t1236z-bgxid.md');
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/still being copied/);
+    // Its history come (the branch has a commit): a draft as ever.
+    git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+    expect((await draftRoom('drafts/harbour.md')).status).toBe(200);
   });
 
   it('a draft with no file yet holds the commit a merge brings, as a room with a file does (0865)', async () => {

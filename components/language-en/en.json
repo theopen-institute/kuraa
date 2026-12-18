@@ -1485,6 +1485,7 @@
       "tree.moveTo": "Move to…",
       "tree.newFile": "New file",
       "tree.newFolder": "New folder",
+      "tree.notYetMade": "This workspace is still being copied. You can add to it once its history has come.",
       "tree.renameFolderTo": "Rename folder to",
       "tree.renameTo": "Rename to",
       "tree.sortByName": "Sort by name",

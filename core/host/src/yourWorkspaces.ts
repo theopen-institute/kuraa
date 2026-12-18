@@ -36,9 +36,11 @@ export interface YourWorkspace {
   name: string;
   /**
    * The servers that hold it, as its records say (0789): a copy comes from one where none of your computers answers.
-   * Said here, as its records are written again only as this changes (sameEntry). None: none, or written before.
+   * Said here, as its records are written again only as this changes (sameEntry). None: none, or written before. With
+   * where each takes TCP connections, as this computer knows it: a copy dials it there, not only by the DHT, which a phone
+   * on a mobile network may not cross in time (the trial of 0868, 2026-12-18).
    */
-  servers?: { key: string; name: string }[];
+  servers?: { key: string; name: string; tcp?: string[] }[];
   /** Sealed to its servers (0757): a copy from one starts empty (0789). */
   sealed?: boolean;
 }
@@ -205,7 +207,7 @@ function holderBy(keys: Keys, id: string, h: StoredWorkspace['holders'][number])
 }
 
 /** Its servers, as compared (0789): by key, in order. */
-const serversOf = (w: YourWorkspace) => (Array.isArray(w.servers) ? w.servers.map((s) => s.key).sort().join(',') : '');
+const serversOf = (w: YourWorkspace) => (Array.isArray(w.servers) ? w.servers.map((s) => `${s.key}@${Array.isArray(s.tcp) ? s.tcp.join('+') : ''}`).sort().join(',') : '');
 
 /** The same workspace, as far as a copy goes: its records are taken again only as the rest changes (its servers too: 0789). */
 const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>

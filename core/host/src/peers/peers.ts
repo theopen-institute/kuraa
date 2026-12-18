@@ -328,8 +328,12 @@ export class Peers {
         this.syncFrom(link);
         this.statusChanged();
         this.saidClear(link);
-        // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now.
-        if (this.toldUnheld) void this.dropSpaces();
+        // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now;
+        // and a server of a sealed workspace told heads at all (vouchSealed: a member saying which of its own its sealed
+        // work holds), which after a restart has not looked yet.
+        if (this.toldUnheld || (Object.keys(link.heads ?? {}).length && this.node.withholdsBranches(this.node.myKey))) this.dropSpacesAgain();
+        // Its plain heads, said by a server of a sealed workspace: which this device's sealed work holds, said back.
+        if (this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
       }
       this.syncData(link);
       // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
@@ -379,7 +383,12 @@ export class Peers {
       void this.waitingRuns?.tryAll();
       this.statusChanged();
     },
-    shown: () => this.statusChanged(),
+    shown: (link) => {
+      this.statusChanged();
+      // A server of a sealed workspace saying what it holds (its health): told at once which of its plain heads this
+      // device's sealed work holds (vouchSealed), not at the next minute's look.
+      if (link.accepted && this.sameWorkspace(link) && this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
+    },
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
     yours: (link, m) => this.yours.received(link, m),
   };
@@ -648,7 +657,9 @@ export class Peers {
         }
         const theirs = link.heldChains.get(this.node.myKey);
         const holdsOne = (h: { branch: string; commit: string }) => this.node.sealedHolds(policy.everyone!, h.branch, h.commit, theirs).catch(() => false);
-        return this.held(link, mine, await holdsOne(mine), last, theirs ?? '', holdsOne);
+        const holds = await holdsOne(mine);
+        if (holds) await this.vouchSealed(link, mine);
+        return this.held(link, mine, holds, last, theirs ?? '', holdsOne);
       }
       const logs = link.heldLogs;
       if (!logs) {
@@ -660,7 +671,9 @@ export class Peers {
         return !!to && (logs.get(to.core) ?? -1) >= to.length;
       };
       const to = await this.node.sealedPacks.packedTo(mine.branch, mine.commit).catch(() => null);
-      return this.held(link, mine, await holdsOne(mine), last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
+      const holds = await holdsOne(mine);
+      if (holds) await this.vouchSealed(link, mine);
+      return this.held(link, mine, holds, last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
     }
     const theirs = mine ? link.heads?.[mine.branch] : undefined;
     const holdsOne = async (h: { branch: string; commit: string }) => {
@@ -676,6 +689,20 @@ export class Peers {
       return holds;
     };
     return this.held(link, mine, !mine || (await holdsOne(mine)), last, theirs ?? '', holdsOne);
+  }
+
+  /**
+   * A server of a sealed workspace that holds this device's latest work sealed, told which of the plain heads it still
+   * says it has are in that work (0832, the trial of 0868): its own commits said back, nothing it did not know. It takes
+   * them as said in the clear by a device whose sealed packs it carries, and lets go of that plain history: after a
+   * restart too, which forgets what members said before the workspace was sealed, and they never say it since (0757).
+   */
+  private async vouchSealed(link: PeerLink, mine: { branch: string; commit: string }): Promise<void> {
+    const held: Record<string, string> = {};
+    for (const [name, oid] of Object.entries(link.heads ?? {})) {
+      if (oid === mine.commit || (await this.host.git.isAncestor(oid, mine.commit).catch(() => false))) held[name] = oid;
+    }
+    await this.node.sayHeldSealed(link, held);
   }
 
   /**
@@ -855,7 +882,7 @@ export class Peers {
     }
     this.droppingAgain = this.dropSpaces().finally(() => {
       this.droppingAgain = null;
-      if (this.dropAgain && this.toldUnheld) {
+      if (this.dropAgain) {
         this.dropAgain = false;
         this.dropSpacesAgain();
       }

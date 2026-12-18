@@ -89,6 +89,11 @@ export class PeerNode {
     this.history.sealedHeard(link);
   }
 
+  /** A server of a sealed workspace told which of its plain heads this device's sealed work holds (nodeHistory.ts, sayHeldSealed). */
+  sayHeldSealed(link: PeerLink, heads: Record<string, string>): Promise<void> {
+    return this.history.sayHeldSealed(link, heads);
+  }
+
   /** Whether another device holds this device's latest work on a branch of a space, as its chain (0868, step 4: SealedRefs.holds). */
   sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean> {
     return this.history.sealedRefs.holds(space, branch, commit, theirs);
@@ -651,6 +656,11 @@ export class PeerNode {
     const link = this.links.get(key);
     if (!link?.accepted || link.closed) return null;
     return this.transport.connections.kindOf(link.conn) ?? 'internet';
+  }
+
+  /** Where a device takes TCP connections (`host:port`), as it said here (a server's: hints.ts); none known, none. */
+  tcpOf(key: string): string[] {
+    return this.transport.hints.tcp[key] ?? [];
   }
 
   /** When a device was last connected here (ms since 1970), if ever (kept between runs). */

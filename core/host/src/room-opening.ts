@@ -7,7 +7,7 @@ import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './base/errors.js';
 import { exists, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
-import { pausedBecause } from './git-state.js';
+import { AWAITING_HISTORY, pausedBecause } from './git-state.js';
 import type { Turn } from './base/serial.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
@@ -40,6 +40,9 @@ export class RoomOpening {
    * queue, to merge that change in.
    */
   async room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
+    // A new document in a copy still waiting for its history (0846): none, as what were typed in it would be kept and
+    // written into the workspace once its history came (the trial of 0868: a stray note on a phone that joined).
+    if (o.draft && (await this.host.readGitState()).awaiting) throw new HttpError(409, AWAITING_HISTORY);
     const asked = this.host.relPath(path);
     let rec = await this.warmRecord(asked);
     // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room.

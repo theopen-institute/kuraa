@@ -73,6 +73,8 @@ export interface FileOpsOptions {
   reveals: () => boolean | undefined;
   /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
+  /** A copy still waiting for its history (0846): why nothing may be made in it, said in place of the rules'. */
+  waiting?: () => boolean;
   /** This workspace's name: Move to… calls its top level by it. */
   workspaceName: () => string | undefined;
   /** How the open workspace names its documents (0878): by title (0022), or by file (0877: made and renamed by the title as typed, which is the file's name). */
@@ -410,7 +412,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   /** Whether you may make a file in a folder (0508); where you may not, said, and nothing is made. */
   async function mayMake(folder: string): Promise<boolean> {
     if (await mayOffer(folder)) return true;
-    tell.notice(folder ? S.tree.mayNotMakeIn(nameOf(folder)) : S.tree.mayNotMake);
+    tell.notice(o.waiting?.() ? S.tree.notYetMade : folder ? S.tree.mayNotMakeIn(nameOf(folder)) : S.tree.mayNotMake);
     return false;
   }
 

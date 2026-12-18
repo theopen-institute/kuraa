@@ -401,7 +401,13 @@ others; step 7 ends the trial.
    policy, the devices named whose work waits on it; connected, its history coming; or no device online that has it),
    and the app says it under the workspace's name, in a band that stays until it has come, and on its row in the menu
    of workspaces (`ConnectionInfo.waiting`, shell.surfaces 2.7). Why its history waited on the policy at all, a
-   commit's trailer naming policy from before the workspace's fresh start (0712), is left to a record of its own.
+   commit's trailer naming policy from before the workspace's fresh start (0712), is left to a record of its own (0898,
+   built: such policy is not waited for). Three gaps the stage left, mended after: a server restarted since sealing
+   keeps no plain copy for good, as a member's device whose latest work it holds sealed says back which of the server's
+   own plain heads that work holds (its own commits, nothing it did not know), and the server lets them go as it would
+   for heads said in the clear; a copy of one of your workspaces dials its servers where they take TCP, and waits for
+   your computers only a while where there is a server (0789); and a copy waiting for its history begins no new
+   document, whose text would be written into the workspace once the history came (0846).
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

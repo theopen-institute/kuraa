@@ -84,18 +84,30 @@ export function tellImage(presence: EditorContext['presence'], path: string, sha
   const mine = toldImages.get(presence) ?? {};
   mine[path] = shape;
   toldImages.set(presence, mine);
-  presence.tell(IMAGES_TOLD, mine);
+  // A copy: the awareness keeps what it is given, and sees no change in an object changed in place.
+  presence.tell(IMAGES_TOLD, { ...mine });
 }
 
-/** An image file's size in pixels, where the browser reads it (an SVG's it may not): null where it cannot. */
+/** An image file's size in pixels, as the browser reads it: as a bitmap, else as an image element reads it (an SVG, a file a bit off); null where it cannot. */
 async function shapeOf(file: Blob): Promise<ImageShape | null> {
   try {
     const bitmap = await createImageBitmap(file);
     const shape = { width: bitmap.width, height: bitmap.height };
     bitmap.close();
-    return shape;
+    if (shape.width && shape.height) return shape;
   } catch {
-    return null;
+    // Read below.
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise<ImageShape | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth && img.naturalHeight ? { width: img.naturalWidth, height: img.naturalHeight } : null);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -637,10 +649,10 @@ class ImageView implements NodeView {
     if (!this.waiting) {
       const stop: (() => void)[] = [];
       this.waiting = { path, stop };
-      const again = () => void this.lookAgain();
-      const files = this.ctx.files?.changed?.(again);
+      const files = this.ctx.files?.changed?.(() => void this.lookAgain());
       if (files) stop.push(files);
-      const told = this.ctx.presence?.onTold(again);
+      // The session told something (a cursor moved, mostly): its shape read again, the file asked for only as files change.
+      const told = this.ctx.presence?.onTold(() => this.notHere(path));
       if (told) stop.push(told);
     }
     const shape = shapeTold(this.ctx.presence?.told(IMAGES_TOLD) ?? [], path);

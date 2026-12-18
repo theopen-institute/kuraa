@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-309 not decided and 400 left for later, in 336 records.
+310 not decided and 401 left for later, in 337 records.
 
-- [Writing in the editor](#writing-in-the-editor): 33
+- [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 115
 - [The window](#the-window): 149
@@ -135,6 +135,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
 
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
+
+### [0881](0881-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
+
+*Not decided* ([Not decided](0881-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
+
+- Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
+
+*Later* ([Later](0881-a-picture-not-here-yet-shown-on-its-way.md#later)):
+
+- A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
 
 ## Formats and files
 

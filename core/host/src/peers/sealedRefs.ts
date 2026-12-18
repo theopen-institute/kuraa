@@ -664,6 +664,13 @@ export class SealedRefs {
   private fetching = new Map<string, boolean>();
 
   /**
+   * A chain's tip refused here for what it is (not one that may be taken, nor as a sealed pack is made), by its name
+   * (`<space>/<device>`): not fetched again for it, nor said again, while this device runs. Refused for whose it is or
+   * room, it is asked again, as those change.
+   */
+  private readonly refusedTip = new Map<string, string>();
+
+  /**
    * Another device's sealed refs heard: fetched from it where any is not as here, then each taken as checked. What it
    * says while a fetch from it is going is looked at again once that one ends, not lost: the fetch may have had its
    * refs from before.
@@ -680,7 +687,7 @@ export class SealedRefs {
         const theirs = link.sealed;
         if (!theirs) return;
         const mine = await this.said();
-        if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid)) continue;
+        if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid && this.refusedTip.get(name) !== oid)) continue;
         await this.fetchFrom(link);
       }
     } finally {
@@ -723,7 +730,7 @@ export class SealedRefs {
       // The refs not as they are here, and worth fetching for: the rest of the checks once their blobs are here (take).
       for (const [name, oid] of Object.entries(said.refs as Record<string, unknown>)) {
         const m = CHAIN.exec(name);
-        if (!m || typeof oid !== 'string' || !ID.test(oid) || mine[name] === oid) continue;
+        if (!m || typeof oid !== 'string' || !ID.test(oid) || mine[name] === oid || this.refusedTip.get(name) === oid) continue;
         const why = await this.notTaken(m[1]!, m[2]!);
         if (why) this.ctx.log(`peers: a sealed ref of ${m[2]!.slice(0, 8)}… not taken: ${why}`);
         else wanted.push({ space: m[1]!, device: m[2]!, oid });
@@ -824,8 +831,9 @@ export class SealedRefs {
       const ref = `${SEALED_REFS}${space}/${device}`;
       const held = await sealed.resolve(ref);
       if (held === oid) return false;
-      const refused = (why: string) => {
+      const refused = (why: string, lasting = false) => {
         this.ctx.log(`peers: a sealed ref of ${device.slice(0, 8)}… not taken: ${why}`);
+        if (lasting) this.refusedTip.set(`${space}/${device}`, oid);
         return false;
       };
       if (!this.ctx.reads(device, space)) return refused('its person does not read the space');
@@ -837,16 +845,31 @@ export class SealedRefs {
       const raw = await sealed.rawCommit(oid);
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
       const seq = seqOf(raw);
-      const behind = seq === null || (held && seq <= (seqOf(await sealed.rawCommit(held)) ?? 0));
+      const heldSeq = held ? (seqOf(await sealed.rawCommit(held)) ?? 0) : 0;
+      const behind = seq === null || (held && seq <= heldSeq);
       // A chain said behind what is held, by the number its device signed (which runs on across its whole packs): a
       // device the later pushes have not reached yet, saying the chain as it last saw it (the phone, waking, each
       // quarter hour); this device's own chain too, as every push leaves the others behind. Nothing to take, and
       // nothing to say (the trial, 2026-12-18). Never an older whole pack passed on again, either.
       if (behind) return false;
+      // Made whole since what is held, its whole pack under its tip (item 7): a device writes on its whole pack at once,
+      // so one that missed the moment it was the tip is offered it only with packs on it. Taken as the whole pack would
+      // be, where that is newer than what is held by its device's number; one no newer is a fork (item 8), refused.
+      let root: { oid: string; seq: number | null; whole: boolean } | null = null;
+      if (!forward && !whole) {
+        const first = (await this.lineOf(sealed, oid))[0]!;
+        const at = await sealed.commit(first);
+        const rawFirst = await sealed.rawCommit(first);
+        root = { oid: first, seq: seqOf(rawFirst), whole: !!at && !at.parents.length && !!rawFirst && /\n\nKuraa-Sealed: whole\n/.test(rawFirst.toString('latin1')) };
+      }
+      const madeWhole = !!root && root.whole && root.seq !== null && root.seq > heldSeq;
       // This device's own chain as another holds it beside this one's (every whole pack leaves the others beside):
       // nothing to take, and nothing to say.
-      if (device === this.ctx.myKey() && !forward && !whole) return false;
-      if (!forward && !whole) return refused('not a fast-forward of what is held, nor a whole pack');
+      if (device === this.ctx.myKey() && !forward && !whole && !madeWhole) return false;
+      // Said with the numbers and the first commit of what was offered (the Issues review, 2026-12-18): a fork told
+      // from a chain made whole since. Remembered only where its line is all here, down to a whole pack: one a fetch
+      // broke off in is asked again.
+      if (!forward && !whole && !madeWhole) return refused(`not a fast-forward of what is held (${heldSeq}), nor a whole pack, nor made whole since (${seq}, on ${root!.oid.slice(0, 8)}… ${root!.whole ? `whole at ${root!.seq}` : 'not whole'})`, root!.whole);
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));
@@ -860,7 +883,7 @@ export class SealedRefs {
         const parts = bytes ? splitSignature(bytes) : null;
         if (!parts || sshSigner(parts.payload, parts.armored) !== signer) return refused('a commit of it is not signed by its key now');
         const text = parts.payload.toString('latin1');
-        if (!text.includes(`\nauthor ${device} <sealed@kuraa> 0 +0000\n`) || !/\n\nKuraa-Sealed: (pack|whole)\nKuraa-Sealed-Seq: \d{1,15}\n$/.test(text)) return refused('a commit of it is not a sealed pack of that device');
+        if (!text.includes(`\nauthor ${device} <sealed@kuraa> 0 +0000\n`) || !/\n\nKuraa-Sealed: (pack|whole)\nKuraa-Sealed-Seq: \d{1,15}\n$/.test(text)) return refused('a commit of it is not a sealed pack of that device', true);
         const shape = await this.shapeOf(sealed, c);
         if (shape) return refused(shape);
       }

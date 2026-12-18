@@ -229,9 +229,10 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   async function removeWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w) return;
-    // Its folder too, where ticked (0545): said first where this device holds work no other has.
-    const only = await hubApi.value.onlyHere(id).catch(() => false);
-    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.path, only), S.app.stopUsing, S.app.removeFolderToo, true);
+    // Its folder too, where ticked (0545): said first where this device holds work no other has; and, where it has no
+    // Trash (a phone), that Kuraa keeps the folder thirty days instead.
+    const { onlyHere: only, trash } = await hubApi.value.onlyHere(id).catch(() => ({ onlyHere: false, trash: true }));
+    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.path, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
     if (!asked.yes) return;
     await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));
   }
@@ -269,7 +270,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       const went = await act();
       await ctx.loadHub();
       if (went && 'trash' in went) notice.value = { kind: 'info', text: S.app.folderInTrash(name) };
-      else if (went && 'kept' in went) notice.value = { kind: 'info', text: S.app.folderKept(name, went.kept) };
+      else if (went && 'kept' in went) notice.value = { kind: 'info', text: S.app.folderKept(name) };
     } catch (e) {
       await ctx.loadHub();
       fail(e);

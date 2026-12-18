@@ -28,6 +28,23 @@ const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 }
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
+/**
+ * The server's plain history as it stands, kept aside: since 0868's fourth gap a server that lets go of its branches lets
+ * go of their objects too, so a test that gives it that history back after a restart (as App Testing's kept it) puts the
+ * objects back first, from this.
+ */
+const keepAside = (dir: string): { old: string; putBack: () => void } => {
+  const old = git(dir, 'rev-parse', 'refs/heads/main');
+  const bundle = join(mkdtempSync(join(tmpdir(), 'kuraa-plain-')), 'main.bundle');
+  git(dir, 'bundle', 'create', bundle, 'refs/heads/main');
+  return {
+    old,
+    putBack: () => {
+      git(dir, 'bundle', 'unbundle', bundle);
+      git(dir, 'update-ref', 'refs/heads/main', old);
+    },
+  };
+};
 let testnet: Testnet;
 const dirs: string[] = [];
 const hosts: RunningHost[] = [];
@@ -791,7 +808,7 @@ describe('a server in a workspace (0099)', () => {
     const { a, dirA, s, dirS, serverKey } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
-    const old = git(dirS, 'rev-parse', 'refs/heads/main');
+    const { old, putBack } = keepAside(dirS);
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
     expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
@@ -800,7 +817,7 @@ describe('a server in a workspace (0099)', () => {
     // Restarted, still holding the plain history it had before (as App Testing's server did): what Ada said in the clear
     // before sealing is forgotten, and she says the server no branch since (0757).
     await stop(s);
-    git(dirS, 'update-ref', 'refs/heads/main', old);
+    putBack();
     const logged: string[] = [];
     await start(dirS, null, serverKey, logged);
     expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
@@ -816,7 +833,7 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
     // What the server held in the clear before the workspace was sealed: Ada's first commit.
-    const old = git(dirS, 'rev-parse', 'refs/heads/main');
+    const { old, putBack } = keepAside(dirS);
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
     expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
@@ -833,14 +850,14 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink), 20_000, 'the link’s lockbox on the server');
     await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried whole by the server');
     // The server keeps plain history from before, behind what her link vouches for, across a restart, as the owner's did
-    // (what its members said in the clear, which would let it go, is not kept across one: 0832).
-    await stop(s);
-    git(dirS, 'update-ref', 'refs/heads/main', old);
-    await start(dirS, null, serverKey);
-    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 20_000, 'the server online again');
-    expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
+    // (what its members said in the clear, which would let it go, is not kept across one: 0832). Ada away first: a member
+    // online as it starts says back which of its heads her chain holds, and it lets them go at once (0868's first gap).
     await new Promise((r) => setTimeout(r, 1000));
     await stop(a);
+    await stop(s);
+    putBack();
+    await start(dirS, null, serverKey);
+    expect(git(dirS, 'rev-parse', 'refs/heads/main')).toBe(old);
 
     // Bo joins by it, only the server online: its plain copy, from before what the link's maker had, is not taken, and
     // his copy starts with none, then reads the history from Ada's chain, opened by the key in the link.

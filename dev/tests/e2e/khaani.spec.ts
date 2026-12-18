@@ -269,8 +269,11 @@ test('a project’s codes arranged: dragged under another and undone, moved by t
   await page.getByTestId('khaani-undo').click();
   await expect.poll(() => concept(women)?.broader).toBe(root);
 
-  // From the keyboard: ⌘] under the code above it (Gender), ⌘Z back.
+  // From the keyboard: ⌘] under the code above it (Gender), ⌘Z back. Once the page has the undo (Women beside Gender
+  // again, not only in the file) and the row the click chose: ⌘] sooner moved nothing, in WebKit.
+  await expect(row('Women')).toHaveAttribute('aria-level', (await row('Gender').getAttribute('aria-level'))!);
   await row('Women').click({ position: { x: 300, y: 8 } });
+  await expect(row('Women')).toBeFocused();
   await page.keyboard.press('ControlOrMeta+BracketRight');
   await expect.poll(() => concept(women)?.broader).toBe(gender);
   // Undoable once the page has it to undo: the move is written before it is offered, and ⌘Z before then does nothing.

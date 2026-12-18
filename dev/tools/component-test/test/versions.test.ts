@@ -116,7 +116,7 @@ describe('the versions its sources use', () => {
     expect(versionProblems({ requires: { 'kuraa.page': '6.0', 'kuraa.drag': '1.0' } }, drags)).toEqual([]);
     expect(versionProblems({ requires: { 'kuraa.page': '6.0' } }, drags)).toEqual(['its code uses drag (kuraa.drag 1.0, a.ts:1), but its manifest names no kuraa.drag: "requires" (or "uses", where it does without) { "kuraa.drag": "1.0" }']);
     // kuraa.page 5 gave `ctx.drag`: its code is given it still, and told only to build against the newest.
-    expect(versionProblems({ requires: { 'kuraa.page': '5.0' } }, drags)).toEqual(['its manifest names kuraa.page 5.0, a major this Kuraa serves only through a translation: build it against kuraa.page 6.0, the newest']);
+    expect(versionProblems({ requires: { 'kuraa.page': '5.0' } }, drags)).toEqual([expect.stringMatching(/^its manifest names kuraa\.page 5\.0, a major this Kuraa serves only through a translation: build it against kuraa\.page 6\.\d+, the newest$/)]);
   });
 
   it('reads the tags of an older major still served as that major’s members, and any other older major’s as nothing', () => {

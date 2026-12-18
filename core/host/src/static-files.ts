@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
+import * as zlibModule from 'node:zlib';
 import sirv from 'sirv';
 import { requestUrl } from './http-core.js';
 
@@ -40,8 +40,9 @@ const COMPRESSIBLE: Record<string, string> = {
 };
 /** Below this, a file is sent as it is: compressing it would save less than the headers it costs. */
 const COMPRESS_FROM = 1024;
-const brotli = promisify(brotliCompress);
-const gzipped = promisify(gzip);
+// Each where the runtime has it: Bare's zlib (the phone's host) has no Brotli, and the host must start there all the same.
+const brotli = typeof zlibModule.brotliCompress === 'function' ? promisify(zlibModule.brotliCompress) : null;
+const gzipped = typeof zlibModule.gzip === 'function' ? promisify(zlibModule.gzip) : null;
 
 /**
  * Whether a request comes from a browser on this computer (the desktop app's page, a phone's, `pnpm dev`): its files
@@ -55,11 +56,11 @@ function fromThisComputer(req: IncomingMessage): boolean {
   return loopback && !h['x-forwarded-for'] && !h.forwarded && !h['x-real-ip'] && !h['cf-connecting-ip'];
 }
 
-/** The encoding to send a file in, of those the browser takes: Brotli where it can, else gzip; null for neither. */
+/** The encoding to send a file in, of those the browser takes and this runtime makes: Brotli, else gzip; null for neither. */
 function encodingFor(req: IncomingMessage): 'br' | 'gzip' | null {
   const accepts = String(req.headers['accept-encoding'] ?? '');
-  if (/\bbr\b/.test(accepts)) return 'br';
-  if (/\bgzip\b/.test(accepts)) return 'gzip';
+  if (brotli && /\bbr\b/.test(accepts)) return 'br';
+  if (gzipped && /\bgzip\b/.test(accepts)) return 'gzip';
   return null;
 }
 
@@ -176,7 +177,9 @@ function servedCompressed(cache: Compressed, base: string, req: IncomingMessage,
   if (!kept || kept.mtimeMs !== stat.mtimeMs || kept.size !== stat.size) {
     // Quick enough to wait for on a first visit (some 80 ms for the 3 MB of the page's main script), small enough to keep.
     const body = readFile(file).then((raw) =>
-      encoding === 'br' ? brotli(raw, { params: { [zlib.BROTLI_PARAM_QUALITY]: 6, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : gzipped(raw, { level: 6 }),
+      encoding === 'br'
+        ? brotli!(raw, { params: { [zlibModule.constants.BROTLI_PARAM_QUALITY]: 6, [zlibModule.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+        : gzipped!(raw, { level: 6 }),
     );
     kept = { mtimeMs: stat.mtimeMs, size: stat.size, body };
     cache.set(key, kept);

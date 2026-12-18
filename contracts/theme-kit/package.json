@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/theme-kit",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "AGPL-3.0-or-later",
   "description": "The kit a Kuraa theme is written against: a theme's file (kuraa.theme), a style (kuraa.style), the bundled faces. Depends on no other kit.",
   "private": true,

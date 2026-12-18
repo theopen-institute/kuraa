@@ -5,7 +5,7 @@ area: editor
 # 0008 · No toolbar or top bar; formatting comes from typing markdown
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0396](0396-a-formatting-bar-over-the-text.md).
+> Changed by [0396](0396-a-formatting-bar-over-the-text.md) and [0891](0891-a-testers-fifth-round-typing.md).
 <!-- /made -->
 
 The spec's client has a formatting toolbar and a header. The editor is meant to be as quiet as

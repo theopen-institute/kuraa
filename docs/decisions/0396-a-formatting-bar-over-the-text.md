@@ -6,7 +6,7 @@ changes: [0008, 0315]
 # 0396 · A formatting bar over the text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md) and [0791](0791-the-texts-right-click-menu.md).
+> Changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md) and [0891](0891-a-testers-fifth-round-typing.md).
 <!-- /made -->
 
 Changes [0008](0008-markdown-cues.md) on a computer, extends [0315](0315-a-formatting-bar-on-touch-screens.md). 0008 has

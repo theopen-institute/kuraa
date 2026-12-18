@@ -116,6 +116,23 @@ function choose(b: Button, el: HTMLSelectElement) {
 }
 
 /**
+ * A list opened with the pointer and closed with nothing chosen kept the focus, and what was typed next chose a style by
+ * its first letter (H a heading, N normal text): the text changing size at each key (0891). A list come to with the
+ * pointer gives what is typed to the text, the cursor where it was; one come to with Tab is the keyboard's, as ever.
+ */
+let byPointer = false;
+const listPointed = (yes: boolean) => (byPointer = yes);
+function keyInList(e: KeyboardEvent) {
+  if (!byPointer || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key.length !== 1) return;
+  const v = props.view;
+  if (v.isDestroyed) return;
+  e.preventDefault();
+  v.focus();
+  const { from, to } = v.state.selection;
+  if (!v.someProp('handleTextInput', (f) => f(v, from, to, e.key, () => v.state.tr.insertText(e.key, from, to)))) v.dispatch(v.state.tr.insertText(e.key, from, to).scrollIntoView());
+}
+
+/**
  * Faded while you type (0525): a key that writes or rubs out in the text fades the bar; the pointer moved (by some
  * distance: a page scrolled under a still pointer moves it by none), a selection made, or the text left, it is back.
  * Hovered or holding the focus it is shown whatever this says (styles.css). Keys with ⌘ or Ctrl are commands, not
@@ -198,7 +215,9 @@ function done() {
           :value="b.choices.find((c) => c.on)?.id ?? ''"
           :data-testid="`format-bar:${b.id}`"
           @mousedown.stop
-          @pointerdown.stop
+          @pointerdown.stop="listPointed(true)"
+          @blur="listPointed(false)"
+          @keydown="keyInList"
           @change="choose(b, $event.target as HTMLSelectElement)"
         >
           <option v-if="!b.choices.some((c) => c.on)" value="" disabled>{{ S.editor.bar.noStyle }}</option>

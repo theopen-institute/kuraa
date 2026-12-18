@@ -6,7 +6,7 @@ changes: [0136, 0396]
 # 0653 · Typed in as it opens
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0717](0717-the-phones-bar-keyboard-and-page.md).
+> Changed by [0717](0717-the-phones-bar-keyboard-and-page.md) and [0891](0891-a-testers-fifth-round-typing.md).
 <!-- /made -->
 
 > Amends [0136](0136-what-a-review-of-the-whole-application-found.md)'s preview (the file shown from disk while the

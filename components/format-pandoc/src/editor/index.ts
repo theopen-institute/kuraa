@@ -11,6 +11,7 @@ import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-wri
 import { smartPunctuation } from './smartPunctuation.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import { findWrapping } from 'prosemirror-transform';
 import { chainCommands, createParagraphNear, exitCode, lift, liftEmptyBlock, newlineInCode, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules';
@@ -139,6 +140,42 @@ const editLink = (schema: Schema, ctx: EditorContext): Command => (state, dispat
 };
 
 /** `**text**` and the like: drop the delimiters and mark what was between them, keeping its marks. */
+/**
+ * A list's cue typed straight after a line break (Shift-Return, 0891): "Advantages:", a break, then "- ". Pandoc reads a
+ * cue only at a paragraph's start, and the rules above only fire there, so it stayed a dash. Here the break is where the
+ * paragraph splits, the line after it the list's first item.
+ */
+export function afterBreakRule(pattern: RegExp, list: NodeType | undefined, hardBreak: NodeType | undefined, paragraph: NodeType | undefined, attrs: (m: RegExpMatchArray) => Attrs): InputRule | null {
+  if (!list || !hardBreak || !paragraph) return null;
+  return new InputRule(pattern, (state, match, start, end) => {
+    const $start = state.doc.resolve(start);
+    if ($start.parent.type !== paragraph || state.doc.nodeAt(start)?.type !== hardBreak) return null;
+    // The break and the cue gone, the paragraph split where the break was: the line after it a paragraph of its own.
+    const tr = state.tr.delete(start, end).split(start);
+    const range = tr.doc.resolve(start + 2).blockRange();
+    const wrapping = range && findWrapping(range, list, attrs(match));
+    if (!wrapping) return null;
+    return tr.wrap(range!, wrapping);
+  });
+}
+
+/**
+ * A superscript typed as a word processor has it (0891): x^2 or 10^th, then a space or a stop, the part after ^ raised.
+ * The file still writes Pandoc's `x^2^`, which is typed as ever too. Not ^ on its own, nor a note's `^[`.
+ */
+export function caretSuperscript(type: MarkType | undefined): InputRule | null {
+  if (!type) return null;
+  return new InputRule(/(?<=[\p{L}\p{N})\]])\^([\p{L}\p{N}]+)([\s.,;:!?)])$/u, (state, match, start, end) => {
+    const code = state.schema.marks.code;
+    if (code && state.doc.rangeHasMark(start, end, code)) return null;
+    const marks = state.doc.resolve(start).marks().filter((m) => m.type !== type);
+    const raised = match[1]!;
+    const after = match[2]!;
+    const tr = state.tr.replaceWith(start, end, [state.schema.text(raised, type.create().addToSet(marks)), state.schema.text(after, marks)]);
+    return tr.setSelection(TextSelection.create(tr.doc, start + raised.length + after.length)).setStoredMarks(marks);
+  });
+}
+
 function markRule(pattern: RegExp, type: MarkType | undefined, attrs?: (m: RegExpMatchArray) => Attrs): InputRule | null {
   if (!type) return null;
   return new InputRule(pattern, (state, match, start, end) => {
@@ -205,6 +242,8 @@ function markdownRules(schema: Schema, ext: PandocEditorExtension): InputRule[] 
     ...taskRules(schema),
     wrappingInputRule(/^\s*([-+*])\s$/, n.bullet_list!, (x) => ({ bullet: x[1] === '*' ? '*' : x[1] })),
     wrappingInputRule(/^(\d+)\.\s$/, n.ordered_list!, (x) => ({ order: Number(x[1]) }), (x, node) => node.childCount + node.attrs.order === Number(x[1])),
+    afterBreakRule(/￼([-+*])\s$/, n.bullet_list, n.hard_break, n.paragraph, (x) => ({ bullet: x[1] === '*' ? '*' : x[1] })),
+    afterBreakRule(/￼(\d+)\.\s$/, n.ordered_list, n.hard_break, n.paragraph, (x) => ({ order: Number(x[1]) })),
     // ```{…} then a space: whatever the extension makes of it (Pandoc alone waits for Enter).
     new InputRule(/^```(\{[^}]*\})\s$/, (state, x, start, end) => {
       const block = ext.fence?.(x[1]!, schema);
@@ -226,6 +265,7 @@ function markdownRules(schema: Schema, ext: PandocEditorExtension): InputRule[] 
     markRule(/(?<![~\\])~~([^~\s](?:[^~]*[^~\s])?)~~$/, m.strike),
     markRule(/(?<![~\\])~([^~\s]+)~$/, m.subscript),
     markRule(/(?<![\^\\])\^([^^\s]+)\^$/, m.superscript),
+    caretSuperscript(m.superscript),
     markRule(/(?<![`\\])`([^`]+)`$/, m.code),
     markRule(/(?<![!\\])\[([^\]]+)\]\(([^)\s]+)\)$/, m.link, (x) => ({ href: x[2] })),
     // A digit typed straight after math makes it the text it was typed as (0136): to Pandoc `$…$` before a digit is
@@ -308,12 +348,12 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: TEXT, does: 'Struck through', type: '~~gone~~', keys: ['Mod-Shift-x'] },
   { group: TEXT, does: 'Code', type: '`code`', keys: ['Mod-e'] },
   { group: TEXT, does: 'Link', type: '[text](url)', keys: ['Mod-k', 'Mod-Shift-k'], note: '{Mod-Click} opens it' },
-  { group: TEXT, does: 'Subscript, superscript', type: 'H~2~O x^2^' },
+  { group: TEXT, does: 'Subscript, superscript', type: 'H~2~O x^2^', note: 'or x^2 and a space' },
   { group: TEXT, does: 'Colour, background', type: '[words]{.red}', note: 'or .red-background; nine colours; or the formatting bar’s Colour' },
 
   { group: BLOCKS, does: 'Heading 1, 2, 3', type: '# ## ###', keys: ['Mod-Alt-1', 'Mod-Alt-2', 'Mod-Alt-3'] },
   { group: BLOCKS, does: 'Plain paragraph', keys: ['Mod-Alt-0'] },
-  { group: BLOCKS, does: 'Bullet list', type: '- ', keys: ['Mod-Shift-8'] },
+  { group: BLOCKS, does: 'Bullet list', type: '- ', keys: ['Mod-Shift-8'], note: 'at a line’s start, or after {Shift-Enter}' },
   { group: BLOCKS, does: 'Numbered list', type: '1. ', keys: ['Mod-Shift-7'] },
   { group: BLOCKS, does: 'Task (a box to tick)', type: '- [ ] ', note: '[x] for one done; click the box to tick it' },
   { group: BLOCKS, does: 'Block quote', type: '> ', keys: ['Mod-Shift-.'] },

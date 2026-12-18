@@ -1,7 +1,9 @@
 // The header in the editor (docHeader.ts, format-pandoc's editor module's until 0428 step 3): kept out of reach of the
 // cursor and of typing; edits made on purpose, and other people's, go through. Made from the type's header alone.
 import { describe, expect, it } from 'vitest';
+import { baseKeymap } from 'prosemirror-commands';
 import { AllSelection, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { headerPlugins, headerViews, openHeader } from '../src/docHeader.js';
@@ -57,6 +59,28 @@ describe('the header in the editor', () => {
     expect(mine.doc.firstChild!.textContent).toBe('title: B');
     const theirs = s.apply(s.tr.insertText('x', 2).setMeta(REMOTE, true));
     expect(theirs.doc.firstChild!.textContent).toBe('txitle: A');
+  });
+
+  it('takes nothing with Backspace at the start of the text: a picture there was joined into the header and lost (0891)', () => {
+    const backspace = (src: string, emptied = false) => {
+      let s = stateOf(src);
+      const at = end(s) + 1;
+      if (emptied) s = s.apply(s.tr.delete(at, at + s.doc.child(1).content.size));
+      s = s.apply(s.tr.setSelection(TextSelection.create(s.doc, at)));
+      const view = { state: s } as unknown as EditorView;
+      const e = { key: 'Backspace', preventDefault: () => {} } as KeyboardEvent;
+      return s.plugins.some((p) => p.props.handleKeyDown?.call(p, view, e));
+    };
+    // ProseMirror's own Backspace there joins the block into the header's, which holds text alone: the picture went.
+    let s = stateOf('---\ntitle: A\n---\n\n![](x.png)\n\nMore.\n');
+    s = s.apply(s.tr.setSelection(TextSelection.create(s.doc, end(s) + 1)));
+    baseKeymap.Backspace!(s, (tr) => (s = s.apply(tr)));
+    expect(md.serialize(s.doc)).not.toContain('x.png');
+    // Taken by the header's guard first: nothing happens, as at the start of any document.
+    expect(backspace('---\ntitle: A\n---\n\n![](x.png)\n\nMore.\n')).toBe(true);
+    expect(backspace(SRC)).toBe(true);
+    // An empty first block is still taken away, as ever.
+    expect(backspace(SRC, true)).toBe(false);
   });
 
   it('leaves documents without a header alone', () => {

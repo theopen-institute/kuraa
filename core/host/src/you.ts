@@ -64,6 +64,11 @@ export interface YouSettings {
    */
   workspaceOrder?: string[];
   /**
+   * The workspaces hidden from the workspaces' menu (0879), named as `workspaceOrder` names them: on this device
+   * still, in Settings › You and Move to…, but not in the menu, and without a key. Absent, or empty: none hidden.
+   */
+  workspaceHidden?: string[];
+  /**
    * The theme you chose (0471, step 5; 0212): a host's or one of your own, by its id, with the theme as it was when
    * chosen (shown at once as a page opens), or the app's own. Light or dark stays each device's (0302).
    */
@@ -248,6 +253,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   browserServers,
   identityHolder: (v) => (isHexKey(v) ? v : undefined),
   workspaceOrder,
+  workspaceHidden: workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   shortcuts,
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),

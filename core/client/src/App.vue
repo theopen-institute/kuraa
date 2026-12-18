@@ -81,7 +81,6 @@ import AwaySignIn from './AwaySignIn.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
-import YoursSection from './YoursSection.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
@@ -809,12 +808,13 @@ function openWorkspaceKey(): string | null {
 }
 
 // Workspaces' order (0463), arranged in Settings › You, a setting of yours kept in step as the rest are; and their keys,
-// which follow it: the first ⌘1, the second ⌘2, to the ninth (0532).
+// which follow it: the first ⌘1, the second ⌘2, to the ninth (0532); and those hidden from the menu (0879), a setting too.
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
   open: (id) => void openWorkspace(id),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
+  hiddenChanged: (hidden) => you.change({ workspaceHidden: hidden }),
 });
 /**
  * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
@@ -840,7 +840,7 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, workspaceHidden: workspaceKeys.hidden.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
   apply: (s) => {
@@ -857,6 +857,7 @@ const you = useYou({
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
     if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
+    if (s.workspaceHidden) workspaceKeys.applyHidden(s.workspaceHidden);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
       saveFormatBar(s.formatBar);
@@ -1032,10 +1033,10 @@ const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = 
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
   keyOf: (w) => workspaceKeys.state.keyOf(w),
+  shown: workspaceKeys.state.shown,
   coreMenu,
   switchWorkspace: (id, o) => switchWorkspace(id, o),
   addWorkspace: () => (addingWorkspace.value = true),
-  openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),
 });
 
@@ -1628,8 +1629,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
               <button type="button" class="primary" data-testid="add-workspace-button" @click="addingWorkspace = true">{{ S.app.addWorkspace }}</button>
               <button v-if="canOpenFolder" type="button" data-testid="open-folder-button" @click="openFolder">{{ S.app.openFolder }}</button>
             </div>
-            <!-- Yours on your other devices (0376), offered here too (0461), with how far this device has heard from them. -->
-            <YoursSection v-if="canAdd" :hub="hubApi" testid="empty-yours" @copy="(w) => void openYours(w)" />
+            <!-- Yours on your other devices are not offered here (0879, which ends 0461's offer): Settings › You has them. -->
           </div>
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
@@ -1821,7 +1821,6 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @added="workspaceAdded"
       @cancel="addingWorkspace = false"
       @open-folder="addingWorkspace = false; openFolder()"
-      @open-yours="(w) => { addingWorkspace = false; void openYours(w); }"
     />
     <SettingsWindow
       v-if="settingsOpen"

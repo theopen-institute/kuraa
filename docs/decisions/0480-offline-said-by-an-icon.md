@@ -5,6 +5,10 @@ changes: [0461]
 ---
 # 0480 · In the workspaces' menu, offline said by an icon
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-07); built.** It changes the menu's part of
 [0461](0461-your-workspaces-say-how-far-heard.md).
 
@@ -27,4 +31,4 @@ once it is on.*): a long sentence in a menu used every day.
 ## Not decided
 
 - Where no workspace is offered and your devices are offline, the menu now says nothing of them; 0461's
-  line still says it in Add a workspace.
+  line still says it in Add a workspace. *Settled by [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md): the menu offers none, and Settings › You alone says how far this device has heard.*

@@ -37,6 +37,13 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(changeYou(t, { workspaceOrder: { 1: 'a' } }, 2000)).workspaceOrder).toEqual(['b2', 'a1', 'notes']);
   });
 
+  it('keeps the workspaces hidden from the menu the same way (0879)', () => {
+    const t = changeYou('', { workspaceHidden: ['b2', 7, '', 'b2', 'notes'] }, 1000);
+    expect(readYou(t).workspaceHidden).toEqual(['b2', 'notes']);
+    expect(readYou(changeYou(t, { workspaceHidden: [] }, 2000)).workspaceHidden).toEqual([]);
+    expect(readYou(changeYou(t, { workspaceHidden: 'b2' }, 2000)).workspaceHidden).toEqual(['b2', 'notes']);
+  });
+
   it('reads nothing from what is not its file, and passes over entries that are not settings', () => {
     expect(readYou('not json')).toEqual({});
     expect(readYou('[1]')).toEqual({});

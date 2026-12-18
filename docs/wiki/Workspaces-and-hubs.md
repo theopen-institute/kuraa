@@ -71,21 +71,19 @@ own copy; until then, Delete says so and does nothing. **Leave this workspace…
 points to Delete (0545).
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
-workspace you are in that another computer of yours holds, and this one does not, is offered in the workspaces'
-menu by its name alone, in grey italics; pointed at, it names the devices it would come from, and chosen, a dialog
-says it will be downloaded and from where ([0496](../decisions/0496-yours-offered-by-name.md)). It is offered as **Copy here…** in Settings ›
-You › Your workspaces (under *On your other devices*), in Add a workspace and on the page shown with no workspace here
-([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is copied until you ask. It comes from a
-device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not
-named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
-phone where it was deleted and installed again ([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced with a computer that holds it:
-in Add a workspace and on the page with no workspace, a line under the list says when your settings are still
-coming from another device, or which of your devices are connected, or when one last was. Settings › You says
-neither, and shows *On your other devices* only while there is a workspace to copy
-([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)). In the menu, a workspace whose devices are all offline has a
-small offline icon after its name instead, saying which and when one was last connected
-([0480](../decisions/0480-offline-said-by-an-icon.md)). A workspace made on one computer can take a few minutes to
-show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
+workspace you are in that another computer of yours holds, and this one does not, is offered in **Settings › You ›
+Your workspaces**, under *On your other devices*, with **Copy here…**; chosen, a dialog says it will be downloaded
+and from where. That is the one place: the workspaces' menu, Add a workspace and the page shown with no workspace
+here list only what is on this device
+([0879](../decisions/0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md); the welcome
+still offers them as you sign in, [0387](../decisions/0387-welcome-offers-your-workspaces.md)). Nothing is copied
+until you ask. It comes from a device connected now if one is, else from the one heard from latest; a device removed
+in Settings › You is not named, and neither is one not heard from in two weeks while another has been, such as the
+old copy of the app on a phone where it was deleted and installed again
+([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced
+with a computer that holds it, which can take a few minutes; Settings › You shows *On your other devices* only while
+there is a workspace to copy ([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)).
+A workspace opened from a folder and never shared shows once it syncs (someone invited to it).
 While one is being copied here, or is still opening, the menu shows it greyed, with a turning sync icon after its
 name; pointed at, the icon says how it goes: *Finding your other device…*, *Connecting…*, *Downloading 45%, 12.3 MiB…*,
 then *Opening…*. Chosen, it opens once ready. The notice at the foot of the window says the same
@@ -102,22 +100,23 @@ notice says.
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
 the server cannot see that list: it is sealed with a key only your computers and phones hold, never a server, even
-one that is a device of yours. There, **Ask your other devices…** (under *Your workspaces* in Add a workspace, and on
-the page with no workspace; the menu's **Workspaces on your other devices…** leads there) has the server ask your
-computers connected to it, as the device of yours it is, signing with its own key, and lists what they answer, each
-with **Copy here…**; copying one is asked of them the same way. A browser opens nothing of the list itself: it holds
-no key of yours ([0702](../decisions/0702-one-holder-and-devices.md), which ends 0583's way). Once listed, the
-server keeps the names it was given, so after it restarts the menu still shows them, greyed, without asking again;
-**Ask again…** in Add a workspace brings the list up to date. Until then, the menu's **Workspaces on your other
-devices…** is shown with ↓ in the accent colour, as an action, apart from the workspaces
+one that is a device of yours. There, **Ask your other devices…** (under *Your workspaces* in Settings › You) has the
+server ask your computers connected to it, as the device of yours it is, signing with its own key, and lists what
+they answer, each with **Copy here…**; copying one is asked of them the same way. A browser opens nothing of the list
+itself: it holds no key of yours ([0702](../decisions/0702-one-holder-and-devices.md), which ends 0583's way). Once
+listed, the server keeps the names it was given, so after it restarts Settings › You still lists them without asking
+again; **Ask again…** there brings the list up to date
 ([0649](../decisions/0649-a-seat-keeps-your-workspaces-listed.md)).
 
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
-and ↓). The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
+and ↓). The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
 Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys), in Settings too, which
 stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)). Each row shows its
 key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
-goes at the bottom. The order is your setting, the same on all your computers, unless **Set differently on this
+goes at the bottom. **Untick the box at a row's right to leave that workspace out of the menu**: it stays on this
+device, greyed in the list so it can be ticked again, and in Move to…, but has no key; the open workspace is listed
+in the menu whether or not ([0879](../decisions/0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).
+The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
 device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).
 

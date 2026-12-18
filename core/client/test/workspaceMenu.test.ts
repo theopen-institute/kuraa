@@ -1,12 +1,10 @@
 // The workspaces' menu (0087, 0101): each workspace syncs by itself, so none has a sync icon to press (0377); one kept
-// from syncing as it should has a warning, saying what when pointed at.
+// from syncing as it should has a warning, saying what when pointed at. Only the workspaces on this device (0879):
+// those on your other devices are Settings › You's to offer.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
-import type { JoinStatus, YourWorkspace, YoursNow } from '../src/api.js';
+import type { JoinStatus } from '../src/api.js';
 import { syncLines } from '../src/navigation.js';
-
-const NOW = Date.parse('2026-12-07T12:00:00Z');
-const HOUR = 3_600_000;
 
 const workspaces = [
   { id: 'a', name: 'Thesis', path: '/a', peers: true },
@@ -15,32 +13,29 @@ const workspaces = [
   { id: 'd', name: 'Broken', path: '/d', peers: true, error: 'its folder is gone' },
 ];
 
-function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewhereNote?: string; computers?: YoursNow['computers']; canAdd?: boolean; opened?: string[] } = {}) {
-  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
+function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
+  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: (id) => pressed.push(id) };
   return workspaceMenuItems({
     workspaces,
     current: 'a',
     name: 'Thesis',
     canAdd: o.canAdd ?? true,
-    ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
-    ...(o.elsewhereNote ? { elsewhereNote: o.elsewhereNote } : {}),
-    ...(o.computers ? { computers: o.computers } : {}),
     trouble: {
       a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
       b: ['Ada’s phone runs an older Kuraa: the two do not sync until it is updated.'],
       d: ['never said: it cannot open'],
     },
     level: { b: 'delayed' },
-  }, act, NOW);
+  }, act);
 }
 
 describe('the workspaces menu', () => {
   it('greys one opening or copied here, its name alone, a turning sync icon saying how it goes (0562, 0534)', () => {
-    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined };
+    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
     const item = (copy?: JoinStatus, opening = true) => workspaceMenuItems({
       workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening, ...(copy ? { copy } : {}) }],
       current: null, name: '', canAdd: true, trouble: {},
-    }, act, NOW)[0]!;
+    }, act)[0]!;
     const copying = (copy?: JoinStatus) => {
       const i = item(copy);
       expect(i.label).toBe('IPQ');
@@ -85,58 +80,16 @@ describe('the workspaces menu', () => {
     expect(pressed).toEqual(['b', 'a']);
   });
 
-  it('offers, below them in the same group (0500: no divider), your workspaces on your other computers (0376), by name in grey italics (0496), each copied here when chosen; none where nothing may be added', () => {
-    const opened: string[] = [];
-    const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] }];
-    const items = menu([], { elsewhere, opened });
-    const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
-    expect(items.indexOf(offered)).toBe(workspaces.length);
-    expect(offered.label).toBe('Grant');
-    expect(offered.muted).toBe(true);
-    expect(offered.title).toBe('Not on this device: on MacBook or iPhone');
-    expect(offered.divided).toBeFalsy();
-    offered.run();
-    expect(opened).toEqual(['f00dfeedf00dfeed']);
-    expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
-  });
-
-  it('marks one whose computers are all offline with an icon after its words, saying which and since when (0480)', () => {
-    const elsewhere = [
-      { id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] },
-      { id: 'beadbeadbeadbead', name: 'Funtimes', on: ['iPhone'] },
-      { id: 'cafecafecafecafe', name: 'Old', on: ['Desktop'] },
-    ];
-    const computers = [
-      { name: 'MacBook', online: true, lastSeen: NOW },
-      { name: 'iPhone', online: false, lastSeen: NOW - 2 * HOUR },
-    ];
-    const items = menu([], { elsewhere, computers });
-    const status = (id: string) => items.find((i) => i.testid === `workspace-yours:${id}`)!.status;
-    // One of its computers connected: nothing to mark.
-    expect(status('f00dfeedf00dfeed')).toBeUndefined();
-    expect(status('beadbeadbeadbead')).toEqual({ icon: 'offline', label: 'iPhone is offline (last connected 2 hours ago).', testid: 'workspace-yours-offline:beadbeadbeadbead' });
-    // A computer not known here: not said to be offline.
-    expect(status('cafecafecafecafe')).toBeUndefined();
-    // No line under them for it (0461's, in the menu, only while your settings arrive).
-    expect(items.some((i) => i.testid === 'workspace-yours-note')).toBe(false);
-  });
-
-  it('says under them, as a line not to be chosen, why one may be missing (0461); none where nothing may be added', () => {
-    const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }];
-    const note = 'Your settings are still coming from your other device. Your workspaces show here once they arrive.';
-    const items = menu([], { elsewhere, elsewhereNote: note });
-    const line = items.find((i) => i.testid === 'workspace-yours-note')!;
-    expect(items.indexOf(line)).toBe(workspaces.length + 1);
-    expect(line).toMatchObject({ label: note, disabled: true, note: true });
-    expect(line.divided).toBeFalsy();
-    // With none offered, still no divider: one group from the first workspace through Add a workspace… (0500).
-    expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBeFalsy();
-    expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
+  it('lists the workspaces here alone, Add a workspace… right below them in the same group (0500), and none of yours on your other devices (0879)', () => {
+    const items = menu();
+    expect(items.map((i) => i.testid)).toEqual(['workspace:a', 'workspace:b', 'workspace:c', 'workspace:d', 'workspace-add']);
+    expect(items[4]!.divided).toBeFalsy();
+    expect(menu([], { canAdd: false }).map((i) => i.testid)).toEqual(['workspace:a', 'workspace:b', 'workspace:c', 'workspace:d']);
   });
 
   it('shows each workspace’s key beside it (0532), and none beside one that has none', () => {
     const items = workspaceMenuItems({ workspaces, current: 'a', name: 'Thesis', canAdd: false, trouble: {}, keyOf: (w) => (w.id === 'b' ? 'Mod-2' : null) }, {
-      switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined,
+      switch: () => undefined, add: () => undefined, trouble: () => undefined,
     });
     expect(items.map((i) => i.keys ?? null)).toEqual([null, 'Mod-2', null, null]);
   });

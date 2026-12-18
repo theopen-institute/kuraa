@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Settings › You › Workspaces (decisions 0463, 0532): each workspace on this computer's list, in the order you arranged
-// them, which the workspaces' menu follows, with its key, which follows the order too: the first ⌘1, the second ⌘2, to
-// the ninth. A row is dragged to its place, or moved by its ↑ and ↓. Where workspaces have no keys (a browser off a
-// Mac, whose tabs have them), it says so, and they are still arranged here. A setting of yours, kept in step among your
+// Settings › You › Workspaces (decisions 0463, 0532, 0879): each workspace on this computer's list, in the order you
+// arranged them, which the workspaces' menu follows, with its key, which follows the order too: the first in the menu
+// ⌘1, the second ⌘2, to the ninth. A row is dragged to its place, or moved by its ↑ and ↓; its box at the right,
+// ticked, has it in the menu, and unticked leaves it out (0879: greyed here, no key, still on this device). Where
+// workspaces have no keys (a browser off a Mac, whose tabs have them), it says so, and they are still arranged here. A setting of yours, kept in step among your
 // computers (0205); set differently on this device where it is (0241). One section with your workspaces on your other
 // devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).
 import { computed, inject, onBeforeUnmount, ref, type Directive } from 'vue';
@@ -106,7 +107,7 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
   <fieldset v-if="listed || $slots.default" class="pref-group you-setting" data-testid="settings-workspace-keys">
     <legend>
       {{ S.workspaceKeys.legend }}<HelpTip :text="`${S.workspaceKeys.intro} ${S.workspaceKeys.about}`" :about="S.workspaceKeys.legend" />
-      <DeviceOverride v-if="here && listed" setting="workspaceOrder" :overrides="here" part="offer" offered />
+      <DeviceOverride v-if="here && listed" setting="workspaceOrder" :also="['workspaceHidden']" :overrides="here" part="offer" offered />
     </legend>
     <template v-if="wk && listed">
     <ul v-rows class="workspace-order" :aria-label="S.workspaceKeys.order">
@@ -114,7 +115,7 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
         v-for="(w, i) in wk.workspaces.value"
         :key="w.id"
         v-arrange="w.id"
-        :class="['workspace-key-row', dropClass(w.id), { 'workspace-dragging': dragging === w.id }]"
+        :class="['workspace-key-row', dropClass(w.id), { 'workspace-dragging': dragging === w.id, 'workspace-hidden': wk.hidden(w) }]"
         :data-testid="`workspace-row:${w.id}`"
       >
         <svg class="workspace-grip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></svg>
@@ -124,10 +125,19 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
           <button type="button" :disabled="i === wk.workspaces.value.length - 1" :title="S.workspaceKeys.down(w.name)" :aria-label="S.workspaceKeys.down(w.name)" :data-testid="`workspace-down:${w.id}`" @click="nudge(w, 1)">↓</button>
         </span>
         <span v-if="wk.available" class="workspace-key" :data-testid="`workspace-key:${w.id}`">{{ keyOf(w) }}</span>
+        <input
+          type="checkbox"
+          class="workspace-in-menu"
+          :checked="!wk.hidden(w)"
+          :title="S.workspaceKeys.inMenu(w.name)"
+          :aria-label="S.workspaceKeys.inMenu(w.name)"
+          :data-testid="`workspace-in-menu:${w.id}`"
+          @change="wk.hide(w, !($event.target as HTMLInputElement).checked)"
+        >
       </li>
     </ul>
     <p v-if="!wk.available" class="muted" data-testid="workspace-keys-none">{{ S.workspaceKeys.notHere }}</p>
-    <DeviceOverride v-if="here" setting="workspaceOrder" :overrides="here" part="note" kind="choices" />
+    <DeviceOverride v-if="here" setting="workspaceOrder" :also="['workspaceHidden']" :overrides="here" part="note" kind="choices" />
     </template>
     <!-- Your workspaces on your other devices and not here (0376), beneath. -->
     <slot />

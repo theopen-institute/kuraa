@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HubWorkspace } from '../src/api.js';
 import { workspaceKeySpec } from '../src/keys.js';
-import { cleanOrder, moveTo, numberAt, ordered } from '../src/workspaceKeys.js';
+import { cleanOrder, isHidden, moveTo, numberAt, ordered, shownIn, withHidden } from '../src/workspaceKeys.js';
 
 const ws = (id: string, workspace?: string): HubWorkspace => ({ id, name: id, peers: !!workspace, ...(workspace ? { workspace } : {}) });
 const notes = ws('notes', 'a'.repeat(32));
@@ -54,5 +54,32 @@ describe('workspaces’ order (0463)', () => {
   it('keeps only names, each once', () => {
     expect(cleanOrder(['a', '', 3, 'a', 'b'])).toEqual(['a', 'b']);
     expect(cleanOrder({ 1: 'a' })).toEqual([]);
+  });
+});
+
+describe('workspaces hidden from the menu (0879)', () => {
+  const ids = (list: HubWorkspace[]) => list.map((w) => w.id);
+  const list = [notes, thesis, journal];
+
+  it('names one by its own id where it syncs, else by its id on the list, and finds it either way', () => {
+    expect(withHidden([], notes, true)).toEqual(['a'.repeat(32)]);
+    expect(withHidden([], thesis, true)).toEqual(['thesis']);
+    // Hidden before it synced, by its id here: still hidden by it.
+    expect(isHidden(['notes'], notes)).toBe(true);
+    expect(isHidden(['a'.repeat(32)], notes)).toBe(true);
+    expect(isHidden(['a'.repeat(32)], thesis)).toBe(false);
+    // Shown again: gone from the list, under either name; the rest kept.
+    expect(withHidden(['notes', 'elsewhere', 'a'.repeat(32)], notes, false)).toEqual(['elsewhere']);
+    expect(withHidden(['thesis'], thesis, true)).toEqual(['thesis']);
+  });
+
+  it('leaves hidden ones out of those shown, except the open one, and keys follow those shown', () => {
+    const hidden = ['a'.repeat(32)];
+    expect(ids(shownIn(list, hidden))).toEqual(['thesis', 'journal']);
+    expect(ids(shownIn(list, hidden, 'notes'))).toEqual(['notes', 'thesis', 'journal']);
+    // The first shown is ⌘1: thesis, with notes hidden; notes has no key.
+    const shown = shownIn(list, hidden);
+    expect(numberAt(shown, thesis)).toBe(1);
+    expect(numberAt(shown, notes)).toBeNull();
   });
 });

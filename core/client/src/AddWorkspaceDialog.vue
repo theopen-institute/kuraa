@@ -5,11 +5,12 @@
 // called what it calls itself (0061), or the four words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
-// openFolder), or a repository by its address, copied here (0788: one of your backups brings that workspace back). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
-// by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
+// openFolder), or a repository by its address, copied here (0788: one of your backups brings that workspace back). Your
+// workspaces on your other devices are not offered here (0879, which ends 0461's offer): Settings › You has them, with
+// Copy here…. Under a new one's name, your servers to hand it to (0442), and a repository
 // to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
-import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
+import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer } from './api.js';
 import { useForApi } from './forApi.js';
 import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
@@ -20,7 +21,6 @@ import { claimWords } from './claims.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
-import YoursSection from './YoursSection.vue';
 
 const props = defineProps<{
   hub: HubApi;
@@ -32,7 +32,7 @@ const props = defineProps<{
    */
   rejoin?: { id: string; name: string } | null;
 }>();
-const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: []; openYours: [w: YourWorkspace] }>();
+const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: [] }>();
 
 const mode = ref<'new' | 'join' | 'folder' | 'repository'>(props.rejoin ? 'join' : 'new');
 const name = ref('');
@@ -225,7 +225,6 @@ async function submit() {
   <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ rejoin ? S.addWorkspace.rejoinTitle(rejoin.name) : S.addWorkspace.title }}</h2>
-      <YoursSection v-if="!busy && !made && !rejoin" :hub="hub" testid="add-workspace-yours" @copy="(w) => emit('openYours', w)" />
       <div v-if="!rejoin" class="segmented" role="group" :aria-label="S.addWorkspace.how">
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
         <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>

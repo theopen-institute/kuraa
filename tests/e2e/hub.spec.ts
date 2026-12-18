@@ -189,28 +189,33 @@ test('joining says how it is going: looking, a slow network, copying; and why it
   }
 });
 
-test('your workspaces on your other devices are offered with none here and in Add workspace, saying how far this device has heard from them (0461)', async ({ page }) => {
+test('your workspaces on your other devices are offered in Settings › You alone, not on the page with none here, in Add workspace or in the menu (0879)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
-  // The hub's answer, as the test sets it: your settings still on their way, then a workspace your laptop holds.
-  let answer: object = { workspaces: [], arriving: true, computers: [] };
+  // The hub's answer, as the test sets it: a workspace your laptop holds.
+  const answer = { workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: Date.now() - 2 * 3_600_000 }] };
   await page.route('**/hub/api/yours', (route) => route.fulfill({ json: answer }));
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
-    const empty = page.getByTestId('empty-yours');
-    await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Your settings are still coming from your other device. Your workspaces show here once they arrive.');
-    // Asked again while shown: the workspace appears with nothing to do.
-    answer = { workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: Date.now() - 2 * 3_600_000 }] };
-    await expect(empty.getByTestId('empty-yours:f00dfeedf00dfeed')).toBeVisible({ timeout: 20_000 });
-    await expect(empty).toContainText('Grant from MacBook');
-    await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.');
-
-    // In Add workspace too: choosing it closes it and asks first.
+    await expect(page.getByTestId('no-workspace')).toBeVisible();
+    await expect(page.getByTestId('empty-yours')).toHaveCount(0);
     await page.getByTestId('add-workspace-button').click();
     const dialog = page.getByTestId('add-workspace');
-    await expect(dialog.getByTestId('add-workspace-yours-sync')).toContainText('Not connected to MacBook');
-    await dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed').click();
+    await expect(dialog.getByTestId('add-workspace-new')).toBeVisible();
+    await expect(dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed')).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+    await page.getByTestId('workspace-switcher').click();
+    await expect(page.getByTestId('workspace-add')).toBeVisible();
+    await expect(page.getByTestId('workspace-yours:f00dfeedf00dfeed')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // In Settings › You, with Copy here…: choosing it closes Settings and asks first.
+    await openYourSettings(page);
+    const yours = page.getByTestId('settings-yours');
+    await expect(yours).toContainText('Grant from MacBook');
+    await yours.getByTestId('settings-yours:f00dfeedf00dfeed').click();
+    await expect(page.getByTestId('settings-window')).toHaveCount(0);
     const ask = page.getByTestId('ask');
     await expect(ask).toContainText('“Grant” is not on this device yet. It will be downloaded from MacBook, or from the workspace’s server if it is not on.');
     await ask.getByRole('button', { name: 'Cancel' }).click();
@@ -518,6 +523,22 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
     // Kept with your settings: the same after the page is opened again.
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
+
+    // Hidden from the menu by its box (0879): its row stays, greyed; the menu leaves it out; kept after a reload too.
+    await openYourSettings(page);
+    await page.getByTestId('workspace-in-menu:letters').uncheck();
+    await expect(page.getByTestId('workspace-row:letters')).toHaveClass(/workspace-hidden/);
+    await page.getByTestId('settings-close').click();
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis']);
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis']);
+    // The open one is listed whether or not: hidden, Thesis stays in the menu while open.
+    await openYourSettings(page);
+    await page.getByTestId('workspace-in-menu:thesis').uncheck();
+    await page.getByTestId('workspace-in-menu:letters').check();
+    await page.getByTestId('settings-close').click();
     expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
   } finally {
     await hub.close();

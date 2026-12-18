@@ -6,7 +6,7 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
-import type { HostApi, HubWorkspace, YourWorkspace, YoursNow } from './api.js';
+import type { HostApi, HubWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { useWorkspaceLink } from './hostQueries.js';
 import { loadWorkspaceLink } from './navigation.js';
@@ -14,7 +14,6 @@ import { useShellState } from './shellState.js';
 import type { WorkspaceLink } from './types.js';
 import { S } from './strings.js';
 import { workspaceMenuItems } from './workspaceMenu.js';
-import { yoursSyncLine } from './yoursNow.js';
 
 /**
  * The window's shared state (0635) gives the rest: the hub and the open workspace's host, the one chosen and whether it
@@ -28,12 +27,12 @@ export interface WorkspaceSyncContext {
   workspaceTitle: () => string;
   /** A workspace's key (0532), one of the first nine's: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;
+  /** The workspaces the menu lists (0879): `arranged` less those hidden from it in Settings › You; absent, all of them. */
+  shown?: Readonly<Ref<HubWorkspace[]>>;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   switchWorkspace: (id: string, o?: { carry?: boolean }) => Promise<void>;
   addWorkspace: () => void;
-  /** A workspace on another computer of yours copied here (0376), asked first. */
-  openYours: (w: YourWorkspace) => Promise<void>;
   openSettings: (place: SettingsPlace) => void;
 }
 
@@ -107,7 +106,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   };
   /**
    * The workspaces' items; `unchecked`, `chosen`: as the layout that opened the menu asked (0429), else none; `add`
-   * false: none to add (nor yours elsewhere to copy here), only those here.
+   * false: none to add, only those here. Those hidden from the menu (0879) are not among them, unless open now.
    */
   const hubItems = (o: { unchecked?: boolean; chosen?: ((id: string) => void) | undefined; add?: boolean } = {}): MenuItem[] => {
     const { unchecked, chosen: told } = o;
@@ -122,7 +121,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       level[w.id] = l.health === 'delayed' ? 'delayed' : 'failing';
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, level, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, computers: computers.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
+      { workspaces: ctx.shown?.value ?? hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, level, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
       {
         switch: (id) => {
           told?.(id);
@@ -131,7 +130,6 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
         },
         add: () => ctx.addWorkspace(),
         trouble: (id) => (id === current ? showTrouble() : void ctx.switchWorkspace(id)),
-        openHere: (w) => void ctx.openYours(w),
       },
     );
   };
@@ -151,33 +149,8 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     coreMenu.value = shownMenu = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
     fetchSoon();
-    if (!workspacesOnly) loadElsewhere();
   }
-
-  // Your workspaces on your other computers and not here (0376): asked as the menu opens, where workspaces may be
-  // added here; the menu drawn again with them. Kept between openings, so it does not jump each time.
-  const elsewhere = shallowRef<YourWorkspace[]>([]);
-  // Why one may be missing (0461): said where your settings are still arriving. Your other devices not connected are
-  // not said in a line but by an icon on each workspace offered from them alone (0480).
-  const elsewhereNote = shallowRef<string | null>(null);
-  const computers = shallowRef<YoursNow['computers']>([]);
-  // In a browser signed in to a server (0467): your other devices to be asked for theirs, in Add a workspace.
-  const elsewhereAsk = shallowRef(false);
-  function loadElsewhere() {
-    if (!ctx.canAdd.value) return;
-    void hubApi.value.yourSettings.yoursNow().then((now) => {
-      elsewhere.value = now?.workspaces ?? [];
-      elsewhereNote.value = now?.arriving ? yoursSyncLine(now) : null;
-      computers.value = now?.computers ?? [];
-      elsewhereAsk.value = !!now && now.ask === 'ask' && now.computers.length > 0;
-      redrawWorkspaceMenu();
-    }, () => undefined);
-  }
-  // Asked again as the workspaces here change (one copied here, from the menu, Settings or the welcome), so the one
-  // copied is not offered still: from as its copy begins, listed as opening.
-  watch(() => (hub.value ?? []).map((w) => w.id).join('\n'), () => {
-    if (elsewhere.value.length) loadElsewhere();
-  });
+  // Your workspaces on your other devices are not in the menu (0879, which ends 0376's offer there): Settings › You has them.
 
   // The other workspaces (0101): each syncs by itself, open or not; asked of each as the menu opens, so it warns of
   // what keeps one from syncing as it should.

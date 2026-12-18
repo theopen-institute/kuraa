@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 136 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 54 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 55 records
 - [How Kuraa is made](#how-kuraa-is-made): 56 records
 - [Open](#open): 49 records proposed, decided or in progress
 
@@ -956,16 +956,16 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | # | Decision | Where it stands |
 |---|---|---|
 | [0047](0047-browser-equals-desktop.md) | The browser is the desktop app's equal | done |
-| [0051](0051-the-app-updates-itself.md) | The desktop app updates itself from signed releases; devices say which protocol they speak | done; changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md) |
+| [0051](0051-the-app-updates-itself.md) | The desktop app updates itself from signed releases; devices say which protocol they speak | done; changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md), [0893](0893-started-again-in-its-own-dock-tile.md) |
 | [0127](0127-a-tauri-shell.md) | A Tauri shell | done; changed by [0135](0135-a-smaller-desktop-download.md), [0288](0288-the-desktop-app-brings-no-git-program.md), [0296](0296-an-update-catches-up.md) |
 | [0131](0131-closing-says-so.md) | Closing says so, and waits less | done; changed by [0244](0244-kept-in-the-menu-bar.md), [0774](0774-quitting-leaves-the-dht-at-once.md) |
 | [0135](0135-a-smaller-desktop-download.md) | A smaller desktop download: pandoc and Typst when first needed, and a Node of our own | done |
 | [0140](0140-the-tauri-app-is-the-desktop-app.md) | The Tauri app is the desktop app, and installed copies of the Electron app become it | done; changed by [0852](0852-a-releases-files-named-one-way.md) |
 | [0143](0143-an-updates-release-notes.md) | An update's release notes | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
-| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md), [0852](0852-a-releases-files-named-one-way.md) |
+| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md), [0852](0852-a-releases-files-named-one-way.md), [0893](0893-started-again-in-its-own-dock-tile.md) |
 | [0155](0155-each-device-says-its-release.md) | Each device says its release | done |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
-| [0244](0244-kept-in-the-menu-bar.md) | Kept in the menu bar | done |
+| [0244](0244-kept-in-the-menu-bar.md) | Kept in the menu bar | done; changed by [0893](0893-started-again-in-its-own-dock-tile.md) |
 | [0262](0262-release-notes-shown-in-the-app.md) | Release notes shown in the app | done; changed by [0296](0296-an-update-catches-up.md) |
 | [0275](0275-kuraa-on-ios-a-first-app.md) | Kuraa on iOS, a first app | done |
 | [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) | A smaller code update and a steadier shell | done |
@@ -1009,6 +1009,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0872](0872-kuraa-notes-for-mac-updates-itself.md) | Kuraa Notes for Mac updates itself | done; changed by [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md) | Kuraa Notes shows its Markdown, and keeps its split | done |
 | [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) | Kuraa Notes' appcast in Kuraa's release, as latest.json is | done |
+| [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 
 ## How Kuraa is made
 

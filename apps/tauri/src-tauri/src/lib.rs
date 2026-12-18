@@ -40,6 +40,8 @@ mod people;
 #[cfg(desktop)]
 mod presence;
 #[cfg(desktop)]
+mod relaunch;
+#[cfg(desktop)]
 mod shell;
 // The system's voices and the app's player for reading aloud (0254, 0695): a computer's and an iPhone's.
 #[cfg(any(desktop, target_os = "ios"))]

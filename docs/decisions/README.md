@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 131 records, 2 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 135 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 136 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 53 records
 - [How Kuraa is made](#how-kuraa-is-made): 52 records
-- [Open](#open): 48 records proposed, decided or in progress
+- [Open](#open): 49 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -663,7 +663,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
-| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0881](0881-a-workspace-unsealed-by-its-owners-choice.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
@@ -764,7 +764,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0775](0775-who-can-change-it-of-those-who-read-it.md) | Who can change it, of those who read it | done |
 | [0776](0776-only-you-to-read-and-no-default-row.md) | Only you, to read as to change; no Default row | done |
 | [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) | A reader's key carried once its X-Wing key is named, and a key long awaited said | done; changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0881](0881-a-workspace-unsealed-by-its-owners-choice.md) |
 | [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) | An X-Wing key named as each device is added | done; changed by [0781](0781-a-server-devices-own-keys.md) |
 | [0781](0781-a-server-devices-own-keys.md) | A server device's own keys | done |
 | [0793](0793-each-makers-share-of-records-of-who-people-are.md) | Each maker's share of records of who people are | done; changed by [0801](0801-the-identity-played-on-several-devices.md) |
@@ -786,6 +786,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) | A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33 | done; changed by [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0871](0871-nothing-sealed-to-a-box-key.md) | Nothing sealed to a box key, now: X-Wing alone, and devices signed in with an account name theirs | done |
 | [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done |
+| [0881](0881-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
 
 ## Hosts, hubs and servers
 
@@ -1105,7 +1106,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0881](0881-a-workspace-unsealed-by-its-owners-choice.md) |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
@@ -1115,3 +1116,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress |
+| [0881](0881-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |

@@ -1,0 +1,129 @@
+---
+status: proposed
+area: people
+changes: [0073, 0778]
+---
+# 0881 · A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+
+> Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and
+> [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,
+> as a state of the workspace its owner chooses, until the owner says sealing's ways are trusted on real devices.
+
+**Status: proposed (2026-12-18); nothing built.** Asked by the owner after two days in which a second person could not
+join the Aging Project, a sealed workspace with a server: *"I'm hoping to make this workspace unencrypted for now, to
+simplify pairing and storage"*; then *"Draft the record for unsealing a workspace, but we'll do it later. For now, we
+should have an option for duplicating a workspace in unsealed-mode."* Step 1 is the option for now; steps 2 and 3 are
+the unsealing, for later.
+
+## Why
+
+What sealing costs was seen on the Aging Project, 2026-12-16 to 18:
+
+- **A newcomer's copy.** Let in by a link, a joiner gets the workspace's history from a member's device, or from the
+  server's sealed packs by the key in the link (0757, step 4); the server holds none of it in the clear. Two copies on
+  the newcomer's computer were let in and never got the history, began histories of their own, and were refused by
+  everyone from then on ([0846](0846-a-copy-holds-the-workspaces-history.md) was written the same day). Unsealed, a
+  server hands a joiner the history as it did from the first server on ([0099](0099-servers.md),
+  [0112](0112-server-hardening.md)): the oldest join path there is, and the one every server test tried until 0778.
+- **Storage.** A sealed workspace keeps pack logs about as large as its history on every device and every server
+  ([0868](0868-sealed-packs-on-refs-of-their-own.md), step 1). Unsealed, there are none.
+- **What has been tried where.** Every path from a server to a joiner in a sealed workspace is tried in tests, and not
+  yet on a real second person's device. The plain path has been in use since the first server.
+
+0073 made sealing universal so that there would be one way to sync and keep (*Universal, not an option*): an option
+makes every feature work, and be tested, both ways, and the bugs hide in whichever is used less. That reason stands.
+Against it, for now: the unsealed way is still in the code, with the tests that try it (0778, *Tests*), since 0778's
+step 4 is not done; and the owner wants a workspace that pairs and stores the simple way while sealing's ways are
+tried on real devices. So the way stays, as a state the owner chooses for a workspace, said plainly where it is chosen
+and to whoever joins, and the owner ends it again by 0778's step 4 when they say so.
+
+**What this does not change: who lets people in.** 0711 holds sealed or not: a link for anyone needs an admin's device
+online, a link for one person a server's. Unsealed, what changes is where the joiner's copy comes from: the server, in
+the clear.
+
+## What is decided (proposed)
+
+1. **A workspace founded unsealed, by its owner's choice.** `NodeOptions.unsealed`, which the tests use (0778), is
+   offered where a workspace is made: under **New workspace…**, and under **Make a copy…**, where a duplicate of a
+   folder is opened as a workspace of your own ([0696](0696-a-copied-folder-is-not-that-device.md), hub-folders
+   `own`). A box, off by default: *Unsealed: its owner and its servers read everything in it. Not recommended.*
+   - **In the start, not on a device.** The choice is written in the start the workspace is founded with
+     ([0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), `found`): `sealed: false`, said, where a sealed
+     one says `sealed: true` and one from before 0778 says nothing. Judged as a workspace before 0778 was: the owner
+     and the servers read everything ([0110](0110-the-owner-reads-everything.md)), spaces reach servers plain, no space
+     keys, no pack logs, no sealed refs. The carry that seals old workspaces (`workspace-sealed`) is needed only where
+     the start says nothing, so no device of the owner's seals one chosen unsealed. Until the workspace is founded (its
+     first sharing), the choice is kept on the hub's entry, as `sealedRefs` is (0868), and passed as the peer option.
+   - **Duplicate…** under Workspace settings, which copies the folder beside the workspace's and opens the copy as
+     above, with the same box, so that a workspace need not be duplicated in Finder first.
+   - **Said.** Permissions: *Unsealed: its owner and its servers read everything in it.* A link to it says, as it does
+     now for a workspace not yet sealed, *Its owner, and its servers, read everything in it* (0073, step 5). The server
+     page says it reads it, as before 0757.
+   - **Sealing it later: Seal…**, the button 0778's step 3 removed, back for a workspace founded unsealed alone, the
+     owner's word (`Peers.seal`, kept for the tests). Sealed, it stays so, as any sealed workspace, unless step 2.
+2. **Unseal…, the owner's word on a sealed workspace.** A policy operation `unsealed`, the owner's alone, in a sealed
+   workspace, judged like `sealed` in reverse: from it on, the workspace is judged as in (1); the owner-reads rule and
+   `sealedRefs` fall with it. A rule set and a protocol of their own, as 0073's *Decided* 15 had for sealing: a device
+   that does not know the operation would drop it as unreadable, go on judging the workspace sealed, send its servers
+   sealed packs and no branches, and refuse theirs; so it is not synced with in that workspace until it updates, and
+   is told a newer Kuraa is out.
+   - **The readers asked first.** Unsealing lets the owner and the servers read every space, which is what each
+     space's readers agreed sealing kept from them (0073, step 2b). So the operation is a proposal until the readers of
+     every space with readers beyond the owner have said yes, each reader's device signing it as it signs a widened
+     audience; then the unsealing counts, in the one order. Permissions shows the proposal to each reader (*Peter
+     proposes to unseal the workspace: its servers would read these files of yours: …*), with *Agree*.
+   - **Servers readers again.** A member's device, the first to meet a server after the unsealing counts, sends it the
+     plain branches, as 0112 had; the server fetches and merges again (0121, 0243), and makes its server devices'
+     copies from its plain copy. It lets go of the pack logs and the sealed chains it carried once its plain copy
+     holds every tip they held, by a carry of its own (0754: scope workspace; needed while any is left).
+   - **Devices.** Each stops writing pack logs and sealed refs for the workspace as it judges it unsealed, and sends
+     its branches plain to carriers again. It keeps its space keys and sealed logs while any holds a commit its plain
+     history lacks (a reader catching up from them), then lets them go (`space-keys.json`, `pack-logs/`, `sealed.git`
+     for the workspace), by a carry.
+   - **Links** made while it was sealed keep working; the key in them (0757, step 4) goes unused. A personal backup
+     (0757, item 7) is plain where you read, as before.
+   - **Said.** Permissions: *Unseal (not recommended)…*, with the question: that its owner and its servers will read
+     everything in it; that everyone in it needs the release that knows it; and that the readers of *N* files are asked
+     first, naming them. Health (0744) shows the carries as it shows the others.
+   - **With 0868.** Sealed refs are a sealed workspace's. If step 7 has made them the one way by then, the server's and
+     the devices' carries let go of chains, not logs; if not, both.
+3. **Seal… after Unseal…**: (1)'s button, for an unsealed workspace whatever made it so, so that the markers alternate
+   and each is judged in its order. Sealing again seals every space for its readers from then on, as 0778's carry did.
+
+## What it costs
+
+- **Two ways to sync and keep**, each to be tested, for as long as both exist: 0073's reason against an option. The
+  tests of the unsealed way (0778, *Tests*) stay instead of being written again for a sealed workspace, and every
+  change to carrying is made, and tried, twice. 0778's step 4 waits on the owner's word, and is then this record's
+  (1) and (3) going too, with (2) kept or not as the owner says.
+- **The trust.** An unsealed workspace is 0110 again: its owner and its servers read everything, chosen by one person
+  for everyone in it. That is why the box says *not recommended*, why a link to it says who reads it, and why (2) asks
+  the readers.
+- **A device of the owner's on an older release** does not know `sealed: false` in a start, so its carry would seal a
+  workspace chosen unsealed as the owner opens it there. Every device of the owner's updates before they choose it;
+  the box says so.
+
+## Steps
+
+1. **Founded unsealed by choice**: the box under New workspace… and Make a copy…, the entry's flag, `sealed: false` in
+   the start, the carry leaving it, Permissions and the link saying it; Duplicate… under Workspace settings; Seal… back
+   for an unsealed workspace. *Not built.*
+2. **Unseal…**: the operation, its rules and protocol, the readers' agreement, the servers' and devices' carries, and
+   what Permissions says. *Not built; later.*
+3. **Seal… after Unseal…**: the markers alternating. *Not built; later.*
+
+## Not decided
+
+- **Readers who never answer.** Whether the owner may unseal over the readers of a space who never agree (a reader
+  gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of each
+  item (0723).
+- **The Aging Project itself.** Whether it is unsealed by (2), when that is built, or founded again unsealed by (1)
+  and everyone invited again, which keeps the files, the codebook and the codings, as they are in the folder, and
+  loses the history's sync with the copies that exist.
+- **A server device's copy** (0170) of an unsealed workspace made from the server's plain copy again, as before 0757,
+  or kept as it is made now: for (2).
+
+## Later
+
+- **0778's step 4**, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this
+  record's (1) and (3), and the tests that try it.

@@ -80,7 +80,10 @@
 /* A little room on each side, inside its box: the text's caret beside it is drawn at its box's edge, under the picture
    (positioned, so painted over the line's text and caret), and would not show there. Its width takes the room in. */
 .format-pandoc-image { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 0 2px; position: relative; vertical-align: bottom; }
+/* A picture and what is drawn on it (its bar, handles, badges) are never text to select: chosen, the picture is one
+   thing; the words in a screenshot (WebKit's Live Text) and the bar's labels were painted as selected text with it. */
 .format-pandoc-image img { max-width: 100%; vertical-align: bottom; }
+.format-pandoc-image :is(img, .format-pandoc-image-bar, .format-pandoc-image-handle, .format-pandoc-image-badge, .format-pandoc-image-crop-box) { -webkit-user-select: none; user-select: none; }
 .format-pandoc-image.format-pandoc-image-sized img { width: 100%; }
 .format-pandoc-image-frame { display: block; position: relative; line-height: 0; }
 .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-frame { outline: 2px solid var(--accent); }

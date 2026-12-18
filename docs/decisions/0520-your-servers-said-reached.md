@@ -4,6 +4,10 @@ area: servers
 ---
 # 0520 · Your servers said reached, or not
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08): *"Can you add a status indicator for servers in the "You" settings tab?"*
 
 **Status: built.** It adds to Settings › You › Your servers ([0442](0442-your-servers-take-your-new-workspaces.md),

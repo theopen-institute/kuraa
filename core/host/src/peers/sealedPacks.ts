@@ -1,3 +1,7 @@
+// TRANSITION(0868, until 0.35): the pack logs, the way sealed work travelled before sealed refs (0868), carried and read
+// beside them until the trial ends (step 7): this module, its store (`pack-logs/`, `pack-logs.json`), the `pack-logs`
+// message (messages.ts) and what counts on them (`large`, `away`, lent blocks) go together, once refs are the one way.
+//
 // Sealed pack logs between readers (0073, step 3a): for each space its person reads, this device keeps a Hypercore of
 // its own, sealed by the space's keys (spaceKeyring.ts), and appends a pack to it as the space's branches move here:
 // an envelope (the branches, the commits it builds on, how many blocks follow) and the thin pack from the tips of the

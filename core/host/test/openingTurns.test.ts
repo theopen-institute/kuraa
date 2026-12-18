@@ -10,44 +10,38 @@ function opening() {
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-describe('the workspaces opened in turn as the hub starts (0916)', () => {
-  /** Turns for a, b, c, each opening as its turn comes, which have begun said in `began`. */
+describe('the workspaces opened as the hub starts, the one shown first (0741, 0916)', () => {
+  /** Turns for a (shown), b and c, which have begun said in `began`. */
   function three(capMs = 60_000) {
-    const open = { a: opening(), b: opening(), c: opening() };
+    const a = opening();
     const began: string[] = [];
-    const turns = openingTurns(['a', 'b', 'c'], (id) => open[id as 'a'].done, capMs);
-    for (const id of ['a', 'b', 'c'] as const) void turns.turn(id)!.then(() => began.push(id));
-    return { open, began, turns };
+    const turns = openingTurns(['a', 'b', 'c'], () => a.done, capMs);
+    for (const id of ['a', 'b', 'c']) void (turns.turn(id) ?? Promise.resolve()).then(() => began.push(id));
+    return { a, began, turns };
   }
 
-  it('opens each once the one before it has opened, the first at once', async () => {
-    const { open, began } = three();
+  it('opens the others together once the one shown has opened', async () => {
+    const { a, began } = three();
     await tick();
     expect(began).toEqual(['a']);
-    open.a.end();
-    await tick();
-    expect(began).toEqual(['a', 'b']);
-    open.b.end();
+    a.end();
     await tick();
     expect(began).toEqual(['a', 'b', 'c']);
   });
 
-  it('holds the next up no longer than its limit behind one slow to open', async () => {
+  it('holds them up no longer than its limit behind one shown that is slow to open', async () => {
     const { began } = three(20);
     await tick();
     expect(began).toEqual(['a']);
     await new Promise((r) => setTimeout(r, 30));
-    expect(began).toEqual(['a', 'b']);
+    expect(began).toEqual(['a', 'b', 'c']);
   });
 
-  it('gives one a page asks to show its turn at once, the others keeping their order', async () => {
-    const { open, began, turns } = three();
+  it('opens one a page asks to show at once, the others still waiting', async () => {
+    const { began, turns } = three();
     turns.now('c');
     await tick();
     expect(began).toEqual(['a', 'c']);
-    open.a.end();
-    await tick();
-    expect(began).toEqual(['a', 'c', 'b']);
   });
 
   it('gives every turn at once as the hub closes, and none to a workspace it never had', async () => {
@@ -55,6 +49,11 @@ describe('the workspaces opened in turn as the hub starts (0916)', () => {
     expect(turns.turn('d')).toBeUndefined();
     turns.all();
     await tick();
-    expect(began.sort()).toEqual(['a', 'b', 'c']);
+    expect(began).toEqual(['a', 'b', 'c']);
+  });
+
+  it('gives none where no workspace was shown: all open at once', () => {
+    const turns = openingTurns([], () => Promise.resolve(), 60_000);
+    expect(turns.turn('a')).toBeUndefined();
   });
 });

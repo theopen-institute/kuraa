@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 68 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
 - [How Kuraa is made](#how-kuraa-is-made): 56 records
-- [Open](#open): 55 records proposed, decided or in progress
+- [Open](#open): 54 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -649,7 +649,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done |
-| [0916](0916-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open, and opened one at a time | in progress |
+| [0916](0916-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done |
 
 ## Identity, keys and permissions
 
@@ -1157,4 +1157,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
-| [0916](0916-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open, and opened one at a time | in progress |

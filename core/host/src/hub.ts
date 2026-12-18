@@ -116,8 +116,8 @@ export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Work
  * opens, and after the document they go to was open. */
 /** Why nothing is added or opened while a hub closes (0613 M7). */
 const CLOSING = 'Kuraa is closing: try again once it has started again';
-/** How long a workspace waits, at most, for the one before it to open as the hub starts (openInTurn, 0916). */
-const TURN_MS = 3000;
+/** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
+const SHOWN_FIRST_MS = 3000;
 /**
  * A round in the background's last part, kept for a workspace's personal backup where its devices are not yet in step
  * (0861): a fetch and a push to a git host over https, each a second or two, with room for one refused and tried again.
@@ -509,7 +509,7 @@ export class Hub implements HubServed, HubParts {
       // answers meanwhile (0103), so one slow to open keeps no one from the others. A server's part opens its own
       // (0099: a few at a time, after putting right what a stop left), and the hub answers meanwhile too.
       if (this.o.server) await this.o.server.start();
-      else this.openInTurn(await this.readShown());
+      else this.openShownFirst(await this.readShown());
     }
     this.meeting?.begin();
     this.services.startWake();
@@ -847,7 +847,7 @@ export class Hub implements HubServed, HubParts {
 
   /**
    * A page's own workspace, its file list asked for: given its turn to open now if it is still waiting for it (0916),
-   * and kept, to be opened first the next time (openInTurn).
+   * and kept, to be opened first the next time (openShownFirst).
    */
   private noteShown(id: string): void {
     this.turns?.now(id);
@@ -856,27 +856,27 @@ export class Hub implements HubServed, HubParts {
     void writeAtomic(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
   }
 
-  /** The turns of the workspaces opening as the hub started (openInTurn), till each has had its own. */
+  /** The turns of the workspaces opening as the hub started (openShownFirst), till each has had its own. */
   private turns: OpeningTurns | null = null;
 
   /**
-   * Every workspace on the list opened as the hub starts, one at a time (0916): the one a page showed last first (0741),
-   * then the others in the list's order, each once the one before it has opened, or TURN_MS after it began (a slow one
-   * keeping none long). All at once they share the process's one thread (a phone's, slow), each as slow as all of them.
-   * One a page asks to show is given its turn at once (noteShown). Each is opening from now (openingWait).
+   * Every workspace on the list opened as the hub starts: the one a page showed last first, the others once it has
+   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long), and one a page asks to show meanwhile at once
+   * (noteShown, 0916). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
+   * the page waits for its own. Each is opening from now (openingWait).
    */
-  private openInTurn(shown: string | null): void {
+  private openShownFirst(shown: string | null): void {
     const entries = this.table.entries();
     const first = shown ? this.table.get(shown) : undefined;
-    const order = first ? [first, ...entries.filter((e) => e !== first)] : entries;
-    const turns = (this.turns = openingTurns(order.map((e) => e.id), (id) => this.table.waitFor(id) ?? Promise.resolve(), TURN_MS));
-    for (const e of order) void this.open(e, false, undefined, turns.turn(e.id));
+    const order = first ? [first, ...entries.filter((e) => e !== first)] : [];
+    const turns = (this.turns = openingTurns(order.map((e) => e.id), (id) => this.table.waitFor(id) ?? Promise.resolve(), SHOWN_FIRST_MS));
+    for (const e of first ? order : entries) void this.open(e, false, undefined, turns.turn(e.id));
   }
 
   /**
    * Start a workspace's host. A workspace that cannot open is listed with why.
    * `joined`: the node that just joined it, still connected, for its host to go on with. `after`: what it waits for
-   * first (its turn, as the hub starts: openInTurn).
+   * first (its turn, as the hub starts: openShownFirst).
    */
   private open(e: Entry, init = false, joined?: PeerNode, after?: Promise<void>): Promise<void> {
     return this.table.openingUntil(e.id, Promise.all([
@@ -891,7 +891,7 @@ export class Hub implements HubServed, HubParts {
     // Its steps timed, in the hub (slowSteps.ts); its host times its own.
     const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
     try {
-      steps.begin('waiting for its turn to open');
+      steps.begin('waiting for the workspace shown to open');
       await after;
       steps.begin('claiming its folder');
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.

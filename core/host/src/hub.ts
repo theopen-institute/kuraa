@@ -808,7 +808,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
+  readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {

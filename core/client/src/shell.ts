@@ -63,6 +63,8 @@ export interface Shell {
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
+  /** Save everything, quit and start again (the desktop app): a component removed is in use until then (0900). */
+  restartApp?(): void;
   /** Be told when the shell (the desktop app) holds an update, not downloaded, as it would leave servers behind (0293). */
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293): the update held, downloaded now. */
@@ -262,6 +264,8 @@ export interface ShellBridge {
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
+  /** Save everything, quit and start again (0900). */
+  restartApp?(): void;
   /** Called when the desktop app holds an update, as it would leave servers behind (0293). */
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */

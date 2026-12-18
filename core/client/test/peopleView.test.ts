@@ -35,6 +35,14 @@ describe('a device having your work (0551)', () => {
     expect(deviceSync(mac({ online: false, lastSynced: null }), now)).toBeNull();
   });
 
+  it('away since it last had it, to the minute: the time said once, by when it was last seen (0900)', () => {
+    const at = now - 3600_000;
+    expect(deviceSync(mac({ online: false, lastSeen: at + 5_000, lastSynced: at }), now)).toMatchObject({ text: 'had all your work' });
+    // Seen later than it last had it, or reached through another: both times said.
+    expect(deviceSync(mac({ online: false, lastSeen: now - 60_000, lastSynced: at }), now)).toMatchObject({ text: expect.stringMatching(/^last had all your work /) });
+    expect(deviceSync(mac({ online: false, through: ['cd'.repeat(32)], lastSeen: at, lastSynced: at }), now)).toMatchObject({ text: expect.stringMatching(/^last had all your work /) });
+  });
+
   it('says nothing of a server connected (its view says it), nor of a separate workspace’s device', () => {
     expect(deviceSync(device({ holdsMine: true }), now)).toBeNull();
     expect(deviceSync(device({ online: false, lastSynced: now - 60_000 }), now)).toMatchObject({ text: expect.stringMatching(/^last had all your work /) });

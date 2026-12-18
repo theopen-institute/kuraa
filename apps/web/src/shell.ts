@@ -53,6 +53,8 @@ export async function resolveShell(): Promise<ResolvedShell> {
         // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0143).
         ...(bridge.onUpdateReady ? { onUpdateReady: (show: (update: UpdateReady) => void) => bridge.onUpdateReady!(show) } : {}),
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),
+        // Restart Kuraa: a component removed is in use until the app starts again (0900).
+        ...(bridge.restartApp ? { restartApp: () => bridge.restartApp!() } : {}),
         // An update held, as it would leave servers behind, and Update Anyway (0293).
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),

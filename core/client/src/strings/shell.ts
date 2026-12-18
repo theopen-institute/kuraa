@@ -224,12 +224,14 @@ export const shellStrings = {
       `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history goes to the Trash.`,
     findIt: 'Find it…',
     removeGone: 'Take it off the list',
-    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go to the Trash. */
-    removeWorkspace: (name: string, path?: string, onlyHere = false) =>
-      `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ''}`,
+    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go; `trash`: it has a Trash for it. */
+    removeWorkspace: (name: string, path?: string, onlyHere = false, trash = true) =>
+      `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? (trash ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ' No other device has all of its work yet: if its folder goes, the only copy is deleted after 30 days.') : ''}`,
     stopUsing: 'Remove this device',
-    /** The box under Remove this device… (0545). */
+    /** The box under Remove this device… (0545), on a device with a Trash. */
     removeFolderToo: 'Also move its folder to the Trash',
+    /** The same box on a device with none (a phone): Kuraa keeps the folder thirty days itself. */
+    removeFolderKept: 'Also remove its folder (kept 30 days, then deleted)',
     /** Delete this workspace… (0545), asked once it may be. */
     deleteWorkspace: (name: string) =>
       `Delete ${quote(name)}? It is taken off all your computers, and each moves its folder to the Trash as it hears (where a device has no Trash, Kuraa keeps it 30 days). Your personal backups of it are kept. No one else is in it.`,

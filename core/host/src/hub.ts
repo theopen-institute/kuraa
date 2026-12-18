@@ -1343,6 +1343,11 @@ export class Hub implements HubServed, HubParts {
     }
   }
 
+  /** Whether the device's app gives the hub the system's Trash (0545): else a folder put away is kept thirty days. */
+  get hasTrash(): boolean {
+    return !!this.platform.get('trash');
+  }
+
   /** Whether this device holds work of a workspace no other device is known to hold (0402, 0545: said before its folder is put away). */
   async onlyHereOf(id: string): Promise<boolean> {
     await this.opened();

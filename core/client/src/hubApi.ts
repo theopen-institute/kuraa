@@ -139,9 +139,10 @@ export class HubApi extends HostApi {
     return (await this.call(HUB_WORKSPACES.whyNotDelete, { params: { id } })).why;
   }
 
-  /** Whether this device holds work of a workspace no other device is known to hold (0545). */
-  async onlyHere(id: string): Promise<boolean> {
-    return (await this.call(HUB_WORKSPACES.onlyHere, { params: { id } })).onlyHere;
+  /** Whether this device holds work of a workspace no other device is known to hold, and has a Trash for its folder (0545). */
+  async onlyHere(id: string): Promise<{ onlyHere: boolean; trash: boolean }> {
+    const r = await this.call(HUB_WORKSPACES.onlyHere, { params: { id } });
+    return { onlyHere: r.onlyHere, trash: r.trash ?? true };
   }
 
   /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */

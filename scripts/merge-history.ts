@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isShownType, matchesBy, TypeRegistry } from '../core/kernel/src/index.js';
-import { standardTypes } from '../own-components/src/formats.js';
+import { standardTypes } from '../core/own-components/src/formats.js';
 import { MERGE_VERSION, conflictsIn, mergeCommits } from '../core/host/src/merging.js';
 import { repositoryAt } from '../core/host/src/repositoryAt.js';
 

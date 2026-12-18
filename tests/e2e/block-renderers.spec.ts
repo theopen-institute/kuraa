@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../core/host/test/kuraa-host.js';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 import mermaidHost from '../../components/blocks-mermaid/src/host.js';
 import mermaidPackage from '../../components/blocks-mermaid/package.json' with { type: 'json' };
 import { openComponents } from './settings.js';

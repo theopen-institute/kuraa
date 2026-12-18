@@ -70,7 +70,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md),
   [0808](docs/decisions/0808-every-published-contract-held-to-the-last-release.md)): after changing the
   declarations or points of a kit, the type of lines (`text-type`), the editor's `/contract`, `feature-ui` or a
-  component's `/contract`, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there is
+  component's `/contract`, run `pnpm compat --write` and commit `contracts/compat/declarations/` (a conflict there is
   resolved by running it again), or CI's Check fails.
 - **Tests, only for a real question**, through the machine's test gate (`~/.claude/CLAUDE.md`):
   - **Run a test when there is something it would answer** that reading the change can't: a

@@ -5,7 +5,7 @@
 // and tests with: the template, the test kit); the signer in core/, a Rust program, is no package of these (no
 // package.json); and in tests/fixtures/ (0884) a component as from elsewhere, the example authors copy (feature-example), held to every rule
 // Kuraa's own are. A folder in tests/fixtures/ without a package.json is a fixture of another kind (the corpus, a platform's
-// ids), not a package. The apps (apps/) and own-components/ are not among them.
+// ids), not a package. The apps (apps/) are not among them; Kuraa's own components as the programs carry them (own-components, 0841) are in core/.
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 

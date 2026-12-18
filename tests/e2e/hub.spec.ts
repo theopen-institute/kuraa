@@ -12,7 +12,7 @@ import { startHost, startHub } from '../../core/host/test/kuraa-host.js';
 import { readPerson } from '../../core/host/src/peers/person.js';
 import { openSettings } from './settings.js';
 import { openYourSettings } from './sidebar.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };

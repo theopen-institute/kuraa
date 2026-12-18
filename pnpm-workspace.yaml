@@ -7,8 +7,6 @@ packages:
   # The example component, as from elsewhere (0839); the other fixtures have no package.json.
   - tests/fixtures/*
   - apps/*
-  # Kuraa's own components, as the programs pass them: made from their manifests at install (0841).
-  - own-components
 allowBuilds:
   core-js: false
   esbuild: true

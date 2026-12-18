@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
-import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../own-components/src/node.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../core/own-components/src/node.js';
 import { E2E } from './env.js';
 import { componentsTab, openSettings } from './settings.js';
 

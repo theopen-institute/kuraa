@@ -1,5 +1,5 @@
 // The release-time compatibility check of the kits (0434 §7, scripts/compat.ts): the kits' declarations now are those
-// committed (compat/declarations/) and fit themselves; and, over a small kit of its own, each kind of break refused (a
+// committed (contracts/compat/declarations/) and fit themselves; and, over a small kit of its own, each kind of break refused (a
 // point no longer served, an old consumer's view that no longer fits, an old provider's contribution that no longer
 // satisfies, a run-time export gone), what is no break let be, an unpublished kit's break told, and a break at a kit's
 // major let through where its point's old major is served. Every contract shared and published is declared as the kits
@@ -22,7 +22,7 @@ describe('the kits’ declarations now', () => {
   it('are those committed, and fit themselves, unpublished or not', async () => {
     const now = join(dir, 'now');
     await writeDeclarations(now);
-    expect(differences(join(ROOT, DECLARATIONS), now), 'pnpm compat --write, and commit compat/declarations/').toEqual([]);
+    expect(differences(join(ROOT, DECLARATIONS), now), 'pnpm compat --write, and commit contracts/compat/declarations/').toEqual([]);
     expect(compareWith(now, now, { strict: true, packages: { old: packagesNow(), new: packagesNow() } })).toEqual({ refused: [], told: [] });
   }, 120_000);
 });

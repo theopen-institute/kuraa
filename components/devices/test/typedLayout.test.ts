@@ -1,5 +1,5 @@
 // A page's typed text laid out as a reMarkable lays it out (0252): against reMarkable's own export of the owner's
-// test notebook (spikes/remarkable/frame.ts), where its baselines are and where its handwriting hangs.
+// test notebook (docs/spikes/remarkable/frame.ts), where its baselines are and where its handwriting hangs.
 import { describe, expect, it } from 'vitest';
 import { layOut } from '../src/typedLayout.js';
 

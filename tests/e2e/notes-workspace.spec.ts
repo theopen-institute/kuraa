@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initWorkspace, startHost } from '../../core/host/test/kuraa-host.js';
 import { NOTES } from '../../core/host/src/workspaceFormat.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 
 test('a notes workspace: titles from file names, search built in, notes made and renamed by title', async ({ page }) => {
   test.setTimeout(90_000);

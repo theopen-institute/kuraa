@@ -243,7 +243,7 @@ const POINTS_SYNTAX = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'core/git-native/build/work/**', 'compat/declarations/**', 'tools/component-test/frozen/*/built/**', 'own-components/made/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'docs/spikes/*/out/**', 'docs/spikes/*/mwe/**', 'core/git-native/build/work/**', 'contracts/compat/declarations/**', 'tools/component-test/frozen/*/built/**', 'core/own-components/made/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The client's components: Vue single-file components, their scripts in TypeScript.
@@ -292,7 +292,7 @@ export default tseslint.config(
   {
     // Kuraa's own components as the programs pass them (0841): their halves sorted by what their manifests say, read
     // through the kits as the host's loader reads a component's; never the core.
-    files: ['own-components/src/**'],
+    files: ['core/own-components/src/**'],
     rules: merge(restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*', 'vue', 'node:*'], 'Kuraa\'s own components are sorted through the kits alone: the programs pass them to the core.'), noYjs),
   },
   {
@@ -675,7 +675,7 @@ export default tseslint.config(
   {
     // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code
     // the app runs; last, so that the rules above for everything give way here.
-    files: ['spikes/**'],
+    files: ['docs/spikes/**'],
     rules: { 'no-undef': 'off', '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-unused-expressions': 'off', '@typescript-eslint/no-unused-vars': 'off', '@typescript-eslint/no-non-null-asserted-optional-chain': 'off' },
   },
 );

@@ -68,7 +68,7 @@ jobs:
         env:
           KURAA_STALE_SPECS_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
       - run: pnpm typecheck
-      # The kits against the last release's (0434 §7): compat/declarations/ is the kits' own, and nothing in them breaks
+      # The kits against the last release's (0434 §7): contracts/compat/declarations/ is the kits' own, and nothing in them breaks
       # an old component without the point's major and its translation. pnpm release asks it again of the commit.
       - run: pnpm compat
       # The libgit2 carried, against its line's security releases (0825): a warning on the run where one is out, to take

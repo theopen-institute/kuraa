@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../core/host/test/kuraa-host.js';
 import { createPerson, readPerson, severalPeople } from '../../core/host/src/peers/person.js';
-import { standardFeatures } from '../../own-components/src/node.js';
+import { standardFeatures } from '../../core/own-components/src/node.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };

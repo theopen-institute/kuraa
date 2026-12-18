@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js';
 import { cloudFeature, defineProvider } from '../../components/voice-cloud/src/index.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 import { openComponents } from './settings.js';
 
 let host: RunningHost;

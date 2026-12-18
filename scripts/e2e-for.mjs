@@ -100,9 +100,9 @@ const uses = (id) => specs.filter((s) => specIds.get(s).has(id)).length;
 const telling = (ids) => [...ids].filter((id) => { const n = uses(id); return n > 0 && n <= COMMON; });
 const specsFor = (ids) => specs.filter((s) => telling(ids).some((id) => specIds.get(s).has(id)));
 
-// Which package a path belongs to: <core, contracts, components or tools>/<name>/… (0844), tests/fixtures/<name>/… (0839, 0884),
-// apps/<name>/…, or own-components/… (0841).
-const pkgOf = (path) => (path.startsWith('own-components/') ? 'own-components' : path.match(/^(?:core|contracts|components|tools|tests\/fixtures|apps)\/([^/]+)\//)?.[1]);
+// Which package a path belongs to: <core, contracts, components or tools>/<name>/… (0844; core/own-components among
+// them, 0841), tests/fixtures/<name>/… (0839, 0884), or apps/<name>/….
+const pkgOf = (path) => path.match(/^(?:core|contracts|components|tools|tests\/fixtures|apps)\/([^/]+)\//)?.[1];
 const pkgIds = new Map();
 function idsOfPackage(pkg) {
   if (!pkgIds.has(pkg)) {

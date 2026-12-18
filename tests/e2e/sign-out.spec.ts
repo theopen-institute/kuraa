@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../core/host/test/kuraa-host.js';
 import { createPerson, readPerson, recoveryLine, severalPeople } from '../../core/host/src/peers/person.js';
 import { youDir } from '../../core/host/src/youStore.js';
-import { standardFeatures } from '../../own-components/src/node.js';
+import { standardFeatures } from '../../core/own-components/src/node.js';
 import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));

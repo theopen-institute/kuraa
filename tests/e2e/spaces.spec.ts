@@ -11,7 +11,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { joinWorkspace, startHost } from '../../core/host/test/kuraa-host.js';
 import { createPerson } from '../../core/host/src/peers/person.js';
 import { keptKey } from '../../core/host/src/base/keys.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 import { openSettings } from './settings.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.

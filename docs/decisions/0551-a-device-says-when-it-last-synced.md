@@ -5,7 +5,7 @@ area: sync
 # 0551 · A device says when it last synced
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) and [0896](0896-behind-since-the-oldest-work-it-lacks.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"Servers say when they were last synced, but can you do the same with users'

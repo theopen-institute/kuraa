@@ -168,6 +168,22 @@ describe('host', () => {
     expect((await draftRoom('drafts/harbour.md')).status).toBe(200);
   });
 
+  it('where no ref is left, as on a server of a sealed workspace that let go of its plain history, lets go of every object, and of what its index still lists (0868, Stage 3)', async () => {
+    const first = git(dir, 'rev-list', '--max-parents=0', 'HEAD');
+    const listed = git(dir, 'ls-files').split('\n').filter(Boolean);
+    expect(listed.length).toBeGreaterThan(0);
+    // Every ref gone, the index and the files left: as the trial's server was left once its refs were taken by hand.
+    for (const ref of git(dir, 'for-each-ref', '--format=%(refname)').split('\n').filter(Boolean)) git(dir, 'update-ref', '-d', ref);
+    const dropped = await running.host.serial((turn) => running.host.dropUnreached(turn));
+    expect(dropped).toBeGreaterThan(0);
+    expect(() => git(dir, 'cat-file', '-e', first)).toThrow();
+    expect(git(dir, 'ls-files')).toBe('');
+    for (const path of listed) expect(existsSync(join(dir, path))).toBe(false);
+    expect(existsSync(join(dir, '.git', 'logs'))).toBe(false);
+    // Nothing left to let go of: none the second time.
+    expect(await running.host.serial((turn) => running.host.dropUnreached(turn))).toBe(0);
+  });
+
   it('a draft with no file yet holds the commit a merge brings, as a room with a file does (0865)', async () => {
     const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent('drafts/tide.md')}&draft=1`)).json()) as { room: string };
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ALICE, schema });

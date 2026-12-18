@@ -51,7 +51,7 @@ export const ACCOUNT = {
    * keeping your identity; `hash`, that of the secret kept by the app; `act`, the act the server is to sign (0702).
    */
   ask: coreRoute({ method: 'POST', path: '/api/person/account/ask', body: wire<{ server?: string; for: AccountAskFor; hash: string; act?: Record<string, unknown> }>(), reply: wire<{ id: string; url: string; expires: number; server: string }>() }),
-  /** Signed in by a grant; `again`, on a device of yours removed, or added before Kuraa 0.29 (0433, 0727). */
+  /** Signed in by a grant; `again`, on a device of yours removed (0433). */
   signIn: coreRoute({ method: 'POST', path: '/api/person/account/sign-in', body: wire<{ server: string; grant: AccountGrant; again?: boolean }>(), reply: AFTER }),
   /** A passcode mailed to a new address for your account (202). */
   passcode: coreRoute({ method: 'POST', path: '/api/person/account/passcode', body: wire<{ email: string }>(), reply: wire<{ id: string }>() }),

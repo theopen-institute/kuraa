@@ -999,11 +999,6 @@ export interface PersonInfo {
    */
   removed: boolean;
   /**
-   * Removed only as a device vouched for before statements (0702, 0727): this computer's key is no longer counted as
-   * yours, but nothing revoked it. Signing in again (a statement for it, or a new key) brings it back.
-   */
-  addedBefore?: true;
-  /**
    * This device's own keys (its signing and box keys, the settings keys, its workspaces' device keys) and its credentials
    * are kept in files: under the app, with no key store to keep them (0576; the identity's own, in memory: keyHere).
    */
@@ -1036,9 +1031,6 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const p = await readPerson(file);
   const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key));
   const removed = !!p && (revoked.has(signing) || about.cut.includes(signing));
-  // Still yours by the vouches of before (keysOf lists no key revoked), but stated nowhere (0727).
-  const said = about.keys.find((k) => k.key === signing);
-  const addedBefore = removed && !revoked.has(signing) && !!said && said.stated === false;
   // This computer's always, removed or not (0433: the first of your devices, said to be removed).
   const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
   const of = new Map(about.keys.map((k) => [k.key, k]));
@@ -1047,7 +1039,6 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await renewAsked(p, file)) ? { renew: true as const } : {}), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
-    ...(addedBefore ? { addedBefore: true as const } : {}),
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
     ...(!removed && (await xwingUnnamed(p, signing, file)) ? { xwingUnnamed: true as const } : {}),
   };

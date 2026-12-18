@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 320 not decided and 405 left for later, in 347 records.
+319 not decided and 405 left for later, in 345 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -1864,12 +1865,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
-
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
 
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 

@@ -155,10 +155,6 @@ export const identityStrings = {
     /** 0753: the recovery key in the one recovery panel, not a field of its own. */
     againWithKey: 'I have my recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
-    /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
-    addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',
-    /** Your identity kept on this device (0727): it states this device again, once you confirm it is you. */
-    againHereAbout: 'Your identity key is kept on this device: confirm it is you, and it counts this device as yours again.',
     /** Your identity kept on a server (0611): signed in again there, with your passkey. */
     againServerAbout: (server: string) => `Your identity key is kept on ${server}: sign in again there with your passkey.`,
     againServer: 'Sign in again with your passkey…',
@@ -206,9 +202,6 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
-    addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
-    addedBeforeTag: 'added before 0.29',
     /** What this device signed (0743, step 5): its signer's log, in this device's own view (0767). */
     signedTitle: 'What this device signed',
     signedAbout: 'Kuraa does not ask before each: see what it signed, and what it refused.',
@@ -347,7 +340,7 @@ export const identityStrings = {
     /** Where the server keeps it, said as it is chosen (0611). */
     byServerAbout: 'A lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity key.`,
-    /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
+    /** Signing in again on this device (0433), at the server keeping your identity. */
     againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,
     /** Your passkey used on the server's page (0643): what for, then waiting for the page to send you back, or its code typed. */
     approveAbout: (server: string, what: string) => `This goes on at ${server}, in your browser: ${what}. Kuraa goes on once the page sends you back here.`,

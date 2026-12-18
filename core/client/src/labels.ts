@@ -2,11 +2,14 @@
 import { currentLanguage } from '@kuraa-writer/language-kit';
 import { S } from './strings.js';
 
-/** A time: hours and minutes if today, the date and time otherwise; a dash if none. */
+/**
+ * A time: hours and minutes if today (4:12 PM, never 04:12), the day and those otherwise (Dec 16, 2026, 4:12 PM: no
+ * seconds, which only made two times seem to disagree); a dash if none.
+ */
 export const time = (iso: string | null) => {
   if (!iso) return S.common.none;
   const d = new Date(iso);
-  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString();
+  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 /** A size people read: '54 MB' (never less than 1 MB, for something to download). */

@@ -663,6 +663,8 @@ export const settingsStrings = {
     funding: 'Support it',
     brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', device: 'devices', block: 'block drawings', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
+    /** The points of Kuraa's it needs, uses and offers, folded under this. */
+    points: 'What it needs and offers',
     requiresList: (points: string[]) => `Requires ${points.join(', ')}.`,
     usesList: (points: string[]) => `Uses ${points.join(', ')} where there.`,
     providesList: (points: string[]) => `Offers ${points.join(', ')}.`,

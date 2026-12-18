@@ -175,6 +175,8 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-narrow .sets-row[data-path]:not(:has(.sets-card-check)) { grid-template-areas: 'title title' 'values values' 'body body'; }
 .sets-card-title { grid-area: title; position: relative; display: flex; align-items: flex-start; min-width: 0; line-height: 1.5; padding-right: 1.6em; }
 .sets-card-title-text { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
+/* A title emptied in its document: Untitled, in grey, as the field's placeholder says it. */
+.sets-card-title-text.sets-untitled { color: var(--muted); }
 .sets-card-title:hover .sets-card-title-text { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 .sets-row.sets-row-finished .sets-card-title-text { text-decoration: line-through; opacity: 0.5; }
 .sets-card-title input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-weight: 500; padding: 0 var(--sp-4); }

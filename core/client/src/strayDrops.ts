@@ -1,16 +1,19 @@
 // Files dropped where nothing takes them (0447): refused, not opened. A browser's own way with a file dropped on a page
 // that does not take it is to open the file in place of the page (an image from a website: its address), and the app
 // was gone with whatever was being done. So a drag of files over a place that takes no drop shows that it would not be
-// taken, and a drop that nothing took does nothing. Places that take one (the text, the file list, a dialog's field for
-// files) are as they were: each takes it first, and what it takes is not refused here.
+// taken, and a drop that nothing took does nothing. Places that take one (the text, the file list, a field for files)
+// are as they were: each takes it first, and what it takes is not refused here.
 
 /** Whether a drag carries files of the computer. */
 const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 
-/** A place the engine itself takes a drop on: editable text, a field, a field for files. */
+/**
+ * A place the engine itself takes a drop of files on: editable text, a field for files. Not a field for text, which
+ * shows it would take one (the + of a copy) and takes nothing (a set's rows, all fields: 0890).
+ */
 function takesItself(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  if (target.closest('input, textarea')) return true;
+  if (target.closest('input[type=file]')) return true;
   return target instanceof HTMLElement ? target.isContentEditable : !!target.closest('[contenteditable=""], [contenteditable="true"]');
 }
 

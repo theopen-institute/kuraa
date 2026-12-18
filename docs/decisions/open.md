@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-313 not decided and 402 left for later, in 341 records.
+313 not decided and 403 left for later, in 342 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 149
+- [The window](#the-window): 150
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 104
@@ -1198,6 +1198,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
 
 - Hiding the open workspace: leaves it in the menu until another is opened.
+
+### [0890](0890-a-testers-fifth-round-the-quick-ones.md) A tester's fifth round: the quick ones
+
+*Later* ([Later](0890-a-testers-fifth-round-the-quick-ones.md#later)):
+
+- The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
 
 ## Rendering, export and publishing
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-321 not decided and 405 left for later, in 347 records.
+321 not decided and 406 left for later, in 348 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 151
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 107
+- [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 70
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
@@ -1711,6 +1711,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
 
 - A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
+
+### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
+
+*Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
+
+- Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
 
 ## Identity, keys and permissions
 

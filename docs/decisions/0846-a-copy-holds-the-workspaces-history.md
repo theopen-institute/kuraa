@@ -5,6 +5,10 @@ changes: [0518, 0757]
 ---
 # 0846 · A copy holds the workspace's history, or waits for it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Shown a member let into a sealed workspace whose copy was called
 "Shared workspace" and held nothing of it, and asked whether it could be mended so that a network that fails at the
 wrong moment does no lasting harm: *"yes, do all three steps"*.

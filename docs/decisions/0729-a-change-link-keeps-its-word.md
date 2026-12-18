@@ -5,6 +5,10 @@ changes: [0508]
 ---
 # 0729 · A Read and change link keeps its word
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0883](0883-a-device-in-already-let-in-by-a-link.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-13); built.** Changes [0508](0508-people-who-only-read.md): what a link
 made while everyone could change the workspace lets its holder do, once the people are chosen. The policy's rules are
 unchanged: no rules version, no `PROTOCOL` change.

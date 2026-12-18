@@ -181,6 +181,9 @@ Paste or drop an image to keep it with the document, in its own folder (`report.
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
+*On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
+found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).
 An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
 end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
 the app ([0447](../decisions/0447-images-dropped-beside-the-text.md)).
@@ -406,7 +409,9 @@ window, in the background, with the screen locked; the lock screen, Control Cent
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
 ([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer and, in English, on an iPhone
 ([0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 123 MB, kept once per device and listed
-on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
+on Kokoro's page in Settings › Components), and once they are here they come first for English; on a computer, Read aloud's
+settings offer Kokoro's 16-bit model as well, fuller to the ear and 163 MB more, fetched as you choose it
+([0881](../decisions/0881-kokoros-model-a-choice-for-the-device.md)); in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
 Settings › Components, on a computer and an iPhone alike, and read on there in the background too

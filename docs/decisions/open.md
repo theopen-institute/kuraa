@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-309 not decided and 400 left for later, in 336 records.
+312 not decided and 401 left for later, in 339 records.
 
-- [Writing in the editor](#writing-in-the-editor): 33
+- [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 115
+- [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 104
-- [Identity, keys and permissions](#identity-keys-and-permissions): 63
+- [Identity, keys and permissions](#identity-keys-and-permissions): 64
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -135,6 +135,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
 
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
+
+### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
+
+*Not decided* ([Not decided](0882-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
+
+- Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
+
+*Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
+
+- A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
 
 ## Formats and files
 
@@ -607,7 +617,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
-- Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower…
 
 ### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
 
@@ -639,6 +648,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Sites in a server device (a browser signed in to a server).
 - A Sites view beside Devices, and linking from a folder's menu.
 - A site made again from a workspace that holds it.
+
+### [0881](0881-kokoros-model-a-choice-for-the-device.md) Kokoro's model, a choice for the device
+
+*Not decided* ([Not decided](0881-kokoros-model-a-choice-for-the-device.md#not-decided)):
+
+- Whether the 16-bit should become a computer's default: once an ONNX Runtime runs it without NaN: the owner's, after reading with it for a while.
+
+*Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
+
+- Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
 
 ## The window
 
@@ -1922,6 +1941,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0876-the-invite-and-move-pages-say-less.md#not-decided)):
 
 - Whether the joiner's dialog should know the link names no server, and say the network's part only then.
+
+### [0883](0883-a-device-in-already-let-in-by-a-link.md) A device in already, let in by a link
+
+*Not decided* ([Not decided](0883-a-device-in-already-let-in-by-a-link.md#not-decided)):
+
+- Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join, should be let in by it there too, as a stranger is.
 
 ## Hosts, hubs and servers
 

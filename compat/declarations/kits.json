@@ -130,13 +130,13 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.6"
+      "kuraa.prosemirror": "1.7"
     },
     "served": {}
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.11",
+      "kuraa.format": "4.12",
       "kuraa.block": "1.2"
     },
     "served": {}
@@ -246,8 +246,8 @@
   },
   "read-aloud": {
     "points": {
-      "read-aloud.voices": "1.0",
-      "read-aloud.speech": "1.0"
+      "read-aloud.voices": "1.1",
+      "read-aloud.speech": "1.1"
     },
     "served": {}
   },

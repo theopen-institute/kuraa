@@ -1635,6 +1635,34 @@ export class Host implements HostPorts, HostServed {
   }
 
   /**
+   * Join by an invite link in this copy (0883): a device in the workspace already, given a link for it (into a group,
+   * 0729: every link for someone who may change puts them in one), is let in by it where it is, so that its join by the
+   * link counts (hearing.ts: a device that may let someone in by it says so in the policy first), and syncs on as
+   * before; nothing copied, nothing left. As goOnIn, without leaving.
+   */
+  async joinInPlace(invitation: string): Promise<void> {
+    const peers = this.peers;
+    if (!peers) throw new HttpError(409, 'Turn syncing on, and the link lets this copy in');
+    const { decodeLink } = await import('./peers/invite.js');
+    decodeLink(invitation.trim());
+    this.peers = null;
+    this.peerRooms = null;
+    await peers.close();
+    try {
+      const { joinWorkspace } = await import('./peers/join.js');
+      const o = this.peerOptions;
+      await joinWorkspace({
+        dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
+        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
+        ...deviceFor(o, this.keys),
+      });
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
+    this.log('let in by an invite link in this copy (0883)');
+  }
+
+  /**
    * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
    * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
    * take it back where it was out only for its old key. Nothing where this copy does not sync.

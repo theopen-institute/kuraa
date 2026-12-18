@@ -147,7 +147,6 @@ its card:
   You asks each server as it opens), its answer shows at once while it is asked again. **Only the owner** makes
   admins (**Add an admin…** shows words to pass on), takes them off (**Remove…**), and hands the role to one of them
   (**Make owner…**), staying an admin.
-- **From a browser**: **Make it one of your devices…** (below).
 - Its settings and how it stands, which **only the owner** changes
   ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
 - **Remove from your servers**, last: **Remove…** takes you off the server there. If you were its owner, it is left with no owner: its
@@ -251,19 +250,21 @@ workspaces, holding only what they may read, kept in `server-devices/` in the se
 there as the server first starts). There is no open sign-up and no password:
 
 - someone with the Kuraa app, on the device keeping their identity, makes the server **one of their devices**:
-  in its own view under Settings › You › Your servers, **Make it one of your devices…** (said plainly first: whoever
+  in **Settings › You › Add a device… › A browser, on a server**, choosing it by name among their servers where they
+  are its owner or an admin, else by its address
+  ([0912](../decisions/0912-a-browser-on-a-server-made-from-your-devices.md)) (said plainly first: whoever
   runs it can then read their settings and credentials and act as them in their workspaces, as with any device of
   theirs, while their identity stays where it is and they may remove the server from their devices at any time). Its
   server device's key is vouched for as a device of theirs, and the app shows a link, good once for an hour: opened in a
   browser, it makes a passkey there that signs that browser in from then on
   ([0702](../decisions/0702-one-holder-and-devices.md)). For now its owner and admins, and anyone in one of its
-  workspaces, once the server is among their servers. Removing it from their devices ends its server device there;
-- someone with the Kuraa app and no role on the server does the same from **Settings › You › Add a device… › A
-  browser, on a server**, by the server's address; the sign-in page's **I use the Kuraa app** says how;
+  workspaces; the sign-in page's **I use the Kuraa app** says how. Removing it from their devices ends its server
+  device there;
 - someone with only a browser has an account on a server that keeps accounts (below), and chooses **I have an
   account here**: its passkey, and the identity the server keeps vouches for their server device's key. A browser no longer
   holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md));
-- after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app (or, with an
+- after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app, **Another
+  browser…** in the server device's own view under Your devices (or, with an
   account, a passkey made by a passcode to its address).
 
 The server keeps a key that signs as each person signed in to it, a device of theirs, so whoever runs it could make

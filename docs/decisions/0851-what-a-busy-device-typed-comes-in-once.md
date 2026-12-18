@@ -6,7 +6,7 @@ changes: [0077, 0246, 0247]
 # 0851 · What a busy device typed comes in once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md).
+> Changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) and [0890](0890-merge-version-12-fewer-conflicts-kept.md).
 <!-- /made -->
 
 **Status: built.** Seen in CI on the 0.32.2 candidate: sessions.test's random test (seed 1, widened) ended with a typed

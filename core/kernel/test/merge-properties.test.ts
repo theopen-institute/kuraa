@@ -100,6 +100,22 @@ describe('merging prose word by word, whatever was done', () => {
     }), { numRuns: RUNS, seed: SEED + 4 });
   });
 
+  it('takes the version that holds the other whole, with new words of its own put in, whatever both did first (0890)', () => {
+    // Words that do not repeat, and the first side's change puts in words of its own (each new) or takes words out:
+    // where a word is there twice, diff3's two matchings, each side's apart, can take a different one for the same
+    // (0890, Later).
+    const own = fc.oneof(edit(fc.nat(999).map((n) => `ada${n}`)), edit(word).map((e) => ({ ...e, kind: 'out' as const })));
+    fc.assert(fc.property(fc.uniqueArray(word, { minLength: 1, maxLength: 10 }), fc.array(own, { minLength: 1, maxLength: 5 }), fc.array(fc.record({ at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { minLength: 1, maxLength: 3 }), (o, ea, puts) => {
+      const x = edited(o, ea);
+      if (!x.length || x.join(' ') === o.join(' ')) return;
+      // The same change on both sides, one with words no version has put in among it: fewer than it has words.
+      const y = [...x];
+      for (const p of puts.slice(0, Math.max(1, Math.floor(x.length / 2)))) y.splice(Math.floor(p.at * (y.length + 1)), 0, `new${p.n}`);
+      expect(mergeWords(o.join(' '), x.join(' '), y.join(' '))).toBe(y.join(' '));
+      expect(mergeWords(o.join(' '), y.join(' '), x.join(' '))).toBe(y.join(' '));
+    }), { numRuns: RUNS, seed: SEED + 6 });
+  });
+
   it('never matches a word across a paragraph’s end', () => {
     fc.assert(fc.property(words, words, fc.array(edit(word), { maxLength: 4 }), (p, q, eb) => {
       const o = `${p.join(' ')}\n\n${q.join(' ')}`;

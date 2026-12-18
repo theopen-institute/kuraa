@@ -33,12 +33,31 @@ describe('words to merge by', () => {
     // The same words committed on both sides of a fork, one side typing on beside them.
     expect(mergeWords(base, 'H2 H1 We counted birds.', 'H1 We counted birds.')).toBe('H2 H1 We counted birds.');
     expect(mergeWords(base, 'H1 We counted birds.', 'H1 H2 We counted birds.')).toBe('H1 H2 We counted birds.');
-    expect(mergeWords(base, 'H0 H1 H2 We counted birds.', 'H1 We counted birds.')).toBeNull();
     expect(mergeWords(base, 'We counted many small birds.', 'We counted many birds.')).toBe('We counted many small birds.');
-    // Each side's own words at one place still clash, as do words put in where words were taken away.
+    // Each side's own words at one place still clash.
     expect(mergeWords(base, 'H2 H1 We counted birds.', 'H3 H1 We counted birds.')).toBeNull();
-    expect(mergeWords('a red boat', 'a big blue boat', 'a blue boat')).toBeNull();
     expect(mergeWords('东京大', '东京很太大', '东京太大')).toBe('东京很太大');
+  });
+
+  it('takes the version that holds the other whole, with more of its own, where there were words before too (0890)', () => {
+    // Both put the same words where others were, one with more beside or between them.
+    expect(mergeWords('a red boat', 'a big blue boat', 'a blue boat')).toBe('a big blue boat');
+    expect(mergeWords('We counted birds.', 'H0 H1 H2 We counted birds.', 'H1 We counted birds.')).toBe('H0 H1 H2 We counted birds.');
+    // A list rewritten alike on both sides of a fork, one with a box put in each item.
+    const old = '1. Fix the cursor\n2. The icon is grey\n';
+    const rewritten = '1. Delete a folder\n2. Links start with https\n3. Tables of many lines\n';
+    const boxed = '1. [ ] Delete a folder\n2. [ ] Links start with https\n3. [ ] Tables of many lines\n';
+    expect(mergeWords(old, rewritten, boxed, { looseSpaces: true })).toBe(boxed);
+    expect(mergeWords(old, boxed, rewritten, { looseSpaces: true })).toBe(boxed);
+    // Not where what the longer adds is a word of the base the shorter took away: a deletion against a keeping.
+    expect(mergeWords('a red boat', 'a blue boat', 'a red blue boat')).toBeNull();
+    // Nor where a word or two meet by chance in two rewritings: the shorter is not most of the longer.
+    expect(mergeWords('I saw it', 'I saw the', 'I saw a dog by the river')).toBeNull();
+    // Words one side took away and the other put others in place of, the rest alike: the other's.
+    expect(mergeWords('We counted the birds at noon.', 'We counted birds at noon.', 'We counted all the birds at noon.')).toBeNull();
+    expect(mergeWords('We counted the birds at noon.', 'We counted birds at noon.', 'We counted sea birds at noon.')).toBe('We counted sea birds at noon.');
+    // Nor where each side has words of its own.
+    expect(mergeWords('a red boat', 'a big blue boat', 'a small blue boat')).toBeNull();
   });
 
   it('merges as before in scripts with spaces', () => {

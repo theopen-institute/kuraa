@@ -16,9 +16,11 @@
   meanwhile, they are carried into the new one, but only while the page stays open: edits not sent
   before the page was closed are not carried across a reload.
 - Edits not yet committed when the network parts are in both sides' rooms, and committed on both.
-  Where one side then types on beside them, they come in once
-  ([0851](../decisions/0851-what-a-busy-device-typed-comes-in-once.md)); where both sides type beside them at
-  the same place, the merge keeps a conflict block ([0077](../decisions/0077-one-leader-per-room.md)).
+  Where one side then types on beside or among them, they come in once
+  ([0851](../decisions/0851-what-a-busy-device-typed-comes-in-once.md),
+  [0890](../decisions/0890-merge-version-12-fewer-conflicts-kept.md)); paragraphs or other blocks both sides then
+  add at one place are both kept (0890); where both sides type words beside them at the same place, the merge keeps a
+  conflict block ([0077](../decisions/0077-one-leader-per-room.md)).
   A device that does not lead a room renders the file as last committed.
 - The corpus does not yet include real working files from the project's first users.
 - A repository with sha256 ids cannot be a workspace: libgit2, the host's git, reads only sha1 repositories as

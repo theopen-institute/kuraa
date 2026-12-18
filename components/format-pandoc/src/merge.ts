@@ -299,8 +299,40 @@ function endsWithBlankLine(text: string): boolean {
   return i >= 0 && text[i] === '\n';
 }
 
+/** A piece of a merge as a block on its own: ending in a blank line. */
+const separated = (text: string) => `${text.trimEnd()}\n\n`;
+
+/**
+ * What two sides put in at one place, as one run of blocks: blocks both put in alike once, in their order (0851, as
+ * blocks), and between them what each alone put in, the two sides' own in the order of their text (byCodeUnit), so
+ * that it is the same whichever side is first.
+ */
+function bothPut(x: readonly Block[], y: readonly Block[]): string[] {
+  const m = matchesBy(x, y, byKey);
+  const out: string[] = [];
+  let ix = 0;
+  let iy = 0;
+  const own = (xs: readonly Block[], ys: readonly Block[]) => {
+    const [first, second] = [xs.map((z) => z.text), ys.map((z) => z.text)].sort((p, q) => byCodeUnit(p.join(''), q.join('')));
+    out.push(...first!, ...second!);
+  };
+  for (let i = 0; i <= x.length; i++) {
+    if (i < x.length && m[i]! < 0) continue;
+    const j = i < x.length ? m[i]! : y.length;
+    own(x.slice(ix, i), y.slice(iy, j));
+    if (i < x.length) out.push(x[i]!.text);
+    ix = i + 1;
+    iy = j + 1;
+  }
+  return out;
+}
+
+const byCodeUnit = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
+
 export function createMerge(parse: (text: string) => ParsedDocument) {
   const read = (text: string): { leading: string; blocks: Block[] } => {
+    // A blank document has no blocks (0890): emptied, every block is deleted, not one changed to nothing.
+    if (!text.trim()) return { leading: '', blocks: [] };
     const p = parse(text);
     const blocks = p.blocks.map((r, i) => {
       const t = text.slice(r.from, r.to);
@@ -322,6 +354,43 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
     const pieces: string[] = [];
     let yamlConflicts = 0;
     const joined = (blocks: readonly Block[]) => blocks.map((x) => x.key).join('\n\n');
+    /** Blocks both sides changed, merged as one text: the side that changed them, or word by word; null where words clash. */
+    const mergeGroup = (go: readonly Block[], gx: readonly Block[], gy: readonly Block[]): string | null => {
+      if (joined(gx) === joined(gy) || joined(gy) === joined(go)) return gx.map((z) => z.text).join('');
+      if (joined(gx) === joined(go)) return gy.map((z) => z.text).join('');
+      const looseSpaces = [...go, ...gx, ...gy].every((z) => PROSE.has(z.kind));
+      return mergeWords(joined(go), joined(gx), joined(gy), { looseSpaces });
+    };
+    /**
+     * Blocks both sides put in at one place (0890): both kept, beside each other, not a conflict. The blocks of the
+     * base there, where there were some, are those the sides start or end with, each merged as both changed it (they
+     * must merge without a clash, and be of one kind on all three); what each put in after them (or before) comes
+     * after (or before) them: what both put in alike once, then what one alone did, the two sides' own blocks in the
+     * order of their text, so that the merge is the same whichever side is first. Null where the sides do not read
+     * so, which stays a conflict.
+     */
+    const besideEachOther = (o: readonly Block[], x: readonly Block[], y: readonly Block[]): string | null => {
+      const k = o.length;
+      if (x.length < k || y.length < k || x.length + y.length === 2 * k) return null;
+      for (const start of [true, false]) {
+        const at = (bs: readonly Block[], i: number) => (start ? bs[i]! : bs[bs.length - k + i]!);
+        const merged: string[] = [];
+        for (let i = 0; i < k; i++) {
+          const [bo, bx, by] = [o[i]!, at(x, i), at(y, i)];
+          if (bo.kind !== bx.kind || bo.kind !== by.kind) break;
+          const yaml = bo.kind === 'front_matter' ? mergeYaml(bo.key, bx.key, by.key, sides) : null;
+          const m = yaml ? (yaml.conflicts ? null : yaml.text) : mergeGroup([bo], [bx], [by]);
+          if (m === null) break;
+          merged.push(m);
+        }
+        if (merged.length < k) continue;
+        const putX = start ? x.slice(k) : x.slice(0, x.length - k);
+        const putY = start ? y.slice(k) : y.slice(0, y.length - k);
+        const put = bothPut(putX, putY).map(separated);
+        return (start ? [...merged.map(separated), ...put] : [...put, ...merged.map(separated)]).join('');
+      }
+      return null;
+    };
     for (const chunk of diff3(second.o, second.y, first.y, byKey)) {
       if ('ok' in chunk) {
         for (const x of chunk.ok) pieces.push(x.text);
@@ -341,20 +410,12 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
       }
       // Changed in place on both sides (no block added or removed): merge block by block,
       // so a conflict holds only the blocks that clash.
-      const groups = o.length === x.length && x.length === y.length ? o.map((_, i) => [[o[i]!], [x[i]!], [y[i]!]] as const) : [[o, x, y] as const];
-      for (const [go, gx, gy] of groups) {
-        if (joined(gx) === joined(gy) || joined(gy) === joined(go)) {
-          pieces.push(...gx.map((z) => z.text));
-          continue;
-        }
-        if (joined(gx) === joined(go)) {
-          pieces.push(...gy.map((z) => z.text));
-          continue;
-        }
-        const looseSpaces = [...go, ...gx, ...gy].every((z) => PROSE.has(z.kind));
-        const words = mergeWords(joined(go), joined(gx), joined(gy), { looseSpaces });
-        pieces.push(words ?? conflictBlock(joined(gx), joined(gy), sides, joined(go)));
+      if (o.length === x.length && x.length === y.length) {
+        for (let i = 0; i < o.length; i++) pieces.push(mergeGroup([o[i]!], [x[i]!], [y[i]!]) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
+        continue;
       }
+      const whole = mergeGroup(o, x, y) ?? besideEachOther(o, x, y);
+      pieces.push(whole ?? conflictBlock(joined(x), joined(y), sides, joined(o)));
     }
     let out = a.leading;
     for (const p of pieces) {

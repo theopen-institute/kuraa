@@ -36,6 +36,8 @@ const selected = ref(nav.selected());
 const shownFolder = ref(nav.shownFolder());
 const workspaceName = ref(nav.workspaceName());
 const workspaceId = ref(nav.workspaceId());
+/** Its files on their way as the workspace opens (0911): said, where the list would be empty. A core before shell.views 1.3 does not say. */
+const coming = ref(nav.filesComing?.() ?? false);
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
 /** The folders seen in this workspace's trees on this page (folds.ts: a fold let go of only once its folder has gone). */
@@ -52,6 +54,7 @@ const stopChange = nav.onChange((file) => {
   if (edited.size) edited.clear();
   changes.value++;
   files.value = nav.files();
+  coming.value = nav.filesComing?.() ?? false;
   folders.value = nav.folders();
   shownFolder.value = nav.shownFolder();
   workspaceName.value = nav.workspaceName();
@@ -283,6 +286,22 @@ const onto = ref<string | null>(null);
 /** What components do with a drop onto a document (`files.rows`): those in use, as they are now. */
 const rowExtensions = () => ctx.contributions(ROWS).map((c) => c.value);
 let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = null;
+/** How long a closed folder is held over before a drag opens it: long enough that one passed over on the way stays shut (0905). */
+const OPEN_AFTER = 1000;
+/**
+ * The folders a drag opened, held over: shut again once it ends, but for those what it dropped went into (`droppedIn`,
+ * '' the top level), as a writer who only passed through one did nothing with it (0905).
+ */
+const openedByDrag = new Set<string>();
+let droppedIn: string | null = null;
+let shutting = false;
+function shutOpenedByDrag() {
+  shutting = false;
+  const kept = droppedIn;
+  droppedIn = null;
+  for (const folder of openedByDrag) if (kept === null || (kept !== folder && !kept.startsWith(`${folder}/`))) collapse(folder);
+  openedByDrag.clear();
+}
 /**
  * Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in; and not a
  * folder into a whole one (0149: a set), where nothing shows a folder (its list has documents only).
@@ -399,10 +418,12 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
       drop: (d, where) => {
         current = null;
         if (d.outside) {
-          droppedOutside(outsideFolder(get()), d.items);
+          droppedIn = outsideFolder(get());
+          droppedOutside(droppedIn, d.items);
           return;
         }
         const landed = at(d, where);
+        droppedIn = landed?.folder ?? null;
         dragEnd();
         if (d.file && landed) dropped(d.file, landed);
       },
@@ -423,6 +444,12 @@ function dragEnd() {
   beside.value = null;
   onto.value = null;
   stopOpening();
+  // After the drop, whichever of the two (the drop, the drag's end) is told first.
+  if (!openedByDrag.size) droppedIn = null;
+  else if (!shutting) {
+    shutting = true;
+    setTimeout(shutOpenedByDrag);
+  }
 }
 
 /** Where the drag is now: shown (a line, a folder, a document), and a closed folder held over opened after a moment. */
@@ -442,7 +469,8 @@ function shown(at: Landing | null) {
       timer: setTimeout(() => {
         opening = null;
         expand(folder);
-      }, 600),
+        openedByDrag.add(folder);
+      }, OPEN_AFTER),
     };
   }
 }
@@ -854,6 +882,7 @@ if (!firstShown()) revealFolderOf(selected.value);
         <TreeRow v-for="item in flattenItems" :key="item._id" :item="item" />
       </TreeList>
     </TreeRoot>
+    <p v-if="coming && !files.length" class="files-coming" role="status" data-testid="files-coming">{{ S.coming }}</p>
     <!-- Right-click here for a new file or folder at the top level. -->
     <div
       ref="space"

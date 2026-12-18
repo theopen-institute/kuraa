@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, ServicePoint, Budget, ContributionPoint, Contributed, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
+import { Json, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, ServicePoint, Budget, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
@@ -825,6 +825,15 @@ interface FormatsService {
      * page started): `editor` may say otherwise now. Returns how to stop.
      */
     onChange(fn: () => void): () => void;
+    /**
+     * The contributions of the page parts in use to one of a format's own contribution points (0906), its component's
+     * manifest providing it in the token's major (format-pandoc's `format-pandoc.callouts`, the callout kinds components
+     * add): a format runs no part of its own to gather them, so the page does, and what edits its documents hands them on
+     * (prosemirror-kit's `EditorContext.contributions`). From the parts whose manifests name the point, each guarded; none
+     * for a point no format here provides. Asked each time: what is in use may change.
+     * @since kuraa.formats 2.1
+     */
+    contributions?<T>(point: ContributionPoint<T>): Contributed<T>[];
 }
 /**
  * The formats' service in `kuraa.formats` 1 (0434 §2, §6): the same shape as 2's, a type's `editor` given whatever its
@@ -1340,7 +1349,10 @@ interface PageContext {
     settings: PageSettings;
     /**
      * One of its own routes on the host, typed from its definition (0417 §8: `defineRoute`): its params, query and body
-     * as the definition says, and a signal to stop it. Rejects with a RouteError (`code`, `message`, `status`).
+     * as the definition says, and a signal to stop it. Rejects with a RouteError (`code`, `message`, `status`). A route
+     * whose reply streams (`streamOf`, 0907, kuraa.page 6.1) answers with its chunks as they come, an AsyncIterable:
+     * `for await (const c of await ctx.route(ASK, { body, signal }))`; one that fails on the way throws its RouteError
+     * from the loop, and the signal aborted or the loop left stops it, the handler's signal aborted.
      */
     route<D extends RouteDef>(def: D, ...input: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>>;
     /**
@@ -1660,6 +1672,12 @@ interface TabNavigation {
      */
     workspaceId(): string | undefined;
     files(): NavigationFile[];
+    /**
+     * The open workspace's files asked for and not come yet (0911): as it opens, for a while on a slow line. `files()` has
+     * none meanwhile, and a view says they are coming rather than drawing nothing; `onChange` tells when they have come.
+     * Since shell.views 1.3 and shell.tabs 2.2: a core before them gives none.
+     */
+    filesComing?(): boolean;
     /** Folders with permissions of their own (0069), by path ending in `/`: who reads, who may change, in words. */
     folders(): {
         path: string;
@@ -1902,6 +1920,15 @@ interface OpenDocument {
     text(): string | null;
     /** Make it read as `text`, as the person's edit, undoable (a version restored): false where it is not ready. */
     replaceText(text: string): boolean;
+    /**
+     * Put `text` in place of its source text from `from` to `to` (the positions `selection()` and `text()` count in,
+     * UTF-16), as the person's edit, undoable; false where it is not ready. Read and replaced in one step (0907), so an edit
+     * someone else made meanwhile is kept, where `text()`, an await and `replaceText()` would undo it. Throws a RangeError
+     * for positions not within its text. Optional, as surfaces made before it give none: `replaceInDocument` asks it, or
+     * does the same with `text()` and `replaceText()` where a surface has no `replaceRange`.
+     * @since shell.document-surface 1.1
+     */
+    replaceRange?(from: number, to: number, text: string): boolean;
     /** The focus given to it, where the person was in it. */
     focus(): void;
     /** Where the person is in it, JSON its surface's own, for its tab to keep (`DocumentTabFrame.keep`); null while not ready. */
@@ -2025,6 +2052,19 @@ interface DocumentVersionFrame {
  * @since shell.document-surface 1.0
  */
 declare const SHELL_DOCUMENT_SURFACE: _kuraa_writer_feature_kit.ContributionPoint<DocumentSurface>;
+/**
+ * `text` with what is from `from` to `to` replaced by `put` (0907): a RangeError where they are not whole positions
+ * within it, `from` before or at `to`. The one check of `OpenDocument.replaceRange`'s positions.
+ * @since shell.document-surface 1.1
+ */
+declare function splicedText(text: string, from: number, to: number, put: string): string;
+/**
+ * Put `text` in place of an open document's source text from `from` to `to` (0907): its surface's `replaceRange`, or,
+ * where a surface gives none, its text read, changed and given back to it in the same step, which keeps an edit made
+ * meanwhile as `replaceRange` does. False where it is not ready; a RangeError for positions not within its text.
+ * @since shell.document-surface 1.1
+ */
+declare function replaceInDocument(doc: OpenDocument, from: number, to: number, text: string): boolean;
 /**
  * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
  * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
@@ -2895,9 +2935,9 @@ interface SyncStateService {
 
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.page': "6.0";
+    readonly 'kuraa.page': "6.1";
     readonly 'kuraa.page.files': "1.4";
-    readonly 'kuraa.page.window': "1.1";
+    readonly 'kuraa.page.window': "1.2";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.7";
     readonly 'editor.footer': "1.0";
@@ -2906,9 +2946,9 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.1";
-    readonly 'shell.tabs': "2.1";
-    readonly 'shell.document-surface': "1.0";
-    readonly 'shell.views': "1.2";
+    readonly 'shell.tabs': "2.2";
+    readonly 'shell.document-surface': "1.1";
+    readonly 'shell.views': "1.3";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
     readonly 'shell.search': "1.0";
@@ -2922,7 +2962,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.1";
     readonly 'kuraa.rooms': "2.0";
-    readonly 'kuraa.formats': "2.0";
+    readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
 }>;
@@ -3040,6 +3080,12 @@ interface PaletteCommand {
     keys?: string;
     /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
     group?: string;
+    /**
+     * Listed but not to be done now (0909: the open workspace, in Go): the menu bar shows it greyed, without its keys;
+     * Go to file leaves it out. `run` does nothing then.
+     * @since kuraa.page.window 1.2
+     */
+    disabled?: boolean;
     run(): void;
 }
 /** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */
@@ -3741,5 +3787,5 @@ declare function matchInText(text: string, target: MatchTarget): {
     offset: number;
 } | null;
 
-export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
+export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
 export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

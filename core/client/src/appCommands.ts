@@ -22,6 +22,13 @@ export interface AppCommandsContext {
   canAddWorkspace: () => boolean;
   addWorkspace: () => void;
   goTab: (dir: -1 | 1) => void;
+  /**
+   * The workspaces Go lists (0909): those the workspaces' menu shows, in its order (0463, 0880), each with its key there
+   * (0532), if any; the open one marked.
+   */
+  workspaces: () => readonly { id: string; name: string; keys: string | null; open: boolean }[];
+  /** A workspace opened, as choosing it from the workspaces' menu does: not under a dialog but Settings (0552). */
+  openWorkspace: (id: string) => void;
   /** The active pane split right or down; the whole area split along its right or its foot; the active pane closed (0489). */
   splitPane: (side: 'right' | 'down') => void;
   splitWindow: (side: 'right' | 'down') => void;
@@ -91,6 +98,13 @@ export function useAppCommands(ctx: AppCommandsContext) {
     if (ctx.canAddWorkspace()) out.push({ id: 'core:add-workspace', label: c.addWorkspace, ...given('core:add-workspace'), group, run: () => void setTimeout(() => ctx.addWorkspace()) });
     if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, ...app('back'), group, run: () => ctx.goTab(-1) });
     if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, ...app('forward'), group, run: () => ctx.goTab(1) });
+    // The workspaces (0909): in the desktop app's Go, beneath Back and Forward, each by its name and key; the open one
+    // greyed there, and left out of Go to file's list. Opened once what closed for it (Go to file's list) has gone.
+    for (const w of ctx.workspaces()) {
+      const id = `core:workspace:${w.id}`;
+      if (w.open) out.push({ id, label: w.name, group: c.workspaces, disabled: true, run: () => undefined });
+      else out.push({ id, label: w.name, ...(w.keys ? { keys: w.keys } : {}), group: c.workspaces, run: () => void setTimeout(() => ctx.openWorkspace(w.id)) });
+    }
     // The panes (0489): split either way; with several, the whole area split along an edge, and the active one closed.
     out.push(
       { id: 'core:beside', label: c.splitRight, ...app('beside'), group, run: () => ctx.splitPane('right') },

@@ -39,12 +39,20 @@ export const shellStrings = {
     changeCode: 'Change the access code…',
   }, 'offline'),
 
+  /** A window or dialog loaded when first shown (0910) that could not be: the connection, or Kuraa updated meanwhile. */
+  later: messages('core', {
+    failed: 'This could not be loaded.',
+    reload: 'Reload the page',
+  }, 'later'),
+
   /** The core's commands as Go to file lists them after `>` (0192). */
   commands: messages('core', {
     documentGroup: 'The open document',
     newDocument: 'New document',
     /** File › Add a workspace… in the desktop app: the dialog's three ways (a new folder, an existing one, joined). */
     addWorkspace: 'Add a workspace…',
+    /** The workspaces in the desktop app's Go and in Go to file (0909): each listed by its name, under this. */
+    workspaces: 'Workspaces',
     /** Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). */
     undo: 'Undo',
     redo: 'Redo',

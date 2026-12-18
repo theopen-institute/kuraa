@@ -19,8 +19,9 @@ export const POINTS = Object.freeze({
   // Its members are marked `@since page 6.1` from its first minor on. 6.0 (0434 §5): without `ctx.drag` (`kuraa.drag`),
   // `ctx.files` (`kuraa.page.files`) and `ctx.window` (`kuraa.page.window`), each a point of its own, and without the
   // window's ProseMirror view (`kuraa.prosemirror`); 5.0 served (SERVED), a component naming it given all of them as
-  // before (src/translate/kuraa-page-5.ts).
-  'kuraa.page': '6.0', // service point
+  // before (src/translate/kuraa-page-5.ts). 6.1: a route's reply streamed, read chunk by chunk as it comes (`ctx.route`
+  // of a route whose reply is `streamOf(…)`, 0907).
+  'kuraa.page': '6.1', // service point
   // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
   // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
@@ -30,8 +31,9 @@ export const POINTS = Object.freeze({
   'kuraa.page.files': '1.4', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
-  // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791).
-  'kuraa.page.window': '1.1', // service point
+  // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
+  // not to be done now (`PaletteCommand.disabled`, 0909: the open workspace in Go).
+  'kuraa.page.window': '1.2', // service point
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
@@ -78,16 +80,19 @@ export const POINTS = Object.freeze({
   'shell.settings': '1.1', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
-  // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2.
-  'shell.tabs': '2.1', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
+  // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2. 2.2: the files on
+  // their way as a workspace opens (`TabNavigation.filesComing`, 0911), as shell.views 1.3.
+  'shell.tabs': '2.2', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
-  // component whose manifest names it.
-  'shell.document-surface': '1.0', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
+  // component whose manifest names it. 1.1: part of its text replaced, read and replaced in one step
+  // (`OpenDocument.replaceRange`, `replaceInDocument`, 0907).
+  'shell.document-surface': '1.1', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429). 1.2: one file edited alone told with it
-  // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1.
-  'shell.views': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.views())
+  // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1. 1.3: the files on their way as a workspace opens
+  // (`ViewNavigation.filesComing`, 0911), as shell.tabs 2.2.
+  'shell.views': '1.3', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
   'shell.search': '1.0', // contribution point, passed on by the navigation frame (NavigationRegion.search())
@@ -113,8 +118,9 @@ export const POINTS = Object.freeze({
   // renderers draw in it (0423 §4, formats.ts): page parts', by name; 1.1 a page half by its type (`format(type)`, 0428
   // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5). 2.0 (0434
   // §6): without a type's editor module (`editor`, ProseMirror's), now `kuraa.prosemirror`'s; 1.1 served, a component
-  // naming it given the module as before (src/translate/kuraa-formats-1.ts).
-  'kuraa.formats': '2.0', // service point
+  // naming it given the module as before (src/translate/kuraa-formats-1.ts). 2.1 (0906): the contributions to a format's
+  // own points (`contributions`), for what edits its documents to hand on.
+  'kuraa.formats': '2.1', // service point
   // kuraa.blocks 1.1 (0475): what a renderer needs downloaded (`needs`, `fetch`), and a block changed from its drawing
   // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
   'kuraa.blocks': '1.2', // service point

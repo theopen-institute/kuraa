@@ -16,7 +16,7 @@ import { hashedPath, type Publication } from './peers/policy.js';
 import { readOutput } from './renders.js';
 
 /** What a publication is made from (0792 R1: its port). */
-type PublishedHost = Pick<HostPorts, 'git' | 'log' | 'runner' | 'spaceOf' | 'typeFor'>;
+type PublishedHost = Pick<HostPorts, 'git' | 'log' | 'runner' | 'spaceOf' | 'typeFor'> & { readonly features?: Pick<HostPorts['features'], 'toFormat'> };
 
 /** What a page published may do: show itself, nothing more (no scripts, no requests, an origin of its own). */
 export const PUBLISHED_CSP = "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'";
@@ -111,6 +111,8 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
     const result = await renderer.render({
       scratch, workspace: root, read, timeLimitMs: limit, signal: controller.signal,
       log: (m) => host.log(`publication ${pub.id}: ${m}`), status: () => undefined,
+      // The contributions to its format's own points (0906: the callout kinds components add), as for any render.
+      contributions: (point) => host.features?.toFormat(point) ?? [],
     }, { input, format: 'html', ...bibliography });
     if (!result.ok || !result.output) {
       host.log(`publication ${pub.id} could not be rendered: ${result.message}`);

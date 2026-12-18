@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.4",
+      "kuraa.host": "6.5",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.2",
       "kuraa.host.downloads": "1.2",
@@ -35,9 +35,9 @@
   },
   "page-kit": {
     "points": {
-      "kuraa.page": "6.0",
+      "kuraa.page": "6.1",
       "kuraa.page.files": "1.4",
-      "kuraa.page.window": "1.1",
+      "kuraa.page.window": "1.2",
       "kuraa.drag": "1.0",
       "shell.surfaces": "2.7",
       "editor.footer": "1.0",
@@ -46,9 +46,9 @@
       "kuraa.file-marks": "1.1",
       "shell.menus": "2.2",
       "shell.settings": "1.1",
-      "shell.tabs": "2.1",
-      "shell.document-surface": "1.0",
-      "shell.views": "1.2",
+      "shell.tabs": "2.2",
+      "shell.document-surface": "1.1",
+      "shell.views": "1.3",
       "shell.popup-menus": "1.0",
       "shell.citing": "1.0",
       "shell.search": "1.0",
@@ -62,7 +62,7 @@
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.1",
       "kuraa.rooms": "2.0",
-      "kuraa.formats": "2.0",
+      "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "kuraa.backups": "1.1"
     },
@@ -130,7 +130,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.7"
+      "kuraa.prosemirror": "1.8"
     },
     "served": {}
   },
@@ -146,7 +146,7 @@
       "kuraa.run.engines": "1.1",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.0"
+      "kuraa.run.renderers": "1.1"
     },
     "served": {}
   },
@@ -203,7 +203,8 @@
   "format-pandoc": {
     "points": {
       "format-pandoc.extension": "1.0",
-      "format-pandoc.page": "1.0"
+      "format-pandoc.page": "1.0",
+      "format-pandoc.callouts": "1.0"
     },
     "served": {}
   },

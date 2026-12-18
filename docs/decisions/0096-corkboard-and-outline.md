@@ -5,7 +5,7 @@ area: interface
 # 0096 · The corkboard and the outline
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) and [0895](0895-a-testers-fifth-round-later-reports.md).
+> Changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0895](0895-a-testers-fifth-round-later-reports.md) and [0908](0908-a-folders-card-names-what-is-in-it.md).
 <!-- /made -->
 
 **Status: built.** A component, `@kuraa/corkboard` (on by default), and two things the core gives

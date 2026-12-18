@@ -144,7 +144,7 @@ component that names it.
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
-| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.callouts` (`CALLOUT_KINDS`: a kind of callout, and `readCallouts`, the one reading of them, the editor's and the renders'); `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
@@ -282,7 +282,32 @@ draws none of them. A format built on Pandoc's Markdown builds on format-pandoc'
 `createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Its header's form and Source
 view's look it has from format-pandoc's page service, which format-pandoc's page half offers (`services`) and draws:
 `ctx.service(PANDOC_PAGE)` (`format-pandoc.page`, named in `uses`) in its `headerForm` and its `source`, whose context
-gives the services formats offer each other. Since format 4.0 a format's
+gives the services formats offer each other.
+
+A component adds a **kind of callout** at format-pandoc's contribution point `format-pandoc.callouts` 1.0
+([decision 0906](../decisions/0906-callout-kinds-components-add.md)), from its page part (for the editor) and its host
+part (for Kuraa's renders), naming the point in `uses`:
+
+```ts
+import { CALLOUT_KINDS } from '@kuraa-writer/format-pandoc/contract';
+
+const KINDS = { kinds: [{ name: 'claude', label: 'Claude', colour: '#c15f3c', icon: [['circle', { cx: 12, cy: 12, r: 9 }]] }] };
+contribute(CALLOUT_KINDS, KINDS);
+```
+
+A kind is data, checked and never run: its `name` is its class (`::: {.callout-claude}`) and the word that makes one
+(`::: claude` and Enter): lowercase letters, digits and hyphens, not one of Quarto's five (note, tip, warning, caution,
+important), which cannot be changed, nor a word `:::` makes already (theorem, proof…). Its `label` is its head where the
+box has no title, and its name among the formatting bar's **Box** choices, after Quarto's; its `colour` one of the
+theme's (`gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `red`: it follows a light or dark theme)
+or a hex colour; its `icon`, optional, Lucide's form (`IconNode`: shapes and their geometry alone; else a speech bubble).
+One that will not do is left out, said in the console (the editor) or the render's log, with why; a name two components
+give is the first's. A document naming a kind no component here adds still opens: a box in grey named by its class,
+its text and its Markdown as written. Quarto and Pandoc outside Kuraa know only their five, and show any other as a
+plain div. A format runs no part of its own, so the core gathers the contributions to a format's own points for it:
+the page hands them to its editor module (`EditorContext.contributions`, `kuraa.prosemirror` 1.8, from the formats'
+service's `contributions`, `kuraa.formats` 2.1), the host to what renders its documents (`RendererContext.contributions`,
+`kuraa.run.renderers` 1.1). Since format 4.0 a format's
 manifest requires `kuraa.format` 4.0, and its peer is `@kuraa-writer/format-kit` `>=5.0.0`; one with an editor module
 requires `kuraa.prosemirror` 1.0 too, its peer `@kuraa-writer/prosemirror-kit` `>=1.0.0`.
 
@@ -380,7 +405,8 @@ where the person was in it (`place()`, yours to `keep(place)` as JSON), whether 
 Source view and the formatting bar (`onChange` as they change), `known` once the components in use are said, the band
 over the text (`top()`) and the pane's foot (`foot()`). Once the document is open you give it back
 (`opened(document)`, an `OpenDocument`: its path, type, header, text and selection in its source text's positions, what
-to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's:
+to reveal, its commands, the whole text replaced (`replaceText`) or, from `shell.document-surface` 1.1, part of it
+(`replaceRange(from, to, text)`, below), and `view()`, ProseMirror's view, null where your surface is not ProseMirror's:
 `kuraa.prosemirror` 1.2's, so a surface giving it and a reader asking it name that point), and the shell, the surfaces
 about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`, `DocumentMenuContext.opened()`; a
 component naming the `OpenDocument` type, or any of the frame's, names `shell.document-surface`). ProseMirror's view
@@ -391,7 +417,16 @@ depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not.
 the view names `shell.surfaces` or `shell.menus` alone, and a ProseMirror major leaves it as it is. What the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
-the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
+the shell's.
+
+A component that changes part of the open document (a word put right, a paragraph rewritten by an assistant) calls
+`replaceInDocument(doc, from, to, text)` (page-kit, `shell.document-surface` 1.1): `from` and `to` are positions in its
+source text, as `selection()` and `text()` count them, and the change is the person's edit, which Undo takes back. It
+asks the surface's `replaceRange`, or, for a surface made before it, reads the text and replaces it in the same step. Do
+not read `text()`, wait for something, and give back `replaceText()`: whatever someone else wrote in the meantime would be
+undone. Read the range, ask, and replace it once the answer is in; positions not within the text throw a `RangeError`, and
+`false` says the document is not ready. A surface of your own gives `replaceRange` where it can
+([decision 0907](../decisions/0907-part-of-a-document-replaced-and-replies-streamed.md)). Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
 settings its own; [decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md), step 5), started before
 the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
 reload is drawn at once. With no surface in use for a document (the editor turned off), its tab says so, with *Open
@@ -533,6 +568,24 @@ const { hello } = await ctx.route(HELLO);
 
 The host checks what comes and what it answers. A failure comes back as one error shape (`RouteError`, with its code), whatever went
 wrong; bytes go as `BYTES`, and every call takes a `signal`.
+
+A reply that is made bit by bit (an answer written as it is thought, a long task's progress) can stream
+(`kuraa.host` 6.5, `kuraa.page` 6.1): its reply is `streamOf(schema)`, its handler gives the chunks as an
+`AsyncIterable` (an `async function*`), and the page reads them as they come:
+
+```ts
+// routes.ts
+export const ASK = defineRoute({ method: 'POST', path: 'ask', body: z.object({ q: z.string() }), reply: streamOf(z.object({ text: z.string() })) });
+// host.ts
+route(ASK, async function* ({ body, signal }) { for await (const text of model.answer(body.q, { signal })) yield { text }; })
+// client.ts
+for await (const { text } of await ctx.route(ASK, { body: { q }, signal })) shown.value += text;
+```
+
+The host checks each chunk as it sends it. A failure before the first chunk rejects `ctx.route` as for any route; one
+on the way is thrown from the loop, a `RouteError` as ever. Leaving the loop, or aborting the `signal`, stops the
+stream, and the handler's `signal` is aborted. It streams on every device, a phone too, as the page reaches its host
+the same way everywhere ([decision 0907](../decisions/0907-part-of-a-document-replaced-and-replies-streamed.md)).
 
 What a part shows of the host and reads again (a list, its state while something is made, what changes as people
 work) it reads through feature-ui's `useForHost` (since 0.5), in its component's `setup`, in whatever Vue app it mounts:

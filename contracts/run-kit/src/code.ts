@@ -5,6 +5,7 @@
 import type { Readable, Writable } from 'node:stream';
 import { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from '@kuraa-writer/kernel';
 import { servicePoint, type Download } from '@kuraa-writer/host-kit';
+import type { Contributed, ContributionPoint } from '@kuraa-writer/feature-kit';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =
@@ -719,6 +720,15 @@ export interface RendererContext {
    * the programs it carries on files handed to it (0300). Absent, a renderer runs its WebAssembly itself.
    */
   webAssembly?: WebAssemblyJobs;
+  /**
+   * The contributions of the workspace's components in use to one of a format's own contribution points (0906), its
+   * component's manifest providing it in the token's major (format-pandoc's `format-pandoc.callouts`, the callout kinds
+   * components add): a format runs no part of its own to gather them, so the host gathers them for what renders its
+   * documents, which names the point in its manifest's `uses`. From those whose manifests name the point; what each is
+   * is as given, for the renderer to check. None for a point no format here provides. Absent on a host before 1.1.
+   * @since kuraa.run.renderers 1.1
+   */
+  contributions?<T>(point: ContributionPoint<T>): Contributed<T>[];
 }
 
 /** A program's files, by path ('work/a.md', 'out/document.typ'), as bytes (0300). */

@@ -141,7 +141,8 @@ function start(): void {
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
       button('I use the Kuraa app', fromApp, { testid: 'auth-pair' }),
-      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself.
+      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself. Made here too (0913).
+      server.accounts ? button('Make an account', makeAccount, { testid: 'auth-new-account' }) : null,
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
     ),
     el('hr'),
@@ -509,8 +510,46 @@ function invitation(): void {
   });
 }
 
-/** The account made (0642, 0698): Kuraa got, if it is not on this computer yet, then opened to sign in to it. */
-function invited(name: string): void {
+/**
+ * An account made from this page's first screen (0913): by an address proved, as the Kuraa app's sign-in makes one, then
+ * as an invitation's goes on. Where accounts are by invitation, or this is a shared computer (where its passkey would
+ * stay for the next person), it says so instead.
+ */
+function makeAccount(): void {
+  const heading = `Make an account on ${server.name}`;
+  const domains = server.accounts?.domains;
+  if (server.accounts?.byInvitation || shared) {
+    show(
+      el('h1', { textContent: heading }),
+      el('p', { dataset: { testid: 'auth-new-account-not-here' }, textContent: server.accounts?.byInvitation
+        ? `Accounts on ${server.name} are made by invitation. Ask whoever runs it to invite you, and use the link in the invitation’s mail.`
+        : 'Make your account on a computer or phone of your own: its passkey stays on the device it is made on.' }),
+      button('Back', start, { link: true }),
+    );
+    return;
+  }
+  byEmail({
+    heading,
+    about: `A passcode is mailed to your address${domains?.length ? ` (at ${domains.join(' or ')})` : ''}, and you make a passkey on this device that signs you in.`,
+    back: start,
+    then: async (p) => {
+      if (p.account) throw new Error(`This address has an account on ${server.name} already: go back, and choose “I have an account here”.`);
+      nameFor({
+        heading,
+        about: `For ${p.email}.`,
+        label: 'Make my account',
+        back: start,
+        then: (name) => accountMade<{ name: string }>(p.proof, name, {}, (made) => invited(made.name || name, false)),
+      });
+    },
+  });
+}
+
+/**
+ * The account made (0642, 0698), by an invitation's link (`byLink`, which keeps working) or this page's first screen
+ * (0913): Kuraa got, if it is not on this computer yet, then opened to sign in to it.
+ */
+function invited(name: string, byLink = true): void {
   const open = el('a', { href: `kuraa://settings?section=you&open=sign-in&server=${encodeURIComponent(location.origin)}`, className: 'button primary', textContent: 'Open Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });
   const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', className: 'button', textContent: 'Get Kuraa', target: '_blank', rel: 'noopener', dataset: { testid: 'auth-get-kuraa' } });
   show(
@@ -521,7 +560,7 @@ function invited(name: string): void {
       el('li', {}, 'Open Kuraa from here. It asks for this server’s address, filled in for you, and signs you in with your passkey. ', open)),
     el('p', {}, 'Or in Kuraa, under ', el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ', with this server’s address:'),
     el('p', { className: 'key', textContent: location.origin }),
-    el('p', { className: 'muted' }, 'This link keeps working: open it again on any computer to come back here. Once a workspace here has you in, you can also sign in to this server in your browser with “I have an account here”.'),
+    el('p', { className: 'muted' }, `${byLink ? 'This link keeps working: open it again on any computer to come back here. ' : ''}Once a workspace here has you in, you can also sign in to this server in your browser with “I have an account here”.`),
   );
 }
 

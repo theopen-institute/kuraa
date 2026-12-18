@@ -11,16 +11,18 @@
 // text where its surface has no ProseMirror view); ProseMirror's view is read to count as it is typed, and where a
 // point gives nothing else: the ⋯ menu's foot (`editor.footer`'s document) and the inspector's section
 // (`inspector.sections`' `here`).
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
-import WordsPanel from './WordsPanel.vue';
 import WordsSection from './WordsSection.vue';
 import { viewWords } from './count.js';
 import { day, follow, load, yours } from './session.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const WordsPanel = defineAsyncComponent(() => import('./WordsPanel.vue'));
 
 /** The Words panel's id: the feature's own. */
 const SURFACE = 'words';

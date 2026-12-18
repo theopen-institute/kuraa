@@ -32,7 +32,7 @@ import { renderDrawingText, STANDARD_FORMATS, type Renderer, type RenderDrawing,
 import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
 import type { Drawings } from './drawings.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import type { Json } from '@kuraa-writer/feature-kit';
+import type { Contributed, ContributionPoint, Json } from '@kuraa-writer/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 import { extensionOf } from './run-environment.js';
@@ -228,6 +228,8 @@ export class Renders {
     savingBattery?(): boolean;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
+    /** The contributions of the components in use to a format's own point (0906: the callout kinds components add). */
+    formatContributions?<T>(point: ContributionPoint<T>): Contributed<T>[];
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
     drawings?: Drawings;
     /** The type a path's documents have (a folder's book is its `book.md`'s): its blocks drawn are read by its own parse. */
@@ -614,6 +616,8 @@ export class Renders {
           log: (m) => this.o.log(`${r.id} render: ${m}`),
           status: progress,
           ...(this.o.webAssembly ? { webAssembly: this.o.webAssembly } : {}),
+          // A format's own points' contributions (0906: the callout kinds components add), as the host gathers them.
+          contributions: (point) => this.o.formatContributions?.(point) ?? [],
         }, { input, format, ...extra }));
       } else {
         const found = route.engine;

@@ -1867,7 +1867,8 @@ type PartRoute = HostRoute<any>;
 /**
  * A part's typed route asked as the host would ask it, without a server (0417 §12: a component's own tests): its
  * query and body checked by its definition, as they would arrive (through JSON, a query's values as text), its reply
- * checked and as the page would have it (bytes as the handler gave them). Fails as the route would, with a RouteError.
+ * checked and as the page would have it (bytes as the handler gave them; a stream's chunks each checked as it comes,
+ * the first before it answers, as the host waits for it, 0907). Fails as the route would, with a RouteError.
  */
 declare function callRoute<D extends RouteDef>(routes: readonly PartRoute[] | undefined, def: D, input?: Partial<RouteInput<D>> & {
     person?: Person | null;
@@ -2495,7 +2496,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.4";
+    readonly 'kuraa.host': "6.5";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";

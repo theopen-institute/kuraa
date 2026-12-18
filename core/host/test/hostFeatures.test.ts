@@ -279,3 +279,21 @@ describe('the host’s features', () => {
     expect(live).toBe(0);
   });
 });
+
+describe('a format’s own points (0906)', () => {
+  it('gathers the contributions to one for what renders its documents: from the features in use naming it, in its major', async () => {
+    const CALLOUTS = { id: 'format-x.callouts', version: 1 };
+    const boxes = defineHost({ id: 'boxes', contributes: [contribute(CALLOUTS, { kinds: ['claude'] })] });
+    const unnamed = defineHost({ id: 'unnamed', contributes: [contribute(CALLOUTS, { kinds: ['other'] })] });
+    const format = { id: 'format-x', host: './host.js', brings: { formats: ['x'] }, requires: { 'kuraa.format': '4.0' }, provides: { 'format-x.callouts': '1.2' } };
+    const { host, say } = setUp([boxes, unnamed], [manifestOf('boxes', { uses: { 'format-x.callouts': '1.0' }, onByDefault: true }), manifestOf('unnamed', { onByDefault: true }), format]);
+    await say({});
+    expect(host.toFormat(CALLOUTS)).toEqual([{ from: 'boxes', value: { kinds: ['claude'] } }]);
+    // Another major, or a point no format here provides: none.
+    expect(host.toFormat({ id: 'format-x.callouts', version: 2 })).toEqual([]);
+    expect(host.toFormat({ id: 'format-y.callouts', version: 1 })).toEqual([]);
+    // Off in the workspace: not asked.
+    await say({ boxes: { on: false } });
+    expect(host.toFormat(CALLOUTS)).toEqual([]);
+  });
+});

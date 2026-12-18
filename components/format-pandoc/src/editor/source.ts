@@ -2,12 +2,11 @@
 // Markdown in the face and column of the rich view, its syntax dimmed, never hidden and always editable, and the markers
 // that begin a line (a heading's #, a list's - or 1., a quotation's >) hung in the left margin, so the text's edge stays
 // straight as it does on a page. The header (YAML front matter) is read as YAML, not as Markdown, whose `---` under a
-// line would make it a heading. The classes (`tok-mark`, `tok-url`, `tok-code`, `cm-hung`) are styled by the page.
-import { RangeSetBuilder, type Extension } from '@codemirror/state';
+// line would make it a heading (source-language.ts, loaded when a Source view is first shown, 0910: until it has come,
+// the text is shown as it is, then dimmed and hung). The classes (`tok-mark`, `tok-url`, `tok-code`, `cm-hung`) are styled by the page.
+import { Compartment, RangeSetBuilder, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import { markdown } from '@codemirror/lang-markdown';
-import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { tags as t, tagHighlighter } from '@lezer/highlight';
 
 /** Markdown's own characters (`#`, `*`, `` ` ``, `[`, `](`, `>`, `-`), a code block's language and a link's label, a rule: dimmed. */
@@ -54,7 +53,27 @@ const hangMarkers = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
+/** The language, once loaded: the first Source view shown loads it, each after takes it as it is. */
+let language: Extension | null = null;
+let loading: Promise<Extension> | null = null;
+const loadLanguage = () => (loading ??= import('./source-language.js').then((m) => (language = m.markdownLanguage())));
+
+/** The language put into a view where it was not loaded when the view was made: once it has come, if the view is still there. */
+const languageLater = (slot: Compartment) => ViewPlugin.fromClass(class {
+  gone = false;
+  constructor(view: EditorView) {
+    void loadLanguage().then((lang) => {
+      if (!this.gone) view.dispatch({ effects: slot.reconfigure(lang) });
+    });
+  }
+  destroy() {
+    this.gone = true;
+  }
+});
+
 /** The Source view's Markdown: its language (the header as YAML), its markup dimmed, markers hung. */
 export function markdownSource(): Extension {
-  return [yamlFrontmatter({ content: markdown() }), syntaxHighlighting(markupHighlighter), hangMarkers];
+  if (language) return [language, syntaxHighlighting(markupHighlighter), hangMarkers];
+  const slot = new Compartment();
+  return [slot.of([]), languageLater(slot), syntaxHighlighting(markupHighlighter), hangMarkers];
 }

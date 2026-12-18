@@ -813,6 +813,7 @@ export class Host implements HostPorts, HostServed {
       read: (path, file) => this.readForRender(path, file),
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
+      formatContributions: (point) => this.features.toFormat(point),
       elsewhere: async (extension, format) => {
         const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
         return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;

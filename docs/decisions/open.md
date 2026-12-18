@@ -9,17 +9,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 322 not decided and 408 left for later, in 350 records.
+330 not decided and 419 left for later, in 356 records.
 
-- [Writing in the editor](#writing-in-the-editor): 37
+- [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 152
+- [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 70
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
+- [Identity, keys and permissions](#identity-keys-and-permissions): 76
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -152,6 +156,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
 - Whether a rename in a folder kept by name should arrange the folder (above).
+
+### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
+
+*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
+
+- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
+
+*Later* ([Later](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#later)):
+
+- A component added from a git repository, its updates approved by hand (owner, 2026-12-18).
 
 ## Formats and files
 
@@ -924,12 +938,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
 
-### [0394](0394-workspace-keys.md) Workspace keys: a number given in Settings, none by default
-
-*Later* ([Not done](0394-workspace-keys.md#not-done)):
-
-- A Window menu in the desktop app's menu bar: listing the workspaces with their keys: the menu bar is a component's (0369, step 4), and this page's keys work without it.
-
 ### [0395](0395-the-browsers-back-through-places-seen.md) The browser's Back goes through the places seen
 
 *Later* ([Not done](0395-the-browsers-back-through-places-seen.md#not-done)):
@@ -1223,6 +1231,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
 
 - What was off-centre in the tester's picture of a caret beside "Surf".
+
+### [0910](0910-the-first-screen-loads-less.md) The first screen loads less: what it does not draw comes when first used
+
+*Later* ([Later](0910-the-first-screen-loads-less.md#later)):
+
+- The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's code blocks, built as the document is, and format-pandoc's and annotations' contracts.
+- YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
+- any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call.
+- The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ## Rendering, export and publishing
 
@@ -2020,6 +2037,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
 - The checkpoint as the place a commit's policy line points into (0897): a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long.
 
+### [0912](0912-a-browser-on-a-server-made-from-your-devices.md) A browser on a server, made from Your devices alone
+
+*Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
+
+- Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
+
+### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+
+*Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
+
+- Readers who never answer: Whether the owner may unseal over the readers of a space who never agree (a reader gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of…
+- The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
+- A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
+
+*Later* ([Later](0914-a-workspace-unsealed-by-its-owners-choice.md#later)):
+
+- 0778's step 4, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this record's (1) and (3), and the tests that try it.
+
 ## Hosts, hubs and servers
 
 ### [0052](0052-the-server-updates-itself.md) The server, released on its own, updates itself
@@ -2188,6 +2223,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Two copies of one workspace both open and in (no way known to make them now): which to keep.
 
+### [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) The web app loads sooner, and says it is loading
+
+*Not decided* ([Not decided](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#not-decided)):
+
+- The copy in the tester's menu that waits: why its history has not come.
+
+*Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
+
+- A name in the invite link itself, so that a joined workspace is named as it is from the start.
+
 ## Components and the core
 
 ### [0146](0146-components-own-extension-points.md) Components' own extension points
@@ -2343,6 +2388,25 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
 
 - Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
+
+### [0906](0906-callout-kinds-components-add.md) Callout kinds components add
+
+*Later* ([Later](0906-callout-kinds-components-add.md#later)):
+
+- A kind's label in other languages: a component gives one label, in its own words, for now.
+- What the editor and the bar show is read when a box is drawn and when the editor is opened.
+- The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
+- The importers (Obsidian, Notion) still map their callouts to Quarto's five.
+
+### [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) Part of a document replaced, and replies streamed
+
+*Not decided* ([Not decided](0907-part-of-a-document-replaced-and-replies-streamed.md#not-decided)):
+
+- Whether a body may stream too (a recording sent as it is made).
+
+*Later* ([Later](0907-part-of-a-document-replaced-and-replies-streamed.md#later)):
+
+- An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument` covers those that don't.
 
 ## The desktop and phone apps
 

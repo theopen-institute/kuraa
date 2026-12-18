@@ -4,21 +4,57 @@
 // (styles.css: "Proof." before it and ∎ after; an epigraph set to the right, its last paragraph saying whose). Each is
 // made by typing `::: note`, `::: theorem`, `::: proof`, `::: epigraph` and Enter, or from the formatting bar's Box;
 // a click on the line above a callout or a theorem names it.
+//
+// The callout kinds are Quarto's and those the components in use add (0906, `format-pandoc.callouts`), asked of the
+// editor's context each time a box is drawn or the choices are made (`calloutsOf`): a kind no component here adds is
+// still drawn, named by its class, in grey, and kept as written.
 import type { EditorContext, FormatBarChoice } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { findWrapping } from 'prosemirror-transform';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import { CircleAlert, Info, Lightbulb, OctagonAlert, TriangleAlert, type IconNode } from 'lucide';
+import type { IconNode } from 'lucide';
+import { CircleAlert, Info, Lightbulb, MessageSquare, OctagonAlert, TriangleAlert } from './icons.js';
 import { formatAttrs, formatDivAttrs, parseAttrs, type PandocAttrs } from '../attributes.js';
 import { CROSSREF_KINDS, crossrefNumber, crossrefsOf, theoremName } from '../crossrefs.js';
-import { CALLOUTS, DIV_WORDS, divKind, divKindLabel, newLabel, type CalloutType, type DivKind } from '../divs.js';
+import { BUILT_IN_CALLOUTS, CALLOUT_KINDS, readCallouts, type BuiltInCallout, type Callouts, type ShownCallout } from '../callouts.js';
+import { DIV_WORDS, divKind, divKindLabel, divWord, newLabel, type DivKind } from '../divs.js';
 import { classesOf } from '../looks.js';
 import { lucideIcon } from './looks.js';
 
 const DIV = 'fenced_div';
 
-const CALLOUT_ICONS: Record<CalloutType, IconNode> = { note: Info, tip: Lightbulb, warning: TriangleAlert, caution: OctagonAlert, important: CircleAlert };
+const CALLOUT_ICONS: Record<BuiltInCallout, IconNode> = { note: Info, tip: Lightbulb, warning: TriangleAlert, caution: OctagonAlert, important: CircleAlert };
+
+/** The problems already said, so that each is said once a page, not at each box drawn. */
+const said = new Set<string>();
+
+/**
+ * The callout kinds there are where the editor is (0906): Quarto's, and those the components in use add, as the editor's
+ * context gives their contributions (`contributions`, kuraa.prosemirror 1.8); Quarto's alone where it gives none. A kind
+ * that will not do is said once in the console, for its component's author.
+ */
+export function calloutsOf(ctx: EditorContext | undefined): Callouts {
+  if (!ctx?.contributions) return BUILT_IN_CALLOUTS;
+  const callouts = readCallouts(ctx.contributions(CALLOUT_KINDS));
+  for (const p of callouts.problems) {
+    const line = `[format-pandoc] ${p.from}: its callout kind${p.name ? ` "${p.name}"` : ''} is not used: ${p.says}`;
+    if (said.has(line)) continue;
+    said.add(line);
+    console.warn(line);
+  }
+  return callouts;
+}
+
+/** A kind's colours, its head's and its tint's: a theme's by its name (light or dark as the theme is), else mixed from its hex. */
+export function calloutColours(kind: Pick<ShownCallout, 'colour'>): { text: string; bg: string } {
+  return kind.colour.startsWith('#')
+    ? { text: kind.colour, bg: `color-mix(in srgb, ${kind.colour} 12%, transparent)` }
+    : { text: `var(--text-${kind.colour})`, bg: `var(--bg-${kind.colour})` };
+}
+
+/** A kind's icon: Quarto's own, the one its component gives, else a speech bubble. */
+const iconOf = (kind: ShownCallout): IconNode => (kind.from === null && !kind.unknown ? CALLOUT_ICONS[kind.name as BuiltInCallout] : undefined) ?? (kind.icon as IconNode | undefined) ?? MessageSquare;
 
 /** A box's attributes as written: a callout's class in braces, as Quarto writes it (`{.callout-note}`); else as any div's. */
 export function boxAttrs(a: PandocAttrs): string {
@@ -72,14 +108,20 @@ export class BlockDivView implements NodeView {
     this.dom.dataset.kind = k.kind;
     this.head.replaceChildren();
     if (k.kind === 'callout') {
+      const callouts = calloutsOf(this.ctx);
+      const kind = callouts.of(k.type);
       this.dom.dataset.callout = k.type;
       this.dom.dataset.testid = `callout:${k.type}`;
-      this.dom.style.setProperty('--format-pandoc-box', `var(--text-${CALLOUTS[k.type].colour})`);
-      this.dom.style.setProperty('--format-pandoc-box-bg', `var(--bg-${CALLOUTS[k.type].colour})`);
-      this.head.append(lucideIcon(CALLOUT_ICONS[k.type]), el('span', 'format-pandoc-box-title', divKindLabel(k)));
+      // One no component here adds (0906): drawn all the same, said to be so where the pointer rests on its head.
+      this.dom.toggleAttribute('data-unknown', !!kind.unknown);
+      const { text, bg } = calloutColours(kind);
+      this.dom.style.setProperty('--format-pandoc-box', text);
+      this.dom.style.setProperty('--format-pandoc-box-bg', bg);
+      this.head.append(lucideIcon(iconOf(kind)), el('span', 'format-pandoc-box-title', divKindLabel(k, callouts)));
       // A heading it starts with is its title, as Quarto reads one: drawn as the title line, edited as text.
       this.dom.toggleAttribute('data-headed', !k.title && this.node.firstChild?.type.name === 'heading');
-      if (!this.readOnly) this.head.title = 'Click to give it a title of its own';
+      if (!this.readOnly) this.head.title = kind.unknown ? `A box of a kind no component here adds (callout-${k.type}). Click to give it a title of its own` : 'Click to give it a title of its own';
+      else if (kind.unknown) this.head.title = `A box of a kind no component here adds (callout-${k.type})`;
     } else if (k.kind === 'theorem') {
       this.dom.dataset.theorem = k.prefix;
       this.dom.dataset.testid = `theorem:${k.id}`;
@@ -101,7 +143,7 @@ export class BlockDivView implements NodeView {
   private rename(): void {
     const k = this.kind;
     if (k.kind === 'callout') {
-      void this.ctx!.ui.askText(`The box’s title (nothing: ${CALLOUTS[k.type].label})`, k.title, 'Save').then((t) => {
+      void this.ctx!.ui.askText(`The box’s title (nothing: ${calloutsOf(this.ctx).of(k.type).label})`, k.title, 'Save').then((t) => {
         if (t !== null) this.setAttrs((a) => setKv(a, 'title', t.trim()));
       });
     } else if (k.kind === 'theorem') {
@@ -169,19 +211,23 @@ const takenIn = (doc: PMNode) => {
   return (id: string) => refs.has(id);
 };
 
-/** A div's attributes for a word typed after `:::` (`note`, `theorem`), with the text it will hold for a label; else null. */
-export function wordAttrs(word: string, text: string, doc: PMNode): string | null {
-  const said = DIV_WORDS[word.toLowerCase()];
+/**
+ * A div's attributes for a word typed after `:::` (`note`, `theorem`, a component's callout's name: 0906), with the text
+ * it will hold for a label; else null.
+ */
+export function wordAttrs(word: string, text: string, doc: PMNode, callouts: Callouts = BUILT_IN_CALLOUTS): string | null {
+  const said = divWord(word, callouts);
   if (!said) return null;
   return 'attrs' in said ? said.attrs : `{#${newLabel(said.label, text, takenIn(doc))}}`;
 }
 
 /**
  * `::: word` or `::: {attributes}` then Enter, at the end of a paragraph: a div of them, the cursor in its first
- * paragraph (0498). The words of 0498 make their blocks (`::: note`, `::: theorem` with a label of its own); any other
- * word is a class (`::: text-center`), as Pandoc reads it. Columns are columns.ts's.
+ * paragraph (0498). The words of 0498 make their blocks (`::: note`, `::: theorem` with a label of its own), and a
+ * component's callout's name its callout (0906, the kinds there are as Enter is pressed); any other word is a class
+ * (`::: text-center`), as Pandoc reads it. Columns are columns.ts's.
  */
-export const divOnEnter: Command = (state, dispatch) => {
+export const divOnEnterWith = (callouts: () => Callouts): Command => (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parent.type.name !== 'paragraph' || $from.parentOffset !== $from.parent.content.size) return false;
   const m = /^(:{3,})[ \t]*([A-Za-z][\w-]*|\{[^{}\n]*\})[ \t]*$/.exec($from.parent.textContent);
@@ -189,7 +235,7 @@ export const divOnEnter: Command = (state, dispatch) => {
   // At the top level, or in a div, where Pandoc reads a div: not in a list, a quote or a table's cell.
   if ($from.depth > 1 && $from.node($from.depth - 1).type.name !== DIV) return false;
   const typed = m[2]!;
-  const attrs = typed.startsWith('{') ? boxAttrs(parseAttrs(typed)) : (wordAttrs(typed, '', state.doc) ?? typed);
+  const attrs = typed.startsWith('{') ? boxAttrs(parseAttrs(typed)) : (wordAttrs(typed, '', state.doc, callouts()) ?? typed);
   if (!attrs) return false;
   const schema = state.schema;
   const div = schema.nodes[DIV]!.create({ attrs, fence: m[1]!.length }, schema.nodes.paragraph!.create());
@@ -199,6 +245,9 @@ export const divOnEnter: Command = (state, dispatch) => {
   }
   return true;
 };
+
+/** `divOnEnterWith` Quarto's callouts alone. */
+export const divOnEnter: Command = divOnEnterWith(() => BUILT_IN_CALLOUTS);
 
 /** The nearest callout, theorem, proof or epigraph the selection is in. */
 export function boxAt(state: EditorState): { node: PMNode; pos: number; kind: DivKind } | null {
@@ -237,10 +286,10 @@ function joined(kind: string, rest: PandocAttrs): string {
 }
 
 /**
- * Put the selected blocks in a box of a kind (a word of DIV_WORDS), make the box they are in that kind, or take them
- * out of it (null): its blocks kept where it was.
+ * Put the selected blocks in a box of a kind (a word of DIV_WORDS, or a component's callout's name: 0906), make the box
+ * they are in that kind, or take them out of it (null): its blocks kept where it was.
  */
-export function setBox(word: string | null): Command {
+export function setBox(word: string | null, callouts: Callouts = BUILT_IN_CALLOUTS): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes[DIV];
     if (!type) return false;
@@ -261,7 +310,7 @@ export function setBox(word: string | null): Command {
     for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.spec.tableRole === 'table') return false;
     if (at) {
       if (boxWord(at.kind) === word) return true;
-      const kind = wordAttrs(word, at.node.textContent, state.doc);
+      const kind = wordAttrs(word, at.node.textContent, state.doc, callouts);
       if (!kind) return false;
       if (dispatch) dispatch(state.tr.setNodeMarkup(at.pos, undefined, { ...at.node.attrs, attrs: joined(kind, withoutKind(String(at.node.attrs.attrs))) }).scrollIntoView());
       return true;
@@ -273,7 +322,7 @@ export function setBox(word: string | null): Command {
       if (!text && n.isTextblock) text = n.textContent;
       return !text;
     });
-    const attrs = wordAttrs(word, text, state.doc);
+    const attrs = wordAttrs(word, text, state.doc, callouts);
     const wrapping = attrs && findWrapping(range, type, { attrs });
     if (!wrapping) return false;
     if (dispatch) dispatch(state.tr.wrap(range, wrapping).scrollIntoView());
@@ -281,10 +330,16 @@ export function setBox(word: string | null): Command {
   };
 }
 
-/** What the bar's Box offers (0498): no box, then each kind, by its word. */
-export const BOX_CHOICES: readonly { word: string | null; label: string }[] = [
-  { word: null, label: 'No box' },
-  ...(['note', 'tip', 'warning', 'caution', 'important'] as const).map((w) => ({ word: w, label: CALLOUTS[w].label })),
+/** What the bar's Box offers (0498): no box, then each kind, by its word; the callouts components add after Quarto's (0906). */
+export function boxChoiceList(callouts: Callouts = BUILT_IN_CALLOUTS): readonly { word: string | null; label: string }[] {
+  return [
+    { word: null, label: 'No box' },
+    ...callouts.kinds.map((k) => ({ word: k.name, label: k.label })),
+    ...OTHER_CHOICES,
+  ];
+}
+
+const OTHER_CHOICES: readonly { word: string; label: string }[] = [
   { word: 'theorem', label: 'Theorem' },
   { word: 'lemma', label: 'Lemma' },
   { word: 'corollary', label: 'Corollary' },
@@ -296,12 +351,15 @@ export const BOX_CHOICES: readonly { word: string | null; label: string }[] = [
   { word: 'epigraph', label: 'Epigraph' },
 ];
 
+/** What the bar's Box offers with Quarto's callouts alone. */
+export const BOX_CHOICES = boxChoiceList();
+
 /** The bar's choices for a box, each on where the cursor is in one of its kind. */
-export function boxChoices(): FormatBarChoice[] {
-  return BOX_CHOICES.map(({ word, label }) => ({
+export function boxChoices(callouts: Callouts = BUILT_IN_CALLOUTS): FormatBarChoice[] {
+  return boxChoiceList(callouts).map(({ word, label }) => ({
     id: word ?? 'none',
     label,
-    run: setBox(word),
+    run: setBox(word, callouts),
     active: (s: EditorState) => {
       const at = boxAt(s);
       return word === null ? !at : !!at && boxWord(at.kind) === word;

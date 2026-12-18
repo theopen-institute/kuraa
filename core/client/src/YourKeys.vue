@@ -8,8 +8,9 @@
 //   (0767), as a person's in People does: its key's first digits, its browsers, Remove… (RemoveDeviceDialog: one act,
 //   asked, named), and for this device what it signed; Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
-//   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
-//   browsers signing in there within it (0533: yourDevices.ts);
+//   0171), or a browser on a server (its sign-in approved here, 0170; the server made one of your devices, by name for
+//   yours with a role, else by its address: 0912, SignInOnServer), shown then as one row, the server's, with the
+//   browsers signing in there within it (0533: yourDevices.ts), its view offering Another browser… (Add a device… again);
 //   Sign out of this device… (0402) not here but beside You's name (0772: SettingsWindow); who else is signed in here,
 //   and signing someone in beside you, not here either (0690: the People menu);
 // - Your identity, beneath them (0484): its name and where it is kept (0772), its (?) saying its key's first
@@ -454,6 +455,14 @@ const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, s
 const facts = (d: DeviceRow) =>
   [d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
+/** Another browser on a server device (0912): Add a device… › A browser, on a server, where it was made, for a new link. */
+async function anotherBrowser() {
+  sub.value = 'add';
+  // After the subpanel's own watch, which starts it at a computer or phone.
+  await nextTick();
+  addKind.value = 'browser';
+}
+
 /** The device being removed, in RemoveDeviceDialog: a row, its browsers with it; or one browser of a server device's several. */
 const removing = shallowRef<DeviceRow | null>(null);
 async function removeIt(elsewhere: boolean): Promise<string | null> {
@@ -697,7 +706,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </div>
     </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" :given-address="serverAt" />
+      <SignInOnServer :person="person" :hub="hub" :given-address="serverAt" />
     </section>
 
     <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. The names alone
@@ -749,6 +758,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <div class="account-device-line">
           <span v-if="facts(shownDevice)" class="menu-facts">{{ facts(shownDevice) }}</span>
           <button v-if="!shownDevice.here" type="button" class="account-device-remove" :title="S.account.removeTitle(shownDevice.name)" :data-testid="`remove-device:${shownDevice.name}`" @click="removing = shownDevice; message = null">{{ S.account.remove }}</button>
+        </div>
+        <!-- A server device (0912): a new link there, for another browser, from Add a device… as it was made. -->
+        <div v-if="shownDevice.serverDevice" class="menu-actions">
+          <button type="button" data-testid="another-browser" @click="anotherBrowser">{{ S.account.anotherBrowser }}</button>
         </div>
         <!-- Several browsers signing in through one server (0533): each removed alone. -->
         <template v-if="shownDevice.browsers.length > 1">

@@ -9,13 +9,9 @@
 // files; its look is its own (`styles`, from styles.css, every class it draws starting "library-", beside feature-ui's
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, offer, SHELL_CITING, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
-import LibraryView from './LibraryView.vue';
-import NoteEditor from './NoteEditor.vue';
-import ItemPage from './ItemPage.vue';
-import FilePage from './FilePage.vue';
 import { NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
@@ -23,6 +19,12 @@ import { REFERENCE_SERVICE } from './contract.js';
 import { referenceService } from './reference-service.js';
 import { citing } from './citing.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const LibraryView = defineAsyncComponent(() => import('./LibraryView.vue'));
+const NoteEditor = defineAsyncComponent(() => import('./NoteEditor.vue'));
+const ItemPage = defineAsyncComponent(() => import('./ItemPage.vue'));
+const FilePage = defineAsyncComponent(() => import('./FilePage.vue'));
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M2.75 2.75h2.5v10.5h-2.5z', 'M6.25 2.75h2.5v10.5h-2.5z', 'M9.6 3.4l2.4-.65 2.7 10.1-2.4.65z'] };

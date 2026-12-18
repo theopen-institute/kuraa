@@ -1,6 +1,9 @@
 /* The file tree's look (0087; sealed, 0426 §3): every class starting "files-". */
 .files-tree-scroll { flex: 1; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .files-tree-space { flex: 1 0 48px; }
+/* Its files on their way (0911): quiet, and only after a moment, so a quick opening shows none. */
+.files-coming { margin: 0; padding: 6px 12px; color: var(--muted); animation: files-coming-in 0.2s 0.25s both; }
+@keyframes files-coming-in { from { opacity: 0; } to { opacity: 1; } }
 /* Where the rows start (TreeRow's indent): further in on a touch screen, clear of a phone's rounded corners (0780). */
 .files-tree { list-style: none; margin: 0; padding: 0; --files-tree-start: var(--sp-8); }
 @media (pointer: coarse) { .files-tree { --files-tree-start: var(--sp-16); } }

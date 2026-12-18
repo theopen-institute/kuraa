@@ -4,11 +4,13 @@
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "publish-", beside feature-ui's common ones).
 // dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { KURAA_PUBLICATIONS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
-import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const PublishDialog = defineAsyncComponent(() => import('./PublishDialog.vue'));
 
 /** Its surface's id: the feature's own. */
 const SURFACE = 'publish';

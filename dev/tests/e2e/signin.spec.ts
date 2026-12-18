@@ -6,12 +6,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { startHost } from '../../../core/host/test/kuraa-host.js';
 import { createPerson, readPerson } from '../../../core/host/src/peers/person.js';
-import { joinServer, startServer } from '../../../core/server/src/index.js';
+import { joinServer, startServer, type Mail } from '../../../core/server/src/index.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { KEYS } from './env.js';
 import { openSettings } from './settings.js';
@@ -174,5 +174,50 @@ test('someone with the app makes the server one of her devices, and signs in the
     await expect(add).toBeVisible();
   } finally {
     await close();
+  }
+});
+
+test('someone with only a browser makes an account from the sign-in page (0913)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const testnet = await createTestnet(3);
+  const mails: Mail[] = [];
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-e2e-server-'));
+  const server = await startServer({
+    data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never,
+    web: {
+      domain: 'localhost', behindProxy: true, port: await freePort(), staticDir: STATIC, name: 'Field server', serverDeviceTimings: TIMINGS,
+      accounts: { mailer: async (m) => void mails.push(m), keyFile: join(data, '..', `${basename(data)}-accounts.key`) },
+    },
+  });
+  try {
+    const origin = server.web!.origin;
+    const context = await browser.newContext();
+    const web = await context.newPage();
+    await withPasskeys(context, web);
+    await web.goto(`${origin}/auth/`);
+    // First time here, with no app and no invitation: an account, by an address proved and a passkey made.
+    await web.getByTestId('auth-new-account').click();
+    await expect(web.getByRole('heading', { name: 'Make an account on Field server' })).toBeVisible();
+    await web.getByTestId('auth-email').fill('bea@example.org');
+    await web.getByTestId('auth-send-passcode').click();
+    await expect.poll(() => mails.length).toBe(1);
+    const code = /\b(\d{3}) ?(\d{3})\b/.exec(mails[0]!.text)!;
+    await web.getByTestId('auth-passcode').fill(`${code[1]}${code[2]}`);
+    await web.getByTestId('auth-passcode-go').click();
+    await web.getByTestId('auth-name').fill('Bea');
+    await web.getByTestId('auth-make-account').click();
+    // Its recovery key, made in this browser, saved before anything else.
+    await web.getByTestId('auth-saved').check();
+    await web.getByTestId('auth-recovery-continue').click();
+    // Then as an invitation goes on: Kuraa got, and opened to sign in; no link here to come back by.
+    await expect(web.getByRole('heading', { name: 'Welcome, Bea' })).toBeVisible();
+    await expect(web.getByTestId('auth-open-in-kuraa')).toBeVisible();
+    await expect(web.getByText('This link keeps working')).toHaveCount(0);
+    const kept = JSON.parse(readFileSync(join(data, 'accounts.json'), 'utf8')) as { accounts: Record<string, { name: string; passkeys?: unknown[] }> };
+    expect(Object.keys(kept.accounts)).toEqual(['bea@example.org']);
+    expect(kept.accounts['bea@example.org']).toMatchObject({ name: 'Bea', passkeys: [expect.anything()] });
+  } finally {
+    await server.close();
+    await testnet.destroy();
   }
 });

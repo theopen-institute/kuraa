@@ -215,7 +215,9 @@ if (chosenMode === 'dev') {
   if (shared) {
     served.push('--workspaces', workspaces);
     // Their settings too, where the branch's pnpm dev can be given them (--settings); else it keeps its own beside the list.
-    if (readFileSync(join(wt.path, 'scripts', 'dev.ts'), 'utf8').includes("settings: { type: 'string' }")) served.push('--settings', join(workspaces, 'settings.json'));
+    // Its dev.ts where the branch keeps it: dev/scripts/ since 0886, scripts/ in a branch from before.
+    const devScript = [join(wt.path, 'dev', 'scripts', 'dev.ts'), join(wt.path, 'scripts', 'dev.ts')].find((p) => existsSync(p));
+    if (devScript && readFileSync(devScript, 'utf8').includes("settings: { type: 'string' }")) served.push('--settings', join(workspaces, 'settings.json'));
     else console.log(`[try] NOTE: this branch's pnpm dev cannot be given your settings: it keeps its own, in ${join(workspaces, '.kuraa-settings.json')}.`);
     // Said once, however many processes it has (tsx watch and the host it runs).
     if (servingNow(workspaces).length) {

@@ -11,7 +11,7 @@
 // list, its values pressed for a sheet of its fields (0546).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
@@ -542,11 +542,15 @@ test('a title being typed in a set stays as files arrive and how components stan
   await field.click();
   await field.pressSequentially('Half a ti');
   await field.evaluate((el) => ((el as HTMLInputElement & { marked?: boolean }).marked = true));
-  // Files arriving elsewhere in the workspace, as a copy brings them.
+  // Files arriving elsewhere in the workspace, as a copy brings them, its settings in `.kuraa/` among them: what makes
+  // the page ask how components stand again (0911).
   const from = asked;
+  const settings = join(E2E.dir, `.kuraa/arriving-${folder}.json`);
   for (let n = 0; n < 4; n++) expect((await doc(`arriving-${folder}/note-${n}.md`, `# Note ${n}\n`)).status).toBe(201);
+  writeFileSync(settings, '{}\n');
   await expect(page.getByTestId(`folder:arriving-${folder}`)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => asked, { timeout: 15_000 }).toBeGreaterThan(from);
+  rmSync(settings);
   // The same field, focused still, what was typed in it, nothing added.
   expect(await field.evaluate((el) => !!(el as HTMLInputElement & { marked?: boolean }).marked)).toBe(true);
   await expect(field).toBeFocused();

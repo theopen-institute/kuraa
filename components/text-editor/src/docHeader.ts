@@ -190,10 +190,19 @@ export function cursorOnOpening(view: EditorView, type: DocumentType): void {
   toTextEnd(view, block);
 }
 
-/** The last place text can be typed, in a text block, not before `from`; else the first after it. */
+/**
+ * The last place text can be typed, in a text block, not before `from`; else the first after it. Never in a code block
+ * where the text has another block to end in: there the cursor would hand the focus to its CodeMirror as the document
+ * opens, which takes it from the next click (one below the text, adding a paragraph, found nothing typed in it).
+ */
 function atTextEnd(doc: PMNode, from: number): Selection {
-  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
-  return end && end.from >= from ? end : (Selection.findFrom(doc.resolve(from), 1) ?? Selection.atStart(doc));
+  let end: Selection | null = null;
+  doc.nodesBetween(from, doc.content.size, (node, pos) => {
+    if (!node.isTextblock) return true;
+    if (!node.type.spec.code && pos + 1 >= from) end = TextSelection.create(doc, pos + 1 + node.content.size);
+    return false;
+  });
+  return end ?? Selection.findFrom(doc.resolve(from), 1) ?? Selection.atStart(doc);
 }
 
 /** To the text below the title, from the title (Return, Tab, ↓): the cursor at its start. */

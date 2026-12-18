@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-326 not decided and 414 left for later, in 353 records.
+327 not decided and 414 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 71
+- [Identity, keys and permissions](#identity-keys-and-permissions): 72
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2027,6 +2027,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
 - The checkpoint as the place a commit's policy line points into (0897): a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long.
+
+### [0912](0912-a-browser-on-a-server-made-from-your-devices.md) A browser on a server, made from Your devices alone
+
+*Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
+
+- Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
 ## Hosts, hubs and servers
 

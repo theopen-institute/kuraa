@@ -13,10 +13,9 @@ import { identityId, incept, move, resolve, resolveAll, rotate, vouchCounts, typ
 import { edSigner } from '../src/peers/keyKinds.js';
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, identitiesOf, policyInOrder, whoOf } from '../src/peers/who.js';
 import { movingOrder } from '../src/peers/policyOrder.js';
-import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -48,15 +47,14 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
   const laptop = crypto.keyPair(), phone = crypto.keyPair(), laptopDevice = crypto.keyPair(), phoneDevice = crypto.keyPair();
   const boKey = crypto.keyPair(), boDevice = crypto.keyPair();
   const who = [...events(ada), ...events(bo), ...events(cy), stated(laptop, ada, 'Ada'), stated(phone, ada, 'Ada'), signs(laptopDevice, laptop), signs(phoneDevice, phone)];
-  const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop);
-  const start = startAfter(WS, genesis, laptop);
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
   // Ada's phone, stolen, lets Bo in (her laptop saw it), then Cy (it did not).
-  const toBo = makeOp(WS, member(bo), [start.id], phone);
+  const toBo = makeOp(WS, member(bo), [genesis.id], phone);
   const toCy = makeOp(WS, member(cy), [toBo.id], phone);
-  const ops = [genesis, start, toBo, toCy].map((e) => record(e));
+  const ops = [genesis, toBo, toCy].map((e) => record(e));
   const honest = revokedBy(phone, ada, laptopDevice, [toBo.id]);
   /** In the base's order as given (the thief's operations appended before the revocations), or with none (movingOrder). */
-  const has = (records: MemberRecord[], p: Person, base = true) => policyInOrder(base ? records : movingOrder(records, WS), WS, start.id).groups.get(WORKSPACE)!.has(p.id);
+  const has = (records: MemberRecord[], p: Person, base = true) => policyInOrder(base ? records : movingOrder(records, WS), WS, genesis.id).groups.get(WORKSPACE)!.has(p.id);
 
   it('cuts what the revoker had not seen, though the thief passes the same revocation on with all it did', () => {
     expect(has([...who, ...ops, honest], cy)).toBe(false);
@@ -75,7 +73,7 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
     const all = [...records, stated(boKey, bo, 'Bo'), signs(boDevice, boKey), revokedBy(phone, bo, boDevice, [toCy.id], [theirs])];
     const ids = identitiesOf(all);
     const w = whoOf(all, ids);
-    const cut = cutKeysOf(all, ids, w, policyInOrder(all, WS, start.id)).get(hex(phone));
+    const cut = cutKeysOf(all, ids, w, policyInOrder(all, WS, genesis.id)).get(hex(phone));
     expect(cut?.person).toBe(ada.id);
     expect(cut?.commits).toEqual([mine]);
   });
@@ -86,17 +84,16 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
       const ws = (await id.found()).id;
-      const genesis = makeOp(ws, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop);
-      const start = startAfter(ws, genesis, laptop);
-      await id.setPin(start.id);
+      const genesis = makeOp(ws, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
+      await id.setPin(genesis.id);
       // The stolen phone lets Dee in beside Bo: ordered before Ada's revocation, which had not seen it (by ID, linearOrder).
-      const toBo = makeOp(ws, member(bo), [start.id], phone);
+      const toBo = makeOp(ws, member(bo), [genesis.id], phone);
       let toDee: PolicyEntry, dee: Person;
       do {
         dee = person();
-        toDee = makeOp(ws, member(dee), [start.id], phone);
+        toDee = makeOp(ws, member(dee), [genesis.id], phone);
       } while (toDee.id > toBo.id);
-      const list = [...[ada, bo, dee].flatMap((p) => events(p, ws)), stated(laptop, ada, 'Ada', ws), stated(phone, ada, 'Ada', ws), signs(phoneDevice, phone, ws), ...[genesis, start, toBo, toDee].map((e) => record(e, ws)), revokedBy(phone, ada, laptopDevice, [toBo.id], [], ws)];
+      const list = [...[ada, bo, dee].flatMap((p) => events(p, ws)), stated(laptop, ada, 'Ada', ws), stated(phone, ada, 'Ada', ws), signs(phoneDevice, phone, ws), ...[genesis, toBo, toDee].map((e) => record(e, ws)), revokedBy(phone, ada, laptopDevice, [toBo.id], [], ws)];
       // Passed on by a device not yet known to be Ada's: cut by the order alone, Dee before it.
       expect((await id.policy(list)).groups.get(WORKSPACE)!.has(dee.id)).toBe(true);
       // Then its key comes, Ada's: her word, by what it had seen.
@@ -216,7 +213,7 @@ describe('records judged from a device out (0792, A2)', () => {
     const m = vouchMessage(hex(key), p.id, 'Ada', false, 'cd'.repeat(32));
     const vouch = signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'Ada', proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), box: 'cd'.repeat(32) }, device);
     expect(judge(vouch, standing())).toBe('take');
-    const genesis = makeOp(ws, { t: 'genesis', admins: [p.id], legacy: false }, [], key);
+    const genesis = makeOp(ws, { t: 'genesis', state: firstState(p.id) }, [], key);
     expect(judge(signRecord({ kind: 'policy', workspace: ws, subject: genesis.id, op: genesis.op, parents: genesis.parents, signer: genesis.signer, proof: genesis.proof }, device), standing())).toBe('take');
     // Not what the device says of its own (its secret, its name for the workspace): refused, as before.
     expect(judge(signRecord({ kind: 'secret', workspace: ws, subject: 'ee'.repeat(32) }, device), standing())).toBe('refuse');

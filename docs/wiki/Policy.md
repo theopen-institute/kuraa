@@ -51,7 +51,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 
 | In the app, or `pnpm host` | The operation |
 | --- | --- |
-| Making a workspace | `genesis`: its first admin, the owner; and straight after it its `start` (below), which the policy is judged from. Every invite link carries the start, so a device joins only the workspace it was invited to |
+| Making a workspace | `genesis`: the policy as its founder signs it, its owner and one admin, which the policy is judged from ([0915](../decisions/0915-the-genesis-carries-its-state.md)). Every invite link carries it, so a device joins only the workspace it was invited to |
 | Someone joining by an invite link | `admit`, by the device that let them in, then their own `join` |
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
@@ -133,7 +133,7 @@ and gossiped as any record.
   written on top of a chain that waits.
 - **A workspace from before** ([0504](../decisions/0504-the-policy-settled.md)'s base): the owner's device places
   what the base had settled, in the base's order, in its first checkpoint, so what counted counts, and every
-  device drops the base's store. A new workspace's first checkpoint places its genesis and start. A device still
+  device drops the base's store. A new workspace's first checkpoint places its genesis. A device still
   joining reads the chain as the records come.
 
 **Commits name the policy they were made under.** A signed commit carries a `Kuraa-Policy` trailer: the
@@ -149,7 +149,7 @@ that is not placed yet (parents first, then by ID), so that a change takes effec
 place once it is placed. Going through it, every device does the same:
 
 1. **Which count at all.** The signature is good, the key is a person's as the records before it in the
-   order say (or a server's own, for its own join), and the operation descends from the start the device is
+   order say (or a server's own, for its own join), and the operation descends from the genesis the device is
    pinned to. An operation that reaches the order before one of its parents waits until right after the last
    of them, the same on every device; one whose parents never come is left out. A key revoked cuts off only
    what comes after that in the order; a dropped key's operations after its drop count for nothing. A key
@@ -160,7 +160,7 @@ place once it is placed. Going through it, every device does the same:
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](Policy-in-full.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
-   made an admin of (and those its start names) and the spaces made are as far as the order has come, never
+   made an admin of (and those its genesis names) and the spaces made are as far as the order has come, never
    what comes after. A change about someone who was ever an admin (or the owner) counts only from the owner
    or that person themselves.
 3. **Two changes made apart are simply ordered.** Ada, an admin, adds Bo to the editors while the owner,
@@ -215,30 +215,21 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.
 
-## One set of rules, from a start
+## One set of rules, from the genesis
 
-Every workspace is judged from its **start** ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)),
-by one set of rules: those above, with no version to judge by. A start is a policy operation its owner signs: the
-policy as it stands (owner, groups, permissions, spaces, servers, keys dropped and their cutoffs, those taken out,
-publications). A device pins it as it pins a genesis: what came before is not judged
-again, and only what comes after is. A new workspace has one straight after its genesis, its owner its one admin.
+Every workspace is judged from its **genesis**, by one set of rules: those above, with no version to judge by
+([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). The genesis carries the policy as its
+founder signs it ([0915](../decisions/0915-the-genesis-carries-its-state.md)): owner, groups, permissions, spaces,
+servers, keys dropped and their cutoffs, those taken out, publications, sealed or not. A new workspace's names its
+owner as its one admin and nothing else; one founded again (a claim, [0753](../decisions/0753-recovery-made-simple.md))
+says the permissions and spaces as they were. A device pins the genesis, and every invite link names it: nothing else
+counts, and no genesis is judged against another.
 
-Workspaces from before had theirs made by their owner's device in the release that brought starts, which judged their
-whole history by the rules of its time, versions 12 to 22, once. Those rules are gone since
-([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md), step 5), so a device pinned to a genesis
-judges nothing before a start, and follows one only where its own copy says, without judging, that it is the owner's:
-it goes on from the genesis the device is pinned to, is signed by a key the records say is the person that genesis names
-as owner, who keeps the place in it; no `owner` operation could have changed the owner before it; its key was neither
-dropped by its owner nor by itself; and every key the owner dropped before it is still out in it. Otherwise the device
-is let in again by a link made under the start, as anyone new. Of two starts, every device pins the one of the lower
-ID. Invite links made before a start let no one in.
-
-**A workspace never started** (its owner's device never ran that release) waits for its owner: nothing under its
-genesis is judged, and nothing about who is in it can change. Its owner's device offers **Claim ownership…** in Workspace
-settings › People ([0753](../decisions/0753-recovery-made-simple.md)): the workspace begun again from nothing, its genesis made again and a start after it, its owner its
-one admin, and a new secret; its files, their history and who signs with which key stay, and the others come back by a
-link. Anyone else is told it waits for its owner, or claims it
-([0688](../decisions/0688-a-workspace-founded-again.md)), from nothing too.
+**A workspace from before 0.34** began with a genesis naming its owner and, after it, a fresh start saying its policy
+(0712), which every device followed. The start is its genesis now: read with its state and no parents, under its own ID,
+so links and commits naming it still do. Each device moves what it is pinned to from the old genesis to that start once,
+as the workspace opens, by the rule it followed it by; a device pinned to an old genesis with no start to follow reads
+it as its owner alone, and judges what followed it by today's rules.
 
 The version of the protocol devices speak to each other, which each says in its hello, is another thing.
 

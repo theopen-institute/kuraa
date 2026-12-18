@@ -21,17 +21,16 @@ import { isHexKey } from './shapes.js';
 import { PolicyWaiting, type PolicyWait } from './policyWaiting.js';
 import { decodeLink } from './invite.js';
 import { awaitingHistory } from '../base/historyAwaited.js';
-import type { MemberRecord } from './records.js';
+import { policyEntry, type MemberRecord } from './records.js';
 
 /** How long a server may not hold this device's work before it is no longer relied on to pass work on (0112). */
 const SERVER_BEHIND_MS = 10 * 60_000;
 /**
- * The policy operations on record held whole (rootedOps), a fresh start (`start`) by the genesis it goes on from, not
- * its parents (0819): since 0712 a start is followed without judging what came before it, which a device may have let
- * go of (0737, 0747). Else a device holding no more than the base's order carries waited for ever on work naming it.
+ * The policy operations on record held whole (rootedOps), each as judging reads it (policyEntry): a start from before
+ * is a genesis, whole by itself (0915; 0819: what came before it a device may have let go of).
  */
 export function wholeOps(records: readonly MemberRecord[]): Set<string> {
-  return rootedOps(records.filter((r) => r.kind === 'policy').map((r) => ({ id: r.subject, parents: r.op?.t === 'start' ? [r.op.from] : (r.parents ?? []) })));
+  return rootedOps(records.filter((r) => r.kind === 'policy').map((r) => ({ id: r.subject, parents: policyEntry(r).parents })));
 }
 
 /**

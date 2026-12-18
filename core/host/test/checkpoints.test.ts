@@ -8,9 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { firstState } from '../src/peers/start.js';
 import { checkpointId, checkpointsOf, readChain, nextCheckpoint, type Checkpoint } from '../src/peers/checkpoints.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
@@ -23,7 +22,7 @@ const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 /** A device: its own key and the key it signs operations with. */
 interface Device { device: Key; signing: Key }
 
-/** A workspace with its genesis and start (0712) by the owner's first device, and people with devices of their own. */
+/** A workspace with its genesis by the owner's first device, and people with devices of their own. */
 function history() {
   const persons = new Map<string, string>();
   const entries: PolicyEntry[] = [];
@@ -51,9 +50,8 @@ function history() {
     return { id, key: device(), device };
   };
   const O = person();
-  const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  const start = add({ t: 'start', from: genesis.id, state: firstState(O.id) }, O.key);
-  pin = start.id;
+  const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
+  pin = genesis.id;
   /** A checkpoint record by `d`, saying `previous` and `placed`; kept among the records unless `keep` is false. */
   const checkpoint = (previous: string | null, placed: string[], d: Device, keep = true) => {
     const r = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(previous, placed), placed, ...(previous ? { previous } : {}), at: at() }, d.device);
@@ -81,7 +79,7 @@ function history() {
   };
   /** Someone let in by a link of `granter`'s (admitted by their device, then their join): the admit and the join. */
   const letIn = (granter: Device, who: { key: Device }, parents?: string[]) => {
-    const j = joinOp(WS, start.id, { signer: hex(who.key.signing), granter: granter.signing, link: crypto.randomBytes(8).toString('hex'), role: 'member', once: false, issuer: hex(granter.signing) });
+    const j = joinOp(WS, genesis.id, { signer: hex(who.key.signing), granter: granter.signing, link: crypto.randomBytes(8).toString('hex'), role: 'member', once: false, issuer: hex(granter.signing) });
     const admit = add({ t: 'admit', link: j.link, key: hex(who.key.signing) }, granter, parents);
     const joined = add(j, who.key, [admit.id]);
     return { admit, joined };
@@ -89,7 +87,7 @@ function history() {
   const keyOf = (e: PolicyEntry) => `p:${e.id}`;
   const keysOf = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [keyOf(x.admit), keyOf(x.joined)];
   const ids = (c: Checkpoint[]) => c.map((x) => x.id);
-  return { entries, records, add, person, O, genesis, start, read, judge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
+  return { entries, records, add, person, O, genesis, read, judge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
 }
 const opsOf = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy').map((r) => r.subject);
 const subject = (r: MemberRecord) => r.subject;
@@ -160,8 +158,8 @@ describe('the policy settled by checkpoints (0903)', () => {
     const cy = h.person();
     const c0 = h.next(h.O.key)!;
     // Each of the owner's devices lets one person in, apart from the other, and writes a checkpoint from c0.
-    const boIn = h.letIn(h.O.key, bo, [h.start.id]);
-    const cyIn = h.letIn(phone, cy, [h.start.id]);
+    const boIn = h.letIn(h.O.key, bo, [h.genesis.id]);
+    const cyIn = h.letIn(phone, cy, [h.genesis.id]);
     const a = h.checkpoint(c0.subject, h.keysOf(boIn), h.O.key);
     const b = h.checkpoint(c0.subject, h.keysOf(cyIn), phone);
     const tie = h.read();
@@ -234,7 +232,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     // From before its revocation, the phone builds a longer chain of its own, placing what it likes: with the records
     // saying its key is cut (ctx.cutKey, as who.ts says it on every device), the laptop's shorter chain is read.
     const dee = h.person();
-    const deeIn = h.letIn(phone, dee, [h.start.id]);
+    const deeIn = h.letIn(phone, dee, [h.genesis.id]);
     const p1 = h.checkpoint(c1.subject, [h.keyOf(deeIn.admit)], phone);
     const p2 = h.checkpoint(p1.subject, [h.keyOf(deeIn.joined)], phone);
     const p3 = h.checkpoint(p2.subject, h.keysOf(cyIn), phone);

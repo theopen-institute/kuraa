@@ -5,7 +5,7 @@ area: people
 # 0899 · What the policy audit of 18 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0903](0903-the-policy-settled-by-checkpoints.md).
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md) and [0915](0915-the-genesis-carries-its-state.md).
 <!-- /made -->
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
@@ -177,6 +177,8 @@ carry; the last two follow.
   `droppedByOwner`, `Policy.waiting` and `start.ts` but `firstState` go. A workspace from before is read as one (a
   genesis followed by its followed start is the new genesis), `TRANSITION(0899, until 0.36)`. Founding again makes the
   one record. A protocol bump.
+  - *Built, 2026-12-18, in [0915](0915-the-genesis-carries-its-state.md): the genesis carries its state; a workspace
+    from before read as one, its pin carried to the start it followed; the floor at 31.*
 - **R5. The removal carries the secret (B4).** A `revoke` or `drop` that takes a device, person or server out carries
   the new secret sealed to each remaining member's box key (0702's statements name them), in the same signed
   operation, ordered with it: which secret counts is which removal counts. The `secret` and `rekey` kinds,

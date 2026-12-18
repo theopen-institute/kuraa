@@ -142,9 +142,9 @@ export function serverHealth(ds: Device[]): NonNullable<Device['health']> | null
 export const youOwn = (i: Info) => !!i.people?.people.some((p) => p.you && (p.role === 'owner' || p.id === i.people?.owner));
 /**
  * Whether Claim ownership… is offered among Workspace settings' commands (0753, 0876): to anyone with a copy that syncs
- * but its owner, who has nothing to claim (0902); a workspace waiting to begin again offers it in People, with why.
+ * but its owner, who has nothing to claim (0902).
  */
-export const mayClaim = (i: Info) => !!i.people && !youOwn(i) && !i.waiting;
+export const mayClaim = (i: Info) => !!i.people && !youOwn(i);
 
 /** Whether you may invite here: an admin, or anyone where there is no policy yet. */
 export const isAdmin = (i: Info) => i.people?.admin ?? true;

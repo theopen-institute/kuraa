@@ -22,11 +22,10 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
-import { foundedState } from './start.js';
 import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
-import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
@@ -35,7 +34,7 @@ import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { recordOrder, startFrom, type SettledRecords } from './policyOrder.js';
+import { recordOrder, type SettledRecords } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
@@ -740,75 +739,26 @@ export class Identity {
 
   // The policy (policy.ts, 0066) -----------------------------------------------
 
-  /**
-   * Where this workspace's policy begins here (0746): from the genesis this device keeps (what it trusts: made here, or
-   * named by the link it joined by), the fresh start every device follows as the records say (policyOrder.ts,
-   * startFrom); else the genesis. Null: none kept (one from before). What is
-   * kept may still name a start (a link's): it goes on from that start's genesis once the
-   * records hold both and whose key signed it is known; a device still taking records in keeps to it meanwhile (0737).
-   */
-  async pin(): Promise<string | null> {
-    const kept = await this.settings.pin();
-    const ws = kept ? await this.workspace() : null;
-    if (!kept || !ws) return kept;
-    return (await this.pinOf(await this.records(), ws.id, kept)).pin;
+  /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
+  pin(): Promise<string | null> {
+    return this.settings.pin();
   }
 
-  /** Where the policy begins, and the genesis it goes on from where the records say it (null: as kept): worked out once for the same records. */
-  private async pinOf(records: MemberRecord[], workspace: string, kept: string): Promise<{ pin: string; genesis: string | null }> {
-    const key = `${kept}\0${this.listKey(records)}`;
-    if (this.pinMemo?.key === key) return this.pinMemo.value;
-    const ops = records.filter((r) => r.kind === 'policy' && r.workspace === workspace);
-    const at = ops.find((r) => r.subject === kept);
-    const from = at?.op?.t === 'genesis' ? kept : at?.op?.t === 'start' ? at.op.from : null;
-    const isGenesis = !!from && ops.some((r) => r.subject === from && r.op?.t === 'genesis');
-    const known = at?.op?.t !== 'start' || !!(await this.who(records)).personOf.get(at.signer!);
-    const value = from && isGenesis && known ? { pin: startFrom(records, workspace, from), genesis: from } : { pin: kept, genesis: null };
-    this.pinMemo = { key, value };
-    return value;
-  }
-
-  private pinMemo: { key: string; value: { pin: string; genesis: string | null } } | null = null;
-
-  /** Keep the genesis (or a link's start) this device trusts: made or founded here, joined by a link (pin). */
+  /** Keep the genesis this device trusts: made or founded here, or named by the link it joined by (pin). */
   async setPin(genesis: string): Promise<void> {
-    // A start (one made here, or a link's) kept as the genesis it goes on from, where the records say it already (0746).
-    const ws = await this.workspace();
-    const at = ws ? await this.pinOf(await this.records(), ws.id, genesis) : { pin: genesis, genesis: null };
-    await this.settings.setPin(at.genesis ?? genesis);
-    // This device's own doing, not a move for followStart to say: where the policy begins now (a founder's own start
-    // said as a move had its node look for its devices anew, for nothing).
-    this.pinSaid = at.pin;
+    await this.settings.setPin(genesis);
   }
 
   /**
    * Whether this copy can take no part in the workspace, so the UI suggests claiming it (0138, 0740; since 0753 it gates
    * nothing): this device is out of the workspace (its key dropped, or its person taken out), and its key is still this
-   * person's (a computer taken from them is not urged to). Or (mayBeginAgain) the workspace waits for this person, its
-   * owner, to begin it again.
+   * person's (a computer taken from them is not urged to).
    */
   async mayFoundAlone(person: string, key: KeyPair): Promise<boolean> {
     if (!(await this.workspace()) || !(await this.pin())) return false;
-    if (await this.mayBeginAgain(person, key)) return true;
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!(await this.removed()).includes(self)) return false;
     return (await this.who(await this.records())).personOf.get(key.publicKey.toString('hex'))?.key === person;
-  }
-
-  /**
-   * Whether this person may begin the workspace again (0712, step 5): it was never started, so it is judged no more
-   * (Policy.waiting), and they are its owner, as its genesis names them, signing with a key of theirs; and no start of
-   * it is on record here (one this device does not follow: it is let in again by a link, not begun apart from it).
-   */
-  async mayBeginAgain(person: string, key: KeyPair): Promise<boolean> {
-    const ws = await this.workspace();
-    const pin = await this.pin();
-    if (!ws || !pin) return false;
-    const records = await this.records();
-    const policy = await this.policy(records);
-    if (!policy.waiting || !policy.isOwner(person)) return false;
-    if (records.some((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)) return false;
-    return (await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key === person;
   }
 
   /**
@@ -818,14 +768,13 @@ export class Identity {
    * signs with which key (signs, vouches, key events) kept. The devices of the old workspace never take it: a device in
    * it leaves it first (Host.fork), and they hold it out.
    *
-   * Anyone with a copy may: it reaches no one who does not join it. `swap`, the owner whose place this person says is
-   * theirs (reclaiming, 0753's layer 1): wherever a permission or space named them, it names this person; null, nothing
-   * swapped. A workspace waiting for its owner (0712, step 5) starts from nothing, its old policy judged no more.
-   * Its genesis.
+   * Anyone with a copy may: it reaches no one who does not join it. `state`, what its genesis carries (founding.ts,
+   * foundedState: the permissions and spaces as they were, the owner whose place this person says is theirs named as
+   * them, 0753's layer 1; a copy with no policy, nothing but this person). Its genesis.
    */
-  async forkUnder(person: string, key: KeyPair, swap: string | null): Promise<string> {
+  async forkUnder(person: string, key: KeyPair, state: GenesisState): Promise<string> {
     if (!(await this.workspace())) throw new Error('This repository is not a workspace shared between devices');
-    return this.beginAgain(person, key, swap);
+    return this.beginAgain(person, key, state);
   }
 
   /**
@@ -854,14 +803,8 @@ export class Identity {
     });
   }
 
-  /**
-   * The workspace begun again here, this person its owner (fork): a new genesis, and its start
-   * saying the permissions and spaces as they were (`swap`, whose place they take, given to this person), or nothing
-   * where the old policy was judged no more (0712, step 5: waiting). Its genesis.
-   */
-  private async beginAgain(person: string, key: KeyPair, swap: string | null): Promise<string> {
-    const old = await this.policy();
-    const state = foundedState(old, person, swap);
+  /** The workspace begun again here, this person its owner (fork): a new genesis carrying `state`. Its genesis. */
+  private async beginAgain(person: string, key: KeyPair, state: GenesisState): Promise<string> {
     await this.letGoOfPolicy();
     await this.newSecret();
     await this.secret.applySecret();
@@ -1360,53 +1303,6 @@ export class Identity {
   unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
     return this.inviting.unlinkStale(key, now);
   }
-
-  /**
-   * Keep only the genesis here, and say whether where the policy begins moved since last asked (0746), for the caller to
-   * take the members and topics again: the start followed is the records' to say (pin), never kept. A start named by the
-   * link this device joined by is kept as the genesis it goes on from once the records hold both and whose key signed it
-   * is known (until a link names the genesis itself: 0899, R4). Each start not followed, and why, said once.
-   */
-  async followStart(log: (m: string) => void): Promise<boolean> {
-    const ws = await this.workspace();
-    const kept = await this.settings.pin();
-    if (!ws || !kept) return false;
-    const records = await this.records();
-    const { pin, genesis } = await this.pinOf(records, ws.id, kept);
-    if (genesis) {
-      const unsaid = records.some((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === genesis && r.subject !== pin && !this.notFollowedSaid.has(r.subject));
-      if (unsaid) {
-        startFrom(records, ws.id, genesis, (start, why) => {
-          if (this.notFollowedSaid.has(start)) return;
-          this.notFollowedSaid.add(start);
-          log(start === kept ? `peers: the fresh start this device followed is not one to follow (${why}): back to the workspace's genesis` : `peers: a fresh start of this workspace's policy not followed: ${why}`);
-        });
-      }
-      // The link's start kept as its genesis, as a founder's own is (setPin): the same `kuraa.genesis` on every copy.
-      if (genesis !== kept) await this.settings.setPin(genesis);
-    }
-    const before = this.pinSaid ?? kept;
-    this.pinSaid = pin;
-    return pin !== before;
-  }
-
-  /**
-   * Whose a fresh start of this workspace on record but not followed names its owner (0747): of those from where the
-   * policy begins (its genesis, as it waits), the least ID's, as every device would follow it. Null: none.
-   */
-  async startNotFollowed(): Promise<string | null> {
-    const ws = await this.workspace();
-    const pin = await this.pin();
-    if (!ws || !pin) return null;
-    const start = (await this.records())
-      .filter((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)
-      .sort((a, b) => (a.subject < b.subject ? -1 : 1))[0];
-    return start?.op?.t === 'start' ? start.op.state.owner || null : null;
-  }
-
-  /** Where the policy began when followStart or setPin last said (undefined: neither yet, so as kept); the starts not followed, said. */
-  private pinSaid: string | undefined = undefined;
-  private readonly notFollowedSaid = new Set<string>();
 
   /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */
   admit(link: string, signer: string, key: KeyPair): Promise<void> {

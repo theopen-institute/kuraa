@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { hashedPath } from '../src/peers/policy.js';
-import { makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { evaluate, startAfter } from './policyOf.js';
+import { makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -17,7 +17,7 @@ function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const now = () => evaluate(entries, { workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const now = () => evaluate(entries, { workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const add = (op: PolicyOp, key: Key, parents?: string[]) => {
     const e = makeOp(WS, op, parents ?? (op.t === 'genesis' ? [] : now().heads), key);
     entries.push(e);
@@ -29,7 +29,7 @@ function history() {
     return p;
   };
   const O = person();
-  entries.push(startAfter(WS, add({ t: 'genesis', admins: [O.id], legacy: false }, O.key), O.key));
+  add({ t: 'genesis', state: firstState(O.id) }, O.key);
   return { now, add, person, O };
 }
 

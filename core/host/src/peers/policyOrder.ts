@@ -5,10 +5,7 @@ import { identitiesOf, personOfKey, policyInOrder, whoOf, type Who } from './who
 import type { Policy } from './policy.js';
 import { linearOrder, type PolicyContext } from './judging.js';
 import { policyEntry, recordKey, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
-import type { PolicyEntry } from './policyOps.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint } from './checkpoints.js';
-import { pastOf, whyNotFollow } from './start.js';
-import { opCounts } from './cuts.js';
 
 /**
  * The records the order holds: the policy's operations, and who is who as it reads them; and the marks that a secret
@@ -17,44 +14,16 @@ import { opCounts } from './cuts.js';
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'rekey']);
 
 /**
- * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device follows
- * (startFrom).
+ * What an order begins its policy with: the genesis in it. TRANSITION(0915, until 0.36): a workspace from before holds
+ * a genesis of the old form and the start its devices followed, its genesis now (readEntry): the start of the least ID
+ * from the first genesis, else that genesis.
  */
 export function pinIn(records: MemberRecord[], workspace: string): string | null {
-  const genesis = records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
-  return genesis && startFrom(records, workspace, genesis);
-}
-
-/**
- * Where a policy begins, from `genesis`, as `records` say (0746): the fresh start from it that is one to follow
- * (0712: start.ts, whyNotFollow), of the least ID of those that are, so every device has the same; else the genesis.
- * One answer for an order (pinIn) and the device (Identity.pin) alike: the device keeps only the genesis it trusts,
- * never which start it follows. `why` hears each start not followed, and why.
- */
-export function startFrom(records: MemberRecord[], workspace: string, genesis: string, why?: (start: string, reason: string) => void): string {
-  const starts = records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'start' && r.op.from === genesis).sort((a, b) => (a.subject < b.subject ? -1 : 1));
-  if (!starts.length) return genesis;
-  const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
-  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis, why && ((reason) => why(r.subject, reason))));
-  return start?.subject ?? genesis;
-}
-
-/**
- * Whether a fresh start from `pin` is one to follow, as `records` say (start.ts, whyNotFollow): its signer by the
- * statements on record, a drop's by every vouch (whose word it was, a statement or not: a drop only shuts out).
- */
-export function followable(records: MemberRecord[], entries: PolicyEntry[], e: PolicyEntry, pin: string, why?: (reason: string) => void): boolean {
-  const ids = identitiesOf(records);
-  const stated = whoOf(records, ids);
-  const vouched = whoOf(records, ids, false);
-  // Its signer's person as the start was made (0746): a key revoked since still signed it as theirs where its revokers
-  // had seen it (0708: cuts.ts, opCounts), as any operation of theirs before counts. Else a start followed, its key
-  // revoked later (a laptop lost), was followed no more, the workspace waiting, and everyone in it out.
-  const cut = stated.personOf.has(e.signer) ? undefined : stated.cut.get(e.signer);
-  const signer = stated.personOf.get(e.signer)?.key ?? (cut && opCounts(cut, e.id, (h) => pastOf(entries, h)) ? cut.person : null);
-  const reason = whyNotFollow(entries, e, signer, pin, (x) => personOfKey(vouched, x.signer));
-  if (reason) why?.(reason);
-  return reason === null;
+  const ops = records.filter((r) => r.kind === 'policy' && r.workspace === workspace);
+  const genesis = ops.find((r) => r.op?.t === 'genesis')?.subject ?? null;
+  if (!genesis) return null;
+  const starts = ops.filter((r) => r.op?.t === 'start' && r.op.from === genesis).map((r) => r.subject).sort();
+  return starts[0] ?? genesis;
 }
 
 /** The policy as the records in one order make it (who.ts, policyInOrder), from what it begins with (pinIn). */

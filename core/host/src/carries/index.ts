@@ -4,15 +4,18 @@
 import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
 import checkpointFromBase from './checkpoint-from-base.js';
+import genesisFromStart from './genesis-from-start.js';
 import gitHelperGone from './git-helper-gone.js';
 import settingsSealed from './settings-sealed.js';
 import workspaceSealed from './workspace-sealed.js';
 
+// The pin moved (genesisFromStart) before the first checkpoint is carried from the base: it reaches the pin.
 export const CARRIES: readonly AnyCarry[] = [
   settingsSealed,
   workspaceSealed,
   gitHelperGone,
   backupXwingNamed,
+  genesisFromStart,
   checkpointFromBase,
 ];
 

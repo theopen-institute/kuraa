@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-329 not decided and 419 left for later, in 356 records.
+330 not decided and 420 left for later, in 357 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 75
+- [Identity, keys and permissions](#identity-keys-and-permissions): 77
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2050,6 +2050,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0914-a-workspace-unsealed-by-its-owners-choice.md#later)):
 
 - 0778's step 4, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this record's (1) and (3), and the tests that try it.
+
+### [0915](0915-the-genesis-carries-its-state.md) The genesis carries its state
+
+*Not decided* ([Not decided](0915-the-genesis-carries-its-state.md#not-decided)):
+
+- Whether a workspace never started, read now from its old genesis with its owner alone, should rather be begun again by its owner as 0712 step 5 had it.
+
+*Later* ([Later](0915-the-genesis-carries-its-state.md#later)):
+
+- The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36.
 
 ## Hosts, hubs and servers
 

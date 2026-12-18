@@ -250,11 +250,9 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
-blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People (where the start it waits on was yours, People says
-Kuraa no longer counts you its owner and offers **Claim ownership…** too; if you claimed it on another device already, take
-an invite link from there instead, as a claim made here would be a second beginning of it,
-[0813](../decisions/0813-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
+blocked from here, as it signs with the same key. A computer removed from its workspace has **Join again…** beside the
+message in People
+([0813](../decisions/0813-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
@@ -356,8 +354,7 @@ it was made, as the lost device had them too. Where the device keeping your iden
 never made (someone with its key moving it to a key of theirs), it does not follow: it keeps the key, and You says so,
 with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
-([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. A
-workspace made before 0.29 that waits for you, its owner, to begin it again offers **Claim ownership…**. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,

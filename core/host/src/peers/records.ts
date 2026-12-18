@@ -47,7 +47,7 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
-import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { entrySigned, readEntry, signedOp, type PolicyEntry, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
@@ -75,7 +75,8 @@ export interface MemberRecord {
   /** revoke-key: the policy operations its maker's device had: those the key signed among them still count (0072). ack: the policy operations its maker's device holds (all they descend from too). */
   policyHeads?: string[];
   /** policy: the operation (policy.ts), the operations its maker had seen, and the signing key that signed it (`proof`). */
-  op?: PolicyOp;
+  /** The operation, as its signer made it (SignedOp: a form from before too, read as today's by policyEntry). */
+  op?: SignedOp;
   parents?: string[];
   signer?: string;
   /** signs: the signing key's signature (signsMessage); vouch, revoke-key: the person's (vouchMessage, revokeKeyMessage). Hex. */
@@ -253,8 +254,10 @@ export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
 /** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing): any member may pass it on. */
 export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
 
-/** A policy record's operation, as policy.ts takes it. */
-export const policyEntry = (r: MemberRecord): PolicyEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
+/** A policy record's operation as it was signed (its hash and signature checked on it). */
+export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
+/** A policy record's operation, as policy.ts takes it (readEntry: a form from before read as today's, 0915). */
+export const policyEntry = (r: MemberRecord): PolicyEntry => readEntry(signedEntry(r));
 
 export function signRecord(r: Omit<MemberRecord, 'v' | 'sig' | 'by' | 'at'> & { at?: number }, key: SigningKey): MemberRecord {
   const body = { v: 1 as const, ...r, by: key.publicKey.toString('hex'), at: r.at ?? Date.now() };
@@ -337,7 +340,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
   anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
-  anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
+  anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
 
@@ -372,7 +375,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
-  if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
+  if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
   return rec;
 }
 

@@ -17,7 +17,7 @@ import sodium from 'sodium-universal';
 import fc from 'fast-check';
 import Corestore from 'corestore';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
@@ -27,7 +27,7 @@ import { bindLog, BLOCK, blocksOf, NoKey, SEALED_SPACES, SealedPacks, SpaceSeali
 import type { BoxPair } from '../src/peers/spaceKeys.js';
 import { makeEpochKey, type EpochKey } from '../src/signer.js';
 import { repositoryAt } from '../src/repositoryAt.js';
-import { evaluate, startAfter } from './policyOf.js';
+import { evaluate } from './policyOf.js';
 import { xwingMake } from '../src/signerCore.js';
 
 const WS = 'ab'.repeat(16);
@@ -86,10 +86,9 @@ const cy = person();
 function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Policy {
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => [ada, bo, cy].find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const add = (op: PolicyOp) => entries.push(makeOp(WS, op, op.t === 'genesis' ? [] : evaluate(entries, ctx()).heads, ada.key));
-  add({ t: 'genesis', admins: [ada.id], legacy: false });
-  entries.push(startAfter(WS, entries[0]!, ada.key));
+  add({ t: 'genesis', state: firstState(ada.id) });
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' });
   add({ t: 'space', id: SPACE, audience: readers.map((p) => p.id) });

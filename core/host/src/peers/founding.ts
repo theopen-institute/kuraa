@@ -7,18 +7,23 @@
 // says which claim is the workspace: each person joins one, or stays.
 import { everAdmin } from './continuity.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
-import { opHash, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 
 /** A claim of ownership as made here: whose ownership it claims, whether it reclaims it, and the places offered. */
 export interface Founding {
-  /** The owner the claim is made in place of; null where there is none to name (never started, 0712: judged no more). */
+  /** The owner the claim is made in place of; null where there is none to name (no policy). */
   owner: string | null;
   /** The claimant says they are the owner (layer 1): each permission and space naming them names the claimant. */
   reclaims: boolean;
   /** The places offered (layer 3): each group's people (and groups) as they were, but the claimant: [group, who, role]. */
   roles: [string, string, Role][];
+  /** The state the claim's genesis will carry (0915: foundedState), so that its genesis is foreseen (genesisOf) as it is made. */
+  state: GenesisState;
 }
+
+/** A claim's places (what a notice holds of a Founding): whose ownership, whether reclaimed, and the places offered. */
+export type Places = Pick<Founding, 'owner' | 'reclaims' | 'roles'>;
 
 /** A claim of ownership made in this workspace, as its notice says (0753). */
 export interface Claim {
@@ -41,9 +46,10 @@ export interface Claim {
  * one; the owner themselves reclaims what is theirs), and the places offered unless `offer` is false.
  */
 export function founding(policy: Policy, me: string, o: { reclaims?: boolean; offer?: boolean } = {}): Founding {
-  const owner = policy.founded && !policy.waiting ? policy.owner : null;
+  const owner = policy.founded ? policy.owner : null;
   const reclaims = !!owner && (owner === me || !!o.reclaims);
-  if (!owner || o.offer === false) return { owner, reclaims, roles: [] };
+  const state = foundedState(policy, me, reclaims ? owner : null);
+  if (!owner || o.offer === false) return { owner, reclaims, roles: [], state };
   // By group and whom: reclaiming, the owner's place and the claimant's own are one, the higher role of the two.
   const places = new Map<string, [string, string, Role]>();
   const groups = [...policy.groups].sort(([a], [b]) => (a === WORKSPACE ? -1 : b === WORKSPACE ? 1 : a < b ? -1 : a > b ? 1 : 0));
@@ -56,24 +62,71 @@ export function founding(policy: Policy, me: string, o: { reclaims?: boolean; of
       if (places.get(key)?.[2] !== 'admin') places.set(key, [group, now, role]);
     }
   }
-  return { owner, reclaims, roles: [...places.values()] };
+  return { owner, reclaims, roles: [...places.values()], state };
 }
 
-/** The genesis a claim is made under by `person`, signing with `signer` (as Identity.forkUnder makes it). */
-export const genesisOf = (workspace: string, person: string, signer: string) => opHash(workspace, { t: 'genesis', admins: [person], legacy: false }, [], signer);
+/** The genesis a claim is made under, carrying `state`, signed with `signer` (as Identity.forkUnder makes it). */
+export const genesisOf = (workspace: string, state: GenesisState, signer: string) => opHash(workspace, { t: 'genesis', state }, [], signer);
+
+const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+const sortedHeads = (list: readonly string[]) => [...new Set(list)].sort();
+
+/** The policy as a genesis would say it (0915; 0712's start): each list sorted, as it is signed. */
+export function genesisStateOf(p: Policy): GenesisState {
+  return {
+    owner: p.owner ?? '',
+    groups: [...p.groups].map(([g, m]) => [g, [...m].sort(byFirst)] as [string, [string, 'admin' | 'member'][]]).sort(byFirst),
+    perms: [...p.perms].sort(byFirst),
+    spaces: [...p.spaces].map(([id, s]) => [id, { audience: [...s.audience].sort(), by: s.by, ...(p.sealed && s.agreed ? { agreed: [...s.agreed].sort() } : {}) }] as [string, GenesisState['spaces'][number][1]]).sort(byFirst),
+    servers: [...p.servers].sort(),
+    dropped: [...p.out.keys].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
+    cutoffs: [...p.out.people].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
+    takenOut: [...p.out.people].filter(([, c]) => c.why === 'takenOut').map(([k]) => k).sort(),
+    publications: [...p.publications.values()].map((x) => ({ ...x })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    unpublished: [...p.unpublished].sort(),
+    ...(p.sealed ? { sealed: true as const } : {}),
+    ...(p.sealed && p.ownerReads ? { ownerReads: true as const } : {}),
+    ...(p.sealed && p.sealedRefs ? { sealedRefs: true as const } : {}),
+  };
+}
+
+/**
+ * A workspace founded again (0688, 0740) by `person`, its owner, as `old` stands: its permissions and spaces as they
+ * were, `swap` (the owner who lost their identity, if they take that place) named this person wherever they were named,
+ * each space made again by this person. Sealed, it stays so: whom the genesis names in the lost one's place is added as
+ * someone who did not read it adds (0073, step 2b), reading it, and sealed for, only once one of its readers who follows
+ * agrees. Nothing but its owner where `old` has no policy.
+ */
+export function foundedState(old: Policy, person: string, swap: string | null): GenesisState {
+  const state = firstState(person);
+  if (!old.founded) return state;
+  const named = (list: string[]) => (swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
+  state.perms = [...old.perms].sort(byFirst).map(([path, p]) =>
+    [path, { ...(p.write ? { write: named(p.write) } : {}), ...(p.read ? { read: named(p.read) } : {}), ...(p.space ? { space: p.space } : {}) }]);
+  // The owner as an audience (`owner`, 0073 step 5) names whoever founds it now: someone else, it waits for a reader's yes too.
+  const newOwner = person !== old.owner;
+  state.spaces = [...old.spaces].sort(byFirst).map(([id, s]) => {
+    const audience = named(s.audience);
+    const agreed = old.sealed ? (s.agreed ?? s.audience).filter((x) => x !== swap && !(newOwner && x === 'owner')).sort() : audience;
+    return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}) }];
+  });
+  if (old.sealed) state.sealed = true;
+  if (old.sealed && old.ownerReads) state.ownerReads = true;
+  // Carried as it was (0868): a workspace founded again is not switched to the other way.
+  if (old.sealed && old.sealedRefs) state.sealedRefs = true;
+  return state;
+}
 
 /**
  * The claims of ownership the records say (0753): `here`, the one this copy is (the places to give back), by the key
  * that signed its genesis; `claims`, every other one made in this workspace by someone whose key counts here, in the
  * place of its owner now, the latest of each, with who joined it. The newest first.
  */
-export function foundedRecords(records: MemberRecord[], entries: Map<string, PolicyEntry>, policy: Policy, pin: string | null, personOfKey: (key: string) => string | null): { here: Founding | null; claims: Claim[] } {
+export function foundedRecords(records: MemberRecord[], entries: Map<string, PolicyEntry>, policy: Policy, pin: string | null, personOfKey: (key: string) => string | null): { here: Places | null; claims: Claim[] } {
   let here: MemberRecord | null = null;
   const made = new Map<string, MemberRecord>();
   const joined = new Map<string, Set<string>>();
-  // Pinned to a fresh start (0712): the genesis it goes on from, which the founded record names.
-  const root = pin ? entries.get(pin)?.op : undefined;
-  const genesis = root?.t === 'start' ? root.from : pin;
+  const genesis = pin;
   for (const r of records) {
     if (r.kind === 'joined') {
       if (personOfKey(r.signer!) === r.person) joined.set(r.subject, (joined.get(r.subject) ?? new Set()).add(r.person!));
@@ -106,7 +159,7 @@ const rank = (r: Role | null | undefined) => (r === 'admin' ? 2 : r === 'member'
  * group. Each once: none where the place was given or taken since it was founded again (someone chose otherwise).
  * Admins give what admins may, the owner the rest (admins are theirs to make), so those who come need no one device.
  */
-export function placesToGive(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, f: Founding): Extract<PolicyOp, { t: 'grant' }>[] {
+export function placesToGive(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, f: Places): Extract<PolicyOp, { t: 'grant' }>[] {
   if (!me || !policy.isAdmin(me)) return [];
   const changed = new Set<string>();
   for (const id of policy.counted) {

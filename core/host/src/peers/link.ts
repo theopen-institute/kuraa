@@ -136,7 +136,8 @@ export const CONTROL = 'kuraa/control/1';
  * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone); 31: 0903 (the policy's order
  * settled by checkpoints in the records, the base gone: an older device would judge by its base's order, write to a
  * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
- * the order: MIN_PROTOCOL).
+ * the order: MIN_PROTOCOL), and 0915 (the genesis carries its state, no start after it: an older device would drop a
+ * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL).
  */
 export const PROTOCOL = 31;
 /**
@@ -156,13 +157,16 @@ export const PROTOCOL = 31;
  * 23 since 0712's break: a device from before can't read a workspace's fresh
  * start, and would judge what follows it otherwise. 24 since 0713: a device from
  * before can't read a numbered statement or binding, and would count the device
- * by an older one.
+ * by an older one. 31 since 0903 and 0915: a device from before judges the
+ * policy's order by its base, not the checkpoints, and can't read a genesis
+ * that carries its state.
  */
-export const MIN_PROTOCOL = 24;
+export const MIN_PROTOCOL = 31;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by
- * sealing's rules, and sends a server no branches (0757). Elsewhere MIN_PROTOCOL still holds, so no workspace stops for one sealed.
+ * sealing's rules, and sends a server no branches (0757). Elsewhere MIN_PROTOCOL still holds, so no workspace stops for
+ * one sealed; and a sealed workspace's floor is never below MIN_PROTOCOL (since 0915's floor at 31, both are under it).
  */
 export const SEALED_PROTOCOL = 27;
 
@@ -172,9 +176,9 @@ export const SEALED_PROTOCOL = 27;
  */
 export const SEALED_REFS_PROTOCOL = 30;
 
-/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs. */
+/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs, never below MIN_PROTOCOL. */
 export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean): number =>
-  sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL;
+  Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

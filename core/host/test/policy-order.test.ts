@@ -6,9 +6,8 @@ import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { movingOrder, policyOf } from '../src/peers/policyOrder.js';
-import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -45,12 +44,12 @@ const bo = person();
 const laptop = device();
 const phone = device();
 
-/** Ada's workspace: its genesis and its start (0712) by her laptop, then each operation on the one before: `ops[2]` the first. */
+/** Ada's workspace: its genesis by her laptop, then each operation on the one before: `ops[1]` the first. */
 function history(...made: [PolicyOp, Device][]) {
-  const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop.signing);
-  const ops = [genesis, startAfter(WS, genesis, laptop.signing)];
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+  const ops = [genesis];
   for (const [op, d] of made) ops.push(makeOp(WS, op, [ops[ops.length - 1]!.id], d.signing));
-  return { ops, records: ops.map((e, i) => record(e, (i < 2 ? laptop : made[i - 2]![1]).device)) };
+  return { ops, records: ops.map((e, i) => record(e, (i < 1 ? laptop : made[i - 1]![1]).device)) };
 }
 
 describe('the records in one order, with no checkpoint yet (0504, 0903)', () => {
@@ -61,7 +60,7 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
 
   it('keeps what a revoked key signed before its revoker had seen it, and nothing after', () => {
     const h = history([member(bo.id), phone], [member(carol.id), phone]);
-    const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records, revoke(phone, ada, [h.ops[2]!.id])];
+    const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records, revoke(phone, ada, [h.ops[1]!.id])];
     const p = policyOf(movingOrder(held, WS), WS);
     expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
     expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
@@ -86,8 +85,8 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const after: Person = { ...her, key: recovery, events: [icp, rot] };
     const atRecovery = (by: Device) => signRecord({ kind: 'key-event', workspace: WS, subject: her.id, event: rot }, by.device);
     const founded = (made: [PolicyOp, Device][]) => {
-      const genesis = makeOp(WS, { t: 'genesis', admins: [her.id], legacy: false }, [], laptop.signing);
-      const ops = [genesis, startAfter(WS, genesis, laptop.signing)];
+      const genesis = makeOp(WS, { t: 'genesis', state: firstState(her.id) }, [], laptop.signing);
+      const ops = [genesis];
       for (const [op, d] of made) ops.push(makeOp(WS, op, [ops[ops.length - 1]!.id], d.signing));
       return { ops, records: ops.map((e) => record(e, laptop.device)) };
     };
@@ -103,7 +102,7 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
 
     it('cuts what they did after her own revocation of them had seen, as any revoked key', () => {
       const h = founded([[member(bo.id), laptop], [member(carol.id), laptop]]);
-      const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(laptop.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(laptop.signing)), recovery, 'identity'), policyHeads: [h.ops[2]!.id] }, fresh.device);
+      const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(laptop.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(laptop.signing)), recovery, 'identity'), policyHeads: [h.ops[1]!.id] }, fresh.device);
       const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), atRecovery(fresh), signs(fresh), vouch(fresh, after, 'Ada'), revoked, ...h.records];
       const p = policyOf(movingOrder(held, WS), WS);
       expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);

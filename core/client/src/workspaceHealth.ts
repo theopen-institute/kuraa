@@ -55,7 +55,6 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const out: HealthLine[] = [];
   const p = f.peers?.enabled ? f.peers : null;
   if (p && !p.removed) {
-    if (p.waiting) out.push({ level: 'failing', text: S.health.waiting, where: 'people' });
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
     if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });

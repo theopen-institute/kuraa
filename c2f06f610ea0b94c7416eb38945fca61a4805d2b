@@ -1,0 +1,32 @@
+Kuraa-Release: v0.33.2
+
+Kuraa 0.33.2
+
+Devices on 0.33.0 and this version work together: nothing in how they sync changed. Servers update themselves within hours. This is a whole-app update: the desktop app downloads itself anew.
+
+## New
+
+- **A copy waiting for its history says so, and why** (0846, 0868). A workspace just joined that has not got its history yet showed empty. Now a band under the sidebar's bar, and its row in the workspaces menu, say what it waits for: the disk all but full, the devices whose work must come first, the history on its way, or no device online. It goes when the history has come.
+- **A notes workspace reads old .txt notes as Markdown** (0888). Notes kept as .txt by Kuraa Notes opened in Kuraa with an *Open* button; they now open in the editor, styled as in the notes app. Behind this, a workspace can say which type reads files of an extension (its *reads* parameter), preset by its kind or set in its own file.
+- **The app comes back in its own Dock tile** (0893). On a Mac, an update or a restart used to open a second copy of the app, which kept a Dock tile of its own. The app now quits, and a small helper opens it again once it has gone, in the tile it had. The first restart done this way is the one after this update.
+
+## Changed
+
+- **Fewer conflicts** (0892, 0894). A document emptied on one side and changed on the other is no longer a conflict holding all of it: the change is kept. Where both sides made the same change and one went on from it (a list rewritten alike on two devices, one then ticking its items), the longer version is taken; blocks both sides added in one place are both kept, in the order of their text. A change both sides made is taken once even where a word of it repeats. Every past merge replays the same.
+- **A device behind is behind only since what it still lacks** (0896). A server taking in every change but the newest, as it does while someone types, was said behind since the first change for an hour on end, and after ten minutes no longer relied on to pass work on. It is now behind since the oldest of this device's work it still lacks.
+- **A tester's fifth round** (0890, 0895). The window can be dragged by the band its crumbs are in. The sidebar's ⚠ no longer pushes the view's name over. A picture chosen whole is not drawn as selected text. A set's document whose title was emptied is *Untitled*. A file dragged over a text field shows it would not be taken. A component's facts read as sentences, its points folded under *What it needs and offers*. Times are *Dec 16, 2026, 4:12 PM* or *7:30 AM*, without seconds. A server's view says *has been missing some of your work since …* and *last took in anyone's work at …*, which cannot disagree; a device's *last synced* is *last had all your work*. A refusal of another question is not shown as a server's status. An admin's join to change a workspace that did not count is not said, as it changed nothing. The Health box is rounded like the cards around it. A person's box under *Only people you choose* says *Can change*. Battery and data name the system's modes (*In Low Power Mode*, *In Low Data Mode*). *Add a field* is left with Settings › Document. No word count is shown before it is counted. Finder's .DS_Store is never listed in Files. A renamed document keeps its extension. Disk use counts the sealed history as history, not records. A server is named by its newest device.
+- **Where a gone workspace's folder goes is said** (0846). *Where did it go?* and *Remove this device…* say the folder goes to the Trash, or, on a device with none (an iPhone), is kept 30 days and then deleted. On an iPhone a workspace's folder is named as the Files app shows it (*On My iPhone › Kuraa › Notes*), not by a path no one can open.
+- The *Name* field's example in New workspace is *Writings*. Settings' open-source heading has an outline heart.
+
+## Fixed
+
+- **What is typed** (0891). Backspace at the very start of the text no longer drops a picture into the title. A word the system corrects (autocorrection, a spelling chosen from its menu) is put in its place whole, the cursor kept. The formatting bar's style list, opened with the pointer and left open, no longer takes what is typed as a choice of style. `- `, `* `, `+ ` or `1. ` typed after a line break (Shift-Return) starts a list there. `x^2` and a space is a superscript, written as `x^2^`.
+- **Sealed refs** (0868, experimental). A phone joining a workspace by a link with only the server online no longer fails on the server's plain copy from before sealing: it sets that copy aside and reads the history from the chains. A copy taking in the whole history no longer waits for policy operations from before the workspace's fresh start, which no device holds (0898). The room a fetch may need is measured at each fetch, so a phone that was briefly under 1 GB free no longer refuses every chain until the app is restarted. A chain said behind what is held is passed over in silence, whoever says it.
+- A copy's wait names the devices as they signed their names, not by key.
+
+## Kuraa Notes
+
+- **Download Kuraa Notes once more.** Copies of Kuraa Notes for Mac from 0.33.0 and 0.33.1 look for updates at an address that can never hold them (0887): GitHub's immutable releases refused the appcast every time. From this version the appcast ships in each Kuraa release, and a copy downloaded now updates itself from the next release on.
+- A notes workspace's old .txt notes open in Kuraa's editor as Markdown, as they do in the notes app (0888).
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.33.1...v0.33.2

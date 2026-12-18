@@ -319,10 +319,39 @@ declare const BYTES: {
     readonly bytes: true;
 };
 type Bytes = typeof BYTES;
-/** What a body or a reply is: JSON, as a schema says, or bytes. */
+/** What a body or a reply is: JSON, as a schema says, or bytes; a reply a stream of JSON chunks too (`streamOf`, 0907). */
 type Shape = StandardSchemaV1 | Bytes;
 /** Whether a shape is BYTES. */
 declare const isBytes: (s: Shape | undefined) => s is Bytes;
+/**
+ * A reply that streams (0907): chunks of JSON, each as its schema says, sent as the handler gives them (an
+ * `AsyncIterable`) and read on the page as they come (`for await (const c of await ctx.route(ASK, …))`). For what is
+ * made bit by bit and read as it is made: a reply written as it is thought, a long task's progress.
+ * @since kuraa.host 6.5
+ */
+interface Stream<S extends StandardSchemaV1 = StandardSchemaV1> extends StandardSchemaV1<AsyncIterable<StandardSchemaV1.InferInput<S>>, AsyncIterable<StandardSchemaV1.InferOutput<S>>> {
+    /** The schema each chunk is checked by, as it is sent. */
+    readonly stream: S;
+}
+/**
+ * A route's reply as a stream of chunks, each as `chunk` says (0907): `defineRoute({ …, reply: streamOf(z.object(…)) })`.
+ * @since kuraa.host 6.5
+ */
+declare function streamOf<S extends StandardSchemaV1>(chunk: S): Stream<S>;
+/** Whether a reply is a stream (`streamOf`). @since kuraa.host 6.5 */
+declare const isStream: (s: Shape | undefined) => s is Stream;
+/**
+ * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
+ * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * @since kuraa.host 6.5
+ */
+type StreamLine = {
+    chunk: unknown;
+} | {
+    end: true;
+} | RouteFailure;
+/** A stream's media type: newline-delimited JSON, a `StreamLine` a line. @since kuraa.host 6.5 */
+declare const STREAM_TYPE = "application/x-ndjson";
 /** A reply of bytes, as a handler gives it: the data, its media type, the name it is saved by. */
 interface BytesReply {
     data: Uint8Array | AsyncIterable<Uint8Array>;
@@ -351,7 +380,7 @@ interface RouteDef<M extends Method = Method, P extends string = string, Q exten
     readonly query?: Q;
     /** Its body, checked as it comes: a schema of JSON, or BYTES. None for GET. */
     readonly body?: B;
-    /** Its reply: a schema of JSON, checked as it is sent; or BYTES. None: it answers with nothing. */
+    /** Its reply: a schema of JSON, checked as it is sent; BYTES; or a stream of chunks (`streamOf`, 0907). None: it answers with nothing. */
     readonly reply?: R;
 }
 /** A route's definition, as it is given: its types go with it to both halves. */
@@ -366,9 +395,12 @@ declare function defineRoute<const M extends Method, const P extends string, Q e
 type In<S> = S extends Bytes ? Uint8Array : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : undefined;
 /** What a query or a body is, as the page gives it. */
 type Given<S> = S extends Bytes ? Uint8Array | Blob : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : undefined;
-/** What a reply is, as a handler gives it. */
+/** What a reply is, as a handler gives it (for a stream, its schema's input: an AsyncIterable of chunks, 0907). */
 type ReplyOut<S> = S extends Bytes ? BytesReply : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : void;
-/** What a reply is, as the page has it: for bytes, the response itself, to read as it comes. */
+/**
+ * What a reply is, as the page has it: for bytes, the response itself, to read as it comes; for a stream, its chunks as
+ * they come (0907), the iteration failing with a RouteError where the stream does.
+ */
 type ReplyIn<S> = S extends Bytes ? Response : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : void;
 type ParamsOfDef<D> = D extends RouteDef<Method, infer P> ? ParamsOf<P> : never;
 type QueryOfDef<D> = D extends RouteDef<Method, string, infer Q> ? Q : never;
@@ -865,5 +897,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, WorkspaceSlot };

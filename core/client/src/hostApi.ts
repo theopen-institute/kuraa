@@ -1,7 +1,7 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, codeOfStatus, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode } from '@kuraa-writer/feature-kit';
+import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
 import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
@@ -29,6 +29,63 @@ export class ApiError extends RouteError {
 
 /** The host not reached at all (0): said as every call says it. */
 const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
+
+/**
+ * A stream's chunks as they come (0907): a line of JSON each (`StreamLine`), read from the response as it arrives, on
+ * every device alike (the page reaches its host by fetch everywhere, a phone's on loopback). Its failure on the way is
+ * thrown as an ApiError, as a failure before it would have been; one stopped short, as `failed`. Left before its end
+ * (the loop broken, the page's signal aborted), the response is cancelled, which aborts the handler's signal.
+ */
+async function* streamed(res: Response, baseUrl: string): AsyncGenerator<unknown> {
+  const reader = res.body?.getReader();
+  const decoder = new TextDecoder();
+  let held = '';
+  let over = false;
+  try {
+    for (;;) {
+      let done: boolean;
+      try {
+        if (reader) {
+          const got = await reader.read();
+          done = got.done;
+          held += got.done ? decoder.decode() : decoder.decode(got.value, { stream: true });
+        } else {
+          // A body this engine cannot read as it comes: read whole, its chunks given at its end.
+          held = await res.text();
+          done = true;
+        }
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') throw e;
+        throw unreached(baseUrl, e);
+      }
+      for (let nl = held.indexOf('\n'); nl >= 0; nl = held.indexOf('\n')) {
+        const text = held.slice(0, nl).trim();
+        held = held.slice(nl + 1);
+        if (!text) continue;
+        let line: StreamLine;
+        try {
+          line = JSON.parse(text) as StreamLine;
+        } catch {
+          throw new ApiError(200, 'The stream sent a line that is not JSON', undefined, 'failed');
+        }
+        if ('end' in line) {
+          over = true;
+          return;
+        }
+        if ('error' in line) {
+          over = true;
+          throw ApiError.of(ROUTE_ERRORS[line.error.code] ?? 500, line, '');
+        }
+        yield line.chunk;
+      }
+      if (done) break;
+    }
+    over = true;
+    throw new ApiError(200, 'The stream stopped before its end', undefined, 'failed');
+  } finally {
+    if (!over) await reader?.cancel().catch(() => undefined);
+  }
+}
 
 /** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
 export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>];
@@ -491,7 +548,8 @@ export class HostApi {
   }
   /**
    * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
-   * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
+   * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, the response itself for bytes, or its
+   * chunks as they come for a stream (0907). Fails
    * as every call here does (ApiError, a RouteError), in the one shape whatever the host said.
    */
   async featureRoute(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal }, by: { name: string; email: string; color: string }): Promise<unknown> {
@@ -514,6 +572,7 @@ export class HostApi {
     }
     if (!res.ok) throw ApiError.of(res.status, await res.json().catch(() => undefined), res.statusText);
     if (isBytes(def.reply)) return res;
+    if (isStream(def.reply)) return streamed(res, this.baseUrl);
     if (!def.reply) return undefined;
     return res.json();
   }

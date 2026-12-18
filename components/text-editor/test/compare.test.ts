@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { blocksFrom, compareTexts, compareWords } from '../src/compare.js';
+import { splicedText } from '@kuraa-writer/page-kit';
 import { locateMatch, replaceWithText } from '../src/docActions.js';
 
 const blocks = blocksFrom((t) => md.parse(t));
@@ -58,6 +59,26 @@ describe('the live document', () => {
     // The first blocks are untouched: the change starts in the last paragraph.
     expect(tr.mapping.map(5)).toBe(5);
     expect(replaceWithText(EditorState.create({ doc: tr.doc }), md, past)).toBeNull();
+  });
+
+  it('a range of its text replaced (0907) changes only that range, keeping an edit made before it elsewhere', () => {
+    let state = EditorState.create({ doc: md.parse(NOW).doc });
+    // Someone else's edit arrives first, in the first paragraph.
+    let at = -1;
+    state.doc.descendants((n, pos) => {
+      if (at < 0 && n.isText && n.text!.startsWith('The tide')) at = pos;
+    });
+    state = state.apply(state.tr.insertText('Low: ', at));
+    const before = md.serialize(state.doc);
+    // The range read now, as the editor's replaceRange reads it: the last paragraph's "No" made "Some".
+    expect(before).toContain('Low: The tide');
+    const from = before.indexOf('No tide');
+    const tr = replaceWithText(state, md, splicedText(before, from, from + 2, 'Some'))!;
+    expect(md.serialize(tr.doc)).toBe(before.replace('No tide', 'Some tide'));
+    // Nothing before the last paragraph moved.
+    const lastParagraph = before.length - 'No tide today.\n'.length;
+    expect(tr.mapping.map(5)).toBe(5);
+    expect(md.serialize(tr.doc).slice(0, lastParagraph)).toBe(before.slice(0, lastParagraph));
   });
 
   it('finds a search match in the document as the editor shows it', () => {

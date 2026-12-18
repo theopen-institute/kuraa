@@ -1070,10 +1070,12 @@ describe('invite links from the app', () => {
     // Revoked: listed so, and refused from then on.
     expect((await call(h, `/w/shared/api/peers/links/${id}`, { method: 'DELETE' })).status).toBe(200);
     expect(((await (await call(h, '/w/shared/api/peers/links')).json()) as { links: { id: string; state: string }[] }).links[0]).toEqual(expect.objectContaining({ id, state: 'revoked' }));
-    const late = await call(other, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation: link, name: 'Too late' }) });
+    // By a stranger: the hub in already is let in where it is by any link for the workspace (0883), revoked or not.
+    const stranger = await hub();
+    const late = await call(stranger, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation: link, name: 'Too late' }) });
     expect(late.status).toBe(400);
     // Nothing half-made is left behind.
-    expect(existsSync(join(other.hub.root, 'too-late'))).toBe(false);
+    expect(existsSync(join(stranger.hub.root, 'too-late'))).toBe(false);
   }, 240_000);
 
   it('a host started on its own (not a hub) makes no invite links unless told to', async () => {

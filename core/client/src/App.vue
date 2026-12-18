@@ -1598,7 +1598,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         :open="ready"
         @new-file="fileOps.create()"
         @files="listingFiles = true"
-        @settings="openSettings('you')"
+        @settings="openSettings()"
       />
 
       <main class="pane pane-centre">

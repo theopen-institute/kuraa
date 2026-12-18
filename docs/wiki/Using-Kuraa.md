@@ -978,7 +978,10 @@ component the host has, in a tab for each level: You (with the document formats)
 personal backup is under *You*, with its settings for the open workspace). Settings opens at
 **You**, however it is opened (the sidebar's gear, ⌘, or Ctrl+,, ⌥⌘, or Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings
-([0483](../decisions/0483-settings-open-at-you.md)). To change several workspaces' settings in turn, open another
+([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the
+phone's own settings have it ([0879](../decisions/0879-settings-on-a-phone-a-list-then-a-section.md)): the gear and the
+menu's **Settings…** open it at the list, each section a row with what it is about beneath; a row opens its section,
+whose **‹ Settings** goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name

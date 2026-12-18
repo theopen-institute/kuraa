@@ -19,6 +19,12 @@
 // so the window is always the same six. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
+// On a phone (below 640px: 0879) the list and the section are two screens, as a
+// phone's own settings are: opened plainly (no section asked for), it shows the
+// list, each section a row with what it is about beneath; a row tapped shows the
+// section, ‹ Settings at its head going back to the list. Opened at a section, it
+// shows that section at once, the list behind ‹ Settings.
+//
 // Nothing changed here is lost by closing it (Done, Escape, a click outside, all
 // the same; 0063): you, and the workspace's things, as each is changed; the
 // document's header, written as it closes; the host and access code, used as
@@ -38,7 +44,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
-import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import { PHONE_QUERY, SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
 import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
@@ -70,8 +76,8 @@ const props = defineProps<{
   settings: Settings;
   /** Your settings set differently on this device (0241), where your settings are kept in step (0205). */
   youHere?: DeviceOverrides | null;
-  /** The section to open at. */
-  section: SettingsSection;
+  /** The section to open at; none, the window's own first: You, or on a phone the list of sections (0879). */
+  section: SettingsSection | null;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
   at?: ComponentsPlace | null;
   /** Where in You to open at, if there (0502: a link's): Add a device…, or Sign in here. */
@@ -158,9 +164,23 @@ const emit = defineEmits<{
 }>();
 
 /** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
-const section = ref<SettingsSection>(props.section === 'device' ? 'host' : props.section);
+const sectionOf = (s: SettingsSection | null): SettingsSection => (s === 'device' ? 'host' : s ?? 'you');
+const section = ref<SettingsSection>(sectionOf(props.section));
+/**
+ * On a phone (0879), the list of sections is a screen of its own: shown first where no section was asked for, and
+ * again by ‹ Settings at a section's head. Above a phone's width the list is beside the section, whatever this says.
+ */
+const listShown = ref(props.section === null && typeof matchMedia === 'function' && matchMedia(PHONE_QUERY).matches);
 // A place asked for while open (0502: a link from another app): there, as it would have opened.
-watch(() => props.asked, () => (section.value = props.section === 'device' ? 'host' : props.section));
+watch(() => props.asked, () => {
+  section.value = sectionOf(props.section);
+  listShown.value = false;
+});
+/** A section chosen in the list: shown, on a phone in the list's place. */
+function show(id: SettingsSection) {
+  section.value = id;
+  listShown.value = false;
+}
 
 // Another section opens at its top (the tester: each kept "memory" of how far down it was): the sections are kept as
 // they are, only hidden, and share one scrolling part, so it was left where the last one was scrolled to.
@@ -319,7 +339,7 @@ function onEscape() {
 
 <template>
   <ModalDialog labelledby="settings-title" @escape="onEscape" @backdrop="close()">
-    <div class="modal preferences settings" data-testid="settings-window">
+    <div :class="['modal', 'preferences', 'settings', { 'list-shown': listShown }]" data-testid="settings-window">
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
           <!-- The heading, and beside it, small and faint, the release this device's host runs. -->
@@ -334,7 +354,7 @@ function onEscape() {
             :class="['settings-tab', { active: section === n.id, idle: n.idle }]"
             :aria-current="section === n.id ? 'page' : undefined"
             :data-testid="`settings-tab-${n.id}`"
-            @click="section = n.id"
+            @click="show(n.id)"
           >
             <span class="settings-tab-label">{{ n.label }}</span>
             <!-- Each row its two lines always, so none shifts as what it says arrives: a line with nothing to say yet held blank, Components' count by a placeholder. -->
@@ -351,6 +371,8 @@ function onEscape() {
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">
+            <!-- On a phone (0879), where the section is a screen of its own: back to the list of them. Not drawn wider. -->
+            <button type="button" class="settings-back subpanel-back" data-testid="settings-back" @click="listShown = true">{{ S.person.back(S.sections.label) }}</button>
             <div class="settings-head-title">
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->

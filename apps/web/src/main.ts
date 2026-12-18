@@ -9,7 +9,7 @@ import { personHere } from './scope.js';
 import '@kuraa-writer/client/language-start';
 import '@kuraa-writer/client/style.css';
 import { mountApp, type Page } from '@kuraa-writer/client';
-import { standardBlocks, standardFeatureClients, standardManifests, standardPages, standardTypes } from '@kuraa-writer/own-components/page';
+import { standardBlocks, standardFeatureClients, standardFormatManifests, standardManifests, standardPages, standardTypes } from '@kuraa-writer/own-components/page';
 import { resolveShell } from './shell.js';
 
 const features: Record<string, Page> = { ...standardFeatureClients };
@@ -22,5 +22,6 @@ const { shell, overrides, defaults: given } = await resolveShell();
 // Someone added to a device several people use (0402), or the device signed out: no name taken from the computer (its
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
-// Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4).
-mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: standardBlocks, shell, overrides, defaults });
+// Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4); and the
+// formats', whose own points the page gathers the contributions to (0906).
+mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: [...standardManifests, ...standardFormatManifests], blocks: standardBlocks, shell, overrides, defaults });

@@ -1,19 +1,22 @@
 // A component's page part loaded by the page (decision 0196, step 6): a package named to the hub, its page module
 // served from this origin under /components/, imported by the page, the contracts and ProseMirror it imports by name
-// the page's own (its import map). Its plugin, made with prosemirror-state as the page has it, is in the editor.
+// the page's own (its import map). Its plugin, made with prosemirror-state as the page has it, is in the editor. And one
+// that adds a kind of callout at format-pandoc's point (0906), drawn by the editor as Quarto's are.
 import { expect, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../../core/host/test/kuraa-host.js';
+import { KEYS } from './env.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 
 const STATIC = fileURLToPath(new URL('../../../apps/web/dist', import.meta.url));
 const HELLO = fileURLToPath(new URL('../../../core/host/test/fixtures/acme-hello', import.meta.url));
+const CALLOUTS = fileURLToPath(new URL('../../../core/host/test/fixtures/acme-callouts', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
-async function withHello(): Promise<RunningHub> {
+async function withHello(component = HELLO, text = '# Notes\n\nThe tide came in.\n'): Promise<RunningHub & { dir: string }> {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-client-'));
   const app = join(base, 'app');
   const hub = await startHub({
@@ -21,11 +24,11 @@ async function withHello(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS, run: { components: [HELLO] } },
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS, run: { components: [component] } },
   });
   const w = await hub.hub.create('Notes');
-  writeFileSync(join(w.path, 'notes.md'), '# Notes\n\nThe tide came in.\n');
-  return hub;
+  writeFileSync(join(w.path, 'notes.md'), text);
+  return Object.assign(hub, { dir: w.path });
 }
 
 test('a component’s page part from a package: loaded by the page, sharing its ProseMirror', async ({ page }) => {
@@ -57,6 +60,46 @@ test('a component’s page part from a package: loaded by the page, sharing its 
       // there as any other address is (0792 A5).
       expect([401, 404], path).toContain((await page.request.get(`${hub.url}${path}`)).status());
     }
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a component’s kind of callout (0906): drawn in its colour and named, made by its name; one no component adds kept as a box of its own', async ({ page }) => {
+  const start = '# Notes\n\n::: {.callout-claude}\nIt said so.\n:::\n\n::: {.callout-mystery}\nKept all the same.\n:::\n\nAfter.\n';
+  const hub = await withHello(CALLOUTS, start);
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('After.');
+    // The component's: its label in the head, its colour, its icon; not taken for one no component adds.
+    const claude = editor.getByTestId('callout:claude');
+    await expect(claude.locator('.format-pandoc-box-title')).toHaveText('Claude');
+    await expect(claude).toHaveCSS('border-left-color', 'rgb(193, 95, 60)');
+    await expect(claude.locator('.format-pandoc-box-head circle')).toHaveCount(1);
+    await expect(claude).not.toHaveAttribute('data-unknown');
+    // One no component here adds: a box all the same, named by its class, its text kept.
+    const mystery = editor.getByTestId('callout:mystery');
+    await expect(mystery.locator('.format-pandoc-box-title')).toHaveText('Mystery');
+    await expect(mystery).toHaveAttribute('data-unknown', '');
+    await expect(mystery).toContainText('Kept all the same.');
+    // `::: claude` and Enter makes one, as `::: note` does Quarto's.
+    // Typed into once its room is connected (until then, the text is the file's, put in place as it connects).
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    await editor.locator('p', { hasText: 'After.' }).click();
+    await page.keyboard.press(KEYS.lineEnd);
+    // ProseMirror picks up a caret moved by a key from the browser's selectionchange, a few milliseconds later.
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('::: claude');
+    await expect(editor.locator('p', { hasText: '::: claude' })).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Asked again.');
+    await expect(editor.getByTestId('callout:claude')).toHaveCount(2);
+    // The file keeps every div as written, the new one as Quarto writes a callout.
+    await expect.poll(() => readFileSync(join(hub.dir, 'notes.md'), 'utf8'), { timeout: 10_000 }).toBe(`${start}\n::: {.callout-claude}\nAsked again.\n:::\n`);
   } finally {
     await hub.close();
   }

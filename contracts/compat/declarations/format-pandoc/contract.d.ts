@@ -120,5 +120,125 @@ declare const PANDOC_VERSION = 10;
 declare function createPandocType(ext?: PandocExtension): DocumentType;
 declare const pandocMarkdown: DocumentType;
 
-export { CITATION_KEY, PANDOC_VERSION, citeKey, createPandocType, pandocMarkdown, pandocMarks, readCitation };
-export type { Citation, CitationItem, MdNode, PandocExtension, ParseContext, ParseHooks, SerializeContext, SerializeHooks };
+/**
+ * A contribution point's token, as feature-kit's `contributionPoint` makes one (0468), made here as format-pandoc's
+ * contract names no kit but format-kit: what `contribute(CALLOUT_KINDS, …)` takes. @since format-pandoc.callouts 1.0
+ */
+interface CalloutPoint<T> {
+    readonly id: string;
+    readonly version: number;
+    /** Never set: it carries the contributions' type. */
+    readonly contribution?: T;
+    /** Never set: what keeps a service point's token from being taken for one (0468). */
+    readonly kind?: 'contribution';
+}
+/**
+ * An icon as Lucide's are given (`lucide`'s `IconNode`): the SVG elements inside a 24 × 24 box, each its tag and
+ * attributes, drawn with the head's colour as its stroke (`[['circle', { cx: 12, cy: 12, r: 10 }], ['path', { d: … }]]`).
+ * Only shapes and their geometry are taken: an icon with anything else is not used, and the kind's default drawn.
+ * @since format-pandoc.callouts 1.0
+ */
+type CalloutIcon = readonly (readonly [tag: string, attrs: {
+    readonly [attr: string]: string | number;
+}])[];
+/**
+ * A kind of callout a component adds (`format-pandoc.callouts` 1.0).
+ * @since format-pandoc.callouts 1.0
+ */
+interface CalloutKind {
+    /**
+     * What it is called in the file: its class is `callout-<name>` (`claude`: `::: {.callout-claude}`), and `::: <name>`
+     * and Enter makes one. Lowercase letters, digits and hyphens, beginning and ending with a letter or digit, at most 40;
+     * not one of Quarto's five (note, tip, warning, caution, important), nor a word `:::` makes already (theorem, proof…).
+     */
+    name: string;
+    /** What it is called where people see it: the box's head where it has no title, and the editor's choices. */
+    label: string;
+    /**
+     * Its colour: one of the theme's (gray, brown, orange, yellow, green, blue, purple, pink, red), which follows a light
+     * or dark theme, its tint behind the box; or a CSS hex colour (`#c15f3c`), its tint mixed from it.
+     */
+    colour: string;
+    /** Its icon, in the head; without one, a speech bubble. */
+    icon?: CalloutIcon;
+}
+/** What a component contributes (`format-pandoc.callouts` 1.x): `contribute(CALLOUT_KINDS, { kinds: [{ name, label, colour }] })`. @since format-pandoc.callouts 1.0 */
+interface CalloutKinds {
+    kinds: readonly CalloutKind[];
+}
+/** `format-pandoc.callouts` 1.x, a contribution point: the callout kinds a component adds, on its page part and its host part. @since format-pandoc.callouts 1.0 */
+declare const CALLOUT_KINDS: CalloutPoint<CalloutKinds>;
+/** Quarto's callouts: what each is called and the theme's colour it takes. @since format-pandoc.callouts 1.0 */
+declare const CALLOUTS: Readonly<{
+    readonly note: {
+        readonly label: "Note";
+        readonly colour: "blue";
+    };
+    readonly tip: {
+        readonly label: "Tip";
+        readonly colour: "green";
+    };
+    readonly warning: {
+        readonly label: "Warning";
+        readonly colour: "orange";
+    };
+    readonly caution: {
+        readonly label: "Caution";
+        readonly colour: "red";
+    };
+    readonly important: {
+        readonly label: "Important";
+        readonly colour: "purple";
+    };
+}>;
+/** The theme's colours a callout may take by name, each `--text-<name>` and `--bg-<name>` (theme-kit's). @since format-pandoc.callouts 1.0 */
+declare const CALLOUT_THEME_COLOURS: readonly ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+/** A callout kind as it is drawn: Quarto's (`from: null`), a component's (its id), or one no component here adds (`unknown`). @since format-pandoc.callouts 1.0 */
+interface ShownCallout {
+    name: string;
+    label: string;
+    colour: string;
+    icon?: CalloutIcon;
+    /** The component that adds it; null for Quarto's own. */
+    from: string | null;
+    /** A kind no component here adds: drawn as a box of its own, named by its class, in grey. */
+    unknown?: true;
+}
+/** Why a kind a component gave is not used: the component, the kind's name where it has one, and what, in words. @since format-pandoc.callouts 1.0 */
+interface CalloutProblem {
+    from: string;
+    name: string | null;
+    says: string;
+}
+/** The callout kinds there are: Quarto's and the components', each by its name; any other drawn as a box of its own. @since format-pandoc.callouts 1.0 */
+interface Callouts {
+    /** Quarto's five, then those the components add, in the order the components are listed. */
+    readonly kinds: readonly ShownCallout[];
+    /** A kind by its name: Quarto's, a component's, else one none here adds (`unknown`). */
+    of(name: string): ShownCallout;
+    /** The kinds given that are not used, and why. */
+    readonly problems: readonly CalloutProblem[];
+}
+/** Whether a colour is one a callout may take: a theme's colour's name, or a CSS hex colour. @since format-pandoc.callouts 1.0 */
+declare const isCalloutColour: (colour: unknown) => colour is string;
+/**
+ * The callout kinds there are, from the components' contributions to `format-pandoc.callouts` (as `contributions`
+ * gives them: each with the component it is from): each checked, and one that will not do left out, saying why. A name
+ * two components give is the first's.
+ * @since format-pandoc.callouts 1.0
+ */
+declare function readCallouts(contributed: readonly {
+    from: string;
+    value: unknown;
+}[]): Callouts;
+/** Quarto's callouts alone: where no component adds any, or none could be asked (a page before 0906). @since format-pandoc.callouts 1.0 */
+declare const BUILT_IN_CALLOUTS: Callouts;
+/**
+ * A div's callout kind, from its classes: Quarto's first (`callout-note`), else any other (`callout-claude`), by its name;
+ * null where it has none.
+ * @since format-pandoc.callouts 1.0
+ */
+declare function calloutClass(classes: readonly string[]): string | null;
+
+export { BUILT_IN_CALLOUTS, CALLOUTS, CALLOUT_KINDS, CALLOUT_THEME_COLOURS, CITATION_KEY, PANDOC_VERSION, calloutClass, citeKey, createPandocType, isCalloutColour, pandocMarkdown, pandocMarks, readCallouts, readCitation };
+export type { CalloutIcon, CalloutKind, CalloutKinds, CalloutPoint, CalloutProblem, Callouts, Citation, CitationItem, MdNode, PandocExtension, ParseContext, ParseHooks, SerializeContext, SerializeHooks, ShownCallout };

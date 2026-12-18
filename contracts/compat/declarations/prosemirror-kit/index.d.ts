@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.7";
+    readonly 'kuraa.prosemirror': "1.8";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -72,6 +72,31 @@ interface EditorContext {
     service<T extends object>(point: ServiceToken<T>): T | null;
     /** @deprecated Since 0468: by its point's token. */
     service<T = unknown>(name: string): T | null;
+    /**
+     * The contributions of the components in use to one of the format's own contribution points (0906), as its manifest
+     * provides it (format-pandoc's `format-pandoc.callouts`, the callout kinds components add): a format runs no part of
+     * its own to gather them, so the page gathers them and the editor hands them on. Each with the component it is from;
+     * what it is is as given, for the format to check. Asked each time they are wanted: what is in use may change. Absent
+     * where the editor hands none on (before 1.8): none.
+     * @since kuraa.prosemirror 1.8
+     */
+    contributions?<T>(point: ContributionToken<T>): readonly FormatContribution<T>[];
+}
+/**
+ * A contribution point's token (0468), by its shape: feature-kit's `ContributionPoint`, which a format's contract makes
+ * for itself (format-pandoc's `CALLOUT_KINDS`), as prosemirror-kit names no feature kit.
+ * @since kuraa.prosemirror 1.8
+ */
+interface ContributionToken<T = unknown> {
+    readonly id: string;
+    readonly version: number;
+    /** Never set: it carries the contributions' type. */
+    readonly contribution?: T;
+}
+/** A contribution to a point, as `EditorContext.contributions` gives it: the component it is from, and what. @since kuraa.prosemirror 1.8 */
+interface FormatContribution<T> {
+    readonly from: string;
+    readonly value: T;
 }
 /**
  * Commands a format offers the client by name, for its menu and for links
@@ -327,4 +352,4 @@ interface RoomPresence {
 }
 
 export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, defineFormat };
-export type { EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };
+export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };

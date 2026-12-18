@@ -1650,6 +1650,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../../contracts/feature-kit
+      '@kuraa-writer/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit

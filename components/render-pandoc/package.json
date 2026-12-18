@@ -19,7 +19,10 @@
     "requires": {
       "kuraa.host": "6.0",
       "kuraa.host.downloads": "1.0",
-      "kuraa.run.renderers": "1.0"
+      "kuraa.run.renderers": "1.1"
+    },
+    "uses": {
+      "format-pandoc.callouts": "1.0"
     },
     "may": ["network"]
   },
@@ -39,11 +42,13 @@
   },
   "peerDependencies": {
     "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/format-pandoc": "^0.1.0",
     "@kuraa-writer/host-kit": ">=1.0.0",
     "@kuraa-writer/theme-kit": ">=1.0.0"
   },
   "devDependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/theme-kit": "workspace:*"
   }

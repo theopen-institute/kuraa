@@ -1,0 +1,24 @@
+{
+  "name": "@acme/kuraa-callouts",
+  "version": "1.0.0",
+  "type": "module",
+  "kuraa": {
+    "id": "acme.callouts",
+    "label": "Assistant boxes",
+    "description": "Adds a box for what an assistant said.",
+    "onByDefault": true,
+    "scope": "workspace",
+    "host": "./host.mjs",
+    "page": "./page/client.mjs",
+    "brings": {
+      "features": ["acme.callouts"]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0"
+    },
+    "uses": {
+      "format-pandoc.callouts": "1.0"
+    }
+  }
+}

@@ -1,19 +1,15 @@
-// Blocks of a kind of their own, written as Pandoc's fenced divs (0498): Quarto's callouts (`::: {.callout-note}`), its
-// theorem-like blocks (`::: {#thm-line}`, numbered: crossrefs.ts) and proofs (`::: proof`), and an epigraph
-// (`::: epigraph`), Kuraa's, which Quarto and Pandoc keep as a div. The editor draws them (editor/blockdivs.ts) and
-// Kuraa's renders shape them (render-pandoc's blocks.ts); the file keeps the div.
+// Blocks of a kind of their own, written as Pandoc's fenced divs (0498): Quarto's callouts (`::: {.callout-note}`) and
+// those components add (0906: `::: {.callout-claude}`, callouts.ts), its theorem-like blocks (`::: {#thm-line}`,
+// numbered: crossrefs.ts) and proofs (`::: proof`), and an epigraph (`::: epigraph`), Kuraa's, which Quarto and Pandoc
+// keep as a div. The editor draws them (editor/blockdivs.ts) and Kuraa's renders shape them (render-pandoc's blocks.ts);
+// the file keeps the div.
 import { parseAttrs } from './attributes.js';
+import { BUILT_IN_CALLOUTS, CALLOUTS, calloutClass, type Callouts } from './callouts.js';
 import { CROSSREF_KINDS, crossrefKind } from './crossrefs.js';
 
-/** Quarto's callouts: what each is called and the theme's colour it takes. */
-export const CALLOUTS = Object.freeze({
-  note: { label: 'Note', colour: 'blue' },
-  tip: { label: 'Tip', colour: 'green' },
-  warning: { label: 'Warning', colour: 'orange' },
-  caution: { label: 'Caution', colour: 'red' },
-  important: { label: 'Important', colour: 'purple' },
-} as const);
-export type CalloutType = keyof typeof CALLOUTS;
+export { CALLOUTS };
+/** A callout's kind, by its name (`callout-<name>`): Quarto's five, a component's (0906), or one none here adds. */
+export type CalloutType = string;
 
 /** The theorem-like kinds, by the prefix of their label, as Quarto has them. */
 export const THEOREM_KINDS = ['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr'] as const;
@@ -29,10 +25,9 @@ export type DivKind =
 export function divKind(attrs: string): DivKind | null {
   const a = parseAttrs(attrs);
   const title = a.kv.find(([k]) => k === 'title')?.[1] ?? '';
-  for (const c of a.classes) {
-    const m = /^callout-(note|tip|warning|caution|important)$/.exec(c);
-    if (m) return { kind: 'callout', type: m[1] as CalloutType, title };
-  }
+  // Any kind by its class (0906), whether or not a component here adds it: one that none does is still a callout.
+  const callout = calloutClass(a.classes);
+  if (callout) return { kind: 'callout', type: callout, title };
   const prefix = a.id ? crossrefKind(a.id) : null;
   if (prefix && (THEOREM_KINDS as readonly string[]).includes(prefix)) return { kind: 'theorem', prefix: prefix as TheoremKind, id: a.id };
   // A proof's name, `::: {.proof name="Proof of the lemma"}`, as a theorem's.
@@ -41,15 +36,19 @@ export function divKind(attrs: string): DivKind | null {
   return null;
 }
 
-/** What a kind is called: "Note", "Theorem", "Proof", "Epigraph". */
-export function divKindLabel(k: DivKind): string {
-  if (k.kind === 'callout') return k.title || CALLOUTS[k.type].label;
+/** What a kind is called: "Note", "Theorem", "Proof", "Epigraph"; a callout as the kinds there are name it (0906). */
+export function divKindLabel(k: DivKind, callouts: Callouts = BUILT_IN_CALLOUTS): string {
+  if (k.kind === 'callout') return k.title || callouts.of(k.type).label;
   if (k.kind === 'theorem') return CROSSREF_KINDS[k.prefix]!;
   if (k.kind === 'proof') return k.title || 'Proof';
   return 'Epigraph';
 }
 
-/** The words typed after `:::` that make each kind (`::: note`, `::: theorem`), and what the div's attributes are then. */
+/**
+ * The words typed after `:::` that make each kind (`::: note`, `::: theorem`), and what the div's attributes are then. A
+ * callout a component adds is made by its name too (`::: claude`, `divWord`); no kind may take one of these (callouts.ts's
+ * WORDS_TAKEN).
+ */
 export const DIV_WORDS: Readonly<Record<string, { attrs: string } | { label: TheoremKind }>> = Object.freeze({
   note: { attrs: '{.callout-note}' },
   tip: { attrs: '{.callout-tip}' },
@@ -73,6 +72,12 @@ export const DIV_WORDS: Readonly<Record<string, { attrs: string } | { label: The
   figures: { attrs: 'lof' },
   tables: { attrs: 'lot' },
 });
+
+/** What a word typed after `:::` makes: one of DIV_WORDS, else a callout a component adds (0906), by its name; else null. */
+export function divWord(word: string, callouts: Callouts = BUILT_IN_CALLOUTS): { attrs: string } | { label: TheoremKind } | null {
+  const w = word.toLowerCase();
+  return (Object.hasOwn(DIV_WORDS, w) ? DIV_WORDS[w] : undefined) ?? (callouts.kinds.some((k) => k.name === w) ? { attrs: `{.callout-${w}}` } : null);
+}
 
 /**
  * What the document makes in a div (0499): its bibliography where `::: {#refs}` is (Pandoc's, as Quarto's), its

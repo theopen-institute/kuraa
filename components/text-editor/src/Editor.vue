@@ -230,6 +230,8 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 // What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
 const formats = props.ctx.service(KURAA_FORMATS);
+/** The contributions to its format's own points, as the page gathers them (0906: the callout kinds components add), handed on to it. */
+const formatContributions: EditorContext['contributions'] = (point) => formats.contributions?.(point) ?? [];
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
@@ -625,7 +627,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
-    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, presence: pm.presence, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) });
+    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, presence: pm.presence, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) }, formatContributions);
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -1452,7 +1454,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
-      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
+      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">

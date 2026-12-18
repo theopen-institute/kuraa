@@ -10,14 +10,14 @@ import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import type { Refusal } from './surfaces.js';
@@ -296,7 +296,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
   const relations = computed(() => {
-    const out = featureRelations(statusNow.value, clients(), choices.value, contexts.platform());
+    const out = featureRelations(statusNow.value, clients(), choices.value, contexts.platform(), formatPoints.value);
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
@@ -485,6 +485,28 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return out;
   });
   const ownPoints = (id: string): FeaturePoints | undefined => manifestPoints.value.get(id);
+  /**
+   * The formats' own points (0906), as the manifests passed say them (Kuraa's own: format-pandoc's
+   * `format-pandoc.callouts`), by the format's component: a format runs no part, so the page gathers their contributions
+   * for it (`formatContributions`), and they are not taken for points no feature here offers.
+   */
+  const formatPoints = computed(() => {
+    const out = new Map<string, FeaturePoints & { label?: string }>();
+    for (const m of (o.manifests?.() ?? []) as readonly (ManifestPoints & { id?: string; label?: string })[]) {
+      if (!m.brings?.formats?.length || !m.id || !Object.keys(m.provides ?? {}).length) continue;
+      out.set(m.id, { requires: { ...m.requires }, uses: { ...m.uses }, provides: { ...m.provides }, may: [...(m.may ?? [])], ...(m.label ? { label: m.label } : {}) });
+    }
+    return out;
+  });
+  /** The contributions of the page parts in use to a format's own point (0906): none for a point no format here provides. */
+  const formatContributions = <T>(point: ContributionPoint<T>): Contributed<T>[] => {
+    const owner = point.id.slice(0, point.id.lastIndexOf('.'));
+    const points = formatPoints.value.get(owner);
+    if (!points || !providesPoint(points, point)) return [];
+    return contributionsFor({ id: owner }, points, point, features.value, (from, e) => {
+      console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
+    });
+  };
 
   const { startable, navigationSurfaces, navigation, layoutFailed, layoutCouldNotDraw, fallback, views } = useFeatureNavigation({
     settled, ready, features, clients, contexts, ownPoints, surfaces, chosen: () => chosenFor('navigation'),
@@ -583,7 +605,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   return {
     status, known, personChosen, setPersonChoices, personIn, setPersonExceptions, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     slotOffers, setSlot, citing,
-    features, forSettings, relations, dispose,
+    features, forSettings, relations, formatContributions, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
@@ -597,7 +619,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
 /** What a manifest passed with the page parts says of a feature's points (0403). */
 interface ManifestPoints {
-  brings?: { features?: readonly string[] };
+  brings?: { features?: readonly string[]; formats?: readonly string[] };
   requires?: { readonly [point: string]: string };
   uses?: { readonly [point: string]: string };
   provides?: { readonly [point: string]: string };

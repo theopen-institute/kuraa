@@ -15,14 +15,15 @@
     },
     "requires": {
       "kuraa.format": "4.12",
-      "kuraa.prosemirror": "1.7"
+      "kuraa.prosemirror": "1.8"
     },
     "uses": {
       "library.citing": "1.0"
     },
     "provides": {
       "format-pandoc.extension": "1.0",
-      "format-pandoc.page": "1.0"
+      "format-pandoc.page": "1.0",
+      "format-pandoc.callouts": "1.0"
     }
   },
   "exports": {

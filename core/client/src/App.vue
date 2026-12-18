@@ -134,6 +134,8 @@ const { service: formatsService, formatContext, componentFormats, allEditors, al
   isDraft: (p) => drafts.value.has(p),
   // The open workspace, as your exceptions to formatting as you type name it (0662).
   workspaceKey: () => openWorkspaceKey(),
+  // The contributions to a format's own points (0906), as the feature host gathers them: asked once it is there.
+  contributions: (point) => fh.formatContributions(point),
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));

@@ -108,7 +108,11 @@ bar's **Box**. A callout is a box in its colour under its title (click the title
 is numbered, **Theorem 1 (Line).**, and referred to as `@thm-…` (click its line to name it); a proof ends with ∎; an
 epigraph is set to the right, its last paragraph saying whose it is. The file keeps Quarto's divs
 (`::: {.callout-note}`, `::: {#thm-line name="Line"}`), and every render draws them as the editor does
-([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)).
+([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)). Components may add kinds of callout of
+their own, offered after these and made by their names (`::: claude`); a callout of a kind no component here adds is
+still shown as a box, in grey, named by its kind, and kept as it is
+([decision 0906](../decisions/0906-callout-kinds-components-add.md)). Outside Kuraa, Quarto and Pandoc know only their
+five, and show any other kind as plain text.
 
 What the document makes from itself can be put where you want it: `::: references` and Enter for the works cited
 (`::: {#refs}` in the file), `::: contents` for its headings, `::: figures` and `::: tables` for its numbered figures

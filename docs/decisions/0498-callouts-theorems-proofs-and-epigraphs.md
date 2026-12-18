@@ -4,6 +4,10 @@ area: editor
 ---
 # 0498 · Callouts, theorems, proofs and epigraphs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0906](0906-callout-kinds-components-add.md).
+<!-- /made -->
+
 Adds to [0439](0439-text-colour-and-alignment-by-named-classes.md) (divs by their classes) and
 [0501](0501-numbered-figures-tables-and-equations.md) (theorems numbered). Blocks of a kind of their own for research
 and long-form writing, written as Quarto writes them, drawn as what they are in the editor and in every render.

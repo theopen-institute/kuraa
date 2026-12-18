@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 410 left for later, in 352 records.
+325 not decided and 414 left for later, in 353 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 71
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
-- [Components and the core](#components-and-the-core): 51
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -2357,6 +2357,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
 
 - Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
+
+### [0906](0906-callout-kinds-components-add.md) Callout kinds components add
+
+*Later* ([Later](0906-callout-kinds-components-add.md#later)):
+
+- A kind's label in other languages: a component gives one label, in its own words, for now.
+- What the editor and the bar show is read when a box is drawn and when the editor is opened.
+- The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
+- The importers (Obsidian, Notion) still map their callouts to Quarto's five.
 
 ### [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) Part of a document replaced, and replies streamed
 

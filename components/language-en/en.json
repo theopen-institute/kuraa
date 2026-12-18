@@ -884,6 +884,8 @@
       "language.reloading": "Opening the app again in this language…",
       "language.remove": "Remove your pack for this language",
       "language.yours": "{label} (yours)",
+      "later.failed": "This could not be loaded.",
+      "later.reload": "Reload the page",
       "links.add": "Add it",
       "links.allowed": "Links from other apps may make and add to documents without asking",
       "links.allowedHint": "Shortcuts and scripts open kuraa: links; so may any web page. Opening a document or Settings is never asked about; running a command always is.",

@@ -34,7 +34,9 @@ code the first screen (the shell, the file tree, the open document in the text e
 1. **A window or dialog shown only when asked for is loaded when first shown** (`later()`, core/client/src/later.ts):
    Settings, Help, the release notes, Open in, permissions, adding a workspace, the folder picker, inviting, claiming a
    workspace. Where it takes a moment, the page is covered by an empty layer under a waiting pointer (`.later-busy`, from
-   150 ms) rather than nothing happening. The settings of the first time (the welcome) stay with the page: they may be
+   150 ms) rather than nothing happening. One that cannot be loaded is asked for twice more, then said (*This could not
+   be loaded*, with *Reload the page*): a page open across an update of its host asks for a part by a name that has
+   gone. The settings of the first time (the welcome) stay with the page: they may be
    the first thing it shows.
 2. **A component's views not drawn by the first screen are loaded when first shown** (each in its page half,
    `defineAsyncComponent`): the formats' EPUB, Word and image views; Khaani's pages and settings; Devices' view, page and

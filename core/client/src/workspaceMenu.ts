@@ -13,7 +13,7 @@
 // sync icon after its name (0562), which says when pointed at how it goes (finding your other device, connecting, how
 // far: 0534), the menu keeping its width; chosen, it opens once ready (0103). One whose folder a cloud storage service
 // keeps says which (0103).
-// Only the workspaces on this device (0879, which ends 0376's offer here of those you are in that another device of
+// Only the workspaces on this device (0880, which ends 0376's offer here of those you are in that another device of
 // yours holds and this one does not: Settings › You has them, with Copy here…), and of those, only the ones not hidden
 // from the menu in Settings › You, and the open one.
 import type { HubWorkspace } from './api.js';

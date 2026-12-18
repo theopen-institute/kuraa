@@ -5,7 +5,7 @@ area: interface
 # 0463 · Workspaces in the order you give them, beside their keys
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0532](0532-workspace-keys-by-their-place.md) and [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
+> Changed by [0532](0532-workspace-keys-by-their-place.md) and [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
 <!-- /made -->
 
 > Adds to [0394](0394-workspace-keys.md) (workspace keys) and to your settings

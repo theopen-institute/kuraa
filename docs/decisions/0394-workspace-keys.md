@@ -46,7 +46,7 @@ Switching workspaces took the workspaces' menu: a click on the workspace's name,
 - **A Window menu in the desktop app's menu bar** listing the workspaces with their keys: the menu bar is a component's
   (0369, step 4), and this page's keys work without it.
 - **Keys for workspaces on your other computers** (0376's, offered in the menu): opening one copies it, which is asked
-  first; not a key's to start. *Decided against: since [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) the menu does not offer them.*
+  first; not a key's to start. *Decided against: since [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) the menu does not offer them.*
 - **Keys for other commands** (0196's *keys a person can change*): this setting is by number and workspace, kept apart
   from the commands' so that one can come in its own time. *Done in [0526](0526-your-shortcuts.md).*
 

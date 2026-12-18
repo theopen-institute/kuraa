@@ -27,7 +27,7 @@ export interface WorkspaceSyncContext {
   workspaceTitle: () => string;
   /** A workspace's key (0532), one of the first nine's: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;
-  /** The workspaces the menu lists (0879): `arranged` less those hidden from it in Settings › You; absent, all of them. */
+  /** The workspaces the menu lists (0880): `arranged` less those hidden from it in Settings › You; absent, all of them. */
   shown?: Readonly<Ref<HubWorkspace[]>>;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
@@ -106,7 +106,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   };
   /**
    * The workspaces' items; `unchecked`, `chosen`: as the layout that opened the menu asked (0429), else none; `add`
-   * false: none to add, only those here. Those hidden from the menu (0879) are not among them, unless open now.
+   * false: none to add, only those here. Those hidden from the menu (0880) are not among them, unless open now.
    */
   const hubItems = (o: { unchecked?: boolean; chosen?: ((id: string) => void) | undefined; add?: boolean } = {}): MenuItem[] => {
     const { unchecked, chosen: told } = o;
@@ -150,7 +150,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     loadOtherLinks();
     fetchSoon();
   }
-  // Your workspaces on your other devices are not in the menu (0879, which ends 0376's offer there): Settings › You has them.
+  // Your workspaces on your other devices are not in the menu (0880, which ends 0376's offer there): Settings › You has them.
 
   // The other workspaces (0101): each syncs by itself, open or not; asked of each as the menu opens, so it warns of
   // what keeps one from syncing as it should.

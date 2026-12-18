@@ -75,7 +75,7 @@ workspace you are in that another computer of yours holds, and this one does not
 Your workspaces**, under *On your other devices*, with **Copy here…**; chosen, a dialog says it will be downloaded
 and from where. That is the one place: the workspaces' menu, Add a workspace and the page shown with no workspace
 here list only what is on this device
-([0879](../decisions/0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md); the welcome
+([0880](../decisions/0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md); the welcome
 still offers them as you sign in, [0387](../decisions/0387-welcome-offers-your-workspaces.md)). Nothing is copied
 until you ask. It comes from a device connected now if one is, else from the one heard from latest; a device removed
 in Settings › You is not named, and neither is one not heard from in two weeks while another has been, such as the
@@ -115,7 +115,7 @@ stays open on the workspace opened ([0552](../decisions/0552-another-workspace-f
 key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
 goes at the bottom. **Untick the box at a row's right to leave that workspace out of the menu**: it stays on this
 device, greyed in the list so it can be ticked again, and in Move to…, but has no key; the open workspace is listed
-in the menu whether or not ([0879](../decisions/0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).
+in the menu whether or not ([0880](../decisions/0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).
 The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
 device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).

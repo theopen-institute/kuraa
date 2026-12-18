@@ -57,7 +57,7 @@ describe('workspaces’ order (0463)', () => {
   });
 });
 
-describe('workspaces hidden from the menu (0879)', () => {
+describe('workspaces hidden from the menu (0880)', () => {
   const ids = (list: HubWorkspace[]) => list.map((w) => w.id);
   const list = [notes, thesis, journal];
 

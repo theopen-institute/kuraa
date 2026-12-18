@@ -5,7 +5,7 @@ area: servers
 # 0649 · A seat keeps your workspaces listed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
+> Changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
 <!-- /made -->
 
 > Settles [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md)'s *The list kept across the seat's restarts*;

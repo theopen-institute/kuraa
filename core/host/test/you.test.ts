@@ -37,7 +37,7 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(changeYou(t, { workspaceOrder: { 1: 'a' } }, 2000)).workspaceOrder).toEqual(['b2', 'a1', 'notes']);
   });
 
-  it('keeps the workspaces hidden from the menu the same way (0879)', () => {
+  it('keeps the workspaces hidden from the menu the same way (0880)', () => {
     const t = changeYou('', { workspaceHidden: ['b2', 7, '', 'b2', 'notes'] }, 1000);
     expect(readYou(t).workspaceHidden).toEqual(['b2', 'notes']);
     expect(readYou(changeYou(t, { workspaceHidden: [] }, 2000)).workspaceHidden).toEqual([]);

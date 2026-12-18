@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0376, 0461, 0463, 0467, 0480, 0496, 0532, 0649]
 ---
-# 0879 · Workspaces hidden from the menu, and those on your other devices in Settings › You alone
+# 0880 · Workspaces hidden from the menu, and those on your other devices in Settings › You alone
 
 > Asked by the owner (2026-12-17): *"add the ability to hide workspaces from the picker (in the ordering widget), and
 > don't show workspaces that aren't on this device in the picker. Show them only in the 'You' settings"*.

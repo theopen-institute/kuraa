@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Settings › You › Workspaces (decisions 0463, 0532, 0879): each workspace on this computer's list, in the order you
+// Settings › You › Workspaces (decisions 0463, 0532, 0880): each workspace on this computer's list, in the order you
 // arranged them, which the workspaces' menu follows, with its key, which follows the order too: the first in the menu
 // ⌘1, the second ⌘2, to the ninth. A row is dragged to its place, or moved by its ↑ and ↓; its box at the right,
-// ticked, has it in the menu, and unticked leaves it out (0879: greyed here, no key, still on this device). Where
+// ticked, has it in the menu, and unticked leaves it out (0880: greyed here, no key, still on this device). Where
 // workspaces have no keys (a browser off a Mac, whose tabs have them), it says so, and they are still arranged here. A setting of yours, kept in step among your
 // computers (0205); set differently on this device where it is (0241). One section with your workspaces on your other
 // devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).

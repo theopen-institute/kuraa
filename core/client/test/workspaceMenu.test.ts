@@ -1,5 +1,5 @@
 // The workspaces' menu (0087, 0101): each workspace syncs by itself, so none has a sync icon to press (0377); one kept
-// from syncing as it should has a warning, saying what when pointed at. Only the workspaces on this device (0879):
+// from syncing as it should has a warning, saying what when pointed at. Only the workspaces on this device (0880):
 // those on your other devices are Settings › You's to offer.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
@@ -80,7 +80,7 @@ describe('the workspaces menu', () => {
     expect(pressed).toEqual(['b', 'a']);
   });
 
-  it('lists the workspaces here alone, Add a workspace… right below them in the same group (0500), and none of yours on your other devices (0879)', () => {
+  it('lists the workspaces here alone, Add a workspace… right below them in the same group (0500), and none of yours on your other devices (0880)', () => {
     const items = menu();
     expect(items.map((i) => i.testid)).toEqual(['workspace:a', 'workspace:b', 'workspace:c', 'workspace:d', 'workspace-add']);
     expect(items[4]!.divided).toBeFalsy();

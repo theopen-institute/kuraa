@@ -189,7 +189,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
   }
 });
 
-test('your workspaces on your other devices are offered in Settings › You alone, not on the page with none here, in Add workspace or in the menu (0879)', async ({ page }) => {
+test('your workspaces on your other devices are offered in Settings › You alone, not on the page with none here, in Add workspace or in the menu (0880)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   // The hub's answer, as the test sets it: a workspace your laptop holds.
@@ -525,7 +525,7 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
     expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
 
-    // Hidden from the menu by its box (0879): its row stays, greyed; the menu leaves it out; kept after a reload too.
+    // Hidden from the menu by its box (0880): its row stays, greyed; the menu leaves it out; kept after a reload too.
     await openYourSettings(page);
     await page.getByTestId('workspace-in-menu:letters').uncheck();
     await expect(page.getByTestId('workspace-row:letters')).toHaveClass(/workspace-hidden/);

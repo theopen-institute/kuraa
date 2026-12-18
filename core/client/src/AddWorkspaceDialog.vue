@@ -6,7 +6,7 @@
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder), or a repository by its address, copied here (0788: one of your backups brings that workspace back). Your
-// workspaces on your other devices are not offered here (0879, which ends 0461's offer): Settings › You has them, with
+// workspaces on your other devices are not offered here (0880, which ends 0461's offer): Settings › You has them, with
 // Copy here…. Under a new one's name, your servers to hand it to (0442), and a repository
 // to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings › You › Your workspaces, beneath their order and keys (decisions 0376, 0484): those you are in that your
 // other devices hold and this one does not, each with the devices that hold it: the one place they are offered, apart
-// from the welcome as you sign in (0387; the menu, Add a workspace and the page with none open offer none since 0879).
+// from the welcome as you sign in (0387; the menu, Add a workspace and the page with none open offer none since 0880).
 // Copy here… asks first and copies it (the app's, so Settings closes for it). Shown only where this
 // device keeps your settings and workspaces may be added here, and only while there is one to copy (or, in a browser
 // on a server, your other devices to ask): with none, nothing is said, nor how far this device has heard from your

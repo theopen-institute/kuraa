@@ -64,7 +64,7 @@ export interface YouSettings {
    */
   workspaceOrder?: string[];
   /**
-   * The workspaces hidden from the workspaces' menu (0879), named as `workspaceOrder` names them: on this device
+   * The workspaces hidden from the workspaces' menu (0880), named as `workspaceOrder` names them: on this device
    * still, in Settings › You and Move to…, but not in the menu, and without a key. Absent, or empty: none hidden.
    */
   workspaceHidden?: string[];

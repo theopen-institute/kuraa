@@ -1,4 +1,4 @@
-// Workspaces' order (decision 0463) and their keys (0394, 0532), and those hidden from the menu (0879). The order: the
+// Workspaces' order (decision 0463) and their keys (0394, 0532), and those hidden from the menu (0880). The order: the
 // workspaces as the menu, Settings › You and Move to… list them, as you arranged them in Settings › You. The keys
 // follow it, with nothing to set: the first shown is ⌘1, the second ⌘2, and so on to the ninth (⌘ with the number in
 // an app, ⌃⌘ in a browser on a Mac: keys.ts's workspaceKeySpec); a key opens its workspace as choosing it from the
@@ -47,7 +47,7 @@ function saveWorkspaceOrder(order: WorkspaceOrder): void {
   else browserStorage().local.remove(ORDER_KEY);
 }
 
-/** The workspaces hidden from the menu (0879): each a workspace's ref, as the order names them. */
+/** The workspaces hidden from the menu (0880): each a workspace's ref, as the order names them. */
 export type WorkspaceHidden = string[];
 
 function loadWorkspaceHidden(): WorkspaceHidden {
@@ -63,11 +63,11 @@ function saveWorkspaceHidden(hidden: WorkspaceHidden): void {
   else browserStorage().local.remove(HIDDEN_KEY);
 }
 
-/** Whether the list names `w` as hidden from the menu (0879): by its own id where it syncs, else by its id on this list. */
+/** Whether the list names `w` as hidden from the menu (0880): by its own id where it syncs, else by its id on this list. */
 export const isHidden = (hidden: WorkspaceHidden, w: HubWorkspace): boolean => hidden.some((r) => names(w, r));
 
 /**
- * The list with `w` hidden from the menu, or shown again (0879): named by its own id where it has one now, and by
+ * The list with `w` hidden from the menu, or shown again (0880): named by its own id where it has one now, and by
  * its id on this list too, so one hidden before it synced is found either way; the rest kept.
  */
 export function withHidden(hidden: WorkspaceHidden, w: HubWorkspace, on: boolean): WorkspaceHidden {
@@ -75,7 +75,7 @@ export function withHidden(hidden: WorkspaceHidden, w: HubWorkspace, on: boolean
   return (on ? [...rest, workspaceRef(w)] : rest).slice(0, MOST_PLACED);
 }
 
-/** The workspaces of `list` shown in the menu (0879): those not hidden, and the open one (`current`) whether or not. */
+/** The workspaces of `list` shown in the menu (0880): those not hidden, and the open one (`current`) whether or not. */
 export const shownIn = (list: readonly HubWorkspace[], hidden: WorkspaceHidden, current: string | null = null): HubWorkspace[] =>
   list.filter((w) => w.id === current || !isHidden(hidden, w));
 
@@ -135,19 +135,19 @@ export function numberAt(list: readonly HubWorkspace[], w: HubWorkspace): number
 export interface WorkspaceKeysState {
   /** The workspaces on this computer's list (none for a host of one workspace), as arranged (0463), hidden ones too. */
   workspaces: Readonly<Ref<HubWorkspace[]>>;
-  /** Those of them shown in the menu (0879): not hidden, or open now. */
+  /** Those of them shown in the menu (0880): not hidden, or open now. */
   shown: Readonly<Ref<HubWorkspace[]>>;
   /** Move a workspace on the list to a place among them (0463): 0 first. */
   move: (w: HubWorkspace, to: number) => void;
-  /** Whether a workspace on the list is hidden from the menu (0879). */
+  /** Whether a workspace on the list is hidden from the menu (0880). */
   hidden: (w: HubWorkspace) => boolean;
-  /** Hide a workspace on the list from the menu, or show it again (0879). */
+  /** Hide a workspace on the list from the menu, or show it again (0880). */
   hide: (w: HubWorkspace, on: boolean) => void;
   /** Any list of the hub's workspaces, as arranged (0463). */
   ordered: (list: readonly HubWorkspace[]) => HubWorkspace[];
   /** Whether workspaces have keys here (not in a browser off a Mac). */
   available: boolean;
-  /** The key of a workspace on the list, by its place among those shown (0532, 0879), if it has one here. */
+  /** The key of a workspace on the list, by its place among those shown (0532, 0880), if it has one here. */
   keyOf: (w: HubWorkspace) => string | null;
 }
 
@@ -160,7 +160,7 @@ export interface WorkspaceKeysOptions {
   open: (id: string) => void;
   /** The order changed here (0463): to keep in step (0205). */
   orderChanged: (order: WorkspaceOrder) => void;
-  /** The workspaces hidden from the menu changed here (0879): to keep in step (0205). */
+  /** The workspaces hidden from the menu changed here (0880): to keep in step (0205). */
   hiddenChanged: (hidden: WorkspaceHidden) => void;
 }
 
@@ -173,7 +173,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
   const available = spec(1) !== null;
   // A host of one workspace (its id on the list '') has nothing to switch to.
   const workspaces = computed(() => ordered((hub.value ?? []).filter((w) => w.id !== ''), order.value));
-  // Those the menu lists (0879): the open one whether or not it is hidden, so the menu names where you are.
+  // Those the menu lists (0880): the open one whether or not it is hidden, so the menu names where you are.
   const shown = computed(() => shownIn(workspaces.value, hidden.value, ready.value ? chosen.value : null));
 
   /** The order as your settings have it now (another computer's change, or this device's own): kept here too. */
@@ -183,7 +183,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     order.value = clean;
     saveWorkspaceOrder(clean);
   }
-  /** The hidden list as your settings have it now (0879): kept here too. */
+  /** The hidden list as your settings have it now (0880): kept here too. */
   function applyHidden(next: WorkspaceHidden) {
     const clean = cleanOrder(next);
     if (JSON.stringify(clean) === JSON.stringify(hidden.value)) return;
@@ -207,7 +207,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     },
     ordered: (list) => ordered(list, order.value),
     available,
-    // By its place among those shown (0879): a hidden one has none, unless open now.
+    // By its place among those shown (0880): a hidden one has none, unless open now.
     keyOf: (w) => {
       const n = numberAt(shown.value, w);
       return n === null ? null : spec(n);

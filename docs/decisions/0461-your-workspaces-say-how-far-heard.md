@@ -5,7 +5,7 @@ area: sync
 # 0461 · Your workspaces offered where one is added, saying how far this device has heard
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0480](0480-offline-said-by-an-icon.md), [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md) and [0879](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
+> Changed by [0480](0480-offline-said-by-an-icon.md), [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md) and [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It extends

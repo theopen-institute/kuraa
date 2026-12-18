@@ -214,7 +214,7 @@ export const workspacesStrings = {
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),
-    /** The box at a row's right (0879): ticked, the workspace is in the menu. */
+    /** The box at a row's right (0880): ticked, the workspace is in the menu. */
     inMenu: message('{name} in the workspaces menu', 'name'),
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
   }, 'workspaceKeys'),

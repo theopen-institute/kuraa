@@ -1,5 +1,5 @@
 // node scripts/own-components.mjs [--check]: Kuraa's own components as the programs carry them, made from their
-// manifests (0841) into own-components/made/, which git ignores: every component in components/ with code (a `host` or a
+// manifests (0841) into core/own-components/made/, which git ignores: every component in components/ with code (a `host` or a
 // `page` in its `kuraa` manifest), in its folder's order. `pnpm install` runs it (postinstall); with --check (lint), it
 // says whether what is there is as the manifests make it now.
 //
@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const OUT = join(ROOT, 'own-components', 'made');
+const OUT = join(ROOT, 'core', 'own-components', 'made');
 const HEAD = '// Made by scripts/own-components.mjs from the manifests of Kuraa\'s own components (0841): not kept in git, made by\n// `pnpm install`. Change a manifest, not this.\n';
 
 /** Every component of Kuraa's own with code, in its folder's order. */
@@ -31,7 +31,7 @@ function components() {
 }
 
 /** A module's path from made/, as TypeScript and every bundler here take it (`.js` for a `.ts`). */
-const from = (folder, entry) => `../../components/${folder}/${entry.replace(/^\.\//, '').replace(/\.ts$/, '.js')}`;
+const from = (folder, entry) => `../../../components/${folder}/${entry.replace(/^\.\//, '').replace(/\.ts$/, '.js')}`;
 const name = (prefix, i) => `${prefix}${i}`;
 
 function made() {
@@ -51,7 +51,7 @@ function made() {
     'manifests.ts': [
       HEAD,
       "import type { OwnManifest } from '../src/manifest.js';\n",
-      ...all.map((c, i) => `import ${name('p', i)} from '../../components/${c.folder}/package.json' with { type: 'json' };\n`),
+      ...all.map((c, i) => `import ${name('p', i)} from '../../../components/${c.folder}/package.json' with { type: 'json' };\n`),
       '\n/** Each component of Kuraa\'s own with code: its folder, and its manifest. */\n',
       'export const manifests: readonly { readonly folder: string; readonly manifest: OwnManifest }[] = [\n',
       ...all.map((c, i) => `  { folder: '${c.folder}', manifest: ${name('p', i)}.kuraa },\n`),

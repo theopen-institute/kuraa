@@ -4,7 +4,7 @@ import type { DevicePage } from './contract.js';
 // text block's top, in the page's units.
 //
 // Measured on reMarkable's own export of the owner's test notebook (a Paper Pro,
-// 2026-12-02; spikes/remarkable/frame.ts): plain text 32 units tall, a heading 64;
+// 2026-12-02; docs/spikes/remarkable/frame.ts): plain text 32 units tall, a heading 64;
 // baselines 69.6 apart, 70.5 after a heading's; a heading's first baseline 63.4 below
 // the block's top; a list item's words 48 in from its number's. And a group of
 // handwriting hung from a character hangs from the baseline of that character's line

@@ -2,12 +2,12 @@
 // release's, so that an old consumer's view still fits and an old provider's contribution still satisfies the contract.
 //
 //   pnpm compat                        the kits' declarations now against the last release's: what breaks an old
-//                                      component is said, and refused (below); and compat/declarations/ must be the
+//                                      component is said, and refused (below); and contracts/compat/declarations/ must be the
 //                                      kits' now (refused where it is not: `--write`)
-//   pnpm compat --write                compat/declarations/ written from the kits now: every change to a kit's
+//   pnpm compat --write                contracts/compat/declarations/ written from the kits now: every change to a kit's
 //                                      declarations or points commits it, as `pnpm schemas` does the schemas
 //   pnpm compat --against <rev>        against that commit's (a tag's) declarations, not the last release's
-//   pnpm compat --release <rev> <rev>  pnpm release's: the first's compat/declarations/ against the second's, both as
+//   pnpm compat --release <rev> <rev>  pnpm release's: the first's contracts/compat/declarations/ against the second's, both as
 //                                      git has them, nothing built (CI has checked the second is its kits' own)
 //   --strict                           an unpublished kit's breaks refused too (they are told, not refused: below)
 //
@@ -22,7 +22,7 @@
 // A break is let through only where its kit's major went up and its declaration names (`@since <point> <major>.n`) a point
 // whose major is served still, through its translation (0434 §2: the old declarations leave a kit only at its major).
 //
-// The baseline is the declarations committed in compat/declarations/ at the last release (the newest tag `v*` that has
+// The baseline is the declarations committed in contracts/compat/declarations/ at the last release (the newest tag `v*` that has
 // them), each kit's bundled declarations as its build writes them (scripts/contract-types.mjs), their imports of other
 // kits made relative, and kits.json, each kit's points (POINTS, SERVED). Until a release carries them, the first commit
 // that has them is the baseline (0434 step 2: the kits' declarations as they were first committed). Each kit's version
@@ -52,8 +52,21 @@ import { servedBy, versionParts, type PointVersion, type ServedPoints } from '..
 import { packageDir } from './package-folders.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '..');
-/** Where the declarations are committed. */
-export const DECLARATIONS = 'compat/declarations';
+/** Where the declarations are committed (0885; `compat/declarations` at the root before it, read from there). */
+export const DECLARATIONS = 'contracts/compat/declarations';
+const DECLARATIONS_BEFORE = 'compat/declarations';
+/** Where a rev has its declarations: where they are now, else where they were before 0885; null where it has none. */
+function declarationsFolder(rev: string, git: (...args: string[]) => string): string | null {
+  for (const folder of [DECLARATIONS, DECLARATIONS_BEFORE]) {
+    try {
+      git('cat-file', '-e', `${rev}:${folder}/kits.json`);
+      return folder;
+    } catch {
+      // Not there.
+    }
+  }
+  return null;
+}
 /** The kits with points (0434 §1), and feature-kit: their points read from their entries' `POINTS` and `SERVED`. */
 export const POINT_KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit'] as const;
 /**
@@ -189,17 +202,13 @@ export function differences(a: string, b: string): string[] {
   return [...new Set([...fa.keys(), ...fb.keys()])].sort().filter((f) => fa.get(f) !== fb.get(f));
 }
 
-/** A rev's compat/declarations/ written into `dir`, as git has it; false where it has none. */
+/** A rev's declarations written into `dir`, as git has it (wherever that rev kept them); false where it has none. */
 export function declarationsAt(rev: string, dir: string, git: (...args: string[]) => string = gitHere): boolean {
-  let names: string[];
-  try {
-    names = git('ls-tree', '-r', '--name-only', rev, '--', DECLARATIONS).split('\n').filter(Boolean);
-  } catch {
-    return false;
-  }
-  if (!names.includes(`${DECLARATIONS}/kits.json`)) return false;
+  const folder = declarationsFolder(rev, git);
+  if (!folder) return false;
+  const names = git('ls-tree', '-r', '--name-only', rev, '--', folder).split('\n').filter(Boolean);
   for (const name of names) {
-    const to = join(dir, relative(DECLARATIONS, name));
+    const to = join(dir, relative(folder, name));
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, git('show', `${rev}:${name}`));
   }
@@ -217,14 +226,9 @@ function gitHere(...args: string[]): string {
 export function baselineRev(git: (...args: string[]) => string = gitHere): string | null {
   const tags = git('tag', '--merged', 'HEAD', '--sort=-creatordate', '--list', 'v*').split('\n').filter(Boolean);
   for (const tag of tags) {
-    try {
-      git('cat-file', '-e', `${tag}:${DECLARATIONS}/kits.json`);
-      return tag;
-    } catch {
-      // That release had none.
-    }
+    if (declarationsFolder(tag, git)) return tag;
   }
-  const first = git('log', '--diff-filter=A', '--format=%H', '--', `${DECLARATIONS}/kits.json`).split('\n').filter(Boolean).at(-1);
+  const first = git('log', '--diff-filter=A', '--format=%H', '--', `${DECLARATIONS}/kits.json`, `${DECLARATIONS_BEFORE}/kits.json`).split('\n').filter(Boolean).at(-1);
   return first ?? null;
 }
 

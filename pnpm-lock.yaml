@@ -261,7 +261,7 @@ importers:
         version: link:../../components/language-en
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../../core/own-components
       '@kuraa-writer/server':
         specifier: workspace:*
         version: link:../../core/server
@@ -279,7 +279,7 @@ importers:
         version: link:../../components/language-en
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../../core/own-components
       '@tauri-apps/cli':
         specifier: 2.12.4
         version: 2.12.4
@@ -309,7 +309,7 @@ importers:
         version: link:../../core/kernel
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../../core/own-components
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
@@ -2702,7 +2702,7 @@ importers:
         version: link:../../components/links
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../own-components
       '@kuraa-writer/read-aloud':
         specifier: workspace:*
         version: link:../../components/read-aloud
@@ -2774,7 +2774,7 @@ importers:
         version: link:../../components/language-en
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../own-components
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../../components/render-pandoc
@@ -2848,6 +2848,24 @@ importers:
         specifier: ^1.25.13
         version: 1.25.13
 
+  core/own-components:
+    dependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../../contracts/format-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../../contracts/host-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../../contracts/page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../../contracts/prosemirror-kit
+
   core/server:
     dependencies:
       '@kuraa-writer/core-routes':
@@ -2861,7 +2879,7 @@ importers:
         version: link:../../components/language-en
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../own-components
       '@simplewebauthn/server':
         specifier: ^14.1.0
         version: 14.1.0
@@ -2956,24 +2974,6 @@ importers:
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
-
-  own-components:
-    dependencies:
-      '@kuraa-writer/format-kit':
-        specifier: workspace:*
-        version: link:../contracts/format-kit
-      '@kuraa-writer/host-kit':
-        specifier: workspace:*
-        version: link:../contracts/host-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../core/kernel
-      '@kuraa-writer/page-kit':
-        specifier: workspace:*
-        version: link:../contracts/page-kit
-      '@kuraa-writer/prosemirror-kit':
-        specifier: workspace:*
-        version: link:../contracts/prosemirror-kit
 
   tests/fixtures/feature-example:
     dependencies:
@@ -3120,7 +3120,7 @@ importers:
         version: link:../../contracts/language-kit
       '@kuraa-writer/own-components':
         specifier: workspace:*
-        version: link:../../own-components
+        version: link:../../core/own-components
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit

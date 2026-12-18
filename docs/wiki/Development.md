@@ -115,11 +115,11 @@ pnpm test:integration             # those: hosts, servers, real network connecti
 pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 pnpm compat                       # the kits against the last release's: what would break an old component
-pnpm compat --write               # compat/declarations/ written from the kits now (commit it with any kit change)
+pnpm compat --write               # contracts/compat/declarations/ written from the kits now (commit it with any kit change)
 ```
 
 **The kits' compatibility** ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7).
-`compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), and those
+`contracts/compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), and those
 of every other contract shared with components and published (the type of lines, the editor's and the components'
 `/contract`, feature-ui; their points those their manifests provide: [0808](../decisions/0808-every-published-contract-held-to-the-last-release.md)), as
 committed with them: a change to a kit's or a contract's declarations or points runs `pnpm compat --write` and commits the folder,
@@ -197,17 +197,21 @@ Kuraa's own packages are in four folders by what each is ([0844](../decisions/08
   host packed for Bare, libgit2's build, the core's routes, the editor's points and the check of what a block renderer
   draws (`drawing-check`, which the host and the page run on every drawing); and the signer (`core/signer`), the Rust
   program that holds the secret keys apart from the host, which the host, the `kuraa` command and the desktop app start
-  or link.
+  or link; and Kuraa's own components as the programs carry them (`core/own-components`), the one package of the
+  core that imports them.
 - **`contracts/`**: what a component is written against, published and kept compatible (`pnpm compat`): the kits, the
   type of lines (`text-type`) and the shared look (`feature-ui`). A component's own contract (its `/contract`) stays
-  with it.
+  with it. Beside them, `contracts/compat/` holds every published contract's declarations as committed with it, what
+  the check compares against the last release's.
 - **`components/`**: every package with a manifest: the features, the formats, the providers, the English pack.
 - **`tools/`**: what a component's author starts from, builds and tests with, never in Kuraa itself: the template for
   a new component (`component-template`), `component-test` (published, with its command `kuraa-component`) and its
   fakes (`component-fakes`, published inside it).
 
-Beside them: the programs (`apps/`), Kuraa's own components as the programs carry them (`own-components/`), the
-example component from elsewhere and the test data (`tests/fixtures/`, beside the browser specs in `tests/`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)).
+Beside them: the programs (`apps/`), the example component from elsewhere and the test data (`tests/fixtures/`,
+beside the browser specs in `tests/`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)). The scripts run by
+hand to answer a question before a decision, kept as its evidence, are among the docs (`docs/spikes/`, beside the
+records they informed: [0885](../decisions/0885-spikes-compat-and-own-components-in-their-folders.md)).
 Package names do not change with their folders (`@kuraa-writer/host` is in `core/host`).
 
 | Package | Role |
@@ -248,5 +252,5 @@ Package names do not change with their folders (`@kuraa-writer/host` is in `core
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
 | `apps/kuraa` | The `kuraa` program ([0838](../decisions/0838-the-program-an-app-the-server-a-package.md)): the release's entry, which picks the role (`release.ts`, built by `scripts/build-server.mjs`); the host's command line (`host-cli.ts`, `pnpm host`) and the server's (`cli.ts`, `pnpm server`); their help, and installing and updating a release (`selfupdate.ts`) |
 | `tests/fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `scripts/package-folders.mjs` |
-| `own-components` | Kuraa's own components as the programs carry them, made from their manifests and kept in no list ([0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)): `pnpm install` writes `made/` (git ignores it; `node scripts/own-components.mjs` makes it again, and lint says when a manifest changed since), whose modules import each component's host and page halves; `src/` sorts them by what each manifest says (a format, by `kuraa.format`; a provider, by the broker's point it requires; where it runs, by `runtimes`) into the groups each program passes. Entries: `.` the manifests alone; `/node` and `/bare` the host halves for each runtime (`standardFeatures`, `standardTypes`, `standardFormatServices`, the providers); `/formats` the formats alone; `/page` the page halves (`standardPages`, `standardFeatureClients`, `standardBlocks`). Their order, the one thing the manifests do not say, is `src/order.ts` |
+| `core/own-components` | Kuraa's own components as the programs carry them, made from their manifests and kept in no list ([0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)): `pnpm install` writes `made/` (git ignores it; `node scripts/own-components.mjs` makes it again, and lint says when a manifest changed since), whose modules import each component's host and page halves; `src/` sorts them by what each manifest says (a format, by `kuraa.format`; a provider, by the broker's point it requires; where it runs, by `runtimes`) into the groups each program passes. Entries: `.` the manifests alone; `/node` and `/bare` the host halves for each runtime (`standardFeatures`, `standardTypes`, `standardFormatServices`, the providers); `/formats` the formats alone; `/page` the page halves (`standardPages`, `standardFeatureClients`, `standardBlocks`). Their order, the one thing the manifests do not say, is `src/order.ts` |
 | `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

@@ -573,7 +573,7 @@ const kits = kitVersions(readAt, last ?? null, commit);
 const untaken = kits.flatMap((k) => rangesNotTaking(readAt, commit, k.name, k.to).map((r) => `${k.name} ${k.to}: ${r}`));
 if (untaken.length) fail([`the kits' versions go to a new major, which these peer ranges do not take: set them (and the kit's version) on the candidate, and release that:`, ...untaken.map((u) => `  ${u}`)].join('\n'));
 // The kits' declarations and points against the last release's (0434 §7, scripts/compat.ts): what breaks an old
-// component without a major and its translation stops the release. Both as git has them (compat/declarations/), nothing
+// component without a major and its translation stops the release. Both as git has them (contracts/compat/declarations/), nothing
 // built: the Check workflow, which passed on the commit, holds them to be its kits' own.
 if (last) {
   try {

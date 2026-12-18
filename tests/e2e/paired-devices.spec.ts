@@ -20,7 +20,7 @@ import { startHost, type RunningHost } from '../../core/host/test/kuraa-host.js'
 import { lineText, originOf, remarkableDevice, withComments, withOrigin, type RemarkableContext } from '../../components/device-remarkable/src/index.js';
 import { TestCloud } from '../../components/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../components/format-pdf/src/text.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';

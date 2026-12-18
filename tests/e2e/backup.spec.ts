@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../core/host/test/kuraa-host.js';
-import { standardFeatures, standardManifests } from '../../own-components/src/node.js';
+import { standardFeatures, standardManifests } from '../../core/own-components/src/node.js';
 import { giveWorkspaceId, memoryBackups } from '../../core/host/test/backupStore.js';
 import { readBackups } from '../../core/host/src/you.js';
 import { openSettings } from './settings.js';

@@ -59,7 +59,7 @@ ranges of the kit take it: set them, and the kit's version, on the candidate. te
 component-test carry no point and are versioned by hand. Nothing is published to npm yet.
 
 The kits are held to the last release's ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7):
-before it makes the release commit, `pnpm release` compares the commit's `compat/declarations/` with the last
+before it makes the release commit, `pnpm release` compares the commit's `contracts/compat/declarations/` with the last
 release's (`pnpm compat --release <last> <commit>`), and stops where a change would break a component built against the
 last release without the point's major and its translation, saying what and why. A kit not yet published only has its
 breaks told. CI's Check workflow runs the same comparison (`pnpm compat`) on every push.

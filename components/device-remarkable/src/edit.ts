@@ -1,6 +1,6 @@
 // Edits made in Kuraa written into a reMarkable page (decision 0252, step 3), as
 // edits of the page's CRDT, never a page rewritten, as the spike found the tablet
-// takes them (spikes/remarkable/write.ts, three rounds on the owner's Paper Pro).
+// takes them (docs/spikes/remarkable/write.ts, three rounds on the owner's Paper Pro).
 // Since 0277 on rmapi-js 15's blocks: still Kuraa's own writer, not the library's
 // page editor (which numbers ids past the text's end, and has not been tried on a
 // tablet).

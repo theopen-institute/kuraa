@@ -185,7 +185,7 @@
       "addWorkspace.link": "Invite link, or four words",
       "addWorkspace.linkPlaceholder": "kuraa-invite:…  or  maple guitar sunset ocean",
       "addWorkspace.name": "Name",
-      "addWorkspace.namePlaceholder": "Field notes",
+      "addWorkspace.namePlaceholder": "Writings",
       "addWorkspace.needsAddress": "Paste the address of a git repository.",
       "addWorkspace.needsLink": "Paste the invite link (kuraa-invite:…), or type the four words.",
       "addWorkspace.needsName": "Give the workspace a name.",

@@ -269,7 +269,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       const went = await act();
       await ctx.loadHub();
       if (went && 'trash' in went) notice.value = { kind: 'info', text: S.app.folderInTrash(name) };
-      else if (went && 'kept' in went) notice.value = { kind: 'info', text: S.app.folderKept(name, went.kept) };
+      else if (went && 'kept' in went) notice.value = { kind: 'info', text: S.app.folderKept(name) };
     } catch (e) {
       await ctx.loadHub();
       fail(e);

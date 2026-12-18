@@ -236,7 +236,8 @@ export const shellStrings = {
     delete: 'Delete',
     /** Where a workspace's folder went (0545). */
     folderInTrash: (name: string) => `The folder of ${quote(name)} is in the Trash.`,
-    folderKept: (name: string, path: string) => `The folder of ${quote(name)} is kept for 30 days at ${path}, then deleted.`,
+    /** No Trash took it (none on a phone, say): kept by Kuraa, where the app keeps its own files, not a path to show. */
+    folderKept: (name: string) => `The folder of ${quote(name)} is kept for 30 days, then deleted: it could not go to a Trash on this device.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
     inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
     /** A copy that holds none of the workspace's history yet (0846). */

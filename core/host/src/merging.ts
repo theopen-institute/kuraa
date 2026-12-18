@@ -59,8 +59,10 @@ export const MERGE_VERSION = 11;
  * peers.ts, 0038). Which git a device runs is no part of it (0222): git only
  * stores the objects.
  */
-export function mergeSignature(types: DocumentType[]): string {
-  const said = (t: DocumentType) => `${t.id}@${t.mergeVersion ?? t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
+export function mergeSignature(types: DocumentType[], reads?: Readonly<Record<string, readonly string[]>>): string {
+  // `reads`: files a workspace's kind has a type read beside its own (0888), which it then merges as its own too.
+  const also = (t: DocumentType) => (reads?.[t.id]?.length ? `+${[...reads[t.id]!].sort(byCodeUnit).join('+')}` : '');
+  const said = (t: DocumentType) => `${t.id}@${t.mergeVersion ?? t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}${also(t)}`;
   return [`merge@${MERGE_VERSION}`, ...types.map(said).sort(byCodeUnit)].join(' ');
 }
 

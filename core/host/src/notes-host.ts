@@ -34,7 +34,7 @@ import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
-import { coreKnows, isNotesWorkspace, NOTES } from './workspaceFormat.js';
+import { coreKnows, isNotesWorkspace, NOTES, typesOfKind, WORKSPACE_KINDS } from './workspaceFormat.js';
 import { personFile } from './peers/person.js';
 import { PersonKeys } from './peers/personKeys.js';
 
@@ -97,8 +97,12 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.dir = resolve(o.dir);
     this.git = repositoryAt(this.dir);
     if (o.identity) this.git.setAuthor(o.identity);
-    for (const t of o.types) this.registry.register(t);
-    this.mergeSignature = mergeSignature(o.types);
+    // As Kuraa holds them in a notes workspace (WORKSPACE_KINDS): each reading what the kind has it read beside its own
+    // (0888: .txt notes as Markdown, as the app shows them), so that both merge alike.
+    const kind = WORKSPACE_KINDS[NOTES];
+    const types = typesOfKind(o.types, kind);
+    for (const t of types) this.registry.register(t);
+    this.mergeSignature = mergeSignature(types, kind?.reads);
     this.timings = { outsideCommitMs: o.commitMs ?? 2000 };
     this.paths = new WorkspacePaths(this.dir);
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);

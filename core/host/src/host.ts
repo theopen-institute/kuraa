@@ -30,7 +30,7 @@ import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './base/serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
-import { WORKSPACE_KINDS } from './workspaceFormat.js';
+import { typesOfKind, WORKSPACE_KINDS } from './workspaceFormat.js';
 import { Runner } from './runner.js';
 import { newRunId } from './run-sessions.js';
 import { extensionOf, type RunOptions } from './run-environment.js';
@@ -518,7 +518,8 @@ export class Host implements HostPorts, HostServed {
     // A workspace of a kind (0878) holds the types the kind names alone (a notes workspace: Markdown, so that this host
     // reads and merges its files as the notes app does, 0601 §2).
     const kind = options.kind ? WORKSPACE_KINDS[options.kind] : undefined;
-    const formats = (options.types ?? []).filter((t) => !kind || (!isShownType(t) && kind.types.includes(t.id)));
+    // Each reading the files the kind has it read beside its own (0888: a notes workspace's .txt notes, as Markdown).
+    const formats: FormatType[] = kind ? typesOfKind((options.types ?? []).filter((t): t is DocumentType => !isShownType(t)), kind) : (options.types ?? []);
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
@@ -528,7 +529,7 @@ export class Host implements HostPorts, HostServed {
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
     for (const t of [...this.allTypes, ...featureTypes]) this.mergeTypes.register(t);
-    this.mergeSignature = mergeSignature([...this.allTypes, ...featureTypes]);
+    this.mergeSignature = mergeSignature([...this.allTypes, ...featureTypes], kind?.reads);
   }
 
   log(msg: string): void {

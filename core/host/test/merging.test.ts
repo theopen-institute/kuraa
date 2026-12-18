@@ -409,6 +409,10 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(mergeSignature([byLines, ...types])).toBe(mergeSignature([...types, byLines]));
     expect(mergeSignature([...types, { ...byLines, priority: 1 }])).not.toBe(mergeSignature([...types, byLines]));
     expect(mergeSignature([...types, { ...byLines, merge: md.merge }])).not.toBe(mergeSignature([...types, byLines]));
+    // A type a workspace's kind has read more files (0888) merges those as its own too: said, in any order.
+    expect(mergeSignature([md], { 'pandoc-markdown': ['.txt'] })).not.toBe(mergeSignature([md]));
+    expect(mergeSignature([md], { 'pandoc-markdown': ['.txt', '.text'] })).toBe(mergeSignature([md], { 'pandoc-markdown': ['.text', '.txt'] }));
+    expect(mergeSignature([md], { 'other-markdown': ['.txt'] })).toBe(mergeSignature([md]));
   });
 });
 

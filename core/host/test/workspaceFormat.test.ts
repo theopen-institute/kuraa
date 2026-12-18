@@ -182,6 +182,29 @@ describe('a notes workspace (0601 §2)', () => {
     const found = await until(async () => ((await (await api('/api/features/search/search?q=kelp')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the notes indexed');
     expect(found).toEqual(['Kelp survey.md']);
   });
+
+  it('reads a .txt note as Markdown, as the notes app does, and only there (0888)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    for (const d of ['notes', 'other']) mkdirSync(join(dir, d));
+    const notes = join(dir, 'notes');
+    await initWorkspace(notes, 'Notes', { kind: NOTES });
+    writeFileSync(join(notes, 'Old ideas.TXT'), 'Kept by the notes app before: *seaweed* and_this.\n');
+    running = await startHost({ dir: notes, timings: FAST, features: standardFeatures, manifests: standardManifests });
+    // Markdown opens it, the list names it by its file and says so, Search finds it, and it is merged as Markdown.
+    expect(running.host.typeFor('Old ideas.TXT')?.id).toBe('pandoc-markdown');
+    expect(running.host.typeFor('a.log')).toBeUndefined();
+    const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string | null; title?: string | null }[] };
+    expect(tree.files.find((f) => f.path === 'Old ideas.TXT')).toMatchObject({ type: 'pandoc-markdown', title: 'Old ideas' });
+    expect(running.host.mergeSignature).toContain('+.txt');
+    const found = await until(async () => ((await (await api('/api/features/search/search?q=seaweed')).json()) as { files: { path: string }[] }).files.map((f) => f.path), (paths) => paths.length > 0, 'the note indexed');
+    expect(found).toEqual(['Old ideas.TXT']);
+    // Elsewhere a .txt file is the text type's, as ever.
+    await running.close();
+    await initWorkspace(join(dir, 'other'), 'Other');
+    running = await startHost({ dir: join(dir, 'other'), timings: FAST });
+    expect(running.host.typeFor('Old ideas.txt')?.id).toBe('text');
+    expect(running.host.mergeSignature).not.toContain('+.txt');
+  });
 });
 
 describe('a workspace\'s parameters (0878)', () => {

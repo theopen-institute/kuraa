@@ -154,3 +154,7 @@ behaves, the same on every device ([0878](../decisions/0878-workspace-parameters
 A workspace of a kind presets them: Kuraa Notes' workspaces have both set as above. A parameter the file leaves out
 keeps its usual value; a Kuraa from before 0878 passes them over. For now they are set in the file by hand, or by a
 kind; Settings › Workspace does not show them yet.
+
+A Kuraa Notes workspace holds Markdown alone, and reads a `.txt` note as Markdown too, as the notes app does: notes kept
+as plain text by other apps open in the editor, not as files to open elsewhere
+([0888](../decisions/0888-a-notes-workspaces-txt-notes-read-as-markdown.md)).

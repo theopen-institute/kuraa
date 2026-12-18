@@ -228,7 +228,9 @@ export const settingsStrings = {
     batteryAndDataHint: 'Saving battery, Kuraa syncs and looks for your devices less often. Saving data, it downloads no updates and fetches only what it needs. Your edits still sync as soon as they can. When the system asks: in Low Power Mode or battery saver, or on a costly network.',
     saveBattery: 'Save battery',
     saveData: 'Save data',
-    saveWhenAsked: 'When the system asks',
+    /** When the system asks (0389), by the name the system gives it: Apple's modes on a Mac or an iPhone (0895). */
+    saveWhenAsked: (key: 'saveBattery' | 'saveData', apple: boolean) =>
+      key === 'saveBattery' ? (apple ? 'In Low Power Mode' : 'When battery saver is on') : apple ? 'In Low Data Mode' : 'On a metered network',
     saveAlways: 'Always',
     saveNever: 'Never',
     /** What the device saves now, said under the choices. */
@@ -272,7 +274,7 @@ export const settingsStrings = {
     folder: 'Folder',
     folderHint: 'The workspace’s folder: your documents and files.',
     history: 'History',
-    historyHint: 'Every version saved of the workspace, kept beside its folder.',
+    historyHint: 'Every version saved of the workspace, kept beside its folder, with its sealed copy for the other devices.',
     records: 'Records',
     recordsHint: 'Kuraa’s records for the workspace: who is in it, their keys and their order, and what this device keeps for it.',
     total: 'Total',

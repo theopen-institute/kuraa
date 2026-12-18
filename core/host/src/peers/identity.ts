@@ -96,6 +96,13 @@ export function changesFromServersOf(records: readonly MemberRecord[], w: { sign
 /** The changes to a workspace itself (0174's list): who is in it, what they may do, its rules and spaces, its owner. */
 const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs']);
 
+/**
+ * A server's name (0099, 0856): what its newest device here calls itself, the devices given as they joined. A server set
+ * up again joins with a new device, and the old one, gone, kept its old name: named by its first, the server went by a
+ * name it no longer has (0895).
+ */
+export const serverNameOf = (deviceNames: readonly string[]): string | undefined => deviceNames.filter(Boolean).at(-1);
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -1156,13 +1163,13 @@ export class Identity {
     const w = (await this.who(records));
     const out = new Map<string, string>();
     for (const key of await this.everServers(records)) {
-      const name = [...w.signsWith].filter(([, k]) => k === key).map(([d]) => w.names.get(d) ?? '').find(Boolean);
+      const name = serverNameOf([...w.signsWith].filter(([, k]) => k === key).map(([d]) => w.names.get(d) ?? ''));
       if (name) out.set(key, name);
     }
     return out;
   }
 
-  /** The servers in the workspace (0099): each one's key, and its devices here with their names. */
+  /** The servers in the workspace (0099): each one's key, and its devices here with their names, the first to join first. */
   async servers(): Promise<{ key: string; devices: { key: string; name: string }[] }[]> {
     const records = await this.records();
     const w = (await this.who(records));

@@ -34,9 +34,10 @@ A flag given at start wins over its setting, and the window says so. The desktop
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
-many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
-much is free on the disk; added up from the disk each time Settings opens
-([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
+many files), its history (with how many versions, and the sealed copy of it kept for the other devices) and Kuraa's
+records for it (with how many records), the whole, and how much is free on the disk; added up from the disk each time
+Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
+[0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
 experimental, and said so in its option, under it while chosen and in Health
 ([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). It is each person's: where several

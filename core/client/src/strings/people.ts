@@ -363,7 +363,6 @@ export const peopleStrings = {
     everyone: 'Everyone',
     chosen: 'Only people you choose',
     canChange: 'Can change',
-    readsOnly: 'Reads only',
     adminAlways: 'Admins can always change things.',
     chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
     changersSetAbout: 'Who can change things in the whole workspace, where it names more than the switch can show (groups, or people by name). Change… to set it.',

@@ -189,6 +189,14 @@ test('renaming a document changes its title, and its filename with it or apart',
   await expect(filename).toHaveValue(`kept-${stamp}.md`);
   await rename.getByRole('button', { name: 'Rename' }).click();
   await expect(page.getByTestId(`file:runs/kept-${stamp}.md`)).toContainText(`Final ${stamp}`);
+
+  // Its extension typed away (0895): the document keeps its kind's, still the document it was.
+  await page.getByTestId(`file:runs/kept-${stamp}.md`).click({ button: 'right' });
+  await page.getByTestId('context:rename').click();
+  await filename.fill(`bare-${stamp}`);
+  await rename.getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByTestId(`file:runs/bare-${stamp}.md`)).toContainText(`Final ${stamp}`);
+  expect(existsSync(join(E2E.dir, `runs/bare-${stamp}`))).toBe(false);
 });
 
 test('a double-click names a file in its row: a document its title, its filename following where it followed; another file its name (0310)', async ({ page }) => {

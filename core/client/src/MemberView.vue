@@ -320,6 +320,7 @@ async function rename(current: string) {
 .member-view .menu-devices .device-offers { flex-basis: 100%; padding-left: calc(7px + var(--sp-6)); color: var(--muted); font-size: var(--fs-12); }
 .member-view .menu-devices button.lost { color: var(--warn); }
 .member-place { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
+.member-place > .menu-actions { margin-top: var(--sp-6); }
 .member-place-row { display: flex; gap: var(--sp-8); align-items: center; }
 .member-place-link { width: 100%; font: inherit; font-size: var(--fs-12); resize: none; word-break: break-all; }
 .member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }

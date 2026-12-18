@@ -34,8 +34,9 @@ import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
-import { coreKnows, isNotesWorkspace, NOTES } from './workspaceFormat.js';
+import { coreKnows, isNotesWorkspace, NOTES, WORKSPACE_KINDS } from './workspaceFormat.js';
 import { personFile } from './peers/person.js';
+import { parametersOf, readWorkspaceInfo } from './workspace.js';
 import { PersonKeys } from './peers/personKeys.js';
 
 export interface NotesHostOptions {
@@ -72,7 +73,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return (this.folderSeen ??= new WorkspaceFolder(this.dir));
   }
   readonly git: Repository;
-  readonly mergeSignature: string;
+  /** How it merges (merging.ts): its types, and the files the workspace has read by one (0888), as it started. */
+  mergeSignature: string;
   readonly serial = serialQueue();
   readonly options = {};
   readonly keys: PersonKeys;
@@ -181,6 +183,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   private async starting(): Promise<void> {
     this.paths.realDir = realpathSync(this.dir);
+    // The files the workspace has read by a given type (0888), as Kuraa takes them in a notes workspace: the kind's
+    // preset, under what its own file sets; as it starts, before anything is merged, so that both merge alike.
+    const { reads } = parametersOf(WORKSPACE_KINDS[NOTES]?.parameters, (await readWorkspaceInfo(this.dir)).parameters);
+    this.registry.readAs(reads);
+    this.mergeSignature = mergeSignature(this.o.types, this.registry.readsInForce());
     await mkdir(this.tmpDir, { recursive: true });
     await this.spaces.refresh(await this.branchName());
     const { Peers } = await import('./peers/peers.js');

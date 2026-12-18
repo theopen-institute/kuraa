@@ -5,6 +5,10 @@ changes: [0877, 0601]
 ---
 # 0878 · Workspace parameters
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md).
+<!-- /made -->
+
 **Status: step 1 built.** Generalises [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), which gave a
 notes workspace its own behaviour by branching on "notes" in some ten places of the host and the page.
 

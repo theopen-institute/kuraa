@@ -314,24 +314,25 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
-  it('refuse a chain moved back, to its own older whole pack too, whoever passes it on', async () => {
+  it('keep what is held over a chain moved back, to its own older whole pack too, whoever passes it on: nothing taken, nothing said', async () => {
     const a = workspace();
     const b = workspace(OTHER);
     const c1 = await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     const c2 = await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
     // Passed on moved back to its first commit: a whole pack, signed rightly by its device, but older than what is held.
+    // Said behind, as a device the later push has not reached yet says it (the trial, 2026-12-18): passed over quietly.
     const sealedA = await a.refs.sealed();
     await sealedA.setRef(a.refs.refOf(SPACE), c1!, { mayFail: true });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
-    expect(b.said.join('\n')).toContain('older than what is held');
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
     expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(c2);
     a.refs.close();
     b.refs.close();
   });
 });
 
-describe('sealed refs, this device’s own chain as another holds it (0868, item 8; the trial, 2026-12-18)', () => {
+describe('sealed refs, a chain said behind what is held (0868, item 8; the trial, 2026-12-18)', () => {
   it('pass over its own chain said behind this one’s, saying nothing: every push leaves the others behind', async () => {
     const a = workspace();
     const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
@@ -340,6 +341,31 @@ describe('sealed refs, this device’s own chain as another holds it (0868, item
     expect(await (await a.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBe(c2);
     expect(a.said.filter((m) => m.includes('not taken'))).toEqual([]);
     a.refs.close();
+  });
+
+  it('pass over another device’s chain said behind what is held, from before its whole pack too, saying nothing: its number runs on across whole packs', async () => {
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const b = workspace('56'.repeat(32));
+    const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // Pushes until a whole pack replaces the chain: c1 is then on no chain held, only in the past of one.
+    const sealed = await a.refs.sealed();
+    let last = c1;
+    let n = 0;
+    while ((await sealed.commit(last))!.parents.length || last === c1) {
+      last = (await a.refs.append(SPACE, { main: a.commit(`f${n}.md`, `${crypto.randomBytes(400).toString('hex')}\n`) }))!;
+      n++;
+      expect(n).toBeLessThan(10);
+    }
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    const held = await (await b.refs.sealed()).resolve(a.refs.refOf(SPACE));
+    expect(held).toBe(last);
+    // A third device, behind, says a's chain at c1 (the phone, waking): b keeps what it holds, and says nothing.
+    expect(await b.refs.take(SPACE, DEVICE, c1)).toBe(false);
+    expect(await (await b.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBe(last);
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    a.refs.close();
+    b.refs.close();
   });
 });
 

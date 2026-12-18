@@ -150,7 +150,12 @@ behaves, the same on every device ([0878](../decisions/0878-workspace-parameters
   Rename… renames the file).
 - `search`: `view` (the usual: Search opens over the files from the magnifier) or `built-in` (its field is above the
   files always).
+- `reads`: files read by a type of your choosing, whatever would read them otherwise, by extension: `{".txt":
+  "pandoc-markdown"}` opens `.txt` files as Markdown, in the editor, titled, searched and merged as Markdown
+  ([0888](../decisions/0888-a-notes-workspaces-txt-notes-read-as-markdown.md)). As it changes how files are merged, a
+  change to it applies as the workspace is next opened; a type this device does not have is passed over.
 
-A workspace of a kind presets them: Kuraa Notes' workspaces have both set as above. A parameter the file leaves out
-keeps its usual value; a Kuraa from before 0878 passes them over. For now they are set in the file by hand, or by a
-kind; Settings › Workspace does not show them yet.
+A workspace of a kind presets them: Kuraa Notes' workspaces have `naming` and `search` set as above, and `.txt` read as
+Markdown, as the notes app reads them, so that notes kept as plain text by other apps open in the editor. A parameter
+the file leaves out keeps its usual value (or its kind's); a Kuraa from before 0878 passes them over. For now they are
+set in the file by hand, or by a kind; Settings › Workspace does not show them yet.

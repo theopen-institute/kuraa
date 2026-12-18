@@ -20,7 +20,7 @@ export const POINTS = Object.freeze({
   // may give the TeX a document defines outside its math (`texDefinitions`). 1.4 (0501): a header's field may say what
   // it is for while empty (`placeholder`). 1.5 (0510): an editor module may say what block runs a language (`chunkFor`).
   // 1.6 (0537): an edit may be an undo step of its own (`UNDO_STEP`).
-  'kuraa.prosemirror': '1.6', // contribution and service point
+  'kuraa.prosemirror': '1.7', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

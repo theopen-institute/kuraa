@@ -130,13 +130,13 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.6"
+      "kuraa.prosemirror": "1.7"
     },
     "served": {}
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.11",
+      "kuraa.format": "4.12",
       "kuraa.block": "1.2"
     },
     "served": {}

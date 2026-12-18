@@ -105,6 +105,12 @@ export interface WorkspaceFiles {
    * the document (`images/plot.png`); rejects with a message to show.
    */
   uploadImage(file: Blob, name: string): Promise<string>;
+  /**
+   * Told as the workspace's files change, as the host's feed says (0204): what shows a file that was not there looks
+   * again (0881: an image on its way from another device). What it returns stops the telling. Absent on a page before it.
+   * @since kuraa.format 4.12
+   */
+  changed?(listener: () => void): () => void;
   /** Who made a commit and when (an ISO date), for labels; null if it is not known. */
   commit(hash: string): Promise<{ author: string; date: string } | null>;
 }

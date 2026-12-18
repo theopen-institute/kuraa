@@ -5,7 +5,7 @@
 // document takes its files and their references with it.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
 
@@ -63,6 +63,12 @@ test('a pasted image is kept with the document and shown; a typed one too; both 
   await expect(editor.getByTestId('image')).toHaveCount(3);
   await expect(editor.getByTestId('image').nth(1).locator('img')).toHaveAttribute('src', /^blob:/);
   await expect(editor.getByTestId('image').nth(2)).toHaveClass(/image-missing/);
+  // Its file arriving later (0881: synced from another device, here written into the folder): looked for again as the
+  // workspace's files change, and shown.
+  mkdirSync(join(E2E.dir, dir, 'images'), { recursive: true });
+  writeFileSync(join(E2E.dir, dir, 'images', 'none.png'), Buffer.from(PNG, 'hex'));
+  await expect(editor.getByTestId('image').nth(2).locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+  await expect(editor.getByTestId('image').nth(2)).not.toHaveClass(/image-missing/);
 
   const file = join(E2E.dir, dir, 'report.md');
   await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('none.png');

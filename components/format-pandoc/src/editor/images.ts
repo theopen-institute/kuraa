@@ -56,6 +56,49 @@ export function imageRules(schema: Schema): InputRule[] {
 /** Web addresses the person chose to load images from, while this page is open: shown at once from then on. */
 const loadedRemote = new Set<string>();
 
+/** The presence field by which a device adding an image tells its size (0881): by the file's path in the workspace. */
+export const IMAGES_TOLD = 'images';
+/** An image's size in pixels. */
+export interface ImageShape { width: number; height: number }
+/** The most an image's side is taken to be, as told. */
+const SHAPE_MOST = 100_000;
+
+/** The shape the session tells of the image at `path`, where any page tells one (0881): checked as it comes. */
+export function shapeTold(told: unknown[], path: string): ImageShape | null {
+  for (const t of told) {
+    const s = t && typeof t === 'object' ? (t as Record<string, unknown>)[path] : undefined;
+    if (!s || typeof s !== 'object') continue;
+    const { width, height } = s as { width?: unknown; height?: unknown };
+    const fine = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 1 && n <= SHAPE_MOST;
+    if (fine(width) && fine(height)) return { width: Math.round(width), height: Math.round(height) };
+  }
+  return null;
+}
+
+/** What this page has told of the images it added, by room (0881): told again whole, with each new one. */
+const toldImages = new WeakMap<object, Record<string, ImageShape>>();
+
+/** Tell the room the size of the image kept at `path` (0881), for the devices its file has not reached yet. */
+export function tellImage(presence: EditorContext['presence'], path: string, shape: ImageShape): void {
+  if (!presence) return;
+  const mine = toldImages.get(presence) ?? {};
+  mine[path] = shape;
+  toldImages.set(presence, mine);
+  presence.tell(IMAGES_TOLD, mine);
+}
+
+/** An image file's size in pixels, where the browser reads it (an SVG's it may not): null where it cannot. */
+async function shapeOf(file: Blob): Promise<ImageShape | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const shape = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return shape;
+  } catch {
+    return null;
+  }
+}
+
 /** Where an image's src shows it from: the workspace, a web address (asked first), data in the document itself, or nowhere. */
 export function imageSource(docPath: string | undefined, src: string): { kind: 'workspace'; path: string } | { kind: 'remote'; url: string } | { kind: 'data'; url: string } | { kind: 'none' } {
   const safe = safeUrl(src, 'image');
@@ -137,6 +180,10 @@ class ImageView implements NodeView {
   private readonly turn: HTMLElement;
   private readonly img: HTMLImageElement;
   private shown = '';
+  /** A workspace image whose file is not here yet (0881): its path, and what stops looking again for it. */
+  private waiting: { path: string; stop: (() => void)[] } | null = null;
+  /** *On its way*, in the frame, while the file is not here and the session tells its shape (0881). */
+  private coming: HTMLElement | null = null;
   /** Asks to load an image at a web address, until it is. */
   private ask: HTMLButtonElement | null = null;
   /** Its handles and its bar, when it can be changed: theirs are the events on them, not the editor's. */
@@ -550,6 +597,7 @@ class ImageView implements NodeView {
 
   destroy() {
     window.removeEventListener('keydown', this.cropKeys, true);
+    this.stopWaiting();
   }
 
   private render() {
@@ -559,6 +607,8 @@ class ImageView implements NodeView {
     if (!this.badge) this.layout();
     if (src === this.shown) return;
     this.shown = src;
+    this.stopWaiting();
+    this.leaveComing();
     this.dom.classList.remove('format-pandoc-image-missing', 'image-remote');
     this.ask?.remove();
     this.ask = null;
@@ -574,8 +624,76 @@ class ImageView implements NodeView {
     void this.ctx.files.imageUrl(source.path).then((url) => {
       if (this.shown !== src) return;
       if (url) this.img.src = url;
-      else this.missing();
+      else this.notHere(source.path);
     });
+  }
+
+  /**
+   * A workspace image whose file is not here (0881): looked for again as the workspace's files change and as the
+   * session tells of it; meanwhile a frame of the shape the device adding it told, *On its way*, or *Image not found*
+   * where no one tells of it.
+   */
+  private notHere(path: string) {
+    if (!this.waiting) {
+      const stop: (() => void)[] = [];
+      this.waiting = { path, stop };
+      const again = () => void this.lookAgain();
+      const files = this.ctx.files?.changed?.(again);
+      if (files) stop.push(files);
+      const told = this.ctx.presence?.onTold(again);
+      if (told) stop.push(told);
+    }
+    const shape = shapeTold(this.ctx.presence?.told(IMAGES_TOLD) ?? [], path);
+    if (shape) this.onItsWay(path, shape);
+    else {
+      this.leaveComing();
+      this.missing();
+    }
+  }
+
+  /** Looked for again: shown once its file is here, else drawn again (its shape may have been told since). */
+  private async lookAgain() {
+    const w = this.waiting;
+    if (!w || !this.ctx.files) return;
+    const url = await this.ctx.files.imageUrl(w.path).catch(() => null);
+    if (this.waiting !== w) return;
+    if (!url) return this.notHere(w.path);
+    this.stopWaiting();
+    this.leaveComing();
+    this.dom.classList.remove('format-pandoc-image-missing');
+    delete this.dom.dataset.missing;
+    this.img.src = url;
+  }
+
+  /** The frame in the told shape, its own width at most the line's, *On its way* and the file's name in it. */
+  private onItsWay(path: string, shape: ImageShape) {
+    this.dom.classList.remove('format-pandoc-image-missing');
+    delete this.dom.dataset.missing;
+    if (!this.coming) {
+      this.coming = document.createElement('span');
+      this.coming.className = 'format-pandoc-image-coming';
+      this.coming.dataset.testid = 'image-coming';
+      this.dom.classList.add('format-pandoc-image-on-its-way');
+      this.frame.append(this.coming);
+    }
+    this.coming.textContent = `On its way: ${path.slice(path.lastIndexOf('/') + 1)}`;
+    this.frame.style.width = `${shape.width}px`;
+    this.frame.style.aspectRatio = `${shape.width} / ${shape.height}`;
+  }
+
+  private leaveComing() {
+    if (!this.coming) return;
+    this.coming.remove();
+    this.coming = null;
+    this.dom.classList.remove('format-pandoc-image-on-its-way');
+    this.frame.style.width = '';
+    this.frame.style.aspectRatio = '';
+  }
+
+  private stopWaiting() {
+    if (!this.waiting) return;
+    for (const stop of this.waiting.stop) stop();
+    this.waiting = null;
   }
 
   /** In the image's place: where it is, and a button to load it. */
@@ -712,6 +830,9 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
     try {
       const src = await files$.uploadImage(file, name);
       if (view.isDestroyed) return;
+      // Its size told to the document's other editors (0881): a frame of its shape where its file is not yet.
+      const kept = imageSource(ctx.path, src);
+      if (kept.kind === 'workspace' && ctx.presence) void shapeOf(file).then((shape) => shape && tellImage(ctx.presence, kept.path, shape));
       const at = placeOf(view, id);
       if (at === null) break;
       // An undo step of its own (0537): it lands once uploaded, maybe beside another edit, never taken back with it.

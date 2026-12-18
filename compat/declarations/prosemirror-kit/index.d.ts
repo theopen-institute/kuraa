@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.6";
+    readonly 'kuraa.prosemirror': "1.7";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -42,6 +42,12 @@ interface EditorContext {
     path?: string;
     /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
     files?: WorkspaceFiles;
+    /**
+     * The room's presence (0881): what this editor tells the document's other editors in passing, and what they tell
+     * it. Absent for a past version, and on a page before it.
+     * @since kuraa.prosemirror 1.7
+     */
+    presence?: RoomPresence;
     /**
      * The document's language as the editor has it (0274, step 3: its header's, or its words'), a BCP 47 tag; null where
      * it is not known. Asked each time it is wanted: it may change as the document is written.
@@ -299,7 +305,26 @@ interface ProseMirrorRoom {
     isRemote(tr: Transaction): boolean;
     /** The room's content now, as a document of this schema. */
     snapshot(): Node;
+    /**
+     * What this page tells the room's other editors in passing, and what they tell it (0881: an image's size, so that
+     * a device the file has not reached yet shows a frame of its shape). Absent on a page before it.
+     * @since kuraa.prosemirror 1.7
+     */
+    presence?: RoomPresence;
+}
+/**
+ * The room's presence (y-protocols' awareness, as cursors and typing are told: 0436): ephemeral, each page's word gone
+ * with the page. A field's value should be small and plain (JSON).
+ * @since kuraa.prosemirror 1.7
+ */
+interface RoomPresence {
+    /** Say this page's value of a field, in place of what it said before. */
+    tell(field: string, value: unknown): void;
+    /** What every editor of the room, this page's included, says of a field now: those that say something. */
+    told(field: string): unknown[];
+    /** Told as any editor's word changes. What it returns stops the telling. */
+    onTold(listener: () => void): () => void;
 }
 
 export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, defineFormat };
-export type { EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom };
+export type { EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };

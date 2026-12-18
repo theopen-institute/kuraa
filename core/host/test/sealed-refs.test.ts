@@ -3,12 +3,12 @@
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, type RefEnvelope } from '../src/peers/sealedRefs.js';
+import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
 import { splitSignature, sshSigner } from '../src/signing.js';
@@ -39,7 +39,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -69,6 +69,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: bool
     roomBytes: () => 1e9,
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
+    ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
     readsHere: () => !o.readsNothing,
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
     takeIn: async (by, space, envelope, data) => {
@@ -168,7 +169,7 @@ describe('sealed refs, written (0868, step 2)', () => {
   });
 
   it('replace the chain by a whole pack once the packs since come to as much, the previous whole pack kept on sealed-before', async () => {
-    const w = workspace();
+    const w = workspace(DEVICE, { wholeLeast: { value: 0 } });
     const c1 = await w.refs.append(SPACE, { main: w.commit('plan.md', 'p\n') });
     const sealed = await w.refs.sealed();
     let last = c1!;
@@ -188,11 +189,34 @@ describe('sealed refs, written (0868, step 2)', () => {
   });
 });
 
+describe('sealed refs, whole packs no oftener than a floor (0868, item 7; the trial, 2026-12-18)', () => {
+  it('keep a small history’s chain thin past its whole pack’s size, until the packs since come to the least', async () => {
+    const least = { value: WHOLE_LEAST };
+    const w = workspace(DEVICE, { wholeLeast: least });
+    const c1 = await w.refs.append(SPACE, { main: w.commit('plan.md', 'p\n') });
+    const sealed = await w.refs.sealed();
+    // Packs many times the first history's size, and still no whole pack: each builds on its last.
+    let last = c1!;
+    for (let n = 0; n < 4; n++) {
+      const next = (await w.refs.append(SPACE, { main: w.commit(`f${n}.md`, `${crypto.randomBytes(4000).toString('hex')}\n`) }))!;
+      expect((await sealed.commit(next))!.parents).toEqual([last]);
+      last = next;
+    }
+    // The floor lowered to what the packs since come to: the next is whole.
+    const since = (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'sealed-refs.json'), 'utf8')) as Record<string, { since: number }>)[SPACE]!.since;
+    expect(since).toBeGreaterThan(0);
+    least.value = since;
+    const next = await w.refs.append(SPACE, { main: w.commit('after.md', 'after\n') });
+    expect((await sealed.commit(next!))!.parents).toEqual([]);
+    w.refs.close();
+  });
+});
+
 describe('sealed refs, offered and taken (0868, step 3)', () => {
   const OTHER = '12'.repeat(32);
 
   it('fetch another device’s chain as it says it, and take it as it grows and is made whole', async () => {
-    const a = workspace();
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
     const b = workspace(OTHER);
     await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
@@ -304,6 +328,18 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(c2);
     a.refs.close();
     b.refs.close();
+  });
+});
+
+describe('sealed refs, this device’s own chain as another holds it (0868, item 8; the trial, 2026-12-18)', () => {
+  it('pass over its own chain said behind this one’s, saying nothing: every push leaves the others behind', async () => {
+    const a = workspace();
+    const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
+    const c2 = (await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') }))!;
+    expect(await a.refs.take(SPACE, DEVICE, c1)).toBe(false);
+    expect(await (await a.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBe(c2);
+    expect(a.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    a.refs.close();
   });
 });
 

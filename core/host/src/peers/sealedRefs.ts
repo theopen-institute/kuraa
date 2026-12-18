@@ -9,7 +9,7 @@
 // device's signing key now (git's SSH `gpgsig`, signing.ts), so a carrier checks whose it is without opening it.
 //
 // A **whole pack** (item 7) is a commit with no parent (`Kuraa-Sealed: whole`) holding the whole history: a chain's first,
-// and the next once the packs since come to as much as it. The previous whole pack is kept on
+// and the next once the packs since come to as much as it, and to WHOLE_LEAST at least. The previous whole pack is kept on
 // `refs/sealed-before/<space>/<device key>` until the next, that commit alone, as a pack log keeps its older snapshot
 // (step 1); what nothing reaches then, git's collection clears.
 //
@@ -74,6 +74,12 @@ export const SEALED_BEFORE = 'refs/sealed-before/';
 export const PART_MOST = 8 * 1024 * 1024;
 /** A binary file of this size or more is sealed on its own, not in a pack (item 6): fetched only by those that keep it. */
 export const BINARY_ALONE = 64 * 1024;
+/**
+ * The least the packs since a chain's last whole pack come to before the next (item 7), whatever the whole pack's size:
+ * a small history's packs would otherwise make it whole again every few kilobytes, replacing the chain under each
+ * fetch (the trial, 2026-12-18). A busy device's week (step 1: about 1.3 MB a day) still comes to one.
+ */
+export const WHOLE_LEAST = 4 * 1024 * 1024;
 /** A binary file's sealed copy's name: random, so that its place says nothing of the file. */
 const COPY = /^[0-9a-f]{32}$/;
 /** What a part begins with: the epoch's name, the nonce and the tag. */
@@ -120,6 +126,8 @@ export interface SealedRefsContext {
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
   carryMost?(): number;
+  /** The least the packs since a whole pack come to before the next, in bytes (WHOLE_LEAST, where not said). */
+  wholeLeast?(): number;
   /** Another device's chains taken here (a server says so with its health, 0849). */
   taken?(): void;
   /** Whether this device's person reads a space now: its chains are read here (step 4). */
@@ -300,7 +308,7 @@ export class SealedRefs {
       const git = this.ctx.git();
       const device = this.ctx.myKey();
       const want = [...new Set([...Object.values(refs), ...Object.values(data)])];
-      const whole = !before || before.since >= before.whole.bytes;
+      const whole = !before || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
       // Its parents (item 3): its last commit, then the commit of each other device's chain whose work it took in since
       // its last; its pack builds on what each left the space at, so it holds only what this device added.
       const named: Record<string, string> = { ...before?.named };
@@ -806,10 +814,14 @@ export class SealedRefs {
       const forward = !held || (await sealed.isAncestor(held, oid));
       const raw = await sealed.rawCommit(oid);
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
+      const seq = seqOf(raw);
+      const behind = seq === null || (held && seq <= (seqOf(await sealed.rawCommit(held)) ?? 0));
+      // This device's own chain as another holds it, behind this one's or beside it (every push leaves the others
+      // behind, every whole pack beside): nothing to take, and nothing to say (the trial, 2026-12-18).
+      if (device === this.ctx.myKey() && ((!forward && !whole) || behind)) return false;
       if (!forward && !whole) return refused('not a fast-forward of what is held, nor a whole pack');
       // Newer than what is held, by the number its device signed: never an older whole pack passed on again.
-      const seq = seqOf(raw);
-      if (seq === null || (held && seq <= (seqOf(await sealed.rawCommit(held)) ?? 0))) return refused('older than what is held');
+      if (behind) return refused('older than what is held');
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));

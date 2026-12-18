@@ -16,6 +16,7 @@ const Source = z.object({
   ready: z.boolean(),
   unusable: z.string().nullable(),
   download: z.object({ bytes: z.number(), state: z.enum(['absent', 'downloading', 'ready', 'removing']), progress: z.string().optional(), error: z.string().optional() }).nullable(),
+  choice: z.object({ label: z.string(), options: z.array(z.object({ id: z.string(), label: z.string(), about: z.string() })), chosen: z.string() }).optional(),
 });
 
 /** A voice ready to say, with its source's id. */
@@ -59,3 +60,7 @@ export const FETCH = defineRoute({ method: 'POST', path: 'fetch', body: z.object
 const WHICH = 'Yes or no to which voice?';
 /** The person says yes (or no) to a source's sending this workspace's text away. */
 export const CONSENT = defineRoute({ method: 'POST', path: 'consent', body: z.object({ source: given(WHICH), yes: z.boolean(WHICH) }), reply: z.object({ ok: z.literal(true) }) });
+
+const CHOOSE_WHAT = 'Choose which option, of which voices?';
+/** The person chooses a source's option (its model, 0881); the host fetches what it needs, which `voices` follows. */
+export const CHOOSE = defineRoute({ method: 'POST', path: 'choose', body: z.object({ source: given(CHOOSE_WHAT), option: given(CHOOSE_WHAT) }), reply: z.object({ ok: z.literal(true) }) });

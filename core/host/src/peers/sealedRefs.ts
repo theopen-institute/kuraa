@@ -330,6 +330,8 @@ export class SealedRefs {
       // already sealed here named again: a whole pack holds each again by name only.
       let large: Record<string, string> = {};
       let copies: { name: string; tree: string }[] = [];
+      /** Those left out that an entry kept is a change of: beside the pack when it is checked by itself. */
+      let bases: string[] = [];
       const binary = await git.binaryFiles(want, builds, BINARY_ALONE).catch((e: Error) => {
         this.ctx.log(`peers: binary files not looked for: ${e.message}`);
         return [];
@@ -346,16 +348,19 @@ export class SealedRefs {
             named[oid] = copy.name;
             made.push(copy);
           }
-          [pack, large, copies] = [out.pack, named, made];
+          [pack, large, copies, bases] = [out.pack, named, made, out.bases];
         } catch (e) {
           this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
         }
       }
       // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it names,
-      // checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays where it
+      // checked by the pack alone, not by this device's history (those of them an entry kept is a change of beside it, as
+      // a reader has them: 0868, step 6's mend of 2026-12-18). One with a hole is not written: its chain stays where it
       // was, and Health says so, till the history is mended (0826, 0860).
       if (whole) {
-        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)));
+        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)), async (write) => {
+          for (const id of bases) await write(await git.read(id));
+        });
         if (hole) {
           this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
           await this.refuse(space, device, hole);
@@ -460,7 +465,7 @@ export class SealedRefs {
    * A pack without these objects, and which of them it held: taken in apart to learn where each entry is and what it
    * is (a binary file may be a change of its last version), then those entries left out (packLeaving).
    */
-  private async leaveOut(pack: Buffer, leave: Set<string>): Promise<{ pack: Buffer; left: string[] }> {
+  private async leaveOut(pack: Buffer, leave: Set<string>): Promise<{ pack: Buffer; left: string[]; bases: string[] }> {
     const held = await this.ctx.git().quarantine();
     try {
       await held.repo.takePack((async function* () {
@@ -477,11 +482,13 @@ export class SealedRefs {
 
   /**
    * Why a whole pack does not stand on its own, or null where it does (item 7): taken in apart, seeing none of this
-   * device's objects, and every object `tips` reach looked for in it, the binary files `named` aside (item 6).
+   * device's objects but the binary files `aside` writes beside it (item 6: those its entries are changes of, which a
+   * reader has before the pack), and every object `tips` reach looked for in it, the binary files `named` aside.
    */
-  private async holeOf(pack: Buffer, tips: string[], named: Set<string>): Promise<string | null> {
+  private async holeOf(pack: Buffer, tips: string[], named: Set<string>, aside: (write: (bytes: Buffer) => Promise<void>) => Promise<void>): Promise<string | null> {
     const held = await this.ctx.git().quarantine({ alone: true });
     try {
+      await aside(async (bytes) => void (await held.repo.writeBlob(bytes)));
       await held.repo.takePack((async function* () {
         yield pack;
       })());
@@ -1014,17 +1021,6 @@ export class SealedRefs {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
-      // A whole pack stands on its own (item 7), checked again here by the pack alone: a reader that has the history would
-      // otherwise never see a hole, only a device new to the space would. One with a hole is refused, said in Health,
-      // and its chain read no further until it moves.
-      if (envelope.kind === 'whole') {
-        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(Object.keys(envelope.large ?? {})));
-        if (hole) {
-          await this.refuse(space, device, hole);
-          return failed(`its whole pack does not hold the whole history: ${hole}`);
-        }
-        await this.unrefuse(space, device);
-      }
       // The binary files it left out (item 6), each opened from its sealed copy and checked by its id, into the
       // history before the pack, whose trees name them (and a change in it may be of one).
       const copies = ((await this.loadCopies())[space] ??= {});
@@ -1047,6 +1043,21 @@ export class SealedRefs {
         await git.writeBlob(file);
       }
       if (copied) await this.saveCopies();
+      // A whole pack stands on its own (item 7), checked again here by the pack alone, the binary files it names beside
+      // it (an entry may be a change of one): a reader that has the history would otherwise never see a hole, only a
+      // device new to the space would. One with a hole is refused, said in Health, and its chain read no further until
+      // it moves.
+      if (envelope.kind === 'whole') {
+        const named = Object.keys(envelope.large ?? {});
+        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(named), async (write) => {
+          for (const id of named) await write(await git.read(id));
+        });
+        if (hole) {
+          await this.refuse(space, device, hole);
+          return failed(`its whole pack does not hold the whole history: ${hole}`);
+        }
+        await this.unrefuse(space, device);
+      }
       try {
         await this.ctx.takeIn(by, space, envelope, data);
       } catch (e) {

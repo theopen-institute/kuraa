@@ -82,6 +82,12 @@ export interface VoiceSource {
    * (`ctx.download(id)`): read aloud reads how each stands and starts them; the core fetches them, once per computer.
    */
   downloads?: GivenDownload[];
+  /**
+   * A choice it offers for this device (1.1: Kokoro's model, 8-bit or 16-bit, 0881), shown with its voices in read
+   * aloud's settings. What the option chosen needs is among its `downloads` from then on (read aloud fetches it as it
+   * is chosen), and its `version` names it, so passages kept from the other are not reused. Absent: none.
+   */
+  choice?: SourceChoice;
   /** Why it cannot speak on this computer at all (no runtime built for it), in words; null where it can, once fetched. */
   unusable?(): Promise<string | null>;
   /** Its voices, whether or not what they need is fetched yet; one with a credential lists those its account has. */
@@ -93,6 +99,21 @@ export interface VoiceSource {
    * `around`: the text before and after it (a sentence or so each), for a voice that keeps its tone across passages.
    */
   say(voice: string, text: string, o?: { signal?: AbortSignal; around?: { before: string; after: string } }): Promise<SaidPassage | NotSaid>;
+}
+
+/**
+ * A choice a source offers for this device (`VoiceSource.choice`, 1.1): its options by name, which is chosen, and
+ * choosing one. Kept by the source, for the device alone.
+ */
+export interface SourceChoice {
+  /** What is chosen, in a word or two: 'Model'. */
+  label: string;
+  /** Its options in order, each with a line on what it means ('Fuller; 163 MB more, slower'). */
+  options: { id: string; label: string; about: string }[];
+  /** The option chosen now. */
+  chosen(): Promise<string>;
+  /** Choose an option; refused (throws) for one it has not. */
+  choose(id: string): Promise<void>;
 }
 
 /** A passage not said, in words for people; `status` as HTTP says it (409: no key; 429: too much for now; 502: not reached). */
@@ -143,6 +164,8 @@ export interface VoiceSourceState {
   unusable: string | null;
   /** What it fetches before it can speak, as it stands; null where it fetches nothing. */
   download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
+  /** A choice it offers for this device (1.1), as it stands; absent where it offers none. */
+  choice?: { label: string; options: { id: string; label: string; about: string }[]; chosen: string };
 }
 
 /**
@@ -167,4 +190,6 @@ export interface Speech {
   fetch(source: string): void;
   /** Say yes (or no again) to a source's sending `workspace`'s text away. */
   consent(workspace: string, source: string, yes: boolean): Promise<void>;
+  /** Choose a source's option (`VoiceSource.choice`, 1.1), and fetch what it needs. Throws (404) where there is no such choice or option. */
+  choose(source: string, option: string): Promise<void>;
 }

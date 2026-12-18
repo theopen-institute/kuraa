@@ -24,7 +24,7 @@ import { defineHost, RENDERED_SERVICE, route, type RouteCall } from '@kuraa-writ
 import { SPEECH, type Speech } from './contract.js';
 import { sayKept } from './kept-passages.js';
 import { readAloudPart } from './part.js';
-import { CONSENT, FETCH, SAY, VOICES } from './routes.js';
+import { CHOOSE, CONSENT, FETCH, SAY, VOICES } from './routes.js';
 
 export { consentName, readAloudPart } from './part.js';
 
@@ -85,6 +85,10 @@ export const readAloudFeature = defineHost({
         }),
         served(FETCH, async (v, { body }) => {
           v.fetch(body.source);
+          return { ok: true as const };
+        }),
+        served(CHOOSE, async (v, { body }) => {
+          await v.choose(body.source, body.option);
           return { ok: true as const };
         }),
       ],

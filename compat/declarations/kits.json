@@ -246,8 +246,8 @@
   },
   "read-aloud": {
     "points": {
-      "read-aloud.voices": "1.0",
-      "read-aloud.speech": "1.0"
+      "read-aloud.voices": "1.1",
+      "read-aloud.speech": "1.1"
     },
     "served": {}
   },

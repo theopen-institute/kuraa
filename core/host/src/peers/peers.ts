@@ -23,7 +23,7 @@ import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { saidByPeer } from './said.js';
-import type { Settling } from './baseKeeper.js';
+import type { Settling } from './checkpointing.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
@@ -234,7 +234,7 @@ export interface PeersStatus {
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
   tooLarge?: string;
-  /** How far the workspace's policy has settled here (0504); null with no base yet. */
+  /** How far the workspace's policy has settled here (0903); null before its first reading. */
   settling: Settling | null;
   /** Records this device made too many of lately, by kind, held back (0745: selfWrites.ts). */
   writesHeld: Held[];
@@ -1036,10 +1036,6 @@ export class Peers {
     return this.members.secretAnewFor(key);
   }
 
-  settleAgain(): Promise<void> {
-    return this.members.settleAgain();
-  }
-
   /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
   founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
     return this.members.founding(o);
@@ -1154,7 +1150,7 @@ export class Peers {
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
       policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
-      settling: this.node.settling,
+      settling: await this.node.settling(),
       writesHeld: this.node.identity.writes.list(),
     };
   }

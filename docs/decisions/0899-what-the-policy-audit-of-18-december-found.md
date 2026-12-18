@@ -207,6 +207,7 @@ carry; the last two follow.
   - *Spiked, 2026-12-18, and designed in [0903](0903-the-policy-settled-by-checkpoints.md)*, which narrows the
     settlers to the owner's devices alone (the owner: *"simpler and cleaner without clear downsides"*): the longer
     chain, then the least ID; a fork harmless; backdating closed; the build in five steps there.
+  - *Built, 2026-12-18, in 0903: Autobase gone, the chain read with the keys cut along it; what the build found is there.*
 - **R7. An operation names its person.** Each operation carries its maker's identity ID and the number of the
   statement by which the signing key is theirs (0713); `personOf` then checks the statement, not who is who as of a
   prefix. `policyInOrder`'s contexts per identity record (`contextAt`, `WHO_KINDS`) go; the cuts stay the order's, in
@@ -227,4 +228,4 @@ carry; the last two follow.
 ## Later
 
 - B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only
-  if R6 keeps the base.
+  if R6 keeps the base. *Moot: R6 replaced the base (0903); both went with it.*

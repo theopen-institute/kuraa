@@ -65,12 +65,13 @@ describe('a record this device makes (Identity.decide)', () => {
 
   it('is refused past the most of its kind in an hour, said once, and shown', async () => {
     const { id, logs, count } = await workspace();
-    const most = mostOf('base');
-    for (let i = 0; i < most; i++) await id.decide('base', `${i}`.padStart(64, '0'), { encryptionKey: 'ee'.repeat(32) });
-    await expect(id.decide('base', 'ff'.repeat(32), { encryptionKey: 'ee'.repeat(32) })).rejects.toThrow(HeldBack);
-    await expect(id.decide('base', 'fe'.repeat(32), { encryptionKey: 'ee'.repeat(32) })).rejects.toThrow(HeldBack);
-    expect(await count('base')).toBe(most);
+    const most = mostOf('checkpoint');
+    const placed = [`p:${'ab'.repeat(32)}`];
+    for (let i = 0; i < most; i++) await id.decide('checkpoint', `${i}`.padStart(64, '0'), { placed });
+    await expect(id.decide('checkpoint', 'ff'.repeat(32), { placed })).rejects.toThrow(HeldBack);
+    await expect(id.decide('checkpoint', 'fe'.repeat(32), { placed })).rejects.toThrow(HeldBack);
+    expect(await count('checkpoint')).toBe(most);
     expect(logs.filter((m) => m.includes('0745'))).toHaveLength(1);
-    expect(id.writes.list().map((h) => [h.kind, h.made])).toEqual([['base', most]]);
+    expect(id.writes.list().map((h) => [h.kind, h.made])).toEqual([['checkpoint', most]]);
   });
 });

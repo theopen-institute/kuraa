@@ -736,7 +736,7 @@ export class Members {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, after it in the base's order: 0517).
+   * made since the revocation by a device still in (another device's, after it in the policy's order: 0517).
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
@@ -858,15 +858,6 @@ export class Members {
     await this.node.newSecret();
     await this.node.membersChanged();
     return true;
-  }
-
-  /**
-   * Begin settling the workspace's policy again (0504, step 4): the owner's, where settling has not moved for long
-   * (most of those it counts on gone, and not coming back). A new base carries on from the old one's order.
-   */
-  async settleAgain(): Promise<void> {
-    if (!(await this.node.identity.baseRecord())) throw new HttpError(409, 'This workspace has no base to settle its policy in yet');
-    await this.node.settleAgain();
   }
 
   /**

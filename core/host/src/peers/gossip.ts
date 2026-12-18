@@ -75,12 +75,12 @@ const ASK_MS = 1000;
 const MAX_OPS_WAITING = 1000;
 
 /**
- * The records to give a device: all, but the workspace's secret, and its base's key (0504), never to a removed one
- * (told it was removed, it must not learn where the others are, nor read what they write). A secret's mark (`rekey`,
- * 0517) goes with the rest: it names the secret's record by a hash of its signature, and is in the base it holds anyway.
+ * The records to give a device: all, but the workspace's secret, never to a removed one (told it was removed, it must
+ * not learn where the others are). A secret's mark (`rekey`, 0517) goes with the rest: it names the secret's record by
+ * a hash of its signature, which says nothing of the secret.
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
-  return removed.has(key) ? records.filter((r) => r.kind !== 'secret' && r.kind !== 'base') : records;
+  return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
 }
 
 /** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */
@@ -315,8 +315,7 @@ export class Gossip {
   }
 
   /**
-   * Who is in may have changed: records taken (`taken`, from `link`, or from the base), or the base's order changed
-   * (0504). `before`: the devices in before. Those now in are met, those now out told and let go of.
+   * Who is in may have changed: records taken (`taken`, from `link`). `before`: the devices in before. Those now in are met, those now out told and let go of.
    */
   async changed(before: Set<string>, taken: MemberRecord[], link?: PeerLink): Promise<void> {
     // Out (0072): dropped, its key revoked, or its person taken out.
@@ -327,7 +326,7 @@ export class Gossip {
     if (removed.has(this.ctx.myKey())) {
       this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
       // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
-      // out by the base's order before the change itself had gone out).
+      // out by a record taken before the change itself had gone out).
       await this.membersChanged(link).catch(() => undefined);
       await this.ctx.close();
       return;

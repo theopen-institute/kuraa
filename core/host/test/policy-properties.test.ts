@@ -459,7 +459,7 @@ describe('the policy in one order (0504, its spike)', () => {
     });
   }
 
-  it('says why a change was refused, and offers it again only where that would change something', async () => {
+  it('keeps a refused change on record, and says nothing of one whose effect holds anyway (0883)', async () => {
     // Cy and Bo, both admins, take Dee out at the same time: the base puts Cy's first, so Bo's finds Dee out already.
     const { entries, ctx } = begin();
     const head = entries[entries.length - 1]!.id;
@@ -469,9 +469,8 @@ describe('the policy in one order (0504, its spike)', () => {
     expect(policy.clashes).toEqual([{ lost: boOut.id, won: null, why: 'refused', refused: 'alreadyOut' }]);
     const byId = new Map([...entries, cyOut, boOut].map((e) => [e.id, e]));
     const names = new Map([[cy.id, 'Cy'], [dee.id, 'Dee']]);
-    const [said] = await clashWords(policy, byId, async (k) => personOf(k), names, bo.id, (p) => p);
-    expect(said!.words).toBe('You took Dee out: it did not count, as they were already out');
-    expect(said!.redo).toBe(false);
+    // Dee is out, as Bo's would have had it: nothing to say, nor to make again (0883), though the clash stays on record.
+    expect(await clashWords(policy, byId, async (k) => personOf(k), names, bo.id, (p) => p)).toEqual([]);
   });
 });
 

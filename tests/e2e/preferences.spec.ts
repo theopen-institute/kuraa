@@ -49,7 +49,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     const switches = page.getByTestId('preferences-components');
     await expect(switches).toBeHidden();
     // Beneath it in the list, how many are on, and how many need attention if any do (0585, step 3).
-    await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ on\b/);
+    await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ out of \d+ active/);
     await page.getByTestId('settings-tab-components').click();
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
     // Said at the head of the list as beside its name.

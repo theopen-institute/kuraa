@@ -226,7 +226,7 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await expect(page.getByTestId('workspace-name')).toBeVisible();
   await openSettingsAt(page, 'components');
   // Not the host's owner: how many are on for them (0585, step 3).
-  await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ on\b/);
+  await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ out of \d+ active/);
   // No document open: Document says so beneath it, not quieter than the others.
   await expect(page.getByTestId('settings-tab-document')).toContainText('No document open');
   await expect(page.getByTestId('settings-tab-document')).not.toHaveClass(/\bidle\b/);

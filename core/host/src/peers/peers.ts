@@ -838,6 +838,11 @@ export class Peers {
     const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))];
     if (!refs.length) return 0;
     const signers = await this.node.sealedPacks.carriedSigners();
+    // And the devices whose chains it holds (0868): their sealed packs, where the workspace chose sealed refs.
+    for (const device of await this.node.sealedRefs.carriedDevices()) {
+      const signer = await this.node.identity.signingKeyOf(device).catch(() => null);
+      if (signer) signers.add(signer);
+    }
     for (const link of this.workspaceLinks()) this.saidClear(link);
     const said = new Set<string>();
     for (const [device, oids] of this.saidInClear) {

@@ -372,6 +372,17 @@ describe('sealed refs, a chain said behind what is held (0868, item 8; the trial
 describe('sealed refs, read (0868, step 4)', () => {
   const OTHER = '56'.repeat(32);
 
+  it('count the devices whose chains are held, this one’s own aside, as the sealed packs carried (0832; the trial, 2026-12-18)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    expect(await a.refs.carriedDevices()).toEqual(new Set());
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(await b.refs.carriedDevices()).toEqual(new Set([DEVICE]));
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('read another device’s chain of a space it reads: each pack opened and taken in, in order, from where it was left', async () => {
     const a = workspace();
     const b = workspace(OTHER);

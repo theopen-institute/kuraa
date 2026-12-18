@@ -249,6 +249,8 @@ const same = (a: Record<string, string> = {}, b: Record<string, string> = {}) =>
 
 export class SealedRefs {
   private repo: Repository | null = null;
+  /** The sealed repository being made: every caller meanwhile waits on the same (two inits at once meet on git's lock). */
+  private opening: Promise<Repository> | null = null;
   private readonly writing = serialQueue();
   private state: State | null = null;
 
@@ -262,12 +264,17 @@ export class SealedRefs {
   async sealed(): Promise<Repository> {
     if (this.repo) return this.repo;
     if (this.closed) throw new Error('the sealed repository is closed');
-    const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
-    await mkdir(dir, { recursive: true });
-    const repo = repositoryAt(dir);
-    await repo.init(undefined, { bare: true });
-    this.repo = repo;
-    return repo;
+    this.opening ??= (async () => {
+      const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
+      await mkdir(dir, { recursive: true });
+      const repo = repositoryAt(dir);
+      await repo.init(undefined, { bare: true });
+      this.repo = repo;
+      return repo;
+    })().finally(() => {
+      this.opening = null;
+    });
+    return this.opening;
   }
 
   private async load(): Promise<State> {
@@ -546,6 +553,16 @@ export class SealedRefs {
       const m = CHAIN.exec(name);
       return m ? [{ space: m[1]!, device: m[2]!, why: r.why, at: r.at }] : [];
     });
+  }
+
+  /**
+   * The devices whose chains this device holds, of any space, other than its own (0832, as sealedPacks.carriedSigners):
+   * a chain held is a sealed pack with something in it, for a server to let go of the plain history it held before the
+   * workspace was sealed, or switched to sealed refs (the trial, 2026-12-18).
+   */
+  async carriedDevices(): Promise<Set<string>> {
+    const me = this.ctx.myKey();
+    return new Set(Object.keys(await this.said()).map((n) => n.slice(n.indexOf('/') + 1)).filter((d) => d !== me));
   }
 
   /** Each device's chain of a space held here, by the device's key (a server says those of the workspace's history: 0849). */

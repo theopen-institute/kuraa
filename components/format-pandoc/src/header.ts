@@ -8,6 +8,7 @@ import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField } from '@kuraa-writer/format-kit';
 import { pandocTitle, withTitle } from './title.js';
+import { inMarkup, quoteFor, quotesFor } from './quotes.js';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;
 
@@ -200,6 +201,9 @@ export function pandocHeaderBlock(schema: Schema): DocumentHeaderBlock {
       return /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(written)?.[1] ?? null;
     },
     title: (node, title) => withTitle(node && is(node) ? node.textContent : '', title.replace(/\s+/g, ' ').trim()),
+    // A quotation mark or an apostrophe typed in the title, as the text's smart punctuation makes it (0902): the title
+    // had none, so a title closed a quotation with a straight mark.
+    typed: (before, typed, language) => ((typed === '"' || typed === "'") && !inMarkup(before) ? quoteFor(typed, before, quotesFor(language)) : null),
     make: (text) => type.create(null, text ? schema.text(text) : null),
   };
 }

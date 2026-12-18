@@ -2,7 +2,9 @@
 // another device's history of a space brought in, and a space's file set aside where the workspace's own takes its path.
 import { isUtf8 } from 'node:buffer';
 import { lstat, mkdir, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { indexIds, looseIds, packsIn } from './housekeeping.js';
+
 import { needed, withTrailers } from './committer.js';
 import { HttpError } from './base/errors.js';
 import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './base/files.js';
@@ -15,6 +17,9 @@ import { leads, type RoomRecord } from './room-records.js';
 import type { Turn } from './base/serial.js';
 import { SPACES, spaceRef } from './spaces.js';
 import type { KeptAside } from './incoming-deletions.js';
+
+/** The tree with nothing in it, as git names it. */
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
 /** What moving spaces' files is given of the host's own: its rooms, and its commits' trailer, signing and removal. */
 export interface SpaceMovesPort {
@@ -147,6 +152,35 @@ export class SpaceMoves {
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return own.length;
+  }
+
+  /**
+   * A store no ref is left in emptied (0868, Stage 3's fourth gap): a server of a sealed workspace, having let go of
+   * its spaces and branches (dropSpaces, dropBranches), keeps their objects otherwise for good, as it fetches and
+   * commits nothing that would pack them anew. Only where not one ref is left, so that nothing here reaches any of
+   * them: what the index still lists taken out of the working tree and the index (as dropBranches takes HEAD's), then
+   * every object, and the reflogs that name them. How many objects went.
+   */
+  async dropUnreached(turn: Turn): Promise<number> {
+    const git = this.host.git;
+    if ((await git.refs()).length) return 0;
+    const dir = await git.gitDir();
+    const objects = join(dir, 'objects');
+    const ids = looseIds(objects);
+    for (const p of packsIn(objects)) if (!p.kept) ids.push(...indexIds(join(objects, 'pack', `${p.name}.idx`)));
+    // The empty tree left: reading an empty index writes it again (indexTree).
+    const gone = ids.filter((id) => id !== EMPTY_TREE);
+    if (!gone.length) return 0;
+    const files = (await git.list(await git.indexTree(), { recursive: true })).filter((f) => f.type === 'blob').map((f) => f.path);
+    for (const path of files) await rm(this.host.resolvePath(path), { force: true });
+    await git.unstage(files);
+    const n = await git.dropVersions(gone);
+    await rm(join(dir, 'logs'), { recursive: true, force: true });
+    if (files.length) {
+      await this.host.checkAll(turn);
+      this.host.filesChanged(null, { rooms: true });
+    }
+    return n;
   }
 
   /**

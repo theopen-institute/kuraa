@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import type { TreeFile, WorkspaceInfo } from './api.js';
+import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
@@ -351,6 +351,8 @@ const claiming = shallowRef<{ id: string; name: string } | null>(null);
 // panels, menu items, help, layouts and views: the features' runtime (featureHost.ts).
 // Here they are only placed.
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
+// Files made, moved and deleted credited to this person (0902), as every other change made here is: not to git's author.
+creditChangesTo(person);
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
 // New composables take it; older ones are switched over as a series (0635, 0831 R9).
@@ -673,6 +675,7 @@ const fileOps = useFileOps({
   narrow: () => oneAtATime.value,
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  waiting: () => historyAwaited.value,
   workspaceName: () => workspace.value?.name ?? S.app.files,
   naming: () => workspace.value?.parameters?.naming ?? 'title',
   elsewhere: () => moveElsewhere.value,
@@ -983,7 +986,9 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
+// A copy still waiting for its history (0846): nothing made in it meanwhile (mayMake.ts).
+const historyAwaited = computed(() => !!(ready.value && hub.value?.find((w) => w.id === chosen.value)?.awaiting));
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, waiting: historyAwaited });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(

@@ -89,6 +89,11 @@ export class PeerNode {
     this.history.sealedHeard(link);
   }
 
+  /** A server of a sealed workspace told which of its plain heads this device's sealed work holds (nodeHistory.ts, sayHeldSealed). */
+  sayHeldSealed(link: PeerLink, heads: Record<string, string>): Promise<void> {
+    return this.history.sayHeldSealed(link, heads);
+  }
+
   /** Whether another device holds this device's latest work on a branch of a space, as its chain (0868, step 4: SealedRefs.holds). */
   sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean> {
     return this.history.sealedRefs.holds(space, branch, commit, theirs);
@@ -653,6 +658,11 @@ export class PeerNode {
     return this.transport.connections.kindOf(link.conn) ?? 'internet';
   }
 
+  /** Where a device takes TCP connections (`host:port`), as it said here (a server's: hints.ts); none known, none. */
+  tcpOf(key: string): string[] {
+    return this.transport.hints.tcp[key] ?? [];
+  }
+
   /** When a device was last connected here (ms since 1970), if ever (kept between runs). */
   lastSeen(key: string): number | null {
     return this.transport.hints.seen[key] ?? null;
@@ -851,7 +861,10 @@ export class PeerNode {
 
   /** A link on a connection, to the device whose it is (`key`). */
   private linkUp(conn: SwarmConnection, key: string): void {
-    this.links.get(key)?.close();
+    // A new connection to a device replaces its link: what was going on the old one is cut (0901), said where it was.
+    const old = this.links.get(key);
+    if (old && !old.closed && old.accepted && old.openStreams > 0) this.o.log(`peers: ${old.remote ?? `${key.slice(0, 8)}…`} connected again; ${old.openStreams} stream${old.openStreams === 1 ? '' : 's'} on the connection before cut`);
+    old?.close();
     // So many not let in yet at once (0112): past that, the one waiting longest makes way, as a device that is in is let in
     // at its hello, a moment after connecting.
     if (!this.o.joining) {

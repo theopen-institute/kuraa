@@ -4,7 +4,7 @@
 // whether it is in use or why not: one in the Components folder that failed to load is listed here, the app having
 // started without it. Add from a folder… copies a component into the folder, loads it and opens every workspace again
 // with it, then the page loads again to use its part in the page; Remove takes it out of the folder, in use until the
-// app starts again (a module once loaded cannot be unloaded).
+// app starts again (a module once loaded cannot be unloaded): Restart Kuraa, where the app restarts itself (0900).
 import { computed, ref, shallowRef } from 'vue';
 import type { ComponentInfo, HubApi } from './api.js';
 import type { HostSettingsForm } from './hostSettings.js';
@@ -101,7 +101,12 @@ const points = (p: { [point: string]: string } | undefined) => Object.entries(p 
           {{ line(points(c.requires).length ? S.elsewhere.requiresList(points(c.requires)) : null, points(c.uses).length ? S.elsewhere.usesList(points(c.uses)) : null, points(c.provides).length ? S.elsewhere.providesList(points(c.provides)) : null) }}
         </details>
         <p v-if="c.problem" class="elsewhere-problem" data-testid="component-problem">{{ S.elsewhere.notInUse(c.problem) }}</p>
-        <p v-if="c.removed" class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</p>
+        <!-- Removed, but in use until the app starts again: said in a line, and Restart Kuraa where the app restarts
+             itself (the desktop app's; 0900). -->
+        <div v-if="c.removed" class="elsewhere-removed">
+          <span class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</span>
+          <button v-if="shell.restartApp" type="button" data-testid="component-restart" @click="shell.restartApp()">{{ S.elsewhere.restart }}</button>
+        </div>
         <div v-if="c.from === 'folder' && c.id && !c.removed" class="menu-actions">
           <button type="button" :data-testid="`component-remove:${c.id}`" @click="remove(c.id)">{{ S.elsewhere.remove }}</button>
         </div>
@@ -121,5 +126,6 @@ const points = (p: { [point: string]: string } | undefined) => Object.entries(p 
 .elsewhere-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); }
 .elsewhere-item { display: grid; gap: var(--sp-2); }
 .elsewhere-head { display: flex; gap: var(--sp-8); align-items: baseline; flex-wrap: wrap; }
+.elsewhere-removed { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 .elsewhere-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

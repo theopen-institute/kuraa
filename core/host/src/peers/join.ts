@@ -30,6 +30,7 @@ import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
+import { parseAddress } from './tcp.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
 export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -482,7 +483,8 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
  */
 export interface ServersToCopyFrom {
   sealedToo: boolean;
-  list?: { key: string; name: string }[];
+  /** Its servers, with where each takes TCP connections where known (your workspaces' entry): dialled there too. */
+  list?: { key: string; name: string; tcp?: string[] }[];
 }
 
 export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -572,7 +574,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.name) await node.identity.setDeviceName(o.name);
   // The devices it may be copied from: `from`, then the others (0376), each a remote of its own; or its servers, as its
   // records name them (0789).
-  let candidates = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
+  let candidates: { key: string; name: string; tcp?: string | string[] }[] = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
   if (o.servers) {
     await node.identity.takeRecords(records);
     const policy = await node.identity.policy();
@@ -588,7 +590,13 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (!o.servers) await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
   await mkdir(stateDir, { recursive: true });
-  if (o.from.tcp) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
+  // Its servers too, where the entry says (0789): a phone on a mobile network may not find them by the DHT in time.
+  const tcp: Record<string, string[]> = {};
+  for (const d of candidates) {
+    const at = (Array.isArray(d.tcp) ? d.tcp : d.tcp ? [d.tcp] : []).filter((a) => parseAddress(a)).slice(0, 4);
+    if (at.length) tcp[d.key] = at;
+  }
+  if (Object.keys(tcp).length) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
   const asking = o.servers ? { servers: names } : {};
   let said = '';

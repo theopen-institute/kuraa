@@ -111,9 +111,16 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(thread.getByTestId('annotations-quote')).toHaveText('“After the flood, I never trusted the council.”');
   await expect(thread.getByTestId('annotations-reply')).toContainText('The new one');
 
-  // On the document as a whole: begun from the panel, written in a thread under its title, above its text.
+  // On the document as a whole: begun from the panel, and given up by Cancel with nothing typed (0902): nothing of it
+  // left, as by Esc.
   await panel.getByTestId('annotations-on-document').click();
   const top = editor.getByTestId('document-annotations');
+  await expect(top.getByTestId('document-new')).toBeVisible();
+  await top.getByTestId('document-new-text-cancel').click(); // stale-specs: document-new-text-cancel is composer()'s `${testid}-cancel` (commentbox.ts)
+  await expect(editor.getByTestId('document-new')).toHaveCount(0);
+  await expect(editor.getByTestId('document-thread')).toHaveCount(0);
+  // Begun again, written in a thread under its title, above its text.
+  await panel.getByTestId('annotations-on-document').click();
   await expect(top.getByTestId('document-new')).toBeVisible();
   await expect(top.getByTestId('document-new-text')).toBeFocused();
   await page.keyboard.type('A short interview: ask for more.');

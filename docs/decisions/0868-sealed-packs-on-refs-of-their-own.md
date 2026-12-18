@@ -401,7 +401,26 @@ others; step 7 ends the trial.
    policy, the devices named whose work waits on it; connected, its history coming; or no device online that has it),
    and the app says it under the workspace's name, in a band that stays until it has come, and on its row in the menu
    of workspaces (`ConnectionInfo.waiting`, shell.surfaces 2.7). Why its history waited on the policy at all, a
-   commit's trailer naming policy from before the workspace's fresh start (0712), is left to a record of its own.
+   commit's trailer naming policy from before the workspace's fresh start (0712), is left to a record of its own (0898,
+   built: such policy is not waited for). Three gaps the stage left, mended after: a server restarted since sealing
+   keeps no plain copy for good, as a member's device whose latest work it holds sealed says back which of the server's
+   own plain heads that work holds (its own commits, nothing it did not know), and the server lets them go as it would
+   for heads said in the clear; a copy of one of your workspaces dials its servers where they take TCP, and waits for
+   your computers only a while where there is a server (0789); and a copy waiting for its history begins no new
+   document, whose text would be written into the workspace once the history came (0846). And a fourth: a server that
+   let go of its plain history kept its objects for good, as only a fetch or a commit packs a store anew and such a
+   server makes neither (App Testing's, 6,336 objects, 18 MB, with no ref; its index still listing 422 files, and their
+   files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, once each run and after
+   each let-go, the server takes what the index still lists out of the folder and the index, then every object and the
+   reflogs (`dropUnreached`). Where some other ref is left, nothing is taken.
+   From the Mac's log the same day (the Issues review): another device's chain refused at every fetch, "not a
+   fast-forward of what is held, nor a whole pack", eight times since the morning. A device writes on its whole pack at
+   once, so a holder that missed the moment the whole pack was the tip is offered it only with packs on it: neither a
+   fast-forward nor whole at its tip, refused until the next whole pack happened to be the tip as it fetched. Mended: a
+   chain whose own line (its first parents) comes down to a whole pack of that device numbered past what is held is
+   taken as that whole pack would be; one no newer is a fork (item 8), refused, its numbers and first commit said. A tip
+   refused for what it is (a fork, or a commit not a sealed pack of that device) is fetched no more while the app runs;
+   one refused for whose it is, the room, or a fetch broken off is asked again.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

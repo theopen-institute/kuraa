@@ -510,6 +510,14 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await page.getByTestId('set-head:title').click();
   await expect.poll(rowsIn(page)).toBe('answer-the-letter.md ask-about-the-roof.md milk.md mend-the-fence.md report.md');
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
+
+  // Return to add one, then Return again, nothing typed (0902): the one just added opened, as a page in place of the
+  // set; the second Return pressed at once, while it may still be being made.
+  await field.fill('Fix the gate');
+  await field.press('Enter');
+  await field.press('Enter');
+  await expect(page.getByTestId('set-view')).toHaveCount(0);
+  await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
 });
 
 test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0786)', async ({ page }) => {

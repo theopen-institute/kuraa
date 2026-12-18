@@ -126,6 +126,10 @@ export function composer(o: ComposerOptions): HTMLElement {
   send.dataset.testid = `${o.testid}-save`;
   send.disabled = !box.value.trim();
   send.addEventListener('click', go);
+  // Pressed, the focus left in the box (0902): in WebKit (the desktop app) a button pressed takes none, the box's going
+  // to the document around it, and a new comment's Cancel was never clicked: the box stayed.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
+  send.addEventListener('mousedown', keepFocus);
   const row = document.createElement('div');
   row.className = 'comments-card-actions';
   const hint = document.createElement('span');
@@ -138,6 +142,7 @@ export function composer(o: ComposerOptions): HTMLElement {
     cancel.className = 'comments-card-link';
     cancel.textContent = 'Cancel';
     cancel.dataset.testid = `${o.testid}-cancel`;
+    cancel.addEventListener('mousedown', keepFocus);
     cancel.addEventListener('click', () => o.cancel!());
     row.append(cancel);
   }

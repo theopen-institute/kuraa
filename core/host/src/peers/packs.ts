@@ -48,6 +48,12 @@ const MOST_LEFT = 4000;
 const MOST_CHALLENGES = 8;
 const HEX64 = /^[0-9a-f]{64}$/;
 
+/**
+ * A stream closed by the other device with nothing said on it (0901): turned away by a release that says no reason, the
+ * link it was on replaced by another, or the device gone. Not a fault of what was sent: asked again, once, a moment later.
+ */
+export const NO_ANSWER = 'the other device closed the stream without answering';
+
 export function frame(value: unknown): Buffer {
   const json = Buffer.from(JSON.stringify(value), 'utf8');
   const head = Buffer.alloc(4);
@@ -73,6 +79,8 @@ export class Reader {
   private paused = false;
   private failed: Error | null = null;
   private wake: (() => void) | null = null;
+  /** Anything came on it at all (NO_ANSWER where nothing did). */
+  private heardAny = false;
 
   /** `heard`: called as each piece comes (to know the stream is not idle). */
   constructor(private readonly stream: Duplex, private readonly heard: () => void = () => undefined) {
@@ -119,6 +127,7 @@ export class Reader {
         this.stream.resume();
       }
       this.buffered = this.buffered.length ? Buffer.concat([this.buffered, c]) : c;
+      this.heardAny = true;
       return true;
     }
     if (this.failed) throw this.failed;
@@ -126,7 +135,7 @@ export class Reader {
   }
 
   async frame(): Promise<unknown> {
-    while (this.buffered.length < 4) if (!(await this.more())) throw new Error('the stream ended before its frame');
+    while (this.buffered.length < 4) if (!(await this.more())) throw new Error(this.heardAny ? 'the stream ended before its frame' : NO_ANSWER);
     const length = this.buffered.readUInt32BE(0);
     if (length > MAX_FRAME) throw new Error('a frame too large');
     while (this.buffered.length < 4 + length) if (!(await this.more())) throw new Error('the stream ended in its frame');

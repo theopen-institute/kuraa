@@ -5,6 +5,10 @@ changes: [0747]
 ---
 # 0813 · Claimed on another device, joined by its link
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md).
+<!-- /made -->
+
 The owner claimed ownership of two workspaces left waiting by the break (0747, 0753) on their computer, and their
 phone, holding the same workspaces, went on saying *Kuraa no longer counts you as this workspace’s owner*, with
 **Claim ownership…** the only thing offered. A claim made there would have been a second beginning of each, beside

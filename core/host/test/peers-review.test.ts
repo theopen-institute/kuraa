@@ -627,7 +627,7 @@ describe('a stream between devices', () => {
 
   // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
   // and one taken out kept fetching on the link it had. Since 0804 a device serves its packs alone, and git's fetch not.
-  it('serves a few packs for a device at once, the rest refused; none for one out of the workspace, nor git\'s fetch', async () => {
+  it('serves a few packs for a device at once, the rest refused saying why (0901); none for one out of the workspace, nor git\'s fetch', async () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
@@ -637,25 +637,32 @@ describe('a stream between devices', () => {
       (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, service, '', stream);
       return stream;
     };
+    // Refused saying why (0901): its stream ended with a frame saying so, as each service's asking end reads it.
+    const said = (s: PassThrough) => {
+      if (!s.writableEnded) return null;
+      const b = s.read() as Buffer | null;
+      return b ? (JSON.parse(b.subarray(4, 4 + b.readUInt32BE(0)).toString('utf8')) as { error?: string }).error ?? null : null;
+    };
     const bo = 'b'.repeat(64);
     // Git's own fetch: refused at once.
     expect(serve(bo, 'git-upload-pack').destroyed).toBe(true);
     const streams = Array.from({ length: 6 }, () => serve(bo));
-    expect(streams.map((s) => s.destroyed)).toEqual([false, false, false, false, true, true]);
+    expect(streams.map((s) => s.writableEnded)).toEqual([false, false, false, false, true, true]);
+    expect(said(streams[4]!)).toMatch(/busy: 4 fetches of yours are going already/);
     // Another device's not counted against them.
     const cy = serve('c'.repeat(64));
     expect(cy.destroyed).toBe(false);
     // One done, another may begin.
     streams[0]!.destroy();
     let again = serve(bo);
-    for (let i = 0; i < 200 && again.destroyed; i++) {
+    for (let i = 0; i < 200 && again.writableEnded; i++) {
       await new Promise((r) => setTimeout(r, 10));
       again = serve(bo);
     }
-    expect(again.destroyed).toBe(false);
+    expect(again.writableEnded).toBe(false);
     // A device out of the workspace (0072), its link being let go of: nothing served it.
     (node as unknown as { membership: { removedKeys: Set<string> } }).membership.removedKeys = new Set(['d'.repeat(64)]);
-    expect(serve('d'.repeat(64)).destroyed).toBe(true);
+    expect(said(serve('d'.repeat(64)))).toBe('your device is out of the workspace');
     for (const s of [...streams, cy, again]) s.destroy();
   });
 });

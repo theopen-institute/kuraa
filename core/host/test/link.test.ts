@@ -127,6 +127,46 @@ describe('git streams between devices', () => {
     b.close();
   });
 
+  // 0901: each end lets the other in on its own, and a stream opened before the other end had was closed there unanswered
+  // ("the stream ended before its frame"): every fetch at a link's start, where the other end was the slower.
+  it('wait until the other end has let this one in, and are served then (0901)', async () => {
+    const [a, b] = linked(false);
+    a.accepted = true;
+    const served: string[] = [];
+    b.onGit((service, _protocol, stream) => {
+      served.push(service);
+      stream.end(Buffer.from('answer'));
+    });
+    const asking = a.openGit('kuraa-pack', '1');
+    asking.write(Buffer.from('ask'));
+    let got = '';
+    asking.on('data', (d: Buffer) => (got += d.toString()));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(a.letInThere).toBe(false);
+    expect(served).toEqual([]);
+    // Let in there: opened, asked, and answered.
+    b.accepted = true;
+    await new Promise((r) => asking.once('end', r));
+    expect(a.letInThere).toBe(true);
+    expect(served).toEqual(['kuraa-pack']);
+    expect(got).toBe('answer');
+    a.close();
+    b.close();
+  });
+
+  it('waiting, end as their link closes, never opened (0901)', async () => {
+    const [a, b] = linked(false);
+    a.accepted = true;
+    const asking = a.openGit('kuraa-pack', '1');
+    asking.write(Buffer.from('ask'));
+    const closed = new Promise((r) => asking.once('close', r));
+    a.close();
+    await closed;
+    expect(asking.destroyed).toBe(true);
+    expect(a.openStreams).toBe(0);
+    b.close();
+  });
+
   // 0136: a channel was opened for whoever asked, and took up to 2 MiB of what it was sent before any request came to be
   // refused: 32 of them, 64 MB held for a stranger for as long as it was given to say hello.
   it('are not opened for a device not let in: nothing it sends on one is taken, and the stream is closed for it', async () => {

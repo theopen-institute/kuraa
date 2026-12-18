@@ -62,7 +62,7 @@ import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { checkReached } from './objectCheck.js';
 import { packLeaving } from './packEntries.js';
-import { frame, Reader } from './packs.js';
+import { frame, NO_ANSWER, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 
@@ -104,6 +104,8 @@ const CHAIN = /^([0-9a-f]{32})\/([0-9a-f]{64})$/;
 /** How long a fetch of sealed refs may take, and be quiet. */
 const FETCH_MS = 10 * 60_000;
 const IDLE_MS = 60_000;
+/** A fetch closed unanswered is asked again after this (0901), once. */
+const AGAIN_MS = 3_000;
 /** The sealed repository's folder, in the workspace's git folder's `kuraa`. */
 export const SEALED_REPOSITORY = 'sealed.git';
 
@@ -662,6 +664,8 @@ export class SealedRefs {
 
   /** The devices fetched from now, each with whether it said its refs again meanwhile. */
   private fetching = new Map<string, boolean>();
+  /** The devices whose last fetch here was closed unanswered (NO_ANSWER, 0901): asked again, once (heard). */
+  private readonly unanswered = new Set<string>();
 
   /**
    * A chain's tip refused here for what it is (not one that may be taken, nor as a sealed pack is made), by its name
@@ -681,6 +685,7 @@ export class SealedRefs {
       return;
     }
     this.fetching.set(link.key, false);
+    let askedAgain = false;
     try {
       for (let again = true; again && !link.closed; again = this.fetching.get(link.key) === true) {
         this.fetching.set(link.key, false);
@@ -689,6 +694,13 @@ export class SealedRefs {
         const mine = await this.said();
         if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid && this.refusedTip.get(name) !== oid)) continue;
         await this.fetchFrom(link);
+        // Closed unanswered (0901): asked again, once, a moment later, where the link is still open (one replaced has
+        // its successor heard as it is let in).
+        if (this.unanswered.delete(link.key) && !askedAgain && !link.closed) {
+          askedAgain = true;
+          await new Promise((done) => setTimeout(done, AGAIN_MS));
+          this.fetching.set(link.key, true);
+        }
       }
     } finally {
       this.fetching.delete(link.key);
@@ -762,6 +774,7 @@ export class SealedRefs {
       }
       stream.write(frame({ done: true }));
     } catch (e) {
+      if ((e as Error).message === NO_ANSWER) this.unanswered.add(link.key);
       this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}…: ${(e as Error).message}`);
     } finally {
       clearTimeout(timer);

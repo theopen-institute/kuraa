@@ -7,7 +7,7 @@ import { statfs } from 'node:fs/promises';
 import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
 import type { Quarantine, Repository } from '../repository.js';
-import { fetchPack, fetchWhole, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
+import { fetchPack, fetchWhole, frame, NO_ANSWER, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SEALED_PACK_SERVICE, SEALED_VERSION, type SealedRefs } from './sealedRefs.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability } from './policy.js';
@@ -35,6 +35,8 @@ let fetchTurn: Promise<void> = Promise.resolve();
  * any more are refused, not each given a process.
  */
 const MAX_UPLOADS = 4;
+/** A fetch closed unanswered is asked again after this (0901): a link replaced has its successor by then. */
+const AGAIN_MS = 3_000;
 
 /** What git serving and fetching reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface TransferContext {
@@ -93,6 +95,11 @@ export interface SealedVersions {
   heldLogs(): Promise<Record<string, number>>;
 }
 
+/** A stream turned away, saying why (0901): its first frame, `error`, as each service's asking end reads it. */
+function refuse(stream: Duplex, why: string): void {
+  if (!stream.destroyed && !stream.writableEnded) stream.end(frame({ error: why }));
+}
+
 export class GitTransfer {
   /** The `git upload-pack`s running for each device now (serveGit). */
   private readonly uploads = new Map<string, number>();
@@ -127,28 +134,32 @@ export class GitTransfer {
    * device a link is made with fetches by packs, so the asking git ends.
    */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
+    if (service !== PACK_SERVICE && service !== VERSIONS_SERVICE && service !== SEALED_PACK_SERVICE) return void stream.destroy();
+    // Each refused below says why (0901), in the first frame each of these services reads: the asking end logs it, where
+    // a stream closed unanswered said nothing of whether this device was busy, had not let it in, or kept nothing of it.
     // Not for a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.ctx.isOut(link.key)) return void stream.destroy();
+    if (!link.accepted) return refuse(stream, 'this device has not let yours in yet');
+    if (this.ctx.isOut(link.key)) return refuse(stream, 'your device is out of the workspace');
     // The sealed repository (0868, step 3), to every device let in: each carries every space, unread (0073, step 6).
     if (service === SEALED_PACK_SERVICE) {
       const chains = this.ctx.sealedRefs?.();
-      if (!chains || protocol !== SEALED_VERSION) return void stream.destroy();
+      if (!chains) return refuse(stream, 'this device keeps no sealed refs of the workspace');
+      if (protocol !== SEALED_VERSION) return refuse(stream, `this device speaks ${SEALED_VERSION} of sealed refs, not ${protocol || 'none'}`);
       return void chains.serve(stream).catch((e: Error) => {
         if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
         stream.destroy();
       });
     }
-    if (service !== PACK_SERVICE && service !== VERSIONS_SERVICE) return void stream.destroy();
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
     // logs it keeps (step 8), and nothing else. Asked only of a stream for versions: a fetch needs none of it.
     const versions = service === VERSIONS_SERVICE;
     const whole = versions && (this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.());
     const carried = versions ? this.ctx.sealed?.() : undefined;
-    if (versions && !whole && !carried?.carries()) return void stream.destroy();
+    if (versions && !whole && !carried?.carries()) return refuse(stream, 'this device keeps no whole copy of past versions');
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
-    if (running >= MAX_UPLOADS) return void stream.destroy();
+    if (running >= MAX_UPLOADS) return refuse(stream, `this device is busy: ${MAX_UPLOADS} fetches of yours are going already`);
     // The version asked of each (PACK_VERSION, VERSIONS_VERSION) is the one each speaks.
     void protocol;
     this.uploads.set(link.key, running + 1);
@@ -438,6 +449,13 @@ export class GitTransfer {
       ...(copies ? { leaveOut: { minBytes: LARGE_FILE_BYTES, copies } } : {}),
     };
     let r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs);
+    // Closed unanswered (0901): its link replaced by another meanwhile, or a release that turns a fetch away saying
+    // nothing; asked again, once, a moment later, on the link it has then.
+    if (!r.ok && r.said === NO_ANSWER && !this.ctx.closing()) {
+      await new Promise((done) => setTimeout(done, AGAIN_MS));
+      const again = await this.ctx.linkTo(remote);
+      if (again?.accepted && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), again.openGit(PACK_SERVICE, PACK_VERSION), packs);
+    }
     // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
     if (r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);

@@ -6,7 +6,7 @@ changes: [0394, 0463]
 # 0532 · Workspace keys by their place: the first ⌘1, the second ⌘2
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
+> Changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) and [0902](0902-a-testers-fifth-round-third-quick-batch.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"I don't like how you can set a hotkey for each workspace. It should just always

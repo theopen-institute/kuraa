@@ -112,7 +112,8 @@ again; **Ask again…** there brings the list up to date
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
 and ↓). The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
 Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys), in Settings too, which
-stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)). Each row shows its
+stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)), and in Go to file,
+which closes as the workspace opens. Each row shows its
 key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
 goes at the bottom. **Untick the box at a row's right to leave that workspace out of the menu**: it stays on this
 device, greyed in the list so it can be ticked again, and in Move to…, but has no key; the open workspace is listed

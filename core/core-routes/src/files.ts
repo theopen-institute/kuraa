@@ -108,24 +108,30 @@ export const FILES = {
    * there (204).
    */
   text: coreRoute({ method: 'GET', path: '/api/files', query: wire<{ path: string; 'if-any'?: '1' }>(), reply: BYTES }),
-  /** A new file (201); `private` (0687): read by its maker alone. */
+  /** A new file (201); `private` (0687): read by its maker alone. `by`: whom its commit credits (0902), as below. */
   create: coreRoute({
     method: 'POST',
     path: '/api/files',
-    body: wire<{ path: string; content: string; private?: true }>(),
+    body: wire<{ path: string; content: string; private?: true; by?: Asker | null }>(),
     reply: wire<Made>(),
   }),
   /** A new folder (201), kept by a .gitkeep. */
-  folder: coreRoute({ method: 'POST', path: '/api/folders', body: wire<{ path: string }>(), reply: wire<Made>() }),
-  /** A file or folder renamed or moved; for a document, `title` also gives it a new title (`to` may then equal `from`). */
+  folder: coreRoute({ method: 'POST', path: '/api/folders', body: wire<{ path: string; by?: Asker | null }>(), reply: wire<Made>() }),
+  /**
+   * A file or folder renamed or moved; for a document, `title` also gives it a new title (`to` may then equal `from`).
+   * `by`: whom its commit credits (0902), as every change made in the app is; without it, only git's author for this device.
+   */
   move: coreRoute({
     method: 'PATCH',
     path: '/api/files',
-    body: wire<{ from: string; to: string; title?: string | undefined }>(),
+    body: wire<{ from: string; to: string; title?: string | undefined; by?: Asker | null }>(),
     reply: wire<{ from: string; to: string; commit: string | null; left?: string[] }>(),
   }),
-  /** A file or folder deleted; `unwritten`, a document only if nothing is written in it (0682). */
-  delete: coreRoute({ method: 'DELETE', path: '/api/files', query: wire<{ path: string; unwritten?: '1' }>(), reply: wire<Deleted>() }),
+  /**
+   * A file or folder deleted; `unwritten`, a document only if nothing is written in it (0682). `by` and `email`: whom
+   * its commit credits (0902), in the query, as a delete has no body.
+   */
+  delete: coreRoute({ method: 'DELETE', path: '/api/files', query: wire<{ path: string; unwritten?: '1'; by?: string; email?: string }>(), reply: wire<Deleted>() }),
   /** Text added at a document's end, a paragraph of its own (0391); made where it is not there. */
   append: coreRoute({
     method: 'POST',
@@ -137,7 +143,7 @@ export const FILES = {
   restore: coreRoute({
     method: 'POST',
     path: '/api/files/restore',
-    body: wire<{ undo: string }>(),
+    body: wire<{ undo: string; by?: Asker | null }>(),
     reply: wire<{ path: string; paths: string[]; commit: string | null }>(),
   }),
 } as const;

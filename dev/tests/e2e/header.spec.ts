@@ -230,6 +230,9 @@ test('the title is typed in the page: only the header’s title changes', async 
     await expect(title).toBeFocused();
     await page.keyboard.type('!');
     await expect.poll(onDisk(dir, 'paper.md')).toContain('title: "Old title: revised!"');
+    // Quotation marks typed in the title made the text's, opening and closing (0902): it closed one with a straight mark.
+    await page.keyboard.type(' "zero words"');
+    await expect(title).toHaveText('Old title: revised! “zero words”');
 
     // A document with no header: an empty title to type in, which makes the header.
     await page.getByTestId('file:plain.md').click();

@@ -200,7 +200,7 @@ function toText(view: EditorView, block: DocumentHeaderBlock): void {
  * The title heading: the header's title, editable unless the page is read-only (or the header's fields cannot be
  * read). It is not part of ProseMirror's document: typing in it goes to the header through writeTitle.
  */
-function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: boolean, initial: string | null, placeholder: string, rows: TitleRows) {
+function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: boolean, initial: string | null, placeholder: string, rows: TitleRows, smart: (before: string, typed: string) => string | null = () => null) {
   const dom = document.createElement('div');
   dom.className = 'editor-title-block';
   dom.contentEditable = 'false';
@@ -257,6 +257,20 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
   h1.addEventListener('input', () => {
     if (!composing) write();
   });
+  // Smart punctuation in the title (0902), as in the text: a quotation mark or an apostrophe typed made the format's,
+  // by what comes before it in the title. Inserted as typing is, so Undo takes it back.
+  h1.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertText' || !e.data || e.data.length !== 1 || composing || e.isComposing) return;
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !h1.contains(sel.anchorNode)) return;
+    const upTo = document.createRange();
+    upTo.selectNodeContents(h1);
+    upTo.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    const made = smart(upTo.toString(), e.data);
+    if (made === null || made === e.data) return;
+    e.preventDefault();
+    document.execCommand('insertText', false, made);
+  });
   h1.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     if (e.key === 'Enter' || e.key === 'Tab' || (e.key === 'ArrowDown' && !e.shiftKey)) {
@@ -278,12 +292,14 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
  * The header block's node view: drawn as its title heading, where the header has a title; else kept out of the page
  * (nothing drawn). None for a type whose header is no block.
  */
-export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOnly' | 'path'>, rows: TitleRows = {}): Record<string, NodeViewConstructor> {
+export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOnly' | 'path' | 'language' | 'typing'>, rows: TitleRows = {}): Record<string, NodeViewConstructor> {
   const header = type.header;
   const block = blockOf(type);
   const name = block && blockName(block);
   if (!header || !block || !name) return {};
   const editable = !ctx.readOnly && !!block.title && !!header.title;
+  // A character typed in the title as the format makes it in its text, where the person has smart punctuation on (0902).
+  const smart = (before: string, typed: string) => (block.typed && (ctx.typing?.().smartPunctuation ?? true) ? block.typed(before, typed, ctx.language?.() ?? null) : null);
   return {
     [name]: (node, view) => {
       if (!header.title) {
@@ -293,7 +309,7 @@ export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOn
       }
       let text = node.textContent;
       const readable = (n: PMNode) => block.read(n) !== null;
-      const { dom, h1 } = titleBlock(view, block, editable && readable(node), titleIn(header, node), placeholderFor(ctx.path), rows);
+      const { dom, h1 } = titleBlock(view, block, editable && readable(node), titleIn(header, node), placeholderFor(ctx.path), rows, smart);
       return {
         dom,
         update(next) {

@@ -149,6 +149,11 @@ export interface WorkspaceKeysState {
   available: boolean;
   /** The key of a workspace on the list, by its place among those shown (0532, 0880), if it has one here. */
   keyOf: (w: HubWorkspace) => string | null;
+  /**
+   * A key pressed: the workspace in its place opened, as the page's keys do (the open one left as it is); true where it
+   * was one. For a component's dialog that steps aside for it (FeaturePanel.vue, 0902).
+   */
+  onKey: (e: KeyboardEvent) => boolean;
 }
 
 export const WORKSPACE_KEYS: InjectionKey<WorkspaceKeysState> = Symbol('workspace-keys');
@@ -215,6 +220,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
       const n = numberAt(keyed.value, w);
       return n === null ? null : spec(n);
     },
+    onKey: (e) => onKey(e),
   };
 
   /** A key pressed: the workspace in its place on the list here opened (the open one left as it is). True where it was one. */

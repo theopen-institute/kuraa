@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 134 records, 2 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 138 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 139 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 55 records
 - [How Kuraa is made](#how-kuraa-is-made): 56 records
-- [Open](#open): 50 records proposed, decided or in progress
+- [Open](#open): 51 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -798,6 +798,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done |
+| [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress |
 
 ## Hosts, hubs and servers
 
@@ -1135,3 +1136,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | in progress |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
+| [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress |

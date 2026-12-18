@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 404 left for later, in 345 records.
+320 not decided and 405 left for later, in 346 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 107
-- [Identity, keys and permissions](#identity-keys-and-permissions): 67
+- [Identity, keys and permissions](#identity-keys-and-permissions): 70
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1983,6 +1983,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether the settled length alone is enough: work made under an operation not settled yet names that operation by id (step 1); how often that is, and whether a maker should wait for settling before it commits, is not…
 - Whether the line should name the log by its key or by the start that began it.
 - Whether this belongs with the wider review of the policy's design, and waits for it.
+
+### [0899](0899-what-the-policy-audit-of-18-december-found.md) What the policy audit of 18 December found
+
+*Not decided* ([Not decided](0899-what-the-policy-audit-of-18-december-found.md#not-decided)):
+
+- Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
+- B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
+
+*Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
+
+- B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
 
 ## Hosts, hubs and servers
 

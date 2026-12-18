@@ -232,6 +232,9 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
   const peers = { bootstrap: testnet.bootstrap as never };
   const mine = await startHub({ root: mkdtempSync(join(tmpdir(), 'kuraa-e2e-inv-a-')), staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS }, peers });
   const theirs = await startHub({ root: mkdtempSync(join(tmpdir(), 'kuraa-e2e-inv-b-')), hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS }, peers });
+  // A third, for the link once revoked: one in already is let in where it is by any link for the workspace (0883), so
+  // only a stranger shows that a revoked link lets no one in.
+  const stranger = await startHub({ root: mkdtempSync(join(tmpdir(), 'kuraa-e2e-inv-c-')), hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS }, peers });
   const hubCall = (h: typeof mine, path: string, body?: object) =>
     fetch(h.url + path, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   try {
@@ -278,7 +281,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await dialog.getByTestId('invite-links-back').click();
     await expect(dialog.getByTestId('invite-links-open')).toContainText('none still work');
     await dialog.getByRole('button', { name: 'Done' }).click();
-    const late = await hubCall(theirs, '/hub/api/workspaces', { kind: 'join', invitation: code, name: 'Too late' });
+    const late = await hubCall(stranger, '/hub/api/workspaces', { kind: 'join', invitation: code, name: 'Too late' });
     expect(late.status).toBe(400);
 
     // Workspace settings now show the device that joined: the same person's (both hubs are theirs here), so another of
@@ -288,6 +291,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await page.getByTestId('devices').locator('[data-testid^="person:"]').first().click();
     await expect(page.getByTestId('member-devices').locator('[data-testid^="state:"]')).toHaveText([/online/], { timeout: 15_000 });
   } finally {
+    await stranger.close();
     await theirs.close();
     await mine.close();
     await testnet.destroy();

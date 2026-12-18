@@ -218,6 +218,13 @@ const GIT_PIECE = 64 * 1024;
 const GIT_OVERRUN = 2 * GIT_WINDOW;
 /** The most streams (git, tunnels) the other end may have open on one link at once (0071): each runs a process, or holds a connection, here. */
 const MAX_STREAMS = 32;
+/**
+ * How long a stream this device opens waits for the other end to have let it in (0901). Each end lets the other in on its
+ * own: a stream opened before the other end has is closed there unanswered ("the stream ended before its frame"), as
+ * every fetch at a link's start was where the other end was slower (a device joining, taking in its welcome; a phone
+ * waking). Past this, opened all the same, as before.
+ */
+const LET_IN_THERE_MS = 10_000;
 /** Device data carrying more than this, while the connection is backed up, is not sent: it comes with the data ref later (0071). */
 const DATA_BACKED_UP_BYTES = 64 * 1024;
 /**
@@ -580,6 +587,14 @@ export class PeerLink {
   /** Resolved once the other end is let in (or the link closed): its rooms and data channels wait for it (pair). */
   private letIn!: () => void;
   private readonly whenLetIn = new Promise<void>((resolve) => (this.letIn = resolve));
+  /** Resolved once the other end has let this one in (letInThere), or the link closed. */
+  private theyLetIn!: () => void;
+  private readonly whenLetInThere = new Promise<void>((resolve) => (this.theyLetIn = resolve));
+  /**
+   * The other end has let this device in (0901): the rooms channel open at both ends, as every release since 0615 opens
+   * it there as it lets a device in. Streams this device opens wait for it (LET_IN_THERE_MS).
+   */
+  letInThere = false;
   private readonly listeners = new Set<(m: ControlMessage, bytes: number) => void>();
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
@@ -624,6 +639,13 @@ export class PeerLink {
   readonly opened = Date.now();
   /** Streams the other end has open on this link now (git, tunnels): at most MAX_STREAMS. */
   private streams = 0;
+  /** Streams this device has open on this link now (fetches, work asked for): said where the link is replaced (0901). */
+  private mine = 0;
+
+  /** Streams open on this link now, either end's. */
+  get openStreams(): number {
+    return this.streams + this.mine;
+  }
   /** The data channel is backed up: large frames wait for the data ref (sendData). */
   private dataBacked = false;
   /** Sent while the connection was backed up and not yet written, in bytes: at most MAX_BACKLOG. */
@@ -690,7 +712,13 @@ export class PeerLink {
 
   /** The rooms and data channels, opened as the other end is let in (accepted). */
   private openChannels(): void {
-    this.rooms = this.mux.createChannel({ protocol: ROOMS });
+    this.rooms = this.mux.createChannel({
+      protocol: ROOMS,
+      onopen: () => {
+        this.letInThere = true;
+        this.theyLetIn();
+      },
+    });
     this.dataChannel = this.mux.createChannel({ protocol: DATA, ondrain: () => void (this.dataBacked = false) });
     // The connection gone already: none.
     if (this.rooms) {
@@ -912,6 +940,16 @@ export class PeerLink {
     this.gitHandler = fn;
   }
 
+  /**
+   * Once the other end has let this device in (letInThere), the link has closed, or LET_IN_THERE_MS have gone by: what a
+   * stream this device opens waits for (0901).
+   */
+  answering(ms = LET_IN_THERE_MS): Promise<void> {
+    if (this.letInThere || this.closed) return Promise.resolve();
+    let timer: NodeJS.Timeout | undefined;
+    return Promise.race([this.whenLetInThere, new Promise<void>((r) => (timer = setTimeout(r, ms)))]).finally(() => clearTimeout(timer));
+  }
+
   /** A stream to a git service on the other device: `git-upload-pack`. */
   openGit(service: string, protocol: string): Duplex {
     return this.byteChannel(GIT, randomBytes(16), { service, protocol });
@@ -972,8 +1010,16 @@ export class PeerLink {
       msg.ack.send(unacked);
       unacked = 0;
     };
+    // Opened by this device: opened there once the other end has let this one in, or a while has gone by (0901); what
+    // is written meanwhile waits (a writable writes one chunk at a time, so one waits at most), as does its end.
+    let opened = incoming;
+    let held: (() => void) | null = null;
+    const once = (fn: () => void) => {
+      if (opened) fn();
+      else held = fn;
+    };
     const stream = new ChannelStream({
-      write: (chunk, cb) => {
+      write: (chunk, cb) => once(() => {
         // In pieces, each waiting for the window as a write does: the other end never has more than a piece past it.
         let at = 0;
         const next = () => {
@@ -992,15 +1038,16 @@ export class PeerLink {
           release();
         };
         next();
-      },
-      final: (cb) => {
+      }),
+      final: (cb) => once(() => {
         msg.end.send(Buffer.alloc(0));
         cb();
-      },
+      }),
       // The reader wants more: say what it has taken, so the other end sends on.
       read: () => ack(),
       destroy: (err, cb) => {
-        channel.close();
+        // Never opened (destroyed while waiting): nothing to close there.
+        if (opened) channel.close();
         cb(err);
       },
     });
@@ -1070,8 +1117,23 @@ export class PeerLink {
         release();
       },
     });
-    channel.open();
-    if (ask) request.send(ask);
+    if (incoming) {
+      channel.open();
+      return stream;
+    }
+    this.mine++;
+    stream.once('close', () => this.mine--);
+    void this.answering().then(() => {
+      if (stream.destroyed) return;
+      // The link gone meanwhile: the stream ends, as it would have once opened.
+      if (this.closed) return void stream.destroy();
+      channel.open();
+      opened = true;
+      if (ask) request.send(ask);
+      const h = held;
+      held = null;
+      h?.();
+    });
     return stream;
   }
 
@@ -1082,6 +1144,7 @@ export class PeerLink {
     this.budget.links.delete(this);
     this.closed = true;
     this.letIn();
+    this.theyLetIn();
     this.conn.destroy();
     this.onClose();
   }

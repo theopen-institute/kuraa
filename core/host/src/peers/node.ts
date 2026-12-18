@@ -861,7 +861,10 @@ export class PeerNode {
 
   /** A link on a connection, to the device whose it is (`key`). */
   private linkUp(conn: SwarmConnection, key: string): void {
-    this.links.get(key)?.close();
+    // A new connection to a device replaces its link: what was going on the old one is cut (0901), said where it was.
+    const old = this.links.get(key);
+    if (old && !old.closed && old.accepted && old.openStreams > 0) this.o.log(`peers: ${old.remote ?? `${key.slice(0, 8)}…`} connected again; ${old.openStreams} stream${old.openStreams === 1 ? '' : 's'} on the connection before cut`);
+    old?.close();
     // So many not let in yet at once (0112): past that, the one waiting longest makes way, as a device that is in is let in
     // at its hello, a moment after connecting.
     if (!this.o.joining) {

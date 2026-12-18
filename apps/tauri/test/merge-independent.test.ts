@@ -108,10 +108,21 @@ describe('merge-independent', () => {
     expect(r.status).toBe(1);
   });
 
-  it('does not when a file is deleted, both change one, or what every test stands on changes', async () => {
-    const gone = await independent(merged({ 'core/core/src/b.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
-    expect(gone.said).toContain('main deletes or moves core/core/src/b.ts');
-    expect(gone.status).toBe(1);
+  it('passes over a file deleted that the other side’s changes do not name (0889)', async () => {
+    const gone = await independent(merged({ 'core/core/src/b.ts': null, 'core/core/test/b.test.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
+    expect(gone.status).toBe(0);
+  });
+
+  it('does not when the other side’s changes name a file deleted, or its folder is gone', async () => {
+    const imported = await independent(merged({ 'core/core/src/b.ts': null, 'core/core/test/b.test.ts': null }, { 'core/core/src/c.ts': "export { b } from './b';\n" }));
+    expect(imported.said).toContain('main deletes or moves core/core/src/b.ts, and core/core/src/c.ts names it');
+    expect(imported.status).toBe(1);
+    const folder = await independent(merged({ 'core/web/src/login.ts': null, 'core/web/src/list.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
+    expect(folder.said).toContain('its folder core/web/src is gone as a whole');
+    expect(folder.status).toBe(1);
+  });
+
+  it('does not when both change one file, or what every test stands on changes', async () => {
     const same = await independent(merged({ 'core/core/src/a.ts': 'export const a = 1; // main\n' }, { 'core/core/src/a.ts': 'export const a = 1;\n// branch\n' }));
     expect(same.said).toContain('both change core/core/src/a.ts');
     expect(same.status).toBe(1);

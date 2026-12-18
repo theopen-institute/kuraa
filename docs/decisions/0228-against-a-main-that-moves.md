@@ -5,7 +5,7 @@ area: process
 # 0228 · Merging and releasing against a main that moves
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md) and [0470](0470-ci-between-releases-and-one-way-to-release.md).
+> Changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md) and [0889](0889-fewer-merges-stopped-for-nothing.md).
 <!-- /made -->
 
 Interprets [0051](0051-the-app-updates-itself.md) (how a release is made) and

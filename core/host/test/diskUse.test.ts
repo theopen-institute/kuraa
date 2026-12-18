@@ -56,6 +56,19 @@ describe('disk use', () => {
     expect(whole - u.history!.bytes - u.records!.bytes).toBeLessThanOrEqual(8192);
   });
 
+  it('counts the sealed copy of the history with the history, not the records (0895)', async () => {
+    const { dir, gitDir } = workspace();
+    const before = await workspaceDiskUse({ id: 'w', name: 'W', dir });
+    mkdirSync(join(gitDir, 'kuraa', 'pack-logs'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'pack-logs', 'a.pack'), 'p'.repeat(40000));
+    mkdirSync(join(gitDir, 'kuraa', 'sealed.git', 'objects'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'sealed.git', 'objects', 'b'), 's'.repeat(40000));
+    const u = await workspaceDiskUse({ id: 'w', name: 'W', dir });
+    expect(u.records!.bytes).toBe(before.records!.bytes);
+    expect(u.history!.bytes - before.history!.bytes).toBeGreaterThanOrEqual(80000);
+    expect(u.history!.files).toBe(before.history!.files + 2);
+  });
+
   it('says a folder gone is not there, and its history still, where the list had it', async () => {
     const { dir, gitDir } = workspace();
     rmSync(dir, { recursive: true });

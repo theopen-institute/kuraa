@@ -26,10 +26,13 @@ import SettingsPastVersions from './SettingsPastVersions.vue';
 import { useBudget } from './budget.js';
 import { linksAllowed, setLinksAllowed } from './appLinks.js';
 import { usePlatform } from './webPlatform.js';
+import { isMac } from './keys.js';
 import type { SaveChoice, SaveChoices } from '@kuraa-writer/page-kit';
 
 /** What this device saves (0389), changed here at once. */
 const budget = useBudget();
+/** A Mac or an iPhone, whose system names the modes that save (0895). */
+const apple = isMac();
 // Links from other apps (0391, step 2): whether those that change something are asked about, on this device.
 const platform = usePlatform();
 const linksFree = shallowRef(linksAllowed());
@@ -126,7 +129,7 @@ defineExpose({ picking });
           <div v-for="key in (['saveBattery', 'saveData'] as const)" :key="key" class="pref-run-for">
             <label :for="`pref-${key}`" class="pref-note">{{ S.preferences[key] }}</label>
             <select :id="`pref-${key}`" :value="budget.choices()![key]" :data-testid="`pref-${key}`" @change="chooseSaving(key, ($event.target as HTMLSelectElement).value as SaveChoice)">
-              <option value="system">{{ S.preferences.saveWhenAsked }}</option>
+              <option value="system">{{ S.preferences.saveWhenAsked(key, apple) }}</option>
               <option value="always">{{ S.preferences.saveAlways }}</option>
               <option value="never">{{ S.preferences.saveNever }}</option>
             </select>

@@ -4,6 +4,10 @@ area: apps
 ---
 # 0389 · Saving the device's battery and data
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0895](0895-a-testers-fifth-round-later-reports.md).
+<!-- /made -->
+
 > The sixth of the owner's threads on mobile (2026-12-04): *one network and battery budget signal from the shell,
 > through the platform's one interface* ([0369](0369-what-the-platform-offers.md), whose step 5 it is).
 

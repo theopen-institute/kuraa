@@ -34,7 +34,7 @@ function saveTarget() {
 
 <template>
   <div class="words-section" data-testid="words-section">
-    <p class="words-section-count"><strong data-testid="words-section-count">{{ (words ?? 0).toLocaleString() }}</strong> {{ S.words }}<template v-if="target"> {{ S.ofTarget(target, percent) }}</template></p>
+    <p class="words-section-count"><strong data-testid="words-section-count">{{ words === null ? '…' : words.toLocaleString() }}</strong> {{ S.words }}<template v-if="target"> {{ S.ofTarget(target, percent) }}</template></p>
     <div v-if="target" class="words-progress" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${percent}%` }" /></div>
     <label class="words-section-field">
       <span>{{ S.documentTarget }}</span>

@@ -840,6 +840,17 @@ describe('host safety', () => {
     expect(await running.host.listFiles()).toContain('notes.md');
     expect(await running.host.listFiles()).not.toContain('.notes.md.kuraa-tmp-0123abcd');
   });
+
+  it('lists no file the computer makes for itself (0895): .DS_Store, Thumbs.db', async () => {
+    await start();
+    writeFileSync(join(dir, '.DS_Store'), 'finder');
+    writeFileSync(join(dir, 'Thumbs.db'), 'windows');
+    const files = await running.host.listFiles();
+    expect(files).toContain('notes.md');
+    expect(files).not.toContain('.DS_Store');
+    expect(files).not.toContain('Thumbs.db');
+    expect(await running.host.isListed('Thumbs.db')).toBe(false);
+  });
 });
 
 describe('the last resort', () => {

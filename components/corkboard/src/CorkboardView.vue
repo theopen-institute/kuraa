@@ -41,12 +41,17 @@ const stopChange = nav.onChange((file) => {
 
 /** What the host says of each card: details, words, targets. */
 const cards = shallowRef<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }>({ documents: {}, folders: {} });
+/** Whether the host has said: until then no counts are shown, not 0 words for each (0895). */
+const loaded = ref(false);
 let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
     const r = await page.route(CARDS, { query: { folder } });
-    if (n === asked) cards.value = withWriting(r);
+    if (n === asked) {
+      cards.value = withWriting(r);
+      loaded.value = true;
+    }
   } catch (e) {
     if (n === asked) page.notify(page.explain(e).text, 'warn');
   }
@@ -313,7 +318,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         </template>
         <h2 data-testid="cork-title">{{ title }}</h2>
       </nav>
-      <span class="corkboard-summary" data-testid="cork-summary">{{ summary }}</span>
+      <span v-if="loaded" class="corkboard-summary" data-testid="cork-summary">{{ summary }}</span>
       <span v-if="views.length > 1" class="corkboard-views">
         <button
           v-for="v in views"
@@ -360,13 +365,13 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           <footer class="corkboard-card-foot">
             <span v-if="docCard(i)?.label" class="corkboard-label">{{ docCard(i)!.label }}</span>
             <span v-if="docCard(i)?.status" class="corkboard-status">{{ docCard(i)!.status }}</span>
-            <span class="corkboard-words">{{ S.words(docCard(i)?.words ?? 0, docCard(i)?.target ?? null) }}</span>
+            <span v-if="loaded" class="corkboard-words">{{ S.words(docCard(i)?.words ?? 0, docCard(i)?.target ?? null) }}</span>
           </footer>
         </template>
         <template v-else-if="i.kind === 'folder'">
           <!-- A folder with text of its own (0147): its text's synopsis too. -->
           <p v-if="folderCard(i)?.synopsis" class="corkboard-synopsis corkboard-folder-synopsis" :data-testid="`card-synopsis:${i.path}`">{{ folderCard(i)!.synopsis }}</p>
-          <p class="corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</p>
+          <p v-if="loaded" class="corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</p>
         </template>
         <p v-else class="corkboard-muted">{{ S.file }}</p>
       </li>
@@ -394,16 +399,16 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         <template v-if="i.kind === 'document'">
           <span role="cell"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="S.columns.label" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>
           <span role="cell"><input :value="fieldValue(i, 'status')" list="cork-statuses" :aria-label="S.columns.status" :data-testid="`row-status:${i.path}`" @input="typed(i, 'status', ($event.target as HTMLInputElement).value)" @change="save(i, 'status', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'status', ($event.target as HTMLInputElement).value)" /></span>
-          <span role="cell" class="corkboard-num" :data-testid="`row-words:${i.path}`">{{ (docCard(i)?.words ?? 0).toLocaleString() }}</span>
+          <span role="cell" class="corkboard-num" :data-testid="`row-words:${i.path}`">{{ loaded ? (docCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
           <span role="cell" class="corkboard-num"><input class="corkboard-num" :value="fieldValue(i, 'target')" inputmode="numeric" :aria-label="S.columns.target" :data-testid="`row-target:${i.path}`" @input="typed(i, 'target', ($event.target as HTMLInputElement).value)" @change="save(i, 'target', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'target', ($event.target as HTMLInputElement).value)" /></span>
           <span role="cell" class="corkboard-row-synopsis"><input :value="fieldValue(i, 'synopsis')" :placeholder="S.synopsisPlaceholder" :aria-label="S.columns.synopsis" :data-testid="`row-synopsis:${i.path}`" @input="typed(i, 'synopsis', ($event.target as HTMLInputElement).value)" @change="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" /></span>
         </template>
         <template v-else-if="i.kind === 'folder'">
           <span role="cell" />
           <span role="cell" />
-          <span role="cell" class="corkboard-num">{{ (folderCard(i)?.words ?? 0).toLocaleString() }}</span>
+          <span role="cell" class="corkboard-num">{{ loaded ? (folderCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
           <span role="cell" />
-          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</span>
+          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
         </template>
         <template v-else>
           <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.file }}</span>

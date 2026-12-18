@@ -10,7 +10,7 @@ import type { KeysKnown, Person, PersonKeys } from './person.js';
 import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
-import { ANOTHER_COPY_HERE } from './identity.js';
+import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
 import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
@@ -373,7 +373,7 @@ export class Members {
     const id = this.node.identity;
     const { policy, me } = await this.node.policy();
     const known = new Map((await id.people()).map((p) => [p.key, p]));
-    const servers = (await id.servers()).map((s) => ({ key: s.key, name: s.devices.map((d) => d.name).find(Boolean) ?? `${s.key.slice(0, 8)}…`, devices: s.devices.map((d) => d.key), you: s.key === me }));
+    const servers = (await id.servers()).map((s) => ({ key: s.key, name: serverNameOf(s.devices.map((d) => d.name)) ?? `${s.key.slice(0, 8)}…`, devices: s.devices.map((d) => d.key), you: s.key === me }));
     // A person by their name; a server (0099), now or before, by what its devices call themselves.
     const names = new Map([...[...known].map(([k, p]) => [k, p.name] as const), ...(await id.serverNames())]);
     const nameOf = (k: string) => names.get(k) || `${k.slice(0, 8)}…`;
@@ -921,7 +921,7 @@ export class Members {
     }
     const now = Date.now();
     const links = live ? (await id.links()).filter((l) => !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).length : 0;
-    const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: sv.devices.map((d) => d.name).find(Boolean) ?? `${sv.key.slice(0, 8)}…` }));
+    const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: serverNameOf(sv.devices.map((d) => d.name)) ?? `${sv.key.slice(0, 8)}…` }));
     const owner = live && policy.owner ? named(policy.owner) : null;
     return {
       you: me,

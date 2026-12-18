@@ -67,7 +67,7 @@ function saveDayTarget() {
   <div class="words-panel" data-testid="words-panel">
     <section>
       <h4>{{ S.thisDocument }}</h4>
-      <p class="words-big" data-testid="words-panel-count">{{ (words ?? 0).toLocaleString() }} <span>{{ S.words }}</span></p>
+      <p class="words-big" data-testid="words-panel-count">{{ words === null ? '…' : words.toLocaleString() }} <span>{{ S.words }}</span></p>
       <label class="words-field">
         <span>{{ S.documentTarget }}</span>
         <input v-model="docField" type="text" inputmode="numeric" :placeholder="S.none" :disabled="!hasHeader" data-testid="words-document-target" @change="saveDocTarget" @keydown.enter="saveDocTarget" />

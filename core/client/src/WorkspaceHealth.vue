@@ -67,7 +67,7 @@ function show(line: HealthLine) {
 
 <style scoped>
 /* A warning (0876): the tile stands out from the parts around it, in the warn colours. */
-.health-warn { padding: var(--sp-10) var(--sp-12) var(--sp-12); background: var(--warn-soft); border: 1px solid var(--warn); border-radius: var(--radius, 8px); }
+.health-warn { padding: var(--sp-10) var(--sp-12) var(--sp-12); background: var(--warn-soft); border: 1px solid var(--warn); border-radius: var(--r-10); }
 .health-warn > legend { color: var(--warn); font-weight: 600; }
 .health-mark { margin-right: var(--sp-6); }
 .health-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-6); }

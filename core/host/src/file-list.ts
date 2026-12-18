@@ -9,6 +9,7 @@ import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons'
 import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
+import { SYSTEM_FILE } from './outside-files.js';
 import type { RoomRecord } from './room-records.js';
 
 /** How many files the file list reads at once. */
@@ -66,10 +67,11 @@ export class FileList {
   /**
    * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it
    * holds. Not a write's temporary file (writeAtomic's, there for a moment as a file is saved): else it is searched, and a
-   * word just typed is found in two files.
+   * word just typed is found in two files. Nor what the computer makes for itself (SYSTEM_FILE: a Finder's .DS_Store),
+   * kept out of commits already, and listed where no global .gitignore named it (0895).
    */
   async listFiles(): Promise<string[]> {
-    const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p));
+    const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p) && !SYSTEM_FILE.test(p));
     const held = this.host.spaces.entries().map(([p]) => p);
     const there = await Promise.all(held.map((p) => exists(join(this.host.dir, p))));
     const spaced = held.filter((_, i) => there[i]);
@@ -78,7 +80,7 @@ export class FileList {
 
   /** Whether `listFiles` lists a path (0613 2H): git asked of it alone, not of the whole workspace. */
   async isListed(path: string): Promise<boolean> {
-    if (!path || TEMPORARY_NAME.test(path)) return false;
+    if (!path || TEMPORARY_NAME.test(path) || SYSTEM_FILE.test(path)) return false;
     if (this.host.spaces.spaceOf(path) !== null && (await exists(join(this.host.dir, path)))) return true;
     return (await this.host.git.files({ others: true, paths: [path] })).includes(path);
   }

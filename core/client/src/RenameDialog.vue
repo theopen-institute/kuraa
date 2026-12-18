@@ -86,7 +86,10 @@ function submit() {
     error.value = S.rename.needsTitle;
     return;
   }
-  const n = shownName.value.trim();
+  let n = shownName.value.trim();
+  // A document stays the kind chosen above (0895): a filename that would open as another kind, or as none (its
+  // extension typed away), takes the kind's extension, else the file is no longer the document it was.
+  if (titled.value && n && !n.includes('/') && props.typeOf(n) !== typeId.value) n += extension.value;
   if (!n || n.includes('/')) {
     error.value = n ? S.rename.noSlash : S.rename.needsName;
     return;

@@ -98,7 +98,7 @@ export const workspacesStrings = {
     backupsRetry: 'Add one later from Settings › Components › Personal backup.',
     /** Its sealed work on refs of its own (0868): chosen as it is made, and only then; experimental, off at first. */
     sealedRefs: 'Sealed refs (experimental)',
-    sealedRefsAbout: 'Passes sealed work between devices on git refs of its own. Chosen now for good; only devices on this version of Kuraa or later can sync it.',
+    sealedRefsAbout: 'Passes sealed work between devices on git refs of its own. Chosen now for good; only devices on Kuraa 0.33 or later can sync it.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
 

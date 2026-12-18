@@ -2882,7 +2882,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.4";
     readonly 'kuraa.page.window': "1.1";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.6";
+    readonly 'shell.surfaces': "2.7";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
@@ -2974,6 +2974,16 @@ interface ConnectionInfo {
      * @since shell.surfaces 2.4
      */
     sync?: 'good' | 'delayed' | 'failing' | 'offline';
+    /**
+     * The open workspace not all here yet: a copy still waiting for its history (0846), nothing in it to write in until
+     * that has come. A heading and a line saying what it waits for (a device to be online, room on the disk); navigation
+     * shows it plainly, where the workspace's name is, until it has come.
+     * @since shell.surfaces 2.7
+     */
+    waiting?: {
+        heading: string;
+        line: string;
+    };
     /** Who has the open document open, by name, you marked as you. */
     peers: string[];
 }

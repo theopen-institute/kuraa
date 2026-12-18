@@ -106,8 +106,13 @@ export class GitTransfer {
     return Math.max(0, Math.min(this.maxFetchBytes, this.freeBytes - MIN_FREE_BYTES));
   }
 
+  /** The disk all but full at the last fetch, of branches or of chains (less than MIN_FREE_BYTES free): nothing fetched. */
+  get roomShort(): boolean {
+    return this.freeBytes < MIN_FREE_BYTES;
+  }
+
   /**
-   * The same, with the room on the disk measured now: for a fetch of sealed refs (0868), which a sealed workspace's
+   * maxBytes, with the room on the disk measured now: for a fetch of sealed refs (0868), which a sealed workspace's
    * server may be the only one to answer, so no fetch of branches measures it again after a moment the disk was all but
    * full (the trial, 2026-12-18: an iPhone, a minute under 1 GB free, refused every chain while the app ran).
    */

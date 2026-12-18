@@ -9,6 +9,7 @@ import { serialQueue } from '../src/base/serial.js';
 import type { KeptHost } from '../src/host-start.js';
 import type { Host } from '../src/host.js';
 import type { Entry } from '../src/hub-types.js';
+import { Peers } from '../src/peers/peers.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -60,6 +61,27 @@ describe('a hub’s table of workspaces', () => {
     // An id given again finds nothing of the one dropped.
     await t.add(entry('thesis'));
     expect(t.rows().find((w) => w.id === 'thesis')).toEqual({ id: 'thesis', name: 'thesis', path: entry('thesis').dir, peers: false });
+  });
+
+  it('says of a copy waiting for its history why it waits, and nothing once it has come (0846, the trial of 0868)', async () => {
+    const { t } = table();
+    await t.add(entry('testing'));
+    const awaiting = { awaitingHistory: true, historyWait: { why: 'policy', from: ['Ada’s Mac'] } as Host['historyWait'] };
+    t.opened('testing', { host: awaiting as unknown as Host, token: 't', close: async () => undefined });
+    expect(t.rows()[0]).toMatchObject({ awaiting: true, waits: { why: 'policy', from: ['Ada’s Mac'] } });
+    // Where it does not sync, waiting all the same: said to wait, the why left to the app.
+    Object.assign(awaiting, { historyWait: null });
+    expect(t.rows()[0]!.awaiting).toBe(true);
+    expect(t.rows()[0]).not.toHaveProperty('waits');
+    Object.assign(awaiting, { awaitingHistory: false });
+    expect(t.rows()[0]).not.toHaveProperty('awaiting');
+    // Why, as a copy's peers tell it: the disk all but full first, then the policy and whose, then connected or not.
+    const why = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[] }) =>
+      Peers.prototype.historyWait.call({ node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected }, sync: { policyWaitsOn: () => o.from ?? [] } } as unknown as Peers);
+    expect(why({ roomShort: true, anyConnected: true, from: ['Ada’s Mac'] })).toEqual({ why: 'room' });
+    expect(why({ anyConnected: true, from: ['Ada’s Mac'] })).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
+    expect(why({ anyConnected: true })).toEqual({ why: 'arriving' });
+    expect(why({})).toEqual({ why: 'devices' });
   });
 
   it('keeps a workspace listed where its host would not close', async () => {

@@ -1511,6 +1511,7 @@
       "workspaceSwitcher.needsNewer": " (needs a newer Kuraa)",
       "workspaceSwitcher.openHere": "Download",
       "workspaceSwitcher.opening": "Opening…",
+      "workspaceSwitcher.waiting": "Still being copied",
       "yourServerSettings.aboutAdmin": "Only the owner changes these.",
       "yourServerSettings.aboutOwner": "Changes take effect when the server restarts. Anything set on its command line stays as it is set there.",
       "yourServerSettings.accountDomains": "Only addresses at",

@@ -1,5 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
+import type { HistoryWait, ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { ComponentInfo } from './component-packages.js';
 import { realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
@@ -1315,6 +1315,11 @@ export class Host implements HostPorts, HostServed {
   /** A copy still waiting for its history (0846: git-state.ts), as git was last followed: nothing is written in it until it comes. */
   get awaitingHistory(): boolean {
     return !!this.following.gitState.awaiting && !this.historyLanded;
+  }
+
+  /** While awaitingHistory: why, as far as this device can tell (peers.ts historyWait); none where it does not sync. */
+  get historyWait(): HistoryWait | null {
+    return this.peers?.historyWait() ?? null;
   }
 
   /** Read the workspace's name again (a rename here, from another device, or made outside the app), saying so if it changed. */

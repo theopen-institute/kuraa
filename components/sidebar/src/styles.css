@@ -31,6 +31,14 @@
 .sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
 .sidebar-bar-views .sidebar-caret { flex: none; font-size: var(--fs-11); color: var(--muted); }
 .sidebar-bar-gap { flex: 1; }
+/* The workspace not all here yet (0846, shell.surfaces 2.7): a band under the bar, a turning mark, a heading and a line. */
+.sidebar-waiting { flex: none; display: flex; align-items: flex-start; gap: var(--sp-8); margin: var(--sp-4) var(--sp-8) var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--r-6); background: var(--selected); color: var(--text); }
+.sidebar-waiting-turn { flex: none; margin-top: 2px; color: var(--accent, currentColor); animation: sidebar-turn 1.2s linear infinite; }
+.sidebar-waiting-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sidebar-waiting-heading { font-size: var(--fs-13); font-weight: 600; }
+.sidebar-waiting-line { font-size: var(--fs-12); color: var(--muted); }
+@keyframes sidebar-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sidebar-waiting-turn { animation: none; } }
 /* The workspace's light before the view's name (0565; in the header before). */
 .sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
 .sidebar-bar-place > .sidebar-bar-title { flex: 0 1 auto; }

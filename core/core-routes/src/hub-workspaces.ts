@@ -22,6 +22,16 @@ export interface JoinStatus {
 }
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
+/**
+ * Why a copy waiting for its history (0846) waits: the disk all but full (`room`); the workspace's policy, held by the
+ * devices named (`policy`); connected, its history coming (`arriving`); or no device online that has it (`devices`).
+ */
+export interface HistoryWait {
+  why: 'room' | 'policy' | 'arriving' | 'devices';
+  /** For `policy`: the devices whose being online would bring it, by name. */
+  from?: string[];
+}
+
 export interface HubWorkspace {
   id: string;
   name: string;
@@ -43,6 +53,8 @@ export interface HubWorkspace {
   cloud?: string;
   /** A copy that holds none of the workspace's history yet, and waits for it: nothing is written in it meanwhile (0846). */
   awaiting?: true;
+  /** While `awaiting`: why, as far as this device can tell (the trial of 0868, 2026-12-18). */
+  waits?: HistoryWait;
   /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
   workspace?: string;
   /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */

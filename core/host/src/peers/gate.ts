@@ -130,7 +130,7 @@ export async function policyWaits(git: Repository, ours: string | null, theirs: 
 
 /**
  * The policy operations these commits name and this device lacks (0071), save those named only by commits that later
- * work was built on, a commit whose own policy line this device holds whole (0896). That commit's maker judged them
+ * work was built on, a commit whose own policy line this device holds whole (0898). That commit's maker judged them
  * with the policy it names, which holds all an honest maker held; what they name that it does not is an operation no
  * device holds, as those before a fresh start (0712) are: never coming, and never to be waited for.
  */
@@ -214,7 +214,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   const none: GateResult = { keeps: new Map(), refused: [], waitFor: [] };
   const not = ours ? [ours] : [];
   // The policy operations they name, all at once first (0071): if one has not come, nothing else is judged yet; save
-  // those that later work built on says no device holds (0896: unheldNamed).
+  // those that later work built on says no device holds (0898: unheldNamed).
   const logged = await git.log({ from: [theirs], not });
   const messages = new Map<string, string>(logged.map((c) => [c.oid, c.message]));
   const waitFor = unheldNamed(logged, ctx.known);

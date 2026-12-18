@@ -1,12 +1,12 @@
 ---
 status: proposed
 area: people
-changes: [0071, 0504, 0896]
+changes: [0071, 0504, 0898]
 ---
 # 0897 · Commits point into the policy's log
 
 **Status: proposed (2026-12-18), for the owner to decide.** Written with
-[0896](0896-policy-named-before-a-fresh-start-not-waited-for.md), as the larger fix of the two the owner was offered:
+[0898](0898-policy-named-before-a-fresh-start-not-waited-for.md), as the larger fix of the two the owner was offered:
 *"build the smaller fix and write the record"*. A wider review of the policy's design is under way elsewhere; this is
 one of its questions.
 
@@ -16,7 +16,7 @@ A commit's `Kuraa-Policy` line ([0071](0071-network-review.md)) names policy ope
 held, the heads of the policy as their device had it. A device that lacks one waits for it, and cannot tell an operation
 on its way from one no device will ever hold (an operation from before a fresh start, 0712), nor ask anyone but a
 member's device: a server's word that it holds none counts for nothing, as a server could so have work judged by less
-of the policy than there is. 0896 lets a device go on where later work vouches for the earlier; where none does, it
+of the policy than there is. 0898 lets a device go on where later work vouches for the earlier; where none does, it
 waits for a member's device to be online.
 
 The policy itself is in an Autobase ([0504](0504-the-policy-settled.md)): one order on every device, settled by the
@@ -31,7 +31,7 @@ indexers (the workspace's servers where it has any). A commit's line could name 
    make nor change (0504), so its word is no longer needed. Only the unsettled ids are waited for as now.
 3. **A line naming another log than the workspace's is from before its fresh start**, which began a log of its own
    (0712, 3.1): never waited for.
-4. **Lines as they are now still read**, as 0896 reads them, for the history already written; both lines written for
+4. **Lines as they are now still read**, as 0898 reads them, for the history already written; both lines written for
    two minor versions, so a device not yet updated still judges the new work fairly
    ([0754](0754-transitions-marked-to-go.md)).
 

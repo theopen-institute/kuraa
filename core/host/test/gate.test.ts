@@ -86,7 +86,7 @@ describe('the gate, step 4', () => {
     void unsigned;
   });
 
-  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0896)', async () => {
+  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0898)', async () => {
     const r = repo();
     const p = policy();
     const heads = [...p.known].slice(-1);

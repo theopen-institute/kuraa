@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0071, 0712]
 ---
-# 0896 · Policy named before a fresh start is not waited for
+# 0898 · Policy named before a fresh start is not waited for
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
 > Changed by [0897](0897-commits-point-into-the-policys-log.md).

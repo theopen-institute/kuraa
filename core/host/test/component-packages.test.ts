@@ -233,14 +233,15 @@ describe('components named by package', () => {
     expect(manifestProblem(theme('1.0'), null)).toBeNull();
     // Written for sizes (0212, theme 1.1), font files (1.2), factors (0196 step 13, 1.3), a column in characters (0274,
     // 1.4), a document's marks shown (0274 step 7, 1.5), TTF and OTF fonts (step 8, 1.6), text colours (0439, 1.8) or
-    // a font brought for nothing (0556, 1.9), paragraph spacing (0558, 1.10), a face's axes (0561, 1.11) or the room around the text (0648, 1.12); one for a theme
+    // a font brought for nothing (0556, 1.9), paragraph spacing (0558, 1.10), a face's axes (0561, 1.11) the room around the text (0648, 1.12) or lines to 120 (0902, 1.13); one for a theme
     // format still to come is refused.
     expect(manifestProblem(theme('1.1'), null)).toBeNull();
     expect(manifestProblem(theme('1.7'), null)).toBeNull();
     expect(manifestProblem(theme('1.10'), null)).toBeNull();
     expect(manifestProblem(theme('1.11'), null)).toBeNull();
     expect(manifestProblem(theme('1.12'), null)).toBeNull();
-    expect(manifestProblem(theme('1.13'), null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem(theme('1.13'), null)).toBeNull();
+    expect(manifestProblem(theme('1.14'), null)).toMatch(/it needs a newer Kuraa/);
     // Points: the same major, a minor no newer than this host's.
     const engines = { id: 'acme.pad', host: './host.js', brings: { features: ['acme.pad'] } };
     expect(manifestProblem({ ...engines, requires: { ...FEATURE, 'kuraa.run.engines': '1.0' } }, null)).toBeNull();
@@ -251,7 +252,7 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.99' } }, null)).toMatch(/it requires kuraa\.page 6\.99; this Kuraa offers kuraa\.page 6\.\d+ \(and serves 5\.0\): it needs a newer Kuraa/);
     // An older major still served (0434 §2): kuraa.page 5, before `ctx.drag` left it (0434 §5); one older still is not.
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '5.0' } }, null)).toBeNull();
-    expect(manifestProblem({ ...page, requires: { 'kuraa.page': '4.0' } }, null)).toMatch(/it requires kuraa\.page 4\.0; this Kuraa offers kuraa\.page 6\.0 \(and serves 5\.0\)$/);
+    expect(manifestProblem({ ...page, requires: { 'kuraa.page': '4.0' } }, null)).toMatch(/it requires kuraa\.page 4\.0; this Kuraa offers kuraa\.page 6\.\d+ \(and serves 5\.0\)$/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6' } }, null)).toMatch(/major\.minor/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0', 'shell.views': '1.0' } }, null)).toBeNull();
     // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
@@ -259,7 +260,7 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 6\.\d+ \(and serves 5\.0\)$/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Both halves: each its contract.
-    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "6\.0" \}\)/);
+    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "6\.\d+" \}\)/);
     expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.page': '6.0' } }, null)).toBeNull();
     // A page part of block renderers alone beside a feature's host part (0475): no kuraa.page; with no host part, refused.
     const drawn = { ...ok, page: './page.js', brings: { ...ok.brings, blocks: ['acme.cloud'] } };

@@ -413,6 +413,14 @@ others; step 7 ends the trial.
    files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, once each run and after
    each let-go, the server takes what the index still lists out of the folder and the index, then every object and the
    reflogs (`dropUnreached`). Where some other ref is left, nothing is taken.
+   From the Mac's log the same day (the Issues review): another device's chain refused at every fetch, "not a
+   fast-forward of what is held, nor a whole pack", eight times since the morning. A device writes on its whole pack at
+   once, so a holder that missed the moment the whole pack was the tip is offered it only with packs on it: neither a
+   fast-forward nor whole at its tip, refused until the next whole pack happened to be the tip as it fetched. Mended: a
+   chain whose own line (its first parents) comes down to a whole pack of that device numbered past what is held is
+   taken as that whole pack would be; one no newer is a fork (item 8), refused, its numbers and first commit said. A tip
+   refused for what it is (a fork, or a commit not a sealed pack of that device) is fetched no more while the app runs;
+   one refused for whose it is, the room, or a fetch broken off is asked again.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

@@ -177,7 +177,12 @@ export class NodeHistory {
         return !!person && !!access.policy?.mayRead(person, space);
       },
       roomBytes: () => this.transfer.maxBytes(),
-      moved: () => void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e)),
+      moved: () => {
+        void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e));
+        // A chain held here grew, as a carried log does (0832): a server keeping plain history asks again whether the
+        // sealed packs it carries hold it now (the trial, 2026-12-18).
+        ctx.events().carriedGrew?.();
+      },
       // Read here (step 4): the chains of the spaces this device's person reads, opened by the spaces' keys, taken in as
       // a pack log's packs are.
       readsHere: (space) => {

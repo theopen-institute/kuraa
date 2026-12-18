@@ -46,6 +46,7 @@ import { NodeMembership } from './nodeMembership.js';
 import { NodeHistory } from './nodeHistory.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
+import type { SealedRefs } from './sealedRefs.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 import type { WholeCopies } from './letGo.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
@@ -112,6 +113,11 @@ export class PeerNode {
   /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
   get sealedPacks(): SealedPacks {
     return this.history.sealedPacks;
+  }
+
+  /** Sealed refs, the chains (0868): sealedRefs.ts. */
+  get sealedRefs(): SealedRefs {
+    return this.history.sealedRefs;
   }
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {

@@ -4,6 +4,10 @@ area: sync
 ---
 # 0026 · Automatic commits say what changed; history groups them
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md).
+<!-- /made -->
+
 The host commits often: 30 seconds after the last edit, at least every 5 minutes while editing
 goes on, and when the last person leaves a document. Each commit is a point to go back to and, with
 peers (0028), how a change reaches a device that does not have the document open. The timings stay;

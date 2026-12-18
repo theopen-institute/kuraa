@@ -99,6 +99,18 @@ test('an image dragged narrower by its handle, and placed by its bar', async ({ 
   await expect.poll(saved(file)).toContain('![The coast](report.md.files/blue.png){fig-align=right}');
 });
 
+test('pictures one under another in a paragraph kept a little apart, so that they do not read as one (0902)', async ({ page }) => {
+  await open(page, '# Report\n\n![One](report.md.files/blue.png)\n![Two](report.md.files/blue.png)\n\nBelow them.\n');
+  const editor = page.getByTestId('editor');
+  const images = editor.getByTestId('image');
+  await expect(images).toHaveCount(2);
+  await expect(images.first().locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(editor.locator('p.format-pandoc-images')).toHaveCount(1);
+  // The second wholly under the first (the column too narrow for both), with room between them.
+  const [one, two] = [await images.nth(0).locator('img').boundingBox(), await images.nth(1).locator('img').boundingBox()];
+  expect(two!.y - (one!.y + one!.height)).toBeGreaterThanOrEqual(8);
+});
+
 test('an image dragged to the edge of a paragraph: the two in columns; their gap dragged to share the line', async ({ page }) => {
   const { file } = await open(page, '# Report\n\nThe words that will sit beside the picture, a line or two of them to see them wrap in their column.\n\n![The coast](report.md.files/blue.png)\n\nAfter.\n');
   const editor = page.getByTestId('editor');

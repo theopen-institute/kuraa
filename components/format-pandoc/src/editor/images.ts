@@ -133,6 +133,20 @@ export function aloneImage(paragraph: PMNode): PMNode | null {
   return other ? null : image;
 }
 
+/**
+ * Whether a paragraph holds two images or more and nothing else (spaces and line breaks aside): pictures one under
+ * another, kept a little apart so that they do not read as one (0902).
+ */
+function imagesOnly(paragraph: PMNode): boolean {
+  let images = 0;
+  let other = false;
+  paragraph.forEach((child) => {
+    if (child.type.name === 'image') images++;
+    else if (!(child.type.name === 'hard_break' || (child.isText && !child.text!.trim()))) other = true;
+  });
+  return !other && images > 1;
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 /** A small drawing of lines of text placed left, centred or right, for the placement buttons. */
 function alignIcon(align: ImageAlign): SVGElement {
@@ -754,13 +768,17 @@ class ImageView implements NodeView {
   ignoreMutation() { return true; }
 }
 
-/** The paragraphs that hold an image alone, marked so: placed as it says (`fig-align`), centred when it says nothing. */
+/**
+ * The paragraphs that hold an image alone, marked so: placed as it says (`fig-align`), centred when it says nothing.
+ * And those that hold images alone, several, marked so: each kept a little apart from the next (0902).
+ */
 function placements(doc: PMNode): DecorationSet {
   const found: Decoration[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name !== 'paragraph') return !node.isTextblock;
     const image = aloneImage(node);
     if (image) found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'format-pandoc-image-alone', 'data-align': imageAlign(String(image.attrs.attrs ?? '')) }));
+    else if (imagesOnly(node)) found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'format-pandoc-images' }));
     return false;
   });
   return DecorationSet.create(doc, found);

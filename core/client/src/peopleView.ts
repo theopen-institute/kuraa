@@ -135,6 +135,17 @@ export function serverHealth(ds: Device[]): NonNullable<Device['health']> | null
   return said.reduce((a, b) => ((b.lastFetch ?? 0) > (a.lastFetch ?? 0) ? b : a));
 }
 
+/**
+ * Whether you own the workspace (0070), as its people say: on a device still in it or one taken out, the same owner the
+ * People list and Leave this workspace go by (0902).
+ */
+export const youOwn = (i: Info) => !!i.people?.people.some((p) => p.you && (p.role === 'owner' || p.id === i.people?.owner));
+/**
+ * Whether Claim ownership… is offered among Workspace settings' commands (0753, 0876): to anyone with a copy that syncs
+ * but its owner, who has nothing to claim (0902); a workspace waiting to begin again offers it in People, with why.
+ */
+export const mayClaim = (i: Info) => !!i.people && !youOwn(i) && !i.waiting;
+
 /** Whether you may invite here: an admin, or anyone where there is no policy yet. */
 export const isAdmin = (i: Info) => i.people?.admin ?? true;
 /** Whether you may change this person's role, or take them out: admins are the owner's to make and unmake (0070); the owner is no one's. */

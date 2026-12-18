@@ -1,7 +1,7 @@
 // Whether a server holds this device's latest work, as People and its view say (peopleView.ts, 0112): held only where
 // it is (0459), taking it in for a moment, behind after that, and flagged once it has been for long.
 import { describe, expect, it } from 'vitest';
-import { deviceSync, serverHolds, type Device } from '../src/peopleView.js';
+import { deviceSync, mayClaim, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
 
 const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], related: false, otherVersion: false, server: true, ...o }) as Device;
 
@@ -47,5 +47,41 @@ describe('a device having your work (0551)', () => {
     expect(deviceSync(device({ holdsMine: true }), now)).toBeNull();
     expect(deviceSync(device({ online: false, lastSynced: now - 60_000 }), now)).toMatchObject({ text: expect.stringMatching(/^last had all your work /) });
     expect(deviceSync(mac({ related: true, holdsMine: true }), now)).toBeNull();
+  });
+});
+
+describe('Claim ownership… offered to anyone but the owner (0753, 0876, 0902)', () => {
+  const ada = 'a'.repeat(64);
+  const bo = 'b'.repeat(64);
+  const info = (you: string, o: Partial<Info> = {}): Info =>
+    ({
+      enabled: true,
+      devices: [],
+      people: {
+        founded: true,
+        admin: you === ada,
+        owner: ada,
+        people: [
+          { id: ada, role: 'owner', name: 'Ada', devices: [], you: you === ada },
+          { id: bo, role: 'member', name: 'Bo', devices: [], you: you === bo },
+        ],
+      },
+      ...o,
+    }) as unknown as Info;
+
+  it('not to its owner, on a device still in it or one taken out', () => {
+    expect(youOwn(info(ada))).toBe(true);
+    expect(mayClaim(info(ada))).toBe(false);
+    expect(mayClaim(info(ada, { removed: true }))).toBe(false);
+  });
+
+  it('to anyone else in it', () => {
+    expect(youOwn(info(bo))).toBe(false);
+    expect(mayClaim(info(bo))).toBe(true);
+  });
+
+  it('not where there are no people to claim it from, nor where People offers it, waiting to begin again', () => {
+    expect(mayClaim(info(bo, { people: undefined }))).toBe(false);
+    expect(mayClaim(info(bo, { waiting: { mayBegin: false } }))).toBe(false);
   });
 });

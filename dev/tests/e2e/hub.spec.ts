@@ -408,6 +408,14 @@ test('the workspaces open by their places in the order, the first by ⌃⌘1 in 
     // No third workspace: its key does nothing.
     await page.keyboard.press('Control+Meta+3');
     await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    // With Go to file open too (0902): that workspace opened, Go to file closed as it is.
+    await page.keyboard.press('Meta+P');
+    await expect(page.getByTestId('quick-open-input')).toBeFocused();
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('quick-open')).toHaveCount(0);
+    await page.keyboard.press('Control+Meta+1');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
     await page.keyboard.press('ControlOrMeta+/');
     await expect(page.locator('.help-row', { hasText: 'Open Thesis' })).toContainText('⌃⌘2');
   } finally {

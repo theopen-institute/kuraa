@@ -563,6 +563,27 @@ describe('host', () => {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: '../escape.md' }) })).status).toBe(400);
   });
 
+  it('credits files made, moved, deleted and put back to whoever did it, not to git’s author alone (0902)', async () => {
+    const by = { name: 'Ada Lovelace', email: 'ada@example.org', color: '#335' };
+    const credited = () => git(dir, 'log', '-1', '--format=%B');
+    const send = (method: string, body: object) => api('/api/files', { method, body: JSON.stringify({ ...body, by }) });
+    expect((await send('POST', { path: 'credit/one.md', content: '# One\n' })).status).toBe(201);
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await api('/api/folders', { method: 'POST', body: JSON.stringify({ path: 'credit/kept', by }) })).status).toBe(201);
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await send('PATCH', { from: 'credit/one.md', to: 'credit/moved/one.md' })).status).toBe(200);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Move credit/one.md to credit/moved/');
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    const gone = (await (await api('/api/files?path=credit%2Fmoved%2Fone.md&by=Ada%20Lovelace&email=ada%40example.org', { method: 'DELETE' })).json()) as { undo: string };
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await api('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo: gone.undo, by }) })).status).toBe(200);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Restore credit/moved/one.md');
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    // Not said: git's author alone, as before.
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'credit/moved/one.md', to: 'credit/one.md' }) })).status).toBe(200);
+    expect(credited()).not.toContain('Co-authored-by');
+  });
+
   it('renames a folder or a file in case alone, and git keeps the new case', async () => {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'drama/play.md', content: '# Play\n' }) })).status).toBe(201);
     let res = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'drama', to: 'Drama' }) });

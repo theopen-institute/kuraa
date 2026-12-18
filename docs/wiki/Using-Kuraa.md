@@ -609,7 +609,8 @@ In a narrow window it offers only what differs there: no New pane where one pane
 at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
 at the top of the list, adds a document by its title (click it and type,
 [0787](../decisions/0787-a-sets-new-document-field-reads-as-an-action.md)); it shows just under it, newest first, until the list is
-sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). A picture pasted
+sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). Return adds it, and
+Return again, nothing typed, opens it (as a click on it would; ⌘ and ⌥ too). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their

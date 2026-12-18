@@ -115,6 +115,14 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await page.keyboard.press('Escape');
   await expect(begun).toHaveCount(0);
   await expect.poll(() => annotations(path).length).toBe(3);
+  // And by Cancel, nothing typed (0902): gone as by Esc, its passage no longer shown, nothing kept.
+  await editor.locator('p', { hasText: 'rebuilt' }).click();
+  await page.keyboard.press(`${mod}+Alt+Shift+m`);
+  await expect(begun).toBeVisible();
+  await begun.getByTestId('inline-new-text-cancel').click(); // stale-specs: inline-new-text-cancel is composer()'s `${testid}-cancel` (commentbox.ts)
+  await expect(begun).toHaveCount(0);
+  await expect(editor.locator('.comments-inline-passage')).toHaveCount(0);
+  await expect.poll(() => annotations(path).length).toBe(3);
 
   // The document still typed in, beside a thread: it stays after its paragraph.
   await council.click();

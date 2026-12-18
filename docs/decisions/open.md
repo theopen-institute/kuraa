@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-321 not decided and 406 left for later, in 348 records.
+322 not decided and 406 left for later, in 349 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 151
+- [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
@@ -1210,6 +1210,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
 
 - What the rest of the tester's 814 MB is (item 7), on their Mac: the kept folder and the people's histories measured there.
+
+### [0902](0902-a-testers-fifth-round-third-quick-batch.md) A tester's fifth round: the third quick batch
+
+*Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
+
+- What was off-centre in the tester's picture of a caret beside "Surf".
 
 ## Rendering, export and publishing
 

@@ -41,10 +41,17 @@ afterAll(async () => {
   await testnet.destroy();
 });
 afterEach(async () => {
-  for (const c of clients.splice(0)) c.destroy();
-  for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // Everything taken off the lists before anything is waited for: a close that outlasts the hook's limit goes on while
+  // vitest tries the test again, and took the next try's folders off `dirs` then and removed them under it (seed 77 on
+  // CI: "The recovery key could not be kept beside the identity"). The hosts closed together, so one that hangs holds
+  // up none of the others.
+  const cs = clients.splice(0);
+  const hs = hosts.splice(0);
+  const ds = dirs.splice(0);
   allDevices.splice(0);
+  for (const c of cs) c.destroy();
+  await Promise.all(hs.map((h) => h.close().catch(() => undefined)));
+  for (const d of ds) rmSync(d, { recursive: true, force: true });
 });
 
 /** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */

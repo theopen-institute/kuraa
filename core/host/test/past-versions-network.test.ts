@@ -27,8 +27,12 @@ afterAll(async () => {
   await testnet.destroy();
 });
 afterEach(async () => {
-  for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // Taken off the lists before anything is waited for, and closed together: a close that outlasts the hook's limit must
+  // not remove the next try's folders (as sessions.test's did), nor hold up the other hosts' closing.
+  const hs = hosts.splice(0);
+  const ds = dirs.splice(0);
+  await Promise.all(hs.map((h) => h.close().catch(() => undefined)));
+  for (const d of ds) rmSync(d, { recursive: true, force: true });
 });
 
 /**

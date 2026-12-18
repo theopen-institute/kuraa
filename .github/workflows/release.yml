@@ -993,6 +993,10 @@ jobs:
             fi
           fi
           printf '%s' "$NOTES_UPDATER_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/notes-$TAG/" --link "https://github.com/$GITHUB_REPOSITORY/releases/tag/notes-$TAG" --embed-release-notes appcast
+          # Named after the feed the app looks at (notes-appcast.xml since 0887: generate_appcast reads the app's SUFeedURL),
+          # but the Notes release holds it as appcast.xml, as publish and the releases before look for it (v0.33.2's run
+          # uploaded appcast/appcast.xml, which was not there, and Kuraa Notes 0.33.2 stayed a draft).
+          [ -f appcast/appcast.xml ] || mv appcast/notes-appcast.xml appcast/appcast.xml
           gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber appcast/appcast.xml
           echo "**Kuraa Notes (Mac):** appcast.xml, signed, added to notes-$TAG; publish puts it in $TAG, as notes-appcast.xml." >> "$GITHUB_STEP_SUMMARY"
 

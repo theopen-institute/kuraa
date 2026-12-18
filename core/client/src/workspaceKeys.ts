@@ -1,7 +1,10 @@
-// Workspaces' order (decision 0463) and their keys (0394, 0532). The order: the workspaces as the menu, Settings › You
-// and Move to… list them, as you arranged them in Settings › You. The keys follow it, with nothing to set: the first is
-// ⌘1, the second ⌘2, and so on to the ninth (⌘ with the number in an app, ⌃⌘ in a browser on a Mac: keys.ts's
-// workspaceKeySpec); a key opens its workspace as choosing it from the workspaces' menu does.
+// Workspaces' order (decision 0463) and their keys (0394, 0532), and those hidden from the menu (0880). The order: the
+// workspaces as the menu, Settings › You and Move to… list them, as you arranged them in Settings › You. The keys
+// follow it, with nothing to set: the first shown is ⌘1, the second ⌘2, and so on to the ninth (⌘ with the number in
+// an app, ⌃⌘ in a browser on a Mac: keys.ts's workspaceKeySpec); a key opens its workspace as choosing it from the
+// workspaces' menu does. A workspace hidden from the menu (its row's box in Settings › You unticked) stays on this
+// device, in Settings › You and in Move to…, but is not listed in the menu (unless it is the open one) and takes no
+// key: the keys count the shown ones.
 //
 // The order is a setting of yours (0205), kept in step among your computers, naming each workspace by its own id where
 // it syncs (the same on every device that holds it), else by its id on the list of the computer that placed it. Kept
@@ -15,6 +18,7 @@ import { keyMatches, WORKSPACE_NUMBERS, workspaceKeySpec } from './keys.js';
 import { useShellState } from './shellState.js';
 
 const ORDER_KEY = 'kuraa:workspace-order';
+const HIDDEN_KEY = 'kuraa:workspace-hidden';
 
 /** The workspaces as you arranged them (0463): each a workspace's ref (workspaceRef), the first first. */
 export type WorkspaceOrder = string[];
@@ -42,6 +46,38 @@ function saveWorkspaceOrder(order: WorkspaceOrder): void {
   if (order.length) browserStorage().local.set(ORDER_KEY, JSON.stringify(order));
   else browserStorage().local.remove(ORDER_KEY);
 }
+
+/** The workspaces hidden from the menu (0880): each a workspace's ref, as the order names them. */
+export type WorkspaceHidden = string[];
+
+function loadWorkspaceHidden(): WorkspaceHidden {
+  try {
+    return cleanOrder(JSON.parse(browserStorage().local.get(HIDDEN_KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+function saveWorkspaceHidden(hidden: WorkspaceHidden): void {
+  if (hidden.length) browserStorage().local.set(HIDDEN_KEY, JSON.stringify(hidden));
+  else browserStorage().local.remove(HIDDEN_KEY);
+}
+
+/** Whether the list names `w` as hidden from the menu (0880): by its own id where it syncs, else by its id on this list. */
+export const isHidden = (hidden: WorkspaceHidden, w: HubWorkspace): boolean => hidden.some((r) => names(w, r));
+
+/**
+ * The list with `w` hidden from the menu, or shown again (0880): named by its own id where it has one now, and by
+ * its id on this list too, so one hidden before it synced is found either way; the rest kept.
+ */
+export function withHidden(hidden: WorkspaceHidden, w: HubWorkspace, on: boolean): WorkspaceHidden {
+  const rest = hidden.filter((r) => !names(w, r));
+  return (on ? [...rest, workspaceRef(w)] : rest).slice(0, MOST_PLACED);
+}
+
+/** The workspaces of `list` shown in the menu (0880): those not hidden, and the open one (`current`) whether or not. */
+export const shownIn = (list: readonly HubWorkspace[], hidden: WorkspaceHidden, current: string | null = null): HubWorkspace[] =>
+  list.filter((w) => w.id === current || !isHidden(hidden, w));
 
 /** Whether `ref` is this workspace: by its own id, or by its id on this list (placed before it synced). */
 const names = (w: HubWorkspace, r: string) => r === w.workspace || r === w.id;
@@ -97,15 +133,21 @@ export function numberAt(list: readonly HubWorkspace[], w: HubWorkspace): number
 
 /** What Settings › You, the menu and the shortcuts sheet need of workspaces' order and keys. */
 export interface WorkspaceKeysState {
-  /** The workspaces on this computer's list (none for a host of one workspace), as arranged (0463). */
+  /** The workspaces on this computer's list (none for a host of one workspace), as arranged (0463), hidden ones too. */
   workspaces: Readonly<Ref<HubWorkspace[]>>;
+  /** Those of them shown in the menu (0880): not hidden, or open now. */
+  shown: Readonly<Ref<HubWorkspace[]>>;
   /** Move a workspace on the list to a place among them (0463): 0 first. */
   move: (w: HubWorkspace, to: number) => void;
+  /** Whether a workspace on the list is hidden from the menu (0880). */
+  hidden: (w: HubWorkspace) => boolean;
+  /** Hide a workspace on the list from the menu, or show it again (0880). */
+  hide: (w: HubWorkspace, on: boolean) => void;
   /** Any list of the hub's workspaces, as arranged (0463). */
   ordered: (list: readonly HubWorkspace[]) => HubWorkspace[];
   /** Whether workspaces have keys here (not in a browser off a Mac). */
   available: boolean;
-  /** The key of a workspace on the list, by its place (0532), if it has one here. */
+  /** The key of a workspace on the list, by its place among those shown (0532, 0880), if it has one here. */
   keyOf: (w: HubWorkspace) => string | null;
 }
 
@@ -118,16 +160,21 @@ export interface WorkspaceKeysOptions {
   open: (id: string) => void;
   /** The order changed here (0463): to keep in step (0205). */
   orderChanged: (order: WorkspaceOrder) => void;
+  /** The workspaces hidden from the menu changed here (0880): to keep in step (0205). */
+  hiddenChanged: (hidden: WorkspaceHidden) => void;
 }
 
 /** Takes the window's shared state (0635): the hub's list of workspaces, once known, and the one open, if one is. */
 export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
   const { hub, ready, chosen } = useShellState();
   const order = ref<WorkspaceOrder>(loadWorkspaceOrder());
+  const hidden = ref<WorkspaceHidden>(loadWorkspaceHidden());
   const spec = (n: number) => workspaceKeySpec(n, o.inBrowser);
   const available = spec(1) !== null;
   // A host of one workspace (its id on the list '') has nothing to switch to.
   const workspaces = computed(() => ordered((hub.value ?? []).filter((w) => w.id !== ''), order.value));
+  // Those the menu lists (0880): the open one whether or not it is hidden, so the menu names where you are.
+  const shown = computed(() => shownIn(workspaces.value, hidden.value, ready.value ? chosen.value : null));
 
   /** The order as your settings have it now (another computer's change, or this device's own): kept here too. */
   function applyOrder(next: WorkspaceOrder) {
@@ -136,18 +183,33 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     order.value = clean;
     saveWorkspaceOrder(clean);
   }
+  /** The hidden list as your settings have it now (0880): kept here too. */
+  function applyHidden(next: WorkspaceHidden) {
+    const clean = cleanOrder(next);
+    if (JSON.stringify(clean) === JSON.stringify(hidden.value)) return;
+    hidden.value = clean;
+    saveWorkspaceHidden(clean);
+  }
 
   const state: WorkspaceKeysState = {
     workspaces,
+    shown,
     move: (w, to) => {
       const before = order.value;
       applyOrder(moveTo(order.value, workspaces.value, w, to));
       if (order.value !== before) o.orderChanged(order.value);
     },
+    hidden: (w) => isHidden(hidden.value, w),
+    hide: (w, on) => {
+      const before = hidden.value;
+      applyHidden(withHidden(hidden.value, w, on));
+      if (hidden.value !== before) o.hiddenChanged(hidden.value);
+    },
     ordered: (list) => ordered(list, order.value),
     available,
+    // By its place among those shown (0880): a hidden one has none, unless open now.
     keyOf: (w) => {
-      const n = numberAt(workspaces.value, w);
+      const n = numberAt(shown.value, w);
       return n === null ? null : spec(n);
     },
   };
@@ -158,7 +220,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     for (const n of WORKSPACE_NUMBERS) {
       const s = spec(n);
       if (!s || !keyMatches(e, s)) continue;
-      const w = workspaces.value[n - 1];
+      const w = shown.value[n - 1];
       if (!w) return false;
       e.preventDefault();
       if (w.id !== (ready.value ? chosen.value : null)) o.open(w.id);
@@ -167,8 +229,8 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     return false;
   }
 
-  /** The shortcuts sheet's lines: the first nine workspaces on the list, each with its key. */
-  const help = computed(() => (available ? workspaces.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));
+  /** The shortcuts sheet's lines: the first nine workspaces shown in the menu, each with its key. */
+  const help = computed(() => (available ? shown.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));
 
-  return { state, order, applyOrder, onKey, help };
+  return { state, order, applyOrder, hidden, applyHidden, onKey, help };
 }

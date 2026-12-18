@@ -6,7 +6,7 @@ changes: [0376, 0464]
 # 0496 · Your workspaces elsewhere offered by name
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0500](0500-people-out-of-the-workspace-picker.md).
+> Changed by [0500](0500-people-out-of-the-workspace-picker.md) and [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** It changes how the workspaces' menu words an offer of

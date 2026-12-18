@@ -114,7 +114,7 @@ defineExpose({ pending, themeUnsaved });
       <StyleChooser :api="api" />
     </section>
     <!-- Your workspaces (0484): their order and keys (0394, 0463), and, beneath, those on your other devices and not here
-         (0376), as the workspaces' menu offers them. -->
+         (0376): the one place they are offered (0880). -->
     <section v-show="!sub" class="settings-part">
       <WorkspaceKeysSetting :here="here ?? null">
         <template v-if="hub && canAdd" #default>

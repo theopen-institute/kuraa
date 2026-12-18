@@ -3,7 +3,7 @@
 // `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings; strings.ts puts them
 // together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
-import { either, list, quote } from './wording.js';
+import { either, quote } from './wording.js';
 
 export const workspacesStrings = {
   /** Renaming the workspace for everyone in it (0061). */
@@ -143,16 +143,7 @@ export const workspacesStrings = {
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
-    /** In a browser signed in to a server (0467): opens Add a workspace, where your other devices are asked for theirs. */
-    askYours: 'Workspaces on your other devices…',
     allSettings: 'Settings…',
-    /**
-     * A workspace of yours on another device and not here (0376): its name alone in grey italics (0496, in place of
-     * 0464's "Copy … here from …"), this said when pointed at; chosen, it is downloaded here (asked first).
-     */
-    elsewhere: (on: string[], backups: string[] = []) => `Not on this device: on ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}`,
-    /** Its icon's words, where every computer of yours holding it is offline (0480, in place of 0461's line under them). */
-    holdersOffline: (on: string[], ago: string | null) => `${list(on)} ${on.length > 1 ? 'are' : 'is'} offline${ago ? ` (last connected ${ago})` : ''}.`,
     /**
      * Where none of your computers holding it answers, or none holds it, it comes from its servers (0789), then from its
      * backup (0445).
@@ -218,11 +209,13 @@ export const workspacesStrings = {
     legend: 'Your workspaces',
     /** The list to arrange, beneath the section's legend (0484). */
     order: 'Workspace order and keys',
-    about: 'The order the workspaces menu lists your workspaces in. The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). The order follows you to your other devices.',
-    intro: 'Drag a workspace to where it goes in the menu.',
+    about: 'The order the workspaces menu lists your workspaces in. The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). A workspace whose box is unticked stays on this device but is left out of the menu, and has no key. The order and the boxes follow you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu; untick its box to leave it out of the menu.',
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),
+    /** The box at a row's right (0880): ticked, the workspace is in the menu. */
+    inMenu: message('{name} in the workspaces menu', 'name'),
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
   }, 'workspaceKeys'),
 };

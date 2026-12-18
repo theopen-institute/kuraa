@@ -184,7 +184,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   }
 
   /**
-   * Workspaces of yours copied here, one after another, as you asked (the menu's, or those ticked as the welcome signed
+   * Workspaces of yours copied here, one after another, as you asked (Settings › You's, or those ticked as the welcome signed
    * you in: 0387), each said as it is copied; the first copied opened, where you are still where you were as you asked:
    * not where you went elsewhere meanwhile, nor where another copy asked for alongside (Download on two of them, one
    * after the other) opened its own as it came first. One not copied (none of your computers holding it on) is said,

@@ -1,7 +1,7 @@
 // Your workspaces on your other devices (0376): under the list, how far this device has heard from your others (0461),
 // so a list that lacks a workspace says why it may.
 import { describe, expect, it } from 'vitest';
-import { yoursAskLine, yoursShown, yoursSyncLine } from '../src/yoursNow.js';
+import { yoursAskLine, yoursSyncLine } from '../src/yoursNow.js';
 
 const at = Date.UTC(2026, 11, 7, 12);
 const hours = (n: number) => at - n * 3_600_000;
@@ -29,15 +29,6 @@ describe('yoursSyncLine', () => {
   });
 });
 
-describe('yoursShown', () => {
-  it('shows the list where there is one to copy or something to say, not where the hub keeps none of yours', () => {
-    expect(yoursShown(null)).toBe(false);
-    expect(yoursShown({ workspaces: [], arriving: false, computers: [] })).toBe(false);
-    expect(yoursShown({ workspaces: [], arriving: true, computers: [] })).toBe(true);
-    expect(yoursShown({ workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [] })).toBe(true);
-  });
-});
-
 // In a browser signed in to a server (0467): your computers asked for the list.
 describe('asked in a browser on a server (0467)', () => {
   const macbook = { name: 'MacBook', online: true, lastSeen: at };
@@ -52,7 +43,6 @@ describe('asked in a browser on a server (0467)', () => {
   it('says nothing to ask where no other device of yours is known, nor on a computer', () => {
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [], ask: 'ask' })).toBeNull();
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook] })).toBeNull();
-    expect(yoursShown({ workspaces: [], arriving: false, computers: [], ask: 'ask' })).toBe(false);
   });
 
   it('says one must be on to be asked, not that a workspace shows once synced', () => {

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-309 not decided and 401 left for later, in 336 records.
+309 not decided and 400 left for later, in 336 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 105
+- [Sync, history and backups](#sync-history-and-backups): 104
 - [Identity, keys and permissions](#identity-keys-and-permissions): 63
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
@@ -897,7 +897,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0394-workspace-keys.md#not-done)):
 
 - A Window menu in the desktop app's menu bar: listing the workspaces with their keys: the menu bar is a component's (0369, step 4), and this page's keys work without it.
-- Keys for workspaces on your other computers (0376's, offered in the menu): opening one copies it, which is asked first; not a key's to start.
 
 ### [0395](0395-the-browsers-back-through-places-seen.md) The browser's Back goes through the places seen
 
@@ -1169,6 +1168,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the phone's back gesture (the browser's back, the Android back button) should take the list back before it closes the window, as the browser trail does for a page opened in a section.
 
+### [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) Workspaces hidden from the menu, and those on your other devices in Settings › You alone
+
+*Not decided* ([Not decided](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
+
+- Hiding the open workspace: leaves it in the menu until another is opened.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1411,12 +1416,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Telling an app installed again from the device it was before (the same phone): nothing both keep is known to this design; two weeks, or Remove…, settle it.
 - Whether a device not heard from in a long while should be offered for removal in Settings › You.
-
-### [0480](0480-offline-said-by-an-icon.md) In the workspaces' menu, offline said by an icon
-
-*Not decided* ([Not decided](0480-offline-said-by-an-icon.md#not-decided)):
-
-- Where no workspace is offered and your devices are offline, the menu now says nothing of them; 0461's line still says it in Add a workspace.
 
 ### [0496](0496-yours-offered-by-name.md) Your workspaces elsewhere offered by name
 

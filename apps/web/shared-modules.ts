@@ -15,7 +15,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { build, normalizePath, type Plugin } from 'vite';
-import { packageDir } from '../../scripts/package-folders.mjs';
+import { packageDir } from '../../dev/scripts/package-folders.mjs';
 
 /** The table of what is shared (0403): the host's (0434), every list of them made from it. */
 const TABLE = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../core/host/shared-modules.json'), 'utf8')) as { modules: { name: string; page?: boolean }[] };

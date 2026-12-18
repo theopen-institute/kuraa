@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { E2E } from './tests/e2e/env.js';
+import { E2E } from './dev/tests/e2e/env.js';
 
 // Never the keys of whoever runs the tests (core/host/src/peers/person.ts): a folder of their own.
 process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json');
@@ -19,7 +19,7 @@ const WEB = /(app|collab|cues|format-bar|text|run|click|newfile|notes|notes-work
 const PHONE = /touch\.spec\.ts/;
 
 export default defineConfig({
-  testDir: 'tests/e2e',
+  testDir: 'dev/tests/e2e',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
@@ -44,7 +44,7 @@ export default defineConfig({
   ],
   webServer: {
     // A shared host on a fresh workspace, serving the built web client (built for the tests: with the example feature, 0082).
-    command: 'pnpm --filter @kuraa-writer/web build --mode e2e && tsx tests/e2e/serve.ts',
+    command: 'pnpm --filter @kuraa-writer/web build --mode e2e && tsx dev/tests/e2e/serve.ts',
     url: E2E.url,
     reuseExistingServer: false,
     timeout: 120_000,

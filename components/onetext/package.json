@@ -47,7 +47,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs onetext"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs onetext"
   },
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",

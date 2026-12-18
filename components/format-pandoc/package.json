@@ -50,7 +50,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs format-pandoc"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs format-pandoc"
   },
   "devDependencies": {
     "@kuraa-writer/kernel": "workspace:*"

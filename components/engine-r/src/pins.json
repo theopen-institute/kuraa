@@ -1,5 +1,5 @@
 {
-  "$comment": "What the R image is built from (decision 0136): the default base image by the digest of its multi-architecture index, the tag kept to be read; and pak, CRAN's release, with the SHA-256 of its source and of each Linux build pak's repository has of it, by architecture and R version (pak.ts). node scripts/pin-images.mjs says what they are now; --write pins them to that.",
+  "$comment": "What the R image is built from (decision 0136): the default base image by the digest of its multi-architecture index, the tag kept to be read; and pak, CRAN's release, with the SHA-256 of its source and of each Linux build pak's repository has of it, by architecture and R version (pak.ts). node dev/scripts/pin-images.mjs says what they are now; --write pins them to that.",
   "image": "docker.io/rocker/tidyverse:4.5@sha256:595cc85b8e8a59a23e224a241ea4289bf607d8e0d15e5a91490da684b7fdeacc",
   "pak": {
     "version": "0.11.2",

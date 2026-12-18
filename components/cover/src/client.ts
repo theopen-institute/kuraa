@@ -5,7 +5,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, Vue) and its own
 // files; its look is its own (`styles`, from styles.css, every class it draws starting "cover-", beside feature-ui's
-// common ones). tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
+// common ones). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
 // reads its document through the band's point (`editor.overTitle`: its path, header, files and who may change it),
 // never ProseMirror's view.
 import { createApp, shallowRef } from 'vue';

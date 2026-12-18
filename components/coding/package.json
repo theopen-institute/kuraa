@@ -71,7 +71,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs coding"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs coding"
   },
   "dependencies": {
     "@kuraa-writer/annotations": "workspace:*",

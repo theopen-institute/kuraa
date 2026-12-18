@@ -3,7 +3,7 @@
 // is given them by Node's resolve hook (shared-hook.mjs), registered once, before the first component is loaded.
 //
 // The desktop app's and the server's entry register it before their bundle, with the copies they carry beside it
-// (their builds: scripts/host-shared.mjs). A host run from source (pnpm dev, the tests run in a process of their own)
+// (their builds: dev/scripts/host-shared.mjs). A host run from source (pnpm dev, the tests run in a process of their own)
 // registers it here, with the copies it uses itself, found as it finds them.
 import { register } from 'node:module';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };

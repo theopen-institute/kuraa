@@ -8,7 +8,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, the editor's and Devices' contracts, Vue) and its own
 // files; its look is its own (`styles`, from styles.css, every class it draws starting "library-", beside feature-ui's
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
-// built in). tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// built in). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, offer, SHELL_CITING, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';

@@ -128,7 +128,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-past-version .editor-toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
-   Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by scripts/fonts.mjs), and the
+   Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by dev/scripts/fonts.mjs), and the
    system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
 .editor-prose { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); outline: none; font-variant-ligatures: no-common-ligatures; }
 /* A document's language (0274, step 3), the editor's lang: a space's width between Chinese or Japanese and Latin

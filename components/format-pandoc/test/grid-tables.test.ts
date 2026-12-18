@@ -7,7 +7,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, readGrid, writeGrid } from '../src/grid.js';
 import { addColumn, deleteColumn, widenColumn } from '../src/editor/index.js';
-import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+import { hasPandoc, pandocAst } from '../../../dev/tests/format-helpers.js';
 
 const n = md.schema.nodes;
 

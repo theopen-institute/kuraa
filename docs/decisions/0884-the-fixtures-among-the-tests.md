@@ -6,7 +6,7 @@ changes: [0844, 0839]
 # 0884 · The fixtures among the tests
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md).
+> Changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md) and [0886](0886-how-kuraa-is-made-under-dev.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-18); built.** On a look at the root for what else only development uses

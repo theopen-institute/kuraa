@@ -43,4 +43,4 @@ design doc are recorded in the [decision records](../decisions/).
 - [Releasing](Releasing.md)
 
 These pages live in the repository, in `docs/wiki/`, and are changed there with the code they
-describe; `node scripts/publish-wiki.mjs` copies them to the GitHub wiki.
+describe; `node dev/scripts/publish-wiki.mjs` copies them to the GitHub wiki.

@@ -41,7 +41,7 @@
   ],
   "tsconfig": "tsconfig.contracts.json",
   "out": "dist/reference",
-  "readme": "tools/component-template/README.md",
+  "readme": "dev/tools/component-template/README.md",
   "excludePrivate": true,
   "excludeInternal": true,
   "skipErrorChecking": true,

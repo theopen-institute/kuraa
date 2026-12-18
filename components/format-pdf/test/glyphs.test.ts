@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ShownGlyph } from '@kuraa-writer/kernel';
 import { pdfFile } from '../src/index.js';
-import { tinyPdf } from '../../../tests/e2e/pdfs.js';
+import { tinyPdf } from '../../../dev/tests/e2e/pdfs.js';
 
 const fieldNote = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
 

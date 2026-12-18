@@ -5,6 +5,10 @@ changes: [0841, 0884]
 ---
 # 0885 · Spikes, compat and own-components in their folders
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0886](0886-how-kuraa-is-made-under-dev.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-18); built.** Shown the root after [0884](0884-the-fixtures-among-the-tests.md),
 asked whether its folders could be reorganized or combined, and told which three could move and what each move would
 cost: *"move spikes to docs, move compat to contracts, and move own-components to core."*

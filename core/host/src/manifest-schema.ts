@@ -1,5 +1,5 @@
 // A component's manifest ("kuraa" in its package.json) as a schema (0344; its shape 0403's): checked with zod, its
-// words for the author, and published as JSON Schema (scripts/json-schemas.mjs) so an author's editor checks it as they
+// words for the author, and published as JSON Schema (dev/scripts/json-schemas.mjs) so an author's editor checks it as they
 // write it. Everything a host needs to know of a component before any of its code runs is in it: its modules and its
 // data, where its host part runs, what it brings by kind and id, the points it requires, uses and provides (each
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from

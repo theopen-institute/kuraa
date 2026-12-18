@@ -8,7 +8,7 @@
 //                                              launcher, the closing page, the updates window's)
 //   src-tauri/staged/host/                     the hub (src/host.ts, bundled as kuraa-desktop-main.mjs and
 //                                              started by kuraa-desktop.mjs, which first gives it and components
-//                                              the modules they share, shared/: scripts/host-shared.mjs), the
+//                                              the modules they share, shared/: dev/scripts/host-shared.mjs), the
 //                                              web client it serves, and this platform's native addons
 //                                              (native/): the app's resources, host/ (pandoc and Typst
 //                                              are fetched when first needed: 0135)
@@ -26,9 +26,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
-import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
+import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../dev/scripts/host-shared.mjs';
 import { carryGitNative } from '../../../core/git-native/build/carry.mjs';
-import { BINDING, NATIVE, nativePackageDir } from '../../../scripts/native-addons.mjs';
+import { BINDING, NATIVE, nativePackageDir } from '../../../dev/scripts/native-addons.mjs';
 import { binDir, bindingPlugin, runtimeFiles } from '../../../components/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');

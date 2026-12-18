@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { personHub, personPage, personWindow } from '../src/person-windows.js';
 
-const fixture = JSON.parse(readFileSync(join(import.meta.dirname, '../../../tests/fixtures/platform/apple-ids.json'), 'utf8')) as { personTag: { folder: string; tag: string }[] };
+const fixture = JSON.parse(readFileSync(join(import.meta.dirname, '../../../dev/tests/fixtures/platform/apple-ids.json'), 'utf8')) as { personTag: { folder: string; tag: string }[] };
 
 describe('a person’s window, as the shell is told it', () => {
   it('is named by the tag the system is told', () => {

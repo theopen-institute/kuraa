@@ -1,5 +1,5 @@
 // The iPhone app's ids in Apple's services (Ids.swift) against the fixture the desktop app's are tested against too
-// (tests/fixtures/platform/apple-ids.json, 0613 2G): built with Ids.swift by apple-ids.test.ts, given the fixture's path. Says
+// (dev/tests/fixtures/platform/apple-ids.json, 0613 2G): built with Ids.swift by apple-ids.test.ts, given the fixture's path. Says
 // each case that differs, and ends with 1 where any did.
 import Foundation
 

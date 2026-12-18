@@ -27,8 +27,8 @@ core/git-native/prebuilds/
 # and packed for its release of its own (core/git-native/build/release.mjs)
 core/git-native/build/collected/
 core/git-native/build/out/
-# The test kit carries the host's files: its build copies them (tools/component-test/build.mjs).
-tools/component-test/assets/
+# The test kit carries the host's files: its build copies them (dev/tools/component-test/build.mjs).
+dev/tools/component-test/assets/
 # What pnpm release drafts (0261): the notes, written here before releasing, then done with
 release-notes/
 # ONNX Runtime packed for its release of its own (components/voice-kokoro/build/onnxruntime-release.mjs)

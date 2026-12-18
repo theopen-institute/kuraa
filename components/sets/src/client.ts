@@ -10,7 +10,7 @@
 // class it draws starting "sets-", its inspector section's fields too). A list's rows are dragged with the page's
 // drags (`ctx.drag`: items carrying the list's own data and their file's drag, sticky targets by their edges, `onDrag`
 // to show the row dragged), never a copy of Pragmatic drag and drop of its own. A document's start is read by its
-// type's meaning (reading.ts: `semantics`, `header.body`). tools/component-test/test/sealed.test.ts builds and
+// type's meaning (reading.ts: `semantics`, `header.body`). dev/tools/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';

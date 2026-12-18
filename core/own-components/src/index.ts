@@ -1,6 +1,6 @@
 // The manifests of Kuraa's own components (0841), JSON alone: what each brings, requires, uses, provides and may do,
 // for a host to read as it reads any component's, and know Kuraa's own without loading their code; the page reads them
-// too. Each group as the programs pass it, read from the manifests made at install (scripts/own-components.mjs).
+// too. Each group as the programs pass it, read from the manifests made at install (dev/scripts/own-components.mjs).
 import { manifests } from '../made/manifests.js';
 import { isFormatManifest, providerOf, runsOn, type OwnManifest, type ProviderKind } from './manifest.js';
 import { placed } from './order.js';

@@ -20,7 +20,7 @@ interface Vectors {
   };
 }
 
-const v = JSON.parse(readFileSync(new URL('../../../tests/fixtures/signer/vectors.json', import.meta.url), 'utf8')) as Vectors;
+const v = JSON.parse(readFileSync(new URL('../../../dev/tests/fixtures/signer/vectors.json', import.meta.url), 'utf8')) as Vectors;
 const b = (h: string) => Buffer.from(h, 'hex');
 
 function held(): InHostSigner {

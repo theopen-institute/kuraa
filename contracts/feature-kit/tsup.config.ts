@@ -13,7 +13,7 @@ const kit: Options = {
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [unpublished],
   external: [/^prosemirror-/],
-  // Declarations: scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
+  // Declarations: dev/scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
 };
 
 export default defineConfig([

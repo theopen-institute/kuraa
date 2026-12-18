@@ -21,7 +21,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs language-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs language-kit"
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",

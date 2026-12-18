@@ -21,7 +21,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs theme-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs theme-kit"
   },
   "devDependencies": {
     "@kuraa-writer/kernel": "workspace:*"

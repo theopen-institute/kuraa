@@ -8,7 +8,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, the editor's contract, ProseMirror, Vue) and its own
 // files, with prosemirror-search built in (only it uses it); its look is its own (`styles`, from styles.css, every class
 // it draws starting "find-"), the matches prosemirror-search marks styled under the class its plugin gives each editor
-// find is in (`find-editor`). tools/component-test/test/sealed.test.ts builds and checks it as a component from
+// find is in (`find-editor`). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from
 // elsewhere. It works in ProseMirror's view its plugin is given (`editor.plugins`): its search is ProseMirror's state.
 // What is code, where it never looks, is the document's type's to say (`semantics.code`); a document of lines it leaves
 // alone (`lines`).

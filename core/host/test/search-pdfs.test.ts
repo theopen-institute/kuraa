@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pdfFile } from '@kuraa-writer/format-pdf';
 import { searchFeature, type SearchResult } from '@kuraa-writer/search';
 import { startHost, type RunningHost } from './kuraa-host.js';
-import { pagesPdf } from '../../../tests/e2e/pdfs.js';
+import { pagesPdf } from '../../../dev/tests/e2e/pdfs.js';
 import { standardManifests } from '@kuraa-writer/own-components';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

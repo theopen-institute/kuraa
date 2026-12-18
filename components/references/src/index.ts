@@ -5,7 +5,7 @@
 // Settings › Components (./client.ts).
 //
 // Sealed from its first commit (0426 §3): it imports only what the host and the page share, and its own files and
-// dependencies. tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dependencies. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { defineHost } from '@kuraa-writer/host-kit';
 import { referencesPart } from './part.js';
 

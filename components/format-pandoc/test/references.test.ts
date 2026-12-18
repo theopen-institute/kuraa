@@ -5,7 +5,7 @@ import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import { pandocReferences } from '../src/references.js';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, writeGrid } from '../src/grid.js';
-import { corpusFiles, hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+import { corpusFiles, hasPandoc, pandocAst } from '../../../dev/tests/format-helpers.js';
 
 const targets = (text: string) => pandocReferences(text).map((r) => [r.kind, r.target, text.slice(r.from, r.to)]);
 

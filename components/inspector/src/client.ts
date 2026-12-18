@@ -6,7 +6,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, Vue) and its own
 // files; its look is its own (`styles`, from styles.css, every class it draws starting "inspector-"). Its sections'
 // shared look (`inspector-field`, `inspector-quiet`, `inspector-link`) is its own sections'; a sealed component's
-// section draws its own classes. tools/component-test/test/sealed.test.ts builds and checks it as a component from
+// section draws its own classes. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from
 // elsewhere. It reads the open document as its surface is given it (`SurfaceDocument`: path, header, when it was
 // saved), never ProseMirror's view itself: it hands its sections the view (`InspectorHere.view`, inspector.sections
 // 1.0) for those that count in it.

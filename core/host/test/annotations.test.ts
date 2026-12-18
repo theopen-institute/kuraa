@@ -16,7 +16,7 @@ import { startHost, type RunningHost } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import { pagesPdf } from '../../../tests/e2e/pdfs.js';
+import { pagesPdf } from '../../../dev/tests/e2e/pdfs.js';
 
 const NOTES = `---
 title: Field notes

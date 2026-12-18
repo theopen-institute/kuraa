@@ -6,7 +6,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, the devices' contract, Vue) and its own files; its look
 // is its own (`styles`, from styles.css, every class it draws starting "preview-", beside feature-ui's common ones).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads no document's
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads no document's
 // text: the host renders the document as its file has it, and the panel follows where it is written
 // (`SurfaceDocument.sync()`).
 import { createApp } from 'vue';

@@ -6,7 +6,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, the inspector's and sets' contracts, feature-ui, Vue) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "details-"), the classes
 // its sections share its own too (`details-section-field`, `-quiet`, `-link`, with the inspector's rules for its own).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // details from its header, as its type reads it (`header.read`), never its nodes.
 import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';

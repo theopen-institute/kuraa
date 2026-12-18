@@ -22,7 +22,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs text-type"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs text-type"
   },
   "peerDependencies": {
     "prosemirror-model": "^1.25.13"

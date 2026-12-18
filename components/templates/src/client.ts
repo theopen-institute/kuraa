@@ -5,7 +5,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "templates-", beside feature-ui's common ones). A template's title is
-// written as its type writes it (`header.title`), never by its nodes. tools/component-test/test/sealed.test.ts builds
+// written as its type writes it (`header.title`), never by its nodes. dev/tools/component-test/test/sealed.test.ts builds
 // and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';

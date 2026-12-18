@@ -1,7 +1,7 @@
 // The server as released, updating itself (decision 0052; the server's since 0311: the desktop app has Tauri's
 // updater, and phones never run it).
 //
-// Each release carries kuraa-server-<version>-<platform>-<arch>.tar.gz for each platform (scripts/build-server.mjs,
+// Each release carries kuraa-server-<version>-<platform>-<arch>.tar.gz for each platform (dev/scripts/build-server.mjs,
 // 0492): the server and the web client in one folder, needing only Node and git. It is
 // signed with the release key (Ed25519; the private key is the release
 // workflow's secret, and the public key is built into every server), and a
@@ -36,7 +36,7 @@ import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree, isThereFollowing } from '@kuraa-writer/host';
 
-/** What a server build knows of itself (scripts/build-server.mjs). */
+/** What a server build knows of itself (dev/scripts/build-server.mjs). */
 export interface ServerBuild {
   version: string;
   /** Where its releases are: `owner/repo` on GitHub; null: nowhere. */

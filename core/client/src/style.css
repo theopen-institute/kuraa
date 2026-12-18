@@ -1,5 +1,5 @@
 @import 'prosemirror-view/style/prosemirror.css';
-/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by scripts/fonts.mjs. */
+/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by dev/scripts/fonts.mjs. */
 @import './fonts/faces.css';
 
 :root {
@@ -1489,7 +1489,7 @@ html:has(.app.page-alone) body { background: var(--surface); }
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }
 
-/* The page's scale (0196, step 13; scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
+/* The page's scale (0196, step 13; dev/scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
    --ui-text for the interface's text, --radius for its corners, --density for its inner spacing. */
 :root {
   --fs-9: calc(9px * var(--ui-text));

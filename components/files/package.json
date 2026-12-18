@@ -47,7 +47,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs files"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs files"
   },
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",

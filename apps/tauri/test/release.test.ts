@@ -1,8 +1,8 @@
-// pnpm release <version> (scripts/release.mjs), run on a copy in a repository
+// pnpm release <version> (dev/scripts/release.mjs), run on a copy in a repository
 // made for the test, whose origin is a folder beside it. It releases a commit
 // tested and nothing merged after it: the release commit and its tag pushed
 // alone to its candidate branch, left there for merge-to-main (0228, 0272); and
-// scripts/version-only.mjs tells Tauri and Browsers a release commit. It makes nothing when origin
+// dev/scripts/version-only.mjs tells Tauri and Browsers a release commit. It makes nothing when origin
 // has the tag, and says how to take back what a refused push leaves (0136). Its notes are drafted on a first run
 // and released with, in the tag, once written (0261).
 import { execFile, execFileSync } from 'node:child_process';
@@ -15,14 +15,14 @@ import { join, resolve } from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
-const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
-const VERSION_ONLY = resolve(import.meta.dirname, '../../../scripts/version-only.mjs');
-const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
-const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../scripts/ci-main.mjs');
-const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
-const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/transitions.mjs');
+const SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release.mjs');
+const VERSION_ONLY = resolve(import.meta.dirname, '../../../dev/scripts/version-only.mjs');
+const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release-notes.mjs');
+const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/ci-main.mjs');
+const KITS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/kit-versions.mjs');
+const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/transitions.mjs');
 /** Where the packages are (0839, 0844), which kit-versions.mjs imports. */
-const FOLDERS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/package-folders.mjs');
+const FOLDERS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/package-folders.mjs');
 const PINS_SCRIPT = resolve(import.meta.dirname, '../../../core/git-native/build/pins.mjs');
 const LIBGIT2_SECURITY_SCRIPT = resolve(import.meta.dirname, '../../../core/git-native/build/libgit2-security.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
@@ -51,16 +51,16 @@ function repository(): { dir: string; origin: string; other: string } {
   const [origin, dir, other] = [join(base, 'origin.git'), join(base, 'checkout'), join(base, 'other')];
   git(base, 'init', '-q', '--bare', '-b', 'main', origin);
   git(base, 'init', '-q', '-b', 'main', dir);
-  mkdirSync(join(dir, 'scripts'));
+  mkdirSync(join(dir, 'dev/scripts'), { recursive: true });
   mkdirSync(join(dir, 'apps/tauri'), { recursive: true });
   mkdirSync(join(dir, 'core/host/src/peers'), { recursive: true });
-  cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
-  cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
-  cpSync(CI_MAIN_SCRIPT, join(dir, 'scripts/ci-main.mjs'));
-  cpSync(KITS_SCRIPT, join(dir, 'scripts/kit-versions.mjs'));
-  cpSync(FOLDERS_SCRIPT, join(dir, 'scripts/package-folders.mjs'));
+  cpSync(SCRIPT, join(dir, 'dev/scripts/release.mjs'));
+  cpSync(NOTES_SCRIPT, join(dir, 'dev/scripts/release-notes.mjs'));
+  cpSync(CI_MAIN_SCRIPT, join(dir, 'dev/scripts/ci-main.mjs'));
+  cpSync(KITS_SCRIPT, join(dir, 'dev/scripts/kit-versions.mjs'));
+  cpSync(FOLDERS_SCRIPT, join(dir, 'dev/scripts/package-folders.mjs'));
   // The transitions due once the release is out, said with the notes' draft (0754).
-  cpSync(TRANSITIONS_SCRIPT, join(dir, 'scripts/transitions.mjs'));
+  cpSync(TRANSITIONS_SCRIPT, join(dir, 'dev/scripts/transitions.mjs'));
   // libgit2 pinned for its es-git.patch, every platform (0408).
   mkdirSync(join(dir, 'core/git-native/build'), { recursive: true });
   cpSync(PINS_SCRIPT, join(dir, 'core/git-native/build/pins.mjs'));
@@ -69,9 +69,9 @@ function repository(): { dir: string; origin: string; other: string } {
   cpSync(LIBGIT2_SECURITY_SCRIPT, join(dir, 'core/git-native/build/libgit2-security.mjs'));
   writeFileSync(join(dir, 'core/git-native/build/es-git.patch'), PATCH);
   writeFileSync(join(dir, 'core/git-native/build/sources.json'), pinnedSources());
-  // The kits' check against the last release (0434 §7), standing in for scripts/compat.ts: it says what it was
+  // The kits' check against the last release (0434 §7), standing in for dev/scripts/compat.ts: it says what it was
   // asked, and finds a break where the commit has Breaks.md.
-  writeFileSync(join(dir, 'scripts/compat.ts'), COMPAT_STUB);
+  writeFileSync(join(dir, 'dev/scripts/compat.ts'), COMPAT_STUB);
   // What it imports (semver), from this repository's packages, not committed.
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n.claude/worktrees/\n');
@@ -95,7 +95,7 @@ function commit(dir: string, name: string, push = false): string {
 // Run as a child, not blocking this process: the GitHub the last test makes up answers from here.
 const run = (dir: string, args: string[]) =>
   new Promise<{ status: number; said: string }>((done) => {
-    const child = execFile(execPath, [join(dir, 'scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
+    const child = execFile(execPath, [join(dir, 'dev/scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
       done({ status: child.exitCode ?? 1, said: stdout + stderr }));
   });
 // Notes written already (--notes), for a release of a version: what these tests are of is not the notes.
@@ -104,7 +104,7 @@ writeFileSync(NOTES, '## New\n\n- Things.\n');
 const release = (dir: string, ...args: string[]) => run(dir, /^\d/.test(args[0] ?? '') ? [...args, '--notes', NOTES] : args);
 /** A release with no notes given: drafted, or taken from release-notes/ (0261). */
 const releaseDrafting = (dir: string, ...args: string[]) => run(dir, args);
-/** scripts/version-only.mjs's exit in dir: 0, HEAD is a release commit (and, with --released, origin's tag is on it). */
+/** dev/scripts/version-only.mjs's exit in dir: 0, HEAD is a release commit (and, with --released, origin's tag is on it). */
 const versionOnly = (dir: string, ...args: string[]) => {
   try {
     execFileSync(execPath, [VERSION_ONLY, ...args], { cwd: dir, env: ENV, stdio: 'ignore' });
@@ -467,7 +467,7 @@ describe('pnpm release', () => {
   });
 });
 
-describe('scripts/version-only.mjs', () => {
+describe('dev/scripts/version-only.mjs', () => {
   it('tells a commit that changes the version alone from one that changes more, or merges', () => {
     const { dir } = repository();
     const app = join(dir, 'apps/tauri/package.json');

@@ -4,7 +4,7 @@ Kuraa is built of components, and anyone may write one: a feature (something you
 document), a theme, a language pack or export styles. A kind of device people send documents to (a reMarkable) is a feature too, a
 provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
 is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
-is the map for a feature's author; the [component template](../../tools/component-template/README.md) is where to start,
+is the map for a feature's author; the [component template](../../dev/tools/component-template/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
 [0417](../decisions/0417-feature-5-shell-and-surfaces.md) and [0418](../decisions/0418-the-core-the-shell-and-surfaces.md).
@@ -668,7 +668,7 @@ The template's test uses them.
 Kuraa's own components pass the same check as anyone's ([decision 0426](../decisions/0426-every-component-sealed.md)):
 every package with a component's manifest is sealed, its imports kept by the lint to what is shared with every
 component (another component only through its shared contract), and built by the template's `build.mjs` and checked by
-`checkComponent` in `tools/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). The client
+`checkComponent` in `dev/tools/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). The client
 styles and draws none of their classes. A new component is held to this from its first commit, with nothing to list.
 
 ## The contracts' versions

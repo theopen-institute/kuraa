@@ -16,7 +16,7 @@ pnpm edge --attach                      # the same, run in this terminal, with a
 pnpm edge:ios                           # on a Mac: local main's iPhone app, built and installed on your iPhone
 ```
 
-**`pnpm edge`** runs the app as local `main` has it, as you, in place of the downloaded one (`scripts/edge.mjs`). It
+**`pnpm edge`** runs the app as local `main` has it, as you, in place of the downloaded one (`dev/scripts/edge.mjs`). It
 builds `main` in a worktree of its own (`~/Library/Caches/kuraa-edge`, or `KURAA_EDGE_DIR`; the checkout it is run
 from is left alone), quits the Kuraa that is running, which saves and commits first, and opens the build. The build
 has the downloaded app's bundle id and data (below), never updates itself and is not notarized; its shell is compiled
@@ -42,7 +42,7 @@ is by then, so what was merged meanwhile is in it; a build after the first is qu
 same terminal. A build that fails leaves the app closed and waits: r tries again, Ctrl-C leaves. The pages' consoles reach the terminal because the app is started with
 `KURAA_PAGE_CONSOLE=1`, which works for any build run from a terminal (`KURAA_PAGE_CONSOLE=1 Kuraa.app/Contents/MacOS/Kuraa`).
 
-**`pnpm edge:ios`** does the same for the iPhone (`scripts/edge-ios.mjs`): it builds local `main` in a worktree of its
+**`pnpm edge:ios`** does the same for the iPhone (`dev/scripts/edge-ios.mjs`): it builds local `main` in a worktree of its
 own (`~/Library/Caches/kuraa-edge-ios`, or `KURAA_EDGE_IOS_DIR`), with libgit2 for iOS the first time and after it
 changes, then `apps/ios/build.mjs --device`. That signs it for development with your Apple team (the one on the keychain's
 Apple Development certificate, or `KURAA_APPLE_TEAM`), installs it on the iPhone paired with this Mac

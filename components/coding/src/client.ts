@@ -5,7 +5,7 @@
 // Sealed (0426): it imports only what the page shares (the kit, the editor's and the annotations' contracts,
 // ProseMirror and its kit's undo step) and its own files; its look is its own (`styles`, from styles.css, every class it draws starting
 // "coding-"), beside the annotations' kit it draws with (`annotations-…`, the base's look, through its contract).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It works in
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It works in
 // ProseMirror's view it is given (`editor.plugins`): what is code, where # is typed as text, by ProseMirror's `spec.code`.
 export { codingPage, codingKind, codesOf, type Codes } from './client/coding.js';
 import { codingPage } from './client/coding.js';

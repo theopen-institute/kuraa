@@ -170,7 +170,7 @@ describe('the recovery key in the key store (0577)', () => {
     await expect(recoveryLine()).rejects.toThrow(IdentityNotConfirmed);
     expect(readFileSync(recoveryFile(), 'utf8')).toBe(text);
     expect(s.kept.has(name)).toBe(true);
-    // pnpm dev's store (scripts/dev-keychain.ts): no unlock, so never given; its file and item left as they are.
+    // pnpm dev's store (dev/scripts/dev-keychain.ts): no unlock, so never given; its file and item left as they are.
     useKeyStore({ get: s.store.get, set: s.store.set, remove: s.store.remove }, () => undefined);
     await expect(recoveryLine()).rejects.toThrow(KeyStoreUnavailable);
     expect(readFileSync(recoveryFile(), 'utf8')).toBe(text);

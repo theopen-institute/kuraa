@@ -14,12 +14,12 @@
 // (rocker/tidyverse), so its layers are already on the computer, with perl
 // (tlmgr), curl, xz, fontconfig and gpg (tlmgr verifies CTAN's signature with
 // it). It is small and does not change when the R image does. It is pinned by
-// the digest of its multi-architecture index (pins.json; scripts/pin-images.mjs
+// the digest of its multi-architecture index (pins.json; dev/scripts/pin-images.mjs
 // updates it), so that what is published under its tag next is not taken
 // unseen (0136).
 //
 // Sealed (0426): its host half imports only run-kit, which the host shares, and its own files;
-// tools/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
+// dev/tools/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { APT_UPDATE, TOOLS, type Tool } from '@kuraa-writer/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';

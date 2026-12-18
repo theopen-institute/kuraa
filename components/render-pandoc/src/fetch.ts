@@ -3,7 +3,7 @@
 // WebAssembly build, and Typst's (typst.ts's module and glue) with the fonts it
 // comes with. Each comes from where sources.json says, checked against its
 // checksum there, and is kept once per computer in the cache folder where.ts
-// looks (the same place scripts/fetch-render-tools.mjs puts them in a checkout).
+// looks (the same place dev/scripts/fetch-render-tools.mjs puts them in a checkout).
 // A folder is made whole before it takes its name: a fetch cut short leaves
 // nothing half there.
 import { createHash } from 'node:crypto';

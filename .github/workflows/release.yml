@@ -40,12 +40,12 @@
 #
 # Kuraa Notes (0601) is released with it, at its version, as a release of its own
 # here, notes-v<version> (0636), where it changed since its last
-# (scripts/notes-changed.mjs); else not at all:
+# (dev/scripts/notes-changed.mjs); else not at all:
 #
 #   notes   whether it changed
 #   notes-draft  a draft release for it, never the latest (installed apps and
 #           servers look at the latest), with the notes' "## Kuraa Notes"
-#           section (scripts/release-notes-part.mjs), which Kuraa's leave out
+#           section (dev/scripts/release-notes-part.mjs), which Kuraa's leave out
 #   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
 #           added to its draft; and its appcast, what installed copies update
 #           from (0872), signed with the updater key, added beside it
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
-          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
       # Made once, here: the three builds each add to it, rather than each making one.
       - name: A draft release for the tag
@@ -144,7 +144,7 @@ jobs:
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
             # From a file, not a pipe: the script read its input at once, and a pipe not yet written to failed it (EAGAIN, v0.26.5).
-            node scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
+            node dev/scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
           fi
           if [ -s notes.md ]; then generated=(); printf '\n' >> notes.md; else generated=(--generate-notes); fi
           # Which file to download (0852), below the notes, just above the files themselves. (With GitHub's notes, above
@@ -381,7 +381,7 @@ jobs:
           : > "$RUNNER_TEMP/notes.md"
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/notes.md"
+            node dev/scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/notes.md"
           fi
       # Earlier releases' notes, each from its tag as above (0296): a copy several releases behind shows them all. The
       # merge keeps the older ones, not pre-releases, newest first, 20 at most.
@@ -393,7 +393,7 @@ jobs:
           git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
             [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
             git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/history/$tag.md"
+            node dev/scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/history/$tag.md"
           done
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
@@ -503,7 +503,7 @@ jobs:
           KURAA_UPDATES: github:${{ github.repository }}
           SERVER_PUBLIC_KEY: ${{ needs.server-key.outputs.public }}
           KURAA_SIGNER_BUILDS: signer
-        run: node scripts/build-server.mjs
+        run: node dev/scripts/build-server.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server
@@ -729,7 +729,7 @@ jobs:
       # release starts by pushing main, 0416, and its candidate starts there), else a merge of it into main (main pushed
       # again since, by the next release starting). With the owner's token where there is one (0452's, which may push
       # where the workflow's may not). Moved with the owner's token, main's CI starts (0478), and the fast-forward is the
-      # released commit, which Check, Tauri, Browsers and iOS skip there as on its candidate (scripts/version-only.mjs
+      # released commit, which Check, Tauri, Browsers and iOS skip there as on its candidate (dev/scripts/version-only.mjs
       # --released, 0725); a merge is tested, as it joins the release with what main has had since.
       - name: Main brought to the release
         env:
@@ -764,7 +764,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=success -f environment_url="$url" -f log_url="$RUN" -f description="Kuraa ${TAG#v} published" > /dev/null
 
   # Kuraa Notes (0601, 0636): whether it changed since its last release, the newest notes-v<version> tag in the release
-  # commit's history (scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
+  # commit's history (dev/scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
   # the history and its tags; the packages installed, as esbuild reads them to say what the bundle is made of.
   notes:
     needs: tag
@@ -786,11 +786,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Whether Kuraa Notes changed
         id: changed
-        run: node scripts/notes-changed.mjs
+        run: node dev/scripts/notes-changed.mjs
 
   # Its release, a draft until notes-publish: titled "Kuraa Notes <version>", its tag notes-<tag> made on the release
   # commit once published, and never the latest release (installed copies of Kuraa, and servers, take the latest as
-  # theirs). Its notes the "## Kuraa Notes" section of the release's (scripts/release-notes-part.mjs), then what it was
+  # theirs). Its notes the "## Kuraa Notes" section of the release's (dev/scripts/release-notes-part.mjs), then what it was
   # released with and where to get it. A re-run keeps a draft there.
   notes-draft:
     needs: [tag, notes]
@@ -804,7 +804,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
-          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
       - name: A draft release for Kuraa Notes
         env:
@@ -825,7 +825,7 @@ jobs:
           : > part.md
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
-            node scripts/release-notes-part.mjs notes < tagged.md > part.md
+            node dev/scripts/release-notes-part.mjs notes < tagged.md > part.md
           fi
           {
             if [ -s part.md ]; then cat part.md; echo; fi
@@ -948,7 +948,7 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs notes < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/part.md"
+            node dev/scripts/release-notes-part.mjs notes < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/part.md"
             if [ -s "$RUNNER_TEMP/part.md" ]; then
               gh api /markdown -f mode=gfm -f context="$GITHUB_REPOSITORY" -F text=@"$RUNNER_TEMP/part.md" > "appcast/${zip%.zip}.html"
             fi

@@ -2,7 +2,7 @@
 // shown in the document's place (`versions`), and Save version… in the document's menu (`shell.menus`), by name, as you.
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
-// from styles.css, every class it draws starting "history-"). tools/component-test/test/sealed.test.ts builds and
+// from styles.css, every class it draws starting "history-"). dev/tools/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { KURAA_DOCUMENTS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type PageContext } from '@kuraa-writer/page-kit';

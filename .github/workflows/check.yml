@@ -26,7 +26,7 @@ env:
 
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
-  # tests passed on (scripts/version-only.mjs): there, lint, typecheck and the test that reads the version, the rest
+  # tests passed on (dev/scripts/version-only.mjs): there, lint, typecheck and the test that reads the version, the rest
   # skipped (0341), as Tauri, Browsers and iOS skip it. The same on main where it is released, main brought to it once it
   # is published (0476, 0725). Anything else, anywhere, is tested.
   release-commit:
@@ -42,8 +42,8 @@ jobs:
           only=false
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             case "$GITHUB_REF" in
-              refs/heads/candidate/*) node scripts/version-only.mjs && only=true ;;
-              refs/heads/main) node scripts/version-only.mjs --released && only=true ;;
+              refs/heads/candidate/*) node dev/scripts/version-only.mjs && only=true ;;
+              refs/heads/main) node dev/scripts/version-only.mjs --released && only=true ;;
             esac
           fi
           echo "only=$only" >> "$GITHUB_OUTPUT"
@@ -63,7 +63,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The browser specs' wording against what the push (or pull request) took out of the sources (0472,
-      # scripts/stale-specs.mjs): with no main checked out here, its base is the run's.
+      # dev/scripts/stale-specs.mjs): with no main checked out here, its base is the run's.
       - run: pnpm lint
         env:
           KURAA_STALE_SPECS_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -152,7 +152,7 @@ jobs:
           done
 
   # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull
-  # request's base) reaches one of their tests (scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main
+  # request's base) reaches one of their tests (dev/scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main
   # asks it). Always on a release candidate, whose every commit is tried in full but its release commit (0341), and on
   # main (0470, 0478), whose runs skip the pushes made while one ran: what a push changed is not what the run before saw.
   changes:
@@ -179,7 +179,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             read -ra tests <<< "$PLATFORM_TESTS"
-            node scripts/reaches-tests.mjs "$BASE" "${tests[@]}" core/host-bare/test/bare.test.ts >> "$GITHUB_OUTPUT"
+            node dev/scripts/reaches-tests.mjs "$BASE" "${tests[@]}" core/host-bare/test/bare.test.ts >> "$GITHUB_OUTPUT"
           fi
 
   # libgit2 on a Mac and on Windows, which the app carries it to (0281): the pinned build on each (or es-git built there,

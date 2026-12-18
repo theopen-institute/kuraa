@@ -95,4 +95,4 @@ jobs:
           git remote set-url origin "https://x-access-token:${RELEASE_PUSH_TOKEN}@github.com/${REPO}.git"
           git config user.name "Kuraa release (on green)"
           git config user.email "release@kuraa.invalid"
-          node scripts/release.mjs "$VERSION" --on-green
+          node dev/scripts/release.mjs "$VERSION" --on-green

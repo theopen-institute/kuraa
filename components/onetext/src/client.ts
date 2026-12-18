@@ -5,7 +5,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`'s order, the editor's contract, Vue) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "onetext-").
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // header by its type's meaning (`header.block`), and ProseMirror's view of each embedded editor only for the arrow keys
 // that go on from one document into the next (where its text ends, a view's own question).
 import { createApp } from 'vue';

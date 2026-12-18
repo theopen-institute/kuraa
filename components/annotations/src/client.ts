@@ -10,7 +10,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, the editor's contract, ProseMirror) and its own files;
 // its look is its own (`styles`, from styles.css, every class starting "annotations-"), the kit's that the types draw
-// with among it. tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
+// with among it. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
 // reads an open document's header by its type's meaning (`header.block`), and works in ProseMirror's view it is given
 // (`editor.plugins`), as its passages' anchors and decorations are the view's.
 import { contribute, definePage } from '@kuraa-writer/page-kit';

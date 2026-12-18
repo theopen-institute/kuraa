@@ -1,5 +1,5 @@
-tests/fixtures/text/** -text
-tests/fixtures/corpus/windows-line-endings.md -text
+dev/tests/fixtures/text/** -text
+dev/tests/fixtures/corpus/windows-line-endings.md -text
 # Signed test fixtures (0145): their bytes are what was signed, so never converted (CRLF on a Windows checkout).
 apps/tauri/src-tauri/test-keys/** -text
 # es-git's patch, applied to its files as they are (with LF line ends): never converted on a Windows checkout.

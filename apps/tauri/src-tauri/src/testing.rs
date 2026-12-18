@@ -1,4 +1,4 @@
-// Driving the app from the desktop tests (tests/e2e/tauri.spec.ts): Playwright
+// Driving the app from the desktop tests (dev/tests/e2e/tauri.spec.ts): Playwright
 // drives Electron, not Tauri, and the system's webview has no driver on a Mac, so
 // a build with the `test-control` feature (never a release) takes a test's
 // requests on loopback, from whoever has the code in the file KURAA_TEST_CONTROL

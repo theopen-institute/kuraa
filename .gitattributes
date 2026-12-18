@@ -8,3 +8,6 @@ core/git-native/build/libgit2.patch -text
 # The decision records' index is made from the records (0703): both sides' rows kept, then made again (lint, merge-to-main).
 docs/decisions/README.md merge=union
 docs/decisions/open.md merge=union
+# Each record merges by its own driver (0888): conflicts in a header's list, the made line, or a line both sides only
+# added to the end of resolved; any other left. `git config merge.decisions.driver "node dev/scripts/decisions.mjs --merge %O %A %B %L"`.
+docs/decisions/[0-9]*.md merge=decisions

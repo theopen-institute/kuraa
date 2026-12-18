@@ -3,7 +3,7 @@ status: done
 area: process
 changes: [0844, 0839]
 ---
-# 0881 · The fixtures among the tests
+# 0884 · The fixtures among the tests
 
 **Status: decided by the owner (2026-12-18); built.** On a look at the root for what else only development uses
 (`tests/`, `fixtures/`, `spikes/`, `compat/`): *"move fixtures under tests."*

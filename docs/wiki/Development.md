@@ -207,7 +207,7 @@ Kuraa's own packages are in four folders by what each is ([0844](../decisions/08
   fakes (`component-fakes`, published inside it).
 
 Beside them: the programs (`apps/`), Kuraa's own components as the programs carry them (`own-components/`), the
-example component from elsewhere and the test data (`tests/fixtures/`, beside the browser specs in `tests/`: [0881](../decisions/0881-the-fixtures-among-the-tests.md)).
+example component from elsewhere and the test data (`tests/fixtures/`, beside the browser specs in `tests/`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)).
 Package names do not change with their folders (`@kuraa-writer/host` is in `core/host`).
 
 | Package | Role |

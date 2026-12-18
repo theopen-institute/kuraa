@@ -46,7 +46,7 @@ const read = (f) => {
   }
 };
 
-// The app's sources: the packages' (Kuraa's own, and the example component in tests/fixtures/, 0839, 0881) and the apps', not their
+// The app's sources: the packages' (Kuraa's own, and the example component in tests/fixtures/, 0839, 0884) and the apps', not their
 // tests; the English pack among them. A folder of core/, contracts/, components/, tools/ (0844) or apps/ counts whole; one of tests/fixtures/ only where it is a
 // package (the corpus, a platform's ids are fixtures of another kind). What is no source is told within the package (a
 // test's fixtures/ there).

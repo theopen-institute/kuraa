@@ -161,7 +161,7 @@ const kuraaRules = {
     },
   },
 };
-// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (tests/fixtures/, 0839, 0881): `dir`
+// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (tests/fixtures/, 0839, 0884): `dir`
 // its folder's name, `at` where it is.
 const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
   try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }

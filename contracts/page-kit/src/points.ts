@@ -31,8 +31,9 @@ export const POINTS = Object.freeze({
   'kuraa.page.files': '1.4', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
-  // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791).
-  'kuraa.page.window': '1.1', // service point
+  // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
+  // not to be done now (`PaletteCommand.disabled`, 0909: the open workspace in Go).
+  'kuraa.page.window': '1.2', // service point
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.

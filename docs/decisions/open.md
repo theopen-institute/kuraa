@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 414 left for later, in 353 records.
+325 not decided and 413 left for later, in 352 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 152
+- [The window](#the-window): 151
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
@@ -933,12 +933,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided here](0393-move-to-another-workspace.md#not-decided-here)):
 
 - A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
-
-### [0394](0394-workspace-keys.md) Workspace keys: a number given in Settings, none by default
-
-*Later* ([Not done](0394-workspace-keys.md#not-done)):
-
-- A Window menu in the desktop app's menu bar: listing the workspaces with their keys: the menu bar is a component's (0369, step 4), and this page's keys work without it.
 
 ### [0395](0395-the-browsers-back-through-places-seen.md) The browser's Back goes through the places seen
 

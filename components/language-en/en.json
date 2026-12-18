@@ -305,6 +305,7 @@
       "commands.splitWindowRight": "Split the window right",
       "commands.text": "Show the text, not its source",
       "commands.undo": "Undo",
+      "commands.workspaces": "Workspaces",
       "common.aboutThis": "About {what}",
       "common.anonymous": "Anonymous",
       "common.back": "Back",

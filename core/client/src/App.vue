@@ -673,6 +673,7 @@ const fileOps = useFileOps({
   narrow: () => oneAtATime.value,
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  waiting: () => historyAwaited.value,
   workspaceName: () => workspace.value?.name ?? S.app.files,
   naming: () => workspace.value?.parameters?.naming ?? 'title',
   elsewhere: () => moveElsewhere.value,
@@ -983,7 +984,9 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
+// A copy still waiting for its history (0846): nothing made in it meanwhile (mayMake.ts).
+const historyAwaited = computed(() => !!(ready.value && hub.value?.find((w) => w.id === chosen.value)?.awaiting));
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, waiting: historyAwaited });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(

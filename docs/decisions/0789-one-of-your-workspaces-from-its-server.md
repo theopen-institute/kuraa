@@ -24,7 +24,12 @@ copying from it, but where that computer is off, and there is no backup, the cop
 2. **Your computers waited for a while only, where something else may answer** (built): 5 seconds where none of them
    has been seen in the last minute (0782), 15 where one has and there is a backup, as before; where one has been seen
    and there is no backup, the copy's whole wait, as that computer is most likely on. A server is waited for 20 seconds:
-   it is on, or it is not there to answer.
+   it is on, or it is not there to answer. *Since the trial of 0868 (2026-12-18)*: 15 seconds too where one has been
+   seen and the workspace has a server, as a computer seen a minute ago may have been closed since (a phone, its Mac
+   closed, waited out the copy's whole time and never asked the server).
+6. **A server dialled where it takes TCP** (built, the trial of 0868): the entry names, beside each server, where it
+   takes TCP connections, as the computer writing it knows them, and the copy dials it there as it starts, not by the
+   DHT alone, which a phone on a mobile network may not cross within the wait.
 3. **Not servers in `also`** (0376's computers to copy from): a server always on would win over your computers, which
    0782 put first, as they hold what you wrote last.
 4. **A workspace sealed to its servers (0757, sealed by default since 0778) from a server only where there is no

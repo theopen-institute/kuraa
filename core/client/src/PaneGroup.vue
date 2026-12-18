@@ -267,6 +267,8 @@ onBeforeUnmount(() => gripDown?.());
       <div v-else-if="v.tab?.kind === 'page' && app.ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
         <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
       </div>
+      <!-- Nothing open as the workspace opens, its files not come yet (0911: for a while on a slow line): said, not left blank. -->
+      <div v-else-if="!v.tab && app.ready && !app.workspace && !app.editingSettings" class="pane-opening" role="status" data-testid="pane-opening">{{ S.panes.opening }}</div>
       <div v-else-if="!v.tab && app.ready && count > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
       <!-- A file shown as it is (0198: a PDF), by its format's view. -->
       <div v-if="v.path && v.shownMount && !app.editingSettings" class="shown-file-pane">

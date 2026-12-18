@@ -1672,6 +1672,12 @@ interface TabNavigation {
      */
     workspaceId(): string | undefined;
     files(): NavigationFile[];
+    /**
+     * The open workspace's files asked for and not come yet (0911): as it opens, for a while on a slow line. `files()` has
+     * none meanwhile, and a view says they are coming rather than drawing nothing; `onChange` tells when they have come.
+     * Since shell.views 1.3 and shell.tabs 2.2: a core before them gives none.
+     */
+    filesComing?(): boolean;
     /** Folders with permissions of their own (0069), by path ending in `/`: who reads, who may change, in words. */
     folders(): {
         path: string;
@@ -2940,9 +2946,9 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.1";
-    readonly 'shell.tabs': "2.1";
+    readonly 'shell.tabs': "2.2";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.2";
+    readonly 'shell.views': "1.3";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
     readonly 'shell.search': "1.0";

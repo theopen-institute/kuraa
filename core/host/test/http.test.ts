@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BODY_MAX, dispatch, localUrl, readBody, sameToken, send, type Route } from '../src/http-core.js';
 import { HttpError, NotAllowed } from '../src/base/errors.js';
-import { StaticFiles } from '../src/static-files.js';
+import { keptForGood, StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {
   it('matches only the same token', () => {
@@ -41,14 +42,14 @@ describe('StaticFiles', () => {
   // The built web client, served by sirv: its files, index.html for a page's path, nothing outside its folder.
   let server: Server | null = null;
   afterEach(() => server?.close());
-  async function serving(root: string): Promise<(path: string) => Promise<Response>> {
+  async function serving(root: string): Promise<(path: string, headers?: Record<string, string>) => Promise<Response>> {
     const page = new StaticFiles(root);
     server = createServer((req, res) => void page.serve(req, res));
     await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
     const url = localUrl(server.address() as AddressInfo);
     // Raw, so the path is sent as written (fetch would take out `..`).
-    return (path) => new Promise((resolveAnswer, reject) => {
-      const req = request(`${url}${path}`, { path }, (res) => {
+    return (path, headers = {}) => new Promise((resolveAnswer, reject) => {
+      const req = request(`${url}${path}`, { path, headers }, (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
         res.on('end', () => resolveAnswer(new Response(res.statusCode === 304 ? null : Buffer.concat(chunks), { status: res.statusCode, headers: res.headers as Record<string, string> })));
@@ -81,6 +82,50 @@ describe('StaticFiles', () => {
     expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     // A file that is not there is not a page.
     expect((await get('/assets/gone-123.js')).status).toBe(404);
+  });
+
+  // 0911: to a browser elsewhere (a proxy on this computer saying so), compressed; to one on this computer, as it is.
+  it('compresses its scripts for a browser elsewhere, once, and keeps the content-named ones for good', async () => {
+    const root = webClient();
+    const script = `export const words = ${JSON.stringify('a writer writes '.repeat(400))};\n`;
+    writeFileSync(join(root, 'assets', 'main-abc.js'), script);
+    mkdirSync(join(root, 'shared'));
+    writeFileSync(join(root, 'shared', 'vue.js'), script);
+    const get = await serving(root);
+    const elsewhere = { 'x-forwarded-for': '203.0.113.9', 'accept-encoding': 'gzip, deflate, br' };
+
+    const br = await get('/assets/main-abc.js', elsewhere);
+    expect(br.headers.get('content-encoding')).toBe('br');
+    expect(br.headers.get('vary')).toBe('accept-encoding');
+    expect(br.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    const body = Buffer.from(await br.arrayBuffer());
+    expect(body.length).toBeLessThan(script.length / 4);
+    expect(brotliDecompressSync(body).toString()).toBe(script);
+    // Asked again with its tag: not sent again.
+    expect((await get('/assets/main-abc.js', { ...elsewhere, 'if-none-match': br.headers.get('etag')! })).status).toBe(304);
+
+    const gz = await get('/assets/main-abc.js', { 'x-forwarded-for': '203.0.113.9', 'accept-encoding': 'gzip' });
+    expect(gz.headers.get('content-encoding')).toBe('gzip');
+    expect(gunzipSync(Buffer.from(await gz.arrayBuffer())).toString()).toBe(script);
+
+    // A shared module asked for by its hash: for good; by its name alone, asked again.
+    expect((await get('/shared/vue.js?v=1a2b3c', elsewhere)).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect((await get('/shared/vue.js', elsewhere)).headers.get('cache-control')).toBe('no-cache');
+
+    // From a browser on this computer (the desktop app's page): as it is.
+    const here = await get('/assets/main-abc.js', { 'accept-encoding': 'gzip, br' });
+    expect(here.headers.get('content-encoding')).toBeNull();
+    expect(await here.text()).toBe(script);
+    // Nor a dotfile, compressed or not.
+    expect(await (await get('/.env', elsewhere)).text()).not.toMatch(/TOKEN/);
+  });
+
+  it('keeps for good only what is named by its content', () => {
+    expect(keptForGood('/assets/main-abc.js', '')).toBe(true);
+    expect(keptForGood('/shared/vue.js', '?v=d2360d8fcf7c')).toBe(true);
+    expect(keptForGood('/shared/chunk-BJ_vX_KD.js', '')).toBe(true);
+    expect(keptForGood('/shared/vue.js', '')).toBe(false);
+    expect(keptForGood('/index.html', '?v=1')).toBe(false);
   });
 
   it('serves nothing outside its folder, nor a dotfile in it', async () => {

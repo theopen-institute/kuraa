@@ -44,6 +44,8 @@ export interface NavigationApp {
   views(): ReturnType<NavigationRegion['views']>;
   workspaceName(): string;
   files(): NavigationFile[];
+  /** The workspace's files asked for and not come yet (0911). */
+  filesComing(): boolean;
   folders(): ReturnType<TabNavigation['folders']>;
   selected(): string | null;
   open(path: string, o?: { in?: OpenIn }): void;
@@ -141,6 +143,7 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     workspaceName: () => app.workspaceName(),
     workspaceId: () => app.workspace().id,
     files: () => app.files(),
+    filesComing: () => app.filesComing(),
     folders: () => app.folders(),
     selected: () => app.selected(),
     onChange: (fn) => events.files.add(fn),

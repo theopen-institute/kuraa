@@ -1,6 +1,6 @@
 // Who is in the workspace, as this device knows it, and what each may do (0028, 0072, 0433, 0504, 0670): whom this
 // device is for and the key it signs with (self.ts), who may do what as the records said when the members last changed
-// (access.ts), letting a device in by a link (admission.ts), the workspace's base (baseKeeper.ts); and the node's own
+// (access.ts), letting a device in by a link (admission.ts), the policy's checkpoints (checkpointing.ts); and the node's own
 // reading of them: the devices out, those out only by their person's revocation, the devices that let this one in held
 // back until another shows them in still, and a copy's wait for the records of the device it came from before it may
 // make a base. The membership and policy part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
@@ -14,7 +14,7 @@ import type { WorkspaceIdentity } from './config.js';
 import type { PeerLink } from './link.js';
 import { Access } from './access.js';
 import { Admission } from './admission.js';
-import { BaseKeeper } from './baseKeeper.js';
+import { Checkpointing } from './checkpointing.js';
 import { Self } from './self.js';
 import { digestOf } from './gossip.js';
 import type { MemberRecord } from './records.js';
@@ -23,7 +23,7 @@ import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
-/** How long a copy waits for the records of the device it came from before it may make a base (mayMakeBase). */
+/** How long a copy waits for the records of the device it came from before it may write a checkpoint (holdsWhatItCameFrom). */
 const RECORDS_AWAITED_MS = 60_000;
 /**
  * How long a copy of a sealed workspace from a carrier waits for its history before it passes its revocations on
@@ -57,6 +57,8 @@ export interface MembershipContext {
   turnAwayOlder(links: Iterable<PeerLink>): void;
   /** Who is in may have changed (gossip.ts, changed). */
   changed(before: Set<string>, taken: MemberRecord[]): Promise<void>;
+  /** A record made here: the devices connected told of it (node.ts, membersChanged). */
+  told(): Promise<void>;
   /** A server says how it stands (transfer.ts, sayHealth). */
   sayHealth(): Promise<void>;
   /** A device let in, told where this one's branches are now: what it fetched while held back was refused (node.ts, refsMissed). */
@@ -72,8 +74,8 @@ export class NodeMembership {
   readonly self: Self;
   /** Letting a device in: by a link, one at a time; weighing what a stranger shows (admission.ts). */
   readonly admission: Admission;
-  /** The workspace's base (0504): its policy settled, carried over the links let in. */
-  readonly keeping: BaseKeeper;
+  /** The policy's checkpoints (0903): written on the owner's devices, how far settled read on every one. */
+  readonly checkpointing: Checkpointing;
   /** Who may do what, as the records said when the members last changed (access.ts). */
   readonly access: Access;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
@@ -137,13 +139,13 @@ export class NodeMembership {
       log: (m) => ctx.log(m),
       logUnlessClosing: (e) => ctx.logUnlessClosing(e),
     });
-    this.keeping = new BaseKeeper({
+    this.checkpointing = new Checkpointing({
       identity: ctx.identity,
       stateDir: o().stateDir,
       self: () => ctx.myKey(),
-      signingKeyNow: () => this.signingKeyNow(),
-      changed: (before, taken) => ctx.changed(before, taken),
-      links: () => [...ctx.links().values()].filter((l) => l.accepted && l.hello?.workspace === ctx.ws().id),
+      // Not while joining, nor copying: what this device holds is not the workspace's yet.
+      mayWrite: () => !ctx.closing() && !o().joining && !o().copying && this.holdsWhatItCameFrom(),
+      told: () => ctx.told(),
       log: (m) => ctx.log(m),
     });
     // Who may do what, and what it reaches of this node, read as it is when asked (becomeMember replaces options).
@@ -286,30 +288,28 @@ export class NodeMembership {
     if (this.recordsAwaited && this.recordsAwaited.keys.has(link.key) && typeof link.hello?.digest === 'string' && link.hello.digest === digestOf(await this.ctx.identity.records())) this.recordsAwaited.keys.clear();
   }
 
-  /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
-  keepBase(): void {
-    const o = this.ctx.options();
-    // Not while joining, nor copying: the host that starts after opens it (one program at a time holds a base).
-    if (!this.ctx.closing() && !o.joining && !o.copying) void this.keeping.ensure(this.mayMakeBase()).catch((e: Error) => this.ctx.logUnlessClosing(e));
+  /** The policy's order read again, and its next checkpoint written where this device may (0903): after records taken or made here. */
+  settle(): void {
+    if (!this.ctx.closing()) this.checkpointing.changed();
   }
 
-  /** A copy (0376) goes on making no base until it holds what these devices, the ones it came from, hold (mayMakeBase). */
+  /** A copy (0376) writes no checkpoint until it holds what these devices, the ones it came from, hold (holdsWhatItCameFrom). */
   awaitRecordsOf(keys: string[]): void {
     if (!keys.length) return;
     const timer = setTimeout(() => {
       this.recordsAwaited = null;
-      this.keepBase();
+      this.settle();
     }, RECORDS_AWAITED_MS);
     timer.unref?.();
     this.recordsAwaited = { keys: new Set(keys), timer };
   }
 
   /**
-   * Whether a base may be made here, where the workspace names none: not by a copy until it holds the records of a
-   * device it came from (its hello's digest the same as this one's), unless all of them have gone, or a while has
-   * passed: then as any device of the owner's, so that a workspace is never left with no base.
+   * Whether a checkpoint may be written here: not by a copy until it holds the records of a device it came from (its
+   * hello's digest the same as this one's), unless all of them have gone, or a while has passed: then as any device of
+   * the owner's. Else a copy made from records listed before the chain began would begin a chain of its own beside it.
    */
-  private mayMakeBase(): boolean {
+  private holdsWhatItCameFrom(): boolean {
     const w = this.recordsAwaited;
     if (!w) return true;
     if (w.keys.size && [...w.keys].some((k) => { const l = this.ctx.links().get(k); return !!l && l.accepted && !l.closed; })) return false;
@@ -356,7 +356,7 @@ export class NodeMembership {
     return true;
   }
 
-  /** The node closing: no base made when the wait for a copy's records ends; no wait for history. */
+  /** The node closing: no checkpoint written when the wait for a copy's records ends; no wait for history. */
   close(): void {
     if (this.recordsAwaited) clearTimeout(this.recordsAwaited.timer);
     this.historyCame();

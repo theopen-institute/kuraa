@@ -92,18 +92,14 @@ const claims = computed(() => peopleHere.value?.claims ?? []);
 const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.genesis)));
 const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.genesis)));
 
-/** How long the policy's changes may go unsettled before it is said (0504): an hour. */
+/** How long the policy's changes may go unsettled before it is said (0504, 0903): an hour. */
 const UNSETTLED_MS = 60 * 60_000;
-/** Since when, as words, changes to who is in have not settled, once that is long or settling has stopped for good. */
+/** Since when, as words, changes to who is in have not settled, once that is long. */
 const unsettled = (i: Info) => {
   const s = i.removed ? null : i.settling;
-  if (!s || s.unmovedSince === null || (!s.stopped && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
+  if (!s || s.unmovedSince === null || Date.now() - s.unmovedSince < UNSETTLED_MS) return null;
   return time(new Date(s.unmovedSince).toISOString());
 };
-/** Settling begun again (0504, step 4): the owner's, asked first. */
-async function settleAgain() {
-  if (await askConfirm(S.devices.settleAgainAsk, S.devices.settleAgainButton)) await act(() => props.api.settleAgain());
-}
 
 /** What People proposes (0702, H5): yours to do, asked first. */
 async function acceptProposals(p: { spaces: number; places: number }) {
@@ -186,12 +182,7 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <template v-if="unsettled(info)">
-      <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
-      <!-- Not begun again by itself: too often lately (0733), or a new base would not count this device either (0735). -->
-      <p v-if="info.people?.assignsAdmins && info.settling?.heldBack" class="menu-facts warn" data-testid="settling-held-back">{{ info.settling.heldBack === 'uncounted' ? S.devices.settlingUncounted : S.devices.settlingHeldBack }}</p>
-      <div v-if="info.people?.assignsAdmins" class="menu-actions"><button type="button" :disabled="busy" data-testid="settle-again" @click="settleAgain">{{ S.devices.settleAgain }}</button></div>
-    </template>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
     <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->

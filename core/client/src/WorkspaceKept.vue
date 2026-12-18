@@ -41,7 +41,7 @@ const records = computed(() => {
   const r = counted.value?.records;
   if (!r) return null;
   const line = r.order ? S.kept.recordsLine(r.held, r.order.settled, r.order.records) : S.diskUse.recordCount(r.held);
-  const began = r.bases.first ? [S.kept.orderBegan(at(r.bases.first)), r.bases.begunAgain ? S.kept.begunAgain(r.bases.begunAgain) : ''].filter(Boolean).join(' ') : S.kept.noOrder;
+  const began = r.checkpoints.first ? `${S.kept.orderBegan(at(r.checkpoints.first))} ${S.kept.checkpoints(r.checkpoints.count)}` : S.kept.noOrder;
   return { line, began, kinds: r.kinds };
 });
 

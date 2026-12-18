@@ -45,20 +45,22 @@ describe('records', () => {
     expect(h.kinds.find((k) => k.kind === 'signs')).toEqual({ kind: 'signs', held: 2, inOrder: 0, lastDay: 1, lastWeek: 2 });
     expect(h.kinds.find((k) => k.kind === 'policy')).toMatchObject({ held: 2, lastDay: 1, lastWeek: 1 });
     expect(h.order).toBeNull();
-    expect(h.bases).toEqual({ first: null, begunAgain: 0, lastDay: 0 });
+    expect(h.checkpoints).toEqual({ first: null, count: 0, lastDay: 0 });
   });
 
-  it('says how often the order holds a record again, and how many bases began again lately', () => {
+  it('counts what the checkpoints place and what waits, and the checkpoints: the first, how many, how many lately', () => {
     const signs = record('signs', NOW - 5 * DAY);
-    const vouch = record('vouch', NOW - 5 * DAY);
-    const first = record('base', NOW - 9 * DAY);
-    const again = [1, 2, 3, 4].map((h) => record('base', NOW - h * HOUR, { previous: 'b' }));
-    // The same signs put in the order three times (a device appending its own again as it opens).
-    const order = { base: 'b', settled: 3, records: [vouch, signs, signs, signs] };
-    const h = recordsHealth([signs, vouch, first, ...again], order, 'w1', NOW);
-    expect(h.order).toEqual({ records: 4, settled: 3, repeats: 2 });
-    expect(h.kinds.find((k) => k.kind === 'signs')).toMatchObject({ held: 1, inOrder: 3 });
-    expect(h.bases).toEqual({ first: NOW - 9 * DAY, begunAgain: 4, lastDay: 4 });
+    const ops = [1, 2, 3].map((d) => record('policy', NOW - d * DAY));
+    const first = record('checkpoint', NOW - 9 * DAY);
+    const more = [1, 2, 3, 4].map((h) => record('checkpoint', NOW - h * HOUR, { previous: 'b' }));
+    const chain = [first, ...more].map((r) => ({ id: r.subject, previous: r.previous ?? null, placed: [], signers: [r.by] }));
+    // Two operations placed, one waiting in the tail.
+    const settled = { order: [signs, ...ops], chain, placed: ops.slice(0, 2), tail: ops.slice(2), waitingFor: null };
+    const h = recordsHealth([signs, ...ops, first, ...more], settled, 'w1', NOW);
+    expect(h.order).toEqual({ records: 3, settled: 2 });
+    expect(h.kinds.find((k) => k.kind === 'policy')).toMatchObject({ held: 3, inOrder: 2 });
+    expect(h.kinds.find((k) => k.kind === 'signs')).toMatchObject({ held: 1, inOrder: 0 });
+    expect(h.checkpoints).toEqual({ first: NOW - 9 * DAY, count: 5, lastDay: 4 });
   });
 });
 

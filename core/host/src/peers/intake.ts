@@ -1,5 +1,5 @@
 // Records from another device taken (0072, 0136, 0473 M2, 0504, 0517, 0793): each as records.ts (judge) says, until no
-// more can be, against what this device knows (its standing); kept all at once, applied, and into the base where this
+// more can be, against what this device knows (its standing); kept all at once, applied, and the order read again where this
 // device writes. Past what is worked out (PolicyTooLarge), none of those last offered is taken, the records set back as
 // they were and those refused remembered. Records of who people are past their maker's share (peopleQuota.ts) are let
 // go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
@@ -10,8 +10,7 @@ import type { SerialQueue } from '../base/serial.js';
 import type { KeyPair } from '../base/keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import type { DevicesInOut } from './who.js';
-import type { BaseOrder, RecordStore } from './recordStore.js';
-import { BASE_KINDS } from './policyOrder.js';
+import type { RecordStore } from './recordStore.js';
 import { SECRET_KINDS } from './workspaceSecret.js';
 import { PEOPLE_KINDS, PEOPLE_MOST, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
 
@@ -20,7 +19,7 @@ import { PEOPLE_KINDS, PEOPLE_MOST, overOutsiders, overShares, type PeopleMost }
  * key each device signs with too: whose device passed a revocation on says whether its heads are its person's word
  * (who.ts, ownWrapped; 0708), so a revocation that came before its maker's `signs` counts otherwise once that comes.
  */
-export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
+export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'checkpoint']);
 
 /**
  * The most records of who people are not in the workspace a device keeps, together (0473 M2; since 0793 each maker's
@@ -55,8 +54,6 @@ export interface IntakeContext {
   managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
-  /** The base, as the host keeping it lends it (Identity.baseWriter, 0504). */
-  baseWriter(): ((list: MemberRecord[]) => Promise<BaseOrder | null>) | null;
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
   applyOrLater(r: MemberRecord, o: { rethrow: boolean; secretLater?: boolean }): Promise<void>;
   /** The workspace's secret as the records say, into the config (workspaceSecret.ts). */
@@ -116,10 +113,6 @@ export class RecordIntake {
           return [];
         }
       });
-      // Into the base at once, where this device writes (0504): what it takes counts here as it did before.
-      const ofBase = taken.filter((r) => BASE_KINDS.has(r.kind));
-      const order = this.ctx.baseWriter() && ofBase.length ? await this.ctx.baseWriter()!(ofBase) : null;
-      if (order) await this.ctx.store.writeOrder(order);
       return taken;
     });
   }
@@ -142,14 +135,14 @@ export class RecordIntake {
    */
   private readonly overShare = new Set<string>();
 
-  /** Whether a record offered is passed over: let go of past its maker's share, and nothing changed since (takeFromBase). */
+  /** Whether a record offered is passed over: let go of past its maker's share, and nothing changed since. */
   passedOver(sig: string): boolean {
     return this.overShare.has(sig);
   }
 
   /**
    * Let go of the records of who people are past their maker's share (0793; peopleQuota.ts), of those kept, but this
-   * device's own: their signatures. In a batch of the store (takeRecords, Identity.takeFromBase).
+   * device's own: their signatures. In a batch of the store (takeRecords).
    */
   async letGoPastShares(): Promise<Set<string>> {
     const list = this.ctx.store.batchList ?? (await this.ctx.records());

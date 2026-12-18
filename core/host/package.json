@@ -12,7 +12,6 @@
     "./json-lines": "./src/jsonLines.ts",
     "./sync/crypto": "./src/base/crypto.ts",
     "./sync/pack-entries": "./src/peers/packEntries.ts",
-    "./sync/policy-base": "./src/peers/policyBase.ts",
     "./shared-modules.json": "./shared-modules.json"
   },
   "dependencies": {
@@ -39,7 +38,6 @@
     "@noble/post-quantum": "0.8.0",
     "@scure/bip39": "^2.4.0",
     "@serenity-kit/opaque": "^1.1.0",
-    "autobase": "^7.28.2",
     "b4a": "^1.9.0",
     "blind-relay": "^1.6.1",
     "chokidar": "6.0.0",

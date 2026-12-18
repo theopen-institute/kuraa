@@ -212,12 +212,6 @@ describe('the binding, numbered by the device (0713)', () => {
     // Nothing changed: no new binding.
     await id.signsWith(signing);
     expect((await id.records()).filter((r) => r.kind === 'signs').map((r) => r.n)).toEqual([first[0]!.n]);
-    const writer = 'cd'.repeat(32);
-    await id.nameWriter(writer, signing);
-    const [r] = (await id.records()).filter((x) => x.kind === 'signs');
-    expect(r).toMatchObject({ writer, subject: hex(signing) });
-    expect(r!.n).toBeGreaterThan(first[0]!.n!);
-    expect(r!.proof).not.toBe(first[0]!.proof);
-    expect(readRecord(r)).not.toBeNull();
+    expect(readRecord(first[0])).not.toBeNull();
   });
 });

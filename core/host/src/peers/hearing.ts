@@ -69,8 +69,6 @@ export interface HearingContext {
   signingKeyNow(): Promise<SigningKey>;
   /** A link let in: the listener counts it no longer (connections.ts, settle). */
   settle(conn: PeerLink['conn']): void;
-  /** The workspace's base carried over a link let in (baseKeeper.ts, carry). */
-  carry(link: PeerLink): void;
   /** A server's health said to a device let in (transfer.ts, sayHealth). */
   sayHealth(link: PeerLink): Promise<void>;
   /** Tell the devices connected here whom this one is connected to (reach.ts). */
@@ -327,7 +325,6 @@ export class Hearing {
     link.data = readData(h.data);
     link.sealed = readHeads(h.sealed);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
-    if (same) this.ctx.carry(link);
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);

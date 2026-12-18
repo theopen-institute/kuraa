@@ -1,6 +1,6 @@
 // The host's native addons a build carries in native/<platform>-<arch>/ beside its bundle (0280), each found as the host
-// finds it: Hyperswarm's (through hyperdht), and the policy base's (0504: RocksDB, file locks and bitfields, through
-// autobase). quickbit-native and simdle-native are tried and done without (in JavaScript) where they are not there,
+// finds it: Hyperswarm's (through hyperdht), and the sealed packs' logs' (0757: RocksDB, file locks and bitfields,
+// through corestore's hypercores). quickbit-native and simdle-native are tried and done without (in JavaScript) where they are not there,
 // small enough to carry all the same. Used by build-server.mjs and the desktop app's stage.mjs.
 import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,10 +12,10 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const THROUGH = {
   'sodium-native': ['hyperdht'],
   'udx-native': ['hyperdht'],
-  'rocksdb-native': ['autobase', 'hypercore', 'hypercore-storage'],
-  'fs-native-extensions': ['autobase', 'hypercore', 'hypercore-storage', 'device-file'],
-  'quickbit-native': ['autobase', 'hypercore', 'quickbit-universal'],
-  'simdle-native': ['autobase', 'hypercore', 'quickbit-universal', 'simdle-universal'],
+  'rocksdb-native': ['hypercore', 'hypercore-storage'],
+  'fs-native-extensions': ['hypercore', 'hypercore-storage', 'device-file'],
+  'quickbit-native': ['hypercore', 'quickbit-universal'],
+  'simdle-native': ['hypercore', 'quickbit-universal', 'simdle-universal'],
 };
 
 export const NATIVE = Object.keys(THROUGH);

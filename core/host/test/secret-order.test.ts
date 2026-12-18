@@ -16,9 +16,9 @@ const [ada, cy, bo] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
 const now = Date.now();
 
 /** A secret made by `key` at `at`, and its mark. */
-function made(key: { publicKey: Buffer; secretKey: Buffer }, value: string, at: number): { secret: MemberRecord; mark: MemberRecord } {
+function made(key: { publicKey: Buffer; secretKey: Buffer }, value: string, at: number, policyHeads?: string[]): { secret: MemberRecord; mark: MemberRecord } {
   const secret = signRecord({ kind: 'secret', workspace: WS, subject: value, at }, key);
-  return { secret, mark: signRecord({ kind: 'rekey', workspace: WS, subject: rekeyOf(secret), at }, key) };
+  return { secret, mark: signRecord({ kind: 'rekey', workspace: WS, subject: rekeyOf(secret), at, ...(policyHeads ? { policyHeads } : {}) }, key) };
 }
 
 const none = new Set<string>();
@@ -63,6 +63,22 @@ describe('the secret that counts (0517)', () => {
     expect(currentSecret(old, WS, none, [])?.subject).toBe('c0'.repeat(32));
     const fresh = made(ada, 'a3'.repeat(32), now);
     expect(currentSecret([...old, fresh.secret], WS, none, [fresh.mark])?.subject).toBe('a3'.repeat(32));
+  });
+
+  it('a mark made under a later policy counts over one after it in the order that saw less (0903): a secret made before someone was taken out never beats one made after', () => {
+    const op = (id: string) => signRecord({ kind: 'policy', workspace: WS, subject: id, at: now }, ada);
+    const before = op('aa'.repeat(32));
+    const removal = op('bb'.repeat(32));
+    // Cy's, made before the removal (its heads say so), reaching the owner's device after Ada's, made after it.
+    const after = made(ada, 'a4'.repeat(32), now, [removal.subject]);
+    const stale = made(cy, 'c4'.repeat(32), now + 7200_000, [before.subject]);
+    expect(currentSecret([after.secret, stale.secret], WS, none, [before, removal, after.mark, stale.mark])?.subject).toBe(after.secret.subject);
+    // Both under the same policy: the last in the order, as before.
+    const same = made(cy, 'c5'.repeat(32), now, [removal.subject]);
+    expect(currentSecret([after.secret, same.secret], WS, none, [before, removal, after.mark, same.mark])?.subject).toBe(same.secret.subject);
+    // A mark from before 0903, saying nothing: as under the earliest policy.
+    const old = made(cy, 'c6'.repeat(32), now + 7200_000);
+    expect(currentSecret([after.secret, old.secret], WS, none, [before, removal, after.mark, old.mark])?.subject).toBe(after.secret.subject);
   });
 
   it('says a secret was made anew after a revocation where a mark of a device still in follows it in the order', () => {

@@ -3,9 +3,9 @@
 A workspace's policy says who is in it, in which groups, with which role, and who may read and change
 what ([0066](../decisions/0066-permissions-without-a-centre.md)). Every device holds the policy's
 operations and works the policy out from them alone, from the start it is pinned to
-([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), in one order: the workspace's base's
-([0504](../decisions/0504-the-policy-settled.md)), and after it what has come that is not in it yet; where
-there is no base's order, all of them ([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md)).
+([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), in one order: what the owner's
+checkpoints place ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md)), and after it what has come
+that is not placed yet; where no checkpoint is on record, all of them ([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
 is the whole of how they do it; `core/host/src/peers/judging.ts` (`evaluateInOrder`) and
 `core/host/src/peers/who.ts` (`policyInOrder`) are the code, and
@@ -24,7 +24,7 @@ person's, whatever vouches for it).
 | Operation | Says | Who may make it, in the policy all before it makes |
 | --- | --- | --- |
 | `genesis` | the workspace's first admin, its owner | no one: it is the root (below) |
-| `start` | the policy as it stands (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications, the base its order goes on in), which the policy is judged from ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | the owner the genesis it goes on from names (below) |
+| `start` | the policy as it stands (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications), which the policy is judged from ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | the owner the genesis it goes on from names (below) |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
 | `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
@@ -58,10 +58,11 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    after the last of them, the same on every device; one whose parents never come is left out. A key
    revoked by a device of its own person counts only where that device had seen what it signed
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
-2. **One order.** The base's, and after it what has come that is not in it yet. Where there is no base's
-   order, and for what has come after it, the records are placed as a workspace moves into its base
-   (`movingOrder`): who is who first; the operations parents first, then the lowest ID among those ready
-   (`linearOrder`); each revocation right after the last operation its maker had seen (`policyHeads`).
+2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
+   What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
+   who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
+   revocation right after the last operation its maker had seen (`policyHeads`); each secret's mark after the
+   revocation that came before it.
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
@@ -73,7 +74,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).
 
-Before 0504 (and where there was no base, before 0616), two operations made at the same time were
+Before 0504 (and where nothing had settled, before 0616), two operations made at the same time were
 settled by what gives less ([0078](../decisions/0078-restrictive-wins.md): a removal beat what the one
 removed did at once, out beat member beat admin, an unlink beat a join by its link, the lower of two
 handovers, rules narrowed together). Each device now judges by the one order instead.
@@ -112,10 +113,10 @@ anyone else may found it again ([0688](../decisions/0688-a-workspace-founded-aga
 Checked over histories made at random, honest and with adversaries (strangers' keys, someone with an
 identity never let in, people taken out going on, operations on an old view of the policy, parents no
 one holds, grants and handovers made again by others, a rival genesis), on every device whatever each
-holds, in any order a base might settle on and in the one with no base:
+holds, in any order a checkpoint might place them in and in the one with no checkpoint:
 
 - **The same everywhere.** The same order, any operation repeated, makes the same policy, clashes and
-  all; with no base, the same operations in any order they came in.
+  all; with no checkpoint, the same operations in any order they came in.
 - **Settled stays settled.** Nothing later in the order changes how one before it was judged.
 - **One owner, an admin.** The workspace has exactly one owner, an admin; so always an admin. The
   owner reads every space ([0110](../decisions/0110-the-owner-reads-everything.md)).

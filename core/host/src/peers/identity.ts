@@ -24,7 +24,7 @@ import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import { foundedState } from './start.js';
 import type { Cut } from './cuts.js';
-import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, readRecord, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -33,16 +33,14 @@ import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
-import { RecordStore, type BaseOrder } from './recordStore.js';
+import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { BASE_KINDS, firstBase, movingOrder, startFrom } from './policyOrder.js';
+import { recordOrder, startFrom, type SettledRecords } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
-import { PEOPLE_KINDS } from './peopleQuota.js';
-import { PolicyTooLarge } from './judging.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
@@ -55,7 +53,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string; contests?: true };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
 
 /**
  * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
@@ -156,6 +154,7 @@ export class Identity {
       devicesIn: (list, workspace, o) => this.devicesIn(list, workspace, o),
       inOrder: (records, workspace, pin) => this.inOrder(records, workspace, pin),
       clock: () => this.clock(),
+      heads: async () => (await this.policy()).heads,
       decideNow: (kind, subject, extra) => this.decideNow(kind, subject, extra),
     });
     this.remoteSet = new Remotes({
@@ -179,7 +178,6 @@ export class Identity {
       members: () => this.members(),
       managers: () => this.managers(),
       clock: () => this.clock(),
-      baseWriter: () => this.baseWriter,
       applyOrLater: (r, o) => this.applyOrLater(r, o),
       applySecret: () => this.secret.applySecret(),
       reconcileNow: () => this.reconcileNow(),
@@ -308,9 +306,8 @@ export class Identity {
   async devices(list?: MemberRecord[]): Promise<DevicesInOut> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
-    // Worked out once for the same records and base's order (the policy is worked out from both): asked for at every hello.
-    await this.store.order();
-    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
+    // Worked out once for the same records (the policy is worked out from them): asked for at every hello.
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
     this.devicesMemo = { key, value };
@@ -331,7 +328,8 @@ export class Identity {
   async devicesIn(list: unknown[], workspace: string, o: { people?: boolean } = {}): Promise<Set<string>> {
     const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
     // Under the genesis the link names (a workspace from before has none: it is founded again first, 0078).
-    const policy = this.evaluatePolicy(records, workspace, await this.pin());
+    const pin = await this.pin();
+    const policy = policyInOrder(this.orderOf(records, workspace, pin).order, workspace, pin);
     if (!policy.founded) return new Set();
     // `people`: people's devices only, not servers' (0099: a device joining takes its first copy from a person's).
     return new Set([...this.devicesBy(records, policy, workspace).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
@@ -365,10 +363,9 @@ export class Identity {
     // place here, or its key is a server's, or it carries a join whose grant an admin here signed. Else, no.
     if (!(await this.mayProve(mine))) return [];
     const all = [...have, ...mine];
-    // As policy() works it out: in the base's order where there is one, and what it lacks after it (0616).
+    // As policy() works it out: in the one order (recordOrder).
     const pin = await this.pin();
-    const ordered = await this.inOrder(all, ws.id, pin);
-    const policy = ordered ? policyInOrder(ordered, ws.id, pin) : this.evaluatePolicy(all, ws.id, pin);
+    const policy = policyInOrder(this.orderOf(all, ws.id, pin).order, ws.id, pin);
     if (!this.devicesBy(all, policy, ws.id).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
@@ -408,7 +405,8 @@ export class Identity {
    */
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
-    const policy = this.evaluatePolicy(records, workspace, await this.pin());
+    const pin = await this.pin();
+    const policy = policyInOrder(this.orderOf(records, workspace, pin).order, workspace, pin);
     return new Set(this.devicesBy(records, policy, workspace).in.keys());
   }
 
@@ -651,104 +649,6 @@ export class Identity {
     return this.keyRecords.signsWith(key);
   }
 
-  /** Say this device's log in the workspace's base (0504: keyRecords.ts). */
-  nameWriter(writer: string, key: KeyPair): Promise<void> {
-    return this.keyRecords.nameWriter(writer, key);
-  }
-
-  /**
-   * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
-   * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
-   * owner's made after it, naming it. Null: none yet. No one else's device names it. Since a fresh start (0712), the
-   * base the start names begins the chain. Whose device made each is judged by who owned the workspace then (0899, R3):
-   * a handover keeps the chain as it was.
-   */
-  async baseRecord(): Promise<MemberRecord | null> {
-    const ws = await this.workspace();
-    const records = await this.records();
-    const made = records.filter((r) => r.kind === 'base' && r.workspace === ws?.id);
-    if (!made.length) return null;
-    const pin = await this.pin();
-    const root = records.find((r) => r.kind === 'policy' && r.subject === pin)?.op;
-    const founders = root?.t === 'genesis' ? root : undefined;
-    const policy = await this.policy(records);
-    const w = (await this.who(records));
-    const personOf = (device: string) => {
-      const key = latestBy('signs', device, records)?.subject;
-      return key ? (w.personOf.get(key)?.key ?? null) : null;
-    };
-    // Whose device a base was begun by is judged by who owned the workspace when it was begun (0899, R3: B2), not by
-    // who owns it now: the first owner (the genesis's admin, or the start's), then each handover the policy applied,
-    // by when it was made. Else a handover drops the bases the former owner's device began out of the chain, and
-    // every device goes back to the one before them.
-    const first = root?.t === 'start' ? root.state.owner : founders?.admins[0] ?? policy.owner;
-    const handovers = records
-      .filter((r) => r.kind === 'policy' && r.op?.t === 'owner' && policy.applied.includes(r.subject))
-      .sort((x, y) => x.at - y.at);
-    const ownerAt = (at: number) => {
-      let who = first ?? null;
-      for (const h of handovers) if (h.at <= at && h.op?.t === 'owner') who = h.op.who;
-      return who;
-    };
-    const ofOwner = (r: MemberRecord) => {
-      const owner = ownerAt(r.at);
-      return !!owner && personOf(r.by) === owner;
-    };
-    // Since a fresh start (0712), the base it names; of others begun alike, the least key (0749): never a clock.
-    let at = root?.t === 'start'
-      ? (root.state.base ? made.find((r) => r.subject === root.state.base) : firstBase(made.filter((r) => !r.previous && ofOwner(r))))
-      : firstBase(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.admins.includes(personOf(r.by) ?? '') ?? false))));
-    for (const seen = new Set<string>(); at && !seen.has(at.subject);) {
-      seen.add(at.subject);
-      const next = firstBase(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
-      if (!next) break;
-      at = next;
-    }
-    return at ?? null;
-  }
-
-  /** The base's order as the host keeping it last wrote it (0504); null, none. */
-  baseOrder(): Promise<BaseOrder | null> {
-    return this.store.order();
-  }
-
-  /**
-   * The base's order, as the host keeping it reads it (0504): written down for every process here, and the records in
-   * it kept with the rest (passed on by gossip as any, so a device not yet writing has them). Returns those new here.
-   */
-  takeFromBase(read: () => Promise<BaseOrder>): Promise<{ order: BaseOrder; kept: MemberRecord[] }> {
-    return this.serial(async () => {
-      // Read here, in turn with records made here (baseWriter): never an order older than one written.
-      const order = await read();
-      await this.store.writeOrder(order);
-      const kept = await this.store.batch(async () => {
-        const out: MemberRecord[] = [];
-        // Records of who people are let go of past their maker's share (0793) not kept again, nor any others past it.
-        for (const r of order.records) if (!this.intake.passedOver(r.sig) && (await this.store.keepRecord(r))) out.push(r);
-        if (!out.some((r) => PEOPLE_KINDS.has(r.kind))) return out;
-        const gone = await this.intake.letGoPastShares().catch((e: unknown) => {
-          // A policy too large to work out: the records as the base has them, taken as before (intake.ts).
-          if (e instanceof PolicyTooLarge) return new Set<string>();
-          throw e;
-        });
-        return out.filter((r) => !gone.has(r.sig));
-      });
-      for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
-      // Which secret counts follows the order (0517), which may have changed with nothing new kept: always worked out again.
-      await this.secret.applySecret().catch(() => {
-        this.unapplied = true;
-      });
-      return { order, kept };
-    });
-  }
-
-  /**
-   * The base, as the host keeping it lends it (0504): a record of its kinds made here appended at once, where this
-   * device writes, and the order it then has; null where it does not write (the record reaches it through one that
-   * does). A change made here takes effect here at once.
-   */
-  baseWriter: ((list: MemberRecord[]) => Promise<BaseOrder | null>) | null = null;
-
   /** Put an identity's events on record in this workspace (those not yet), so every device can follow its keys (keyRecords.ts). */
   publishIdentity(events: KeyEvent[]): Promise<boolean> {
     return this.keyRecords.publishIdentity(events);
@@ -843,7 +743,7 @@ export class Identity {
   /**
    * Where this workspace's policy begins here (0746): from the genesis this device keeps (what it trusts: made here, or
    * named by the link it joined by), the fresh start every device follows as the records say (policyOrder.ts,
-   * startFrom), as the base works it out from its order; else the genesis. Null: none kept (one from before). What is
+   * startFrom); else the genesis. Null: none kept (one from before). What is
    * kept may still name a start (a link's): it goes on from that start's genesis once the
    * records hold both and whose key signed it is known; a device still taking records in keeps to it meanwhile (0737).
    */
@@ -929,7 +829,7 @@ export class Identity {
   }
 
   /**
-   * This copy goes on in the claim of ownership under `genesis` (0688, 0753): its old policy, links, secrets and base let
+   * This copy goes on in the claim of ownership under `genesis` (0688, 0753): its old policy, links and secrets let
    * go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files, history and
    * who signs with which key stay.
    */
@@ -940,16 +840,14 @@ export class Identity {
   }
 
   /**
-   * The workspace's policy, links, secrets and base let go of here (fork, leaveFor): who signs with
+   * The workspace's policy, its order's checkpoints, links and secrets let go of here (fork, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
    */
   private async letGoOfPolicy(): Promise<void> {
-    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'rekey', 'link', 'revoke-link', 'base'];
+    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'rekey', 'link', 'revoke-link', 'checkpoint'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
-      // The base and its order too (0504): the workspace's policy begins again, in a base of its own.
-      await this.store.forgetOrder();
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.inviting.linksFile, { force: true });
@@ -979,21 +877,16 @@ export class Identity {
     // Nothing in it depends on this computer's clock.
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
-    // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
-    // Where there is none, all of them in the order every device places what its base's order lacks (0616).
-    const order = await this.store.order();
-    // The same records and order as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
-    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
+    // In the one order the records themselves say (0903, recordOrder): the chain of checkpoints, then what is not placed yet.
+    // The same records as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
+    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}`;
     if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
-    const ordered = this.inOrderOf(order, records, ws?.id ?? '', pin);
-    const inOrder = !!ordered;
-    const from = ordered ?? records;
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) {
       this.policyMemo = { ...this.policyMemo, asked };
       return this.policyMemo.policy;
     }
-    const policy = Promise.resolve().then(() => (ordered ? policyInOrder(ordered, ws?.id ?? '', pin) : this.evaluatePolicy(records, ws?.id ?? '', pin)));
+    const policy = Promise.resolve().then(() => policyInOrder(this.orderOf(records, ws?.id ?? '', pin).order, ws?.id ?? '', pin));
     this.policyMemo = { key, asked, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
@@ -1003,36 +896,37 @@ export class Identity {
 
   /**
    * The policy last worked out: by the operations it was worked out from (`key`), and by what was asked (`asked`: the
-   * records and the base's order by the store's counts), so that a change that changes none of its operations (an
-   * acknowledgement, a name) keeps it, while the same records asked again cost no hash of them.
+   * records by the store's counts), so that a change that changes none of its operations (an acknowledgement, a name)
+   * keeps it, while the same records asked again cost no hash of them.
    */
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
   /**
-   * The records in the base's order (0504), and after it what has come here that is not in it yet (no device here
-   * writes yet, or none that writes has appended it), placed as a workspace from before moves (movingOrder): a change
-   * takes effect as it arrives, and is put in its place in the order once there. Null: no order here that begins with
-   * this workspace's genesis (no base yet, a device still joining).
+   * The records in the one order (0903, recordOrder), for which secret counts (0517, workspaceSecret.ts): null where no
+   * checkpoint counts yet (a workspace from before its owner's device opened it, a device still joining): then the
+   * latest by its maker's clock, as before.
    */
   private async inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null> {
-    return this.inOrderOf(await this.store.order(), records, workspace, pin);
+    const read = this.orderOf(records, workspace, pin);
+    return read.chain.length ? read.order : null;
   }
 
-  /** The records in the base's order as read (inOrder). */
-  private inOrderOf(order: BaseOrder | null, records: MemberRecord[], workspace: string, pin: string | null): MemberRecord[] | null {
-    if (!pin || !order?.records.some((r) => r.subject === pin)) return null;
-    const inIt = new Set(order.records.map(recordKey));
-    return [...order.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), workspace)];
+  /** The records in the one order, as recordOrder reads them: worked out once for the same records. */
+  private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
+    const key = `${workspace}\0${pin ?? ''}\0${this.listKey(records)}`;
+    if (this.orderMemo?.key === key) return this.orderMemo.value;
+    const value = recordOrder(records, workspace, pin);
+    this.orderMemo = { key, value };
+    return value;
   }
 
-  /**
-   * The policy records make under a genesis where there is no base's order (0616): in one order, the one every device
-   * places what its base's order lacks in (movingOrder: who is who first, the operations parents first then by ID, each
-   * revocation after the last operation its maker had seen), each judged by all before it, as
-   * the base's order is (policyInOrder). None pinned, no policy yet.
-   */
-  private evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Policy {
-    return policyInOrder(movingOrder(records, workspace), workspace, pin);
+  private orderMemo: { key: string; value: SettledRecords } | null = null;
+
+  /** How far the policy's order has settled here (0903): the chain read, what it places, and what waits to be placed. */
+  async settled(): Promise<SettledRecords> {
+    const ws = await this.workspace();
+    const records = await this.records();
+    return this.orderOf(records, ws?.id ?? '', await this.pin());
   }
 
   /** The policy operations on record in this workspace, by ID. */
@@ -1405,8 +1299,6 @@ export class Identity {
     const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, key);
     await this.store.keepRecord(r);
     await this.applyOrLater(r, { rethrow: true });
-    const order = this.baseWriter && BASE_KINDS.has(kind) ? await this.baseWriter([r]) : null;
-    if (order) await this.store.writeOrder(order);
     await this.syncRemotesOrLater();
     return r;
   }

@@ -64,7 +64,6 @@ function device(inside: Set<string>, persons: Map<string, string>): { intake: Re
     members: async () => [],
     managers: async () => ({ managers: null, persons }),
     clock: () => Date.now(),
-    baseWriter: () => null,
     applyOrLater: async () => undefined,
     applySecret: async () => undefined,
     reconcileNow: async () => undefined,

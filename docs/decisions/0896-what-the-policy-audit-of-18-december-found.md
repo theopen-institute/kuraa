@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: people
 ---
 # 0896 · What the policy audit of 18 December found
@@ -11,10 +11,14 @@ area: people
 > Written as [0831](0831-what-the-core-audit-of-15-december-found.md) was: what is sound, the holes met, then the
 > refactors, each to be struck by the change that does it.
 
-**Status: proposed.** The owner asked (2026-12-18), after the policy had been explained to them and they had asked
-whether it was due for an audit: *"yes, start the policy audit in a worktree. i'm looking for a more robust but still
-distributed system."* Nothing here is built; the refactors are in the order proposed, the first three without a change
-to the protocol.
+**Status: decided; R1 in progress.** The owner asked (2026-12-18), after the policy had been explained to them and they
+had asked whether it was due for an audit: *"yes, start the policy audit in a worktree. i'm looking for a more robust
+but still distributed system."* Of R6 the owner chose checkpoints, the same day, from their design: *"Workspaces are
+not shared goods that have to be contested. Everyone has their own copy, and if the agreement among workspace members
+falls apart everyone just goes their own way. … The purpose here is not to* enforce *consensus so much as facilitate
+it. This is why there's never any voting. If people disagree, they take their data and go home."* And: *"go with
+checkpoints, merge the audit and start R1."* The refactors go in the order below, the first three without a change to
+the protocol.
 
 ## What was read
 
@@ -163,6 +167,15 @@ carry; the last two follow.
     store, no membership to `match`. What it gives up is Autobase's majority among several servers: one settling
     device's checkpoint wins at a fork by ID, not by count. Today's workspaces run one or two servers; with one
     indexer Autobase is already the one device's word. A spike as 0504's, then a record of its own.
+  - *Decided (b), by the owner.* What settled it: a checkpoint is a weak and replaceable authority. Present, it fixes
+    the past within a minute, and so closes backdating (a member removed writing an operation that names old parents,
+    its ID ground lower than the removal's, placed before it for ever by the fallback rule alone). Absent for a while,
+    nothing stops: every device judges the tail by the fallback rule and agrees. Gone for good, what it settled stays
+    settled, the tail is as with no settling at all, and the way on is founding again. Refined with it: the owner's
+    devices always may write a checkpoint, and every server the owner invited may too (no odd number, no order they
+    came in: nothing votes); a handover is placed by the old owner's last checkpoint. For the spike: the rule at a
+    fork (the least ID; or the longer chain, the least ID breaking ties, which makes a fork from far back pointless),
+    and pacing (a short random wait, nothing written where a checkpoint covering the same operations came meanwhile).
 - **R7. An operation names its person.** Each operation carries its maker's identity ID and the number of the
   statement by which the signing key is theirs (0713); `personOf` then checks the statement, not who is who as of a
   prefix. `policyInOrder`'s contexts per identity record (`contextAt`, `WHO_KINDS`) go; the cuts stay the order's, in
@@ -175,6 +188,7 @@ carry; the last two follow.
 ## Not decided
 
 - R6's choice between (a) and (b), and whether three servers' majority is worth a consensus engine: the owner's.
+  *Settled by the owner (2026-12-18): (b), checkpoints; a majority among servers is not wanted, as nothing votes.*
 - Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
 - B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
 

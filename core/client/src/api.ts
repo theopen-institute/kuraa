@@ -6,6 +6,6 @@ export type { TreeFile, FileFieldsInfo, CommitInfo, PackageInfo, PackageResult, 
 export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
 export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
-export { ApiError, HostApi } from './hostApi.js';
+export { ApiError, creditChangesTo, HostApi } from './hostApi.js';
 export type { HubWorkspace, YourWorkspace, YoursNow, YourServer, ServerGiven, BackupOffer, BackupMade, PairingState, PairingOffer, PairingSource, JoinStatus, HubList, HubSettings, SettingsView, ComponentInfo, FolderListing, NotRepository, CopiedFolder } from './hubApi.js';
 export { HubApi } from './hubApi.js';

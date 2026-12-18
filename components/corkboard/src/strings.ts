@@ -16,6 +16,10 @@ export const S = {
     ].join(' · '),
   noSynopsis: 'Synopsis…',
   synopsisPlaceholder: 'Synopsis…',
+  /** A folder's card's foot (0908: its first few things above it), the card's icon saying it is a folder. */
+  folderCounts: (documents: number, words: number) => `${n(documents)} ${documents === 1 ? 'document' : 'documents'} · ${n(words)} ${words === 1 ? 'word' : 'words'}`,
+  /** Below the first few things in a folder: how many more there are. */
+  andMore: (more: number) => `and ${n(more)} more`,
   folderCard: (documents: number, words: number) => `Folder · ${n(documents)} ${documents === 1 ? 'document' : 'documents'} · ${n(words)} ${words === 1 ? 'word' : 'words'}`,
   file: 'File',
   words: (x: number, target: number | null) => (target ? `${n(x)} / ${n(target)} words` : `${n(x)} ${x === 1 ? 'word' : 'words'}`),

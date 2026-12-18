@@ -18,13 +18,13 @@
 // said, it keeps on this computer, in its own folder of the computer's cache (kept-passages.ts, 0298).
 //
 // Sealed (0426 §3): it imports only what the host and the page share, and its own files and dependencies.
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { defineHost, RENDERED_SERVICE, route, type RouteCall } from '@kuraa-writer/host-kit';
 import { SPEECH, type Speech } from './contract.js';
 import { sayKept } from './kept-passages.js';
 import { readAloudPart } from './part.js';
-import { CONSENT, FETCH, SAY, VOICES } from './routes.js';
+import { CHOOSE, CONSENT, FETCH, SAY, VOICES } from './routes.js';
 
 export { consentName, readAloudPart } from './part.js';
 
@@ -85,6 +85,10 @@ export const readAloudFeature = defineHost({
         }),
         served(FETCH, async (v, { body }) => {
           v.fetch(body.source);
+          return { ok: true as const };
+        }),
+        served(CHOOSE, async (v, { body }) => {
+          await v.choose(body.source, body.option);
           return { ok: true as const };
         }),
       ],

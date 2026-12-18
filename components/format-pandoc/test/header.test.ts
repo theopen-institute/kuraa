@@ -1,7 +1,8 @@
 // A document's header changed by its fields (0096): only those named, the rest
 // of the header and the document as they were.
 import { describe, expect, it } from 'vitest';
-import { pandocHeader, withHeaderFields } from '../src/header.js';
+import { Schema } from 'prosemirror-model';
+import { pandocHeader, pandocHeaderBlock, withHeaderFields } from '../src/header.js';
 
 describe('header fields set in a document’s text', () => {
   it('sets and takes away fields, keeping the rest of the header, its comments, and the text', () => {
@@ -57,5 +58,23 @@ describe('a document’s body apart from its header (header.body, header.withBod
     expect(pandocHeader.withBody!('---\ntitle: x\n---', 'New.\n')).toBe('---\ntitle: x\n---\n\nNew.\n');
     expect(pandocHeader.withBody!('Old.\n', 'New.\n')).toBe('New.\n');
     expect(pandocHeader.body!(pandocHeader.withBody!(doc, 'Ships.\n'))).toBe('Ships.\n');
+  });
+});
+
+// 0902: the title is typed in a field of its own, which took none of the text's smart punctuation: “zero words".
+describe('a quotation mark typed in the title', () => {
+  const schema = new Schema({ nodes: { doc: { content: 'block+' }, front_matter: { group: 'block', content: 'text*' }, text: {} } });
+  const block = pandocHeaderBlock(schema);
+
+  it('is made the document language’s, opening or closing by what comes before it, as in the text', () => {
+    expect(block.typed!('Saying ', '"', null)).toBe('“');
+    expect(block.typed!('Saying “zero words', '"', 'en')).toBe('”');
+    expect(block.typed!('Saying ', '"', 'de')).toBe('„');
+    expect(block.typed!('Mateo', "'", 'en')).toBe('’');
+  });
+
+  it('leaves any other character, and a quotation mark in Markdown not yet text, as typed', () => {
+    expect(block.typed!('Saying ', 'a', 'en')).toBeNull();
+    expect(block.typed!('Saying `code', '"', 'en')).toBeNull();
   });
 });

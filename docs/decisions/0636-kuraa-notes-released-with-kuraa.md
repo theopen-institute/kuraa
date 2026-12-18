@@ -5,7 +5,7 @@ area: process
 # 0636 · Kuraa Notes released with Kuraa, as a release of its own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0758](0758-testflight-after-the-release.md) and [0872](0872-kuraa-notes-for-mac-updates-itself.md).
+> Changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md) and [0887](0887-kuraa-notes-appcast-in-kuraas-release.md).
 <!-- /made -->
 
 > Carries [0601](0601-a-notes-app-on-kuraas-sync.md)'s notes app (Kuraa Notes, for Mac and iPhone) into the release

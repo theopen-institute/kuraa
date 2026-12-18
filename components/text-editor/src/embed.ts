@@ -94,6 +94,8 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
         typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }),
         spelling: spelling ? { suggest: (word: string) => spelling.suggest(word), learn: (word: string) => spelling.learn(word) } : undefined,
         blocks: ctx.service(KURAA_BLOCKS),
+        // The contributions to its format's own points (0906: the callout kinds components add), as the page gathers them.
+        contributions: (point) => formats.contributions?.(point) ?? [],
       });
     },
   };

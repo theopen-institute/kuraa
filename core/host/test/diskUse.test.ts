@@ -56,6 +56,19 @@ describe('disk use', () => {
     expect(whole - u.history!.bytes - u.records!.bytes).toBeLessThanOrEqual(8192);
   });
 
+  it('counts the sealed copy of the history with the history, not the records (0895)', async () => {
+    const { dir, gitDir } = workspace();
+    const before = await workspaceDiskUse({ id: 'w', name: 'W', dir });
+    mkdirSync(join(gitDir, 'kuraa', 'pack-logs'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'pack-logs', 'a.pack'), 'p'.repeat(40000));
+    mkdirSync(join(gitDir, 'kuraa', 'sealed.git', 'objects'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'sealed.git', 'objects', 'b'), 's'.repeat(40000));
+    const u = await workspaceDiskUse({ id: 'w', name: 'W', dir });
+    expect(u.records!.bytes).toBe(before.records!.bytes);
+    expect(u.history!.bytes - before.history!.bytes).toBeGreaterThanOrEqual(80000);
+    expect(u.history!.files).toBe(before.history!.files + 2);
+  });
+
   it('says a folder gone is not there, and its history still, where the list had it', async () => {
     const { dir, gitDir } = workspace();
     rmSync(dir, { recursive: true });
@@ -82,5 +95,19 @@ describe('disk use', () => {
     expect(u.workspaces.map((w) => w.id)).toEqual(['a']);
     expect(u.disk!.free).toBeGreaterThan(0);
     expect(u.disk!.size).toBeGreaterThanOrEqual(u.disk!.free);
+    expect(u.kept).toBeNull();
+  });
+
+  it('counts what is kept of workspaces deleted or taken off (0900), none where that folder is empty or not there', async () => {
+    const a = workspace();
+    const kept = join(temp(), 'Deleted workspaces');
+    const reader = new DiskUseReader({ root: () => a.dir, entries: () => [{ id: 'a', name: 'A', dir: a.dir }], kept: () => kept });
+    expect((await reader.read()).kept).toBeNull();
+    mkdirSync(join(kept, 'B (deleted 2026-12-18)'), { recursive: true });
+    expect((await reader.read()).kept).toBeNull();
+    writeFileSync(join(kept, 'B (deleted 2026-12-18)', 'b.md'), 'x'.repeat(5000));
+    const u = await reader.read();
+    expect(u.kept!.files).toBe(1);
+    expect(u.kept!.bytes).toBeGreaterThanOrEqual(5000);
   });
 });

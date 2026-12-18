@@ -82,4 +82,10 @@ describe('workspaces hidden from the menu (0880)', () => {
     expect(numberAt(shown, thesis)).toBe(1);
     expect(numberAt(shown, notes)).toBeNull();
   });
+
+  it('shows a host of one workspace its one, which is on no list (its id \'\'), as the menu named it before', () => {
+    const one = ws('');
+    expect(ids(shownIn(ordered([one], []), [], ''))).toEqual(['']);
+    expect(ids(shownIn(ordered([one], []), ['x'], null))).toEqual(['']);
+  });
 });

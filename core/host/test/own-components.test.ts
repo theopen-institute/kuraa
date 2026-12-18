@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { nodeFeatures, standardFeatures } from '@kuraa-writer/own-components/node';
 import { loadComponents } from '../src/component-packages.js';
-import { manifests } from '../../../own-components/made/manifests.js';
-import { ORDER } from '../../../own-components/src/order.js';
+import { manifests } from '../../own-components/made/manifests.js';
+import { ORDER } from '../../own-components/src/order.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
 const dirOf = (name: string) => fileURLToPath(new URL(`../../../components/${name.slice('@kuraa-writer/'.length)}`, import.meta.url));

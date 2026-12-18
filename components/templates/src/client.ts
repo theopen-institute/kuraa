@@ -5,16 +5,18 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "templates-", beside feature-ui's common ones). A template's title is
-// written as its type writes it (`header.title`), never by its nodes. tools/component-test/test/sealed.test.ts builds
+// written as its type writes it (`header.title`), never by its nodes. dev/tools/component-test/test/sealed.test.ts builds
 // and checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
-import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';
 import { count, folders, forget, into, load, mode } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const NewFromTemplate = defineAsyncComponent(() => import('./NewFromTemplate.vue'));
 
 /** Two pages, one before the other: a page to copy. */
 const PAGES = { paths: ['M5.5 2.5h5l3 3v8h-8z', 'M10.5 2.5v3h3', 'M3.5 5v9h7'] };

@@ -8,6 +8,7 @@
 // draws a block, and the editor module's plugins, are the editor's.
 import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import type { Contributed, ContributionPoint } from '@kuraa-writer/feature-kit';
 import { coreServicePoint } from './services.js';
 
 /** `kuraa.formats` 2.x, a service point of the core's, always given: the formats' service, the core's. @since kuraa.formats 2.0 */
@@ -53,6 +54,15 @@ export interface FormatsService {
    * page started): `editor` may say otherwise now. Returns how to stop.
    */
   onChange(fn: () => void): () => void;
+  /**
+   * The contributions of the page parts in use to one of a format's own contribution points (0906), its component's
+   * manifest providing it in the token's major (format-pandoc's `format-pandoc.callouts`, the callout kinds components
+   * add): a format runs no part of its own to gather them, so the page does, and what edits its documents hands them on
+   * (prosemirror-kit's `EditorContext.contributions`). From the parts whose manifests name the point, each guarded; none
+   * for a point no format here provides. Asked each time: what is in use may change.
+   * @since kuraa.formats 2.1
+   */
+  contributions?<T>(point: ContributionPoint<T>): Contributed<T>[];
 }
 
 /**

@@ -96,6 +96,8 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     workspaceName: () => state.workspace.value?.name ?? S.app.files,
     // With a new document's row before it has a file (0378).
     files: () => parts.treeFiles(),
+    // Open, and its first file list not come (0911): workspaceTree.ts sets the workspace with the list.
+    filesComing: () => state.ready.value && !state.editingSettings.value && state.workspace.value === null,
     folders: () => parts.folders(),
     selected: () => state.path.value,
     // A click in the file tree (0192): in place of what the active pane shows; with ⌘ a tab of its own, with ⌥ beside. A

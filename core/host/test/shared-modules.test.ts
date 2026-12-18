@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { HOST_SHARED } from '../src/host-shared.js';
-import { packageDir } from '../../../scripts/package-folders.mjs';
+import { packageDir } from '../../../dev/scripts/package-folders.mjs';
 
 type Module = { name: string; host?: boolean; page?: boolean; range?: string; published?: boolean };
 const MODULES = (table as { modules: Module[] }).modules;
@@ -16,11 +16,11 @@ const ROOT = join(import.meta.dirname, '../../..');
 type Package = { dependencies?: Record<string, string>; publishConfig?: { exports?: Record<string, unknown> } };
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8')) as Package;
 
-const { kits, sourceOf } = (await import(join(ROOT, 'scripts/shared-table.mjs'))) as {
+const { kits, sourceOf } = (await import(join(ROOT, 'dev/scripts/shared-table.mjs'))) as {
   kits: () => Map<string, string[]>;
   sourceOf: (name: string) => string | null;
 };
-const { drift } = (await import(join(ROOT, 'scripts/shared-lists.mjs'))) as { drift: () => string[] };
+const { drift } = (await import(join(ROOT, 'dev/scripts/shared-lists.mjs'))) as { drift: () => string[] };
 
 /** A kit's module as the table names it, from its package's subpath: '.' → the package, './storage' → '@kuraa-writer/feature-kit/storage'. */
 const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.slice(2)}`);
@@ -82,8 +82,8 @@ describe('the table of what is shared', () => {
 
   it('carries every package component-test asks a contract’s version of', () => {
     // Its kits (src/kits.ts, 0434), and the packages a point's kit may be besides (KIT_OF in src/index.ts).
-    const kitsText = readFileSync(join(ROOT, 'tools/component-test/src/kits.ts'), 'utf8');
-    const indexText = readFileSync(join(ROOT, 'tools/component-test/src/index.ts'), 'utf8');
+    const kitsText = readFileSync(join(ROOT, 'dev/tools/component-test/src/kits.ts'), 'utf8');
+    const indexText = readFileSync(join(ROOT, 'dev/tools/component-test/src/index.ts'), 'utf8');
     const block = (/export const KIT_POINTS[\s\S]*?\};/.exec(kitsText)?.[0] ?? '') + (/const KIT_OF[\s\S]*?\n\);/.exec(indexText)?.[0] ?? '');
     const named = [...new Set([...block.matchAll(/'(@kuraa-writer\/[^']+)'/g)].map((m) => m[1]!))];
     expect(named.length).toBeGreaterThan(0);

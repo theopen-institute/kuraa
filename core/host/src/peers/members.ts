@@ -10,7 +10,7 @@ import type { KeysKnown, Person, PersonKeys } from './person.js';
 import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
-import { ANOTHER_COPY_HERE } from './identity.js';
+import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
 import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
@@ -373,7 +373,7 @@ export class Members {
     const id = this.node.identity;
     const { policy, me } = await this.node.policy();
     const known = new Map((await id.people()).map((p) => [p.key, p]));
-    const servers = (await id.servers()).map((s) => ({ key: s.key, name: s.devices.map((d) => d.name).find(Boolean) ?? `${s.key.slice(0, 8)}…`, devices: s.devices.map((d) => d.key), you: s.key === me }));
+    const servers = (await id.servers()).map((s) => ({ key: s.key, name: serverNameOf(s.devices.map((d) => d.name)) ?? `${s.key.slice(0, 8)}…`, devices: s.devices.map((d) => d.key), you: s.key === me }));
     // A person by their name; a server (0099), now or before, by what its devices call themselves.
     const names = new Map([...[...known].map(([k, p]) => [k, p.name] as const), ...(await id.serverNames())]);
     const nameOf = (k: string) => names.get(k) || `${k.slice(0, 8)}…`;
@@ -704,28 +704,6 @@ export class Members {
     return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
   }
 
-  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and startLate below)
-  /** Whether it waits to be started late by this device (0750), from its records alone (0754's carries ask it first). */
-  async mayStartLate(): Promise<boolean> {
-    const person = await this.node.me();
-    return !!person && (await this.node.identity.mayStartLate(person.id, await this.node.signingKeyNow()));
-  }
-
-  /** Started late, in place, by this device, where it waits (0750: Identity.startLate; your settings). Whether it was. */
-  async startLate(): Promise<boolean> {
-    const person = await this.node.me();
-    if (!person) return false;
-    const made = await this.node.identity.startLate(person.id, await this.node.signingKeyNow());
-    if (!made) return false;
-    this.node.log(`peers: started, as it waited since the 0.29 releases (${made.slice(0, 8)}…): your other devices follow`);
-    // Begun from here at once, as a start taken from another device is (node.ts, takeRecords).
-    if (await this.node.identity.followStart((m) => this.node.log(m))) {
-      void this.node.retopic();
-      await this.node.membersChanged();
-    }
-    return true;
-  }
-
   /**
    * Whether this copy would be in again with a new signing key (0433): out only because its own person, whose identity
    * is kept here, revoked the key it signs with.
@@ -921,7 +899,7 @@ export class Members {
     }
     const now = Date.now();
     const links = live ? (await id.links()).filter((l) => !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).length : 0;
-    const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: sv.devices.map((d) => d.name).find(Boolean) ?? `${sv.key.slice(0, 8)}…` }));
+    const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: serverNameOf(sv.devices.map((d) => d.name)) ?? `${sv.key.slice(0, 8)}…` }));
     const owner = live && policy.owner ? named(policy.owner) : null;
     return {
       you: me,

@@ -1,6 +1,6 @@
 // What Kuraa's things are known by in Apple's services (0391, 0479): its links, whose a thing is, and the ids of its
 // notifications and of its documents in the system's search. The desktop app says the same in Rust (people.rs,
-// notifications.rs, spotlight.rs): each is tested against one fixture, fixtures/platform/apple-ids.json (0613 2G; this
+// notifications.rs, spotlight.rs): each is tested against one fixture, dev/tests/fixtures/platform/apple-ids.json (0613 2G; this
 // file by apps/ios/test/apple-ids.test.ts, which builds it with apple-ids.swift there). Foundation alone, so it builds on
 // its own.
 import Foundation

@@ -19,7 +19,7 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -28,6 +28,7 @@ import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace } from './caretPlace.js';
 import { typedSpaces } from './typedSpaces.js';
+import { replacedWords } from './replacedWords.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
@@ -229,6 +230,8 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 // What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
 const formats = props.ctx.service(KURAA_FORMATS);
+/** The contributions to its format's own points, as the page gathers them (0906: the callout kinds components add), handed on to it. */
+const formatContributions: EditorContext['contributions'] = (point) => formats.contributions?.(point) ?? [];
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
@@ -624,7 +627,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
-    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) });
+    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, presence: pm.presence, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) }, formatContributions);
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -675,7 +678,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
     // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
     // Spaces just typed carried to the next line with the cursor, where the line is full (typedSpaces.ts, 0653).
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces()] });
+    // A word the system corrects (autocorrection, a spelling chosen) put in its place here, as a change (replacedWords.ts, 0891).
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces(), replacedWords()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -799,11 +803,18 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
-    // First opened with nothing of the kind, and no place to go back to: the cursor at the start of its text (0641).
+    // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
+    // shown from its top all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
     if (first && !back && !typingAt && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
-        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v, type);
+        if (v.isDestroyed || view.value !== v || revealAsked || !mayTakeFocus(focusAsOpening)) return;
+        cursorOnOpening(v, type);
+        const top = () => {
+          if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = 0;
+        };
+        top();
+        requestAnimationFrame(top);
       });
     }
     // The title and conflicts are read from the whole document: after it is on the screen.
@@ -1054,6 +1065,16 @@ const documentActions = {
     return true;
   },
   text: (): string | null => (view.value && !view.value.isDestroyed ? frame.type.serialize(view.value.state.doc) : null),
+  /**
+   * Put `text` in place of the source text from `from` to `to` (0907): read, spliced and replaced in this one step, so
+   * that nothing (another person's edit, arriving through the room) comes between the reading and the replacing. A
+   * RangeError for positions not within it.
+   */
+  replaceRange(from: number, to: number, text: string): boolean {
+    const now = documentActions.text();
+    if (now === null) return false;
+    return documentActions.replaceText(splicedText(now, from, to, text));
+  },
 };
 
 // What features put beside the text (0082): marks in the margin, at their lines, kept clear of each other. What can be
@@ -1385,6 +1406,7 @@ const openDocument: OpenDocument = markRaw({
   run: (feature: string, id: string) => runFeatureCommand(feature, id),
   text: () => documentActions.text(),
   replaceText: (text: string) => documentActions.replaceText(text),
+  replaceRange: (from: number, to: number, text: string) => documentActions.replaceRange(from, to, text),
   focus: () => liveView()?.focus(),
   place: () => placeNow() as unknown as Json | null,
 });
@@ -1432,7 +1454,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
-      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
+      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">

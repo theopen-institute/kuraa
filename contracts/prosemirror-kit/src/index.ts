@@ -36,6 +36,12 @@ export interface EditorContext {
   /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
   files?: WorkspaceFiles;
   /**
+   * The room's presence (0882): what this editor tells the document's other editors in passing, and what they tell
+   * it. Absent for a past version, and on a page before it.
+   * @since kuraa.prosemirror 1.7
+   */
+  presence?: RoomPresence;
+  /**
    * The document's language as the editor has it (0274, step 3: its header's, or its words'), a BCP 47 tag; null where
    * it is not known. Asked each time it is wanted: it may change as the document is written.
    */
@@ -57,6 +63,33 @@ export interface EditorContext {
   service<T extends object>(point: ServiceToken<T>): T | null;
   /** @deprecated Since 0468: by its point's token. */
   service<T = unknown>(name: string): T | null;
+  /**
+   * The contributions of the components in use to one of the format's own contribution points (0906), as its manifest
+   * provides it (format-pandoc's `format-pandoc.callouts`, the callout kinds components add): a format runs no part of
+   * its own to gather them, so the page gathers them and the editor hands them on. Each with the component it is from;
+   * what it is is as given, for the format to check. Asked each time they are wanted: what is in use may change. Absent
+   * where the editor hands none on (before 1.8): none.
+   * @since kuraa.prosemirror 1.8
+   */
+  contributions?<T>(point: ContributionToken<T>): readonly FormatContribution<T>[];
+}
+
+/**
+ * A contribution point's token (0468), by its shape: feature-kit's `ContributionPoint`, which a format's contract makes
+ * for itself (format-pandoc's `CALLOUT_KINDS`), as prosemirror-kit names no feature kit.
+ * @since kuraa.prosemirror 1.8
+ */
+export interface ContributionToken<T = unknown> {
+  readonly id: string;
+  readonly version: number;
+  /** Never set: it carries the contributions' type. */
+  readonly contribution?: T;
+}
+
+/** A contribution to a point, as `EditorContext.contributions` gives it: the component it is from, and what. @since kuraa.prosemirror 1.8 */
+export interface FormatContribution<T> {
+  readonly from: string;
+  readonly value: T;
 }
 
 /**
@@ -298,4 +331,24 @@ export interface ProseMirrorRoom {
   isRemote(tr: Transaction): boolean;
   /** The room's content now, as a document of this schema. */
   snapshot(): PMNode;
+  /**
+   * What this page tells the room's other editors in passing, and what they tell it (0882: an image's size, so that
+   * a device the file has not reached yet shows a frame of its shape). Absent on a page before it.
+   * @since kuraa.prosemirror 1.7
+   */
+  presence?: RoomPresence;
+}
+
+/**
+ * The room's presence (y-protocols' awareness, as cursors and typing are told: 0436): ephemeral, each page's word gone
+ * with the page. A field's value should be small and plain (JSON).
+ * @since kuraa.prosemirror 1.7
+ */
+export interface RoomPresence {
+  /** Say this page's value of a field, in place of what it said before. */
+  tell(field: string, value: unknown): void;
+  /** What every editor of the room, this page's included, says of a field now: those that say something. */
+  told(field: string): unknown[];
+  /** Told as any editor's word changes. What it returns stops the telling. */
+  onTold(listener: () => void): () => void;
 }

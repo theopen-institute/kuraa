@@ -1,7 +1,8 @@
 // A feature's routes as the host serves them (0417 §8): found by method and path (a typed route's `:params` matched),
 // and served as their definition says: the query and body checked, who asked from the page's header, a signal aborted
-// when the page stops asking, the reply checked as it is sent, and every failure in one shape,
-// `{ error: { code, message } }`. Until step 2 has moved every route, a route as feature 4 wrote one is served as it was.
+// when the page stops asking, the reply checked as it is sent (a stream's chunk by chunk, 0907), and every failure in one
+// shape, `{ error: { code, message } }`. Until step 2 has moved every route, a route as feature 4 wrote one is served as
+// it was.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ASKED_BY,
@@ -9,6 +10,7 @@ import {
   checked,
   codeOfStatus,
   isBytes,
+  isStream,
   matchPath,
   pathsOverlap,
   queryObject,
@@ -16,6 +18,9 @@ import {
   type Method,
   type Person,
   type RouteFailure,
+  type Stream,
+  type StreamLine,
+  STREAM_TYPE,
 } from '@kuraa-writer/feature-kit';
 import type { HostRoute, PartRoute } from '@kuraa-writer/host-kit';
 import { HttpError, NotAllowed } from './base/errors.js';
@@ -105,6 +110,77 @@ export function failureOf(e: unknown): { status: number; body: RouteFailure } {
 /** Send a reply of bytes (`sendFeatureFile`, http.ts), given so that this module need not import the server's. */
 export type SendFile = (res: ServerResponse, status: number, file: BytesReply) => Promise<void>;
 
+/** Whether a value is an AsyncIterable, as a stream's handler gives its chunks. */
+const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> => !!v && typeof (v as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function';
+
+/** Until a response can take more (`drain`), or it is gone: what it was given held meanwhile, not piled up (0907). */
+function room(res: ServerResponse): Promise<void> {
+  return new Promise((resolve) => {
+    if (res.destroyed) return resolve();
+    const done = () => {
+      res.off('drain', done);
+      res.off('close', done);
+      resolve();
+    };
+    res.on('drain', done);
+    res.on('close', done);
+  });
+}
+
+/**
+ * A stream's chunks sent as the handler gives them (0907), each checked by its schema, a line of JSON each
+ * (`StreamLine`), `{ end: true }` after the last. The first is waited for before anything is sent, so that a stream that
+ * fails at once fails as any route does, with its status; one that fails later says so on a line of its own. The page
+ * gone (`signal`), the handler's iterator is ended (`return()`), so that its `finally` runs.
+ */
+async function sendStream(res: ServerResponse, stream: Stream, answer: unknown, signal: AbortSignal, log: (m: string) => void): Promise<void> {
+  if (!isAsyncIterable(answer)) throw new RouteError('failed', 'A stream\'s handler gives its chunks as an AsyncIterable');
+  const chunks = answer[Symbol.asyncIterator]();
+  /** The handler's chunks all given (or it failed giving one): nothing of it left to end. */
+  let over = false;
+  const next = async (): Promise<{ chunk: unknown } | null> => {
+    let r: IteratorResult<unknown>;
+    try {
+      r = await chunks.next();
+    } catch (e) {
+      over = true;
+      throw e;
+    }
+    if (r.done) {
+      over = true;
+      return null;
+    }
+    return { chunk: (await checked(stream.stream, r.value, 'reply')) ?? null };
+  };
+  try {
+    let line = await next();
+    if (res.writableEnded || res.destroyed) return;
+    res.writeHead(200, {
+      'content-type': STREAM_TYPE,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      // Each line sent as it is made, not held by a proxy in front (nginx, on a server) until there are many.
+      'x-accel-buffering': 'no',
+    });
+    try {
+      for (; line; line = await next()) {
+        // The page gone while the handler made this one: nothing more sent.
+        if (signal.aborted || res.destroyed) return;
+        if (!res.write(`${JSON.stringify(line satisfies StreamLine)}\n`)) await room(res);
+      }
+      res.end(`${JSON.stringify({ end: true } satisfies StreamLine)}\n`);
+    } catch (e) {
+      // Failed on the way, its status sent: said on a line of its own.
+      const f = failureOf(e);
+      if (f.status >= 500) log(`a stream failed: ${(e as Error).stack ?? String(e)}`);
+      if (!res.destroyed) res.end(`${JSON.stringify(f.body satisfies StreamLine)}\n`);
+    }
+  } finally {
+    // Stopped before its end (the page gone, a chunk not as its route says): the handler's own `finally` run.
+    if (!over) await chunks.return?.().catch(() => undefined);
+  }
+}
+
 /** A typed route, served: its query and body checked, the handler given a signal, its reply checked and sent. */
 export async function serveTyped(o: {
   route: HostRoute;
@@ -131,6 +207,7 @@ export async function serveTyped(o: {
     const answer = await route.handle({ params: o.params as never, query: query as never, body: body as never, person: askedBy(req), signal: gone.signal });
     if (res.writableEnded || res.destroyed) return;
     if (isBytes(def.reply)) return await o.sendFile(res, 200, answer as BytesReply);
+    if (isStream(def.reply)) return await sendStream(res, def.reply, answer, gone.signal, o.log);
     const reply = def.reply ? await checked(def.reply, answer, 'reply') : null;
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(reply ?? null));

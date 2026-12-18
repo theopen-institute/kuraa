@@ -1,15 +1,13 @@
 // The carries (0754), one list: each in a file of its own in this folder, run where it applies by run.ts, in the order
-// listed here. A carry dropped (its `until` reached, `node scripts/transitions.mjs --due`) goes from here with its file;
-// `node scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
+// listed here. A carry dropped (its `until` reached, `node dev/scripts/transitions.mjs --due`) goes from here with its file;
+// `node dev/scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
 import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
 import gitHelperGone from './git-helper-gone.js';
 import settingsSealed from './settings-sealed.js';
-import settingsStartedLate from './settings-started-late.js';
 import workspaceSealed from './workspace-sealed.js';
 
 export const CARRIES: readonly AnyCarry[] = [
-  settingsStartedLate,
   settingsSealed,
   workspaceSealed,
   gitHelperGone,

@@ -10,7 +10,7 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md, pandocTitle, withHeaderFields } from '@kuraa-writer/format-pandoc';
 import { openHeader, writeTitle } from '../src/docHeader.js';
-import { corpusFiles } from '../../../tests/format-helpers.js';
+import { corpusFiles } from '../../../dev/tests/format-helpers.js';
 
 const files = [
   ...corpusFiles(/\.(md|rmd)$/i),

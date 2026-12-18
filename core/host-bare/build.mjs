@@ -15,7 +15,7 @@
 // iOS app does not need (a runner that builds it has libgit2 for iOS alone, 0308).
 // With --ios --notes, dist/ios-notes/ has the notes app's host (src/notes.ts) and its addons so, for apps/notes-ios.
 // With --reach, the notes app's host alone, bundled and not packed: dist/notes.meta.json, what Kuraa Notes is made of,
-// for scripts/notes-changed.mjs (0636), on any computer.
+// for dev/scripts/notes-changed.mjs (0636), on any computer.
 //
 // What Bare's modules lack of Node's is put in for Node's names, from src/fills.ts, where Bare's has none.
 import { build } from 'esbuild';
@@ -26,7 +26,7 @@ import { dirname, join } from 'node:path';
 import { arch, argv, execPath, exit, platform, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { binDir, bindingPlugin } from '../../components/voice-kokoro/build/onnxruntime.mjs';
-import { BARE_BUILTINS } from '../../scripts/shared-table.mjs';
+import { BARE_BUILTINS } from '../../dev/scripts/shared-table.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');

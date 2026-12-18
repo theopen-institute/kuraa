@@ -133,7 +133,10 @@ export class HubYours {
         const { policy, me } = await node.policy();
         const signer = (await node.signingKeyNow()).publicKey.toString('hex');
         // Its servers, for a copy where none of your computers answers (0789).
-        const servers = [...(await node.identity.devices()).in].filter(([, d]) => policy.isServer(d.person)).map(([key, d]) => ({ key, name: d.name || 'its server' }));
+        const servers = [...(await node.identity.devices()).in].filter(([, d]) => policy.isServer(d.person)).map(([key, d]) => {
+          const tcp = node.tcpOf(key);
+          return { key, name: d.name || 'its server', ...(tcp.length ? { tcp } : {}) };
+        });
         out.push({
           workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, signer, inside: !policy.founded || (!!me && !!policy.role(me)),
           ...(servers.length ? { servers } : {}), ...(policy.sealed ? { sealed: true } : {}),
@@ -357,8 +360,9 @@ export class HubYours {
       if (devices) {
         try {
           // With its servers, and maybe a backup, to fall back on (0789), your computers are waited for a while only where
-          // there is a backup or none of them has been seen lately (0782); else the copy's whole wait, as one is on.
-          const short = backups.length || !devices.connected;
+          // there is a backup or a server, or none of them has been seen lately (0782); else the copy's whole wait, as one
+          // is on. (A computer seen lately but closed since kept a phone waiting with only the server on: the trial of 0868.)
+          const short = backups.length || !devices.connected || !!entry.servers?.length;
           return { node: (await this.p.copyFromDevices(dir, id, devices.src, devices.also, short ? (this.p.o.yoursReachMs ?? (devices.connected ? YOURS_REACH_MS : YOURS_UNSEEN_MS)) : undefined, tell)).node };
         } catch (e) {
           if (!(e instanceof Unreached)) throw e;
@@ -371,7 +375,8 @@ export class HubYours {
       if (!(entry.sealed && backups.length)) {
         try {
           const src = devices?.src ?? { workspace: entry.workspace, from: { key: '', name: '' }, name: entry.name };
-          const list = (Array.isArray(entry.servers) ? entry.servers : []).filter((s) => typeof s?.key === 'string' && typeof s.name === 'string');
+          const list = (Array.isArray(entry.servers) ? entry.servers : []).filter((s) => typeof s?.key === 'string' && typeof s.name === 'string')
+            .map((s) => ({ key: s.key, name: s.name, ...(Array.isArray(s.tcp) ? { tcp: s.tcp.filter((a): a is string => typeof a === 'string') } : {}) }));
           const copied = await this.p.copyFromDevices(dir, id, src, [], this.p.o.serversReachMs ?? SERVERS_REACH_MS, tell, { sealedToo: !backups.length, ...(list.length ? { list } : {}) });
           return { node: copied.node, ...(copied.sealedWait ? { waiting: true } : {}) };
         } catch (e) {

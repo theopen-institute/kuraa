@@ -120,7 +120,9 @@ and the libraries, stay; the pack logs' store goes.
    as it is kept (item 3). So its device replaces the chain by one commit with no parent (`Kuraa-Sealed: whole`), its
    previous whole pack kept on `refs/sealed-before/…` until its next: that commit alone, not the thin packs after it,
    as a pack log keeps its older snapshot (step 1). That is the one move that is not a fast-forward. It does so:
-   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now). Never by
+   - once the packs since the chain's last whole pack come to as much as one would (as snapshots come now), and to a
+     floor of 4 MiB at least (`WHOLE_LEAST`, the trial, 2026-12-18: a small history was made whole again every few
+     kilobytes, its chain replaced under each fetch; a busy device's week still comes to one). Never by
      the clock: so a chain is never much more than twice the history, what is sent again stays a small share of what
      was written, a space that changes little is never packed again, and a busy one in step with what it writes;
    - and sooner, where a chain it names as a parent has been let go of (its signer reads the space no more): until
@@ -372,7 +374,53 @@ others; step 7 ends the trial.
    with a hole is not written, its chain left where it was, and tried again at each change; a reader's is refused, its
    chain read no further until it moves (a later whole pack); each said in the workspace's Health with whose it is
    (`sealed-refused.json`, cleared once one stands). Mending the history is 0826's and 0860's, as ever; nothing here
-   starts it. **Done.**
+   starts it. **Done.** Mended in the trial (2026-12-18): the owner's workspace switched refused its own whole pack
+   ("missing delta bases"), as a pack keeps an entry stored as a change of a binary file left out (a version of a picture
+   under the size, of one over it), which a reader has before the pack but an empty quarantine did not. Checked now with
+   the binary files it names beside it: the writer's with those its kept entries are changes of (`packLeaving` says
+   which), a reader's with all it names, opened first. Tidied the same day, from the Mac's log: its own chain, said by
+   the phone behind its own (as every push leaves it), was logged as not taken at every refs message, now passed over
+   in silence; and the whole-pack floor (item 7). The pack logs' code is marked `TRANSITION(0868, until 0.35)` (*Tried
+   first*, item 5: step 6 shipped in v0.33.0). From the server's log on v0.33.1: any chain said behind what is held,
+   by its device's number (which runs on across its whole packs), is passed over in silence too, as the phone, waking
+   each quarter hour, says the Mac's chain as it last saw it; a chain moved back is still not taken, only not logged.
+   From Stage 3 the same day (the phone joining App Testing by a link, only the server on): the join failed, "the
+   server offered a history that does not hold what the link's maker had". The server still held the plain copy it had
+   before the workspace was sealed (0832 keeps it until a member's sealed packs it carries are known to hold it), and
+   offered that. Mended: a joiner of a sealed workspace sets such a copy aside and starts with none (0846), its history
+   read from the chains by the key in the link, as from a server that offers none; a server counts the devices whose
+   chains it holds among those whose packs it carries; and two first uses of the sealed repository at once share one
+   `init` (the second failed on git's lock). Still open: what a member said in the clear is known only while the server
+   runs (0832), so a server restarted since keeps that copy for good. The phone's join then waited empty: it had been
+   under 1 GB free for a moment as it joined, and the room a chain may bring was that moment's, measured only by a
+   fetch of branches, which a sealed workspace's server never answers; every chain was refused while the app ran, said
+   as the server's fault. Mended: the room measured at each fetch of chains, and said as this device's. Its history then
+   waited on the workspace's policy, which its commits named and only the Mac could answer for, and came once the phone
+   was open while the Mac was on; meanwhile the phone showed an empty workspace and said nothing but a passing note, as
+   it opened. Mended in part: while a copy waits for its history (0846) its host says why (the disk all but full; the
+   policy, the devices named whose work waits on it; connected, its history coming; or no device online that has it),
+   and the app says it under the workspace's name, in a band that stays until it has come, and on its row in the menu
+   of workspaces (`ConnectionInfo.waiting`, shell.surfaces 2.7). Why its history waited on the policy at all, a
+   commit's trailer naming policy from before the workspace's fresh start (0712), is left to a record of its own (0898,
+   built: such policy is not waited for). Three gaps the stage left, mended after: a server restarted since sealing
+   keeps no plain copy for good, as a member's device whose latest work it holds sealed says back which of the server's
+   own plain heads that work holds (its own commits, nothing it did not know), and the server lets them go as it would
+   for heads said in the clear; a copy of one of your workspaces dials its servers where they take TCP, and waits for
+   your computers only a while where there is a server (0789); and a copy waiting for its history begins no new
+   document, whose text would be written into the workspace once the history came (0846). And a fourth: a server that
+   let go of its plain history kept its objects for good, as only a fetch or a commit packs a store anew and such a
+   server makes neither (App Testing's, 6,336 objects, 18 MB, with no ref; its index still listing 422 files, and their
+   files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, once each run and after
+   each let-go, the server takes what the index still lists out of the folder and the index, then every object and the
+   reflogs (`dropUnreached`). Where some other ref is left, nothing is taken.
+   From the Mac's log the same day (the Issues review): another device's chain refused at every fetch, "not a
+   fast-forward of what is held, nor a whole pack", eight times since the morning. A device writes on its whole pack at
+   once, so a holder that missed the moment the whole pack was the tip is offered it only with packs on it: neither a
+   fast-forward nor whole at its tip, refused until the next whole pack happened to be the tip as it fetched. Mended: a
+   chain whose own line (its first parents) comes down to a whole pack of that device numbered past what is held is
+   taken as that whole pack would be; one no newer is a fork (item 8), refused, its numbers and first commit said. A tip
+   refused for what it is (a fork, or a commit not a sealed pack of that device) is fetched no more while the app runs;
+   one refused for whose it is, the room, or a fetch broken off is asked again.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

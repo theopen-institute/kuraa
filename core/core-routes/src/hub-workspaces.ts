@@ -22,11 +22,23 @@ export interface JoinStatus {
 }
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
+/**
+ * Why a copy waiting for its history (0846) waits: the disk all but full (`room`); the workspace's policy, held by the
+ * devices named (`policy`); connected, its history coming (`arriving`); or no device online that has it (`devices`).
+ */
+export interface HistoryWait {
+  why: 'room' | 'policy' | 'arriving' | 'devices';
+  /** For `policy`: the devices whose being online would bring it, by name. */
+  from?: string[];
+}
+
 export interface HubWorkspace {
   id: string;
   name: string;
   /** Its folder, on the hub's computer: told only where this is the hub's owner (0047). */
   path?: string;
+  /** Its folder as the device's files app shows it, where its path would mean nothing (a phone's: On My iPhone › Kuraa › Notes). */
+  shownAt?: string;
   /** It syncs with other devices. */
   peers: boolean;
   /** Why it is not open, if it is not. */
@@ -41,6 +53,8 @@ export interface HubWorkspace {
   cloud?: string;
   /** A copy that holds none of the workspace's history yet, and waits for it: nothing is written in it meanwhile (0846). */
   awaiting?: true;
+  /** While `awaiting`: why, as far as this device can tell (the trial of 0868, 2026-12-18). */
+  waits?: HistoryWait;
   /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
   workspace?: string;
   /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */
@@ -64,6 +78,8 @@ export interface HubList {
   folder?: string;
   /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
   newer?: true;
+  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
+  trash?: boolean;
 }
 
 /** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */

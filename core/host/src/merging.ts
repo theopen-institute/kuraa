@@ -45,7 +45,12 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 10: two names one disk takes for one (the same but for case or Unicode form), one of them new on a side: the one
 //    the first side has keeps its name, the other goes beside it (0832, sameOnSomeDisk).
 // 11: words both sides put in at one place, one side with more beside them, put in once, not a conflict (0851).
-export const MERGE_VERSION = 11;
+// 12: words one side's version holds whole, with more of its own (more than half its words the other's), the longer's,
+//    where there were words before too (0892); and in a document (Pandoc's merge 2), an emptied document deleted, not
+//    changed, and blocks both sides put in at one place both kept, beside each other.
+// 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
+//    anchor: a change both made alike taken once, not twice (0894).
+export const MERGE_VERSION = 13;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -59,8 +64,14 @@ export const MERGE_VERSION = 11;
  * peers.ts, 0038). Which git a device runs is no part of it (0222): git only
  * stores the objects.
  */
-export function mergeSignature(types: DocumentType[]): string {
-  const said = (t: DocumentType) => `${t.id}@${t.mergeVersion ?? t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
+export function mergeSignature(types: DocumentType[], reads?: Readonly<Record<string, string>>): string {
+  // `reads` (0888): files a workspace has a type read whatever else claims them (extension → type id), which it then
+  // merges as its own: said after that type.
+  const also = (t: DocumentType) => {
+    const exts = Object.entries(reads ?? {}).filter(([, id]) => id === t.id).map(([e]) => e).sort(byCodeUnit);
+    return exts.length ? `+${exts.join('+')}` : '';
+  };
+  const said = (t: DocumentType) => `${t.id}@${t.mergeVersion ?? t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}${also(t)}`;
   return [`merge@${MERGE_VERSION}`, ...types.map(said).sort(byCodeUnit)].join(' ');
 }
 

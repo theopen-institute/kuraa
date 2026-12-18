@@ -1,0 +1,291 @@
+{
+  "feature-kit": {
+    "points": {},
+    "served": {}
+  },
+  "host-kit": {
+    "points": {
+      "kuraa.host": "6.5",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.2",
+      "kuraa.host.downloads": "1.2",
+      "kuraa.linked-documents": "1.0",
+      "kuraa.workspace-index": "1.0",
+      "kuraa.runs": "1.0",
+      "kuraa.rendered": "1.0",
+      "kuraa.document-types": "1.0",
+      "kuraa.workspaces": "1.0",
+      "kuraa.compile-folder": "1.0",
+      "kuraa.new-document": "1.0",
+      "kuraa.send-back": "1.0",
+      "kuraa.moved-in": "1.0",
+      "kuraa.draft-text": "1.0",
+      "kuraa.render-links": "1.0",
+      "kuraa.outside-links": "1.0",
+      "kuraa.folder-text": "1.0",
+      "kuraa.commit-line": "1.0",
+      "kuraa.backup-kinds": "1.2",
+      "kuraa.notices": "1.0"
+    },
+    "served": {
+      "kuraa.host": [
+        "5.0"
+      ]
+    }
+  },
+  "page-kit": {
+    "points": {
+      "kuraa.page": "6.1",
+      "kuraa.page.files": "1.4",
+      "kuraa.page.window": "1.2",
+      "kuraa.drag": "1.0",
+      "shell.surfaces": "2.7",
+      "editor.footer": "1.0",
+      "shown.places": "1.0",
+      "shown.view": "1.3",
+      "kuraa.file-marks": "1.1",
+      "shell.menus": "2.2",
+      "shell.settings": "1.1",
+      "shell.tabs": "2.2",
+      "shell.document-surface": "1.1",
+      "shell.views": "1.3",
+      "shell.popup-menus": "1.0",
+      "shell.citing": "1.0",
+      "shell.search": "1.0",
+      "shell.open-link": "1.0",
+      "shell.folder-text": "1.0",
+      "shell.theme-editor": "1.3",
+      "kuraa.documents": "1.0",
+      "kuraa.renders": "1.1",
+      "kuraa.tools": "1.0",
+      "kuraa.code": "1.2",
+      "kuraa.publications": "1.0",
+      "kuraa.sync-state": "1.1",
+      "kuraa.rooms": "2.0",
+      "kuraa.formats": "2.1",
+      "kuraa.blocks": "1.2",
+      "kuraa.backups": "1.1"
+    },
+    "served": {
+      "kuraa.page": [
+        "5.0"
+      ],
+      "kuraa.rooms": [
+        "1.0"
+      ],
+      "kuraa.formats": [
+        "1.1"
+      ],
+      "shell.providers": [
+        "1.0"
+      ],
+      "shell.tabs": [
+        "1.0"
+      ],
+      "shell.surfaces": [
+        "1.2"
+      ],
+      "shell.menus": [
+        "1.0"
+      ]
+    }
+  },
+  "theme-kit": {
+    "points": {
+      "kuraa.theme": "1.13",
+      "kuraa.style": "1.0",
+      "kuraa.export-style": "1.0"
+    },
+    "served": {}
+  },
+  "language-kit": {
+    "points": {
+      "kuraa.language": "1.0"
+    },
+    "served": {}
+  },
+  "platform-kit": {
+    "points": {
+      "platform.spelling": "1.0",
+      "platform.speech": "1.2",
+      "platform.save": "1.0",
+      "platform.share": "1.0",
+      "platform.open": "1.0",
+      "platform.menuBar": "1.1",
+      "platform.pick": "1.0",
+      "platform.popupMenus": "1.3",
+      "platform.haptics": "1.0",
+      "platform.device": "1.0",
+      "platform.notify": "1.3",
+      "platform.links": "1.0",
+      "platform.searchIndex": "1.1",
+      "platform.keyStore": "1.3",
+      "platform.wake": "1.0",
+      "platform.dragOut": "1.0",
+      "platform.trash": "1.0",
+      "platform.bookmarks": "1.0",
+      "platform.onnx": "1.0"
+    },
+    "served": {}
+  },
+  "prosemirror-kit": {
+    "points": {
+      "kuraa.prosemirror": "1.8"
+    },
+    "served": {}
+  },
+  "format-kit": {
+    "points": {
+      "kuraa.format": "4.12",
+      "kuraa.block": "1.2"
+    },
+    "served": {}
+  },
+  "run-kit": {
+    "points": {
+      "kuraa.run.engines": "1.1",
+      "kuraa.run.environments": "1.0",
+      "kuraa.run.tools": "1.0",
+      "kuraa.run.renderers": "1.1"
+    },
+    "served": {}
+  },
+  "text-type": {
+    "points": {},
+    "served": {}
+  },
+  "editor": {
+    "points": {
+      "editor.plugins": "1.2",
+      "editor.overTitle": "1.1",
+      "editor.underTitle": "1.0",
+      "editor.embed": "1.0"
+    },
+    "served": {}
+  },
+  "annotations": {
+    "points": {
+      "annotations.kinds": "1.0"
+    },
+    "served": {}
+  },
+  "coding": {
+    "points": {
+      "coding.codebook": "1.3",
+      "coding.scopes": "1.0",
+      "coding.links": "1.0"
+    },
+    "served": {}
+  },
+  "compile": {
+    "points": {},
+    "served": {}
+  },
+  "details": {
+    "points": {},
+    "served": {}
+  },
+  "devices": {
+    "points": {
+      "devices.kinds": "1.2",
+      "devices.connections": "1.0",
+      "devices.devices": "1.2",
+      "devices.pdf-links": "1.0"
+    },
+    "served": {}
+  },
+  "files": {
+    "points": {
+      "files.rows": "1.0"
+    },
+    "served": {}
+  },
+  "format-pandoc": {
+    "points": {
+      "format-pandoc.extension": "1.0",
+      "format-pandoc.page": "1.0",
+      "format-pandoc.callouts": "1.0"
+    },
+    "served": {}
+  },
+  "import": {
+    "points": {
+      "import.sources": "1.0",
+      "import.plans": "1.0"
+    },
+    "served": {}
+  },
+  "inspector": {
+    "points": {
+      "inspector.sections": "1.0"
+    },
+    "served": {}
+  },
+  "graph": {
+    "points": {
+      "graph.groups": "1.0"
+    },
+    "served": {}
+  },
+  "library": {
+    "points": {
+      "library.references": "1.0",
+      "library.citing": "1.0",
+      "library.drafts": "1.0"
+    },
+    "served": {}
+  },
+  "links": {
+    "points": {},
+    "served": {}
+  },
+  "onetext": {
+    "points": {
+      "onetext.seams": "1.0"
+    },
+    "served": {}
+  },
+  "read-aloud": {
+    "points": {
+      "read-aloud.voices": "1.1",
+      "read-aloud.speech": "1.1"
+    },
+    "served": {}
+  },
+  "references": {
+    "points": {
+      "references.sources": "1.0",
+      "references.libraries": "1.0"
+    },
+    "served": {}
+  },
+  "search": {
+    "points": {
+      "search.properties": "1.0"
+    },
+    "served": {}
+  },
+  "sets": {
+    "points": {},
+    "served": {}
+  },
+  "sites": {
+    "points": {
+      "sites.kinds": "1.0",
+      "sites.connections": "1.0"
+    },
+    "served": {}
+  },
+  "shapes": {
+    "points": {
+      "shapes.definitions": "1.1",
+      "shapes.workspace": "1.1",
+      "shapes.set-aside": "1.0"
+    },
+    "served": {}
+  },
+  "feature-ui": {
+    "points": {},
+    "served": {}
+  }
+}

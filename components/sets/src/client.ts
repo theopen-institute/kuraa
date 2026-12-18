@@ -10,20 +10,22 @@
 // class it draws starting "sets-", its inspector section's fields too). A list's rows are dragged with the page's
 // drags (`ctx.drag`: items carrying the list's own data and their file's drag, sticky targets by their edges, `onDrag`
 // to show the row dragged), never a copy of Pragmatic drag and drop of its own. A document's start is read by its
-// type's meaning (reading.ts: `semantics`, `header.body`). tools/component-test/test/sealed.test.ts builds and
+// type's meaning (reading.ts: `semantics`, `header.body`). dev/tools/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import SetSection from './SetSection.vue';
 import SetUnderTitle from './SetUnderTitle.vue';
-import SetView from './SetView.vue';
 import { SAVE_SET, UNSET } from './routes.js';
 import { SET_FILE } from './set.js';
 import { forget, load, madeHere, sets, setKnown } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const SetView = defineAsyncComponent(() => import('./SetView.vue'));
 
 /** A list: three lines, each with a box before it. */
 const LIST = { paths: ['M2.5 3.5h2v2h-2z', 'M2.5 7h2v2h-2z', 'M2.5 10.5h2v2h-2z', 'M6.5 4.5h7', 'M6.5 8h7', 'M6.5 11.5h7'] };

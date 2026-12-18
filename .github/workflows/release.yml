@@ -30,7 +30,9 @@
 #           publish does not wait for it
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
-#           at the latest published release); then brings origin's main to the
+#           at the latest published release). First Kuraa Notes' release, where
+#           its Mac app is in it, and the newest Kuraa Notes appcast put in the
+#           draft, as notes-appcast.xml (0887); then brings origin's main to the
 #           release commit (0476: a fast-forward, else a merge), and deletes
 #           candidate/<tag>, done with (main here gets it by merge-to-main from the
 #           candidate's branch). If a build fails, the draft stays a draft, and
@@ -40,24 +42,25 @@
 #
 # Kuraa Notes (0601) is released with it, at its version, as a release of its own
 # here, notes-v<version> (0636), where it changed since its last
-# (scripts/notes-changed.mjs); else not at all:
+# (dev/scripts/notes-changed.mjs); else not at all:
 #
 #   notes   whether it changed
 #   notes-draft  a draft release for it, never the latest (installed apps and
 #           servers look at the latest), with the notes' "## Kuraa Notes"
-#           section (scripts/release-notes-part.mjs), which Kuraa's leave out
+#           section (dev/scripts/release-notes-part.mjs), which Kuraa's leave out
 #   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
 #           added to its draft; and its appcast, what installed copies update
 #           from (0872), signed with the updater key, added beside it
 #   notes-ios  the iPhone app, sent to App Store Connect for TestFlight once
-#           Kuraa's release is published (0758); notes-publish does not wait for it
-#   notes-publish  its draft, once Kuraa's is published; its tag is made then,
-#           on the release commit; then the appcast put where installed copies
-#           look, the notes-updates release, which never moves
+#           Kuraa's release is published (0758)
 #
-# Kuraa's publish waits for none of them: a failure of Kuraa Notes holds back no
-# release of Kuraa. Its draft stays a draft, without its tag, so the next release
-# of Kuraa releases it (it has still changed since its last).
+# Kuraa's publish publishes Kuraa Notes' release, its tag made then on the release
+# commit, and puts the newest Kuraa Notes appcast in Kuraa's release (0887), where
+# installed copies of Kuraa Notes look, under releases/latest, as Kuraa's look for
+# latest.json. So it waits for notes-mac to end, but not for it to pass: a failure
+# of Kuraa Notes holds back no release of Kuraa. Its draft stays a draft, without
+# its tag, so the next release of Kuraa releases it (it has still changed since its
+# last), and Kuraa's release carries the last appcast that was published.
 #
 # Each release is one deployment to the `release` environment, which says how it
 # stands: made in progress by draft (linking to this run), and again by a re-run's jobs, a success once publish
@@ -127,7 +130,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
-          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
       # Made once, here: the three builds each add to it, rather than each making one.
       - name: A draft release for the tag
@@ -144,7 +147,7 @@ jobs:
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
             # From a file, not a pipe: the script read its input at once, and a pipe not yet written to failed it (EAGAIN, v0.26.5).
-            node scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
+            node dev/scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
           fi
           if [ -s notes.md ]; then generated=(); printf '\n' >> notes.md; else generated=(--generate-notes); fi
           # Which file to download (0852), below the notes, just above the files themselves. (With GitHub's notes, above
@@ -381,7 +384,7 @@ jobs:
           : > "$RUNNER_TEMP/notes.md"
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/notes.md"
+            node dev/scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/notes.md"
           fi
       # Earlier releases' notes, each from its tag as above (0296): a copy several releases behind shows them all. The
       # merge keeps the older ones, not pre-releases, newest first, 20 at most.
@@ -393,7 +396,7 @@ jobs:
           git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
             [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
             git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/history/$tag.md"
+            node dev/scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/history/$tag.md"
           done
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
@@ -503,7 +506,7 @@ jobs:
           KURAA_UPDATES: github:${{ github.repository }}
           SERVER_PUBLIC_KEY: ${{ needs.server-key.outputs.public }}
           KURAA_SIGNER_BUILDS: signer
-        run: node scripts/build-server.mjs
+        run: node dev/scripts/build-server.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server
@@ -597,8 +600,12 @@ jobs:
   # release that is not published (a build failed) sends nothing to TestFlight either.
   # Without the certificate in the environment's secrets, it sends nothing and says so. A re-run of a job that sent
   # the build is refused by App Store Connect (one build number, once): give the release a new version instead.
+  # Its condition says what it waits for: without one, GitHub's success() asks it of every job before it, publish's
+  # needs too, so a failed Kuraa Notes job (notes-mac, which publish waits for but goes on without) skipped it, and
+  # v0.33.2 reached TestFlight only by hand.
   ios:
     needs: [tag, publish]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.publish.result == 'success' }}
     environment:
       name: release
       deployment: false
@@ -712,8 +719,12 @@ jobs:
           v=$(node -p "require('./apps/tauri/package.json').version")
           echo "**iOS:** Kuraa $v ($(git rev-list --count HEAD)) sent to App Store Connect; in TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
 
+  # Once everything of Kuraa's is in the draft, and notes-mac has ended, passed or not (0887): Kuraa Notes' jobs are
+  # among its needs so that its release, and its appcast, are ready before Kuraa's is published, and are not what holds
+  # it back.
   publish:
-    needs: [tag, draft, build, manifests, server-sign]
+    needs: [tag, draft, build, manifests, server-sign, notes, notes-draft, notes-mac]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.build.result == 'success' && needs.manifests.result == 'success' && needs.server-sign.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -721,6 +732,38 @@ jobs:
       contents: write
       deployments: write
     steps:
+      # Kuraa Notes' release, where its Mac app is in it (notes-mac passed), published before Kuraa's: the appcast below
+      # names its zip, which must be there once installed copies are told of it. Never the latest, which stays Kuraa's;
+      # its tag, notes-<tag>, made now, on the release commit: the next release compares with it. Failing, Kuraa's is
+      # published all the same, and the next release releases it.
+      - name: Kuraa Notes' release, published first
+        if: needs.notes-mac.result == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "notes-$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          echo "**Kuraa Notes:** $(gh release view "notes-$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url) published." >> "$GITHUB_STEP_SUMMARY"
+      # Where installed copies of Kuraa Notes for Mac look (0887): notes-appcast.xml in Kuraa's latest release
+      # (apps/tauri/scripts/release-names.mjs), as Kuraa's look for latest.json there. The appcast of the newest
+      # published Kuraa Notes release that has one: this one's, just published, where notes-mac made one; else the last
+      # one's, carried forward, so that each Kuraa release has it. Put in the draft, as a published release takes no
+      # file (GitHub's immutable releases). Not for a pre-release, which is never the latest.
+      - name: The newest Kuraa Notes appcast, in the draft
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$TAG" in *-*) echo "A pre-release: no Kuraa Notes appcast, as it is never the latest."; exit 0 ;; esac
+          newest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select((.tag_name | startswith("notes-v")) and (.draft | not) and (.prerelease | not) and any(.assets[]; .name == "appcast.xml")) | .tag_name' | sort -V | tail -1)
+          if [ -z "$newest" ]; then
+            echo "::warning::No published Kuraa Notes release has an appcast: installed copies of Kuraa Notes are told of none in $TAG."
+            exit 0
+          fi
+          gh release download "$newest" --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/appcast.xml" "$RUNNER_TEMP/notes-appcast.xml"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/notes-appcast.xml"
+          echo "**Kuraa Notes:** installed copies are told of ${newest#notes-v} (notes-appcast.xml, from $newest)." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -729,7 +772,7 @@ jobs:
       # release starts by pushing main, 0416, and its candidate starts there), else a merge of it into main (main pushed
       # again since, by the next release starting). With the owner's token where there is one (0452's, which may push
       # where the workflow's may not). Moved with the owner's token, main's CI starts (0478), and the fast-forward is the
-      # released commit, which Check, Tauri, Browsers and iOS skip there as on its candidate (scripts/version-only.mjs
+      # released commit, which Check, Tauri, Browsers and iOS skip there as on its candidate (dev/scripts/version-only.mjs
       # --released, 0725); a merge is tested, as it joins the release with what main has had since.
       - name: Main brought to the release
         env:
@@ -764,7 +807,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=success -f environment_url="$url" -f log_url="$RUN" -f description="Kuraa ${TAG#v} published" > /dev/null
 
   # Kuraa Notes (0601, 0636): whether it changed since its last release, the newest notes-v<version> tag in the release
-  # commit's history (scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
+  # commit's history (dev/scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
   # the history and its tags; the packages installed, as esbuild reads them to say what the bundle is made of.
   notes:
     needs: tag
@@ -786,11 +829,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Whether Kuraa Notes changed
         id: changed
-        run: node scripts/notes-changed.mjs
+        run: node dev/scripts/notes-changed.mjs
 
-  # Its release, a draft until notes-publish: titled "Kuraa Notes <version>", its tag notes-<tag> made on the release
-  # commit once published, and never the latest release (installed copies of Kuraa, and servers, take the latest as
-  # theirs). Its notes the "## Kuraa Notes" section of the release's (scripts/release-notes-part.mjs), then what it was
+  # Its release, a draft until publish publishes it, before Kuraa's (0887): titled "Kuraa Notes <version>", its tag
+  # notes-<tag> made on the release commit once published, and never the latest release (installed copies of Kuraa, and
+  # servers, take the latest as theirs). Its notes the "## Kuraa Notes" section of the release's (dev/scripts/release-notes-part.mjs), then what it was
   # released with and where to get it. A re-run keeps a draft there.
   notes-draft:
     needs: [tag, notes]
@@ -804,7 +847,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
-          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
       - name: A draft release for Kuraa Notes
         env:
@@ -825,7 +868,7 @@ jobs:
           : > part.md
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
-            node scripts/release-notes-part.mjs notes < tagged.md > part.md
+            node dev/scripts/release-notes-part.mjs notes < tagged.md > part.md
           fi
           {
             if [ -s part.md ]; then cat part.md; echo; fi
@@ -840,8 +883,8 @@ jobs:
   # signed with the Developer ID (the hardened runtime) and notarized, as Kuraa's desktop app is; zipped (ditto keeps
   # its links and signature) and added to its draft. Apple silicon alone, as its addons are. It updates itself (0872)
   # where the environment holds the updater key (NOTES_UPDATER_PUBKEY, a variable, and NOTES_UPDATER_PRIVATE_KEY, a
-  # secret: Sparkle's generate_keys made them): the app is built to look at the notes-updates release's appcast, and
-  # the appcast naming this version, signed with the key, is added to the draft, for notes-publish to put there.
+  # secret: Sparkle's generate_keys made them): the app is built to look at notes-appcast.xml in the latest release, and
+  # the appcast naming this version, signed with the key, is added to the draft, for publish to put there (0887).
   notes-mac:
     needs: [tag, notes-draft]
     environment:
@@ -921,7 +964,7 @@ jobs:
       # The appcast (0872): one item, this version's zip in its release, signed with the updater key by Sparkle's own
       # tool (the version the app carries, Package.swift's, fetched and checked against its hash), with the "## Kuraa
       # Notes" section of the release's notes as the update shows them (0262; rendered by GitHub). Added to the draft:
-      # notes-publish puts it where installed copies look once the release is published. Not for a pre-release, which
+      # publish puts it in Kuraa's release, where installed copies look, once it is published. Not for a pre-release, which
       # installed copies never update to, as Kuraa's never do.
       - name: The appcast, signed, added to its draft
         if: env.KURAA_NOTES_UPDATES != ''
@@ -948,23 +991,29 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
-            node scripts/release-notes-part.mjs notes < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/part.md"
+            node dev/scripts/release-notes-part.mjs notes < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/part.md"
             if [ -s "$RUNNER_TEMP/part.md" ]; then
               gh api /markdown -f mode=gfm -f context="$GITHUB_REPOSITORY" -F text=@"$RUNNER_TEMP/part.md" > "appcast/${zip%.zip}.html"
             fi
           fi
           printf '%s' "$NOTES_UPDATER_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/notes-$TAG/" --link "https://github.com/$GITHUB_REPOSITORY/releases/tag/notes-$TAG" --embed-release-notes appcast
+          # Named after the feed the app looks at (notes-appcast.xml since 0887: generate_appcast reads the app's SUFeedURL),
+          # but the Notes release holds it as appcast.xml, as publish and the releases before look for it (v0.33.2's run
+          # uploaded appcast/appcast.xml, which was not there, and Kuraa Notes 0.33.2 stayed a draft).
+          [ -f appcast/appcast.xml ] || mv appcast/notes-appcast.xml appcast/appcast.xml
           gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber appcast/appcast.xml
-          echo "**Kuraa Notes (Mac):** appcast.xml, signed, added to notes-$TAG; notes-publish puts it in notes-updates." >> "$GITHUB_STEP_SUMMARY"
+          echo "**Kuraa Notes (Mac):** appcast.xml, signed, added to notes-$TAG; publish puts it in $TAG, as notes-appcast.xml." >> "$GITHUB_STEP_SUMMARY"
 
   # The iPhone app (apps/notes-ios/build.mjs), archived for the App Store and sent to App Store Connect, where TestFlight
   # takes it, as Kuraa's iPhone app is (the ios job above): signed by hand with the same Apple Distribution certificate,
   # and an App Store profile for org.kuraa.notes the owner made (NOTES_APP_STORE_PROFILE); xcodebuild sends it as it
   # exports. Its build number the release commit's count of commits. Without the certificate or the profile in the
-  # environment's secrets, it sends nothing and says so. Not needed by notes-publish. Once Kuraa's release is published,
+  # environment's secrets, it sends nothing and says so. Not needed by publish. Once Kuraa's release is published,
   # as the ios job (0758): it syncs through the same servers.
   notes-ios:
     needs: [tag, notes-draft, publish]
+    # What it waits for, said, as the ios job's: not every job before it, so notes-mac's failure does not skip it.
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.notes-draft.result == 'success' && needs.publish.result == 'success' }}
     environment:
       name: release
       deployment: false
@@ -1061,41 +1110,6 @@ jobs:
       - name: Said in the run's summary
         if: env.NOTES_IOS_SKIP != '1'
         run: echo "**Kuraa Notes (iPhone):** ${TAG#v} ($(git rev-list --count HEAD)) sent to App Store Connect; in TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
-
-  # Its draft published once Kuraa's is (publish) and its Mac app is in it; not the latest release, which stays Kuraa's.
-  # Its tag, notes-<tag>, is made now, on the release commit: the next release compares with it.
-  notes-publish:
-    needs: [tag, publish, notes-draft, notes-mac]
-    runs-on: ubuntu-latest
-    env:
-      TAG: ${{ needs.tag.outputs.tag }}
-    permissions:
-      contents: write
-    steps:
-      - name: Publish Kuraa Notes' release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release edit "notes-$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
-          echo "**Kuraa Notes:** $(gh release view "notes-$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url) published." >> "$GITHUB_STEP_SUMMARY"
-      # Where installed copies look (0872): the appcast notes-mac signed, in the notes-updates release, whose address
-      # never changes (Kuraa Notes' releases are never the latest, so releases/latest cannot be theirs). Made the first
-      # time, on the release commit; after that only its appcast.xml is replaced. Now, with the release published: the
-      # appcast names a file of it. No appcast in the draft (built without the key, or a pre-release): nothing.
-      - name: The appcast, where installed copies look
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          if ! gh release download "notes-$TAG" --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$RUNNER_TEMP" 2> /dev/null; then
-            echo "No appcast in notes-$TAG: installed copies are not told of this release."
-            exit 0
-          fi
-          if ! gh release view notes-updates --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create notes-updates --repo "$GITHUB_REPOSITORY" --target "$SHA" --latest=false --title "Kuraa Notes updates" --notes "Where installed copies of Kuraa Notes for Mac look for a newer version: appcast.xml, below, names the latest release, and is replaced with each. Nothing here is for downloading; the *Kuraa Notes* releases are."
-          fi
-          gh release upload notes-updates --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/appcast.xml"
-          echo "**Kuraa Notes:** installed copies update to ${TAG#v} (appcast.xml in notes-updates)." >> "$GITHUB_STEP_SUMMARY"
 
   # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft). Kuraa
   # Notes' jobs are not among those: a failure of theirs leaves Kuraa's release as it is.

@@ -57,7 +57,7 @@ describe('what keeps a workspace from syncing', () => {
 
   it('says a server long behind, not one a moment behind, and one out of space', () => {
     expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 2 * MIN })]), [], NOW)).toEqual([]);
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv has not taken in your work since /)]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv has been missing some of your work since /)]);
     expect(syncTrouble(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), [], NOW)).toEqual(['The server srv has stopped taking in work: its disk is nearly full.']);
   });
 
@@ -76,6 +76,16 @@ describe('what keeps a workspace from syncing', () => {
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 2 * MIN }), [], NOW)).toEqual([]);
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), [], NOW)).toEqual([S.syncTrouble.keyAwaited]);
     expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), []), NOW)).toBe('delayed');
+  });
+
+  it('says work held back for part of the policy once it has waited a while with someone to ask (0899, R2)', () => {
+    const waits = (since: number | null) => ({ policyWaits: [{ what: 'main', from: 'phone', since }] });
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], waits(null)), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], waits(NOW - 2 * MIN)), [], NOW)).toEqual([]);
+    const said = syncTrouble(peers([device({ name: 'srv', server: true })], waits(NOW - 20 * MIN)), [], NOW);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('Work from phone on main has waited since');
+    expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], waits(NOW - 20 * MIN)), []), NOW)).toBe('delayed');
   });
 
   it('says a device removed, and nothing of its devices then', () => {

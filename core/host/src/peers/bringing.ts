@@ -18,6 +18,7 @@ import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';
 import { isHexKey } from './shapes.js';
+import { PolicyWaiting, type PolicyWait } from './policyWaiting.js';
 import { decodeLink } from './invite.js';
 import { awaitingHistory } from '../base/historyAwaited.js';
 import type { MemberRecord } from './records.js';
@@ -171,7 +172,8 @@ export class Bringing {
    */
   private knownFrom(known: Set<string>, device: string | null): Set<string> {
     const unheld = device ? this.unheld.get(device) : undefined;
-    return unheld?.size ? new Set([...known, ...unheld]) : known;
+    const givenUp = this.policyWaiting.givenUp;
+    return unheld?.size || givenUp.size ? new Set([...known, ...(unheld ?? []), ...givenUp]) : known;
   }
 
   /** Commits' verdicts, kept between gates (gate.ts, GateContext.cache). */
@@ -197,12 +199,40 @@ export class Bringing {
     }
   }
 
-  /** Ask a device for the policy operations its commits name that this one lacks; those it does not hold, it says (unheld). */
-  private askFor(link: PeerLink, ops: string[]): void {
-    const unheld = this.unheld.get(link.key);
-    // People waited for (0121) are not operations to ask for: their joins come with the records.
-    const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
-    if (ask.length) link.send({ type: 'ops', ids: ask });
+  /**
+   * Ask every device connected for the policy operations some work names that this device lacks (0899, R2: the policy
+   * travels with the records, and any device holding them brings them); the one whose work it is says which it does
+   * not hold (unheld). Whether any was asked.
+   */
+  private askFor(ops: string[]): boolean {
+    let asked = false;
+    for (const link of this.node.links.values()) {
+      if (!link.accepted) continue;
+      const unheld = this.unheld.get(link.key);
+      // People waited for (0121) are not operations to ask for: their joins come with the records.
+      const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
+      if (!ask.length) continue;
+      link.send({ type: 'ops', ids: ask });
+      asked = true;
+    }
+    return asked;
+  }
+
+  /**
+   * Work from a device waits for policy operations (WaitingForPolicy): asked for from every device connected, noted
+   * for Health (policyWaits), said once; and past the limit of waiting while some device was there to ask, given up
+   * on, said so: the work is judged at its next try by the policy held here, refused where that policy does not allow
+   * it (0899, R2).
+   */
+  private waitFor(key: string, what: string, from: { key: string; name: string }, ops: string[]): void {
+    const asked = this.askFor(ops);
+    const { first, gaveUp } = this.policyWaiting.waiting(key, what, from.key, ops, asked);
+    const work = what === 'space' ? 'work in a space' : `work on ${what}`;
+    const short = (list: string[]) => list.map((o) => o.slice(0, 8)).join(', ');
+    if (gaveUp.length) {
+      this.host.log(`peers: ${from.name}'s ${work} has waited an hour for policy operations no device connected holds (${short(gaveUp)}): judged by the policy held here`);
+      this.retryNow();
+    } else if (first) this.host.log(`peers: ${from.name}'s ${work} is waiting for the workspace's policy (${short(ops)})`);
   }
 
   /** The policy, people and cutoffs work is judged by, worked out once for each set of records (0071); null: no policy. */
@@ -233,7 +263,7 @@ export class Bringing {
   }
 
   /** The policy operations the commits `theirs` brings to `ours` name and this device lacks (gate.ts, policyWaits). */
-  private async policyWaits(ours: string | null, theirs: string, device: string): Promise<string[]> {
+  private async lackedBy(ours: string | null, theirs: string, device: string): Promise<string[]> {
     const ctx = await this.gateContext();
     return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device)) : [];
   }
@@ -268,8 +298,21 @@ export class Bringing {
     }
   }
 
-  /** Work held back until the policy it names has come: tried again shortly (gate.ts). */
-  private readonly waitingForPolicy = new Set<string>();
+  /** Work held back until the policy it names has come: tried again shortly (gate.ts), and given up on past a limit (0899, R2). */
+  private readonly policyWaiting = new PolicyWaiting();
+
+  /**
+   * The devices whose work waits for the workspace's policy, by key: for a copy still waiting for its history, the
+   * devices whose being online would bring it (the trial, 2026-12-18).
+   */
+  policyWaitsOn(): string[] {
+    return this.policyWaiting.devices();
+  }
+
+  /** The work that waits for the workspace's policy, as it stands (0899, R2: said by Health). */
+  policyWaits(): PolicyWait[] {
+    return this.policyWaiting.list();
+  }
 
   /**
    * Whether this device has every branch the device says it has, as far as it
@@ -628,12 +671,12 @@ export class Bringing {
       }
       this.waiting.delete(key);
       this.notLeft(key);
-      const waits = await this.policyWaits(mine || null, oid, from.key);
+      const waits = await this.lackedBy(mine || null, oid, from.key);
       try {
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = from.key;
         const outcome = await this.host.bringSpace(turn, id, branch, oid).finally(() => void (this.bringing = null));
-        this.waitingForPolicy.delete(key);
+        this.policyWaiting.done(key);
         this.notBrought.delete(key);
         // A copy waiting for the spaces its person reads (0863): this one come.
         this.node.spaceBrought(id);
@@ -644,10 +687,7 @@ export class Bringing {
         return false;
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
-        // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.
-        if (from.link) this.askFor(from.link, e.heads);
-        if (!this.waitingForPolicy.has(key)) this.host.log(`peers: ${from.name}'s work in a space is ${e.message}`);
-        this.waitingForPolicy.add(key);
+        this.waitFor(key, 'space', from, e.heads);
         return true;
       }
     });
@@ -807,20 +847,17 @@ export class Bringing {
       let outcome;
       try {
         // Waiting for the policy is known before the room's edits are committed for it (0071).
-        const waits = await this.policyWaits(mine || null, oid, source.key);
+        const waits = await this.lackedBy(mine || null, oid, source.key);
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = source.key;
         outcome = await this.host.bringBranch(turn, branch, oid).finally(() => void (this.bringing = null));
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
-        // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.
-        if (source.link) this.askFor(source.link, e.heads);
         // The policy travels with the records, which come with every hello: soon (retryLater, retryNow).
-        if (!this.waitingForPolicy.has(`${from}/${branch}`)) this.host.log(`peers: ${from}'s work on ${branch} is ${e.message}`);
-        this.waitingForPolicy.add(`${from}/${branch}`);
+        this.waitFor(`${from}/${branch}`, branch, { key: source.key, name: from }, e.heads);
         return true;
       }
-      this.waitingForPolicy.delete(`${from}/${branch}`);
+      this.policyWaiting.done(`${from}/${branch}`);
       // A copy waiting for its history (0830): some of it come.
       this.node.historyBrought();
       if (branch === current && outcome.kind !== 'same') {

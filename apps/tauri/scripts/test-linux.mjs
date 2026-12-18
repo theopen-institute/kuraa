@@ -1,4 +1,4 @@
-// The Tauri app's desktop tests (tests/e2e/tauri.spec.ts) on Linux, from any
+// The Tauri app's desktop tests (dev/tests/e2e/tauri.spec.ts) on Linux, from any
 // computer with Podman: in a container (linux/Containerfile) with WebKitGTK and a
 // display of its own, the checkout copied in (as it is, uncommitted changes
 // too), installed, staged, built for the tests, and tested. What it builds and

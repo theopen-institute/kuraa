@@ -10,6 +10,6 @@ export default defineConfig({
   // The kernel is not published: what the contract takes from it (commentMarks, drawingText) is built into it.
   noExternal: [/^@kuraa-writer\/kernel(\/|$)/],
   external: ['which'],
-  // Declarations: scripts/contract-types.mjs, after.
+  // Declarations: dev/scripts/contract-types.mjs, after.
   clean: true,
 });

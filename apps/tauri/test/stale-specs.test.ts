@@ -1,4 +1,4 @@
-// node scripts/stale-specs.mjs (decision 0472), beside the release's tests as the repository's other tooling: run on a
+// node dev/scripts/stale-specs.mjs (decision 0472), beside the release's tests as the repository's other tooling: run on a
 // small repository made for the test, with sources, browser specs and their fixtures. A test id or class the specs look
 // for that the sources no longer have is stale, wherever the sources lost it; wording, where this checkout's change took
 // it out. What it cannot tell (an id made at run time, a library's class, a name looked for to be gone) it passes over.
@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
-const SCRIPT = resolve(import.meta.dirname, '../../../scripts/stale-specs.mjs');
+const SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/stale-specs.mjs');
 // Never the settings or hooks of whoever runs the tests, nor a repository it was started in.
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Sta Le', GIT_AUTHOR_EMAIL: 'stale@example.org', GIT_COMMITTER_NAME: 'Sta Le', GIT_COMMITTER_EMAIL: 'stale@example.org' };
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'KURAA_STALE_SPECS_BASE']) delete ENV[k];
@@ -35,8 +35,8 @@ const FILES: Record<string, string> = {
     "  saved: 'Saved',",
     '};',
   ].join('\n'),
-  'tests/e2e/fixtures/acme/client.mjs': "el.dataset.testid = 'acme-hello';\n",
-  'tests/e2e/files.spec.ts': [
+  'dev/tests/e2e/fixtures/acme/client.mjs': "el.dataset.testid = 'acme-hello';\n",
+  'dev/tests/e2e/files.spec.ts': [
     "test('files', async ({ page }) => {",
     "  await expect(page.getByTestId('files-list')).toBeVisible();",
     "  await page.getByTestId('file:notes.md').click();",
@@ -81,7 +81,7 @@ function edit(dir: string, path: string, from: string, to: string) {
   writeFileSync(join(dir, path), text.replace(from, to));
 }
 
-describe('scripts/stale-specs.mjs', () => {
+describe('dev/scripts/stale-specs.mjs', () => {
   it('passes specs that look for what the app has: ids made at run time, a fixture’s, a library’s class, what is looked for to be gone, text it typed', async () => {
     const dir = repository();
     const r = await run(dir, '--verbose');
@@ -99,11 +99,11 @@ describe('scripts/stale-specs.mjs', () => {
     git(dir, 'merge', '-q', 'change');
     const r = await run(dir);
     expect(r.status).toBe(1);
-    expect(r.said).toContain('tests/e2e/files.spec.ts:2: test id "files-list" is defined nowhere in the app’s sources');
-    expect(r.said).toContain('tests/e2e/files.spec.ts:10: class "code-out-na" is named nowhere in the app’s sources');
+    expect(r.said).toContain('dev/tests/e2e/files.spec.ts:2: test id "files-list" is defined nowhere in the app’s sources');
+    expect(r.said).toContain('dev/tests/e2e/files.spec.ts:10: class "code-out-na" is named nowhere in the app’s sources');
     expect(r.said).toContain('2 names the specs look for');
     // Said where it comes from, on its line or the one above: passed over.
-    edit(dir, 'tests/e2e/files.spec.ts', "  await expect(page.locator('td.code-out-na'))", "  // stale-specs: code-out-na is the R engine's own\n  await expect(page.locator('td.code-out-na'))");
+    edit(dir, 'dev/tests/e2e/files.spec.ts', "  await expect(page.locator('td.code-out-na'))", "  // stale-specs: code-out-na is the R engine's own\n  await expect(page.locator('td.code-out-na'))");
     expect((await run(dir)).said).toContain('1 name the specs look for');
   });
 
@@ -114,8 +114,8 @@ describe('scripts/stale-specs.mjs', () => {
     edit(dir, 'core/client/src/strings.ts', "'Saved'", "'Saved just now'");
     const r = await run(dir);
     expect(r.status).toBe(1);
-    expect(r.said).toContain('tests/e2e/files.spec.ts:12: wording "Add a device" has “add a device…”, which this change took out of core/client/src/strings.ts');
-    expect(r.said).toContain('tests/e2e/files.spec.ts:15: wording "Copy “Notes” here from MacBook" has');
+    expect(r.said).toContain('dev/tests/e2e/files.spec.ts:12: wording "Add a device" has “add a device…”, which this change took out of core/client/src/strings.ts');
+    expect(r.said).toContain('dev/tests/e2e/files.spec.ts:15: wording "Copy “Notes” here from MacBook" has');
     // 'Saved' is still a stretch of the new wording: no spec reads it anyway; and the typed text is the spec's own.
     expect(r.said).toContain('2 names the specs look for');
     // Committed, the same: the change is what this branch has since it left main.

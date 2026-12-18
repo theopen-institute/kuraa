@@ -10,14 +10,16 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "search-", beside feature-ui's common ones). Its host half imports the
-// kit, sets' contract (a set's columns, as search reads them) and its own libraries. tools/component-test/test/sealed.test.ts
+// kit, sets' contract (a set's columns, as search reads them) and its own libraries. dev/tools/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SEARCH, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
-import SavedPage from './SavedPage.vue';
-import SearchResults from './SearchResults.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const SavedPage = defineAsyncComponent(() => import('./SavedPage.vue'));
+const SearchResults = defineAsyncComponent(() => import('./SearchResults.vue'));
 
 export const searchClient = definePage('search', (ctx) => ({
   contributes: [

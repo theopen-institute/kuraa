@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedBefore, devicesWithBrowsers, identityHolder, type KeyRow } from '../src/yourDevices.js';
+import { devicesWithBrowsers, identityHolder, type KeyRow } from '../src/yourDevices.js';
 
 const key = (c: string) => c.repeat(64);
 const row = (k: string, name: string, o: Partial<KeyRow> = {}): KeyRow => ({ key: key(k), name, names: [], here: false, serverDevice: false, seen: null, ...o });
@@ -37,19 +37,6 @@ describe('your devices, each browser within its server’s row (0533)', () => {
     expect(devicesWithBrowsers([serverDevice, twin, safari]).map((r) => r.browsers.length)).toEqual([0, 0, 0]);
     // Said by your settings, the server device is known even so.
     expect(devicesWithBrowsers([serverDevice, twin, safari], { [key('d')]: key('f') }).map((r) => r.browsers.length)).toEqual([0, 1]);
-  });
-});
-
-describe('a device added before statements (0727)', () => {
-  it('is one of your other devices not stated, never this one or a server device, and keeps the mark in its row', () => {
-    expect(addedBefore({ thisComputer: false, stated: false })).toBe(true);
-    expect(addedBefore({ thisComputer: false, stated: true })).toBe(false);
-    // Not said either way (a host that does not say it): not marked.
-    expect(addedBefore({ thisComputer: false })).toBe(false);
-    expect(addedBefore({ thisComputer: true, stated: false })).toBe(false);
-    expect(addedBefore({ thisComputer: false, held: true, stated: false })).toBe(false);
-    const old = row('g', 'Old iPad', { before: true });
-    expect(devicesWithBrowsers([row('a', 'Mac', { here: true }), old]).map((r) => !!r.before)).toEqual([false, true]);
   });
 });
 

@@ -17,7 +17,7 @@ pnpm install
 ```
 
 `pnpm install` also fetches the pandoc (its WebAssembly build) and Typst's fonts that Markdown is
-rendered with, once per computer, into your cache folder (`node scripts/fetch-render-tools.mjs`
+rendered with, once per computer, into your cache folder (`node dev/scripts/fetch-render-tools.mjs`
 again if it was offline); Typst's own WebAssembly build is a dependency
 ([decisions 0107](../decisions/0107-rendering-without-podman.md),
 [0113](../decisions/0113-typst-sealed-in-webassembly.md)).
@@ -104,9 +104,9 @@ URL and token in the welcome, or later in **Settings…** (You).
 
 ```sh
 pnpm check       # lint (including the package dependency rules, and made files: below), typecheck, unit and host tests
-pnpm lint        # ESLint, then node scripts/lint-made.mjs: sizes from the scale, the shared lists, the authors' JSON Schemas,
+pnpm lint        # ESLint, then node dev/scripts/lint-made.mjs: sizes from the scale, the shared lists, the authors' JSON Schemas,
                  # the manifests' "may" as their scripts make them (0470); each says what writes it again; and the
-                 # browser specs' test ids, classes and wording, as the app has them (0472: node scripts/stale-specs.mjs)
+                 # browser specs' test ids, classes and wording, as the app has them (0472: node dev/scripts/stale-specs.mjs)
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
 
@@ -115,11 +115,11 @@ pnpm test:integration             # those: hosts, servers, real network connecti
 pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 pnpm compat                       # the kits against the last release's: what would break an old component
-pnpm compat --write               # compat/declarations/ written from the kits now (commit it with any kit change)
+pnpm compat --write               # contracts/compat/declarations/ written from the kits now (commit it with any kit change)
 ```
 
 **The kits' compatibility** ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7).
-`compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), and those
+`contracts/compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), and those
 of every other contract shared with components and published (the type of lines, the editor's and the components'
 `/contract`, feature-ui; their points those their manifests provide: [0808](../decisions/0808-every-published-contract-held-to-the-last-release.md)), as
 committed with them: a change to a kit's or a contract's declarations or points runs `pnpm compat --write` and commits the folder,
@@ -131,10 +131,10 @@ contract, every point offered must still be served, no type or run-time export m
 has its breaks told (`--strict` refuses them too). CI's Check workflow runs it on every push, and `pnpm release` asks it
 of the commit it releases against the last release (`--release <last> <commit>`, both as git has them).
 
-**The frozen test components** (§7). `tools/component-test/frozen/<kit>-<major>/` holds, for each kit with points, a
+**The frozen test components** (§7). `dev/tools/component-test/frozen/<kit>-<major>/` holds, for each kit with points, a
 small component built against its current major, its build in `built/` committed and never made again; the test
-`tools/component-test/test/frozen.test.ts` runs each against today's host and page. At a point's new major, a new one
-is built beside the old (`node tools/component-test/frozen/build.mjs <folder>`, which refuses one built already), and
+`dev/tools/component-test/test/frozen.test.ts` runs each against today's host and page. At a point's new major, a new one
+is built beside the old (`node dev/tools/component-test/frozen/build.mjs <folder>`, which refuses one built already), and
 the old one is kept: it then runs through the translation, and the test says whether it still works.
 
 While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
@@ -153,7 +153,7 @@ There a test that fails is run once more: one that then passes is reported **fla
 attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
 or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first
 ([0188](../decisions/0188-flaky-tests.md)). On this computer a test is never run twice.
-Each worktree's run takes ports and a workspace folder of its own, from the worktree's path (`tests/e2e/env.ts`;
+Each worktree's run takes ports and a workspace folder of its own, from the worktree's path (`dev/tests/e2e/env.ts`;
 the main checkout keeps 4400), so runs in two checkouts never meet. Two runs in one checkout need their own port,
 temporary folder and output folder: `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output
 /private/tmp/k2/results` (`KURAA_E2E_DEV_PORT` for dev.spec's).
@@ -168,46 +168,56 @@ apps say as they say it.
 | Milestone | Test |
 | --- | --- |
 | M0 | `pnpm check` |
-| M1, M6, M7 | `components/format-*/test`: identity, locality, oracle, fixed point, fuzz and totality on the 22-file corpus in [fixtures/corpus](../../fixtures/corpus/); exact round trips and matching for source files in [fixtures/text](../../fixtures/text/) |
+| M1, M6, M7 | `components/format-*/test`: identity, locality, oracle, fixed point, fuzz and totality on the 22-file corpus in [dev/tests/fixtures/corpus](../../dev/tests/fixtures/corpus/); exact round trips and matching for source files in [dev/tests/fixtures/text](../../dev/tests/fixtures/text/) |
 | M2–M5, M9 | `core/host/test`: headless clients against a real host and git repo |
-| M2 | `tests/e2e/collab.spec.ts`: two browsers type into one paragraph, converge and show each other's cursors |
-| — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
-| — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, images dropped beside or below the text and files dropped where nothing takes them refused ([0447](../decisions/0447-images-dropped-beside-the-text.md)), tables, find and replace, the outline and going to conflicts |
-| — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
-| — | `components/format-pdf/test`, `core/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
-| — | `contracts/feature-ui/test/pdfText.test.ts`, `core/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](../decisions/0202-highlights-and-comments-on-pdfs.md)) |
-| — | `components/format-pandoc/test/quotation.test.ts`, `core/host/test/library-sources.test.ts`, `tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](../decisions/0215-quoting-a-pdf.md)) |
-| — | `components/format-image/test`, `core/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `components/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
-| — | `components/format-epub/test`, `tests/e2e/epub-files.spec.ts`: an EPUB listed with its type and opened from the file list, read by its pages and contents, its type larger, scrolled, back where it was left; nothing in it run nor fetched from the web; a locked book and a damaged one said ([0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)) |
-| — | `core/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
-| — | `core/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
-| — | `core/client/test/polish.test.ts`, `components/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
-| — | `core/host/test/runner.test.ts`, `tests/e2e/run.spec.ts`: R chunks run on the host, outputs reach every client, interrupt and restart work, files stay untouched, and code cannot see this computer (skipped without Podman) |
+| M2 | `dev/tests/e2e/collab.spec.ts`: two browsers type into one paragraph, converge and show each other's cursors |
+| — | `dev/tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
+| — | `dev/tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, images dropped beside or below the text and files dropped where nothing takes them refused ([0447](../decisions/0447-images-dropped-beside-the-text.md)), tables, find and replace, the outline and going to conflicts |
+| — | `dev/tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
+| — | `components/format-pdf/test`, `core/host/test/components.test.ts`, `dev/tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| — | `contracts/feature-ui/test/pdfText.test.ts`, `core/host/test/annotations.test.ts`, `dev/tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](../decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `components/format-pandoc/test/quotation.test.ts`, `core/host/test/library-sources.test.ts`, `dev/tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](../decisions/0215-quoting-a-pdf.md)) |
+| — | `components/format-image/test`, `core/host/test/writing.test.ts`, `dev/tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `components/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| — | `components/format-epub/test`, `dev/tests/e2e/epub-files.spec.ts`: an EPUB listed with its type and opened from the file list, read by its pages and contents, its type larger, scrolled, back where it was left; nothing in it run nor fetched from the web; a locked book and a damaged one said ([0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)) |
+| — | `core/host/test/render.test.ts`, `render-podman.test.ts`, `dev/tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
+| — | `core/host/test/search.test.ts`, `dev/tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `dev/tests/e2e/versions.spec.ts`: past versions compared and restored |
+| — | `core/client/test/polish.test.ts`, `components/format-pandoc/test/editor-help.test.ts`, `dev/tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
+| — | `core/host/test/runner.test.ts`, `dev/tests/e2e/run.spec.ts`: R chunks run on the host, outputs reach every client, interrupt and restart work, files stay untouched, and code cannot see this computer (skipped without Podman) |
 | — | `core/host/test/outputs.test.ts`, `peers.test.ts` (run outputs between devices): outputs published on a signed ref of each device's own, taken by the others (passed on only if signed by the device they came from, the newest kept), shown with where they ran, and cleared everywhere from any device; sent as they happen to devices with the document open, before any publish, believed only from the device that ran them, kept until its commit holds them, and cleared there at once; `link.test.ts`: never sent to a device whose kuraa does not open their channel |
 | — | `core/host/test/sessions.test.ts`: one session per room and one leader (0077): a device leaving and coming back (its room warm, or closed) on either key, a commit or an outside edit arriving at a device that does not lead, the leader leaving while others type, a network split and its healing, the last device leaving; and three devices at random (`KURAA_SESSION_SEED`), each ending in one session, every room and file the same, every edit once; `seed.test.ts`: two sessions started apart would show the text twice |
-| M8 | `tests/e2e/tauri.spec.ts`: the desktop app opens a folder, edits and commits while other programs edit the folder and `git pull` into it; survives a reload; joins a shared host; the launcher initialises a plain folder and joins a host |
-| — | `tests/e2e/dev.spec.ts`: `pnpm dev` serves a working client with nothing to configure, and Ctrl+C commits pending edits |
-| — | `core/host/test/settings.test.ts`, `tests/e2e/preferences.spec.ts`: one settings model in the hub (read leniently, saved strictly, flags winning), applied by reopening every workspace at the same address; the owner's features only on loopback; Settings and Open a folder… in the browser, through the folder picker |
+| M8 | `dev/tests/e2e/tauri.spec.ts`: the desktop app opens a folder, edits and commits while other programs edit the folder and `git pull` into it; survives a reload; joins a shared host; the launcher initialises a plain folder and joins a host |
+| — | `dev/tests/e2e/dev.spec.ts`: `pnpm dev` serves a working client with nothing to configure, and Ctrl+C commits pending edits |
+| — | `core/host/test/settings.test.ts`, `dev/tests/e2e/preferences.spec.ts`: one settings model in the hub (read leniently, saved strictly, flags winning), applied by reopening every workspace at the same address; the owner's features only on loopback; Settings and Open a folder… in the browser, through the folder picker |
 
 ## Layout
 
-Kuraa's own packages are in four folders by what each is ([0844](../decisions/0844-packages-by-what-they-are.md)):
+Kuraa's own packages are in folders by what each is ([0844](../decisions/0844-packages-by-what-they-are.md)):
 
 - **`core/`**: what runs Kuraa, private to it: the kernel, the host, the page (`client`), the sessions, the server, the
   host packed for Bare, libgit2's build, the core's routes, the editor's points and the check of what a block renderer
   draws (`drawing-check`, which the host and the page run on every drawing); and the signer (`core/signer`), the Rust
   program that holds the secret keys apart from the host, which the host, the `kuraa` command and the desktop app start
-  or link.
+  or link; and Kuraa's own components as the programs carry them (`core/own-components`), the one package of the
+  core that imports them.
 - **`contracts/`**: what a component is written against, published and kept compatible (`pnpm compat`): the kits, the
   type of lines (`text-type`) and the shared look (`feature-ui`). A component's own contract (its `/contract`) stays
-  with it.
+  with it. Beside them, `contracts/compat/` holds every published contract's declarations as committed with it, what
+  the check compares against the last release's.
 - **`components/`**: every package with a manifest: the features, the formats, the providers, the English pack.
-- **`tools/`**: what a component's author starts from, builds and tests with, never in Kuraa itself: the template for
-  a new component (`component-template`), `component-test` (published, with its command `kuraa-component`) and its
-  fakes (`component-fakes`, published inside it).
 
-Beside them: the programs (`apps/`), Kuraa's own components as the programs carry them (`own-components/`), the
-example component from elsewhere and the test data (`fixtures/`).
+Beside them: the programs (`apps/`), the docs (`docs/`: the decision records, this wiki, and the scripts run by hand to
+answer a question before a decision, kept as its evidence, `docs/spikes/`), and `dev/`, how Kuraa and its components are
+made and checked ([0886](../decisions/0886-how-kuraa-is-made-under-dev.md)):
+
+- **`dev/scripts/`**: the repository's own tooling: `pnpm dev`, the release, the checks of the made files, the builds.
+- **`dev/tests/`**: what checks Kuraa beyond each package's own tests: the browser specs (`e2e/`), the helpers the
+  format tests share, and the fixtures (`fixtures/`: the corpus, the signer's vectors, a platform's ids, and the example
+  component from elsewhere, `feature-example`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)).
+- **`dev/tools/`**: what a component's author starts from, builds and tests with, never in Kuraa itself: the template
+  for a new component (`component-template`), `component-test` (published, with its command `kuraa-component`) and its
+  fakes (`component-fakes`, published inside it).
+- **`dev/patches/`**: pnpm's patches to dependencies (`pnpm patch-commit` writes there).
+
 Package names do not change with their folders (`@kuraa-writer/host` is in `core/host`).
 
 | Package | Role |
@@ -246,7 +256,7 @@ Package names do not change with their folders (`@kuraa-writer/host` is in `core
 | `components/text-editor` | Feature: the editor of text documents, a component of Kuraa's own (its feature `editor`): its document surface (`shell.document-surface`), past versions and the Source view, the bands over and under the title, and `editor.embed`, its points' tokens in `@kuraa-writer/editor/contract`; not sealed yet ([0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)) |
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
-| `apps/kuraa` | The `kuraa` program ([0838](../decisions/0838-the-program-an-app-the-server-a-package.md)): the release's entry, which picks the role (`release.ts`, built by `scripts/build-server.mjs`); the host's command line (`host-cli.ts`, `pnpm host`) and the server's (`cli.ts`, `pnpm server`); their help, and installing and updating a release (`selfupdate.ts`) |
-| `fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `scripts/package-folders.mjs` |
-| `own-components` | Kuraa's own components as the programs carry them, made from their manifests and kept in no list ([0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)): `pnpm install` writes `made/` (git ignores it; `node scripts/own-components.mjs` makes it again, and lint says when a manifest changed since), whose modules import each component's host and page halves; `src/` sorts them by what each manifest says (a format, by `kuraa.format`; a provider, by the broker's point it requires; where it runs, by `runtimes`) into the groups each program passes. Entries: `.` the manifests alone; `/node` and `/bare` the host halves for each runtime (`standardFeatures`, `standardTypes`, `standardFormatServices`, the providers); `/formats` the formats alone; `/page` the page halves (`standardPages`, `standardFeatureClients`, `standardBlocks`). Their order, the one thing the manifests do not say, is `src/order.ts` |
-| `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |
+| `apps/kuraa` | The `kuraa` program ([0838](../decisions/0838-the-program-an-app-the-server-a-package.md)): the release's entry, which picks the role (`release.ts`, built by `dev/scripts/build-server.mjs`); the host's command line (`host-cli.ts`, `pnpm host`) and the server's (`cli.ts`, `pnpm server`); their help, and installing and updating a release (`selfupdate.ts`) |
+| `dev/tests/fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `dev/scripts/package-folders.mjs` |
+| `core/own-components` | Kuraa's own components as the programs carry them, made from their manifests and kept in no list ([0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)): `pnpm install` writes `made/` (git ignores it; `node dev/scripts/own-components.mjs` makes it again, and lint says when a manifest changed since), whose modules import each component's host and page halves; `src/` sorts them by what each manifest says (a format, by `kuraa.format`; a provider, by the broker's point it requires; where it runs, by `runtimes`) into the groups each program passes. Entries: `.` the manifests alone; `/node` and `/bare` the host halves for each runtime (`standardFeatures`, `standardTypes`, `standardFormatServices`, the providers); `/formats` the formats alone; `/page` the page halves (`standardPages`, `standardFeatureClients`, `standardBlocks`). Their order, the one thing the manifests do not say, is `src/order.ts` |
+| `dev/scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

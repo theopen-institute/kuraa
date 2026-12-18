@@ -8,7 +8,7 @@ use kuraa_signer::{Act, Kind, Role, Signer};
 use serde_json::Value;
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("../../../fixtures/signer/vectors.json")).unwrap()
+    serde_json::from_str(include_str!("../../../dev/tests/fixtures/signer/vectors.json")).unwrap()
 }
 
 fn bytes(v: &Value) -> Vec<u8> {

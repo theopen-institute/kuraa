@@ -303,7 +303,7 @@ fn not_started(app: &AppHandle, why: &str) {
     shell::log(app, format!("[code] {} did not start ({why}): starting again with the app's own", running.version));
     code::mark_bad(running);
     app.state::<Shared>().stopped.store(true, Ordering::SeqCst);
-    app.restart();
+    crate::relaunch::restart(app);
 }
 
 /// Save a file the page hands over (a rendered document: an `<a download>`), where the person says, as a browser asks.
@@ -593,6 +593,7 @@ pub fn run() {
             bridge::update_held,
             bridge::update_anyway,
             bridge::restart_to_update,
+            bridge::restart_app,
             bridge::spelling,
             bridge::learn_word,
             bridge::menu_bar_set,

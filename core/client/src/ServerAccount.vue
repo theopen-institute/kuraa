@@ -9,7 +9,7 @@
 //   account on the server, made for it on its page (your address proved, a passkey made);
 // - move-out, the bridge back: where a server keeps it, your passkey on its page, and this device keeps it from then on;
 // - email: where a server keeps it, the account's address changed (the new one proved by a passcode, then your passkey);
-// - sign-in, `again`: where a server keeps it and this device was removed or added before Kuraa 0.29 (0433, 0727), signed
+// - sign-in, `again`: where a server keeps it and this device was removed (0433), signed
 //   in again at that server, as the identity kept here only: a new key, stated by the server.
 //
 // What was done comes back (`done`) in words, for Settings › You (or the welcome) to say.

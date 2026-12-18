@@ -21,6 +21,7 @@ import { readBackups, shownUrl } from '../src/you.js';
 import { giveWorkspaceId, memoryBackups, withBackups } from './backupStore.js';
 import { ProgramRepository } from './programRepository.js';
 import { NON_INTERACTIVE } from '../src/git.js';
+import { HISTORY_AWAITED } from '../src/base/historyAwaited.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
@@ -64,8 +65,11 @@ function makeRepo(): string {
   return dir;
 }
 
+/** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long, as CI's runners are). */
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+
 async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what = 'condition'): Promise<void> {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * SLOW;
   while (Date.now() < end) {
     if (await cond()) return;
     await new Promise((r) => setTimeout(r, 25));
@@ -149,6 +153,35 @@ describe('host', () => {
     c.write(pandocMarkdown.parse(`${typed}\n`).doc);
     await until(() => file('drafts/harbour.md').includes(typed), 15_000, 'the file written');
     await until(() => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md') !== '', 15_000, 'the file committed');
+  });
+
+  it('opens no draft in a copy still waiting for its history: what were typed in it would be written in once it came (0846; the trial of 0868)', async () => {
+    const draftRoom = (path: string) => api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1`);
+    // As a join leaves a copy that holds none of the history yet: the mark, and a branch with no commit.
+    writeFileSync(join(dir, '.git', 'kuraa', HISTORY_AWAITED), '');
+    git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/copied');
+    const refused = await draftRoom('untitled-20261218t1236z-bgxid.md');
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/still being copied/);
+    // Its history come (the branch has a commit): a draft as ever.
+    git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+    expect((await draftRoom('drafts/harbour.md')).status).toBe(200);
+  });
+
+  it('where no ref is left, as on a server of a sealed workspace that let go of its plain history, lets go of every object, and of what its index still lists (0868, Stage 3)', async () => {
+    const first = git(dir, 'rev-list', '--max-parents=0', 'HEAD');
+    const listed = git(dir, 'ls-files').split('\n').filter(Boolean);
+    expect(listed.length).toBeGreaterThan(0);
+    // Every ref gone, the index and the files left: as the trial's server was left once its refs were taken by hand.
+    for (const ref of git(dir, 'for-each-ref', '--format=%(refname)').split('\n').filter(Boolean)) git(dir, 'update-ref', '-d', ref);
+    const dropped = await running.host.serial((turn) => running.host.dropUnreached(turn));
+    expect(dropped).toBeGreaterThan(0);
+    expect(() => git(dir, 'cat-file', '-e', first)).toThrow();
+    expect(git(dir, 'ls-files')).toBe('');
+    for (const path of listed) expect(existsSync(join(dir, path))).toBe(false);
+    expect(existsSync(join(dir, '.git', 'logs'))).toBe(false);
+    // Nothing left to let go of: none the second time.
+    expect(await running.host.serial((turn) => running.host.dropUnreached(turn))).toBe(0);
   });
 
   it('a draft with no file yet holds the commit a merge brings, as a room with a file does (0865)', async () => {
@@ -528,6 +561,27 @@ describe('host', () => {
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Delete drafts/renamed.Rmd');
     expect(git(dir, 'status', '--porcelain')).toBe('');
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: '../escape.md' }) })).status).toBe(400);
+  });
+
+  it('credits files made, moved, deleted and put back to whoever did it, not to git’s author alone (0902)', async () => {
+    const by = { name: 'Ada Lovelace', email: 'ada@example.org', color: '#335' };
+    const credited = () => git(dir, 'log', '-1', '--format=%B');
+    const send = (method: string, body: object) => api('/api/files', { method, body: JSON.stringify({ ...body, by }) });
+    expect((await send('POST', { path: 'credit/one.md', content: '# One\n' })).status).toBe(201);
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await api('/api/folders', { method: 'POST', body: JSON.stringify({ path: 'credit/kept', by }) })).status).toBe(201);
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await send('PATCH', { from: 'credit/one.md', to: 'credit/moved/one.md' })).status).toBe(200);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Move credit/one.md to credit/moved/');
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    const gone = (await (await api('/api/files?path=credit%2Fmoved%2Fone.md&by=Ada%20Lovelace&email=ada%40example.org', { method: 'DELETE' })).json()) as { undo: string };
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    expect((await api('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo: gone.undo, by }) })).status).toBe(200);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Restore credit/moved/one.md');
+    expect(credited()).toContain('Co-authored-by: Ada Lovelace <ada@example.org>');
+    // Not said: git's author alone, as before.
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'credit/moved/one.md', to: 'credit/one.md' }) })).status).toBe(200);
+    expect(credited()).not.toContain('Co-authored-by');
   });
 
   it('renames a folder or a file in case alone, and git keeps the new case', async () => {

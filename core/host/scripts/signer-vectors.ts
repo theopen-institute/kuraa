@@ -1,7 +1,7 @@
 // The signers' shared test vectors (0743, step 2): asks and their answers as libsodium makes them, which the signer inside
 // the host (core/host/test/signerVectors.test.ts) and the app's (core/signer/tests/vectors.rs) are each checked
 // against. Made again only where an ask is added: `pnpm exec tsx core/host/scripts/signer-vectors.ts` writes
-// fixtures/signer/vectors.json. What is random in it (a sealed box's own key, a nonce) is made once and kept.
+// dev/tests/fixtures/signer/vectors.json. What is random in it (a sealed box's own key, a nonce) is made once and kept.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -171,7 +171,7 @@ const vectors = {
   },
 };
 
-const folder = fileURLToPath(new URL('../../../fixtures/signer/', import.meta.url));
+const folder = fileURLToPath(new URL('../../../dev/tests/fixtures/signer/', import.meta.url));
 mkdirSync(folder, { recursive: true });
 writeFileSync(`${folder}vectors.json`, `${JSON.stringify(vectors, null, 2)}\n`);
-console.log('fixtures/signer/vectors.json written');
+console.log('dev/tests/fixtures/signer/vectors.json written');

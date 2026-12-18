@@ -115,32 +115,6 @@ describe('a workspace never started (0712, step 5)', () => {
 
   // 0750: your settings, waiting, their one person you: started in place, the same genesis and secret, so every device
   // of yours that has them follows the start from the records, and none has to be let in again.
-  it('is started late in place by its owner: the same genesis and secret, after all on record, once', async () => {
-    const { id, ws, ada, bo, adaKey, boKey, genesis } = await notStarted('ada');
-    // Not by anyone else, nor with a key not theirs.
-    expect(await id.startLate(bo.id, boKey)).toBeNull();
-    expect(await id.startLate(ada.id, boKey)).toBeNull();
-    const made = await id.startLate(ada.id, adaKey);
-    expect(made).toBeTruthy();
-    // Followed here as it would be anywhere: where the policy begins, as the records say (0746).
-    expect(await id.pin()).toBe(made);
-    expect(await id.followStart(() => undefined)).toBe(true);
-    const now = (await id.workspace())!;
-    expect(now.secret).toBe(ws.secret);
-    const records = await id.records();
-    const start = records.find((r) => r.kind === 'policy' && r.subject === made);
-    expect(start?.op).toMatchObject({ t: 'start', from: genesis.id, state: { owner: ada.id, groups: [['workspace', [[ada.id, 'admin']]]] } });
-    // After the last of the old operations (Bo's space), so none of them is judged after it.
-    const last = records.filter((r) => r.kind === 'policy' && r.op?.t === 'space')[0]!;
-    expect(start?.parents).toEqual([last.subject]);
-    const p = await id.policy();
-    expect(p.waiting).toBe(false);
-    expect(p.role(ada.id)).toBe('admin');
-    expect(p.perms.size).toBe(0);
-    // Once: started, nothing to start again.
-    expect(await id.startLate(ada.id, adaKey)).toBeNull();
-  });
-
   it('a start by its owner on record is followed, not begun apart from', async () => {
     const { id, ada, adaKey, genesis, ws } = await notStarted('bo');
     // Ada's device, of the release that brought starts, started it: this device follows (Identity.followStart).

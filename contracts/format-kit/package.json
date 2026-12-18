@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/format-kit",
-  "version": "5.11.0",
+  "version": "5.12.0",
   "license": "AGPL-3.0-or-later",
   "description": "The contract a Kuraa format is written against: its type (its meaning, for every engine), its page half's neutral members and a shown type's service in the host (/host). ProseMirror's editor module is @kuraa-writer/prosemirror-kit's (0434).",
   "private": true,
@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs format-kit"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs format-kit"
   },
   "dependencies": {},
   "peerDependencies": {

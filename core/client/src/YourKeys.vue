@@ -8,8 +8,9 @@
 //   (0767), as a person's in People does: its key's first digits, its browsers, Remove… (RemoveDeviceDialog: one act,
 //   asked, named), and for this device what it signed; Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
-//   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
-//   browsers signing in there within it (0533: yourDevices.ts);
+//   0171), or a browser on a server (its sign-in approved here, 0170; the server made one of your devices, by name for
+//   yours with a role, else by its address: 0912, SignInOnServer), shown then as one row, the server's, with the
+//   browsers signing in there within it (0533: yourDevices.ts), its view offering Another browser… (Add a device… again);
 //   Sign out of this device… (0402) not here but beside You's name (0772: SettingsWindow); who else is signed in here,
 //   and signing someone in beside you, not here either (0690: the People menu);
 // - Your identity, beneath them (0484): its name and where it is kept (0772), its (?) saying its key's first
@@ -29,7 +30,7 @@ import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } 
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
-import { addedBefore, devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import { devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
@@ -213,7 +214,7 @@ const changing = ref<'email' | null>(null);
 watch(sub, (open) => {
   if (open !== 'account') changing.value = null;
 });
-/** Signing in again at the server keeping your identity (0433, 0727), where it was asked for: its sign-in, as you only. */
+/** Signing in again at the server keeping your identity (0433), where it was asked for: its sign-in, as you only. */
 const againAccount = ref(false);
 watch(sub, (open) => {
   if (open !== 'account') againAccount.value = false;
@@ -442,7 +443,6 @@ const keyRows = computed<KeyRow[]>(() => {
     here: k.thisComputer,
     serverDevice: !!k.held,
     seen: k.seen ?? null,
-    before: addedBefore(k),
   }));
   return rows.sort(byHereAndSeen);
 });
@@ -454,6 +454,14 @@ const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, s
 /** What a row says beside its name: a server device's one browser by name (several are listed beneath it), and when last seen. */
 const facts = (d: DeviceRow) =>
   [d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
+
+/** Another browser on a server device (0912): Add a device… › A browser, on a server, where it was made, for a new link. */
+async function anotherBrowser() {
+  sub.value = 'add';
+  // After the subpanel's own watch, which starts it at a computer or phone.
+  await nextTick();
+  addKind.value = 'browser';
+}
 
 /** The device being removed, in RemoveDeviceDialog: a row, its browsers with it; or one browser of a server device's several. */
 const removing = shallowRef<DeviceRow | null>(null);
@@ -531,7 +539,6 @@ async function recoverySaved() {
 
 // Signing in again on a device removed from another (0433) ------------------------
 
-const againBusy = ref(false);
 /** Where a server keeps your identity: Sign in again with your passkey…, at that server. */
 async function againAtServer() {
   if (!account.value) return;
@@ -540,16 +547,6 @@ async function againAtServer() {
   accountAt.value = account.value.server;
   againAccount.value = true;
   sub.value = 'account';
-}
-/** Where your identity is kept here (0727): stated again, once you confirm it is you. */
-async function againHere() {
-  if (!person.value || againBusy.value) return;
-  againBusy.value = true;
-  try {
-    await done(await person.value.againHere(), S.account.againDone);
-  } finally {
-    againBusy.value = false;
-  }
 }
 /** A server's host name, as people say it. */
 const hostName = (origin: string) => {
@@ -616,15 +613,21 @@ async function renewDeclined() {
   const alone = me.value?.identity?.ownedAlone ?? [];
   await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
 }
-/** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. */
+/** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. Its field
+ *  shown only once asked for (0900), folded back by Cancel or Escape. */
 const backupXwingLine = ref('');
+const backupXwingOpen = ref(false);
 const namingBackup = ref(false);
+function foldBackupXwing() {
+  backupXwingOpen.value = false;
+  backupXwingLine.value = '';
+}
 async function nameBackupXwing() {
   if (!person.value || namingBackup.value) return;
   namingBackup.value = true;
   try {
     const line = backupXwingLine.value.trim();
-    if (await done(await person.value.nameBackupXwing(line || undefined), S.account.backupXwingDone)) backupXwingLine.value = '';
+    if (await done(await person.value.nameBackupXwing(line || undefined), S.account.backupXwingDone)) foldBackupXwing();
   } finally {
     namingBackup.value = false;
   }
@@ -703,7 +706,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </div>
     </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" :given-address="serverAt" />
+      <SignInOnServer :person="person" :hub="hub" :given-address="serverAt" />
     </section>
 
     <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. The names alone
@@ -751,13 +754,15 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
          what it signed (0743). -->
     <template v-if="shownDevice">
       <!-- What is known of it, where there is more than the heading says: this device's view is what it signed alone. -->
-      <section v-if="!shownDevice.here || shownDevice.before" class="settings-part" :data-testid="`device-view:${shownDevice.name}`">
+      <section v-if="!shownDevice.here" class="settings-part" :data-testid="`device-view:${shownDevice.name}`">
         <div class="account-device-line">
           <span v-if="facts(shownDevice)" class="menu-facts">{{ facts(shownDevice) }}</span>
           <button v-if="!shownDevice.here" type="button" class="account-device-remove" :title="S.account.removeTitle(shownDevice.name)" :data-testid="`remove-device:${shownDevice.name}`" @click="removing = shownDevice; message = null">{{ S.account.remove }}</button>
         </div>
-        <!-- Vouched for before statements (0702), in none of your workspaces since 0712: removed and added again (0727). -->
-        <p v-if="shownDevice.before" class="menu-facts account-device-before" :data-testid="`device-before:${shownDevice.name}`">{{ S.account.addedBefore }}</p>
+        <!-- A server device (0912): a new link there, for another browser, from Add a device… as it was made. -->
+        <div v-if="shownDevice.serverDevice" class="menu-actions">
+          <button type="button" data-testid="another-browser" @click="anotherBrowser">{{ S.account.anotherBrowser }}</button>
+        </div>
         <!-- Several browsers signing in through one server (0533): each removed alone. -->
         <template v-if="shownDevice.browsers.length > 1">
           <h5 class="account-browsers-head">{{ S.account.browsers }}</h5>
@@ -793,22 +798,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
       <template v-if="person && me">
 
-        <!-- Removed from another device of yours (0433), or added before Kuraa 0.29 (0727): signing in again brings this
-             one back, where your identity is: at the server keeping it (your passkey), here (your presence), or from the
-             device keeping it (the words) or your recovery key. -->
+        <!-- Removed from another device of yours (0433): signing in again brings this one back, where your identity is:
+             at the server keeping it (your passkey), or from the device keeping it (the words) or your recovery key. -->
         <section v-if="me.removed && account && !me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
-          <p role="alert">{{ me.addedBefore ? S.account.addedBeforeHere : S.account.removedHere }}</p>
+          <p role="alert">{{ S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againServerAbout(hostName(account.server)) }}</p>
           <div class="menu-actions"><button type="button" class="primary" data-testid="again-server" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
-        <section v-else-if="me.removed && me.addedBefore && me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
-          <p role="alert">{{ S.account.addedBeforeHere }}</p>
-          <p class="menu-facts">{{ S.account.againHereAbout }}</p>
-          <div class="menu-actions"><button type="button" class="primary" :disabled="againBusy" data-testid="again-here" @click="againHere">{{ S.account.again }}</button></div>
-        </section>
         <!-- The words here; the recovery key in the one recovery panel (0753), not a field of its own. -->
         <section v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here">
-          <p role="alert">{{ me.addedBefore ? S.account.addedBeforeHere : S.account.removedHere }}</p>
+          <p role="alert">{{ S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againAbout }}</p>
           <div class="menu-actions">
             <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
@@ -834,7 +833,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
                 <span v-if="d.key === holderKey" class="device-tag">{{ S.account.keeps }}</span>
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
-                <span v-if="d.before" class="device-tag warn" :title="S.account.addedBefore" :data-testid="`device-before-tag:${d.name}`">{{ S.account.addedBeforeTag }}</span>
                 <span class="member-go" aria-hidden="true">›</span>
               </button>
             </li>
@@ -909,10 +907,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div v-if="me.identity.recovery === 'here'" class="menu-actions">
                 <button type="button" :disabled="namingBackup" data-testid="backup-xwing-here" @click="nameBackupXwing">{{ S.account.backupXwingHere }}</button>
               </div>
-              <form v-else class="menu-actions" @submit.prevent="nameBackupXwing">
-                <input v-model="backupXwingLine" :aria-label="S.account.backupXwingPaste" :placeholder="S.account.backupXwingPaste" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="backup-xwing-line">
+              <form v-else-if="backupXwingOpen" class="menu-actions" @submit.prevent="nameBackupXwing" @keydown.esc.stop.prevent="foldBackupXwing">
+                <input v-model="backupXwingLine" v-focus :aria-label="S.account.backupXwingPaste" :placeholder="S.account.backupXwingPaste" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="backup-xwing-line">
                 <button type="submit" :disabled="namingBackup || !backupXwingLine.trim()" data-testid="backup-xwing-use">{{ S.account.backupXwingUse }}</button>
+                <button type="button" data-testid="backup-xwing-cancel" @click="foldBackupXwing">{{ S.common.cancel }}</button>
               </form>
+              <div v-else class="menu-actions">
+                <button type="button" data-testid="backup-xwing-open" @click="backupXwingOpen = true">{{ S.account.backupXwingOpen }}</button>
+              </div>
             </div>
             <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">
@@ -996,7 +998,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
-.account-device-before { margin: var(--sp-2) 0 0; }
 /* What is known of a device (a server's browser, when it was seen) takes the room left on its line and wraps within it,
    its Remove… beside it: as a box its own width, long facts went to a line of their own and took the button with them. */
 .account-device-line > .menu-facts { flex: 1 1 12ch; min-width: 0; }

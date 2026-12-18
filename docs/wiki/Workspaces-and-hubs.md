@@ -59,7 +59,8 @@ the seconds it has taken: making the folder, handing it to each server ticked, m
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to
 another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
-move its folder to the Trash**; the dialog says so first where this device has work no other device has yet
+move its folder to the Trash** (on a device with no Trash, such as an iPhone, **Also remove its folder**: kept 30
+days, then deleted); the dialog says so first where this device has work no other device has yet
 ([0545](../decisions/0545-a-workspace-deleted.md)).
 
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
@@ -111,11 +112,15 @@ again; **Ask again…** there brings the list up to date
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
 and ↓). The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
 Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys), in Settings too, which
-stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)). Each row shows its
+stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)), and in Go to file,
+which closes as the workspace opens. Each row shows its
 key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
 goes at the bottom. **Untick the box at a row's right to leave that workspace out of the menu**: it stays on this
 device, greyed in the list so it can be ticked again, and in Move to…, but has no key; the open workspace is listed
 in the menu whether or not ([0880](../decisions/0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).
+In the desktop app, the menu bar's **Go** lists the same workspaces beneath Back and Forward, each with its key, the open
+one greyed; and Go to file lists them after `>`, under *Workspaces*, so those after the ninth open by the keyboard too
+([0909](../decisions/0909-the-workspaces-in-the-go-menu.md)).
 The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
 device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).
@@ -130,7 +135,7 @@ first shared (its first invite link names it, as that device calls it) or rename
 once keep the first of them, the same on every device, until someone renames it again.
 
 **Its folder is called by its name** ([0847](../decisions/0847-a-folder-called-by-its-workspaces-name.md)):
-`Field notes` is in `field-notes` (or `field-notes-2`, where that folder is taken), a joined workspace
+`Writings` is in `writings` (or `writings-2`, where that folder is taken), a joined workspace
 as soon as it is copied, and a renamed one is moved with its name, on every device it is on (closed
 and opened again for it, a moment's wait). Only folders Kuraa named, in the folder new workspaces go
 in: one opened with **Open a folder…**, or one you moved or renamed yourself, stays as you called it.
@@ -142,7 +147,7 @@ A workspace's own file, `.kuraa/workspace.json`, holds its name
 behaves, the same on every device ([0878](../decisions/0878-workspace-parameters.md)):
 
 ```json
-{"name": "Field notes", "parameters": {"naming": "file", "search": "built-in"}}
+{"name": "Writings", "parameters": {"naming": "file", "search": "built-in"}}
 ```
 
 - `naming`: `title` (the usual: a document is known by its header's title, its file a slug of it) or `file` (a
@@ -150,7 +155,12 @@ behaves, the same on every device ([0878](../decisions/0878-workspace-parameters
   Rename… renames the file).
 - `search`: `view` (the usual: Search opens over the files from the magnifier) or `built-in` (its field is above the
   files always).
+- `reads`: files read by a type of your choosing, whatever would read them otherwise, by extension: `{".txt":
+  "pandoc-markdown"}` opens `.txt` files as Markdown, in the editor, titled, searched and merged as Markdown
+  ([0888](../decisions/0888-a-notes-workspaces-txt-notes-read-as-markdown.md)). As it changes how files are merged, a
+  change to it applies as the workspace is next opened; a type this device does not have is passed over.
 
-A workspace of a kind presets them: Kuraa Notes' workspaces have both set as above. A parameter the file leaves out
-keeps its usual value; a Kuraa from before 0878 passes them over. For now they are set in the file by hand, or by a
-kind; Settings › Workspace does not show them yet.
+A workspace of a kind presets them: Kuraa Notes' workspaces have `naming` and `search` set as above, and `.txt` read as
+Markdown, as the notes app reads them, so that notes kept as plain text by other apps open in the editor. A parameter
+the file leaves out keeps its usual value (or its kind's); a Kuraa from before 0878 passes them over. For now they are
+set in the file by hand, or by a kind; Settings › Workspace does not show them yet.

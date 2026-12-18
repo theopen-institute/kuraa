@@ -42,6 +42,9 @@
 /* A key as it is typed (`status:`); a value as written. */
 .search-suggest-key { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 .search-narrow { border-bottom: 0; overflow: auto; }
+/* A key's name kept whole, what it is beside it or, short of room, below it (0900: not `comme…`). */
+.search-narrow button, ul.search-suggest > li > button { flex-wrap: wrap; row-gap: 0; }
+.search-narrow .search-suggest-label, ul.search-suggest > li > button > .search-suggest-label { flex: none; max-width: 100%; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: var(--sp-8); width: 100%; text-align: left; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; font-size: var(--fs-12); }
 .search-results button:hover, .search-results button:focus-visible { background: var(--selected); }

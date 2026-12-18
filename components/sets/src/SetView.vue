@@ -91,7 +91,10 @@ let chain: Promise<unknown> = Promise.resolve();
  * 0541: as a page, in place of the set, in a peek over it, in a new tab or in a new pane beside).
  */
 function openRow(path: string, e: MouseEvent) {
-  const how = openIn(e);
+  openAs(path, openIn(e));
+}
+/** A document of the set opened: here where the set says, else as asked (a tab of its own, beside). */
+function openAs(path: string, how: ReturnType<typeof openIn>) {
   const as = set.value?.list.open ?? 'page';
   nav.open(path, { in: how === 'here' && as !== 'page' ? as : how });
 }
@@ -131,7 +134,14 @@ const names = computed(() => {
 });
 const navTitle = computed(() => new Map(files.value.map((f) => [f.path, f.title ?? null])));
 /** A document's title: its header's, else as navigation has it, else its file's name without its extension. */
-const titleOf = (i: SetItem) => i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '');
+/**
+ * A title emptied in its document (its header's title there, but blank): untitled, said as such, never its file's name
+ * (which reads as a name given to it).
+ */
+const untitled = (i: SetItem) => !i.title && typeof i.fields.title === 'string';
+/** As it is shown, where it is edited: nothing where it was emptied, the field saying Untitled. */
+const shownTitle = (i: SetItem) => (untitled(i) ? '' : (i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '')));
+const titleOf = (i: SetItem) => shownTitle(i) || S.untitled;
 
 /** Its documents in the folder's order (those it does not name, after). */
 const ordered = computed(() => {
@@ -637,12 +647,12 @@ function saveField(i: SetItem, p: Property, text: string) {
 }
 function titleText(i: SetItem): string {
   const k = draftKey(i, 'title');
-  return k in drafts.value ? drafts.value[k]! : titleOf(i);
+  return k in drafts.value ? drafts.value[k]! : shownTitle(i);
 }
 function saveTitle(i: SetItem, text: string) {
   forgetDraft(i, 'title');
   const next = text.trim().replace(/\s+/g, ' ');
-  if (!next || next === titleOf(i)) return;
+  if (!next || next === shownTitle(i)) return;
   void setField(i, 'title', next);
 }
 /**
@@ -687,15 +697,36 @@ const pressed = () => (pressedAt = performance.now());
 onMounted(() => document.addEventListener('pointerdown', pressed, true));
 onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed, true));
 function addOnLeave(e: FocusEvent) {
+  forgetJustAdded();
   if (!document.hasFocus()) return;
   if (e.relatedTarget || performance.now() - pressedAt < 1000) addItem();
 }
-function addItem() {
+/**
+ * The document last added by Return in the field, nothing typed there since nor the field left (0902, the tester's
+ * "Return to create it, Return again to open it"): a second Return, the field empty, opens it, as a click on its row
+ * would (⌘ a tab of its own, ⌥ beside); one pressed while it is still being made, once it is. Nothing shows it: the
+ * field keeps the focus, ready for the next title (0388).
+ */
+let justAdded: { key: number; path?: string; how?: ReturnType<typeof openIn> } | null = null;
+const forgetJustAdded = () => (justAdded = null);
+function openJustAdded(e: KeyboardEvent) {
+  if (newTitle.value.trim() || e.isComposing || !justAdded) return;
+  e.preventDefault();
+  if (!justAdded.path) {
+    justAdded.how = openIn(e);
+    return;
+  }
+  const { path } = justAdded;
+  justAdded = null;
+  openAs(path, openIn(e));
+}
+function addItem(byReturn = false) {
   const title = newTitle.value.trim().replace(/\s+/g, ' ');
   if (!title) return;
   const a = { key: ++addingKey, title };
   adding.value = [...adding.value, a];
   newTitle.value = '';
+  justAdded = byReturn ? { key: a.key } : null;
   // The field where it is seen still, the row being added under it.
   void nextTick(() => {
     if (document.activeElement === newField.value) newField.value?.scrollIntoView({ block: 'nearest' });
@@ -715,6 +746,7 @@ function pastePicture(e: ClipboardEvent) {
   const a = { key: ++addingKey, title, picture };
   adding.value = [...adding.value, a];
   newTitle.value = '';
+  justAdded = null;
   adds = adds.then(() => add(a));
 }
 /** A file's bytes in base64, as a route takes them. */
@@ -747,12 +779,21 @@ async function add(a: { key: number; title: string; picture?: File }) {
     fresh.value = [...fresh.value.filter((p) => p !== path), path];
     done();
     ctx.files.changed();
+    // Return pressed again while it was being made: opened now (0902).
+    if (justAdded?.key === a.key) {
+      if (justAdded.how) {
+        const { how } = justAdded;
+        justAdded = null;
+        openAs(path, how);
+      } else justAdded.path = path;
+    }
     // The host's word from the first answer asked after it was made (one gone meanwhile, gone here too).
     void load().then(() => {
       if (!asked.error.value && made.delete(path)) took();
     });
   } catch (e) {
     done();
+    if (justAdded?.key === a.key) justAdded = null;
     ctx.notify(ctx.explain(e).text, 'warn');
     // What was typed, back where it was typed, unless something else is being typed there now.
     if (!newTitle.value) newTitle.value = a.title;
@@ -969,11 +1010,11 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           <span role="columnheader" />
         </div>
 
-        <form class="sets-row sets-new" @submit.prevent="addItem()">
+        <form class="sets-row sets-new" @submit.prevent="addItem(true)">
           <!-- An action, not a document (0787): ＋ and its words, drawn as a field only as it is pointed at or typed in. -->
           <label class="sets-new-field" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }">
             <span class="sets-new-plus" aria-hidden="true">＋</span>
-            <input ref="newField" v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @blur="addOnLeave" @paste="pastePicture" />
+            <input ref="newField" v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @keydown.enter="openJustAdded" @input="forgetJustAdded" @blur="addOnLeave" @paste="pastePicture" />
           </label>
         </form>
 
@@ -1020,6 +1061,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               <input
                 v-if="renaming === i.path"
                 :value="titleText(i)"
+                :placeholder="S.untitled"
                 :aria-label="S.title"
                 :data-testid="`set-item-title:${i.path}`"
                 @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
@@ -1028,7 +1070,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                 @keydown.esc="revert($event, i, 'title')"
               />
-              <span v-else class="sets-card-title-text" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) }}</span>
+              <span v-else :class="['sets-card-title-text', { 'sets-untitled': !titleText(i) }]" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) || S.untitled }}</span>
               <button
                 type="button"
                 class="sets-x sets-rename"
@@ -1070,6 +1112,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             <span v-if="!p" role="cell" class="sets-cell sets-item-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
               <input
                 :value="titleText(i)"
+                :placeholder="S.untitled"
                 :aria-label="S.title"
                 :data-testid="`set-item-title:${i.path}`"
                 @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"

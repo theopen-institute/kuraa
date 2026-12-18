@@ -4,6 +4,10 @@ area: sync
 ---
 # 0551 · A device says when it last synced
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [0896](0896-behind-since-the-oldest-work-it-lacks.md) and [0900](0900-a-testers-fifth-round-second-quick-batch.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08): *"Servers say when they were last synced, but can you do the same with users'
 > devices?"*
 

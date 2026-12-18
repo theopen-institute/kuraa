@@ -26,7 +26,7 @@ import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
 import MemberView from './MemberView.vue';
 import RemovalView from './RemovalView.vue';
-import type { Who } from './peopleView.js';
+import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
 import type { SlotOffer } from './featureHost.js';
 import SlotChoices from './SlotChoices.vue';
 import WorkspaceHealth from './WorkspaceHealth.vue';
@@ -80,10 +80,10 @@ const me = computed(() => {
   return i.people.people.find((p) => p.you) ?? null;
 });
 /**
- * Claim ownership… (0753): for anyone with a copy that syncs, always; a fork, said in its own dialog of steps, so no
- * longer a danger button among the others.
+ * Claim ownership… (0753): for anyone with a copy that syncs but its owner (0902: on a device taken out too); a fork,
+ * said in its own dialog of steps, so no longer a danger button among the others.
  */
-const mayClaim = computed(() => !!peers.value?.enabled && !!peers.value.people && !youOwn.value);
+const mayClaim = computed(() => !!peers.value?.enabled && mayClaimHere(peers.value));
 const claiming = ref(false);
 /**
  * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you

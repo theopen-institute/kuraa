@@ -169,7 +169,7 @@ export class HubJoins {
       // workspace is known once those opening have opened: waited for before the turn (0831 R10d), so that a slow one
       // holds no one else's turn; in it, only one begun meanwhile.
       await this.p.opened();
-      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
+      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { inPlace: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null; by: string }> => {
         this.p.mayAdd();
         let link: ReturnType<typeof decodeLink>;
         try {
@@ -204,6 +204,15 @@ export class HubJoins {
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
+          // A copy of it here, in it (0883): that copy is let in by the link where it is, as any device joining is, so
+          // its join by it counts (into a group: 0729, every link for someone who may change puts them in one). Not a
+          // second copy, as before, whose join counted for nothing (no device let in one in already: hearing.ts).
+          // Syncing off there, nothing lets it in: said, rather than a second copy made.
+          if (here && !out) {
+            if (!peers) throw new HttpError(409, `${here.name} is here already: turn its syncing on, and the link lets this copy in there`);
+            this.joiningWorkspaces.add(workspace);
+            return { inPlace: here, workspace };
+          }
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again (as the same device: deviceKeyFor).
@@ -223,7 +232,7 @@ export class HubJoins {
         const id = this.p.freeId('Shared workspace');
         this.reserved.add(id);
         this.joiningWorkspaces.add(workspace);
-        return { id, dir: join(this.p.root(), id), workspace, old };
+        return { id, dir: join(this.p.root(), id), workspace, old, by: link.issuer.name };
       });
       if ('held' in prep) return prep.held;
       if ('goOn' in prep) {
@@ -235,7 +244,18 @@ export class HubJoins {
           this.joiningWorkspaces.delete(prep.workspace);
         }
       }
-      const { id, dir, workspace, old } = prep;
+      if ('inPlace' in prep) {
+        try {
+          tell({ step: 'letting-in', slowNetwork: false });
+          await this.p.table.hostOf(prep.inPlace.id)!.host.joinInPlace(invitation);
+          return this.p.list().find((w) => w.id === prep.inPlace.id)!;
+        } catch (err) {
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+        } finally {
+          this.joiningWorkspaces.delete(prep.workspace);
+        }
+      }
+      const { id, dir, workspace, old, by } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
         unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
@@ -254,7 +274,10 @@ export class HubJoins {
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
-        const name = (await readWorkspaceName(dir)) ?? 'Shared workspace';
+        // Its name is in its history: until that comes (0846, on a slow line or sealed, a while), named by whom the link
+        // is from, not as a workspace of its own (0911: "Shared workspace" was taken for the settings'); the list follows
+        // its own name once it has come (named).
+        const name = (await readWorkspaceName(dir)) ?? (by.trim() ? `Shared by ${by.replace(/\s+/g, ' ').trim().slice(0, 60)}` : 'Shared workspace');
         await this.p.serial(async () => {
           try {
             await this.p.add({ id, name, dir, added: new Date().toISOString() }, joined.node);

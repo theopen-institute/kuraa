@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import type { TreeFile, WorkspaceInfo } from './api.js';
+import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
@@ -56,7 +56,7 @@ import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
-import { dialogOpen } from './focus.js';
+import { dialogOpen, dialogsOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, installBlockDownloads } from './blockDrawings.js';
@@ -68,24 +68,18 @@ import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
-import HelpSheet from './HelpSheet.vue';
-import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
 import DocumentMenu from './DocumentMenu.vue';
-import OpenInDialog from './OpenInDialog.vue';
 import { offerToDevice, openInWay } from './openIn.js';
 import NoticeToast from './NoticeToast.vue';
-import PermissionsDialog from './PermissionsDialog.vue';
-import SettingsDialog from './SettingsDialog.vue';
 import ModalDialog from './ModalDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
-import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
-import FolderPicker from './FolderPicker.vue';
-import SettingsWindow from './SettingsWindow.vue';
-import InviteDialog from './InviteDialog.vue';
-import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
-import { connectionInfo, navigationEvents, Prefetcher } from './navigation.js';
+import type SettingsWindowView from './SettingsWindow.vue';
+import { later } from './later.js';
+// Settings on their own, the first time the welcome: with the page, the first thing it may show.
+import SettingsDialog from './SettingsDialog.vue';
+import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
 import { makeNavApp } from './navApp.js';
 import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
@@ -112,6 +106,18 @@ import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
 import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
 
+// The windows and dialogs shown only when asked for (0910): each loaded when first shown, not with the page, so the
+// files and the open document are drawn sooner.
+const HelpSheet = later(() => import('./HelpSheet.vue'));
+const ReleaseNotesDialog = later(() => import('./ReleaseNotesDialog.vue'));
+const OpenInDialog = later(() => import('./OpenInDialog.vue'));
+const PermissionsDialog = later(() => import('./PermissionsDialog.vue'));
+const AddWorkspaceDialog = later(() => import('./AddWorkspaceDialog.vue'));
+const FolderPicker = later(() => import('./FolderPicker.vue'));
+const SettingsWindow = later(() => import('./SettingsWindow.vue'));
+const InviteDialog = later(() => import('./InviteDialog.vue'));
+const ClaimOwnershipDialog = later(() => import('./ClaimOwnershipDialog.vue'));
+
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
 provide(PLATFORM_KEY, () => props.shell.platform ?? NO_PLATFORM);
@@ -134,6 +140,8 @@ const { service: formatsService, formatContext, componentFormats, allEditors, al
   isDraft: (p) => drafts.value.has(p),
   // The open workspace, as your exceptions to formatting as you type name it (0662).
   workspaceKey: () => openWorkspaceKey(),
+  // The contributions to a format's own points (0906), as the feature host gathers them: asked once it is there.
+  contributions: (point) => fh.formatContributions(point),
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
@@ -146,7 +154,7 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -351,6 +359,8 @@ const claiming = shallowRef<{ id: string; name: string } | null>(null);
 // panels, menu items, help, layouts and views: the features' runtime (featureHost.ts).
 // Here they are only placed.
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
+// Files made, moved and deleted credited to this person (0902), as every other change made here is: not to git's author.
+creditChangesTo(person);
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
 // New composables take it; older ones are switched over as a series (0635, 0831 R9).
@@ -546,7 +556,10 @@ const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hu
 // The same as before kept, where the standing changed but not what is said of it (edits on their way, at each
 // keystroke): navigation is told only of a change (0831 R5).
 const connection = computed<ConnectionInfo>((was) => {
-  const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) });
+  // A copy still waiting for its history (0846): said under the workspace's name until it has come.
+  const shown = ready.value ? hub.value?.find((w) => w.id === chosen.value) : undefined;
+  const waiting = shown?.awaiting ? waitingWords(shown.waits) : undefined;
+  const now = connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) }, waiting);
   return was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
 });
 // What navigation is given of the app (navApp.ts).
@@ -670,6 +683,7 @@ const fileOps = useFileOps({
   narrow: () => oneAtATime.value,
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  waiting: () => historyAwaited.value,
   workspaceName: () => workspace.value?.name ?? S.app.files,
   naming: () => workspace.value?.parameters?.naming ?? 'title',
   elsewhere: () => moveElsewhere.value,
@@ -718,6 +732,7 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   canOpenFolder,
   ownerOff,
   workspacesFolder,
+  hasTrash,
   loadHub,
   whileUnderWay,
   shell: () => props.shell,
@@ -820,7 +835,7 @@ const workspaceKeys = useWorkspaceKeys({
  * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
  * header written first, as closing would.
  */
-const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindow>>('settingsWindow');
+const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindowView>>('settingsWindow');
 /** Settings closed: what it changed of sharing and of the components in use asked for again. */
 function closeSettings() {
   settingsOpen.value = false;
@@ -979,7 +994,9 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
+// A copy still waiting for its history (0846): nothing made in it meanwhile (mayMake.ts).
+const historyAwaited = computed(() => !!(ready.value && hub.value?.find((w) => w.id === chosen.value)?.awaiting));
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, waiting: historyAwaited });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
@@ -1325,6 +1342,15 @@ const { coreCommands, commandList } = useAppCommands({
     if (!dialogOpen()) addingWorkspace.value = true;
   },
   goTab: (dir) => goTab(dir),
+  // Go's workspaces (0909): those the workspaces' menu shows, with their keys; a host of one workspace's, on no list, not.
+  workspaces: () =>
+    workspaceKeys.state.shown.value
+      .filter((w) => w.id !== '')
+      .map((w) => ({ id: w.id, name: w.name, keys: workspaceKeys.state.keyOf(w), open: ready.value && w.id === chosen.value })),
+  // As its key: not under a dialog, but Settings alone, which stays open on it (0552).
+  openWorkspace: (id) => {
+    if (!dialogOpen() || (settingsOpen.value && dialogsOpen() === 1)) void openWorkspace(id);
+  },
   splitPane: (side) => splitPane(side),
   splitWindow: (side) => splitWindow(side),
   closePane: () => closeActivePane(),
@@ -1360,8 +1386,8 @@ const core = computed(() => coreCommands());
 const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
 /** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
 const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
-/** Commands as their listeners are told of a change: by their ids, words and keys. */
-const commandsSaid = (list: { id: string; label: string; keys?: string | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n');
+/** Commands as their listeners are told of a change: by their ids, words, keys and whether they can be done (0909). */
+const commandsSaid = (list: { id: string; label: string; keys?: string | undefined; disabled?: boolean | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}\u0000${c.disabled ? 1 : ''}`).join('\n');
 // Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
 // one (a title typed changes the core's, by the open document's conflicts) does not make the other again (0831 R5).
 watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.featureCommandList()))], () => {
@@ -1508,7 +1534,7 @@ const paneApp = makePaneApp(shellState, {
 // one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
 // told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
-watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
+watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.filesComing(), () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

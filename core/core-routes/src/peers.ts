@@ -37,12 +37,15 @@ export type PeersInfo =
       waiting?: { mayBegin: boolean; startedBy?: { you: boolean; name: string } };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
-      /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */
-      addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
       keyAwaitedSince?: number | null;
+      /**
+       * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or
+       * `space`), and since when it has waited while some device was connected to ask; null, none asked yet.
+       */
+      policyWaits?: { what: string; from: string; since: number | null }[];
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
       tooLarge?: string;
       /** The workspace's people, as its policy says (0066). */

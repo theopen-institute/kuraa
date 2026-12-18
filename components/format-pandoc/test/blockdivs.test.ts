@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { pandocMarkdown as md } from '../src/index.js';
-import { CALLOUTS, divKind, divKindLabel, newLabel } from '../src/divs.js';
+import { divKind, divKindLabel, newLabel } from '../src/divs.js';
+import { readCallouts } from '../src/callouts.js';
 import { crossrefsOf } from '../src/crossrefs.js';
-import { BOX_CHOICES, boxAt, boxChoices, divOnEnter, setBox } from '../src/editor/blockdivs.js';
+import { BOX_CHOICES, boxAt, boxChoices, divOnEnter, divOnEnterWith, setBox } from '../src/editor/blockdivs.js';
 import { PANDOC_HELP } from '../src/editor/index.js';
-import { CALLOUTS as RENDER_CALLOUTS } from '../../render-pandoc/src/blocks.js';
 
 const parse = (src: string) => md.parse(src).doc;
 const out = (doc: PMNode) => md.serialize(doc);
@@ -40,7 +40,7 @@ describe('what a div is', () => {
     expect(divKind('proof')).toEqual({ kind: 'proof', title: '' });
     expect(divKind('{.proof name="Of the lemma"}')).toEqual({ kind: 'proof', title: 'Of the lemma' });
     expect(divKind('epigraph')).toEqual({ kind: 'epigraph' });
-    for (const none of ['', 'columns', 'text-center', '{#fig-panel}', '{#sec-a}', '{.callout-other}']) expect(divKind(none)).toBeNull();
+    for (const none of ['', 'columns', 'text-center', '{#fig-panel}', '{#sec-a}', '{.callout}', '{.callout-Bad}', '{.callout--}']) expect(divKind(none)).toBeNull();
     expect(divKindLabel(divKind('{.callout-note}')!)).toBe('Note');
     expect(divKindLabel(divKind('{.callout-note title="Aside"}')!)).toBe('Aside');
     expect(divKindLabel(divKind('{#cnj-a}')!)).toBe('Conjecture');
@@ -53,8 +53,25 @@ describe('what a div is', () => {
     expect(newLabel('lem', '', () => false)).toBe('lem-1');
   });
 
-  it('keeps the callouts the renders know, in the same colours', () => {
-    expect(RENDER_CALLOUTS).toEqual(CALLOUTS);
+  it('reads any kind of callout by its class (0906): a component’s, or one none here adds, named by its class', () => {
+    expect(divKind('{.callout-claude}')).toEqual({ kind: 'callout', type: 'claude', title: '' });
+    expect(divKind('{.callout-to-do .text-center}')).toEqual({ kind: 'callout', type: 'to-do', title: '' });
+    // Quarto's own first, wherever its class is.
+    expect(divKind('{.callout-claude .callout-note}')).toEqual({ kind: 'callout', type: 'note', title: '' });
+    const callouts = readCallouts([{ from: 'acme.assistant', value: { kinds: [{ name: 'claude', label: 'Claude', colour: '#c15f3c' }] } }]);
+    expect(divKindLabel(divKind('{.callout-claude}')!, callouts)).toBe('Claude');
+    expect(divKindLabel(divKind('{.callout-claude title="Asked"}')!, callouts)).toBe('Asked');
+    // Its component not here: its name, as people read it.
+    expect(divKindLabel(divKind('{.callout-claude}')!)).toBe('Claude');
+    expect(divKindLabel(divKind('{.callout-to-do}')!)).toBe('To do');
+  });
+
+  it('keeps a callout of any kind as it was written, its text and all, whether or not its component is here', () => {
+    for (const src of ['::: {.callout-claude}\nAsk it **again**.\n\n- one\n- two\n:::\n', '::: {.callout-mystery title="Kept"}\nA line.\n:::\n', '::: callout-claude\nPlain class.\n:::\n']) {
+      const doc = parse(src);
+      expect(out(doc)).toBe(src);
+      expect(doc.textContent).toContain(src.split('\n')[1]!.replace(/\*\*/g, ''));
+    }
   });
 
   it('names a theorem by its name, else a heading it starts with', () => {
@@ -112,6 +129,21 @@ describe('making them', () => {
     expect(chosen(at('Plain.\n', 'Plain'))).toEqual(['none']);
     expect(chosen(at('::: {#lem-x}\nAll.\n:::\n', 'All.'))).toEqual(['lemma']);
     expect(chosen(at('::: {.callout-caution}\nAll.\n:::\n', 'All.'))).toEqual(['caution']);
+  });
+
+  it('makes, offers and changes to a callout a component adds (0906), after Quarto’s, by its name', () => {
+    const callouts = readCallouts([{ from: 'acme.assistant', value: { kinds: [{ name: 'claude', label: 'Claude', colour: 'pink' }] } }]);
+    const s = run(at('Before.\n\n::: claude\n', '::: claude'), divOnEnterWith(() => callouts));
+    expect(out(s.doc)).toBe('Before.\n\n::: {.callout-claude}\n\n:::\n');
+    // Without its component, the word is a class, as any other word is.
+    expect(out(run(at('::: claude\n', '::: claude'), divOnEnter).doc)).toBe('::: claude\n\n:::\n');
+    const choices = boxChoices(callouts);
+    expect(choices.map((c) => c.id).slice(0, 8)).toEqual(['none', 'note', 'tip', 'warning', 'caution', 'important', 'claude', 'theorem']);
+    expect(choices.find((c) => c.id === 'claude')?.label).toBe('Claude');
+    const note = at('::: {.callout-note}\nAll.\n:::\n', 'All.');
+    const claude = run(note, setBox('claude', callouts));
+    expect(out(claude.doc)).toBe('::: {.callout-claude}\nAll.\n:::\n');
+    expect(choices.filter((c) => c.active?.(claude)).map((c) => c.id)).toEqual(['claude']);
   });
 
   it('names its words in the shortcuts sheet', () => {

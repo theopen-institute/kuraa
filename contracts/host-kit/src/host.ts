@@ -6,7 +6,7 @@
 import type { Node } from 'prosemirror-model';
 import type { DocumentType, ParsedDocument, ShownText, SourceMap } from '@kuraa-writer/kernel';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import { RouteError, checked, isBytes, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { RouteError, checked, isBytes, isStream, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { FeatureCredential, GivenCredential } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
 import type { PersonContext, PersonPart } from './person.js';
@@ -880,7 +880,8 @@ export type PartRoute = HostRoute<any>; // eslint-disable-line @typescript-eslin
 /**
  * A part's typed route asked as the host would ask it, without a server (0417 §12: a component's own tests): its
  * query and body checked by its definition, as they would arrive (through JSON, a query's values as text), its reply
- * checked and as the page would have it (bytes as the handler gave them). Fails as the route would, with a RouteError.
+ * checked and as the page would have it (bytes as the handler gave them; a stream's chunks each checked as it comes,
+ * the first before it answers, as the host waits for it, 0907). Fails as the route would, with a RouteError.
  */
 export async function callRoute<D extends RouteDef>(
   routes: readonly PartRoute[] | undefined,
@@ -895,6 +896,29 @@ export async function callRoute<D extends RouteDef>(
   const body = def.body && !isBytes(def.body) ? await checked(def.body, sent, 'body') : sent;
   const answer = await r.handle({ params: (i.params ?? {}) as never, query: query as never, body: body as never, person: i.person ?? null, signal: i.signal ?? new AbortController().signal });
   if (isBytes(def.reply)) return answer as never;
+  if (isStream(def.reply)) {
+    const schema = def.reply.stream;
+    if (!answer || typeof (answer as AsyncIterable<unknown>)[Symbol.asyncIterator] !== 'function') throw new RouteError('failed', 'A stream\'s handler gives its chunks as an AsyncIterable');
+    const chunks = (answer as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    const sent = async (c: unknown) => JSON.parse(JSON.stringify((await checked(schema, c, 'reply')) ?? null)) as unknown;
+    const first = await chunks.next();
+    let firstChunk: unknown;
+    try {
+      firstChunk = first.done ? undefined : await sent(first.value);
+    } catch (e) {
+      await chunks.return?.().catch(() => undefined);
+      throw e;
+    }
+    return (async function* () {
+      try {
+        if (first.done) return;
+        yield firstChunk;
+        for (let n = await chunks.next(); !n.done; n = await chunks.next()) yield await sent(n.value);
+      } finally {
+        await chunks.return?.().catch(() => undefined);
+      }
+    })() as never;
+  }
   const reply = def.reply ? await checked(def.reply, answer, 'reply') : null;
   return JSON.parse(JSON.stringify(reply ?? null)) as never;
 }

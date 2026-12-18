@@ -176,8 +176,13 @@ export class NodeHistory {
         const person = access.personOfDevice(device);
         return !!person && !!access.policy?.mayRead(person, space);
       },
-      roomBytes: () => this.transfer.maxBytes(),
-      moved: () => void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e)),
+      roomBytes: () => this.transfer.roomNow(),
+      moved: () => {
+        void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e));
+        // A chain held here grew, as a carried log does (0832): a server keeping plain history asks again whether the
+        // sealed packs it carries hold it now (the trial, 2026-12-18).
+        ctx.events().carriedGrew?.();
+      },
       // Read here (step 4): the chains of the spaces this device's person reads, opened by the spaces' keys, taken in as
       // a pack log's packs are.
       readsHere: (space) => {
@@ -430,7 +435,7 @@ export class NodeHistory {
       }
       // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
       const withheld = this.ctx.access.withholdsBranches(link.key);
-      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed), ...(sealed ? { sealed } : {}) });
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed), ...(sealed ? { sealed } : {}) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -457,7 +462,25 @@ export class NodeHistory {
     if (link.closed || this.ctx.isOut(link.key)) return;
     const withheld = this.ctx.access.withholdsBranches(link.key);
     const sealed = await this.sealedSaid();
-    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
+    link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
+  }
+
+  /**
+   * What a server of a sealed workspace was last told of its own plain heads that this device's sealed work holds
+   * (peers.ts, vouchSealed): said in each refs to it in place of the branches it is withheld (0757), so that none says
+   * them away.
+   */
+  private readonly heldSealed = new WeakMap<PeerLink, Record<string, string>>();
+
+  /** Tell a server of a sealed workspace which of its plain heads this device's sealed work holds, where that changed. */
+  async sayHeldSealed(link: PeerLink, heads: Record<string, string>): Promise<void> {
+    const was = this.heldSealed.get(link);
+    // Nothing said yet and nothing to say; or the same again.
+    if ((!was && !Object.keys(heads).length) || JSON.stringify(was) === JSON.stringify(heads)) return;
+    this.heldSealed.set(link, heads);
+    if (!link.accepted || link.closed || !this.ctx.access.withholdsBranches(link.key)) return;
+    const sealed = await this.sealedSaid();
+    link.send({ type: 'refs', heads, data: {}, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
   }
 
   /** This device's sealed refs, where the workspace chose them (0868): `<space>/<device key>` → commit; else null. */

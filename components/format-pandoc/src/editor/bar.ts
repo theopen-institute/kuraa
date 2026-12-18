@@ -6,10 +6,11 @@ import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
-import { Baseline, Link, List, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from 'lucide';
+import { Baseline, Link, List, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from './icons.js';
 import { cellAt, insertTable } from './tables.js';
 import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
 import { boxAt, boxChoices, setBox } from './blockdivs.js';
+import { BUILT_IN_CALLOUTS, type Callouts } from '../callouts.js';
 
 /** Whether a mark is on where the cursor is (what will be typed), or over all of what is selected. */
 function markOn(state: EditorState, type: MarkType): boolean {
@@ -86,7 +87,7 @@ function styles(schema: Schema, keys: Record<string, Command>): FormatBarChoice[
 }
 
 /** The bar's buttons, from the document's key bindings (`keys`, as `pandocKeys` makes them). */
-export function pandocBar(schema: Schema, keys: Record<string, Command>): FormatBarItem[] {
+export function pandocBar(schema: Schema, keys: Record<string, Command>, callouts: Callouts = BUILT_IN_CALLOUTS): FormatBarItem[] {
   const n = schema.nodes;
   const m = schema.marks;
   const lists = [n.bullet_list, n.ordered_list];
@@ -140,11 +141,11 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
       run: (state, dispatch, view) => (depthOf(state, n.blockquote) > 0 ? lift : keys['Mod-Shift-.']!)(state, dispatch, view),
       glyph: icon(TextQuote),
     } : null,
-    // A box (0498): where there is room for a list, a callout, theorem, proof or epigraph chosen by name; else a note,
-    // or out of the box the cursor is in.
+    // A box (0498): where there is room for a list, a callout (Quarto's, or one a component adds: 0906), theorem, proof
+    // or epigraph chosen by name; else a note, or out of the box the cursor is in.
     n.fenced_div ? {
       id: 'box', label: 'Box: a note, a theorem, a proof, an epigraph', active: (s) => !!boxAt(s),
-      choices: boxChoices(),
+      choices: boxChoices(callouts),
       run: (state, dispatch, view) => setBox(boxAt(state) ? null : 'note')(state, dispatch, view),
       glyph: icon(PanelTop),
     } : null,

@@ -297,6 +297,15 @@ export class Inviting {
     await this.ctx.makePolicy({ t: 'admit', link, key: signer }, key);
   }
 
+  /**
+   * Whether a device has said in the policy that it let the holder of `signer` in by the link (admit): a join by it
+   * counts only after one (0711). Read where a device in already joins by a link (0883, hearing.ts): let in by it
+   * before (a server's join tried again, 0099), nothing is said again.
+   */
+  async letInBy(link: string, signer: string): Promise<boolean> {
+    return (await this.ctx.records()).some((r) => r.kind === 'policy' && r.op?.t === 'admit' && r.op.link === link && r.op.key === signer);
+  }
+
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
   async useLink(id: string): Promise<void> {
     await this.ctx.decide('revoke-link', id, { name: 'used' });

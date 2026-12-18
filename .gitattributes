@@ -1,5 +1,5 @@
-fixtures/text/** -text
-fixtures/corpus/windows-line-endings.md -text
+dev/tests/fixtures/text/** -text
+dev/tests/fixtures/corpus/windows-line-endings.md -text
 # Signed test fixtures (0145): their bytes are what was signed, so never converted (CRLF on a Windows checkout).
 apps/tauri/src-tauri/test-keys/** -text
 # es-git's patch, applied to its files as they are (with LF line ends): never converted on a Windows checkout.
@@ -8,3 +8,6 @@ core/git-native/build/libgit2.patch -text
 # The decision records' index is made from the records (0703): both sides' rows kept, then made again (lint, merge-to-main).
 docs/decisions/README.md merge=union
 docs/decisions/open.md merge=union
+# Each record merges by its own driver (0889): conflicts in a header's list, the made line, or a line both sides only
+# added to the end of resolved; any other left. `git config merge.decisions.driver "node dev/scripts/decisions.mjs --merge %O %A %B %L"`.
+docs/decisions/[0-9]*.md merge=decisions

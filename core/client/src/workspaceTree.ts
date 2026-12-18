@@ -6,6 +6,7 @@ import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
 import { feedSays } from './feedSays.js';
+import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
@@ -54,7 +55,12 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   const layoutRestored = () => {
     restored = true;
   };
-  async function refreshTree(selectPath?: string | null) {
+  /**
+   * The file list asked for again. `features`: whether which features are on may have changed with the files, so they
+   * are asked again too (a merge, a sync, files brought in); not where nothing in `.kuraa/` changed, nor on the list's
+   * first asking, when they are asked for beside it (0911: the features asked three times as a workspace opened).
+   */
+  async function refreshTree(selectPath?: string | null, o: { features?: boolean } = {}) {
     const asked = api.value;
     const from = state.path.value;
     const n = ++treeAsked;
@@ -88,7 +94,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         const here = (p: string) => (p.endsWith('/') ? tree.files.some((f) => f.path.startsWith(p)) : now.has(p));
         layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
         // Which features are on may have come with the files (a merge): asked again.
-        void ctx.loadFeatures();
+        if (o.features !== false) void ctx.loadFeatures();
       }
       // Only if nothing else was opened meanwhile: a late answer does not take the person back to what they left (0134).
       if (selectPath && state.path.value === from) state.select(selectPath);
@@ -97,8 +103,9 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     }
   }
 
+  // Asked as the workspace opens: its features are asked for beside it (featureStatus), not again after it.
   watch([api, editingSettings, ready], () => {
-    if (!editingSettings.value && ready.value) void refreshTree();
+    if (!editingSettings.value && ready.value) void refreshTree(undefined, { features: false });
   }, { immediate: true });
 
   // The workspace's change feed (0204): the host says when its files change, to this page whatever it shows (a
@@ -117,13 +124,15 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     treeTimer = setTimeout(() => {
       const changed = changedSince;
       changedSince = new Set();
+      // The features are said in `.kuraa/` (features.json, the workspace's settings): asked again only where that changed.
+      const features = !changed || [...changed].some((p) => p === '.kuraa' || p.startsWith('.kuraa/'));
       const shown = openPaths().filter((p) => ctx.shownAt(p) && (!changed || changed.has(p)));
       if (shown.length) {
         const next = new Map(shownDrawn.value);
         for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
         shownDrawn.value = next;
       }
-      if (!editingSettings.value && ready.value) void refreshTree();
+      if (!editingSettings.value && ready.value) void refreshTree(undefined, { features });
     }, 150);
   }
   onBeforeUnmount(() => clearTimeout(treeTimer));
@@ -136,7 +145,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
     };
     onCleanup(followChanges(() => host.changesSocket(), {
-      files: (paths) => treeSoon(paths),
+      files: (paths) => {
+        // What shows a file that was not there looks again (0882: a document's images), then the list.
+        filesChanged(host.baseUrl);
+        treeSoon(paths);
+      },
       // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
       ready: (first, says) => {
         feedSays(host, says);

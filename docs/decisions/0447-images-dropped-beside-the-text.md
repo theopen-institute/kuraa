@@ -4,6 +4,10 @@ area: formats
 ---
 # 0447 · Images dropped beside the text
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+<!-- /made -->
+
 > Reported by the owner (2026-12-06): *"Really hard to drag and drop images into the app (particularly on the web)"*,
 > and: *"the app is grouping the text into cells and you have to select the current cell otherwise it will not add (and
 > on a website it goes to the image source url)."*

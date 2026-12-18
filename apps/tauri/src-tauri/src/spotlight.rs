@@ -237,7 +237,7 @@ mod tests {
     use super::*;
     /// The scheme's strings (0613 2G): one fixture, which the host's and the iPhone app's tests read too.
     fn apple_ids() -> serde_json::Value {
-        serde_json::from_str(include_str!("../../../../fixtures/platform/apple-ids.json")).unwrap()
+        serde_json::from_str(include_str!("../../../../dev/tests/fixtures/platform/apple-ids.json")).unwrap()
     }
 
     #[test]

@@ -4,7 +4,7 @@
 // width, the whole window.
 //
 // Sealed (0426): it imports only what the page shares (the kit, feature-ui, Vue) and its own files; its look is its own
-// (`styles`, from styles.css, every class it draws starting "quickopen-"). tools/component-test/test/sealed.test.ts
+// (`styles`, from styles.css, every class it draws starting "quickopen-"). dev/tools/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';

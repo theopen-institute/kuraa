@@ -5,8 +5,8 @@ import pluginVue from 'eslint-plugin-vue';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { reachedFrom } from './scripts/sealed-reach.mjs';
-import { workspacePackages } from './scripts/package-folders.mjs';
+import { reachedFrom } from './dev/scripts/sealed-reach.mjs';
+import { workspacePackages } from './dev/scripts/package-folders.mjs';
 
 const yjsFamily = ['yjs', 'y-prosemirror', 'y-protocols', 'y-indexeddb', '@hocuspocus/*'];
 const restrict = (patterns, message) => ({
@@ -161,7 +161,7 @@ const kuraaRules = {
     },
   },
 };
-// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (fixtures/, 0839): `dir`
+// Every package of code, Kuraa's own (core/, contracts/, components/, tools/: 0844) and the example component as from elsewhere (dev/tests/fixtures/, 0839, 0884): `dir`
 // its folder's name, `at` where it is.
 const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
   try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }
@@ -193,7 +193,7 @@ const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^
 // (the host's table, shared-modules.json, the modules not `published: false`): a page half the page's, a host half
 // the host's, as one from elsewhere has; another component only through what the table shares of it (its contract), the
 // rest through its frame and ctx, its drags through ctx.drag and ctx.files. Its test
-// (tools/component-test/test/sealed.test.ts) builds it as a third party would and checks the bundle.
+// (dev/tools/component-test/test/sealed.test.ts) builds it as a third party would and checks the bundle.
 const SHARED = JSON.parse(readFileSync(new URL('./core/host/shared-modules.json', import.meta.url), 'utf8')).modules.filter((m) => m.published !== false);
 const sealedTo = (side) => {
   const allowed = SHARED.filter((m) => m[side] && m.name.startsWith('@kuraa-writer/')).map((m) => m.name.slice('@kuraa-writer/'.length).replace(/\./g, '\\.'));
@@ -203,13 +203,13 @@ const sealedTo = (side) => {
   ] }] };
 };
 const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and drops through ctx.drag (0426 H4), and files through ctx.files.dragFile and ctx.files.dropTarget (0424): the page’s one copy of what drags.');
-// Each half's files are those it reaches from its entry by relative imports (scripts/sealed-reach.mjs), a type's import
+// Each half's files are those it reaches from its entry by relative imports (dev/scripts/sealed-reach.mjs), a type's import
 // (`import type`) not among them.
 const SEALED = COMPONENTS.map(({ dir, at, p }) => {
   const root = fileURLToPath(new URL(`./${at}/`, import.meta.url));
   const rel = (files) => [...files].map((f) => `${at}/${relative(root, f)}`);
   // A manifest that names what its build makes (the template's `./dist/host.js`, as one from elsewhere publishes it) is
-  // read from what the build starts from, `src/host.ts`, `src/client.ts` (tools/component-template/build.mjs).
+  // read from what the build starts from, `src/host.ts`, `src/client.ts` (dev/tools/component-template/build.mjs).
   const source = (entry) => entry.replace(/^(\.\/)?dist\/(.*)\.js$/, './src/$2.ts');
   const page = p.kuraa.page ? reachedFrom(root, source(p.kuraa.page)) : new Set();
   const host = p.kuraa.host ? reachedFrom(root, source(p.kuraa.host)) : new Set();
@@ -243,7 +243,7 @@ const POINTS_SYNTAX = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'core/git-native/build/work/**', 'compat/declarations/**', 'tools/component-test/frozen/*/built/**', 'own-components/made/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'docs/spikes/*/out/**', 'docs/spikes/*/mwe/**', 'core/git-native/build/work/**', 'contracts/compat/declarations/**', 'dev/tools/component-test/frozen/*/built/**', 'core/own-components/made/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The client's components: Vue single-file components, their scripts in TypeScript.
@@ -292,7 +292,7 @@ export default tseslint.config(
   {
     // Kuraa's own components as the programs pass them (0841): their halves sorted by what their manifests say, read
     // through the kits as the host's loader reads a component's; never the core.
-    files: ['own-components/src/**'],
+    files: ['core/own-components/src/**'],
     rules: merge(restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*', 'vue', 'node:*'], 'Kuraa\'s own components are sorted through the kits alone: the programs pass them to the core.'), noYjs),
   },
   {
@@ -321,7 +321,7 @@ export default tseslint.config(
   {
     // Two parts of an editor module draw beside the editor (0298): the header form in Document settings, with Vue as a
     // view module draws, and the Source view's look, with the page's CodeMirror.
-    files: ['components/format-*/src/editor/header-form/**', 'components/format-*/src/editor/source.ts'],
+    files: ['components/format-*/src/editor/header-form/**', 'components/format-*/src/editor/source.ts', 'components/format-*/src/editor/source-language.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['node:*'], 'Editor modules run in the page.'),
@@ -432,9 +432,10 @@ export default tseslint.config(
     { files: [`${at}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
   // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
-  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
+  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them;
+  // its language a module of its own, loaded when first shown (0910).
   {
-    files: ['components/format-pandoc/src/editor/source.ts'],
+    files: ['components/format-pandoc/src/editor/source.ts', 'components/format-pandoc/src/editor/source-language.ts'],
     rules: merge(restrict(['node:*'], 'The Source view’s look runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
   },
   // The editor of text documents (0423 steps 4 and 5, §7, §8), sealed: its page part is all of it, with a sealed page
@@ -626,7 +627,7 @@ export default tseslint.config(
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
     // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
     // rooms' cache; a person's own themes' fonts, 0212).
-    files: ['{core,contracts,components,tools}/*/src/**', 'fixtures/*/src/**'],
+    files: ['{core,contracts,components}/*/src/**', 'dev/tools/*/src/**', 'dev/tests/fixtures/*/src/**'],
     ignores: ['contracts/feature-kit/src/storage.ts', 'core/session/src/client.ts', 'core/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173), so each person’s are their own.' }))],
@@ -652,7 +653,7 @@ export default tseslint.config(
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with
     // offer(), and names a contribution point by its name since 0468; the old forms stay for components made before it,
     // until each kit's next planned major (0434 §2). Tests may still try them.
-    files: ['{core,contracts,components,tools}/*/src/**', 'fixtures/*/src/**', 'apps/*/src/**'],
+    files: ['{core,contracts,components}/*/src/**', 'dev/tools/*/src/**', 'dev/tests/fixtures/*/src/**', 'apps/*/src/**'],
     ignores: ['contracts/feature-kit/src/extensions.ts'],
     rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX] },
   },
@@ -675,7 +676,7 @@ export default tseslint.config(
   {
     // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code
     // the app runs; last, so that the rules above for everything give way here.
-    files: ['spikes/**'],
+    files: ['docs/spikes/**'],
     rules: { 'no-undef': 'off', '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-unused-expressions': 'off', '@typescript-eslint/no-unused-vars': 'off', '@typescript-eslint/no-non-null-asserted-optional-chain': 'off' },
   },
 );

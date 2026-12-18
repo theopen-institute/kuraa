@@ -5,7 +5,7 @@ area: process
 # 0703 · The decisions index, made from the records
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0704](0704-what-the-records-leave-open.md).
+> Changed by [0704](0704-what-the-records-leave-open.md) and [0889](0889-fewer-merges-stopped-for-nothing.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-13); built.** The owner asked how large the decision records had grown and

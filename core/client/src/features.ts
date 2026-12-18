@@ -425,12 +425,12 @@ const fromKey = (key: string): { id: string; version: number } => ({ id: key.sli
  * gave while it runs). A contribution reaches only a point on its own part; which part offers a point the manifest
  * does not say, so each is taken to.
  */
-export function featureRelations(status: FeatureStatus[], parts: Record<string, RunningFeature>, choices: FeatureChoices = NO_CHOICES, platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
+export function featureRelations(status: FeatureStatus[], parts: Record<string, RunningFeature>, choices: FeatureChoices = NO_CHOICES, platform: Platform = NO_PLATFORM, formats: ReadonlyMap<string, FeaturePoints & { label?: string }> = new Map()): Map<string, FeatureRelations> {
   // One listed with another (0667) is named as that one, as people see no row of its own: Zotero needs the Library.
   const label = (id: string) => {
     const s = status.find((x) => x.id === id);
     const listed = s?.listedWith ? status.find((x) => x.id === s.listedWith) : undefined;
-    return (listed ?? s)?.label ?? id;
+    return (listed ?? s)?.label ?? formats.get(id)?.label ?? id;
   };
   const owner = (point: string) => point.slice(0, point.indexOf('.'));
   // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which part offers
@@ -442,6 +442,11 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     contributes: (s.contributes ?? []).map((k) => ({ point: fromKey(k), contribution: null })),
   }));
   const pageParts: Extending[] = status.flatMap((s) => (parts[s.id] ? [{ id: s.id, provides: own(s), contributes: parts[s.id]!.contributes }] : []));
+  // The formats' own points (0906: format-pandoc's callout kinds), whose contributions the core gathers for them, on
+  // either part: offered, though no feature offers them.
+  const formatParts: Extending[] = [...formats].map(([id, points]) => ({ id, provides: own({ points } as FeatureStatus) }));
+  hostParts.push(...formatParts);
+  pageParts.push(...formatParts);
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {

@@ -43,7 +43,7 @@ export const workspacesStrings = {
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',
-    namePlaceholder: 'Field notes',
+    namePlaceholder: 'Writings',
     progress: {
       pairing: 'Fetching the invite link from the computer showing the words…',
       waiting: 'Waiting for another workspace to finish being added…',
@@ -98,7 +98,7 @@ export const workspacesStrings = {
     backupsRetry: 'Add one later from Settings › Components › Personal backup.',
     /** Its sealed work on refs of its own (0868): chosen as it is made, and only then; experimental, off at first. */
     sealedRefs: 'Sealed refs (experimental)',
-    sealedRefsAbout: 'Passes sealed work between devices on git refs of its own. Chosen now for good; only devices on this version of Kuraa or later can sync it.',
+    sealedRefsAbout: 'Passes sealed work between devices on git refs of its own. Chosen now for good; only devices on Kuraa 0.33 or later can sync it.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
 
@@ -139,6 +139,17 @@ export const workspacesStrings = {
       if (step === 'letting-in') return 'Connecting…';
       if (step === 'copying') return howFar ? `Downloading ${howFar}…` : 'Downloading…';
       return 'Opening…';
+    },
+    /**
+     * A copy still waiting for its history (0846), and what for, as far as this device can tell (the trial of 0868): said
+     * under the workspace's name and in this menu, until it has come.
+     */
+    waiting: 'Still being copied',
+    waitingFor: (why: 'room' | 'policy' | 'arriving' | 'devices', from: string[] = []) => {
+      if (why === 'room') return 'This device is almost out of space. Free up some room and the copy carries on.';
+      if (why === 'arriving') return 'Its history is coming in from its other devices.';
+      if (why === 'policy' && from.length) return `Waiting for ${either(from)} to be online with Kuraa open.`;
+      return 'Waiting for one of its other devices to be online with Kuraa open.';
     },
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
@@ -186,10 +197,13 @@ export const workspacesStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
     newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
-    serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
+    /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
+    serverBehind: (server: string, since: string) => `The server ${server} has been missing some of your work since ${since}.`,
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
     keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',
+    /** Work held back for part of the workspace's policy no device online holds (0899, R2); `branch` null: work in a space. */
+    policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ' in a space'} has waited since ${since} for a change to the workspace's policy that no device online holds. It comes in once one holding it is online, or is judged without it after an hour.`,
     /** The light's words for what clicking it does. */
     more: 'Click to try again and see more.',
     /** A workspace not open: clicking its warning opens it. */

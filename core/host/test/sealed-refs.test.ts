@@ -3,12 +3,12 @@
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, type RefEnvelope } from '../src/peers/sealedRefs.js';
+import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
 import { splitSignature, sshSigner } from '../src/signing.js';
@@ -39,7 +39,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -66,9 +66,10 @@ function workspace(device = DEVICE, o: { carryMost?: number; readsNothing?: bool
     log: (m) => void said.push(m),
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
-    roomBytes: () => 1e9,
+    roomBytes: async () => o.room?.value ?? 1e9,
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
+    ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
     readsHere: () => !o.readsNothing,
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
     takeIn: async (by, space, envelope, data) => {
@@ -168,7 +169,7 @@ describe('sealed refs, written (0868, step 2)', () => {
   });
 
   it('replace the chain by a whole pack once the packs since come to as much, the previous whole pack kept on sealed-before', async () => {
-    const w = workspace();
+    const w = workspace(DEVICE, { wholeLeast: { value: 0 } });
     const c1 = await w.refs.append(SPACE, { main: w.commit('plan.md', 'p\n') });
     const sealed = await w.refs.sealed();
     let last = c1!;
@@ -188,11 +189,34 @@ describe('sealed refs, written (0868, step 2)', () => {
   });
 });
 
+describe('sealed refs, whole packs no oftener than a floor (0868, item 7; the trial, 2026-12-18)', () => {
+  it('keep a small history’s chain thin past its whole pack’s size, until the packs since come to the least', async () => {
+    const least = { value: WHOLE_LEAST };
+    const w = workspace(DEVICE, { wholeLeast: least });
+    const c1 = await w.refs.append(SPACE, { main: w.commit('plan.md', 'p\n') });
+    const sealed = await w.refs.sealed();
+    // Packs many times the first history's size, and still no whole pack: each builds on its last.
+    let last = c1!;
+    for (let n = 0; n < 4; n++) {
+      const next = (await w.refs.append(SPACE, { main: w.commit(`f${n}.md`, `${crypto.randomBytes(4000).toString('hex')}\n`) }))!;
+      expect((await sealed.commit(next))!.parents).toEqual([last]);
+      last = next;
+    }
+    // The floor lowered to what the packs since come to: the next is whole.
+    const since = (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'sealed-refs.json'), 'utf8')) as Record<string, { since: number }>)[SPACE]!.since;
+    expect(since).toBeGreaterThan(0);
+    least.value = since;
+    const next = await w.refs.append(SPACE, { main: w.commit('after.md', 'after\n') });
+    expect((await sealed.commit(next!))!.parents).toEqual([]);
+    w.refs.close();
+  });
+});
+
 describe('sealed refs, offered and taken (0868, step 3)', () => {
   const OTHER = '12'.repeat(32);
 
   it('fetch another device’s chain as it says it, and take it as it grows and is made whole', async () => {
-    const a = workspace();
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
     const b = workspace(OTHER);
     await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
@@ -212,6 +236,59 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     }
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
     expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(tip);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('take a chain made whole since what is held, its whole pack under its tip: offered only with packs on it (the Issues review, 2026-12-18)', async () => {
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // Made whole while b was away, and a pack written on it before b fetches again.
+    const sealedA = await a.refs.sealed();
+    let tip = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    for (let n = 0; (await sealedA.commit(tip))!.parents.length; n++) {
+      tip = (await a.refs.append(SPACE, { main: a.commit(`f${n}.md`, `${crypto.randomBytes(400).toString('hex')}\n`) }))!;
+      expect(n).toBeLessThan(10);
+    }
+    const on = await a.refs.append(SPACE, { main: a.commit('after.md', 'after\n') });
+    expect((await sealedA.commit(on!))!.parents).toEqual([tip]);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(on);
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('refuse a fork of a chain once, saying its numbers and its first commit, and fetch that tip no more (0868, item 8)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const stateFile = join(a.dir, '.git', 'kuraa', 'sealed-refs.json');
+    const c1 = await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const atC1 = readFileSync(stateFile);
+    await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+    await a.refs.append(SPACE, { main: a.commit('more.md', 'm\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // a's chain set back to its first commit, its state with it, and written on again: a line beside the one b holds,
+    // on the same whole pack, numbered past it.
+    const sealedA = await a.refs.sealed();
+    await sealedA.setRef(a.refs.refOf(SPACE), c1!, { mayFail: true });
+    writeFileSync(stateFile, atC1);
+    // Read again, as a device started again reads it.
+    (a.refs as unknown as { state: unknown }).state = undefined;
+    for (const f of ['x.md', 'y.md', 'z.md']) await a.refs.append(SPACE, { main: a.commit(f, `${f}\n`) });
+    const forked = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    expect(await sealedA.isAncestor(c1!, forked)).toBe(true);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    const refusals = () => b.said.filter((m) => m.includes('not taken'));
+    expect(refusals()).toHaveLength(1);
+    expect(refusals()[0]).toContain(`nor made whole since (4, on ${c1!.slice(0, 8)}… whole at 1)`);
+    // Said again as it is: neither fetched nor said again.
+    await b.refs.heard(await linkTo(a));
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    expect(refusals()).toHaveLength(1);
     a.refs.close();
     b.refs.close();
   });
@@ -279,6 +356,20 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     for (const w of [a, b, fresh]) w.refs.close();
   });
 
+  it('fetch nothing past the room this device has, said as that, and fetch once there is room again, as it is asked at each fetch (the trial, 2026-12-18)', async () => {
+    const a = workspace();
+    const room = { value: 0 };
+    const b = workspace(OTHER, { room });
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    expect(b.said.join('\n')).toContain('more than this device has room for');
+    expect(b.said.join('\n')).not.toContain('named its commits wrongly');
+    room.value = 1e9;
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('take no more of one device’s chains than it carries for one device', async () => {
     const a = workspace();
     const b = workspace(OTHER, { carryMost: 1000 });
@@ -290,18 +381,56 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
-  it('refuse a chain moved back, to its own older whole pack too, whoever passes it on', async () => {
+  it('keep what is held over a chain moved back, to its own older whole pack too, whoever passes it on: nothing taken, nothing said', async () => {
     const a = workspace();
     const b = workspace(OTHER);
     const c1 = await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     const c2 = await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
     // Passed on moved back to its first commit: a whole pack, signed rightly by its device, but older than what is held.
+    // Said behind, as a device the later push has not reached yet says it (the trial, 2026-12-18): passed over quietly.
     const sealedA = await a.refs.sealed();
     await sealedA.setRef(a.refs.refOf(SPACE), c1!, { mayFail: true });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
-    expect(b.said.join('\n')).toContain('older than what is held');
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
     expect((await b.refs.said())[`${SPACE}/${DEVICE}`]).toBe(c2);
+    a.refs.close();
+    b.refs.close();
+  });
+});
+
+describe('sealed refs, a chain said behind what is held (0868, item 8; the trial, 2026-12-18)', () => {
+  it('pass over its own chain said behind this one’s, saying nothing: every push leaves the others behind', async () => {
+    const a = workspace();
+    const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
+    const c2 = (await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') }))!;
+    expect(await a.refs.take(SPACE, DEVICE, c1)).toBe(false);
+    expect(await (await a.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBe(c2);
+    expect(a.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    a.refs.close();
+  });
+
+  it('pass over another device’s chain said behind what is held, from before its whole pack too, saying nothing: its number runs on across whole packs', async () => {
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const b = workspace('56'.repeat(32));
+    const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // Pushes until a whole pack replaces the chain: c1 is then on no chain held, only in the past of one.
+    const sealed = await a.refs.sealed();
+    let last = c1;
+    let n = 0;
+    while ((await sealed.commit(last))!.parents.length || last === c1) {
+      last = (await a.refs.append(SPACE, { main: a.commit(`f${n}.md`, `${crypto.randomBytes(400).toString('hex')}\n`) }))!;
+      n++;
+      expect(n).toBeLessThan(10);
+    }
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    const held = await (await b.refs.sealed()).resolve(a.refs.refOf(SPACE));
+    expect(held).toBe(last);
+    // A third device, behind, says a's chain at c1 (the phone, waking): b keeps what it holds, and says nothing.
+    expect(await b.refs.take(SPACE, DEVICE, c1)).toBe(false);
+    expect(await (await b.refs.sealed()).resolve(a.refs.refOf(SPACE))).toBe(last);
+    expect(b.said.filter((m) => m.includes('not taken'))).toEqual([]);
     a.refs.close();
     b.refs.close();
   });
@@ -309,6 +438,17 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
 
 describe('sealed refs, read (0868, step 4)', () => {
   const OTHER = '56'.repeat(32);
+
+  it('count the devices whose chains are held, this one’s own aside, as the sealed packs carried (0832; the trial, 2026-12-18)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    expect(await a.refs.carriedDevices()).toEqual(new Set());
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(await b.refs.carriedDevices()).toEqual(new Set([DEVICE]));
+    a.refs.close();
+    b.refs.close();
+  });
 
   it('read another device’s chain of a space it reads: each pack opened and taken in, in order, from where it was left', async () => {
     const a = workspace();
@@ -479,6 +619,40 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     expect(git(b.dir, 'cat-file', '-s', `${first}:picture.png`)).toBe(String(picture.length));
     expect(git(b.dir, 'rev-parse', `${second}:picture.png`)).toBe(id('picture.png', second));
     expect(git(b.dir, 'cat-file', '-p', `${second}:table.csv`).startsWith('a,b')).toBe(true);
+    a.refs.close();
+    b.refs.close();
+  }, 60_000);
+
+  it('write a whole pack whose kept entry is a change of a binary file left out, and read it by itself with that file beside it (2026-12-18)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    // A picture over the size, then a version of it under: git stores the small one as a change of the large one,
+    // which is left out of the pack; the pack by itself then has a hole, which the whole pack's check must not see.
+    const picture = randomBytes(100 * 1024);
+    const first = a.commit('picture.png', picture);
+    const second = a.commit('picture.png', picture.subarray(0, 40 * 1024));
+    const c1 = await a.refs.append(SPACE, { main: second });
+    expect(c1).not.toBeNull();
+    const envelope = await envelopeOf(a, c1!);
+    expect(envelope.kind).toBe('whole');
+    expect(Object.keys(envelope.large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
+    // The case is real: the pack cannot be indexed alone, and can with the large version beside it.
+    const pack = await packOf(a, c1!);
+    const alone = temp();
+    git(alone, 'init', '-q', '--bare');
+    expect(() => execFileSync('git', ['index-pack', '--stdin'], { cwd: alone, input: pack, stdio: 'pipe' })).toThrow();
+    const beside = temp();
+    git(beside, 'init', '-q', '--bare');
+    execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: beside, input: picture });
+    execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: beside, input: pack, stdio: 'pipe' });
+    expect(await a.refs.refused()).toEqual([]);
+    // Another device reads it: the large version from its copy, the small one from the pack, as a change of it.
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([second]);
+    expect(await b.refs.refused()).toEqual([]);
+    expect(git(b.dir, 'cat-file', '-s', `${second}:picture.png`)).toBe(String(40 * 1024));
+    expect(git(b.dir, 'cat-file', '-s', `${first}:picture.png`)).toBe(String(picture.length));
     a.refs.close();
     b.refs.close();
   }, 60_000);

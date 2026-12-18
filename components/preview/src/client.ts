@@ -6,15 +6,17 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, the devices' contract, Vue) and its own files; its look
 // is its own (`styles`, from styles.css, every class it draws starting "preview-", beside feature-ui's common ones).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads no document's
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads no document's
 // text: the host renders the document as its file has it, and the panel follows where it is written
 // (`SurfaceDocument.sync()`).
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
-import PreviewPanel from './PreviewPanel.vue';
 import { KEYS, S } from './strings.js';
 import { askExport } from './exporting.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const PreviewPanel = defineAsyncComponent(() => import('./PreviewPanel.vue'));
 
 /** Its surface's id: the feature's own (and so its command's). */
 const SURFACE = 'preview';

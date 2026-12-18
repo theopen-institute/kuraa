@@ -1,5 +1,5 @@
 @import 'prosemirror-view/style/prosemirror.css';
-/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by scripts/fonts.mjs. */
+/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by dev/scripts/fonts.mjs. */
 @import './fonts/faces.css';
 
 :root {
@@ -1314,6 +1314,10 @@ button.device-tag:disabled { cursor: progress; }
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
 /* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */
+/* The band the crumbs are over, along the window's top: the window dragged by it (its height the formatting bar's
+   room above it, else the page's clear top). */
+.crumbs-band { position: absolute; top: 0; left: 0; right: 0; height: var(--page-top-clear, 38px); z-index: 14; }
+.centre-stack:has(> .format-bar-place > *) > .crumbs-band { height: 38px; }
 .pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: var(--sp-2); }
 .pane-history button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); }
 .pane-history button svg { display: block; }
@@ -1406,7 +1410,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-tip { display: inline-flex; vertical-align: middle; margin-left: 5px; }
 .help-tip-button {
   width: 16px; height: 16px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface);
-  color: var(--muted); font: 600 10.5px/1 var(--font); font-variation-settings: var(--font-axes); cursor: help; display: inline-grid; place-items: center; flex: none;
+  color: var(--muted); cursor: help; display: inline-grid; place-items: center; flex: none;
 }
 .help-tip-pop > span { display: block; }
 .help-tip-pop > span + span { margin-top: 4px; }
@@ -1489,7 +1493,7 @@ html:has(.app.page-alone) body { background: var(--surface); }
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }
 
-/* The page's scale (0196, step 13; scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
+/* The page's scale (0196, step 13; dev/scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
    --ui-text for the interface's text, --radius for its corners, --density for its inner spacing. */
 :root {
   --fs-9: calc(9px * var(--ui-text));
@@ -1558,6 +1562,8 @@ html:has(.app.page-alone) body { background: var(--surface); }
 .name-confirm .menu-facts { margin: 0 0 var(--sp-6); }
 .name-confirm-buttons { display: flex; gap: var(--sp-6); }
 .device-set { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+/* Beside a heading (Your workspaces, its (?)): room before it, in the heading's size but not its weight (0895). */
+legend .device-set { margin-left: var(--sp-8); font-weight: 400; }
 .device-set:hover { text-decoration: underline; text-underline-offset: 2px; }
 .you-setting:hover .device-set, .you-setting:focus-within .device-set, .device-set:focus-visible { opacity: 1; }
 @media (hover: none) { .device-set { opacity: 1; } }
@@ -1570,3 +1576,6 @@ html:has(.app.page-alone) body { background: var(--surface); }
 .who-is-person { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .who-is-person .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .who-is-forget { margin-top: var(--sp-6); }
+/* A window or dialog loading when first shown (0910, later.ts): the page busy under it for that moment. */
+.later-busy { position: fixed; inset: 0; z-index: 1000; cursor: progress; }
+.later-failed { position: fixed; top: var(--sp-12); left: 50%; transform: translateX(-50%); z-index: 1000; border-radius: var(--r-6); border: 1px solid var(--border); }

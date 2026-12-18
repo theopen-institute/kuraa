@@ -1,5 +1,5 @@
-// @kuraa-writer/sites/contract built to be published (0426, H3), as the editor's is: scripts/contract-build.mjs.
+// @kuraa-writer/sites/contract built to be published (0426, H3), as the editor's is: dev/scripts/contract-build.mjs.
 import { defineConfig } from 'tsup';
-import { contractBuild } from '../../scripts/contract-build.mjs';
+import { contractBuild } from '../../dev/scripts/contract-build.mjs';
 
 export default defineConfig(contractBuild());

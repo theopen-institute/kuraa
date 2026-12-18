@@ -5,6 +5,10 @@ changes: [0427, 0634]
 ---
 # 0841 · Kuraa's own components made from their manifests
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Asked whether `features`, `formats` and `run-components` were
 anything but lists, and shown that what they hold follows from the components' manifests but for one choice of the
 phone's: *"Should we encode the exceptions into the component's package.json so they're not really exceptions

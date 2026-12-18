@@ -30,6 +30,7 @@ import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
+import { parseAddress } from './tcp.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
 export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -321,6 +322,14 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
         if (fromServer) {
           const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
+          // A server of a sealed workspace still holding the plain history it had before the workspace was sealed
+          // (0832) offers a copy from before what the link's maker had: none of it taken, and the copy starts with none
+          // (0846), its history coming sealed, as from a server that offers none (the trial, 2026-12-18).
+          if (why === STALE && (await node.identity.policy()).sealed) {
+            for (const { name } of await git.refs(`refs/remotes/${remote}/`)) await git.deleteRef(name, { mayFail: true });
+            emptyFrom ??= source;
+            return `${from} (a server) carries the workspace sealed, and offered only the plain history it had before`;
+          }
           if (why) return `${REFUSED}the copy ${from} (a server) offered ${why}`;
         }
         return null;
@@ -374,6 +383,8 @@ const EMPTY_MS = 5_000;
 
 /** What a first copy refused says first (Could not join: …): a join with it fails, never left waiting (0846). */
 const REFUSED = 'Could not join: ';
+/** A server's first copy from before what the link's maker had (firstCopyRefused): stale, where the workspace is sealed. */
+const STALE = 'a history that does not hold what the link’s maker had';
 
 /** Things as they come, each taken once: waited for a while where none is here yet. */
 export class Arrivals<T> {
@@ -443,7 +454,7 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   // What the link's maker had, signed in the link: taken as it is (what came before it is the workspace's own history,
   // signed or not); only what came after it is the server's to answer for. No such commit in the copy: not taken.
   if (!link.tip || !linkSigned(link)) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
-  if (!(await git.isAncestor(link.tip, tip))) return 'a history that does not hold what the link’s maker had';
+  if (!(await git.isAncestor(link.tip, tip))) return STALE;
   const id = node.identity;
   const records = await id.records();
   const policy = await id.policy(records);
@@ -472,7 +483,8 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
  */
 export interface ServersToCopyFrom {
   sealedToo: boolean;
-  list?: { key: string; name: string }[];
+  /** Its servers, with where each takes TCP connections where known (your workspaces' entry): dialled there too. */
+  list?: { key: string; name: string; tcp?: string[] }[];
 }
 
 export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -562,7 +574,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.name) await node.identity.setDeviceName(o.name);
   // The devices it may be copied from: `from`, then the others (0376), each a remote of its own; or its servers, as its
   // records name them (0789).
-  let candidates = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
+  let candidates: { key: string; name: string; tcp?: string | string[] }[] = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
   if (o.servers) {
     await node.identity.takeRecords(records);
     const policy = await node.identity.policy();
@@ -578,7 +590,13 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (!o.servers) await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
   await mkdir(stateDir, { recursive: true });
-  if (o.from.tcp) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
+  // Its servers too, where the entry says (0789): a phone on a mobile network may not find them by the DHT in time.
+  const tcp: Record<string, string[]> = {};
+  for (const d of candidates) {
+    const at = (Array.isArray(d.tcp) ? d.tcp : d.tcp ? [d.tcp] : []).filter((a) => parseAddress(a)).slice(0, 4);
+    if (at.length) tcp[d.key] = at;
+  }
+  if (Object.keys(tcp).length) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
   const asking = o.servers ? { servers: names } : {};
   let said = '';

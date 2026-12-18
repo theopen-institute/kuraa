@@ -1,5 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
+import type { HistoryWait, ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { ComponentInfo } from './component-packages.js';
 import { realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
@@ -294,7 +294,8 @@ export class Host implements HostPorts, HostServed {
    */
   private readonly mergeTypes = new TypeRegistry();
   /** How this device merges, for other devices to compare (merging.ts). */
-  readonly mergeSignature: string;
+  /** How this device merges (merging.ts): its types, and the files the workspace has read by one (0888), as it opened. */
+  mergeSignature: string;
   readonly git: Repository;
   /** The spaces this device holds: files read only by an audience (spaces.ts, 0066); set at start. */
   spaces!: Spaces;
@@ -624,6 +625,8 @@ export class Host implements HostPorts, HostServed {
     this.letGoOfFolder = await holdFolder(this.gitDirPath);
     steps.begin('reading its name');
     await this.refreshName();
+    // Before anything is read by its type or merged: the files the workspace has read by a given type (0888).
+    this.takeReads();
     this.paths.realDir = realpathSync(this.dir);
     this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
@@ -810,6 +813,7 @@ export class Host implements HostPorts, HostServed {
       read: (path, file) => this.readForRender(path, file),
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
+      formatContributions: (point) => this.features.toFormat(point),
       elsewhere: async (extension, format) => {
         const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
         return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
@@ -1273,9 +1277,32 @@ export class Host implements HostPorts, HostServed {
   /** The parameters the workspace's own file sets (0878), as last read with its name. */
   private fileParameters: ParametersSet = {};
 
-  /** How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both. */
+  /** The files read by a given type (0888), as the workspace opened: those naming a type held here. */
+  private readsInForce: Readonly<Record<string, string>> = {};
+
+  /**
+   * How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both;
+   * `reads` as it is in force, taken as the workspace opened (takeReads).
+   */
   parameters(): WorkspaceParameters {
+    return { ...this.parametersSet(), reads: this.readsInForce };
+  }
+
+  private parametersSet(): WorkspaceParameters {
     return parametersOf(this.options.kind ? WORKSPACE_KINDS[this.options.kind]?.parameters : undefined, this.fileParameters);
+  }
+
+  /**
+   * The files the workspace has read by a given type, whatever else claims them (0888), taken as it opens: what a file
+   * is read and merged by, and the signature it is merged under, stay as they began until it is opened again, so that
+   * what this device says of its merging is what it does. One naming a type this host does not have is passed over.
+   */
+  private takeReads(): void {
+    const { reads } = this.parametersSet();
+    for (const r of [this.registry, this.mergeTypes]) r.readAs(reads);
+    this.readsInForce = this.mergeTypes.readsInForce();
+    for (const [ext, id] of Object.entries(reads)) if (!(ext in this.readsInForce)) this.log(`the workspace has ${ext} files read as ${id}, a type this device does not have: read as ever`);
+    this.mergeSignature = mergeSignature(this.mergeTypes.all(), this.readsInForce);
   }
 
   /** What the workspace is called: its own name, else what this device calls it. */
@@ -1289,6 +1316,11 @@ export class Host implements HostPorts, HostServed {
   /** A copy still waiting for its history (0846: git-state.ts), as git was last followed: nothing is written in it until it comes. */
   get awaitingHistory(): boolean {
     return !!this.following.gitState.awaiting && !this.historyLanded;
+  }
+
+  /** While awaitingHistory: why, as far as this device can tell (peers.ts historyWait); none where it does not sync. */
+  get historyWait(): HistoryWait | null {
+    return this.peers?.historyWait() ?? null;
   }
 
   /** Read the workspace's name again (a rename here, from another device, or made outside the app), saying so if it changed. */
@@ -1635,6 +1667,34 @@ export class Host implements HostPorts, HostServed {
   }
 
   /**
+   * Join by an invite link in this copy (0883): a device in the workspace already, given a link for it (into a group,
+   * 0729: every link for someone who may change puts them in one), is let in by it where it is, so that its join by the
+   * link counts (hearing.ts: a device that may let someone in by it says so in the policy first), and syncs on as
+   * before; nothing copied, nothing left. As goOnIn, without leaving.
+   */
+  async joinInPlace(invitation: string): Promise<void> {
+    const peers = this.peers;
+    if (!peers) throw new HttpError(409, 'Turn syncing on, and the link lets this copy in');
+    const { decodeLink } = await import('./peers/invite.js');
+    decodeLink(invitation.trim());
+    this.peers = null;
+    this.peerRooms = null;
+    await peers.close();
+    try {
+      const { joinWorkspace } = await import('./peers/join.js');
+      const o = this.peerOptions;
+      await joinWorkspace({
+        dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
+        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
+        ...deviceFor(o, this.keys),
+      });
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
+    this.log('let in by an invite link in this copy (0883)');
+  }
+
+  /**
    * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
    * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
    * take it back where it was out only for its old key. Nothing where this copy does not sync.
@@ -1739,6 +1799,10 @@ export class Host implements HostPorts, HostServed {
 
   dropBranches(turn: Turn): Promise<number> {
     return this.spaceMoves.dropBranches(turn);
+  }
+
+  dropUnreached(turn: Turn): Promise<number> {
+    return this.spaceMoves.dropUnreached(turn);
   }
 
   /** Move a file to a space (or, null, to the workspace's own files) (0066), with what is kept beside it and its own files. */

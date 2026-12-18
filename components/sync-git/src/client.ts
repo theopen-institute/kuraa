@@ -5,7 +5,7 @@
 //
 // Sealed (0426): it imports only the page's kit and its own files; its look is its own (`styles`, from styles.css, every
 // class it draws starting "sync-git-", beside feature-ui's common `muted` and `error-line`).
-// tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { KURAA_BACKUPS, contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

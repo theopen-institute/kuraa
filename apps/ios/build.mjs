@@ -5,7 +5,7 @@
 //      every native addon they load made a framework (bare-link);
 //   2. the page (apps/web's build);
 //   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
-//      its fonts (scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
+//      its fonts (dev/scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
 //      app may download no code to run;
 //   4. the app's crate (apps/tauri/src-tauri, the desktop app's) built as a static library for the phone or the
 //      Simulator: its iOS entry (src/mobile.rs), with the page's bridge (apps/tauri/build/phone-bridge.js, staged by
@@ -146,7 +146,7 @@ cpSync(join(ios, 'phone.bundle'), join(RES, 'host.bundle'));
 cpSync(join(ios, 'git-worker.bundle'), join(RES, 'git-worker.bundle'));
 cpSync(join(ROOT, 'apps/web/dist'), join(RES, 'web'), { recursive: true });
 // pandoc, Typst and its fonts, with their licences: render/pandoc/, render/typst/, render/typst-fonts/.
-run(execPath, [join(ROOT, 'scripts/fetch-render-tools.mjs'), '--into', join(RES, 'render')]);
+run(execPath, [join(ROOT, 'dev/scripts/fetch-render-tools.mjs'), '--into', join(RES, 'render')]);
 // Its icon (icon/make-ios-icon.py), in an asset catalog of one size, as iOS takes it now.
 const catalog = join(RES, 'Assets.xcassets');
 const icons = join(catalog, 'AppIcon.appiconset');

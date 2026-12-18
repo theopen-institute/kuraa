@@ -5,7 +5,6 @@
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions } from '@kuraa-writer/format-kit';
 import type { BlockNeed, BlocksService } from '@kuraa-writer/page-kit';
-import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 import type { KeptDrawing, ToolInfo } from '@kuraa-writer/core-routes';
 import { S } from './strings.js';
@@ -233,6 +232,8 @@ export function drawBlock(r: BlockRenderer, language: string, text: string, o: O
     }
     if (!d || typeof d !== 'object') return { error: `${r.label} drew nothing.` };
     if ('error' in d) return { error: String(d.error) };
+    // The check (an HTML parser and a CSS one) loaded with the first drawing, not as the app starts (0910).
+    const { checkDrawing } = await import('@kuraa-writer/drawing-check');
     const checked = checkDrawing(String(d.svg), id);
     return 'problem' in checked ? { error: `What ${r.label} drew is not shown: ${checked.problem}.` } : { svg: checked.svg };
   })();

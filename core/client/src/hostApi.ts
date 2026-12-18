@@ -1,7 +1,7 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, codeOfStatus, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode } from '@kuraa-writer/feature-kit';
+import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
 import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
@@ -30,6 +30,63 @@ export class ApiError extends RouteError {
 /** The host not reached at all (0): said as every call says it. */
 const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
 
+/**
+ * A stream's chunks as they come (0907): a line of JSON each (`StreamLine`), read from the response as it arrives, on
+ * every device alike (the page reaches its host by fetch everywhere, a phone's on loopback). Its failure on the way is
+ * thrown as an ApiError, as a failure before it would have been; one stopped short, as `failed`. Left before its end
+ * (the loop broken, the page's signal aborted), the response is cancelled, which aborts the handler's signal.
+ */
+async function* streamed(res: Response, baseUrl: string): AsyncGenerator<unknown> {
+  const reader = res.body?.getReader();
+  const decoder = new TextDecoder();
+  let held = '';
+  let over = false;
+  try {
+    for (;;) {
+      let done: boolean;
+      try {
+        if (reader) {
+          const got = await reader.read();
+          done = got.done;
+          held += got.done ? decoder.decode() : decoder.decode(got.value, { stream: true });
+        } else {
+          // A body this engine cannot read as it comes: read whole, its chunks given at its end.
+          held = await res.text();
+          done = true;
+        }
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') throw e;
+        throw unreached(baseUrl, e);
+      }
+      for (let nl = held.indexOf('\n'); nl >= 0; nl = held.indexOf('\n')) {
+        const text = held.slice(0, nl).trim();
+        held = held.slice(nl + 1);
+        if (!text) continue;
+        let line: StreamLine;
+        try {
+          line = JSON.parse(text) as StreamLine;
+        } catch {
+          throw new ApiError(200, 'The stream sent a line that is not JSON', undefined, 'failed');
+        }
+        if ('end' in line) {
+          over = true;
+          return;
+        }
+        if ('error' in line) {
+          over = true;
+          throw ApiError.of(ROUTE_ERRORS[line.error.code] ?? 500, line, '');
+        }
+        yield line.chunk;
+      }
+      if (done) break;
+    }
+    over = true;
+    throw new ApiError(200, 'The stream stopped before its end', undefined, 'failed');
+  } finally {
+    if (!over) await reader?.cancel().catch(() => undefined);
+  }
+}
+
 /** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
 export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>];
 
@@ -39,6 +96,21 @@ export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ?
  */
 export interface HubAsk {
   call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<CoreReply<D>>;
+}
+
+/**
+ * Whom the file tree's changes are credited to (0902): files made, moved, deleted and put back, each commit naming the
+ * person, as every other change made in the app does; without it, git's author for the device alone. Said once by the
+ * window, whose person it is (App.vue); none where no window says.
+ */
+let credited: () => Asker | null = () => null;
+export function creditChangesTo(who: () => Asker | null): void {
+  credited = who;
+}
+/** The same in a query, for a delete, which has no body. */
+function creditedQuery(): { by?: string; email?: string } {
+  const who = credited();
+  return who?.name ? { by: who.name, email: who.email } : {};
 }
 
 export class HostApi {
@@ -98,7 +170,25 @@ export class HostApi {
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
    * it says none. Fails as every request here does (req).
    */
-  protected async call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+  protected call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+    // A reading asked again while the same one is on its way shares its answer, each its own copy (0911): a page's
+    // parts starting together ask for the same thing, and on a slow line each asking costs a round trip. Anything
+    // else asked forgets those on their way, as it may change what they would say.
+    if (def.method !== 'GET') this.reading.clear();
+    else if (def.reply && !isBytes(def.reply) && !(input as { signal?: AbortSignal } | undefined)?.signal) {
+      const key = addressOf(def, (input ?? {}) as { params?: Record<string, string>; query?: unknown });
+      const on = this.reading.get(key);
+      if (on) return on.then((r) => structuredClone(r) as CoreReply<D>);
+      const asked = this.sent(def, input).finally(() => { if (this.reading.get(key) === asked) this.reading.delete(key); });
+      this.reading.set(key, asked);
+      return asked as Promise<CoreReply<D>>;
+    }
+    return this.sent(def, input);
+  }
+
+  private readonly reading = new Map<string, Promise<unknown>>();
+
+  private async sent<D extends CoreRoute>(def: D, input: CallInput<D>[0]): Promise<CoreReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
     const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
     const res = await this.req(addressOf(def, i), {
@@ -206,19 +296,19 @@ export class HostApi {
   storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
-  createFolder(path: string) { return this.call(FILES.folder, { body: { path } }); }
+  createFolder(path: string) { return this.call(FILES.folder, { body: { path, by: credited() } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
-  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}) } }); }
+  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
-  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title } }); }
+  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title, by: credited() } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
-  deleteFile(path: string) { return this.call(FILES.delete, { query: { path } }); }
+  deleteFile(path: string) { return this.call(FILES.delete, { query: { path, ...creditedQuery() } }); }
   /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
-  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1' } }); }
+  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1', ...creditedQuery() } }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
-  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo } }); }
+  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo, by: credited() } }); }
   version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
   history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
@@ -356,7 +446,6 @@ export class HostApi {
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
   personSigned() { return this.call(PERSON.signed).then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.call(PERSON.revoke, { body: { key, elsewhere } }); }
-  personAgainHere() { return this.call(PERSON.againHere, { body: {} }); }
   createPerson(name: string) { return this.call(PERSON.create, { body: { name } }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
   addDevice(words: string) { return this.call(PERSON.addDevice, { body: { line: words } }); }
@@ -477,7 +566,8 @@ export class HostApi {
   }
   /**
    * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
-   * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
+   * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, the response itself for bytes, or its
+   * chunks as they come for a stream (0907). Fails
    * as every call here does (ApiError, a RouteError), in the one shape whatever the host said.
    */
   async featureRoute(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal }, by: { name: string; email: string; color: string }): Promise<unknown> {
@@ -500,6 +590,7 @@ export class HostApi {
     }
     if (!res.ok) throw ApiError.of(res.status, await res.json().catch(() => undefined), res.statusText);
     if (isBytes(def.reply)) return res;
+    if (isStream(def.reply)) return streamed(res, this.baseUrl);
     if (!def.reply) return undefined;
     return res.json();
   }

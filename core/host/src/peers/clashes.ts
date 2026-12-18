@@ -2,6 +2,7 @@
 // fell in the order (0504), each said with why ("You took Dee out: it did not
 // count, as they were already out"), for Settings › Workspace, with whether this
 // person may make the one that lost again.
+import { CHANGERS } from './changers.js';
 import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 
@@ -26,13 +27,16 @@ const SHOWN = 20;
  */
 export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null): Promise<ClashInfo[]> {
   const at = new Map(policy.judged.map((id, i) => [id, i]));
-  const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0)).slice(0, SHOWN);
+  const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? `${id.slice(0, 8)}…`);
   const out: ClashInfo[] = [];
   for (const c of list) {
+    if (out.length >= SHOWN) break;
     const lost = entries.get(c.lost);
     if (!lost) continue;
     const lostBy = await personOf(lost.signer);
+    // What it would have done holds now anyway (0883): nothing to say, nor to make again.
+    if (holdsNow(policy, lost.op, lostBy)) continue;
     // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
     const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}`;
     out.push({ lost: c.lost, won: c.won, why: c.why, words, redo: mayRedo(policy, lost.op, lostBy, me, c.refused) });
@@ -42,16 +46,42 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const inGroup = (g: string) => (g === WORKSPACE ? '' : ` of ${g}`);
+/**
+ * Whether what a refused change would have done holds now anyway (0883): made again, or by another (a join that
+ * counted for nothing, its person put in the group by an admin since), so there is nothing to say, nor to make again.
+ * Someone's join or grant, where they are in the group (an admin of it, where it made one; a server, where it let one
+ * in); a removal, where they are out; a link unlinked; a key dropped. Any other change is said.
+ */
+function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
+  const has = (who: string, group: string, role: string) => (role === 'admin' ? policy.isAdmin(who, group) : policy.role(who, group) !== null);
+  switch (op.t) {
+    // Into those who may change it (0729), by an admin (the owner is one): whatever who may change it comes to, the
+    // admins may (changers.ts), so it would have given them nothing (0890). Not a member's, which counts once only those
+    // in the group may.
+    case 'join': return !!by && (op.role === 'server' ? policy.isServer(by) : has(by, op.group, op.role) || (isChangers(op.group) && op.role === 'member' && policy.isAdmin(by)));
+    case 'grant': return has(op.who, op.group, op.role);
+    case 'revoke': return policy.role(op.who, op.group) === null;
+    case 'unlink': return !!policy.unlinked?.has(op.link);
+    case 'drop': return policy.out.keys.has(op.key);
+    default: return false;
+  }
+}
+
+/** The group the app makes for who may change the workspace (0729: can-change, or can-change-2 where that was taken). */
+const isChangers = (g: string) => g === CHANGERS || (g.startsWith(`${CHANGERS}-`) && /^\d+$/.test(g.slice(CHANGERS.length + 1)));
+
+/** A group as people read it: the one the app makes for who may change the workspace (0729) by what it is, not its id. */
+const groupWord = (g: string) => (isChangers(g) ? 'those who may change it' : g);
+const inGroup = (g: string) => (g === WORKSPACE ? '' : ` of ${groupWord(g)}`);
 
 /** What a change did, after its maker's name: "took Bo out of team". */
 function doing(op: PolicyOp, by: string | null, name: (id: string | null) => string, path: (key: string) => string | null): string {
   const who = (w: string) => (w.startsWith('group:') ? `the group ${w.slice(6)}` : name(w));
   const at = (p: string) => (p === '' ? 'everything' : path(p) ?? 'a private file');
   switch (op.t) {
-    case 'grant': return op.role === 'admin' ? `made ${who(op.who)} an admin${inGroup(op.group)}` : op.group === WORKSPACE ? `made ${who(op.who)} a member` : `put ${who(op.who)} in ${op.group}`;
-    case 'revoke': return op.who === by ? `left${op.group === WORKSPACE ? ' the workspace' : ` ${op.group}`}` : `took ${who(op.who)} out${op.group === WORKSPACE ? '' : ` of ${op.group}`}`;
-    case 'join': return `joined${op.group === WORKSPACE ? '' : ` ${op.group}`} by an invite link`;
+    case 'grant': return op.role === 'admin' ? `made ${who(op.who)} an admin${inGroup(op.group)}` : op.group === WORKSPACE ? `made ${who(op.who)} a member` : `put ${who(op.who)} in ${groupWord(op.group)}`;
+    case 'revoke': return op.who === by ? `left${op.group === WORKSPACE ? ' the workspace' : ` ${groupWord(op.group)}`}` : `took ${who(op.who)} out${op.group === WORKSPACE ? '' : ` of ${groupWord(op.group)}`}`;
+    case 'join': return isChangers(op.group) ? 'joined by an invite link to change it' : `joined${op.group === WORKSPACE ? '' : ` ${op.group}`} by an invite link`;
     case 'owner': return `gave the owner’s role to ${who(op.who)}`;
     case 'rule': return `said who may change ${at(op.path)}`;
     case 'perm': return op.read && !op.write ? `said who reads ${at(op.path)}` : `said who may change ${at(op.path)}`;
@@ -72,7 +102,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
   const was = (n: string) => (n === 'you' ? 'were' : 'was');
   // Whom it was about, said once already in the change's own words: "you" or "they".
   const about = op.t === 'grant' || op.t === 'revoke' || op.t === 'owner' ? (op.who === me ? 'you' : 'they') : null;
-  const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink') && op.group !== WORKSPACE ? op.group : null;
+  const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink') && op.group !== WORKSPACE ? groupWord(op.group) : null;
   switch (r) {
     case 'droppedKey': return op.t === 'join' ? 'the computer the invite link was made on had been removed' : 'the computer it was made on had been removed';
     case 'notIn': return `${maker} ${was(maker)} not in the workspace by then`;

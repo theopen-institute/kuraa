@@ -14,7 +14,7 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 - **Never take port 5173**, the user's `pnpm dev`: run `pnpm dev --port 5174` (or another free
   port).
 - **Browser tests**: `TMPDIR=/private/tmp/<short> pnpm test:e2e` (the TMPDIR must be short, as tsx makes a
-  socket in it). Each worktree has ports of its own, from its path (`tests/e2e/env.ts`; the main checkout keeps
+  socket in it). Each worktree has ports of its own, from its path (`dev/tests/e2e/env.ts`; the main checkout keeps
   4400): leave `KURAA_E2E_PORT` unset.
 - **Commit on the worktree's branch**; merge into `main` only when the user asks (below). At the end
   of the task, say whether the worktree is kept, where, and on which branch.
@@ -34,7 +34,7 @@ the user has asked for the merge:
 2. **Exit 2: a conflict.** Resolve it in the worktree, run the cheap checks (below), commit, and run
    it again (a test first only if the resolution leaves a real question). `main` stays claimed for the branch meanwhile.
 3. **Exit 3: `main` had commits the branch lacked** that reach tests the branch's change reaches too
-   (`scripts/merge-independent.mjs` says which); now merged into it there, and listed. Look at what
+   (`dev/scripts/merge-independent.mjs` says which); now merged into it there, and listed. Look at what
    they changed: if it and the branch's change raise a real question together (they change the same
    behaviour), run the tests that answer it, through the test gate; otherwise run it again straight
    away. `main` stays claimed for the branch, so it will not have moved again. If the two reach no
@@ -70,7 +70,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md),
   [0808](docs/decisions/0808-every-published-contract-held-to-the-last-release.md)): after changing the
   declarations or points of a kit, the type of lines (`text-type`), the editor's `/contract`, `feature-ui` or a
-  component's `/contract`, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there is
+  component's `/contract`, run `pnpm compat --write` and commit `contracts/compat/declarations/` (a conflict there is
   resolved by running it again), or CI's Check fails.
 - **Tests, only for a real question**, through the machine's test gate (`~/.claude/CLAUDE.md`):
   - **Run a test when there is something it would answer** that reading the change can't: a
@@ -98,7 +98,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   `pnpm release --candidate` pushes it first and makes the candidate there ([0416](docs/decisions/0416-a-release-starts-by-pushing-main.md)); once a release is published, GitHub's
   `main` is brought to its commit ([0476](docs/decisions/0476-a-release-ends-on-main.md)). A failure there is fixed by the chat making a release (`pnpm
   release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
-  own, merged like any other (`node scripts/ci-main.mjs` says how `main` stands there, and since which merges each
+  own, merged like any other (`node dev/scripts/ci-main.mjs` says how `main` stands there, and since which merges each
   workflow fails there). A release
   goes out from its candidate branch, tested there and fixed there without what `main` has had since:
   `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),
@@ -119,7 +119,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 
 Each change that departs from or interprets the design is a decision record in
 [docs/decisions/](docs/decisions/), with a header (status, area, the records it changes or replaces) that its README,
-the index, is made from: how to write one is at the README's top, and `node scripts/decisions.mjs --write` makes the
+the index, is made from: how to write one is at the README's top, and `node dev/scripts/decisions.mjs --write` makes the
 index again ([0703](docs/decisions/0703-the-decisions-index-made-from-the-records.md)). A record holds the decision and
 its steps, each marked built in a word as it is; the building itself is the commits'. What it leaves open goes under
 `## Not decided` and `## Later`, gathered in [open.md](docs/decisions/open.md); a record that settles or builds such an
@@ -129,10 +129,10 @@ features, settings, options, servers, development and releases) is in the wiki's
 Code kept only to carry older devices or older data across a change (an old form read, a key made again, a
 statement asked for once) is marked where it begins, `// TRANSITION(<record>, until <major>.<minor>): what it does`,
 by default two minor versions after the one it comes in, so it can be dropped then
-([0754](docs/decisions/0754-transitions-marked-to-go.md)); `node scripts/transitions.mjs --due` lists those that may go.
+([0754](docs/decisions/0754-transitions-marked-to-go.md)); `node dev/scripts/transitions.mjs --due` lists those that may go.
 What changes a device's state to how a new version has it (files, keys, records, statements) is a *carry*: a file of its
 own in `core/host/src/carries/`, listed in its `index.ts`, saying its record, version, scope (device, workspace,
 settings, holder), whether it is `needed()` from the state alone, and an idempotent `carry()`; its test sets up the old
 state and carries twice.
 The README at the top is a short introduction for writers, not coders, with screenshots: leave details and technical terms (git, Markdown, servers) out
-of it. `node scripts/publish-wiki.mjs` copies the pages to the GitHub wiki (the release's business).
+of it. `node dev/scripts/publish-wiki.mjs` copies the pages to the GitHub wiki (the release's business).

@@ -81,6 +81,8 @@ export const identityStrings = {
     // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
     backupXwing: 'Use your recovery key once more, so that with every device of yours lost, a new one opens your sealed spaces from what your servers keep.',
     backupXwingHere: 'Confirm…',
+    /** Shows the field to paste it in (0900): folded until asked for. */
+    backupXwingOpen: 'Use your recovery key…',
     backupXwingPaste: 'Your recovery key',
     backupXwingUse: 'Use it',
     backupXwingDone: 'Your recovery key now opens your sealed spaces from what your servers keep.',
@@ -118,6 +120,8 @@ export const identityStrings = {
     asksNo: 'Not mine',
     notAdded: (name: string) => `${name} was not added. Nothing was signed for it.`,
     addBrowser: 'A browser, on a server',
+    /** A server device's view (0912): a new link, for another browser to sign in there. */
+    anotherBrowser: 'Another browser…',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity key',
     /** 0753, in a dialog since 0759: the button opening it. */
@@ -153,10 +157,6 @@ export const identityStrings = {
     /** 0753: the recovery key in the one recovery panel, not a field of its own. */
     againWithKey: 'I have my recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
-    /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
-    addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',
-    /** Your identity kept on this device (0727): it states this device again, once you confirm it is you. */
-    againHereAbout: 'Your identity key is kept on this device: confirm it is you, and it counts this device as yours again.',
     /** Your identity kept on a server (0611): signed in again there, with your passkey. */
     againServerAbout: (server: string) => `Your identity key is kept on ${server}: sign in again there with your passkey.`,
     againServer: 'Sign in again with your passkey…',
@@ -204,9 +204,6 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
-    addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
-    addedBeforeTag: 'added before 0.29',
     /** What this device signed (0743, step 5): its signer's log, in this device's own view (0767). */
     signedTitle: 'What this device signed',
     signedAbout: 'Kuraa does not ask before each: see what it signed, and what it refused.',
@@ -345,7 +342,7 @@ export const identityStrings = {
     /** Where the server keeps it, said as it is chosen (0611). */
     byServerAbout: 'A lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity key.`,
-    /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
+    /** Signing in again on this device (0433), at the server keeping your identity. */
     againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,
     /** Your passkey used on the server's page (0643): what for, then waiting for the page to send you back, or its code typed. */
     approveAbout: (server: string, what: string) => `This goes on at ${server}, in your browser: ${what}. Kuraa goes on once the page sends you back here.`,
@@ -396,7 +393,10 @@ export const identityStrings = {
   person: messages('core', {
     notManagedHere: 'Your identity key is managed only on the computer running this host, while it is not open to the network',
     markedHelp: 'What you save on this computer is marked as yours.',
-    serverIntro: 'Make a server one of your devices, to use Kuraa there from any browser, signed in with a passkey. Its address, as its sign-in page shows it:',
+    serverIntro: 'Make a server one of your devices, to use Kuraa there from any browser, signed in with a passkey. It is trusted as your phone is.',
+    /** Which server (0912): yours with a role, by name, then another by its address. */
+    serverWhich: 'The server',
+    serverOther: 'Another server, by its address',
     serverAddress: 'The server’s address',
     serverAddressPlaceholder: 'https://kuraa.example.org',
     serverContinue: 'Continue',
@@ -505,10 +505,7 @@ export const identityStrings = {
     noOwner: 'No owner.',
     you: '(you)',
     addAdmin: 'Add an admin…',
-    /** The server made one of your devices (0702), for your browsers to sign in to. */
-    deviceHeading: 'From a browser',
-    deviceAbout: (server: string) => `Make ${server} one of your devices to use Kuraa there from any browser, signed in with a passkey. It is trusted as your phone is.`,
-    makeDevice: 'Make it one of your devices…',
+    /** Made one of your devices (0702), from Settings › You › Add a device… (0912): asked, then its link. */
     makeDeviceAsk: (server: string) => `Make ${server} one of your devices? Whoever runs it can then read your settings and credentials, and act as you in your workspaces, as with any device of yours. Your identity key stays on this device, and you can remove ${server} from your devices at any time.`,
     makeDeviceYes: 'Make it one',
     deviceLinkAbout: 'Open this link in the browser you will use, within an hour, and make a passkey there. It works once.',
@@ -630,8 +627,9 @@ export const identityStrings = {
     noWorkspaces: 'It holds no workspaces.',
     /** What its size counts (0858): more than the files, by design (0073). */
     sizeAbout: 'All this server keeps of the workspace: every version of its files, and the sealed copies it passes on to its members’ devices, which hold the work whole as well as its changes. Several times the size of the files themselves is usual.',
+    /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
-      [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size].filter(Boolean).join(' · '),
+      [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size ? `${size} with its history` : null].filter(Boolean).join(' · '),
     /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */
     notIn: (w: { out?: string; opening?: boolean; error?: string }) =>
       w.out ? 'Taken out: its copy goes within the minute' : w.opening ? 'Opening…' : w.error ? `Could not open: ${w.error}` : 'Waiting for a member’s device to let it in',
@@ -694,6 +692,5 @@ export const identityStrings = {
     forPeopleChanged: (by: string, when: string) => `Last changed by ${by} ${when}.`,
     leave: 'Let go…',
     leaveAsk: (workspace: string, server: string) => `Have ${server} let go of its copy of ${workspace}? It stays one of the workspace’s members until the workspace’s owner takes it out, under Workspace settings › People.`,
-    left: (workspace: string) => `It let go of ${workspace}.`,
   }, 'yourServerSettings'),
 };

@@ -58,7 +58,7 @@
     }
   },
   "scripts": {
-    "build": "vite build -c vite.lib.config.ts && node ../../scripts/contract-types.mjs feature-ui"
+    "build": "vite build -c vite.lib.config.ts && node ../../dev/scripts/contract-types.mjs feature-ui"
   },
   "peerDependencies": {
     "vue": "^3.5.45"

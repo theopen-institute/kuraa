@@ -149,6 +149,11 @@ export interface WorkspaceKeysState {
   available: boolean;
   /** The key of a workspace on the list, by its place among those shown (0532, 0880), if it has one here. */
   keyOf: (w: HubWorkspace) => string | null;
+  /**
+   * A key pressed: the workspace in its place opened, as the page's keys do (the open one left as it is); true where it
+   * was one. For a component's dialog that steps aside for it (FeaturePanel.vue, 0902).
+   */
+  onKey: (e: KeyboardEvent) => boolean;
 }
 
 export const WORKSPACE_KEYS: InjectionKey<WorkspaceKeysState> = Symbol('workspace-keys');
@@ -173,8 +178,11 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
   const available = spec(1) !== null;
   // A host of one workspace (its id on the list '') has nothing to switch to.
   const workspaces = computed(() => ordered((hub.value ?? []).filter((w) => w.id !== ''), order.value));
-  // Those the menu lists (0880): the open one whether or not it is hidden, so the menu names where you are.
-  const shown = computed(() => shownIn(workspaces.value, hidden.value, ready.value ? chosen.value : null));
+  // Those the menu lists (0880): the open one whether or not it is hidden, so the menu names where you are; and a host
+  // of one workspace's one, on no list, which the menu named before 0880 and names still.
+  const shown = computed(() => shownIn(ordered(hub.value ?? [], order.value), hidden.value, ready.value ? chosen.value : null));
+  // Those with keys (0532, 0880): the shown ones on the list; a host of one workspace's one has none, as before.
+  const keyed = computed(() => shown.value.filter((w) => w.id !== ''));
 
   /** The order as your settings have it now (another computer's change, or this device's own): kept here too. */
   function applyOrder(next: WorkspaceOrder) {
@@ -209,9 +217,10 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     available,
     // By its place among those shown (0880): a hidden one has none, unless open now.
     keyOf: (w) => {
-      const n = numberAt(shown.value, w);
+      const n = numberAt(keyed.value, w);
       return n === null ? null : spec(n);
     },
+    onKey: (e) => onKey(e),
   };
 
   /** A key pressed: the workspace in its place on the list here opened (the open one left as it is). True where it was one. */
@@ -220,7 +229,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     for (const n of WORKSPACE_NUMBERS) {
       const s = spec(n);
       if (!s || !keyMatches(e, s)) continue;
-      const w = shown.value[n - 1];
+      const w = keyed.value[n - 1];
       if (!w) return false;
       e.preventDefault();
       if (w.id !== (ready.value ? chosen.value : null)) o.open(w.id);
@@ -230,7 +239,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
   }
 
   /** The shortcuts sheet's lines: the first nine workspaces shown in the menu, each with its key. */
-  const help = computed(() => (available ? shown.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));
+  const help = computed(() => (available ? keyed.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));
 
   return { state, order, applyOrder, hidden, applyHidden, onKey, help };
 }

@@ -1,4 +1,4 @@
-// kuraa as released (scripts/build-server.mjs builds this into one file, kuraa-host.mjs, with the
+// kuraa as released (dev/scripts/build-server.mjs builds this into one file, kuraa-host.mjs, with the
 // web client beside it; decisions 0052, 0099). One program, two roles: a host, as host-cli.ts
 // here, serving the web client it came with; or, with `server`, a server (cli.ts here):
 // headless, in workspaces as itself. And, for either:

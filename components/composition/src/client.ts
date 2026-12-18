@@ -5,7 +5,7 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, ProseMirror) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "composition-", beside
-// feature-ui's common ones). tools/component-test/test/sealed.test.ts builds and checks it as a component from
+// feature-ui's common ones). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from
 // elsewhere. It reads the open document's common reads (`OpenDocument`: its header, its type and text); ProseMirror's
 // view only where it is ProseMirror's (its plugins, and the words counted from the view's document as it is typed,
 // without writing the text out at every change).

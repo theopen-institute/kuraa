@@ -403,6 +403,9 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     expect((await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, b.person.id, (k) => k))[0]!.redo).toBe(false);
     await id.redo(out.id, myKey, []);
     expect((await id.policy()).role(c.person.id)).toBeNull();
+    // Made again, what the refused one would have done holds: no longer said (0883), though the clash stays on record.
+    expect((await id.policy()).clashes.map((x) => x.lost)).toEqual([out.id]);
+    expect(await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k)).toEqual([]);
     await expect(id.redo('ab'.repeat(32), myKey, [])).rejects.toThrow('No such change');
   });
 });

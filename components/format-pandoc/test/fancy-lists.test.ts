@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { escapeListMarker, listMarker, orderedMarker } from '../src/listMarkers.js';
-import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+import { hasPandoc, pandocAst } from '../../../dev/tests/format-helpers.js';
 
 const blocks = (text: string) => {
   const out: PMNode[] = [];

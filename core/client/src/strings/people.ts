@@ -104,13 +104,15 @@ export const peopleStrings = {
     syncingTitle: 'It is taking in what was just written on this computer.',
     notSynced: (since: string) => `not synced since ${since}`,
     notSyncedTitle: 'It is connected, but has not taken in what was written on this computer since then.',
-    lastSynced: (when: string) => `last synced ${when}`,
+    /** Not when it was last connected (`lastSeen`), but when it last held all of it (0890: the two read as one). */
+    lastSynced: (when: string) => `last had all your work ${when}`,
     lastSyncedTitle: 'When it last had everything written on this computer.',
+    /** When it last had it is when it was last seen (0900): the time said once, by `lastSeen`. */
+    hadAll: 'had all your work',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
     /** The formats it renders to. */
     renders: (formats: string) => `Renders to ${formats}.`,
-    offersTitle: 'What this device can do, as it said when it last connected.',
     network: {
       starting: '',
       open: '',
@@ -122,8 +124,6 @@ export const peopleStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link, then choose Join again.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
-    /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
-    addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     /** Out with no way back in (0138): this copy founded again alone (0740). */
     foundAloneAbout: 'Or claim ownership of it from this copy: a new beginning of it with you its owner, history and all, which the others may join.',
@@ -131,8 +131,6 @@ export const peopleStrings = {
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
     /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
     waitingLink: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
-    /** Waiting for you, its owner, on a device that signs in again first (0727). */
-    waitingSignIn: 'This workspace was made by an older Kuraa and needs to begin again. Sign in again first: then you, its owner, can begin it again here.',
     /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
@@ -202,10 +200,10 @@ export const peopleStrings = {
     holdsMine: 'Holds your latest work.',
     /** It lacks your latest work, for a moment only: on its way (0459). */
     takingMine: 'Taking in your latest work…',
-    /** How it says it stands (0121): room on its disk, when it last took in work. */
-    health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
+    /** How it says it stands (0121): room on its disk, when it last took in work, anyone's (0890: not yours, which `behind` says). */
+    health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in anyone’s work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
     lowOnSpace: 'It has stopped taking in work: less than 1 GB is free on its disk. Make room there, or move it to a larger disk.',
-    behind: (since: string) => `Has not taken in your latest work since ${since}. Check that the server is running and up to date.`,
+    behind: (since: string) => `Has been missing some of your work since ${since}. Check that the server is running and up to date.`,
     behindTag: 'behind',
     behindTitle: 'It has not taken in your latest work for a while: see its view',
     block: 'Block this server’s access…',
@@ -362,7 +360,6 @@ export const peopleStrings = {
     everyone: 'Everyone',
     chosen: 'Only people you choose',
     canChange: 'Can change',
-    readsOnly: 'Reads only',
     adminAlways: 'Admins can always change things.',
     chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
     changersSetAbout: 'Who can change things in the whole workspace, where it names more than the switch can show (groups, or people by name). Change… to set it.',

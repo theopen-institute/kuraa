@@ -1,4 +1,4 @@
-<!-- Made by `node scripts/decisions.mjs --write` from the records' own sections: change those, not this. -->
+<!-- Made by `node dev/scripts/decisions.mjs --write` from the records' own sections: change those, not this. -->
 
 # Not decided, and left for later
 
@@ -9,19 +9,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 312 not decided and 401 left for later, in 337 records.
+327 not decided and 418 left for later, in 355 records.
 
-- [Writing in the editor](#writing-in-the-editor): 33
-- [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 115
-- [The window](#the-window): 149
+- [Writing in the editor](#writing-in-the-editor): 39
+- [Formats and files](#formats-and-files): 68
+- [Reading and research](#reading-and-research): 116
+- [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 104
 - [Identity, keys and permissions](#identity-keys-and-permissions): 67
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
+- [Sync, history and backups](#sync-history-and-backups): 108
+- [Identity, keys and permissions](#identity-keys-and-permissions): 72
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
-- [How Kuraa is made](#how-kuraa-is-made): 29
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -135,6 +140,33 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
 
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
+
+### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
+
+*Not decided* ([Not decided](0882-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
+
+- Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
+
+*Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
+
+- A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
+
+### [0904](0904-a-testers-fifth-round-the-editor-group.md) A tester's fifth round: the editor group
+
+*Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
+
+- Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
+- Whether a rename in a folder kept by name should arrange the folder (above).
+
+### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
+
+*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
+
+- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
+
+*Later* ([Later](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#later)):
+
+- A component added from a git repository, its updates approved by hand (owner, 2026-12-18).
 
 ## Formats and files
 
@@ -302,6 +334,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
 - A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
 - Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
+
+### [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) A notes workspace's .txt notes read as Markdown
+
+*Later* ([Later](0888-a-notes-workspaces-txt-notes-read-as-markdown.md#later)):
+
+- Settings › Workspace to set it, with 0878's others (0878 step 2).
 
 ## Reading and research
 
@@ -607,7 +645,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
-- Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower…
 
 ### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
 
@@ -639,6 +676,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Sites in a server device (a browser signed in to a server).
 - A Sites view beside Devices, and linking from a folder's menu.
 - A site made again from a workspace that holds it.
+
+### [0881](0881-kokoros-model-a-choice-for-the-device.md) Kokoro's model, a choice for the device
+
+*Not decided* ([Not decided](0881-kokoros-model-a-choice-for-the-device.md#not-decided)):
+
+- Whether the 16-bit should become a computer's default: once an ONNX Runtime runs it without NaN: the owner's, after reading with it for a while.
+
+*Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
+
+- Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
 
 ## The window
 
@@ -891,12 +938,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided here](0393-move-to-another-workspace.md#not-decided-here)):
 
 - A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
-
-### [0394](0394-workspace-keys.md) Workspace keys: a number given in Settings, none by default
-
-*Later* ([Not done](0394-workspace-keys.md#not-done)):
-
-- A Window menu in the desktop app's menu bar: listing the workspaces with their keys: the menu bar is a component's (0369, step 4), and this page's keys work without it.
 
 ### [0395](0395-the-browsers-back-through-places-seen.md) The browser's Back goes through the places seen
 
@@ -1173,6 +1214,33 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
 
 - Hiding the open workspace: leaves it in the menu until another is opened.
+
+### [0890](0890-a-testers-fifth-round-the-quick-ones.md) A tester's fifth round: the quick ones
+
+*Later* ([Later](0890-a-testers-fifth-round-the-quick-ones.md#later)):
+
+- The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
+
+### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
+
+*Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
+
+- What the rest of the tester's 814 MB is (item 7), on their Mac: the kept folder and the people's histories measured there.
+
+### [0902](0902-a-testers-fifth-round-third-quick-batch.md) A tester's fifth round: the third quick batch
+
+*Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
+
+- What was off-centre in the tester's picture of a caret beside "Surf".
+
+### [0910](0910-the-first-screen-loads-less.md) The first screen loads less: what it does not draw comes when first used
+
+*Later* ([Later](0910-the-first-screen-loads-less.md#later)):
+
+- The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's code blocks, built as the document is, and format-pandoc's and annotations' contracts.
+- YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
+- any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call.
+- The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ## Rendering, export and publishing
 
@@ -1659,6 +1727,28 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A chain that keeps too much of others': A quiet device's chain keeps what it built on until a whole pack it never comes to (step 1: about 1.7 times the history where 17 devices write).
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 
+### [0892](0892-merge-version-12-fewer-conflicts-kept.md) Merge version 12: fewer conflicts kept for nothing
+
+*Not decided* ([Not decided](0892-merge-version-12-fewer-conflicts-kept.md#not-decided)):
+
+- Where both sides put in blocks at one place, the two sides' own come in the order of their text.
+
+### [0896](0896-behind-since-the-oldest-work-it-lacks.md) Behind since the oldest work it lacks
+
+*Not decided* ([Not decided](0896-behind-since-the-oldest-work-it-lacks.md#not-decided)):
+
+- Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
+
+*Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
+
+- A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
+
+### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
+
+*Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
+
+- Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1812,12 +1902,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
-
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
@@ -1934,6 +2018,46 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0881-a-workspace-unsealed-by-its-owners-choice.md#later)):
 
 - 0778's step 4, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this record's (1) and (3), and the tests that try it.
+### [0883](0883-a-device-in-already-let-in-by-a-link.md) A device in already, let in by a link
+
+*Not decided* ([Not decided](0883-a-device-in-already-let-in-by-a-link.md#not-decided)):
+
+- Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join, should be let in by it there too, as a stranger is.
+
+### [0897](0897-commits-point-into-the-policys-log.md) Commits point into the policy's log
+
+*Not decided* ([Not decided](0897-commits-point-into-the-policys-log.md#not-decided)):
+
+- Whether the settled length alone is enough: work made under an operation not settled yet names that operation by id (step 1); how often that is, and whether a maker should wait for settling before it commits, is not…
+- Whether the line should name the log by its key or by the start that began it.
+- Whether this belongs with the wider review of the policy's design, and waits for it.
+
+### [0899](0899-what-the-policy-audit-of-18-december-found.md) What the policy audit of 18 December found
+
+*Not decided* ([Not decided](0899-what-the-policy-audit-of-18-december-found.md#not-decided)):
+
+- Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
+
+*Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
+
+- B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
+
+### [0903](0903-the-policy-settled-by-checkpoints.md) The policy settled by checkpoints
+
+*Not decided* ([Not decided](0903-the-policy-settled-by-checkpoints.md#not-decided)):
+
+- Whether a checkpoint should also place the `signs` records (which log a device writes to), as the base did, or whether their order never matters once the base is gone.
+
+*Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
+
+- A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
+- The checkpoint as the place a commit's policy line points into (0897): a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long.
+
+### [0912](0912-a-browser-on-a-server-made-from-your-devices.md) A browser on a server, made from Your devices alone
+
+*Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
+
+- Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
 ## Hosts, hubs and servers
 
@@ -2103,6 +2227,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Two copies of one workspace both open and in (no way known to make them now): which to keep.
 
+### [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) The web app loads sooner, and says it is loading
+
+*Not decided* ([Not decided](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#not-decided)):
+
+- The copy in the tester's menu that waits: why its history has not come.
+
+*Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
+
+- A name in the invite link itself, so that a joined workspace is named as it is from the start.
+
 ## Components and the core
 
 ### [0146](0146-components-own-extension-points.md) Components' own extension points
@@ -2258,6 +2392,25 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
 
 - Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
+
+### [0906](0906-callout-kinds-components-add.md) Callout kinds components add
+
+*Later* ([Later](0906-callout-kinds-components-add.md#later)):
+
+- A kind's label in other languages: a component gives one label, in its own words, for now.
+- What the editor and the bar show is read when a box is drawn and when the editor is opened.
+- The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
+- The importers (Obsidian, Notion) still map their callouts to Quarto's five.
+
+### [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) Part of a document replaced, and replies streamed
+
+*Not decided* ([Not decided](0907-part-of-a-document-replaced-and-replies-streamed.md#not-decided)):
+
+- Whether a body may stream too (a recording sent as it is made).
+
+*Later* ([Later](0907-part-of-a-document-replaced-and-replies-streamed.md#later)):
+
+- An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument` covers those that don't.
 
 ## The desktop and phone apps
 
@@ -2519,3 +2672,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
+
+### [0889](0889-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing
+
+*Not decided* ([Not decided](0889-fewer-merges-stopped-for-nothing.md#not-decided)):
+
+- Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.

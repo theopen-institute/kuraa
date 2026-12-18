@@ -1,4 +1,4 @@
-// node scripts/merge-independent.mjs <base> <main> <branch> (decision 0228), beside the release's
+// node dev/scripts/merge-independent.mjs <base> <main> <branch> (decision 0228), beside the release's
 // tests as the repository's other tooling: run on a copy in a small repository made for the test,
 // with tests of its own, browser specs and their test ids, merged as merge-to-main merges main into
 // a branch. Two changes reaching no test in common are merged without testing again; anything else,
@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
-const SCRIPTS = resolve(import.meta.dirname, '../../../scripts');
+const SCRIPTS = resolve(import.meta.dirname, '../../../dev/scripts');
 // Never the settings or hooks of whoever runs the tests, nor a repository it was started in.
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Mer Ge', GIT_AUTHOR_EMAIL: 'merge@example.org', GIT_COMMITTER_NAME: 'Mer Ge', GIT_COMMITTER_EMAIL: 'merge@example.org' };
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
@@ -26,12 +26,12 @@ const FILES: Record<string, string> = {
   'core/core/src/b.ts': 'export const b = 2;\n',
   'core/core/test/a.test.ts': "import { expect, it } from 'vitest';\nimport { a } from '../src/a';\nit('a', () => expect(a).toBe(1));\n",
   'core/core/test/b.test.ts': "import { expect, it } from 'vitest';\nimport { b } from '../src/b';\nit('b', () => expect(b).toBe(2));\n",
-  'core/core/test/run.test.ts': "import { it } from 'vitest';\n// Runs scripts/run.mjs as a program.\nit('runs', () => {});\n",
-  'scripts/run.mjs': 'console.log(1);\n',
+  'core/core/test/run.test.ts': "import { it } from 'vitest';\n// Runs dev/scripts/run.mjs as a program.\nit('runs', () => {});\n",
+  'dev/scripts/run.mjs': 'console.log(1);\n',
   'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form"></form>\';\n',
   'core/web/src/list.ts': 'export const list = \'<ul data-testid="file-list"></ul>\';\n',
-  'tests/e2e/login.spec.ts': "// page.getByTestId('login-form')\n",
-  'tests/e2e/list.spec.ts': "// page.getByTestId('file-list')\n",
+  'dev/tests/e2e/login.spec.ts': "// page.getByTestId('login-form')\n",
+  'dev/tests/e2e/list.spec.ts': "// page.getByTestId('file-list')\n",
 };
 
 /** A repository whose main changed `ours` and a branch `theirs` (path → text, null: deleted), merged in a checkout. */
@@ -63,8 +63,8 @@ function merged(main: Record<string, string | null>, branch: Record<string, stri
   // As merge-to-main leaves it: the branch, with main merged in (where they do not conflict).
   spawnMerge(dir, ours);
   // The scripts, and what they import, not committed.
-  mkdirSync(join(dir, 'scripts'), { recursive: true });
-  for (const s of ['merge-independent.mjs', 'e2e-for.mjs', 'package-folders.mjs']) cpSync(join(SCRIPTS, s), join(dir, 'scripts', s));
+  mkdirSync(join(dir, 'dev/scripts'), { recursive: true });
+  for (const s of ['merge-independent.mjs', 'e2e-for.mjs', 'package-folders.mjs']) cpSync(join(SCRIPTS, s), join(dir, 'dev/scripts', s));
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   return { dir, base, main: ours, branch: theirs };
 }
@@ -77,7 +77,7 @@ function spawnMerge(dir: string, ours: string) {
 }
 const independent = ({ dir, base, main, branch }: ReturnType<typeof merged>) =>
   new Promise<{ status: number; said: string }>((done) => {
-    const child = execFile(execPath, [join(dir, 'scripts/merge-independent.mjs'), base, main, branch], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
+    const child = execFile(execPath, [join(dir, 'dev/scripts/merge-independent.mjs'), base, main, branch], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
       done({ status: child.exitCode ?? 1, said: stdout + stderr }));
   });
 
@@ -97,21 +97,32 @@ describe('merge-independent', () => {
   });
 
   it('does not when both reach one browser spec', async () => {
-    const r = await independent(merged({ 'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }, { 'tests/e2e/login.spec.ts': "// page.getByTestId('login-form').click()\n" }));
-    expect(r.said).toContain('both reach the browser spec tests/e2e/login.spec.ts');
+    const r = await independent(merged({ 'core/web/src/login.ts': 'export const login = \'<form data-testid="login-form" class="x"></form>\';\n' }, { 'dev/tests/e2e/login.spec.ts': "// page.getByTestId('login-form').click()\n" }));
+    expect(r.said).toContain('both reach the browser spec dev/tests/e2e/login.spec.ts');
     expect(r.status).toBe(1);
   });
 
   it('counts a script by the tests that name it', async () => {
-    const r = await independent(merged({ 'scripts/run.mjs': 'console.log(2);\n' }, { 'core/core/test/run.test.ts': `${FILES['core/core/test/run.test.ts']}// more\n` }));
+    const r = await independent(merged({ 'dev/scripts/run.mjs': 'console.log(2);\n' }, { 'core/core/test/run.test.ts': `${FILES['core/core/test/run.test.ts']}// more\n` }));
     expect(r.said).toContain('core/core/test/run.test.ts');
     expect(r.status).toBe(1);
   });
 
-  it('does not when a file is deleted, both change one, or what every test stands on changes', async () => {
-    const gone = await independent(merged({ 'core/core/src/b.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
-    expect(gone.said).toContain('main deletes or moves core/core/src/b.ts');
-    expect(gone.status).toBe(1);
+  it('passes over a file deleted that the other side’s changes do not name (0889)', async () => {
+    const gone = await independent(merged({ 'core/core/src/b.ts': null, 'core/core/test/b.test.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
+    expect(gone.status).toBe(0);
+  });
+
+  it('does not when the other side’s changes name a file deleted, or its folder is gone', async () => {
+    const imported = await independent(merged({ 'core/core/src/b.ts': null, 'core/core/test/b.test.ts': null }, { 'core/core/src/c.ts': "export { b } from './b';\n" }));
+    expect(imported.said).toContain('main deletes or moves core/core/src/b.ts, and core/core/src/c.ts names it');
+    expect(imported.status).toBe(1);
+    const folder = await independent(merged({ 'core/web/src/login.ts': null, 'core/web/src/list.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
+    expect(folder.said).toContain('its folder core/web/src is gone as a whole');
+    expect(folder.status).toBe(1);
+  });
+
+  it('does not when both change one file, or what every test stands on changes', async () => {
     const same = await independent(merged({ 'core/core/src/a.ts': 'export const a = 1; // main\n' }, { 'core/core/src/a.ts': 'export const a = 1;\n// branch\n' }));
     expect(same.said).toContain('both change core/core/src/a.ts');
     expect(same.status).toBe(1);

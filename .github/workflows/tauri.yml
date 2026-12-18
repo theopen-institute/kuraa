@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
-  # tests passed on: nothing for them to test (scripts/version-only.mjs). The same on main where it is released, main brought
+  # tests passed on: nothing for them to test (dev/scripts/version-only.mjs). The same on main where it is released, main brought
   # to it once it is published (0476, 0725). Anything else, anywhere, is tested.
   changes:
     runs-on: ubuntu-latest
@@ -42,8 +42,8 @@ jobs:
           test=true
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             case "$GITHUB_REF" in
-              refs/heads/candidate/*) node scripts/version-only.mjs && test=false ;;
-              refs/heads/main) node scripts/version-only.mjs --released && test=false ;;
+              refs/heads/candidate/*) node dev/scripts/version-only.mjs && test=false ;;
+              refs/heads/main) node dev/scripts/version-only.mjs --released && test=false ;;
             esac
           fi
           echo "test=$test" >> "$GITHUB_OUTPUT"
@@ -101,7 +101,7 @@ jobs:
           KURAA_GIT_NATIVE_LOCAL: ${{ steps.libgit2.outputs.pinned != 'true' && '1' || '' }}
       # The shell's own tests (which pages are the app's, which builds ask for a password to update).
       - run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml
-      # The signer's (0743): its asks answered as the host's own signer answers them (fixtures/signer/vectors.json).
+      # The signer's (0743): its asks answered as the host's own signer answers them (dev/tests/fixtures/signer/vectors.json).
       - run: cargo test --manifest-path core/signer/Cargo.toml
       # And as a program, asked by a host over the channel it is started with, on each platform's (signerPipe.test.ts), and started by one as a server starts it (signerProgram.test.ts).
       - run: cargo build --manifest-path core/signer/Cargo.toml

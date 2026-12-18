@@ -64,8 +64,10 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       const icons = w.error ? [] : warning(w);
       const keys = s.keyOf?.(w);
       // Not ready yet (0562): greyed, its step said by a turning sync icon when pointed at.
+      // A copy waiting for its history (0846) the same, saying what it waits for.
       const pending = !w.error && (w.copy || w.opening)
         ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
+        : !w.error && w.awaiting ? `${S.workspaceSwitcher.waiting}. ${S.workspaceSwitcher.waitingFor(w.waits?.why ?? 'devices', w.waits?.from)}`
         : null;
       return {
         label: `${label(w)}${w.newer ? S.workspaceSwitcher.needsNewer : w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,

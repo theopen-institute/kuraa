@@ -78,10 +78,31 @@ describe('merging documents', () => {
     expect(block.child(1).textContent).toBe('Two, said Bo.');
     expect(block.child(2).textContent).toBe('Two.');
     expect(countConflicts(r.text)).toBe(1);
-    // Where both added something different at one place, there was nothing before: no original.
-    const added = merge(doc('One.'), doc('One.', 'Ada’s.'), doc('One.', 'Bo’s.')).text;
-    expect(added).not.toContain('.original');
-    expect(countConflicts(added)).toBe(1);
+  });
+
+  it('keeps blocks both sides put in at one place, beside each other, the same whichever side is first (0892)', () => {
+    expect(merge(doc('One.'), doc('One.', 'Bo’s.'), doc('One.', 'Ada’s.'))).toEqual({ text: doc('One.', 'Ada’s.', 'Bo’s.'), conflicts: 0 });
+    expect(merge(doc('One.'), doc('One.', 'Ada’s.'), doc('One.', 'Bo’s.'))).toEqual({ text: doc('One.', 'Ada’s.', 'Bo’s.'), conflicts: 0 });
+    // What both put in alike comes once, what each alone put in beside it.
+    expect(merge(doc('One.'), doc('One.', 'Both.', 'Ada’s.'), doc('One.', 'Both.', 'Bo’s.')).text).toBe(doc('One.', 'Both.', 'Ada’s.', 'Bo’s.'));
+    // A paragraph both changed, merged by its words, with what each put in after it.
+    const o = '---\ntitle: Study\n---\n\nHere is some text\n\nI can connect and type this is \n';
+    const ada = '---\ntitle: Study\n---\n\nHere is some text\n\nI can connect and type this is\n\n```dagitty\ndag {\nx -> y\n}\n```\n\n```{r}\nc(1, 2) * 4\n```\n';
+    const bo = '---\ntitle: Study\n---\n\nHere is some text\n\nI can connect and type\n\n# Trolley bus\n\n```dagitty\n```\n';
+    const want = '---\ntitle: Study\n---\n\nHere is some text\n\nI can connect and type\n\n# Trolley bus\n\n```dagitty\n```\n\n```dagitty\ndag {\nx -> y\n}\n```\n\n```{r}\nc(1, 2) * 4\n```\n';
+    expect(merge(o, ada, bo)).toEqual({ text: want, conflicts: 0 });
+    expect(pandocMarkdown.merge!(o, bo, ada, [sides[1], sides[0]])).toEqual({ text: want, conflicts: 0 });
+    // Where the paragraph's words clash, the place stays a conflict, as before.
+    expect(merge(o, ada.replace('type this is', 'type that was'), bo.replace('I can connect and type\n', 'I cannot type\n')).conflicts).toBe(1);
+  });
+
+  it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
+    const changed = doc('# Notes', 'One, changed.', 'Two.');
+    expect(merge(base, changed, '')).toEqual({ text: changed, conflicts: 0 });
+    expect(merge(base, '\n', changed)).toEqual({ text: changed, conflicts: 0 });
+    // Emptied on one side, left on the other: emptied. On both: empty.
+    expect(merge(base, base, '')).toEqual({ text: '', conflicts: 0 });
+    expect(merge(base, '', '')).toEqual({ text: '', conflicts: 0 });
   });
 
   it('keeps a block one side changed and the other deleted', () => {

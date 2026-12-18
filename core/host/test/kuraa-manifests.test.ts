@@ -26,7 +26,7 @@ describe('Kuraa’s own manifests', () => {
     expect(wrong).toEqual([]);
   });
 
-  // The example, which says none and is listed under Other, is no longer among them: it is in fixtures/ (0839).
+  // The example, which says none and is listed under Other, is no longer among them: it is in dev/tests/fixtures/ (0839, 0884).
   it('each say what the feature they bring does for the writer (0585, step 4)', () => {
     const unsaid = kuraas.flatMap((pkg) => {
       const m = manifestSchema.parse(pkg.kuraa);

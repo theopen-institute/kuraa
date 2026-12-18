@@ -12,5 +12,5 @@ export default defineConfig({
   external: [/^prosemirror-/, /^@kuraa-writer\/(feature-kit|format-kit|platform-kit|prosemirror-kit|theme-kit)(\/|$)/],
   entry: { index: 'src/index.ts' },
   clean: true,
-  // Declarations: scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
+  // Declarations: dev/scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
 });

@@ -8,6 +8,7 @@
 // 0423 §5, step 4), given what the shell fetched and does with it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { KURAA_BLOCKS, KURAA_FORMATS, type DocumentVersionFrame, type PageContext } from '@kuraa-writer/page-kit';
+import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { questionsOf } from './editing.js';
 import { pastFeatures } from './pastFeatures.js';
@@ -29,6 +30,8 @@ const outside = version.outside ?? undefined;
 const path = commit?.path || version.path;
 const formats = ctx.service(KURAA_FORMATS);
 const formatEditor = formats.editor(type.id) ?? undefined;
+/** The contributions to its format's own points (0906: the callout kinds components add), as the page gathers them. */
+const formatContributions: EditorContext['contributions'] = (point) => formats.contributions?.(point) ?? [];
 const sourceLook = formats.source(type.id);
 const blocks = ctx.service(KURAA_BLOCKS);
 const questions = questionsOf(ctx.window);
@@ -110,7 +113,7 @@ onMounted(() => {
         </template>
       </div>
       <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="sourceLook" />
-      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" :questions="questions" />
+      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :contributions="formatContributions" :extend="extend" :questions="questions" />
     </div>
   </div>
 </template>

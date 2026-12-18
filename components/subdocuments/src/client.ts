@@ -11,7 +11,7 @@
 // seams to their points, each closing over its context.
 //
 // Sealed (0426): it imports only what the page shares (the kit, the editor's, the tree's and the Text view's contracts,
-// ProseMirror) and its own files, and draws nothing of its own, so it brings no styles. tools/component-test/test/
+// ProseMirror) and its own files, and draws nothing of its own, so it brings no styles. dev/tools/component-test/test/
 // sealed.test.ts builds and checks it as a component from elsewhere. It reads a document by its type's meaning (its
 // notes, headings and header's block: `semantics`, `header`, in split.ts), never Pandoc's node names, and works in
 // ProseMirror's view, which its plugin is given (`editor.plugins`): a split and a merge are changes made there.

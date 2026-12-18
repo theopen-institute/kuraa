@@ -5,6 +5,10 @@ replaces: [0547]
 ---
 # 0641 · A document opens at the start of its text
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md).
+<!-- /made -->
+
 > Replaces [0547](0547-a-document-opens-where-it-is-written-on.md)'s place for the cursor; its exceptions stay. Agrees
 > with [0303](0303-a-new-document-starts-in-its-text.md) (a new document starts in its text).
 

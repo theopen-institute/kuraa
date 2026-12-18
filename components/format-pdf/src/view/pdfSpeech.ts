@@ -1,4 +1,4 @@
-// A PDF's text as it is read aloud (0254, step 3; the spike's pass, spikes/read-aloud/pdf/): lines from pdf.js's
+// A PDF's text as it is read aloud (0254, step 3; the spike's pass, docs/spikes/read-aloud/pdf/): lines from pdf.js's
 // items in its order (for papers born digital, the reading order, two columns included), less what is not read
 // (running heads and page numbers, footnotes, figure and table text, captions, display equations, the references),
 // the lines of a paragraph joined, words broken at a line's end joined again, footnote markers and numeric citations

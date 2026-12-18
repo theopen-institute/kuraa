@@ -39,12 +39,20 @@ export const shellStrings = {
     changeCode: 'Change the access code…',
   }, 'offline'),
 
+  /** A window or dialog loaded when first shown (0910) that could not be: the connection, or Kuraa updated meanwhile. */
+  later: messages('core', {
+    failed: 'This could not be loaded.',
+    reload: 'Reload the page',
+  }, 'later'),
+
   /** The core's commands as Go to file lists them after `>` (0192). */
   commands: messages('core', {
     documentGroup: 'The open document',
     newDocument: 'New document',
     /** File › Add a workspace… in the desktop app: the dialog's three ways (a new folder, an existing one, joined). */
     addWorkspace: 'Add a workspace…',
+    /** The workspaces in the desktop app's Go and in Go to file (0909): each listed by its name, under this. */
+    workspaces: 'Workspaces',
     /** Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). */
     undo: 'Undo',
     redo: 'Redo',
@@ -220,23 +228,26 @@ export const shellStrings = {
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
     /** A workspace whose folder is gone (0700 step 3): where it was, if this person may know. */
-    whereGone: (name: string, path?: string) =>
-      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history goes to the Trash.`,
+    whereGone: (name: string, path?: string, trash = true) =>
+      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history ${trash ? 'goes to the Trash' : 'is kept 30 days, then deleted'}.`,
     findIt: 'Find it…',
     removeGone: 'Take it off the list',
-    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go to the Trash. */
-    removeWorkspace: (name: string, path?: string, onlyHere = false) =>
-      `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ''}`,
+    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go; `trash`: it has a Trash for it. */
+    removeWorkspace: (name: string, path?: string, onlyHere = false, trash = true) =>
+      `Remove this device from ${quote(name)}? This device stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? (trash ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ' No other device has all of its work yet: if its folder goes, the only copy is deleted after 30 days.') : ''}`,
     stopUsing: 'Remove this device',
-    /** The box under Remove this device… (0545). */
+    /** The box under Remove this device… (0545), on a device with a Trash. */
     removeFolderToo: 'Also move its folder to the Trash',
+    /** The same box on a device with none (a phone): Kuraa keeps the folder thirty days itself. */
+    removeFolderKept: 'Also remove its folder (kept 30 days, then deleted)',
     /** Delete this workspace… (0545), asked once it may be. */
     deleteWorkspace: (name: string) =>
       `Delete ${quote(name)}? It is taken off all your computers, and each moves its folder to the Trash as it hears (where a device has no Trash, Kuraa keeps it 30 days). Your personal backups of it are kept. No one else is in it.`,
     delete: 'Delete',
     /** Where a workspace's folder went (0545). */
     folderInTrash: (name: string) => `The folder of ${quote(name)} is in the Trash.`,
-    folderKept: (name: string, path: string) => `The folder of ${quote(name)} is kept for 30 days at ${path}, then deleted.`,
+    /** No Trash took it (none on a phone, say): kept by Kuraa, where the app keeps its own files, not a path to show. */
+    folderKept: (name: string) => `The folder of ${quote(name)} is kept for 30 days, then deleted: it could not go to a Trash on this device.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
     inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
     /** A copy that holds none of the workspace's history yet (0846). */
@@ -309,8 +320,8 @@ export const shellStrings = {
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
-    removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays unless you choose to move it to the Trash',
-    removeWorkspaceAbout: 'This computer only: it stops syncing. The folder stays, or goes to the Trash if you tick so. You stay in the workspace.',
+    removeWorkspaceTitle: 'Stop syncing it on this device; the folder stays unless you choose to move it to the Trash',
+    removeWorkspaceAbout: 'This device only: it stops syncing. The folder stays, or goes to the Trash if you tick so. You stay in the workspace.',
     /** For a workspace you are alone in (0545). */
     deleteWorkspace: 'Delete this workspace…',
     deleteWorkspaceTitle: 'Delete it on all your computers; their folders go to the Trash',

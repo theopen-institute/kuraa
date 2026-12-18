@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { fstatSync, readFileSync } from 'node:fs';
 import { makeEpochKey, openBlock, openLockboxWith, openSealed, sealBack, sealBlock, sealLockbox, signer, SignRefused, openBack } from '../../src/signer.js';
 
-const v = JSON.parse(readFileSync(new URL('../../../../fixtures/signer/vectors.json', import.meta.url), 'utf8'));
+const v = JSON.parse(readFileSync(new URL('../../../../dev/tests/fixtures/signer/vectors.json', import.meta.url), 'utf8'));
 const b = (h: string) => Buffer.from(h, 'hex');
 const s = signer();
 const said: Record<string, unknown> = { kind: s.kind };

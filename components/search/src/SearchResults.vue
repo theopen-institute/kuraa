@@ -268,7 +268,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <h3 class="muted">{{ S.narrowBy }}</h3>
       <ul>
         <li v-for="sg in narrowing" :key="sg.label">
-          <button type="button" :title="sg.key ? `${sg.key}:` : sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+          <button type="button" :title="sg.key ? `${sg.key}:` : sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span v-if="sg.detail" class="muted">{{ sg.detail }}</span></button>
         </li>
       </ul>
     </section>

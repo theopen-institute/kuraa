@@ -146,6 +146,36 @@ describe('invites and pairing, under a policy', () => {
     await id.takeRecords([record(join)]);
     expect((await id.members()).map((m) => m.key)).toContain(hex(dee.device));
     expect((await id.policy()).role(deeId.id)).toBe('member');
+    // Her early join, refused where it fell, stays on record, but is not said: what it would have done holds (0883).
+    const { clashWords } = await import('../src/peers/clashes.js');
+    const policy = await id.policy();
+    expect(policy.clashes.map((c) => c.refused)).toEqual(['notLetIn']);
+    expect(await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), new Map(), null, (k) => k)).toEqual([]);
+  });
+
+  it('a join to change it that did not count is said for a member, not for an admin, who may change it anyway (0890)', async () => {
+    const { id, ws, adaKey } = await workspace();
+    const { clashWords } = await import('../src/peers/clashes.js');
+    const l = decodeLink(await id.createLink(1, false, { relays: [], tcp: [] }, { key: adaKey, group: 'can-change' }));
+    const g = l.grant!;
+    const said = async () => (await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), new Map(), null, (k) => k)).map((c) => c.words);
+    // Bo, an admin, and Cy, a member, each join by the link, no one having let them in by it: neither join counts.
+    for (const [name, role] of [['Bo', 'admin'], ['Cy', 'member']] as const) {
+      const person = identity();
+      const device = deviceOf(ws.id, person, name);
+      await id.takeRecords(device.records);
+      await id.adminOp({ t: 'grant', group: 'workspace', who: person.id, role }, adaKey);
+      const joinOp = { t: 'join' as const, group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key, linkKey: g.linkKey!, linkProof: linkProofFor(l, hex(device.signing))! };
+      const join = makeOp(ws.id, joinOp, (await id.policy()).heads, device.signing);
+      await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: join.id, op: join.op, parents: join.parents, signer: join.signer, proof: join.proof }, device.device)]);
+      expect((await id.policy()).role(person.id, 'can-change')).toBeNull();
+    }
+    expect((await id.policy()).clashes).toHaveLength(2);
+    // Bo's is not said: an admin may change it whoever is in the group. Cy's is, the group by what it is, not its id.
+    const words = await said();
+    expect(words).toHaveLength(1);
+    expect(words[0]).toMatch(/joined by an invite link to change it: it did not count/);
+    expect(words[0]).not.toMatch(/can-change/);
   });
 
   it('a new secret is dated after the latest on record, whatever this computer’s clock says', async () => {

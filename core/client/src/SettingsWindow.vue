@@ -189,6 +189,10 @@ watch(section, () => content.value?.scrollTo({ top: 0 }), { flush: 'post' });
 
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
 const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('documentPart');
+// Left for another section and come back to: its form as it was, not still adding a field (it stays mounted, 0895).
+watch(section, (now, was) => {
+  if (was === 'document' && now !== 'document') documentPart.value?.escape();
+});
 const host = useTemplateRef<InstanceType<typeof SettingsHost>>('host');
 /** The host's settings as its owner changes them: one form for Host and Components, applied as the window closes. */
 const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit('saved'));

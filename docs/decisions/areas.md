@@ -34,7 +34,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - **What it leaves open** goes under `## Not decided` (questions) and `## Later` (work put off), one list item each,
   and is gathered into [open.md](open.md). When a later record settles or builds one, mark the item in the record that
   left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*.
-- **After changing a header or an open item**, `node scripts/decisions.mjs --write` makes this index, open.md and the
+- **After changing a header or an open item**, `node dev/scripts/decisions.mjs --write` makes this index, open.md and the
   records' lines again. `pnpm lint` says when they are not as made.
 
 ## Writing in the editor

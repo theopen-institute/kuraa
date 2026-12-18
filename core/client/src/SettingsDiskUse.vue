@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Settings › Host, Disk use (0742): what each workspace here takes on this computer's disk, its folder (your files),
+// Settings › Host, Disk use (0742): what each workspace here takes on this device's disk, its folder (your files),
 // its history (every version saved) and Kuraa's records (who is in it, in order, and what this device keeps for it),
-// each with a count, the whole, and what is free on the disk. Read from the disk as Settings opens (it may take a
+// each with a count, the whole, and what is free on the disk; and what is kept of workspaces deleted or taken off where
+// there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
 // moment for many files), the owner's alone, as the folders are (0047).
 import { computed, shallowRef, watch } from 'vue';
 import type { DiskTaken, DiskUse, HubApi } from './hubApi.js';
@@ -57,6 +58,7 @@ const FOLD_PAST = 8;
     <span v-else-if="failed" class="pref-hint warn">{{ S.diskUse.failed(failed) }}</span>
     <template v-else-if="use">
       <span class="pref-hint" data-testid="disk-use-total">{{ summary }}</span>
+      <span v-if="use.kept" class="pref-hint" data-testid="disk-use-kept">{{ S.diskUse.kept(S.images.bytes(use.kept.bytes)) }}</span>
       <component :is="use.workspaces.length > FOLD_PAST ? 'details' : 'div'" v-if="use.workspaces.length">
         <summary v-if="use.workspaces.length > FOLD_PAST">{{ S.diskUse.each(use.workspaces.length) }}</summary>
         <table class="disk-use-table">

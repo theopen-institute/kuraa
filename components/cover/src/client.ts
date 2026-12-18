@@ -5,16 +5,18 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, Vue) and its own
 // files; its look is its own (`styles`, from styles.css, every class it draws starting "cover-", beside feature-ui's
-// common ones). tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
+// common ones). dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
 // reads its document through the band's point (`editor.overTitle`: its path, header, files and who may change it),
 // never ProseMirror's view.
-import { createApp, shallowRef } from 'vue';
+import { createApp, defineAsyncComponent, shallowRef } from 'vue';
 import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_OVER_TITLE, type OverTitleDocument } from '@kuraa-writer/editor/contract';
 import CoverBand from './CoverBand.vue';
-import CoverPicker from './CoverPicker.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const CoverPicker = defineAsyncComponent(() => import('./CoverPicker.vue'));
 
 /** The open document's band, while one is drawn: what the picker adds a cover through. */
 export const band = shallowRef<OverTitleDocument | null>(null);

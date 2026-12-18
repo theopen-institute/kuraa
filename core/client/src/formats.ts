@@ -7,7 +7,7 @@ import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import type { FormatPageContext, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { EditorFormat, FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import { serviceName, servicesByName, type FormatsService } from '@kuraa-writer/page-kit';
+import { serviceName, servicesByName, type Contributed, type ContributionPoint, type FormatsService } from '@kuraa-writer/page-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditingHere, loadEditingIn, loadEditorsOff, saveEditingHere, saveEditingIn } from './editor-choices.js';
 import type { PersonExceptions } from './features.js';
@@ -24,6 +24,8 @@ export interface FormatsContext {
   isDraft: (p: string) => boolean;
   /** The open workspace, as your exceptions name it (0657, 0662): its id where it syncs, else its id on the hub's list. */
   workspaceKey?: () => string | null;
+  /** The contributions of the page parts in use to a format's own point (0906: the feature host's); none without. */
+  contributions?: <T>(point: ContributionPoint<T>) => Contributed<T>[];
 }
 
 export function useFormats(ctx: FormatsContext) {
@@ -85,6 +87,8 @@ export function useFormats(ctx: FormatsContext) {
     if (!on) return registry.value;
     const r = new TypeRegistry();
     for (const t of registry.value.all()) if (on.includes(t.id)) r.register(t);
+    // And the files the workspace has read by a given type, as the host reads them (0888).
+    r.readAs(ctx.workspace()?.parameters?.reads ?? {});
     return markRaw(r);
   });
 
@@ -149,6 +153,8 @@ export function useFormats(ctx: FormatsContext) {
     type: (typeId) => registry.value.get(typeId) ?? null,
     languages: () => formatLanguages.value,
     onChange: (fn) => watch([allPages, editorsOffNow], () => fn()),
+    // A format's own points (0906), gathered by the page for it, handed on by what edits its documents.
+    contributions: (point) => ctx.contributions?.(point) ?? [],
   };
 
   return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };

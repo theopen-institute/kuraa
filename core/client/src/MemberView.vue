@@ -240,7 +240,8 @@ async function rename(current: string) {
           <span v-if="i.device.release" class="device-tag" :title="S.devices.ownReleaseTitle(i.device.release)">{{ i.device.release }}</span>
           <span class="device-state">{{ S.devices.thisComputer }}</span>
         </li>
-        <li v-for="d in devices" :key="d.key" :data-testid="`device:${d.name}`">
+        <!-- One row each (0900): what it can do in the row's tooltip, how it is and Remove… on the row's right. -->
+        <li v-for="d in devices" :key="d.key" :title="offersOf(d) || undefined" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who">{{ d.name }}</span>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
@@ -248,9 +249,10 @@ async function rename(current: string) {
           <span v-if="d.thisComputer" class="device-tag" :title="S.devices.sameComputerTitle" :data-testid="`same-computer:${d.name}`">{{ S.devices.sameComputer }}</span>
           <span v-if="d.otherVersion" class="device-tag" :title="S.devices.otherVersionTitle">{{ S.devices.otherVersion }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
-          <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
-          <span v-if="deviceSync(d)" :class="['device-synced', { behind: deviceSync(d)!.behind }]" :title="deviceSync(d)!.title" :data-testid="`synced:${d.name}`">{{ deviceSync(d)!.text }}</span>
-          <span v-if="offersOf(d)" class="device-offers" :title="S.devices.offersTitle" :data-testid="`offers:${d.name}`">{{ offersOf(d) }}</span>
+          <span class="device-status">
+            <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
+            <span v-if="deviceSync(d)" :class="['device-synced', { behind: deviceSync(d)!.behind }]" :title="deviceSync(d)!.title" :data-testid="`synced:${d.name}`">{{ deviceSync(d)!.text }}</span>
+          </span>
           <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="m.kind === 'person' && m.p.you ? S.account.removeTitle(d.name) : S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ m.kind === 'person' && m.p.you ? S.account.remove : S.keys.lost }}</button>
         </li>
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
@@ -315,11 +317,14 @@ async function rename(current: string) {
 .member-label { color: var(--muted); }
 .member-dot { margin-left: 12px; }
 .member-state { color: var(--muted); }
-.member-view .menu-devices .device-state { margin-left: auto; }
-.member-view .menu-devices li:has(.device-offers) { flex-wrap: wrap; }
-.member-view .menu-devices .device-offers { flex-basis: 100%; padding-left: calc(7px + var(--sp-6)); color: var(--muted); font-size: var(--fs-12); }
+/* How it is, and whether it has your work, as one run of text at the row's right: it wraps there, the button stays on the row. */
+.member-view .menu-devices li { flex-wrap: nowrap; }
+.member-view .menu-devices .device-status { margin-left: auto; min-width: 0; text-align: right; }
+.member-view .menu-devices .device-synced { margin-left: var(--sp-4); }
+.member-view .menu-devices button { flex: none; white-space: nowrap; }
 .member-view .menu-devices button.lost { color: var(--warn); }
 .member-place { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
+.member-place > .menu-actions { margin-top: var(--sp-6); }
 .member-place-row { display: flex; gap: var(--sp-8); align-items: center; }
 .member-place-link { width: 100%; font: inherit; font-size: var(--fs-12); resize: none; word-break: break-all; }
 .member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }

@@ -47,14 +47,11 @@ export interface PersonInfo {
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
    * your workspaces give the devices signing with it, whether it is a server device's (held, 0174), and when one was last
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
-   * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
-   * was vouched for before statements, and is in none of your workspaces since 0712: removed, and added again (0727).
+   * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702);
    */
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
   removed?: boolean;
-  /** Removed only as a device added before Kuraa 0.29 (0727): nothing revoked its key; signing in again brings it back. */
-  addedBefore?: boolean;
   /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */
   keysInFiles?: boolean;
   /**
@@ -144,8 +141,6 @@ export const PERSON = {
   revoke: coreRoute({ method: 'POST', path: '/api/person/revoke', body: wire<{ key: string; elsewhere?: boolean }>(), reply: AFTER }),
   /** What one of your keys is among your devices (0550), named by your identity here: in how many workspaces it was said. */
   nameKey: coreRoute({ method: 'POST', path: '/api/person/keys/name', body: wire<{ key: string; name: string; server: string | null }>(), reply: wire<{ said: number }>() }),
-  /** Signing in again where your identity is kept here, on a device added before Kuraa 0.29 (0727). */
-  againHere: coreRoute({ method: 'POST', path: '/api/person/again/here', body: wire<Record<string, never>>(), reply: AFTER }),
   /** Your recovery key, while it is on this computer (0066). */
   recovery: coreRoute({ method: 'GET', path: '/api/person/recovery', reply: LINE }),
   /** The lost identity this one took the place of here (0752), or null. */

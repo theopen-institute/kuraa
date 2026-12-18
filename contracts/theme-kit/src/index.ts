@@ -28,7 +28,8 @@ export { TRANSLATIONS } from './translate/index.js';
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
  * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
  * axes for each font (a weight, Recursive's casual, cursive and monospace). 1.12 (0648): `doc-above` and `doc-below`,
- * the room above a document's text and below it, each a share of the window's height.
+ * the room above a document's text and below it, each a share of the window's height. 1.13 (0902): `doc-measure` up to
+ * 120 characters, not 80, for a person who wants long lines on a wide window.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -134,7 +135,7 @@ const RECURSIVE_AXES: readonly FaceAxis[] = [
  * by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
- * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
+ * may name them, as any font. Written into the page by dev/scripts/fonts.mjs, which has the same families.
  */
 export const BUNDLED_FACES: readonly BundledFace[] = [
   face('mono', 'IBM Plex Mono', 'Plex Mono', 'mono'),
@@ -173,7 +174,9 @@ export const DEFAULT_FONTS: Fonts = { font: faceStack('inter'), serif: faceStack
  * text's size. Each between bounds it can be read in.
  *
  * And (0274, step 2; theme 1.4) its column, in characters of the face it is drawn in: how many of its letters, on
- * average, a line holds (`doc-measure`). It takes the place of 1.1's width in rem (`doc-width`, LEGACY_SIZES).
+ * average, a line holds (`doc-measure`). It takes the place of 1.1's width in rem (`doc-width`, LEGACY_SIZES). Up to
+ * 120 since 1.13 (0902): a person who wants long lines on a wide window has them; a window narrower than that has its
+ * text as wide as it is, less its sides' room, as before.
  *
  * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
@@ -193,7 +196,7 @@ export const DEFAULT_FONTS: Fonts = { font: faceStack('inter'), serif: faceStack
 export const THEME_SIZES = {
   'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5, offered: [15, 24] },
   'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05, offered: [1.4, 1.8] },
-  'doc-measure': { unit: '', least: 50, most: 80, step: 1 },
+  'doc-measure': { unit: '', least: 50, most: 120, step: 1 },
   'doc-paragraph': { unit: 'em', least: 0.5, most: 1, step: 0.05 },
   'doc-above': { unit: '', least: 0, most: 40, step: 1 },
   'doc-below': { unit: '', least: 25, most: 90, step: 5 },

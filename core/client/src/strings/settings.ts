@@ -144,7 +144,7 @@ export const settingsStrings = {
     componentsOn: (on: number, of: number, attention: number) => `${on} out of ${of} active${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''}`,
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
-    acknowledgmentsAbout: 'We ❤️ Open Source',
+    acknowledgmentsAbout: 'We ♡ Open Source',
     engines: 'Languages',
   }, 'sections'),
 
@@ -228,7 +228,9 @@ export const settingsStrings = {
     batteryAndDataHint: 'Saving battery, Kuraa syncs and looks for your devices less often. Saving data, it downloads no updates and fetches only what it needs. Your edits still sync as soon as they can. When the system asks: in Low Power Mode or battery saver, or on a costly network.',
     saveBattery: 'Save battery',
     saveData: 'Save data',
-    saveWhenAsked: 'When the system asks',
+    /** When the system asks (0389), by the name the system gives it: Apple's modes on a Mac or an iPhone (0895). */
+    saveWhenAsked: (key: 'saveBattery' | 'saveData', apple: boolean) =>
+      key === 'saveBattery' ? (apple ? 'In Low Power Mode' : 'When battery saver is on') : apple ? 'In Low Data Mode' : 'On a metered network',
     saveAlways: 'Always',
     saveNever: 'Never',
     /** What the device saves now, said under the choices. */
@@ -262,17 +264,19 @@ export const settingsStrings = {
   /** Settings › Host, Disk use (0742): what each workspace here takes on this computer's disk. */
   diskUse: messages('core', {
     legend: 'Disk use',
-    hint: 'What each workspace takes on this computer’s disk: its folder, with your files; its history, every version saved; and Kuraa’s records, who is in it and what this device keeps for it.',
+    hint: 'What each workspace takes on this device’s disk: its folder, with your files; its history, every version saved; and Kuraa’s records, who is in it and what this device keeps for it.',
     working: 'Adding it up…',
     failed: message('Could not add it up: {why}', 'why'),
     inAll: message('{size} in all, for {count, plural, one {# workspace} other {# workspaces}}.', 'size', 'count'),
     free: message('{free} free of {size} on this disk.', 'free', 'size'),
+    /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
+    kept: message('Kept of workspaces deleted or taken off, for 30 days: {size}.', 'size'),
     each: message('Each of the {count} workspaces', 'count'),
     workspace: 'Workspace',
     folder: 'Folder',
     folderHint: 'The workspace’s folder: your documents and files.',
     history: 'History',
-    historyHint: 'Every version saved of the workspace, kept beside its folder.',
+    historyHint: 'Every version saved of the workspace, kept beside its folder, with its sealed copy for the other devices.',
     records: 'Records',
     recordsHint: 'Kuraa’s records for the workspace: who is in it, their keys and their order, and what this device keeps for it.',
     total: 'Total',
@@ -361,7 +365,7 @@ export const settingsStrings = {
     data: message('{count, plural, one {# data file} other {# data files}}', 'count'),
     other: message('{count, plural, one {# other file} other {# other files}}', 'count'),
     inAll: message('{size} in all', 'size'),
-    largest: 'The largest',
+    largest: 'The largest files',
     history: 'History',
     historyAbout: 'Every version of every file, kept beside the folder, so nothing saved is lost. Its size on this computer is in Settings › Host.',
     noHistory: 'Nothing saved yet.',
@@ -374,7 +378,7 @@ export const settingsStrings = {
     noOrder: 'No order yet: everyone in it has the same say.',
     orderBegan: message('The order began {when}.', 'when'),
     begunAgain: message('It has begun again {count, plural, one {once} other {# times}}.', 'count'),
-    byKind: 'By kind',
+    byKind: 'Records by kind',
     kindRow: message('{held} here, {inOrder} in the order, {week} in the last week', 'held', 'inOrder', 'week'),
     kinds: {
       vouch: 'Devices said to be someone’s',
@@ -420,8 +424,9 @@ export const settingsStrings = {
     noOther: 'No other device yet.',
     releases: message('{count, plural, one {# device runs} other {# devices run}} Kuraa {version}', 'count', 'version'),
     releasesUnknown: message('{count, plural, one {# device runs} other {# devices run}} a Kuraa that is not a release, or did not say which', 'count'),
-    device: message('{name}: Kuraa {release}', 'name', 'release'),
-    deviceUnknown: message('{name}: its release not known', 'name'),
+    /** Beside the device's name (0900). */
+    device: message('Kuraa {release}', 'release'),
+    deviceUnknown: 'its release not known',
     lastSynced: message('last synced {when}', 'when'),
   }, 'kept'),
 
@@ -663,6 +668,8 @@ export const settingsStrings = {
     funding: 'Support it',
     brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', device: 'devices', block: 'block drawings', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
+    /** The points of Kuraa's it needs, uses and offers, folded under this. */
+    points: 'What it needs and offers',
     requiresList: (points: string[]) => `Requires ${points.join(', ')}.`,
     usesList: (points: string[]) => `Uses ${points.join(', ')} where there.`,
     providesList: (points: string[]) => `Offers ${points.join(', ')}.`,
@@ -686,7 +693,8 @@ export const settingsStrings = {
     runsOn: (where: string[]) => `Runs on ${where.join(' and ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
-    removed: 'Removed: in use until the app starts again.',
+    removed: 'Removed. Still in use until Kuraa restarts.',
+    restart: 'Restart Kuraa',
     added: (label: string) => `${label} added: the page loads again to use it.`,
   }, 'elsewhere'),
 

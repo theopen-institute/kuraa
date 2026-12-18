@@ -6,7 +6,7 @@
 //   render/ beside this module              a bundle that carries them (the server's)
 //   the cache folder                        where they are fetched when first needed
 //                                           (fetch.ts, 0135), once per computer, as
-//                                           scripts/fetch-render-tools.mjs does in a checkout
+//                                           dev/scripts/fetch-render-tools.mjs does in a checkout
 //   the dependency                          typst.ts as installed (development)
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,7 +23,7 @@ const GLUE = 'typst_ts_web_compiler.mjs';
 const TYPST_FOLDER = `typst-ts-${sources.typst.version}`;
 const MODULE = 'typst_ts_web_compiler_bg.wasm';
 
-/** The folder scripts/fetch-render-tools.mjs keeps them in (as it has it). */
+/** The folder dev/scripts/fetch-render-tools.mjs keeps them in (as it has it). */
 export function cacheDir(): string {
   if (process.env.KURAA_RENDER_TOOLS) return resolve(process.env.KURAA_RENDER_TOOLS);
   // An Apple device's caches; on an iPhone the app's, as its container's top is not to be written to (0812).

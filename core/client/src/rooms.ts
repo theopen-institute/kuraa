@@ -366,7 +366,7 @@ export function useRooms(ctx: RoomsContext) {
       prosemirror: ({ schema }): ProseMirrorRoom => {
         // ProseMirror's binding (0627: the session's engine-neutral room, bound here as 0423 §4's adapter).
         const pm = prosemirrorBinding(live(), schema);
-        return { plugins: pm.plugins, undo: pm.undo, redo: pm.redo, isRemote: pm.isRemote, snapshot: pm.snapshot };
+        return { plugins: pm.plugins, undo: pm.undo, redo: pm.redo, isRemote: pm.isRemote, snapshot: pm.snapshot, presence: pm.presence };
       },
       close: () => {
         if (closed) return;

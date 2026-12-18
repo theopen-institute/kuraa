@@ -5,6 +5,10 @@ changes: [0096, 0167, 0301]
 ---
 # 0853 · A tester's fourth round: a phone's page top, and files brought in
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-16), from a tester's reports; built.** The tester's fourth round in the App
 Testing workspace held fifteen reports, triaged into groups. These are two of them: what floats over the top of a
 document on a phone, and files brought in from the computer. The others (the keyboard and the caret on an iPhone,

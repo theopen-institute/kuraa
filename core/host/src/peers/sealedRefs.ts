@@ -9,7 +9,7 @@
 // device's signing key now (git's SSH `gpgsig`, signing.ts), so a carrier checks whose it is without opening it.
 //
 // A **whole pack** (item 7) is a commit with no parent (`Kuraa-Sealed: whole`) holding the whole history: a chain's first,
-// and the next once the packs since come to as much as it. The previous whole pack is kept on
+// and the next once the packs since come to as much as it, and to WHOLE_LEAST at least. The previous whole pack is kept on
 // `refs/sealed-before/<space>/<device key>` until the next, that commit alone, as a pack log keeps its older snapshot
 // (step 1); what nothing reaches then, git's collection clears.
 //
@@ -62,7 +62,7 @@ import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { checkReached } from './objectCheck.js';
 import { packLeaving } from './packEntries.js';
-import { frame, Reader } from './packs.js';
+import { frame, NO_ANSWER, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 
@@ -74,6 +74,12 @@ export const SEALED_BEFORE = 'refs/sealed-before/';
 export const PART_MOST = 8 * 1024 * 1024;
 /** A binary file of this size or more is sealed on its own, not in a pack (item 6): fetched only by those that keep it. */
 export const BINARY_ALONE = 64 * 1024;
+/**
+ * The least the packs since a chain's last whole pack come to before the next (item 7), whatever the whole pack's size:
+ * a small history's packs would otherwise make it whole again every few kilobytes, replacing the chain under each
+ * fetch (the trial, 2026-12-18). A busy device's week (step 1: about 1.3 MB a day) still comes to one.
+ */
+export const WHOLE_LEAST = 4 * 1024 * 1024;
 /** A binary file's sealed copy's name: random, so that its place says nothing of the file. */
 const COPY = /^[0-9a-f]{32}$/;
 /** What a part begins with: the epoch's name, the nonce and the tag. */
@@ -91,11 +97,15 @@ const MAX_HAVES = 1024;
 /** The most commits and trees a first part brings, and the most one of them may be. */
 const MOST_OBJECTS = 200_000;
 const MOST_OBJECT_BYTES = 1024 * 1024;
+/** A fetch stopped where it would bring more than this device has room for (the disk less 1 GB kept free, or a fetch's most). */
+const NO_ROOM = 'more than this device has room for (it keeps 1 GB of its disk free)';
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const CHAIN = /^([0-9a-f]{32})\/([0-9a-f]{64})$/;
 /** How long a fetch of sealed refs may take, and be quiet. */
 const FETCH_MS = 10 * 60_000;
 const IDLE_MS = 60_000;
+/** A fetch closed unanswered is asked again after this (0901), once. */
+const AGAIN_MS = 3_000;
 /** The sealed repository's folder, in the workspace's git folder's `kuraa`. */
 export const SEALED_REPOSITORY = 'sealed.git';
 
@@ -114,12 +124,14 @@ export interface SealedRefsContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** Whether a device's person reads a space now (the everyone-space: everyone in the workspace). */
   reads(device: string, space: string): boolean;
-  /** The most a fetch may bring, in bytes: the room on the disk (transfer.ts). */
-  roomBytes(): number;
+  /** The most a fetch may bring, in bytes: the room on the disk, measured as it is asked (transfer.ts). */
+  roomBytes(): number | Promise<number>;
   /** Its refs moved here (a chain of its written, or another's taken): said to the devices let in. */
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
   carryMost?(): number;
+  /** The least the packs since a whole pack come to before the next, in bytes (WHOLE_LEAST, where not said). */
+  wholeLeast?(): number;
   /** Another device's chains taken here (a server says so with its health, 0849). */
   taken?(): void;
   /** Whether this device's person reads a space now: its chains are read here (step 4). */
@@ -241,6 +253,8 @@ const same = (a: Record<string, string> = {}, b: Record<string, string> = {}) =>
 
 export class SealedRefs {
   private repo: Repository | null = null;
+  /** The sealed repository being made: every caller meanwhile waits on the same (two inits at once meet on git's lock). */
+  private opening: Promise<Repository> | null = null;
   private readonly writing = serialQueue();
   private state: State | null = null;
 
@@ -254,12 +268,17 @@ export class SealedRefs {
   async sealed(): Promise<Repository> {
     if (this.repo) return this.repo;
     if (this.closed) throw new Error('the sealed repository is closed');
-    const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
-    await mkdir(dir, { recursive: true });
-    const repo = repositoryAt(dir);
-    await repo.init(undefined, { bare: true });
-    this.repo = repo;
-    return repo;
+    this.opening ??= (async () => {
+      const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
+      await mkdir(dir, { recursive: true });
+      const repo = repositoryAt(dir);
+      await repo.init(undefined, { bare: true });
+      this.repo = repo;
+      return repo;
+    })().finally(() => {
+      this.opening = null;
+    });
+    return this.opening;
   }
 
   private async load(): Promise<State> {
@@ -300,7 +319,7 @@ export class SealedRefs {
       const git = this.ctx.git();
       const device = this.ctx.myKey();
       const want = [...new Set([...Object.values(refs), ...Object.values(data)])];
-      const whole = !before || before.since >= before.whole.bytes;
+      const whole = !before || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
       // Its parents (item 3): its last commit, then the commit of each other device's chain whose work it took in since
       // its last; its pack builds on what each left the space at, so it holds only what this device added.
       const named: Record<string, string> = { ...before?.named };
@@ -330,6 +349,8 @@ export class SealedRefs {
       // already sealed here named again: a whole pack holds each again by name only.
       let large: Record<string, string> = {};
       let copies: { name: string; tree: string }[] = [];
+      /** Those left out that an entry kept is a change of: beside the pack when it is checked by itself. */
+      let bases: string[] = [];
       const binary = await git.binaryFiles(want, builds, BINARY_ALONE).catch((e: Error) => {
         this.ctx.log(`peers: binary files not looked for: ${e.message}`);
         return [];
@@ -346,16 +367,19 @@ export class SealedRefs {
             named[oid] = copy.name;
             made.push(copy);
           }
-          [pack, large, copies] = [out.pack, named, made];
+          [pack, large, copies, bases] = [out.pack, named, made, out.bases];
         } catch (e) {
           this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
         }
       }
       // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it names,
-      // checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays where it
+      // checked by the pack alone, not by this device's history (those of them an entry kept is a change of beside it, as
+      // a reader has them: 0868, step 6's mend of 2026-12-18). One with a hole is not written: its chain stays where it
       // was, and Health says so, till the history is mended (0826, 0860).
       if (whole) {
-        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)));
+        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)), async (write) => {
+          for (const id of bases) await write(await git.read(id));
+        });
         if (hole) {
           this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
           await this.refuse(space, device, hole);
@@ -460,7 +484,7 @@ export class SealedRefs {
    * A pack without these objects, and which of them it held: taken in apart to learn where each entry is and what it
    * is (a binary file may be a change of its last version), then those entries left out (packLeaving).
    */
-  private async leaveOut(pack: Buffer, leave: Set<string>): Promise<{ pack: Buffer; left: string[] }> {
+  private async leaveOut(pack: Buffer, leave: Set<string>): Promise<{ pack: Buffer; left: string[]; bases: string[] }> {
     const held = await this.ctx.git().quarantine();
     try {
       await held.repo.takePack((async function* () {
@@ -477,11 +501,13 @@ export class SealedRefs {
 
   /**
    * Why a whole pack does not stand on its own, or null where it does (item 7): taken in apart, seeing none of this
-   * device's objects, and every object `tips` reach looked for in it, the binary files `named` aside (item 6).
+   * device's objects but the binary files `aside` writes beside it (item 6: those its entries are changes of, which a
+   * reader has before the pack), and every object `tips` reach looked for in it, the binary files `named` aside.
    */
-  private async holeOf(pack: Buffer, tips: string[], named: Set<string>): Promise<string | null> {
+  private async holeOf(pack: Buffer, tips: string[], named: Set<string>, aside: (write: (bytes: Buffer) => Promise<void>) => Promise<void>): Promise<string | null> {
     const held = await this.ctx.git().quarantine({ alone: true });
     try {
+      await aside(async (bytes) => void (await held.repo.writeBlob(bytes)));
       await held.repo.takePack((async function* () {
         yield pack;
       })());
@@ -531,6 +557,16 @@ export class SealedRefs {
       const m = CHAIN.exec(name);
       return m ? [{ space: m[1]!, device: m[2]!, why: r.why, at: r.at }] : [];
     });
+  }
+
+  /**
+   * The devices whose chains this device holds, of any space, other than its own (0832, as sealedPacks.carriedSigners):
+   * a chain held is a sealed pack with something in it, for a server to let go of the plain history it held before the
+   * workspace was sealed, or switched to sealed refs (the trial, 2026-12-18).
+   */
+  async carriedDevices(): Promise<Set<string>> {
+    const me = this.ctx.myKey();
+    return new Set(Object.keys(await this.said()).map((n) => n.slice(n.indexOf('/') + 1)).filter((d) => d !== me));
   }
 
   /** Each device's chain of a space held here, by the device's key (a server says those of the workspace's history: 0849). */
@@ -628,6 +664,15 @@ export class SealedRefs {
 
   /** The devices fetched from now, each with whether it said its refs again meanwhile. */
   private fetching = new Map<string, boolean>();
+  /** The devices whose last fetch here was closed unanswered (NO_ANSWER, 0901): asked again, once (heard). */
+  private readonly unanswered = new Set<string>();
+
+  /**
+   * A chain's tip refused here for what it is (not one that may be taken, nor as a sealed pack is made), by its name
+   * (`<space>/<device>`): not fetched again for it, nor said again, while this device runs. Refused for whose it is or
+   * room, it is asked again, as those change.
+   */
+  private readonly refusedTip = new Map<string, string>();
 
   /**
    * Another device's sealed refs heard: fetched from it where any is not as here, then each taken as checked. What it
@@ -640,14 +685,22 @@ export class SealedRefs {
       return;
     }
     this.fetching.set(link.key, false);
+    let askedAgain = false;
     try {
       for (let again = true; again && !link.closed; again = this.fetching.get(link.key) === true) {
         this.fetching.set(link.key, false);
         const theirs = link.sealed;
         if (!theirs) return;
         const mine = await this.said();
-        if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid)) continue;
+        if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid && this.refusedTip.get(name) !== oid)) continue;
         await this.fetchFrom(link);
+        // Closed unanswered (0901): asked again, once, a moment later, where the link is still open (one replaced has
+        // its successor heard as it is let in).
+        if (this.unanswered.delete(link.key) && !askedAgain && !link.closed) {
+          askedAgain = true;
+          await new Promise((done) => setTimeout(done, AGAIN_MS));
+          this.fetching.set(link.key, true);
+        }
       }
     } finally {
       this.fetching.delete(link.key);
@@ -678,16 +731,18 @@ export class SealedRefs {
       if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
-      let room = this.ctx.roomBytes();
+      let room = await this.ctx.roomBytes();
       for (const o of objects as { type?: unknown; size?: unknown }[]) {
         const size = typeof o.size === 'number' && Number.isSafeInteger(o.size) && o.size >= 0 && o.size <= MOST_OBJECT_BYTES ? o.size : -1;
-        if ((o.type !== 'commit' && o.type !== 'tree') || size < 0 || (room -= size) < 0) throw new Error('the other device named its commits wrongly, or more than there is room for');
+        if ((o.type !== 'commit' && o.type !== 'tree') || size < 0) throw new Error('the other device named its commits wrongly');
+        // Said as what it is (the trial, 2026-12-18): this device's room, not the other's doing.
+        if ((room -= size) < 0) throw new Error(NO_ROOM);
         await sealed.writeObject(o.type, await reader.exactly(size));
       }
       // The refs not as they are here, and worth fetching for: the rest of the checks once their blobs are here (take).
       for (const [name, oid] of Object.entries(said.refs as Record<string, unknown>)) {
         const m = CHAIN.exec(name);
-        if (!m || typeof oid !== 'string' || !ID.test(oid) || mine[name] === oid) continue;
+        if (!m || typeof oid !== 'string' || !ID.test(oid) || mine[name] === oid || this.refusedTip.get(name) === oid) continue;
         const why = await this.notTaken(m[1]!, m[2]!);
         if (why) this.ctx.log(`peers: a sealed ref of ${m[2]!.slice(0, 8)}… not taken: ${why}`);
         else wanted.push({ space: m[1]!, device: m[2]!, oid });
@@ -712,12 +767,14 @@ export class SealedRefs {
         ids = ids.slice(sizes.length);
         for (const [j, size] of sizes.entries()) {
           if (size === null) continue;
-          if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES || (room -= size) < 0) throw new Error('a blob larger than a part, or than there is room for');
+          if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES) throw new Error('a blob larger than a part');
+          if ((room -= size) < 0) throw new Error(NO_ROOM);
           if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
         }
       }
       stream.write(frame({ done: true }));
     } catch (e) {
+      if ((e as Error).message === NO_ANSWER) this.unanswered.add(link.key);
       this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}…: ${(e as Error).message}`);
     } finally {
       clearTimeout(timer);
@@ -787,8 +844,9 @@ export class SealedRefs {
       const ref = `${SEALED_REFS}${space}/${device}`;
       const held = await sealed.resolve(ref);
       if (held === oid) return false;
-      const refused = (why: string) => {
+      const refused = (why: string, lasting = false) => {
         this.ctx.log(`peers: a sealed ref of ${device.slice(0, 8)}… not taken: ${why}`);
+        if (lasting) this.refusedTip.set(`${space}/${device}`, oid);
         return false;
       };
       if (!this.ctx.reads(device, space)) return refused('its person does not read the space');
@@ -799,10 +857,32 @@ export class SealedRefs {
       const forward = !held || (await sealed.isAncestor(held, oid));
       const raw = await sealed.rawCommit(oid);
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
-      if (!forward && !whole) return refused('not a fast-forward of what is held, nor a whole pack');
-      // Newer than what is held, by the number its device signed: never an older whole pack passed on again.
       const seq = seqOf(raw);
-      if (seq === null || (held && seq <= (seqOf(await sealed.rawCommit(held)) ?? 0))) return refused('older than what is held');
+      const heldSeq = held ? (seqOf(await sealed.rawCommit(held)) ?? 0) : 0;
+      const behind = seq === null || (held && seq <= heldSeq);
+      // A chain said behind what is held, by the number its device signed (which runs on across its whole packs): a
+      // device the later pushes have not reached yet, saying the chain as it last saw it (the phone, waking, each
+      // quarter hour); this device's own chain too, as every push leaves the others behind. Nothing to take, and
+      // nothing to say (the trial, 2026-12-18). Never an older whole pack passed on again, either.
+      if (behind) return false;
+      // Made whole since what is held, its whole pack under its tip (item 7): a device writes on its whole pack at once,
+      // so one that missed the moment it was the tip is offered it only with packs on it. Taken as the whole pack would
+      // be, where that is newer than what is held by its device's number; one no newer is a fork (item 8), refused.
+      let root: { oid: string; seq: number | null; whole: boolean } | null = null;
+      if (!forward && !whole) {
+        const first = (await this.lineOf(sealed, oid))[0]!;
+        const at = await sealed.commit(first);
+        const rawFirst = await sealed.rawCommit(first);
+        root = { oid: first, seq: seqOf(rawFirst), whole: !!at && !at.parents.length && !!rawFirst && /\n\nKuraa-Sealed: whole\n/.test(rawFirst.toString('latin1')) };
+      }
+      const madeWhole = !!root && root.whole && root.seq !== null && root.seq > heldSeq;
+      // This device's own chain as another holds it beside this one's (every whole pack leaves the others beside):
+      // nothing to take, and nothing to say.
+      if (device === this.ctx.myKey() && !forward && !whole && !madeWhole) return false;
+      // Said with the numbers and the first commit of what was offered (the Issues review, 2026-12-18): a fork told
+      // from a chain made whole since. Remembered only where its line is all here, down to a whole pack: one a fetch
+      // broke off in is asked again.
+      if (!forward && !whole && !madeWhole) return refused(`not a fast-forward of what is held (${heldSeq}), nor a whole pack, nor made whole since (${seq}, on ${root!.oid.slice(0, 8)}… ${root!.whole ? `whole at ${root!.seq}` : 'not whole'})`, root!.whole);
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));
@@ -816,7 +896,7 @@ export class SealedRefs {
         const parts = bytes ? splitSignature(bytes) : null;
         if (!parts || sshSigner(parts.payload, parts.armored) !== signer) return refused('a commit of it is not signed by its key now');
         const text = parts.payload.toString('latin1');
-        if (!text.includes(`\nauthor ${device} <sealed@kuraa> 0 +0000\n`) || !/\n\nKuraa-Sealed: (pack|whole)\nKuraa-Sealed-Seq: \d{1,15}\n$/.test(text)) return refused('a commit of it is not a sealed pack of that device');
+        if (!text.includes(`\nauthor ${device} <sealed@kuraa> 0 +0000\n`) || !/\n\nKuraa-Sealed: (pack|whole)\nKuraa-Sealed-Seq: \d{1,15}\n$/.test(text)) return refused('a commit of it is not a sealed pack of that device', true);
         const shape = await this.shapeOf(sealed, c);
         if (shape) return refused(shape);
       }
@@ -1014,17 +1094,6 @@ export class SealedRefs {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
-      // A whole pack stands on its own (item 7), checked again here by the pack alone: a reader that has the history would
-      // otherwise never see a hole, only a device new to the space would. One with a hole is refused, said in Health,
-      // and its chain read no further until it moves.
-      if (envelope.kind === 'whole') {
-        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(Object.keys(envelope.large ?? {})));
-        if (hole) {
-          await this.refuse(space, device, hole);
-          return failed(`its whole pack does not hold the whole history: ${hole}`);
-        }
-        await this.unrefuse(space, device);
-      }
       // The binary files it left out (item 6), each opened from its sealed copy and checked by its id, into the
       // history before the pack, whose trees name them (and a change in it may be of one).
       const copies = ((await this.loadCopies())[space] ??= {});
@@ -1047,6 +1116,21 @@ export class SealedRefs {
         await git.writeBlob(file);
       }
       if (copied) await this.saveCopies();
+      // A whole pack stands on its own (item 7), checked again here by the pack alone, the binary files it names beside
+      // it (an entry may be a change of one): a reader that has the history would otherwise never see a hole, only a
+      // device new to the space would. One with a hole is refused, said in Health, and its chain read no further until
+      // it moves.
+      if (envelope.kind === 'whole') {
+        const named = Object.keys(envelope.large ?? {});
+        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(named), async (write) => {
+          for (const id of named) await write(await git.read(id));
+        });
+        if (hole) {
+          await this.refuse(space, device, hole);
+          return failed(`its whole pack does not hold the whole history: ${hole}`);
+        }
+        await this.unrefuse(space, device);
+      }
       try {
         await this.ctx.takeIn(by, space, envelope, data);
       } catch (e) {

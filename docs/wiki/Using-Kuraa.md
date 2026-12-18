@@ -34,9 +34,11 @@ A flag given at start wins over its setting, and the window says so. The desktop
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
-many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
-much is free on the disk; added up from the disk each time Settings opens
-([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
+many files), its history (with how many versions, and the sealed copy of it kept for the other devices) and Kuraa's
+records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
+phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
+Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
+[0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
 experimental, and said so in its option, under it while chosen and in Health
 ([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). It is each person's: where several
@@ -106,7 +108,11 @@ bar's **Box**. A callout is a box in its colour under its title (click the title
 is numbered, **Theorem 1 (Line).**, and referred to as `@thm-…` (click its line to name it); a proof ends with ∎; an
 epigraph is set to the right, its last paragraph saying whose it is. The file keeps Quarto's divs
 (`::: {.callout-note}`, `::: {#thm-line name="Line"}`), and every render draws them as the editor does
-([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)).
+([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)). Components may add kinds of callout of
+their own, offered after these and made by their names (`::: claude`); a callout of a kind no component here adds is
+still shown as a box, in grey, named by its kind, and kept as it is
+([decision 0906](../decisions/0906-callout-kinds-components-add.md)). Outside Kuraa, Quarto and Pandoc know only their
+five, and show any other kind as plain text.
 
 What the document makes from itself can be put where you want it: `::: references` and Enter for the works cited
 (`::: {#refs}` in the file), `::: contents` for its headings, `::: figures` and `::: tables` for its numbered figures
@@ -181,6 +187,9 @@ Paste or drop an image to keep it with the document, in its own folder (`report.
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
+*On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
+found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).
 An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
 end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
 the app ([0447](../decisions/0447-images-dropped-beside-the-text.md)).
@@ -406,7 +415,9 @@ window, in the background, with the screen locked; the lock screen, Control Cent
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
 ([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer and, in English, on an iPhone
 ([0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 123 MB, kept once per device and listed
-on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
+on Kokoro's page in Settings › Components), and once they are here they come first for English; on a computer, Read aloud's
+settings offer Kokoro's 16-bit model as well, fuller to the ear and 163 MB more, fetched as you choose it
+([0881](../decisions/0881-kokoros-model-a-choice-for-the-device.md)); in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
 Settings › Components, on a computer and an iPhone alike, and read on there in the background too
@@ -499,8 +510,10 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, with the cursor at the start of its text, below its title, as a new document has it
-([decision 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md)); **‹** at its top left
+place, shown from its top, with the cursor at the end of its text, where writing goes on
+([decisions 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md),
+[0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)); a new document has it at the start of its
+empty text; **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
@@ -534,7 +547,8 @@ where a document is; its icon opens and closes it, as does a double click on its
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
-press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card names the first few things
+in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a document's title opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
 and its other files (PDFs, pictures) ([0853](../decisions/0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md)).
@@ -602,7 +616,8 @@ In a narrow window it offers only what differs there: no New pane where one pane
 at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
 at the top of the list, adds a document by its title (click it and type,
 [0787](../decisions/0787-a-sets-new-document-field-reads-as-an-action.md)); it shows just under it, newest first, until the list is
-sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). A picture pasted
+sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). Return adds it, and
+Return again, nothing typed, opens it (as a click on it would; ⌘ and ⌥ too). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
@@ -883,7 +898,9 @@ its title above it; when you leave it, its filename is made from the title you t
 taken away again), it leaves nothing behind ([decision 0682](../decisions/0682-a-new-document-left-empty-leaves-nothing.md)). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
-workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
+workspace name to move it to the top level; each move is committed. A closed folder held over for a second opens, so
+you can drop into a folder inside it; once the drag ends, it closes again unless you dropped into it
+([decision 0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)). In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a

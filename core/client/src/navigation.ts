@@ -7,6 +7,7 @@ import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, Navigat
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type BackupsInfo, type HostApi, type PeersInfo } from './api.js';
+import type { HistoryWait } from '@kuraa-writer/core-routes';
 import type { RoomStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { healthOf, syncStateOf, troubleOf } from './syncTrouble.js';
@@ -43,6 +44,8 @@ export interface NavigationApp {
   views(): ReturnType<NavigationRegion['views']>;
   workspaceName(): string;
   files(): NavigationFile[];
+  /** The workspace's files asked for and not come yet (0911). */
+  filesComing(): boolean;
   folders(): ReturnType<TabNavigation['folders']>;
   selected(): string | null;
   open(path: string, o?: { in?: OpenIn }): void;
@@ -140,6 +143,7 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     workspaceName: () => app.workspaceName(),
     workspaceId: () => app.workspace().id,
     files: () => app.files(),
+    filesComing: () => app.filesComing(),
     folders: () => app.folders(),
     selected: () => app.selected(),
     onChange: (fn) => events.files.add(fn),
@@ -264,12 +268,17 @@ export function syncLines(link: WorkspaceLink): string[] {
   return [...lines, ...link.trouble];
 }
 
+/** A copy still waiting for its history (0846), in a heading and a line: what it waits for, as its host said. */
+export function waitingWords(waits: HistoryWait | undefined): NonNullable<ConnectionInfo['waiting']> {
+  return { heading: S.workspaceSwitcher.waiting, line: S.workspaceSwitcher.waitingFor(waits?.why ?? 'devices', waits?.from) };
+}
+
 /**
  * How the open document is connected, or with none open the host (green while
  * it answers: it goes on syncing then too), in words, with who else is here and
  * how the workspace syncs.
  */
-export function connectionInfo(status: RoomStatus | null, hasDocument: boolean, link: WorkspaceLink | null): ConnectionInfo {
+export function connectionInfo(status: RoomStatus | null, hasDocument: boolean, link: WorkspaceLink | null, waiting?: ConnectionInfo['waiting']): ConnectionInfo {
   const state: ConnectionInfo['state'] = hasDocument ? status?.connection ?? 'connecting' : !link ? 'connecting' : link.reachable ? 'connected' : 'disconnected';
   // You once, though the document is open in more than one pane (0178: each in its room).
   const all = hasDocument ? status?.peers ?? [] : [];
@@ -285,6 +294,7 @@ export function connectionInfo(status: RoomStatus | null, hasDocument: boolean, 
     label,
     title: [...(sync ? [S.syncHealth[sync]] : []), first, ...syncing, ...(link?.trouble.length ? [S.syncTrouble.more] : [])].join('\n'),
     ...(sync ? { sync } : {}),
+    ...(waiting ? { waiting } : {}),
     syncing,
     trouble: link?.reachable ? link.trouble : [],
     peers: peers.map((p) => `${p.name || S.common.anonymous}${p.self ? S.common.you : ''}`),

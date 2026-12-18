@@ -251,7 +251,7 @@ onBeforeUnmount(() => gripDown?.());
       <!-- Back and forward in its tab (0192), at its top left: the only pane's always (0564), greyed where there is nowhere
            to go and while a past version is shown; with several panes, while there is somewhere to go (in the window's row
            instead while it has the tabs, 0514). -->
-      <nav v-if="!inRow && (steady || ((v.back || v.forward) && !v.pane.viewing))" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
+      <nav v-if="!inRow && (steady || ((v.back || v.forward) && !v.pane.viewing))" class="pane-history" :aria-label="S.panes.history" :data-tauri-drag-region="windowTop ? 'deep' : undefined" data-testid="pane-history">
         <button type="button" :disabled="!v.back || !!v.pane.viewing" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, v.id)">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
@@ -267,6 +267,8 @@ onBeforeUnmount(() => gripDown?.());
       <div v-else-if="v.tab?.kind === 'page' && app.ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
         <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
       </div>
+      <!-- Nothing open as the workspace opens, its files not come yet (0911: for a while on a slow line): said, not left blank. -->
+      <div v-else-if="!v.tab && app.ready && !app.workspace && !app.editingSettings" class="pane-opening" role="status" data-testid="pane-opening">{{ S.panes.opening }}</div>
       <div v-else-if="!v.tab && app.ready && count > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
       <!-- A file shown as it is (0198: a PDF), by its format's view. -->
       <div v-if="v.path && v.shownMount && !app.editingSettings" class="shown-file-pane">
@@ -313,8 +315,11 @@ onBeforeUnmount(() => gripDown?.());
         </details>
       </template>
       <div v-if="v.path && v.type && !v.mismatch && !app.editingSettings" :class="['centre-stack', { 'top-scrolled': topScrolledAt === v.path }]" @scroll.capture="topScrolled">
+        <!-- Along the window's top, the band its crumbs are drawn over drags the window, as the formatting bar's place
+             under it does (what in them is not a control). -->
+        <div v-if="windowTop && !v.pane.viewing && v.crumbs.length" class="crumbs-band" data-tauri-drag-region="deep" />
         <!-- The way back to the set (0167) or the documents (0574) it is in, at its top left. -->
-        <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
+        <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" :data-tauri-drag-region="windowTop ? 'deep' : undefined" data-testid="document-crumbs">
           <template v-for="(c, i) in v.crumbs" :key="c.path">
             <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
             <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)">{{ c.name }}</button>

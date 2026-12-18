@@ -41,12 +41,17 @@ const stopChange = nav.onChange((file) => {
 
 /** What the host says of each card: details, words, targets. */
 const cards = shallowRef<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }>({ documents: {}, folders: {} });
+/** Whether the host has said: until then no counts are shown, not 0 words for each (0895). */
+const loaded = ref(false);
 let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
     const r = await page.route(CARDS, { query: { folder } });
-    if (n === asked) cards.value = withWriting(r);
+    if (n === asked) {
+      cards.value = withWriting(r);
+      loaded.value = true;
+    }
   } catch (e) {
     if (n === asked) page.notify(page.explain(e).text, 'warn');
   }
@@ -75,6 +80,18 @@ onBeforeUnmount(() => {
   asked++;
 });
 
+/** How many of what is in a folder its card names (0908): with a synopsis above them, one fewer. */
+const PEEK = 4;
+/**
+ * What a folder's card shows of what is in it (0908): its first few documents and folders by title, in the file tree's
+ * order, as its board would show them, and how many more there are. Its own text (0147) is its synopsis, not among them.
+ */
+function peekOf(dir: Folder<NavigationFile>): { titles: { title: string; folder: boolean }[]; more: number } {
+  const room = dir.text ? PEEK - 1 : PEEK;
+  const titles = dir.children.slice(0, room).map((c) => (c.folder ? { title: c.folder.text ? shownName(c.folder.text) : c.name, folder: true } : { title: shownName(c.file), folder: false }));
+  return { titles, more: dir.children.length - titles.length };
+}
+
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
@@ -82,7 +99,7 @@ const items = computed(() => {
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
-    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER };
+    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER, peek: peekOf(c.folder) };
     const isDoc = !!c.file.type && !!page.files.typeOf(c.file.path)?.prose;
     return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: nav.icon(c.file) };
   });
@@ -313,7 +330,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         </template>
         <h2 data-testid="cork-title">{{ title }}</h2>
       </nav>
-      <span class="corkboard-summary" data-testid="cork-summary">{{ summary }}</span>
+      <span v-if="loaded" class="corkboard-summary" data-testid="cork-summary">{{ summary }}</span>
       <span v-if="views.length > 1" class="corkboard-views">
         <button
           v-for="v in views"
@@ -360,13 +377,20 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           <footer class="corkboard-card-foot">
             <span v-if="docCard(i)?.label" class="corkboard-label">{{ docCard(i)!.label }}</span>
             <span v-if="docCard(i)?.status" class="corkboard-status">{{ docCard(i)!.status }}</span>
-            <span class="corkboard-words">{{ S.words(docCard(i)?.words ?? 0, docCard(i)?.target ?? null) }}</span>
+            <span v-if="loaded" class="corkboard-words">{{ S.words(docCard(i)?.words ?? 0, docCard(i)?.target ?? null) }}</span>
           </footer>
         </template>
         <template v-else-if="i.kind === 'folder'">
           <!-- A folder with text of its own (0147): its text's synopsis too. -->
           <p v-if="folderCard(i)?.synopsis" class="corkboard-synopsis corkboard-folder-synopsis" :data-testid="`card-synopsis:${i.path}`">{{ folderCard(i)!.synopsis }}</p>
-          <p class="corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</p>
+          <!-- Its first few things by title (0908): what is in it, seen without going in. -->
+          <ul v-if="i.peek.titles.length" class="corkboard-peek" :data-testid="`card-peek:${i.path}`">
+            <li v-for="(t, n) in i.peek.titles" :key="n" :class="{ 'corkboard-peek-folder': t.folder }">{{ t.title }}</li>
+            <li v-if="i.peek.more" class="corkboard-peek-more">{{ S.andMore(i.peek.more) }}</li>
+          </ul>
+          <footer class="corkboard-card-foot">
+            <span v-if="loaded" class="corkboard-words">{{ S.folderCounts(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</span>
+          </footer>
         </template>
         <p v-else class="corkboard-muted">{{ S.file }}</p>
       </li>
@@ -394,16 +418,16 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         <template v-if="i.kind === 'document'">
           <span role="cell"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="S.columns.label" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>
           <span role="cell"><input :value="fieldValue(i, 'status')" list="cork-statuses" :aria-label="S.columns.status" :data-testid="`row-status:${i.path}`" @input="typed(i, 'status', ($event.target as HTMLInputElement).value)" @change="save(i, 'status', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'status', ($event.target as HTMLInputElement).value)" /></span>
-          <span role="cell" class="corkboard-num" :data-testid="`row-words:${i.path}`">{{ (docCard(i)?.words ?? 0).toLocaleString() }}</span>
+          <span role="cell" class="corkboard-num" :data-testid="`row-words:${i.path}`">{{ loaded ? (docCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
           <span role="cell" class="corkboard-num"><input class="corkboard-num" :value="fieldValue(i, 'target')" inputmode="numeric" :aria-label="S.columns.target" :data-testid="`row-target:${i.path}`" @input="typed(i, 'target', ($event.target as HTMLInputElement).value)" @change="save(i, 'target', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'target', ($event.target as HTMLInputElement).value)" /></span>
           <span role="cell" class="corkboard-row-synopsis"><input :value="fieldValue(i, 'synopsis')" :placeholder="S.synopsisPlaceholder" :aria-label="S.columns.synopsis" :data-testid="`row-synopsis:${i.path}`" @input="typed(i, 'synopsis', ($event.target as HTMLInputElement).value)" @change="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" /></span>
         </template>
         <template v-else-if="i.kind === 'folder'">
           <span role="cell" />
           <span role="cell" />
-          <span role="cell" class="corkboard-num">{{ (folderCard(i)?.words ?? 0).toLocaleString() }}</span>
+          <span role="cell" class="corkboard-num">{{ loaded ? (folderCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
           <span role="cell" />
-          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</span>
+          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
         </template>
         <template v-else>
           <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.file }}</span>

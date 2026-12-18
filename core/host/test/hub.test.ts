@@ -70,7 +70,7 @@ describe('a hub', () => {
   it.skipIf(!SERVES_GIT)('makes a new workspace as a git folder, and serves it under /w/<id> like a host of its own', async () => {
     const h = await hub();
     expect((await fetch(`${h.url}/hub/api/workspaces`)).status).toBe(401);
-    expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({ workspaces: [], canAdd: true, canInvite: true, canOpenFolder: true, canChangeSettings: false, folder: h.hub.root });
+    expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({ workspaces: [], canAdd: true, canInvite: true, canOpenFolder: true, canChangeSettings: false, folder: h.hub.root, trash: false });
     const made = await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) });
     expect(made.status).toBe(201);
     const { workspace } = (await made.json()) as { workspace: { id: string; path: string; name: string } };
@@ -198,7 +198,7 @@ describe('a hub', () => {
     const id = slugOf(basename(dir));
     // Invites are always on: every member has the same say (0038). Opening other folders is not (one folder).
     expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({
-      workspaces: [{ id, name: basename(dir), path: dir, peers: false }], canAdd: false, canInvite: true, canOpenFolder: false, canChangeSettings: false,
+      workspaces: [{ id, name: basename(dir), path: dir, peers: false }], canAdd: false, canInvite: true, canOpenFolder: false, canChangeSettings: false, trash: false,
     });
     expect(((await (await call(h, `/w/${id}/api/tree`)).json()) as { files: { path: string }[] }).files.map((f) => f.path)).toContain('notes.md');
     expect((await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'More' }) })).status).toBe(403);
@@ -1070,10 +1070,12 @@ describe('invite links from the app', () => {
     // Revoked: listed so, and refused from then on.
     expect((await call(h, `/w/shared/api/peers/links/${id}`, { method: 'DELETE' })).status).toBe(200);
     expect(((await (await call(h, '/w/shared/api/peers/links')).json()) as { links: { id: string; state: string }[] }).links[0]).toEqual(expect.objectContaining({ id, state: 'revoked' }));
-    const late = await call(other, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation: link, name: 'Too late' }) });
+    // By a stranger: the hub in already is let in where it is by any link for the workspace (0883), revoked or not.
+    const stranger = await hub();
+    const late = await call(stranger, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation: link, name: 'Too late' }) });
     expect(late.status).toBe(400);
     // Nothing half-made is left behind.
-    expect(existsSync(join(other.hub.root, 'too-late'))).toBe(false);
+    expect(existsSync(join(stranger.hub.root, 'too-late'))).toBe(false);
   }, 240_000);
 
   it('a host started on its own (not a hub) makes no invite links unless told to', async () => {

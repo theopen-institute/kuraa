@@ -172,35 +172,49 @@ const shownTitle = (view: EditorView) => {
 };
 
 /**
- * The cursor put in a document just opened (0641): at the start of its text, below its title and header, as a new
- * document's is (0303); never in the title, which a document is given as it is made (when it was made). A document with
- * nothing but its header has no text to put it in, the header's end being where typing is kept out: the paragraph its
- * placeholder offers is made, as a click there makes it. A document of a kind with no header: at its start.
+ * The cursor put in a document just opened (0641, 0905): at the end of its text, where writing goes on, the page shown
+ * from its top all the same (its caller keeps it there: nothing here scrolls); never in the title, which a document is
+ * given as it is made (when it was made). A document with nothing but its header has no text to put it in, the header's
+ * end being where typing is kept out: the paragraph its placeholder offers is made, as a click there makes it. A
+ * document of a kind with no header: at its end too.
  */
 export function cursorOnOpening(view: EditorView, type: DocumentType): void {
   const block = blockOf(type);
   if (!block) {
     // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
     view.focus();
-    view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
+    view.dispatch(view.state.tr.setSelection(atTextEnd(view.state.doc, 0)));
     return;
   }
   if (emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
-  toText(view, block);
+  toTextEnd(view, block);
 }
 
-/** To the text below the title: the cursor at its start. */
+/** The last place text can be typed, in a text block, not before `from`; else the first after it. */
+function atTextEnd(doc: PMNode, from: number): Selection {
+  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
+  return end && end.from >= from ? end : (Selection.findFrom(doc.resolve(from), 1) ?? Selection.atStart(doc));
+}
+
+/** To the text below the title, from the title (Return, Tab, ↓): the cursor at its start. */
 function toText(view: EditorView, block: DocumentHeaderBlock): void {
   const start = Selection.findFrom(view.state.doc.resolve(headerEnd(view.state.doc, block)), 1) ?? Selection.atStart(view.state.doc);
   view.focus();
   view.dispatch(view.state.tr.setSelection(start).scrollIntoView());
 }
 
+/** To the text below the title: the cursor at its end, not scrolled to. */
+function toTextEnd(view: EditorView, block: DocumentHeaderBlock): void {
+  const end = atTextEnd(view.state.doc, headerEnd(view.state.doc, block));
+  view.focus();
+  view.dispatch(view.state.tr.setSelection(end));
+}
+
 /**
  * The title heading: the header's title, editable unless the page is read-only (or the header's fields cannot be
  * read). It is not part of ProseMirror's document: typing in it goes to the header through writeTitle.
  */
-function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: boolean, initial: string | null, placeholder: string, rows: TitleRows) {
+function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: boolean, initial: string | null, placeholder: string, rows: TitleRows, smart: (before: string, typed: string) => string | null = () => null) {
   const dom = document.createElement('div');
   dom.className = 'editor-title-block';
   dom.contentEditable = 'false';
@@ -257,6 +271,20 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
   h1.addEventListener('input', () => {
     if (!composing) write();
   });
+  // Smart punctuation in the title (0902), as in the text: a quotation mark or an apostrophe typed made the format's,
+  // by what comes before it in the title. Inserted as typing is, so Undo takes it back.
+  h1.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertText' || !e.data || e.data.length !== 1 || composing || e.isComposing) return;
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !h1.contains(sel.anchorNode)) return;
+    const upTo = document.createRange();
+    upTo.selectNodeContents(h1);
+    upTo.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    const made = smart(upTo.toString(), e.data);
+    if (made === null || made === e.data) return;
+    e.preventDefault();
+    document.execCommand('insertText', false, made);
+  });
   h1.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     if (e.key === 'Enter' || e.key === 'Tab' || (e.key === 'ArrowDown' && !e.shiftKey)) {
@@ -278,12 +306,14 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
  * The header block's node view: drawn as its title heading, where the header has a title; else kept out of the page
  * (nothing drawn). None for a type whose header is no block.
  */
-export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOnly' | 'path'>, rows: TitleRows = {}): Record<string, NodeViewConstructor> {
+export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOnly' | 'path' | 'language' | 'typing'>, rows: TitleRows = {}): Record<string, NodeViewConstructor> {
   const header = type.header;
   const block = blockOf(type);
   const name = block && blockName(block);
   if (!header || !block || !name) return {};
   const editable = !ctx.readOnly && !!block.title && !!header.title;
+  // A character typed in the title as the format makes it in its text, where the person has smart punctuation on (0902).
+  const smart = (before: string, typed: string) => (block.typed && (ctx.typing?.().smartPunctuation ?? true) ? block.typed(before, typed, ctx.language?.() ?? null) : null);
   return {
     [name]: (node, view) => {
       if (!header.title) {
@@ -293,7 +323,7 @@ export function headerViews(type: DocumentType, ctx: Pick<EditorContext, 'readOn
       }
       let text = node.textContent;
       const readable = (n: PMNode) => block.read(n) !== null;
-      const { dom, h1 } = titleBlock(view, block, editable && readable(node), titleIn(header, node), placeholderFor(ctx.path), rows);
+      const { dom, h1 } = titleBlock(view, block, editable && readable(node), titleIn(header, node), placeholderFor(ctx.path), rows, smart);
       return {
         dom,
         update(next) {
@@ -375,6 +405,23 @@ function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows:
  */
 function headerGuard(block: DocumentHeaderBlock, isRemote: EditorContext['isRemote']): Plugin {
   return new Plugin({
+    props: {
+      /**
+       * Backspace at the very start of the text, under the title: nothing before it to join with. ProseMirror's own
+       * joined the block into the header's, which holds text alone, so what else it held went (a picture: 0891), the
+       * header itself unchanged. An empty block is still taken away, as ever.
+       */
+      handleKeyDown(view, e) {
+        if (e.key !== 'Backspace') return false;
+        const { selection, doc } = view.state;
+        if (!selection.empty) return false;
+        const start = Selection.findFrom(doc.resolve(headerEnd(doc, block)), 1);
+        const $at = selection.$from;
+        if (!start || selection.from !== start.from || $at.depth !== 1 || $at.parent.content.size === 0) return false;
+        e.preventDefault();
+        return true;
+      },
+    },
     filterTransaction(tr) {
       if (!tr.docChanged || tr.getMeta(DELIBERATE_EDIT) || isRemote(tr)) return true;
       const before = tr.before.firstChild;

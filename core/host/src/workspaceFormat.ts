@@ -61,8 +61,9 @@ export const WORKSPACE_KINDS: Readonly<Record<string, WorkspaceKind>> = {
   // A notes workspace (0601 §2): Markdown alone (the owner: "literally just markdown"); of the features' host halves
   // Search alone (0877), which changes no note (its index is this device's; a saved search is a file of its own, which
   // the notes app does not read), so that nothing is written to the notes but Markdown; its notes named by their files,
-  // and Search built in, as the notes app has them.
-  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in' } },
+  // and Search built in, as the notes app has them; a `.txt` note read as Markdown (0888), as the notes app reads it:
+  // notes kept by other notes apps before are plain text, which is Markdown.
+  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } } },
 };
 
 /** The core's names a host writes into a workspace it may change: every one, but a kind's where the workspace is not of it. */

@@ -65,7 +65,7 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
                 :data-testid="`changes:${p.name ?? p.id}`"
                 @change="setChanges(p, ($event.target as HTMLInputElement).checked)"
               >
-              <span>{{ p.changes ? S.rules.canChange : S.rules.readsOnly }}</span>
+              <span>{{ S.rules.canChange }}</span>
             </label>
           </li>
         </ul>

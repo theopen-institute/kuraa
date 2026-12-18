@@ -7,7 +7,7 @@
 // Sealed (0424), a component like any other: it imports only what the page shares with every component (the kits,
 // feature-ui, Vue) and its own files, and reaches the app only through its frame (the core's navigation, the views of
 // `shell.views` among it) and its context (`ctx.files.dropTarget` for files dragged onto it). Its look is its own
-// (`styles`, from styles.css, every class it draws starting "sidebar-": 0426 §3); tools/component-test/test/sealed.test.ts
+// (`styles`, from styles.css, every class it draws starting "sidebar-": 0426 §3); dev/tools/component-test/test/sealed.test.ts
 // builds it as a component from elsewhere is built, and checks it so.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';

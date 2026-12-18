@@ -14,15 +14,16 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "4.10",
-      "kuraa.prosemirror": "1.6"
+      "kuraa.format": "4.12",
+      "kuraa.prosemirror": "1.8"
     },
     "uses": {
       "library.citing": "1.0"
     },
     "provides": {
       "format-pandoc.extension": "1.0",
-      "format-pandoc.page": "1.0"
+      "format-pandoc.page": "1.0",
+      "format-pandoc.callouts": "1.0"
     }
   },
   "exports": {
@@ -50,7 +51,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs format-pandoc"
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs format-pandoc"
   },
   "devDependencies": {
     "@kuraa-writer/kernel": "workspace:*"

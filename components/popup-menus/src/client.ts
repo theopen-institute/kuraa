@@ -1,7 +1,7 @@
 // The System pop-up menus' page part (0369, step 4; 0417 §3): each menu the core opens at a point handed to the system's
 // own (`shell.popup-menus`), the item chosen told back. Started only where the device offers it (its
 // manifest requires it). Sealed (0426): it imports only the page's kit and draws nothing of its own;
-// tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
+// dev/tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
 import { contribute, definePage, SHELL_POPUP_MENUS } from '@kuraa-writer/page-kit';
 
 export const popupMenusClient = definePage('popup-menus', (ctx) => ({

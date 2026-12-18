@@ -59,7 +59,8 @@ the seconds it has taken: making the folder, handing it to each server ticked, m
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to
 another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
-move its folder to the Trash**; the dialog says so first where this device has work no other device has yet
+move its folder to the Trash** (on a device with no Trash, such as an iPhone, **Also remove its folder**: kept 30
+days, then deleted); the dialog says so first where this device has work no other device has yet
 ([0545](../decisions/0545-a-workspace-deleted.md)).
 
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.

@@ -240,6 +240,7 @@
       "app.openFolder": "Open a folder…",
       "app.releaseNotes": "Release notes",
       "app.releaseNotesPage": "View on GitHub",
+      "app.removeFolderKept": "Also remove its folder (kept 30 days, then deleted)",
       "app.removeFolderToo": "Also move its folder to the Trash",
       "app.removeGone": "Take it off the list",
       "app.restartToUpdate": "Restart now",

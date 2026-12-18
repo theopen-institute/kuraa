@@ -1,6 +1,6 @@
 // Prose merged word by word, in any script (0025, 0158), its line breaks as spaces (0247).
 import { describe, expect, it } from 'vitest';
-import { mergeWords, wordTokens } from '../src/index.js';
+import { mergeLines, mergeWords, wordTokens } from '../src/index.js';
 
 describe('words to merge by', () => {
   it('keeps a word whole with the space after it, its marks in it', () => {
@@ -37,6 +37,22 @@ describe('words to merge by', () => {
     // Each side's own words at one place still clash.
     expect(mergeWords(base, 'H2 H1 We counted birds.', 'H3 H1 We counted birds.')).toBeNull();
     expect(mergeWords('东京大', '东京很太大', '东京太大')).toBe('东京很太大');
+  });
+
+  it('takes a change both sides made alike once, where a word of it is there twice (0894)', () => {
+    // Each side matched with the base apart took a different `counted` as the one kept, and the same put in twice.
+    for (const [a, b] of [['counted counted the', 'new0 counted counted the'], ['new0 counted counted the', 'counted counted the']] as const) {
+      expect(mergeWords('counted the', a, b)).toBe('new0 counted counted the');
+    }
+    // And the same taken out twice.
+    for (const [a, b] of [['out out the', 'new0 out out the'], ['new0 out out the', 'out out the']] as const) {
+      expect(mergeWords('out out out the', a, b)).toBe('new0 out out the');
+    }
+    // Lines have no version that holds the other: a conflict, never the line three times.
+    const lines = (s: string) => s.split(' ').map((w) => `${w}\n`).join('');
+    const merged = mergeLines(lines('counted the'), lines('counted counted the'), lines('new0 counted counted the'), [{ by: 'A' }, { by: 'B' }]);
+    expect(merged.conflicts).toBe(1);
+    expect(merged.text).toContain('>>>>>>> B\nthe\n');
   });
 
   it('takes the version that holds the other whole, with more of its own, where there were words before too (0892)', () => {

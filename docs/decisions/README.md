@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 65 records, 1 replaced
 - [Formats and files](#formats-and-files): 41 records
 - [Reading and research](#reading-and-research): 65 records
-- [The window](#the-window): 182 records, 4 replaced
+- [The window](#the-window): 183 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 135 records, 2 replaced
@@ -317,7 +317,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0240](0240-settings-parts-as-cards.md) | Each part of a Settings section a card of its own | done |
 | [0241](0241-set-differently-on-this-device.md) | Set differently on this device: offered when asked for, not a checkbox beside every setting | done; changed by [0486](0486-component-choices-default-or-this-device.md) |
 | [0267](0267-acknowledgments-in-settings.md) | Acknowledgments in Settings | done |
-| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |
+| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0276](0276-the-sidebars-views-as-peers.md) | The sidebar's views as peers | done; changed by [0429](0429-yours-beside-the-workspaces.md) |
 | [0278](0278-a-sets-new-document-under-its-filters.md) | A set's new document under its filters; its columns and defaults | done; changed by [0388](0388-new-documents-at-a-sets-foot.md) |
 | [0297](0297-any-file-dropped-on-the-file-list.md) | Any file dropped on the file list is added as it is | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
@@ -345,7 +345,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0375](0375-a-sets-fields-under-the-title.md) | A set's fields under each document's title | done; changed by [0553](0553-fields-under-the-title-in-the-documents-face.md) |
 | [0378](0378-a-new-document-where-you-are.md) | A new document where you are | done |
 | [0379](0379-folds-follow-you.md) | The folders you closed follow you | done; changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
-| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md) |
+| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md) |
 | [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
@@ -383,7 +383,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0526](0526-your-shortcuts.md) | Your shortcuts | done |
 | [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) |
 | [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
-| [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
+| [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done |
 | [0538](0538-search-shows-properties-by-name.md) | Search shows a property by its name | done |
 | [0540](0540-a-changed-row-stays-put.md) | A changed row stays where it is; quick changes in one commit | done; changed by [0650](0650-changed-rows-settle-once-you-are-done.md) |
@@ -396,7 +396,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0555](0555-the-theme-editor-in-three-sections.md) | The theme editor in three sections | done |
 | [0556](0556-a-font-chosen-for-nothing-kept.md) | A font a theme brings, chosen for nothing, kept | done |
 | [0557](0557-done-says-a-theme-is-not-saved.md) | Done says a theme is not saved | done; changed by [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) |
-| [0558](0558-a-page-for-writing.md) | A page for writing: Literata, sizes from the text, the caret's line kept | done; changed by [0567](0567-kuraa-default-in-recursive-and-literata.md), [0820](0820-kuraa-serif.md) |
+| [0558](0558-a-page-for-writing.md) | A page for writing: Literata, sizes from the text, the caret's line kept | done; changed by [0567](0567-kuraa-default-in-recursive-and-literata.md), [0820](0820-kuraa-serif.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) | A theme too hard to read kept as a draft | done |
 | [0560](0560-the-theme-editor-in-cards.md) | The theme editor in cards; Remove this theme asks | done |
 | [0561](0561-recursive-drafting-mono-and-a-faces-axes.md) | Recursive and Drafting Mono, and a face's axes set by a theme | done |
@@ -442,6 +442,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
+| [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
 
 ## Rendering, export and publishing
 
@@ -511,7 +512,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 |---|---|---|
 | [0007](0007-history-paths.md) | History entries carry the file's path at that commit | done |
 | [0025](0025-merging.md) | Merges read documents, and keep conflicts in them | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md) |
-| [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done |
+| [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0027](0027-room-seeds.md) | Rooms start from the file's git blob, the same way everywhere | done; changed by [0077](0077-one-leader-per-room.md) |
 | [0028](0028-peers.md) | Devices of one workspace sync with each other, without a server | done; changed by [0049](0049-joining-on-slow-networks.md), [0050](0050-networking-review.md), [0071](0071-network-review.md), [0077](0077-one-leader-per-room.md) |
 | [0036](0036-backups.md) | Backups: git servers pushed to, and nothing more | replaced by [0039](0039-online-copy.md) |
@@ -784,7 +785,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0802](0802-sealed-to-a-device-for-what-it-is.md) | Sealed to a device for what it is, and to whom | done; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0805](0805-a-passkey-added-by-mail-waits.md) | A passkey added by mail waits before it opens anything | done |
 | [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done; changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
-| [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done |
+| [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
 | [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
@@ -1106,7 +1107,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md), [0790](0790-read-aloud-marks-painted-over-the-text.md), [0810](0810-the-player-a-phone-holds.md), [0812](0812-kokoro-on-an-iphone.md), [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
 | [0269](0269-languages-as-components.md) | Languages as components | in progress |
-| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |
+| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0780](0780-a-testers-third-round-small-faults.md) |

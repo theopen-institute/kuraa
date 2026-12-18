@@ -16,7 +16,7 @@ export { versionParts, type PointVersion };
 /** theme-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A theme's file: the page's colours and fonts (0302).
-  'kuraa.theme': '1.12', // contribution point, partly passed on: the chosen theme by the theme editor's frame (ThemeEditorContext.start), its tokens to blocks drawn
+  'kuraa.theme': '1.13', // contribution point, partly passed on: the chosen theme by the theme editor's frame (ThemeEditorContext.start), its tokens to blocks drawn
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
   'kuraa.style': '1.0', // contribution point
   // Export styles a component brings (0471, step 4): folders in its package, each a style's style.yml and the files it

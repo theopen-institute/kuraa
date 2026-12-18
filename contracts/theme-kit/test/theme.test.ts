@@ -65,7 +65,7 @@ describe('sizes (0212, theme 1.1)', () => {
 
   it('take a document’s line length in characters (0274, theme 1.4), within what can be read', () => {
     expect(themeTokens({ label: 'Narrow', sizes: { 'doc-measure': 56 } }, 'light')).toEqual({ '--doc-measure': '56' });
-    expect(themeProblem({ label: 'X', sizes: { 'doc-measure': 120 } })).toMatch(/"doc-measure" is a number from 50 to 80, not 120/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-measure': 130 } })).toMatch(/"doc-measure" is a number from 50 to 120, not 130/);
   });
 
   it('refuse a size out of its bounds, not a number, or one the page does not have', () => {

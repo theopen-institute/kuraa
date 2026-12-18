@@ -441,6 +441,12 @@ interface DocumentHeaderBlock {
      * has a `title`.
      */
     title?(node: Node | null, title: string): string;
+    /**
+     * What a character typed in the title becomes, as the format makes it typed in its text (smart punctuation: a
+     * quotation mark by the document's language, an apostrophe), given the title's text before it and the document's
+     * language (null, unknown); null to keep it as typed. Asked only where the person has smart punctuation on (0902).
+     */
+    typed?(before: string, typed: string, language: string | null): string | null;
     /** A header block holding this text, for a document with none yet. */
     make(text: string): Node;
 }

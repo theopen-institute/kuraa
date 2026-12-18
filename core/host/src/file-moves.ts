@@ -215,9 +215,9 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
  * A held delete put back (0397) and committed into the history each file was in (0613 H1): a space's file into its
  * space, as the delete found it, never onto the workspace's own branch, which every member fetches; one new to git
  * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. The
- * clashes looked at first (DeletedFiles.clashes).
+ * clashes looked at first (DeletedFiles.clashes). Credited to `by` (0902), whoever put it back, where given.
  */
-export async function commitRestored(turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+export async function commitRestored(turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }, by: PresenceUser[] = []): Promise<string | null> {
   const paths = await host.deleted.putBack(undo);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();
@@ -227,7 +227,7 @@ export async function commitRestored(turn: Turn, host: MovesHost, undo: string, 
     if (id) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
   }
   let commit: string | null = null;
-  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(turn, id, files, message)) ?? commit;
+  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(turn, id, files, message, by)) ?? commit;
   // The rest, the workspace's own: the spaces' files, read again, are kept from plain git once more.
-  return (await host.commitPaths(turn, paths, message)) ?? commit;
+  return (await host.commitPaths(turn, paths, message, by)) ?? commit;
 }

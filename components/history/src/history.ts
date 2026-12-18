@@ -29,9 +29,13 @@ export function groupHistory(versions: DocumentVersion[]): HistoryEntry[] {
   return out.map((e) => (e.kind === 'session' && e.versions.length === 1 ? { kind: 'version', version: e.versions[0]! } : e));
 }
 
-/** Everyone who took part in some versions, each once, in order of appearance. */
+/**
+ * Everyone who took part in some versions, each once, in order of appearance: whom each credits (0902), its co-authors,
+ * else its author, as Sets and Words read them. A change made in the app names its maker as co-author, its author being
+ * git's for the device, often a login name rather than anyone's name in the workspace.
+ */
 export function peopleOf(versions: DocumentVersion[]): string {
-  return [...new Set(versions.flatMap((v) => [v.author.name, ...v.coAuthors.map((a) => a.name)]))].join(', ');
+  return [...new Set(versions.flatMap((v) => (v.coAuthors.length ? v.coAuthors : [v.author]).map((a) => a.name || a.email)).filter(Boolean))].join(', ');
 }
 
 /** The parts of the document a session's saves changed, from their messages ("Edit Notes: Methods, Results (Ada)"). */

@@ -5,14 +5,16 @@
 // frame the client's and all in it the feature's (0092); or, the `inspector`, in a column of its own at the right
 // edge, headed as a side panel is (0210). What the panel is told of the open document (it changed, another was
 // opened) goes to whoever its surface asked to be told; each time it is asked for, to whoever listens for that.
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { DocumentVersion, OpenDocument, SurfaceNarrow, WindowClosing } from '@kuraa-writer/page-kit';
 import type { ActiveFeature } from './features.js';
 import { ONE_PANE_QUERY } from './navColumn.js';
 import { sheetSwipe } from './sheetSwipe.js';
+import { dialogsOpen } from './focus.js';
 import { narrowQuery, type PanelFrame, type SurfacePanel } from './surfaces.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
+import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 const props = defineProps<{
@@ -77,6 +79,17 @@ const tryClose = (how: WindowClosing) => {
   if (!held.value) emit('close', how);
 };
 useDialog(dialog, () => tryClose('escape'));
+/**
+ * A workspace's key (⌘1–⌘9) in a dialog alone over the page, Go to file's (0902: the tester's "you cannot do
+ * command-something to open a workspace with this bar open"): that workspace opened, and the dialog closed as a click
+ * outside it closes it; not while it is held open, nor where something in it took the key for itself, nor with another
+ * dialog over it or under it (the page's keys wait for those).
+ */
+const workspaceKeys = inject(WORKSPACE_KEYS, null);
+function workspaceKey(e: KeyboardEvent) {
+  if (e.defaultPrevented || held.value || dialogsOpen() !== 1 || !workspaceKeys?.onKey(e)) return;
+  emit('close', 'away');
+}
 
 const listeners = new Set<() => void>();
 const askers = new Set<() => void>();
@@ -140,7 +153,7 @@ const mount = computed(() => {
 <template>
   <FeatureMount v-if="panel.place === 'over'" :key="`${active.feature.id}:${panel.id}`" class="feature-over" :testid="`feature-over-${active.feature.id}-${panel.id}`" :mount="mount" />
   <FeatureMount v-else-if="panel.place === 'foot'" :key="`${active.feature.id}:${panel.id}`" class="feature-foot" :testid="`feature-foot-${active.feature.id}-${panel.id}`" :mount="mount" />
-  <dialog v-else-if="panel.place === 'dialog'" ref="dialog" :class="['modal-backdrop', narrow && narrowNow ? `surface-narrow-${narrow}` : null]" :aria-label="panel.label" @mousedown.self="tryClose('away')">
+  <dialog v-else-if="panel.place === 'dialog'" ref="dialog" :class="['modal-backdrop', narrow && narrowNow ? `surface-narrow-${narrow}` : null]" :aria-label="panel.label" @mousedown.self="tryClose('away')" @keydown="workspaceKey">
     <div :class="['modal', 'feature-dialog', { 'surface-frame': !!narrow }]" :data-testid="`feature-dialog-${active.feature.id}-${panel.id}`">
       <FeatureMount :key="`${active.feature.id}:${panel.id}`" class="feature-dialog-body" :mount="mount" />
     </div>

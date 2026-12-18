@@ -382,19 +382,29 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.keyboard.press('Escape');
 
   await page.getByTestId('show-navigation').tap();
-  // The gear beside the workspace's name (0590; its menu's Settings… before, 0770), then You.
+  // The gear beside the workspace's name (0590; its menu's Settings… before, 0770): on a phone, the list of sections
+  // first (0879), a screen of its own, each section a row saying what it is about; no section shown yet.
   await page.getByTestId('sidebar-settings').tap();
+  await expect(page.getByTestId('settings-tab-you')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-acknowledgments')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-you').locator('.settings-tab-about')).toHaveText(/./);
+  await expect(page.getByTestId('settings-title')).toBeHidden();
+  expect(await small(page)).toEqual([]);
+  // A row tapped: its section in the list's place, ‹ Settings at its head; which takes the list back.
   await page.getByTestId('settings-tab-you').tap();
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await expect(page.getByTestId('settings-tab-you')).toBeHidden();
   expect(await small(page)).toEqual([]);
-  // Each tab its whole name, none over the next.
-  const tabs = await page.locator('.settings-nav .settings-tab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
-  for (let i = 1; i < tabs.length; i++) expect(tabs[i]!.left).toBeGreaterThanOrEqual(tabs[i - 1]!.right);
+  await page.getByTestId('settings-back').tap();
+  await expect(page.getByTestId('settings-tab-you')).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toBeHidden();
   // Components' boxes, and This device's (its features' boxes since 0417 step 5a: the same class, earlier in the window,
   // drawn there while its section is hidden), each seen in its own section.
   await page.getByTestId('settings-tab-components').tap();
   await expect(page.locator('.component-check').filter({ visible: true }).first()).toBeVisible();
   expect(await small(page)).toEqual([]);
+  await page.getByTestId('settings-back').tap();
   await page.getByTestId('settings-tab-host').tap();
   await expect(page.getByTestId('device-features').locator('.component-check').first()).toBeVisible();
   expect(await small(page)).toEqual([]);

@@ -1,6 +1,6 @@
 // The Settings window (decisions 0060, 0064; App.vue's): you, the open document, the open workspace, and the host,
-// opened at You unless a section is asked for (0483); in Components at one component's own settings (0183); in You at
-// Add a device… or Sign in here, as a link asks (0502).
+// opened at You unless a section is asked for (0483), or, on a phone, at the list of its sections (0879); in
+// Components at one component's own settings (0183); in You at Add a device… or Sign in here, as a link asks (0502).
 import { ref, shallowRef, type Ref } from 'vue';
 import type { LinkPlace, YouPart } from './appLinks.js';
 import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
@@ -23,14 +23,15 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
    * the first (0483): never at what is in front of you, nor at the one last shown.
    */
   const settingsOpen = ref(false);
-  const settingsSection = ref<SettingsSection>('you');
+  /** The section asked for; none (null), the window's own first: You on a computer, the list of sections on a phone (0879). */
+  const settingsSection = ref<SettingsSection | null>(null);
   /** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
   const settingsAt = shallowRef<ComponentsPlace | null>(null);
   /** Where in You it opens (0502), if anywhere: each asking a new object, so the window open already goes there too. */
   const settingsYouAt = shallowRef<YouPlace | null>(null);
-  function openSettings(section: SettingsSection = 'you') {
+  function openSettings(section?: SettingsSection) {
     ctx.docMenu.value = null;
-    settingsSection.value = section;
+    settingsSection.value = section ?? null;
     settingsAt.value = null;
     settingsYouAt.value = null;
     settingsOpen.value = true;

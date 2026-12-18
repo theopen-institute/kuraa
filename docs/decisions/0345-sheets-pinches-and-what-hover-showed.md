@@ -4,6 +4,10 @@ area: interface
 ---
 # 0345 · Sheets drawn down, a pinch of a view's own, and what hovering showed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md).
+<!-- /made -->
+
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0343](0343-small-screens-and-touch.md): for every small
 screen and every touch screen, as the owner asked (2026-12-04: *"keep going with improvements"*).
 
@@ -29,7 +33,8 @@ Seen at a phone's width (WebKit at 393px): the document's menu ran past the scre
 wherever it began), and a menu opened on a long press had no height of its own to keep to, its items a finger's tall
 (0309). Each is now no taller than the room it has where it opens (Reka UI's, `--reka-dropdown-menu-content-available-height`),
 and scrolls within. Settings, on a phone (below 640px), is the whole screen, as a phone's settings are, within what the
-notch and the home bar leave; its row of tabs fades at its right, where more are, scrolled to.
+notch and the home bar leave; its row of tabs fades at its right, where more are, scrolled to (the row of tabs gone
+since [0879](0879-settings-on-a-phone-a-list-then-a-section.md): the list of sections is a screen of its own).
 
 ## A pinch of a view's own
 

@@ -9,11 +9,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 308 not decided and 400 left for later, in 335 records.
+309 not decided and 401 left for later, in 336 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 115
-- [The window](#the-window): 148
+- [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 104
@@ -1167,6 +1168,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0879-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
 
 - Hiding the open workspace: leaves it in the menu until another is opened.
+### [0879](0879-settings-on-a-phone-a-list-then-a-section.md) Settings on a phone: the list of sections, then a section
+
+*Not decided* ([Not decided](0879-settings-on-a-phone-a-list-then-a-section.md#not-decided)):
+
+- Whether the phone's back gesture (the browser's back, the Android back button) should take the list back before it closes the window, as the browser trail does for a page opened in a section.
 
 ## Rendering, export and publishing
 

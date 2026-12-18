@@ -357,14 +357,8 @@ it was made, as the lost device had them too. Where the device keeping your iden
 never made (someone with its key moving it to a key of theirs), it does not follow: it keeps the key, and You says so,
 with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
-([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your
-devices added before Kuraa 0.29 are in none of your workspaces since 0.29.1, and say so in the list of your devices:
-remove one with **Remove…** in its view, then add it again with **Add a device…** and the words it shows. None is removed by
-being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). The device you are on, if it was
-added before 0.29, says so in Settings › You and in each workspace's People (not that it was removed), and **Sign in
-again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
-passkey there; else as any device removed ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A
-workspace made before 0.29 that waits for you, its owner, to begin it again offers **Claim ownership…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. A
+workspace made before 0.29 that waits for you, its owner, to begin it again offers **Claim ownership…**. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,

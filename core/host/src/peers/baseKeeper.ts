@@ -245,6 +245,25 @@ export class BaseKeeper {
   private heldBackSaid = false;
   /** Said once that the base's records do not count this device in (0735). */
   private uncountedSaid = false;
+  /** Said once that the members rule failed while reading the order (0899, B5), until it passes again. */
+  private ruleFailedSaid = false;
+
+  /**
+   * Whether settling has stopped for good (stoppedForGood), guarded as the base guards the same rule (policyBase.ts,
+   * membersAt; 0899, B5): a rule that fails (the policy too large, say) says nothing, and the order read is still
+   * written down and its records kept.
+   */
+  private stoppedForGoodIfKnown(base: PolicyBase, records: MemberRecord[], workspace: string): boolean {
+    try {
+      const stopped = this.stoppedForGood(base, records, workspace);
+      this.ruleFailedSaid = false;
+      return stopped;
+    } catch (e) {
+      if (!this.ruleFailedSaid) this.ctx.log(`peers: the members rule failed while reading the order: ${(e as Error).message}`);
+      this.ruleFailedSaid = true;
+      return false;
+    }
+  }
 
   /**
    * Whether the order counts this device among its writers (policyOrder.ts, membersOf): its policy as the order makes
@@ -356,7 +375,7 @@ export class BaseKeeper {
     // owner's device, begun again at once (nothing else could settle again).
     const was = this.state;
     if (order.settled >= records.length || order.settled > was.settled || was.unmovedSince === null) this.movedAt = Date.now();
-    const stopped = this.stoppedForGood(base, records, ws.id);
+    const stopped = this.stoppedForGoodIfKnown(base, records, ws.id);
     this.state = { settled: order.settled, of: records.length, unmovedSince: order.settled < records.length ? this.movedAt : null, stopped };
     if (stopped && !this.beginning && (await this.ownersDevice())) {
       // Not where the base's records do not count this device in (0735): a new base carries them, and would stop at

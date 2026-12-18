@@ -371,7 +371,6 @@ export class HostApi {
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
   personSigned() { return this.call(PERSON.signed).then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.call(PERSON.revoke, { body: { key, elsewhere } }); }
-  personAgainHere() { return this.call(PERSON.againHere, { body: {} }); }
   createPerson(name: string) { return this.call(PERSON.create, { body: { name } }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
   addDevice(words: string) { return this.call(PERSON.addDevice, { body: { line: words } }); }

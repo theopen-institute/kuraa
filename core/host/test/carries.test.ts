@@ -13,7 +13,6 @@ import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
 import backupXwingNamed from '../src/carries/backup-xwing-named.js';
 import gitHelperGone from '../src/carries/git-helper-gone.js';
-import settingsStartedLate from '../src/carries/settings-started-late.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
 import { Identity } from '../src/peers/identity.js';
@@ -21,8 +20,6 @@ import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { backupXwingFile, backupXwingHere } from '../src/peers/backupXwing.js';
 import { backupNamed } from '../src/peers/backupKey.js';
 import { createPerson, identityAct, identityKey, personInfo, recoverySaved, whileIdentityHeld, type Person } from '../src/peers/person.js';
-import { makeOp, type PolicyOp } from '../src/peers/policyOps.js';
-import { signRecord } from '../src/peers/records.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
 const dirs: string[] = [];
@@ -202,43 +199,6 @@ describe('each carry in the list', () => {
       expect(c.record).toMatch(/^\d{4}$/);
       expect(c.version).toMatch(/^\d+\.\d+\.\d+$/);
     }
-  });
-
-  // 0750: your settings' store, founded before 0712 and never started by 0.29.1, waits for you, its one person: started
-  // in place by any computer of yours, once.
-  it('settings-started-late: a store waiting since the 0.29 releases started in place; twice, nothing made', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
-    const ws = await id.found();
-    const ada = person('Ada');
-    const adaKey = crypto.keyPair();
-    await id.signsWith(adaKey);
-    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-    // As 0.29.0 left it: a genesis naming Ada, an operation under it, pinned to the genesis with no start after it.
-    const genesis = makeOp(ws.id, { t: 'genesis', admins: [ada.id], legacy: false }, [], adaKey);
-    const ops = [genesis, makeOp(ws.id, { t: 'perm', path: 'notes/', write: [ada.id] } as PolicyOp, [genesis.id], adaKey)];
-    const relay = crypto.keyPair();
-    await id.takeRecords(ops.map((e) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, relay)));
-    await id.setPin(genesis.id);
-    expect((await id.policy()).waiting).toBe(true);
-    // The store's host as the carry reads it: its peers, as this device's person and key.
-    const peers = {
-      mayStartLate: () => id.mayStartLate(ada.id, adaKey),
-      startLate: async () => !!(await id.startLate(ada.id, adaKey)),
-    };
-    const ctx = { dir, host: { peers } as unknown as Host, log: () => undefined, server: false };
-    expect(await carrySettings(ctx, [settingsStartedLate as AnyCarry])).toMatchObject([{ id: 'settings-started-late', carried: true }]);
-    const made = await id.pin();
-    expect(made).not.toBe(genesis.id);
-    expect(await id.followStart(() => undefined)).toBe(true);
-    expect((await id.policy()).waiting).toBe(false);
-    expect((await id.workspace())!.secret).toBe(ws.secret);
-    const records = (await id.records()).length;
-    // Again: not needed, nothing made.
-    expect(await carrySettings(ctx, [settingsStartedLate as AnyCarry])).toEqual([]);
-    expect((await id.records()).length).toBe(records);
-    expect(await id.pin()).toBe(made);
   });
 
   // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.

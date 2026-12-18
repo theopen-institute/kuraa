@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-322 not decided and 406 left for later, in 349 records.
+320 not decided and 406 left for later, in 348 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 70
+- [Identity, keys and permissions](#identity-keys-and-permissions): 68
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -1877,12 +1877,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
-
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
@@ -2007,7 +2001,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0899-what-the-policy-audit-of-18-december-found.md#not-decided)):
 
 - Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
-- B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
 
 *Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
 

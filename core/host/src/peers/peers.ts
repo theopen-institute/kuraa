@@ -213,12 +213,6 @@ export interface PeersStatus {
    * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
    */
   mayComeBack: boolean;
-  // TRANSITION(0727, until 0.31): with Identity.addedBefore
-  /**
-   * Out only because its person vouched for this device's key before statements (0702, 0727: Identity.addedBefore), not
-   * removed by anyone: signing in again brings it back.
-   */
-  addedBefore?: true;
   /**
    * Since when (ms since 1970) no other device has been connected here: the last
    * time one was, or when syncing started here if later. Null while one is
@@ -231,6 +225,11 @@ export interface PeersStatus {
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;
+  /**
+   * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has
+   * waited while some device was connected to ask (null: none asked yet). Each is given up on after an hour of that.
+   */
+  policyWaits: { what: string; from: string; since: number | null }[];
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
@@ -1025,17 +1024,6 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
-  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and startLate below)
-  /** Whether your settings wait, since the 0.29 releases, to be started in place by this device (0750). */
-  mayStartLate(): Promise<boolean> {
-    return this.members.mayStartLate();
-  }
-
-  /** Your settings, waiting since the 0.29 releases, started in place (0750). */
-  startLate(): Promise<boolean> {
-    return this.members.startLate();
-  }
-
   keysOf(person: string): Promise<KeysKnown> {
     return this.members.keysOf(person);
   }
@@ -1161,10 +1149,10 @@ export class Peers {
       mayFoundAlone: removed && (await this.mayFoundAlone()),
       ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
-      ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
+      policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
       writesHeld: this.node.identity.writes.list(),

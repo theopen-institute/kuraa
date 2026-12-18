@@ -5,11 +5,9 @@ import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
 import gitHelperGone from './git-helper-gone.js';
 import settingsSealed from './settings-sealed.js';
-import settingsStartedLate from './settings-started-late.js';
 import workspaceSealed from './workspace-sealed.js';
 
 export const CARRIES: readonly AnyCarry[] = [
-  settingsStartedLate,
   settingsSealed,
   workspaceSealed,
   gitHelperGone,

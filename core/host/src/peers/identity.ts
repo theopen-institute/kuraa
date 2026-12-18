@@ -22,7 +22,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
-import { foundedState, startStateOf } from './start.js';
+import { foundedState } from './start.js';
 import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
@@ -452,22 +452,6 @@ export class Identity {
     return w.cut.get(w.signsWith.get(self) ?? '')?.person === person;
   }
 
-  // TRANSITION(0727, until 0.31): a device added before 0.29, signed in again (http.ts, /api/person/again/here)
-  /**
-   * Whether this device is out only because its person vouched for the key it signs with before statements (0702, 0727):
-   * the key is cut, and is still its person's by the vouches of before (never revoked). Signing in again (a new
-   * statement for it, or a new key) brings it back; nothing removed it.
-   */
-  async addedBefore(): Promise<boolean> {
-    if (!(await this.workspace())) return false;
-    const self = (await this.deviceKey()).publicKey.toString('hex');
-    const list = await this.records();
-    const w = await this.who(list);
-    const key = w.signsWith.get(self);
-    const c = key ? w.cut.get(key) : undefined;
-    return !!c && this.whoUnder(list, false).personOf.get(key!)?.key === c.person;
-  }
-
   // Signed records (records.ts) --------------------------------------------
 
   /** The records this device has made or accepted (recordStore.ts). */
@@ -676,7 +660,8 @@ export class Identity {
    * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
    * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
    * owner's made after it, naming it. Null: none yet. No one else's device names it. Since a fresh start (0712), the
-   * base the start names begins the chain.
+   * base the start names begins the chain. Whose device made each is judged by who owned the workspace then (0899, R3):
+   * a handover keeps the chain as it was.
    */
   async baseRecord(): Promise<MemberRecord | null> {
     const ws = await this.workspace();
@@ -686,13 +671,29 @@ export class Identity {
     const pin = await this.pin();
     const root = records.find((r) => r.kind === 'policy' && r.subject === pin)?.op;
     const founders = root?.t === 'genesis' ? root : undefined;
-    const owner = (await this.policy(records)).owner;
+    const policy = await this.policy(records);
     const w = (await this.who(records));
     const personOf = (device: string) => {
       const key = latestBy('signs', device, records)?.subject;
       return key ? (w.personOf.get(key)?.key ?? null) : null;
     };
-    const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
+    // Whose device a base was begun by is judged by who owned the workspace when it was begun (0899, R3: B2), not by
+    // who owns it now: the first owner (the genesis's admin, or the start's), then each handover the policy applied,
+    // by when it was made. Else a handover drops the bases the former owner's device began out of the chain, and
+    // every device goes back to the one before them.
+    const first = root?.t === 'start' ? root.state.owner : founders?.admins[0] ?? policy.owner;
+    const handovers = records
+      .filter((r) => r.kind === 'policy' && r.op?.t === 'owner' && policy.applied.includes(r.subject))
+      .sort((x, y) => x.at - y.at);
+    const ownerAt = (at: number) => {
+      let who = first ?? null;
+      for (const h of handovers) if (h.at <= at && h.op?.t === 'owner') who = h.op.who;
+      return who;
+    };
+    const ofOwner = (r: MemberRecord) => {
+      const owner = ownerAt(r.at);
+      return !!owner && personOf(r.by) === owner;
+    };
     // Since a fresh start (0712), the base it names; of others begun alike, the least key (0749): never a clock.
     let at = root?.t === 'start'
       ? (root.state.base ? made.find((r) => r.subject === root.state.base) : firstBase(made.filter((r) => !r.previous && ofOwner(r))))
@@ -843,7 +844,7 @@ export class Identity {
    * Where this workspace's policy begins here (0746): from the genesis this device keeps (what it trusts: made here, or
    * named by the link it joined by), the fresh start every device follows as the records say (policyOrder.ts,
    * startFrom), as the base works it out from its order; else the genesis. Null: none kept (one from before). What is
-   * kept may still name a start (kept so before 0746, or a link's): it goes on from that start's genesis once the
+   * kept may still name a start (a link's): it goes on from that start's genesis once the
    * records hold both and whose key signed it is known; a device still taking records in keeps to it meanwhile (0737).
    */
   async pin(): Promise<string | null> {
@@ -908,43 +909,6 @@ export class Identity {
     if (!policy.waiting || !policy.isOwner(person)) return false;
     if (records.some((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)) return false;
     return (await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key === person;
-  }
-
-  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and mayStartLate, lateStart below)
-  /**
-   * A workspace waiting (0712, step 5) started late, in place (0750), by a device of its owner's: the start their device
-   * would have made in 0.29.1, under the genesis it has, saying them its one admin and the keys they dropped, after every
-   * operation on record (none of the old history judged after it). Every device that has the genesis follows it from the
-   * records (whyNotFollow), with the same secret and history: nothing to let in again, as beginning it again (a new
-   * genesis and secret) would leave. Only for a workspace whose one person is its owner, as the caller knows (your
-   * settings: youStore); anyone else in it would be left out. Not where a start from the genesis is on record (followed,
-   * or said why not: 0747), nor where its owner may have changed (no start of it could be followed). Its ID; null, none.
-   */
-  async startLate(person: string, key: KeyPair): Promise<string | null> {
-    const late = await this.lateStart(person, key);
-    // Not pinned: where the policy begins is worked out from the records (0746), and followStart says it moved.
-    return late && this.making.makePolicy({ t: 'start', from: late.genesis, state: startStateOf(late.policy) }, key, late.after);
-  }
-
-  /** Whether it waits to be started late by this person's device (startLate), from its records alone: nothing made (0754's carries ask it). */
-  async mayStartLate(person: string, key: KeyPair): Promise<boolean> {
-    return !!(await this.lateStart(person, key));
-  }
-
-  /** What a late start (startLate) would be made from: the genesis, the policy, the operations it comes after; null where none may be. */
-  private async lateStart(person: string, key: KeyPair): Promise<{ genesis: string; policy: Policy; after: string[] } | null> {
-    const ws = await this.workspace();
-    const genesis = await this.pin();
-    if (!ws || !genesis) return null;
-    const records = await this.records();
-    const policy = await this.policy(records);
-    if (!policy.waiting || !policy.isOwner(person)) return null;
-    const ops = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id);
-    if (ops.some((r) => (r.op?.t === 'start' && r.op.from === genesis) || r.op?.t === 'owner')) return null;
-    if ((await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key !== person) return null;
-    const heads = new Set(ops.map((r) => r.subject));
-    for (const r of ops) for (const p of r.parents ?? []) heads.delete(p);
-    return { genesis, policy, after: [...heads].sort() };
   }
 
   /**
@@ -1507,9 +1471,9 @@ export class Identity {
 
   /**
    * Keep only the genesis here, and say whether where the policy begins moved since last asked (0746), for the caller to
-   * take the members and topics again: the start followed is the records' to say (pin), never kept. A start kept before
-   * 0746, or named by the link this device joined by, is kept as the genesis it goes on from once the records hold both
-   * and whose key signed it is known. Each start not followed, and why, said once.
+   * take the members and topics again: the start followed is the records' to say (pin), never kept. A start named by the
+   * link this device joined by is kept as the genesis it goes on from once the records hold both and whose key signed it
+   * is known (until a link names the genesis itself: 0899, R4). Each start not followed, and why, said once.
    */
   async followStart(log: (m: string) => void): Promise<boolean> {
     const ws = await this.workspace();
@@ -1526,7 +1490,7 @@ export class Identity {
           log(start === kept ? `peers: the fresh start this device followed is not one to follow (${why}): back to the workspace's genesis` : `peers: a fresh start of this workspace's policy not followed: ${why}`);
         });
       }
-      // TRANSITION(0746, until 0.31): a start kept as the pin before 0746 put back to its genesis
+      // The link's start kept as its genesis, as a founder's own is (setPin): the same `kuraa.genesis` on every copy.
       if (genesis !== kept) await this.settings.setPin(genesis);
     }
     const before = this.pinSaid ?? kept;

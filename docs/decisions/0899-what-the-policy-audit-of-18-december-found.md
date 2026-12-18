@@ -135,15 +135,39 @@ carry; the last two follow.
 - **R1. The break's leftovers go.** The three transitions due at 0.31 (0727, 0746, 0750) and their carry, `startLate`,
   `mayStartLate`, `addedBefore`, the kept-start conversion in `pin`, 0747's *Not decided* answered as *decided
   against*. A workspace still waiting since 0.29 is founded again by its owner (the Notes workspace is in this state
-  already). One merge.
+  already). One merge. *Done (worktree-policy-r1): `addedBefore` and its route, strings, marks and sign-in-here section
+  gone; `startLate`, `mayStartLate`, `lateStart`, the `settings-started-late` carry and `makePolicy`'s `after` gone;
+  0730's sign-in-first line and 0747's open item closed; the wiki's paragraph on devices of before gone. Not gone:
+  `followStart` putting a kept start back to its genesis, which 0746 marked a transition but which every device joining
+  by a link needs still (a link names the claim's start, and the joined copy's `kuraa.genesis` must match the founder's:
+  peers-forks.test); its marker dropped, the line kept until a link names the genesis itself (R4).*
 - **R2. The wait for an operation bounded and shown (B1).** Health says what work waits, for which operation, since
   when, and from whom; the operation is asked of every member connected, not the one the work came from; and past a
   limit, or at the owner's word, the work is judged with the operation absent, refused if it was needed, said so. One
   merge, with a test that drops the record on one side.
+  *Done (worktree-policy-r2).* `policyWaiting.ts` keeps each wait (whose work, on what, which operations, since when);
+  the operations are asked of every device connected, a server too; the wait counts only from the first time some
+  device was there to ask, and after an hour of that the operations are given up on: known from then on as held by no
+  device, as a device's own word that it lacks them already was (0898's `unheld`), so the work is judged by the policy
+  held here, and refused where that does not allow it, the log saying so. The sync light says it as trouble
+  (`kuraa.sync-state` 1.2, `policyWaits`) once it has waited ten minutes with someone to ask. Not built: the owner's
+  word, which the hour makes needless; and the test is of the bound alone, as nothing in a test can drop a record on
+  one side without the next hello bringing it back. With [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md)
+  (built), which goes first: an operation only earlier work names is never waited for; this bounds what remains. With
+  [0897](0897-commits-point-into-the-policys-log.md) (proposed): its log position would end most waits sooner, but
+  the log it names is the base's, which R6 replaces; the checkpoint is the place for that question.
 - **R3. Settling with one state and one action (B2, B5).** The base's chain fixed by its `previous` links and the
   signer's word where each was made, not by the owner now; `readNow` guarded as `apply` is; beginning again *only* by
   the owner from Settings, never by itself (0733's and 0735's guards go with it), Health saying since when settling
   has not moved and which of the devices it counts on are missing. One merge, in step with R6's choice.
+  *Done in part (worktree-policy-r2): the two holes.* B2 was real, and worse than read: before the fix the test
+  (peers-finding, "stays in the base begun again after the owner hands the workspace over") found no base at all
+  after the handover, as a fresh start's chain begins only from a base of the owner's. `baseRecord` now judges
+  whose device began each base by who owned the workspace when it was begun: the first owner, then each handover the
+  policy applied, by when it was made (the records' clocks; a former owner is still an admin, and the owner can begin
+  again over any base they began). B5: `readNow` takes the members rule through a guard like the base's, a failure
+  logged once and read as not stopped. The rest (begin again only from Settings, Health on settling) is not built: R6
+  replaces the base, and its Health is the checkpoint's.
 - **R4. The genesis carries its state (B3).** The `start` folded into the `genesis` (0712's state inside the first
   operation): the pin is the genesis, always; `startFrom`, `pinIn`, `whyNotFollow`, `followable`, `waitingPolicy`,
   `droppedByOwner`, `Policy.waiting` and `start.ts` but `firstState` go. A workspace from before is read as one (a
@@ -191,6 +215,7 @@ carry; the last two follow.
   *Settled by the owner (2026-12-18): (b), checkpoints; a majority among servers is not wanted, as nothing votes.*
 - Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
 - B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
+  *Settled: real, shown by the test, fixed (R3).*
 
 ## Later
 

@@ -391,7 +391,10 @@ others; step 7 ends the trial.
    read from the chains by the key in the link, as from a server that offers none; a server counts the devices whose
    chains it holds among those whose packs it carries; and two first uses of the sealed repository at once share one
    `init` (the second failed on git's lock). Still open: what a member said in the clear is known only while the server
-   runs (0832), so a server restarted since keeps that copy for good.
+   runs (0832), so a server restarted since keeps that copy for good. The phone's join then waited empty: it had been
+   under 1 GB free for a moment as it joined, and the room a chain may bring was that moment's, measured only by a
+   fetch of branches, which a sealed workspace's server never answers; every chain was refused while the app ran, said
+   as the server's fault. Mended: the room measured at each fetch of chains, and said as this device's.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

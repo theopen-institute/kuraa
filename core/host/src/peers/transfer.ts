@@ -107,6 +107,16 @@ export class GitTransfer {
   }
 
   /**
+   * The same, with the room on the disk measured now: for a fetch of sealed refs (0868), which a sealed workspace's
+   * server may be the only one to answer, so no fetch of branches measures it again after a moment the disk was all but
+   * full (the trial, 2026-12-18: an iPhone, a minute under 1 GB free, refused every chain while the app ran).
+   */
+  async roomNow(): Promise<number> {
+    this.freeBytes = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
+    return this.maxBytes();
+  }
+
+  /**
    * Let a paired device fetch: a pack of Kuraa's own (packs.ts, 0227), or past versions (0756); nothing that writes; no
    * space its person may not read (0066). Git's own fetch (`git-upload-pack`) refused at once since 0804, as every
    * device a link is made with fetches by packs, so the asking git ends.

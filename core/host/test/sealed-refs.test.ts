@@ -39,7 +39,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -66,7 +66,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     log: (m) => void said.push(m),
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
-    roomBytes: () => 1e9,
+    roomBytes: async () => o.room?.value ?? 1e9,
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
     ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
@@ -301,6 +301,20 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect(again.bytes).toBeLessThan(whole.bytes);
     expect(await b.refs.said()).toEqual(await a.refs.said());
     for (const w of [a, b, fresh]) w.refs.close();
+  });
+
+  it('fetch nothing past the room this device has, said as that, and fetch once there is room again, as it is asked at each fetch (the trial, 2026-12-18)', async () => {
+    const a = workspace();
+    const room = { value: 0 };
+    const b = workspace(OTHER, { room });
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
+    expect(b.said.join('\n')).toContain('more than this device has room for');
+    expect(b.said.join('\n')).not.toContain('named its commits wrongly');
+    room.value = 1e9;
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    a.refs.close();
+    b.refs.close();
   });
 
   it('take no more of one device’s chains than it carries for one device', async () => {

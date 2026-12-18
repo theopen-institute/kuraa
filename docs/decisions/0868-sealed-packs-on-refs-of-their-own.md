@@ -381,7 +381,9 @@ others; step 7 ends the trial.
    which), a reader's with all it names, opened first. Tidied the same day, from the Mac's log: its own chain, said by
    the phone behind its own (as every push leaves it), was logged as not taken at every refs message, now passed over
    in silence; and the whole-pack floor (item 7). The pack logs' code is marked `TRANSITION(0868, until 0.35)` (*Tried
-   first*, item 5: step 6 shipped in v0.33.0).
+   first*, item 5: step 6 shipped in v0.33.0). From the server's log on v0.33.1: any chain said behind what is held,
+   by its device's number (which runs on across its whole packs), is passed over in silence too, as the phone, waking
+   each quarter hour, says the Mac's chain as it last saw it; a chain moved back is still not taken, only not logged.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

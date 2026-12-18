@@ -816,12 +816,15 @@ export class SealedRefs {
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
       const seq = seqOf(raw);
       const behind = seq === null || (held && seq <= (seqOf(await sealed.rawCommit(held)) ?? 0));
-      // This device's own chain as another holds it, behind this one's or beside it (every push leaves the others
-      // behind, every whole pack beside): nothing to take, and nothing to say (the trial, 2026-12-18).
-      if (device === this.ctx.myKey() && ((!forward && !whole) || behind)) return false;
+      // A chain said behind what is held, by the number its device signed (which runs on across its whole packs): a
+      // device the later pushes have not reached yet, saying the chain as it last saw it (the phone, waking, each
+      // quarter hour); this device's own chain too, as every push leaves the others behind. Nothing to take, and
+      // nothing to say (the trial, 2026-12-18). Never an older whole pack passed on again, either.
+      if (behind) return false;
+      // This device's own chain as another holds it beside this one's (every whole pack leaves the others beside):
+      // nothing to take, and nothing to say.
+      if (device === this.ctx.myKey() && !forward && !whole) return false;
       if (!forward && !whole) return refused('not a fast-forward of what is held, nor a whole pack');
-      // Newer than what is held, by the number its device signed: never an older whole pack passed on again.
-      if (behind) return refused('older than what is held');
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));

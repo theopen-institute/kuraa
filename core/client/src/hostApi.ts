@@ -170,7 +170,25 @@ export class HostApi {
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
    * it says none. Fails as every request here does (req).
    */
-  protected async call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+  protected call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+    // A reading asked again while the same one is on its way shares its answer, each its own copy (0911): a page's
+    // parts starting together ask for the same thing, and on a slow line each asking costs a round trip. Anything
+    // else asked forgets those on their way, as it may change what they would say.
+    if (def.method !== 'GET') this.reading.clear();
+    else if (def.reply && !isBytes(def.reply) && !(input as { signal?: AbortSignal } | undefined)?.signal) {
+      const key = addressOf(def, (input ?? {}) as { params?: Record<string, string>; query?: unknown });
+      const on = this.reading.get(key);
+      if (on) return on.then((r) => structuredClone(r) as CoreReply<D>);
+      const asked = this.sent(def, input).finally(() => { if (this.reading.get(key) === asked) this.reading.delete(key); });
+      this.reading.set(key, asked);
+      return asked as Promise<CoreReply<D>>;
+    }
+    return this.sent(def, input);
+  }
+
+  private readonly reading = new Map<string, Promise<unknown>>();
+
+  private async sent<D extends CoreRoute>(def: D, input: CallInput<D>[0]): Promise<CoreReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
     const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
     const res = await this.req(addressOf(def, i), {

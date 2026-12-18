@@ -38,3 +38,29 @@ describe('names in a request’s path', () => {
     ]);
   });
 });
+
+// A page's parts starting together asked for the same reading, each a round trip on a slow line (0911).
+describe('a reading asked again while on its way', () => {
+  it('shares the answer, each its own copy, and anything else asked starts afresh', async () => {
+    const asked: string[] = [];
+    let n = 0;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url}`);
+      const body = JSON.stringify({ name: `w${++n}`, items: [1] });
+      return new Promise<Response>((r) => setTimeout(() => r(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })), 5));
+    });
+    const api = new HostApi('http://host.example/', 'code');
+    const [a, b] = await Promise.all([api.workspace(), api.workspace()]);
+    expect(a).toEqual(b);
+    expect(a).not.toBe(b);
+    expect(asked).toEqual(['GET http://host.example/api/workspace']);
+    // Asked once the first answer came: asked again.
+    await api.workspace();
+    expect(asked).toHaveLength(2);
+    // A change while a reading is on its way: the reading asked after it is its own.
+    const first = api.workspace();
+    await api.setOrder('', ['a.md']);
+    await Promise.all([first, api.workspace()]);
+    expect(asked.filter((x) => x === 'GET http://host.example/api/workspace')).toHaveLength(4);
+  });
+});

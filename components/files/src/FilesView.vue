@@ -36,6 +36,8 @@ const selected = ref(nav.selected());
 const shownFolder = ref(nav.shownFolder());
 const workspaceName = ref(nav.workspaceName());
 const workspaceId = ref(nav.workspaceId());
+/** Its files on their way as the workspace opens (0911): said, where the list would be empty. A core before shell.views 1.3 does not say. */
+const coming = ref(nav.filesComing?.() ?? false);
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
 /** The folders seen in this workspace's trees on this page (folds.ts: a fold let go of only once its folder has gone). */
@@ -52,6 +54,7 @@ const stopChange = nav.onChange((file) => {
   if (edited.size) edited.clear();
   changes.value++;
   files.value = nav.files();
+  coming.value = nav.filesComing?.() ?? false;
   folders.value = nav.folders();
   shownFolder.value = nav.shownFolder();
   workspaceName.value = nav.workspaceName();
@@ -879,6 +882,7 @@ if (!firstShown()) revealFolderOf(selected.value);
         <TreeRow v-for="item in flattenItems" :key="item._id" :item="item" />
       </TreeList>
     </TreeRoot>
+    <p v-if="coming && !files.length" class="files-coming" role="status" data-testid="files-coming">{{ S.coming }}</p>
     <!-- Right-click here for a new file or folder at the top level. -->
     <div
       ref="space"

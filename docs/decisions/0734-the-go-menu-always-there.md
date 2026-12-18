@@ -5,6 +5,10 @@ changes: [0488]
 ---
 # 0734 · The Go menu always in the menu bar
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0909](0909-the-workspaces-in-the-go-menu.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-13); built.** It extends [0488](0488-document-menu-always-there.md), which
 kept Document in the desktop app's menu bar, to Go.
 

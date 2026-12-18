@@ -56,7 +56,7 @@ import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
-import { dialogOpen } from './focus.js';
+import { dialogOpen, dialogsOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, installBlockDownloads } from './blockDrawings.js';
@@ -1342,6 +1342,15 @@ const { coreCommands, commandList } = useAppCommands({
     if (!dialogOpen()) addingWorkspace.value = true;
   },
   goTab: (dir) => goTab(dir),
+  // Go's workspaces (0909): those the workspaces' menu shows, with their keys; a host of one workspace's, on no list, not.
+  workspaces: () =>
+    workspaceKeys.state.shown.value
+      .filter((w) => w.id !== '')
+      .map((w) => ({ id: w.id, name: w.name, keys: workspaceKeys.state.keyOf(w), open: ready.value && w.id === chosen.value })),
+  // As its key: not under a dialog, but Settings alone, which stays open on it (0552).
+  openWorkspace: (id) => {
+    if (!dialogOpen() || (settingsOpen.value && dialogsOpen() === 1)) void openWorkspace(id);
+  },
   splitPane: (side) => splitPane(side),
   splitWindow: (side) => splitWindow(side),
   closePane: () => closeActivePane(),
@@ -1377,8 +1386,8 @@ const core = computed(() => coreCommands());
 const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
 /** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
 const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
-/** Commands as their listeners are told of a change: by their ids, words and keys. */
-const commandsSaid = (list: { id: string; label: string; keys?: string | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n');
+/** Commands as their listeners are told of a change: by their ids, words, keys and whether they can be done (0909). */
+const commandsSaid = (list: { id: string; label: string; keys?: string | undefined; disabled?: boolean | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}\u0000${c.disabled ? 1 : ''}`).join('\n');
 // Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
 // one (a title typed changes the core's, by the open document's conflicts) does not make the other again (0831 R5).
 watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.featureCommandList()))], () => {
@@ -1525,7 +1534,7 @@ const paneApp = makePaneApp(shellState, {
 // one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
 // told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
-watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
+watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.filesComing(), () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

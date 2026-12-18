@@ -9,16 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 325 not decided and 418 left for later, in 354 records.
+326 not decided and 414 left for later, in 353 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 156
+- [The window](#the-window): 151
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 71
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -933,12 +935,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided here](0393-move-to-another-workspace.md#not-decided-here)):
 
 - A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
-
-### [0394](0394-workspace-keys.md) Workspace keys: a number given in Settings, none by default
-
-*Later* ([Not done](0394-workspace-keys.md#not-done)):
-
-- A Window menu in the desktop app's menu bar: listing the workspaces with their keys: the menu bar is a component's (0369, step 4), and this page's keys work without it.
 
 ### [0395](0395-the-browsers-back-through-places-seen.md) The browser's Back goes through the places seen
 
@@ -2210,6 +2206,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md#not-decided)):
 
 - Two copies of one workspace both open and in (no way known to make them now): which to keep.
+
+### [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) The web app loads sooner, and says it is loading
+
+*Not decided* ([Not decided](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#not-decided)):
+
+- The copy in the tester's menu that waits: why its history has not come.
+
+*Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
+
+- A name in the invite link itself, so that a joined workspace is named as it is from the start.
 
 ## Components and the core
 

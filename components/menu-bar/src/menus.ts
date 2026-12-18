@@ -1,7 +1,8 @@
 // Where each of Kuraa's commands goes in the app's menu bar (0369, step 4): the core's each in the menu a computer's
 // app has it in (Settings in the app's menu, New Document and Add a workspace… in File, the sidebar and the panes in
-// View, Back and Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
-// each component's together. Only what can be done now is there (`commandList`), so the menus change with it.
+// View, Back and Forward in Go and the workspaces beneath them (0909), the shortcuts in Help, what is done to the open
+// document in Document); every component's in Tools, each component's together. Only what can be done now is there
+// (`commandList`), so the menus change with it; but for the open workspace, listed greyed so that Go names where you are.
 import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
@@ -36,6 +37,9 @@ const PLACE: { readonly [id: string]: string } = {
  */
 const MENU_KEYS: { readonly [id: string]: string } = { 'core:new-document': 'Mod-n', 'core:close-tab': 'Mod-w' };
 
+/** The workspaces' commands (0909: `core:workspace:<id>`), in Go beneath Back and Forward, a line between. */
+const WORKSPACE = 'core:workspace:';
+
 /** The order of the menus Kuraa's items are in: the app's own where it has them, else Kuraa's own, before Window. */
 const ORDER = ['app', 'file', 'edit', 'view', 'go', 'document', 'tools', 'window', 'help'];
 const LABELS: { readonly [id: string]: string } = { go: S.go, document: S.document, tools: S.tools };
@@ -58,9 +62,15 @@ export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
   const menus = new Map<string, (MenuBarItem | null)[]>();
   /** Components' commands, by group, in the order first met. */
   const groups = new Map<string, MenuBarItem[]>();
+  /** The workspaces, as the workspaces' menu lists them (0909). */
+  const workspaces: MenuBarItem[] = [];
   for (const c of commands) {
-    const item: MenuBarItem = { id: c.id, label: c.label, ...((MENU_KEYS[c.id] ?? c.keys) ? { keys: MENU_KEYS[c.id] ?? c.keys } : {}) };
-    if (c.id.startsWith('core:')) {
+    // Greyed, an item shows no keys (0734): they are the command's, given only while it can be done.
+    const keys = c.disabled ? undefined : (MENU_KEYS[c.id] ?? c.keys);
+    const item: MenuBarItem = { id: c.id, label: c.label, ...(keys ? { keys } : {}), ...(c.disabled ? { disabled: true } : {}) };
+    if (c.id.startsWith(WORKSPACE)) {
+      workspaces.push(item);
+    } else if (c.id.startsWith('core:')) {
       const menu = PLACE[c.id] ?? 'document';
       menus.set(menu, [...(menus.get(menu) ?? []), item]);
     } else {
@@ -73,7 +83,7 @@ export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
   if (tools.length) menus.set('tools', tools);
   for (const [id, always] of Object.entries(ALWAYS)) {
     const items = menus.get(id) ?? [];
-    if (id === 'go') menus.set(id, always.map((greyed) => items.find((i) => i?.id === greyed.id) ?? greyed));
+    if (id === 'go') menus.set(id, [...always.map((greyed) => items.find((i) => i?.id === greyed.id) ?? greyed), ...(workspaces.length ? [null, ...workspaces] : [])]);
     else if (!items.length) menus.set(id, [...always]);
   }
   return ORDER.filter((id) => menus.has(id)).map((id) => ({ id, label: LABELS[id] ?? id, items: menus.get(id)! }));

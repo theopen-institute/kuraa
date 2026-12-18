@@ -22,7 +22,7 @@
 // conflict there; --tidy makes it again once main is merged in.
 //
 // --merge <base> <ours> <theirs> [<marker size>]: git's merge driver for a record (.gitattributes: merge=decisions;
-// `git config merge.decisions.driver`, 0888). Git's own merge, and then two shapes of conflict resolved: a header's
+// `git config merge.decisions.driver`, 0889). Git's own merge, and then two shapes of conflict resolved: a header's
 // changes:/replaces: list or the made line both sides named more records in (the union), and one line both sides only
 // added to the end of (a step marked built by each: both additions). Any other conflict is left, markers and all.
 //
@@ -434,7 +434,7 @@ function madeOf(line) {
   return { replaced: links(at < 0 ? line : line.slice(0, at)), changed: links(at < 0 ? '' : line.slice(at)) };
 }
 
-/** One conflict's resolution, where it is one of the shapes that can be told (0888), or null. */
+/** One conflict's resolution, where it is one of the shapes that can be told (0889), or null. */
 function resolveHunk(b, o, t, before) {
   if (b.length !== o.length || b.length !== t.length || !b.length) return null;
   if (b.length > 1) {
@@ -471,7 +471,7 @@ function appended(base, ours, theirs) {
 }
 
 /**
- * The merge driver for a record (`.gitattributes`: merge=decisions; 0888): git's own merge of the three, and then the
+ * The merge driver for a record (`.gitattributes`: merge=decisions; 0889): git's own merge of the three, and then the
  * conflicts of two shapes resolved: a header list or the made line both sides added records to, and one line both sides
  * added to the end of. Any other is left as git leaves it, markers and all, for whoever merges.
  */

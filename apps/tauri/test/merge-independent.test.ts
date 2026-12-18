@@ -108,7 +108,7 @@ describe('merge-independent', () => {
     expect(r.status).toBe(1);
   });
 
-  it('passes over a file deleted that the other side’s changes do not name (0888)', async () => {
+  it('passes over a file deleted that the other side’s changes do not name (0889)', async () => {
     const gone = await independent(merged({ 'core/core/src/b.ts': null, 'core/core/test/b.test.ts': null }, { 'core/core/src/a.ts': 'export const a = 3;\n' }));
     expect(gone.status).toBe(0);
   });

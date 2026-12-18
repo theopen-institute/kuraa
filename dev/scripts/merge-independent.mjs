@@ -9,7 +9,7 @@
 // made, and the other side's change is nowhere on its path. So the two are taken apart when:
 //
 //   - a file one side deletes or renames is not named by what the other side changed (an import of
-//     it fails where no graph can show it; 0888): neither its path nor its name as an import or a
+//     it fails where no graph can show it; 0889): neither its path nor its name as an import or a
 //     link writes it, it is no index file, and its folder is not gone as a whole;
 //   - both do not change one file (but a markdown file of prose: the README, the decision records' index);
 //   - neither changes what every test stands on: a package.json beyond its version, the lockfile,

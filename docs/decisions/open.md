@@ -2540,8 +2540,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
 
-### [0888](0888-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing
+### [0889](0889-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing
 
-*Not decided* ([Not decided](0888-fewer-merges-stopped-for-nothing.md#not-decided)):
+*Not decided* ([Not decided](0889-fewer-merges-stopped-for-nothing.md#not-decided)):
 
 - Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.

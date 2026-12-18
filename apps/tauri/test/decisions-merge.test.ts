@@ -1,4 +1,4 @@
-// node dev/scripts/decisions.mjs --merge <base> <ours> <theirs> (decision 0888), the decision records' merge driver,
+// node dev/scripts/decisions.mjs --merge <base> <ours> <theirs> (decision 0889), the decision records' merge driver,
 // beside the repository's other tooling: git's own merge of a record, then two shapes of conflict resolved (a header's
 // list or the made line both sides named more records in; lines both sides only added to the end of), any other left
 // with its markers for whoever merges. Run on its own, and as git runs it, merge=decisions in a small repository.

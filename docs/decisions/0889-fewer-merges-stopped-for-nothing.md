@@ -3,7 +3,7 @@ status: done
 area: process
 changes: [0228, 0703]
 ---
-# 0888 · Fewer merges stopped for nothing
+# 0889 · Fewer merges stopped for nothing
 
 **Status: built.** Asked for by the owner (2026-12-18), after a look at how the chats' merges stood.
 

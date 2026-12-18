@@ -39,6 +39,12 @@ export const shellStrings = {
     changeCode: 'Change the access code…',
   }, 'offline'),
 
+  /** A window or dialog loaded when first shown (0910) that could not be: the connection, or Kuraa updated meanwhile. */
+  later: messages('core', {
+    failed: 'This could not be loaded.',
+    reload: 'Reload the page',
+  }, 'later'),
+
   /** The core's commands as Go to file lists them after `>` (0192). */
   commands: messages('core', {
     documentGroup: 'The open document',

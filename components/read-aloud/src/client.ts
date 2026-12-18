@@ -8,16 +8,18 @@
 //
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type OpenDocumentFields } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import Player from './Player.vue';
-import VoicesSettings from './VoicesSettings.vue';
 import { readListing } from './listing.js';
 import { FileSurface, reader } from './reader.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const Player = defineAsyncComponent(() => import('./Player.vue'));
+const VoicesSettings = defineAsyncComponent(() => import('./VoicesSettings.vue'));
 
 const KEYS = 'Mod-Alt-r';
 /** The player's id. */

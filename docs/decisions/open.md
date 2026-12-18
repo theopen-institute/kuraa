@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-327 not decided and 414 left for later, in 354 records.
+327 not decided and 418 left for later, in 355 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 151
+- [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
@@ -1227,6 +1227,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
 
 - What was off-centre in the tester's picture of a caret beside "Surf".
+
+### [0910](0910-the-first-screen-loads-less.md) The first screen loads less: what it does not draw comes when first used
+
+*Later* ([Later](0910-the-first-screen-loads-less.md#later)):
+
+- The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's code blocks, built as the document is, and format-pandoc's and annotations' contracts.
+- YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
+- any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call.
+- The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ## Rendering, export and publishing
 

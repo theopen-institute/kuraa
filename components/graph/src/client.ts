@@ -6,15 +6,17 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue, Coding's contract) and its own files, with d3's
 // forces, zoom and drag built in; its look is its own (`styles`, from styles.css, every class it draws starting "graph-").
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, SHELL_MENUS_2, SHELL_TABS_2, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE } from '@kuraa-writer/coding/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
-import GraphView from './GraphView.vue';
-import LocalGraph from './LocalGraph.vue';
 import type { Which } from './settings.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const GraphView = defineAsyncComponent(() => import('./GraphView.vue'));
+const LocalGraph = defineAsyncComponent(() => import('./LocalGraph.vue'));
 
 const mountAs = (page: PageContext, which: Which) => (element: HTMLElement, tab: FolderTabFrame) => {
   const app = createApp(GraphView, { page, tab, which });

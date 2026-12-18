@@ -68,23 +68,17 @@ import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
-import HelpSheet from './HelpSheet.vue';
-import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
 import DocumentMenu from './DocumentMenu.vue';
-import OpenInDialog from './OpenInDialog.vue';
 import { offerToDevice, openInWay } from './openIn.js';
 import NoticeToast from './NoticeToast.vue';
-import PermissionsDialog from './PermissionsDialog.vue';
-import SettingsDialog from './SettingsDialog.vue';
 import ModalDialog from './ModalDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
-import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
-import FolderPicker from './FolderPicker.vue';
-import SettingsWindow from './SettingsWindow.vue';
-import InviteDialog from './InviteDialog.vue';
-import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
+import type SettingsWindowView from './SettingsWindow.vue';
+import { later } from './later.js';
+// Settings on their own, the first time the welcome: with the page, the first thing it may show.
+import SettingsDialog from './SettingsDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
 import { makeNavApp } from './navApp.js';
 import { healthOf, troubleOf } from './syncTrouble.js';
@@ -111,6 +105,18 @@ import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
 import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
+
+// The windows and dialogs shown only when asked for (0910): each loaded when first shown, not with the page, so the
+// files and the open document are drawn sooner.
+const HelpSheet = later(() => import('./HelpSheet.vue'));
+const ReleaseNotesDialog = later(() => import('./ReleaseNotesDialog.vue'));
+const OpenInDialog = later(() => import('./OpenInDialog.vue'));
+const PermissionsDialog = later(() => import('./PermissionsDialog.vue'));
+const AddWorkspaceDialog = later(() => import('./AddWorkspaceDialog.vue'));
+const FolderPicker = later(() => import('./FolderPicker.vue'));
+const SettingsWindow = later(() => import('./SettingsWindow.vue'));
+const InviteDialog = later(() => import('./InviteDialog.vue'));
+const ClaimOwnershipDialog = later(() => import('./ClaimOwnershipDialog.vue'));
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
@@ -829,7 +835,7 @@ const workspaceKeys = useWorkspaceKeys({
  * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
  * header written first, as closing would.
  */
-const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindow>>('settingsWindow');
+const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindowView>>('settingsWindow');
 /** Settings closed: what it changed of sharing and of the components in use asked for again. */
 function closeSettings() {
   settingsOpen.value = false;

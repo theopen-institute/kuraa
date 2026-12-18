@@ -6,7 +6,7 @@ import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
-import { Baseline, Link, List, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from 'lucide';
+import { Baseline, Link, List, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from './icons.js';
 import { cellAt, insertTable } from './tables.js';
 import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
 import { boxAt, boxChoices, setBox } from './blockdivs.js';

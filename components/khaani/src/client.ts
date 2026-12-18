@@ -6,23 +6,25 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's and Graph's contracts, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
-import { createApp, type Component } from 'vue';
+import { createApp, defineAsyncComponent, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { GRAPH_GROUPS } from '@kuraa-writer/graph/contract';
-import Dashboard from './Dashboard.vue';
 import FieldMemoLine from './FieldMemoLine.vue';
-import KhaaniSettings from './KhaaniSettings.vue';
-import KindPage from './KindPage.vue';
-import LinePage from './LinePage.vue';
 import { KIND, KIND_COLOUR, KIND_FIELD, KINDS } from './method.js';
-import CodesPage from './CodesPage.vue';
 import { CODES_PAGE, forgetNames, KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
 import { forget, linkedCode, load, makeProject, mapsChanged, onMapsChange, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+// Loaded when first shown, not as the app starts (0910).
+const Dashboard = defineAsyncComponent(() => import('./Dashboard.vue'));
+const KhaaniSettings = defineAsyncComponent(() => import('./KhaaniSettings.vue'));
+const KindPage = defineAsyncComponent(() => import('./KindPage.vue'));
+const LinePage = defineAsyncComponent(() => import('./LinePage.vue'));
+const CodesPage = defineAsyncComponent(() => import('./CodesPage.vue'));
 
 /** Three nodes joined: the method's lines of work. */
 const ICON = { paths: ['M2 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M11 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M6.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M5 4.5h6', 'M4.3 5.8l2.9 4.9', 'M11.7 5.8l-2.9 4.9'] };

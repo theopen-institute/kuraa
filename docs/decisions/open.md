@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 408 left for later, in 350 records.
+324 not decided and 409 left for later, in 351 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 68
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 71
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
-- [Components and the core](#components-and-the-core): 49
+- [Components and the core](#components-and-the-core): 51
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -2347,6 +2347,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
 
 - Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
+
+### [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) Part of a document replaced, and replies streamed
+
+*Not decided* ([Not decided](0907-part-of-a-document-replaced-and-replies-streamed.md#not-decided)):
+
+- Whether a body may stream too (a recording sent as it is made).
+
+*Later* ([Later](0907-part-of-a-document-replaced-and-replies-streamed.md#later)):
+
+- An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument` covers those that don't.
 
 ## The desktop and phone apps
 

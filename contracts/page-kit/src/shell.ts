@@ -428,6 +428,15 @@ export interface OpenDocument {
   text(): string | null;
   /** Make it read as `text`, as the person's edit, undoable (a version restored): false where it is not ready. */
   replaceText(text: string): boolean;
+  /**
+   * Put `text` in place of its source text from `from` to `to` (the positions `selection()` and `text()` count in,
+   * UTF-16), as the person's edit, undoable; false where it is not ready. Read and replaced in one step (0907), so an edit
+   * someone else made meanwhile is kept, where `text()`, an await and `replaceText()` would undo it. Throws a RangeError
+   * for positions not within its text. Optional, as surfaces made before it give none: `replaceInDocument` asks it, or
+   * does the same with `text()` and `replaceText()` where a surface has no `replaceRange`.
+   * @since shell.document-surface 1.1
+   */
+  replaceRange?(from: number, to: number, text: string): boolean;
   /** The focus given to it, where the person was in it. */
   focus(): void;
   /** Where the person is in it, JSON its surface's own, for its tab to keep (`DocumentTabFrame.keep`); null while not ready. */
@@ -547,6 +556,31 @@ export interface DocumentVersionFrame {
  * @since shell.document-surface 1.0
  */
 export const SHELL_DOCUMENT_SURFACE = contributionPoint<DocumentSurface>('shell.document-surface', 1);
+
+/**
+ * `text` with what is from `from` to `to` replaced by `put` (0907): a RangeError where they are not whole positions
+ * within it, `from` before or at `to`. The one check of `OpenDocument.replaceRange`'s positions.
+ * @since shell.document-surface 1.1
+ */
+export function splicedText(text: string, from: number, to: number, put: string): string {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > text.length) {
+    throw new RangeError(`${from}–${to} is not a range of the document's text (0–${text.length})`);
+  }
+  return text.slice(0, from) + put + text.slice(to);
+}
+
+/**
+ * Put `text` in place of an open document's source text from `from` to `to` (0907): its surface's `replaceRange`, or,
+ * where a surface gives none, its text read, changed and given back to it in the same step, which keeps an edit made
+ * meanwhile as `replaceRange` does. False where it is not ready; a RangeError for positions not within its text.
+ * @since shell.document-surface 1.1
+ */
+export function replaceInDocument(doc: OpenDocument, from: number, to: number, text: string): boolean {
+  if (doc.replaceRange) return doc.replaceRange(from, to, text);
+  const now = doc.text();
+  if (now === null) return false;
+  return doc.replaceText(splicedText(now, from, to, text));
+}
 
 // ── shell.views: the ways of seeing the workspace's files, in whichever surface is in the navigation region (0424).
 

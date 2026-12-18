@@ -1,8 +1,8 @@
 // A feature's routes, typed from one definition (0417 §8): what its host part serves and its page asks, the same
 // object on both sides. A query, a body and a reply are each a schema in any validator that speaks Standard Schema
-// (zod, valibot, arktype: https://standardschema.dev), or bytes; a path may have `:params`; every handler has a
-// `signal`; and a route fails one way, `{ error: { code, message } }`, thrown as `routeError(code, message)` and caught
-// on the page as a RouteError.
+// (zod, valibot, arktype: https://standardschema.dev), or bytes; a reply may stream too, chunk by chunk, each as its
+// schema says (`streamOf`, 0907); a path may have `:params`; every handler has a `signal`; and a route fails one way,
+// `{ error: { code, message } }`, thrown as `routeError(code, message)` and caught on the page as a RouteError.
 
 // -------------------------------------------------------------------------------------------------------------------
 // Standard Schema, v1: its interface as the spec gives it, copied (as the spec asks of libraries that accept schemas)
@@ -117,11 +117,61 @@ export function failureOf(status: number, body: unknown, fallback: string): Rout
 export const BYTES: { readonly bytes: true } = Object.freeze({ bytes: true });
 export type Bytes = typeof BYTES;
 
-/** What a body or a reply is: JSON, as a schema says, or bytes. */
+/** What a body or a reply is: JSON, as a schema says, or bytes; a reply a stream of JSON chunks too (`streamOf`, 0907). */
 export type Shape = StandardSchemaV1 | Bytes;
 
 /** Whether a shape is BYTES. */
 export const isBytes = (s: Shape | undefined): s is Bytes => !!s && (s as Partial<Bytes>).bytes === true;
+
+/**
+ * A reply that streams (0907): chunks of JSON, each as its schema says, sent as the handler gives them (an
+ * `AsyncIterable`) and read on the page as they come (`for await (const c of await ctx.route(ASK, …))`). For what is
+ * made bit by bit and read as it is made: a reply written as it is thought, a long task's progress.
+ * @since kuraa.host 6.5
+ */
+export interface Stream<S extends StandardSchemaV1 = StandardSchemaV1> extends StandardSchemaV1<AsyncIterable<StandardSchemaV1.InferInput<S>>, AsyncIterable<StandardSchemaV1.InferOutput<S>>> {
+  /** The schema each chunk is checked by, as it is sent. */
+  readonly stream: S;
+}
+
+/**
+ * A route's reply as a stream of chunks, each as `chunk` says (0907): `defineRoute({ …, reply: streamOf(z.object(…)) })`.
+ * @since kuraa.host 6.5
+ */
+export function streamOf<S extends StandardSchemaV1>(chunk: S): Stream<S> {
+  if (!isStandardSchema(chunk)) throw new Error('A stream\'s chunks are a schema that speaks Standard Schema');
+  // A schema itself, of the whole reply: an AsyncIterable, each of its chunks checked by `chunk` as it comes. So a
+  // route's definition takes it where it takes any reply's schema, and what a handler gives and the page has follow
+  // from its types as for any other (`ReplyOut`, `ReplyIn`), the shape of every route unchanged.
+  const standard: StandardSchemaV1.Props<AsyncIterable<StandardSchemaV1.InferInput<S>>, AsyncIterable<StandardSchemaV1.InferOutput<S>>> = {
+    version: 1,
+    vendor: 'kuraa',
+    validate: (value) =>
+      isAsyncIterable(value) ? { value: checkedEach(chunk, value) as AsyncIterable<StandardSchemaV1.InferOutput<S>> } : { issues: [{ message: 'A stream is an AsyncIterable of its chunks' }] },
+  };
+  return Object.freeze({ '~standard': Object.freeze(standard), stream: chunk });
+}
+
+/** Whether a value is an AsyncIterable. */
+const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> => !!v && typeof (v as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function';
+
+/** Each chunk checked by its schema as it comes; one not as it says fails the stream (`failed`, the feature's fault). */
+async function* checkedEach(chunk: StandardSchemaV1, chunks: AsyncIterable<unknown>): AsyncGenerator<unknown> {
+  for await (const c of chunks) yield await checked(chunk, c, 'reply');
+}
+
+/** Whether a reply is a stream (`streamOf`). @since kuraa.host 6.5 */
+export const isStream = (s: Shape | undefined): s is Stream => !!s && isStandardSchema((s as Partial<Stream>).stream);
+
+/**
+ * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
+ * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * @since kuraa.host 6.5
+ */
+export type StreamLine = { chunk: unknown } | { end: true } | RouteFailure;
+
+/** A stream's media type: newline-delimited JSON, a `StreamLine` a line. @since kuraa.host 6.5 */
+export const STREAM_TYPE = 'application/x-ndjson';
 
 /** A reply of bytes, as a handler gives it: the data, its media type, the name it is saved by. */
 export interface BytesReply {
@@ -160,7 +210,7 @@ export interface RouteDef<
   readonly query?: Q;
   /** Its body, checked as it comes: a schema of JSON, or BYTES. None for GET. */
   readonly body?: B;
-  /** Its reply: a schema of JSON, checked as it is sent; or BYTES. None: it answers with nothing. */
+  /** Its reply: a schema of JSON, checked as it is sent; BYTES; or a stream of chunks (`streamOf`, 0907). None: it answers with nothing. */
   readonly reply?: R;
 }
 
@@ -177,6 +227,7 @@ export function defineRoute<
 >(d: { method: M; path: P; query?: Q; body?: B; reply?: R }): RouteDef<M, P, Q, B, R> {
   if (!d.path.split('/').every((s) => SEGMENT.test(s))) throw new Error(`A route's path is words and :params joined by /, not "${d.path}"`);
   if (d.method === 'GET' && d.body) throw new Error(`GET ${d.path} takes no body`);
+  if (isStream(d.body)) throw new Error(`${d.method} ${d.path}: a body is not a stream, only a reply`);
   return Object.freeze({ ...d }) as RouteDef<M, P, Q, B, R>;
 }
 
@@ -184,9 +235,12 @@ export function defineRoute<
 export type In<S> = S extends Bytes ? Uint8Array : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : undefined;
 /** What a query or a body is, as the page gives it. */
 export type Given<S> = S extends Bytes ? Uint8Array | Blob : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : undefined;
-/** What a reply is, as a handler gives it. */
+/** What a reply is, as a handler gives it (for a stream, its schema's input: an AsyncIterable of chunks, 0907). */
 export type ReplyOut<S> = S extends Bytes ? BytesReply : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : void;
-/** What a reply is, as the page has it: for bytes, the response itself, to read as it comes. */
+/**
+ * What a reply is, as the page has it: for bytes, the response itself, to read as it comes; for a stream, its chunks as
+ * they come (0907), the iteration failing with a RouteError where the stream does.
+ */
 export type ReplyIn<S> = S extends Bytes ? Response : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : void;
 
 type ParamsOfDef<D> = D extends RouteDef<Method, infer P> ? ParamsOf<P> : never;

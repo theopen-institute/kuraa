@@ -19,7 +19,7 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -1056,6 +1056,16 @@ const documentActions = {
     return true;
   },
   text: (): string | null => (view.value && !view.value.isDestroyed ? frame.type.serialize(view.value.state.doc) : null),
+  /**
+   * Put `text` in place of the source text from `from` to `to` (0907): read, spliced and replaced in this one step, so
+   * that nothing (another person's edit, arriving through the room) comes between the reading and the replacing. A
+   * RangeError for positions not within it.
+   */
+  replaceRange(from: number, to: number, text: string): boolean {
+    const now = documentActions.text();
+    if (now === null) return false;
+    return documentActions.replaceText(splicedText(now, from, to, text));
+  },
 };
 
 // What features put beside the text (0082): marks in the margin, at their lines, kept clear of each other. What can be
@@ -1387,6 +1397,7 @@ const openDocument: OpenDocument = markRaw({
   run: (feature: string, id: string) => runFeatureCommand(feature, id),
   text: () => documentActions.text(),
   replaceText: (text: string) => documentActions.replaceText(text),
+  replaceRange: (from: number, to: number, text: string) => documentActions.replaceRange(from, to, text),
   focus: () => liveView()?.focus(),
   place: () => placeNow() as unknown as Json | null,
 });

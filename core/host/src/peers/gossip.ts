@@ -75,9 +75,9 @@ const ASK_MS = 1000;
 const MAX_OPS_WAITING = 1000;
 
 /**
- * The records to give a device: all, but the workspace's secret, never to a removed one (told it was removed, it must
- * not learn where the others are). A secret's mark (`rekey`, 0517) goes with the rest: it names the secret's record by
- * a hash of its signature, which says nothing of the secret.
+ * The records to give a device: all. TRANSITION(0916, until 0.36): but a secret's record from before (`secret`, in the
+ * clear), never to a removed one (told it was removed, it must not learn where the others were); a removal since
+ * carries the secret sealed, and goes to it with the rest.
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
   return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
@@ -122,7 +122,7 @@ export interface GossipContext {
   secretChanged(): Promise<void>;
   /** An identity's events taken (0454): this device's person's log may go on from its own (a move, a recovery). */
   keyEvents(): Promise<void>;
-  /** A key revoked as lost or stolen (0454), as the record says: the secret made anew where a device signs with it. */
+  /** A key revoked as lost or stolen (0454), as the record says: said in each workspace, its links closed (members.ts, lostHere). */
   lost(r: MemberRecord): void;
   /** Records taken: who reads a space may have changed (0073: space keys and sealed pack logs said again). */
   readersChanged(): void;
@@ -349,9 +349,9 @@ export class Gossip {
       const who = (await this.ctx.identity.members()).find((m) => m.key === r.by)?.name ?? (r.by === this.ctx.myKey() ? 'this device' : `${r.by.slice(0, 8)}…`);
       if (r.kind === 'revoke-link') this.ctx.log(`peers: ${who} ${r.name === 'used' ? 'let someone in by' : 'revoked'} invite link ${r.subject}`);
       else if (r.kind === 'link') this.ctx.log(`peers: ${who} made invite link ${r.subject}`);
-      else if (r.kind === 'secret') this.ctx.log(`peers: ${who} made the workspace's secret anew`);
     }
-    if (taken.some((r) => r.kind === 'secret' || r.kind === 'rekey')) await this.ctx.secretChanged();
+    // A removal, which carries the secret (0916), or a checkpoint, which orders them: the one that counts may have changed.
+    if (taken.some((r) => r.kind === 'policy' || r.kind === 'revoke-key' || r.kind === 'checkpoint')) await this.ctx.secretChanged();
     for (const r of taken) if (r.kind === 'revoke-key' && r.lost) this.ctx.lost(r);
     if (taken.some((r) => r.kind === 'key-event')) await this.ctx.keyEvents().catch((e: Error) => this.ctx.log(`peers: your identity’s log: ${e.message}`));
     this.ctx.readersChanged();

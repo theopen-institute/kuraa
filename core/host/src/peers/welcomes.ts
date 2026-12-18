@@ -170,10 +170,11 @@ export class Welcomes {
     // The workspace's secret, from the device that let this one in (the link did not carry it, 0050).
     if (!this.ctx.ws().secret) {
       const secret = m.secret ?? null;
-      // From a server (0099): the secret a person's device last made, as the records it sent say, where they say one.
+      // The one the last counted removal carries, as the records it sent say (0916); where none does, from a server
+      // (0099), the one the link's maker had.
       const ticket = this.ctx.ticket() ? (() => { try { return decodeLink(this.ctx.ticket()!); } catch { return undefined; } })() : undefined;
-      if (secret && fromServer && !(await this.ctx.identity.secretMatches(records, this.ctx.ws().id, secret, ticket))) {
-        this.ctx.log(`peers: ${saidByPeer(link.hello?.name ?? link.key.slice(0, 8))} (a server) let this device in with a secret none of the workspace's people made; not joining through it`);
+      if (secret && !(await this.ctx.identity.secretMatches(records, this.ctx.ws().id, secret, ticket, fromServer))) {
+        this.ctx.log(`peers: ${saidByPeer(link.hello?.name ?? link.key.slice(0, 8))}${fromServer ? ' (a server)' : ''} let this device in with a secret that is not the workspace's, as the records it sent say; not joining through it`);
         link.close();
         return;
       }

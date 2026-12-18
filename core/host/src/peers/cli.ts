@@ -275,11 +275,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       const who = await personNamed(id, arg);
-      const devices = (await id.people()).find((p) => p.key === who)?.devices ?? [];
       const tips = await branchTips(git);
+      // Their devices are out with them (0072); they knew the workspace's secret: the removal carries a new one (0916).
       await id.adminOp({ t: 'revoke', group: WORKSPACE, who, cutoff: tips }, key);
-      // Their devices are out with them (0072); they knew the workspace's secret: a new one.
-      if (devices.length) await id.newSecret();
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-device': {
@@ -298,9 +296,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (!target) throw new Error(`${m.name} has said no key it signs with`);
       if (target === key.publicKey.toString('hex')) throw new Error(ANOTHER_COPY_HERE);
       const tips = await branchTips(git);
+      // It knew the workspace's secret: the drop carries a new one (0050, 0916), so it can no longer find the others.
       await id.dropKey(target, tips, key);
-      // It knew the workspace's secret: a new one, so it can no longer find the others (0050).
-      await id.newSecret();
       return say(`Removed ${m.name}, for good: it keeps its copy, but no longer syncs with this workspace, and can no longer find its devices. Other devices learn of it when they next meet this one.`);
     }
     case 'person': {

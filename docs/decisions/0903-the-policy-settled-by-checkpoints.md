@@ -5,6 +5,10 @@ changes: [0504, 0899]
 ---
 # 0903 · The policy settled by checkpoints
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0916](0916-the-removal-carries-the-secret.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-18); the spike done (its findings below); built the same day (what the build
 found, below).** The audit of the
 policy ([0899](0899-what-the-policy-audit-of-18-december-found.md), R6) offered two ways to settle the order of policy

@@ -350,10 +350,6 @@ export class Peers {
     members: () => {
       this.sync.retryNow();
       this.statusChanged();
-      // A link for one person that let in two devices at once (0659): the secret made anew where this one let the second in.
-      void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
-      // Someone who took themselves out (0670): the secret made anew where none was since, by a device still in.
-      void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
       // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
       // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5).
       void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
@@ -361,7 +357,7 @@ export class Peers {
       // owner's new identity by one (0862): given as their join counts.
       void this.members.givePlacesByLinks().catch((e: Error) => this.host.log(`giving a place by its link: ${e.message}`));
     },
-    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
+    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one says it here.
     lost: (r) => {
       const said = this.host.options.person ? this.host.options.person.lostKey(r) : this.lostHere(r);
       void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
@@ -1025,10 +1021,6 @@ export class Peers {
 
   lostHere(r: Parameters<Members['lostHere']>[0]): Promise<boolean> {
     return this.members.lostHere(r);
-  }
-
-  secretAnewFor(key: string): Promise<boolean> {
-    return this.members.secretAnewFor(key);
   }
 
   /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */

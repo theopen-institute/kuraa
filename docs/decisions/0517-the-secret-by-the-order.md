@@ -5,6 +5,10 @@ changes: [0050, 0136, 0504]
 ---
 # 0517 · The workspace's secret chosen by the base's order
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0916](0916-the-removal-carries-the-secret.md).
+<!-- /made -->
+
 Changes how the current secret is chosen ([0050](0050-networking-review.md)'s secret made anew when a
 device is removed; [0136](0136-what-a-review-of-the-whole-application-found.md): the latest of a device not out), using
 [0504](0504-the-policy-settled.md)'s base. Gives [0473](0473-the-second-identity-review.md) M7's check (`secretSince`)

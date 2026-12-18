@@ -38,6 +38,8 @@ import { recordOrder, type SettledRecords } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
+import { xwingKeys } from '../boxKey.js';
+import type { SealedSecret } from './policyOps.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
@@ -122,7 +124,7 @@ export class Identity {
   private readonly keyRecords: KeyRecords;
 
   /** `person`: whose device this is, by their identity's file (0479): their key store keeps its device key (0696). */
-  constructor(private readonly git: Repository, private readonly stateDir: string, person?: string) {
+  constructor(private readonly git: Repository, private readonly stateDir: string, private readonly person?: string) {
     this.settings = new WorkspaceConfig(git, stateDir, person);
     this.store = new RecordStore(stateDir);
     this.inviting = new Inviting({
@@ -143,18 +145,16 @@ export class Identity {
       noPolicy: NO_POLICY,
     });
     this.secret = new WorkspaceSecret({
-      serial: this.serial,
       settings: this.settings,
-      store: this.store,
       workspace: () => this.workspace(),
       pin: () => this.pin(),
       records: () => this.records(),
+      policy: (list) => this.policy(list),
+      who: (list) => this.who(list),
       devices: (list) => this.devices(list),
-      devicesIn: (list, workspace, o) => this.devicesIn(list, workspace, o),
-      inOrder: (records, workspace, pin) => this.inOrder(records, workspace, pin),
-      clock: () => this.clock(),
-      heads: async () => (await this.policy()).heads,
-      decideNow: (kind, subject, extra) => this.decideNow(kind, subject, extra),
+      orderOf: (records, workspace, pin) => this.orderOf(records, workspace, pin),
+      xwing: () => xwingKeys(this.person),
+      log: (m) => this.log?.(m),
     });
     this.remoteSet = new Remotes({
       git,
@@ -204,6 +204,7 @@ export class Identity {
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
+      sealedSecret: (outgoing) => this.secret.sealed(outgoing),
     });
     this.keyRecords = new KeyRecords({
       workspace: () => this.workspace(),
@@ -214,6 +215,7 @@ export class Identity {
       policy: () => this.policy(),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       who: (list) => this.who(list),
+      sealedSecret: (outgoing) => this.secret.sealed(outgoing),
     });
   }
 
@@ -370,9 +372,24 @@ export class Identity {
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
   }
 
-  /** Whether a secret a server handed a device joining is the workspace's (0099, 0517: workspaceSecret.ts). */
-  secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
-    return this.secret.secretMatches(list, workspace, secret, link);
+  /** Whether a secret a welcome hands a device joining is the workspace's (0099, 0916: workspaceSecret.ts). */
+  secretMatches(list: unknown[], workspace: string, secret: string, link: InviteLink | undefined, fromServer: boolean): Promise<boolean> {
+    return this.secret.secretMatches(list, workspace, secret, link, fromServer);
+  }
+
+  /** The secret the removal of `outgoing` devices carries (0916: workspaceSecret.ts); null where none goes out. */
+  sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
+    return this.secret.sealed(outgoing);
+  }
+
+  /** A secret a device in handed this one (0916): taken where it is the counted removal's. Whether it was. */
+  handedSecret(secret: string): Promise<boolean> {
+    return this.secret.handed(secret);
+  }
+
+  /** The workspace's secret before the one it has now (0916), for the keys of the week the others may still be under; null where none. */
+  secretBefore(): Promise<string | null> {
+    return this.settings.secretBefore();
   }
 
   /** Whether records a device not known to be in sends could show it is (proven): cheap, before the policy is worked out. */
@@ -689,9 +706,21 @@ export class Identity {
     return this.keyRecords.xwingSaid(key, xwing);
   }
 
-  /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0708). */
-  revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {
-    return this.keyRecords.revokeKey(person, personKey, key, proof, heads, o);
+  /**
+   * Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an
+   * admin's device (0708). The revocation carries the workspace's secret anew (0916), unless `secret` is false, or the
+   * key's device was retired here (retire).
+   */
+  revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
+    return this.keyRecords.revokeKey(person, personKey, key, proof, heads, { ...o, secret: o.secret ?? !this.retired.has(key) });
+  }
+
+  /** Signing keys of devices retired here (0433: removed with `secret: false`): their revocation carries no new secret, so each may come back by signing in again. */
+  private readonly retired = new Set<string>();
+
+  /** A device retired (0433): the revocation of `key`, the key it signs with, carries no new secret when this workspace passes it on (revokeKey). */
+  retire(key: string): void {
+    this.retired.add(key);
   }
 
   /**
@@ -785,6 +814,7 @@ export class Identity {
   async leaveFor(genesis: string): Promise<void> {
     await this.letGoOfPolicy();
     await this.settings.write((g) => g.unsetSetting('kuraa.secret'));
+    await this.settings.write((g) => g.unsetSetting('kuraa.secretbefore'));
     await this.setPin(genesis);
   }
 
@@ -803,11 +833,13 @@ export class Identity {
     });
   }
 
-  /** The workspace begun again here, this person its owner (fork): a new genesis carrying `state`. Its genesis. */
+  /**
+   * The workspace begun again here, this person its owner (fork): a new genesis carrying `state`, and a secret of its
+   * own in the config (0916: no record carries it; whoever joins by a link is handed it). Its genesis.
+   */
   private async beginAgain(person: string, key: KeyPair, state: GenesisState): Promise<string> {
     await this.letGoOfPolicy();
-    await this.newSecret();
-    await this.secret.applySecret();
+    await this.settings.secretAnew();
     return this.making.found(person, key, state);
   }
 
@@ -843,16 +875,6 @@ export class Identity {
    * keeps it, while the same records asked again cost no hash of them.
    */
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
-
-  /**
-   * The records in the one order (0903, recordOrder), for which secret counts (0517, workspaceSecret.ts): null where no
-   * checkpoint counts yet (a workspace from before its owner's device opened it, a device still joining): then the
-   * latest by its maker's clock, as before.
-   */
-  private async inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null> {
-    const read = this.orderOf(records, workspace, pin);
-    return read.chain.length ? read.order : null;
-  }
 
   /** The records in the one order, as recordOrder reads them: worked out once for the same records. */
   private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
@@ -1173,17 +1195,7 @@ export class Identity {
     this.unapplied = false;
   }
 
-  /** Whether the workspace's secret was made anew after a key's revocation by a device still in (0473 M7, 0517: workspaceSecret.ts). */
-  secretSince(revocation: Pick<MemberRecord, 'at'> & { sig?: string }): Promise<boolean> {
-    return this.secret.secretSince(revocation);
-  }
-
-  /** Make the workspace's secret anew, on record, with its mark (0517: workspaceSecret.ts). */
-  newSecret(): Promise<string> {
-    return this.secret.newSecret();
-  }
-
-  /** This device's clock (ms), for when the secret is made and for judging records dated ahead: a test's to set. */
+  /** This device's clock (ms), for judging records dated ahead: a test's to set. */
   clock: () => number = () => Date.now();
 
   /** The topics of the invite links members made that still let people in (inviting.ts, linkTopics). */
@@ -1204,8 +1216,9 @@ export class Identity {
   /** Apply a record taken. */
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
-    // The secret, its mark (0517), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
-    if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
+    // A removal, which carries the secret (0916), a checkpoint, which orders them, or who is out, and so whose counts (0136);
+    // `secretLater`: once for all the records being taken.
+    if (!o.secretLater && (r.kind === 'checkpoint' || SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 

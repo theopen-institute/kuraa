@@ -169,6 +169,18 @@ export class WorkspaceConfig {
     return this.get('kuraa.originsecret');
   }
 
+  /** The workspace's secret before the one it has now (0916: kept as a removal's secret is taken), if any. */
+  async secretBefore(): Promise<string | null> {
+    return this.get('kuraa.secretbefore');
+  }
+
+  /** A secret of this copy's own, drawn now (0916: a workspace begun again here): in the config alone. */
+  async secretAnew(): Promise<void> {
+    await this.closeConfig();
+    await this.write((g) => g.setSetting('kuraa.secret', randomBytes(32).toString('hex')));
+    await this.write((g) => g.unsetSetting('kuraa.secretbefore'));
+  }
+
   /** Take on a workspace's identity (a device joining it). */
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
@@ -176,6 +188,7 @@ export class WorkspaceConfig {
     // For this user alone before the secret is in it (0136).
     await this.closeConfig();
     await this.write((g) => g.setSetting('kuraa.secret', ws.secret));
+    await this.write((g) => g.unsetSetting('kuraa.secretbefore'));
     const forkedFrom = ws.forkedFrom;
     if (forkedFrom) await this.write((g) => g.setSetting('kuraa.forkedfrom', forkedFrom));
     else await this.write((g) => g.unsetSetting('kuraa.forkedfrom'));

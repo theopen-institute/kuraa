@@ -47,7 +47,7 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
-import { entrySigned, readEntry, signedOp, type PolicyEntry, type SignedEntry, type SignedOp } from './policyOps.js';
+import { entrySigned, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
@@ -115,9 +115,14 @@ export interface MemberRecord {
   xwing?: string;
   /**
    * revoke-key: the device may be in someone else's hands (0454: lost or stolen), as the person's device says, with its
-   * signature over the record: every device of the workspace where a device signs with it makes the secret anew.
+   * signature over the record.
    */
   lost?: true;
+  /**
+   * revoke-key (0916): the workspace's secret made anew with it, sealed to each remaining device, where a device of the
+   * workspace signs with the key revoked (the removal carries the secret: workspaceSecret.ts).
+   */
+  secret?: SealedSecret;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
@@ -180,7 +185,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const n = r.n !== undefined ? ['n', r.n] : [];
   // A device's X-Wing key (0755), likewise.
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed));
+  // The secret a revocation carries (0916), likewise.
+  const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
 }
 
 /**
@@ -307,13 +314,14 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
+  // TRANSITION(0916, until 0.36): the secret as a record of its own, and the mark that one was made (0517), made no more
+  // (the removal carries the secret): read and kept, as a checkpoint from before places marks.
   anyRecord.extend({ kind: z.literal('secret') }),
-  // That a secret was made (0517), its record named (rekeyOf), for the base to order: never the secret itself.
   anyRecord.extend({ kind: z.literal('rekey'), policyHeads: policyHeads.optional() }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
@@ -331,7 +339,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   // A person's backup key's X-Wing half (0806), named by the backup key itself: whose (`subject`), the backup key (`box`).
   anyRecord.extend({ kind: z.literal('backup-xwing'), box: hexKey, xwing: xwingKey, proof: z.string().regex(/^[0-9a-f]{128}$/) }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.

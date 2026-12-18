@@ -132,8 +132,8 @@ link for one person. Others' devices leave it to one of theirs, and the person j
 ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)): a link's expiry is the clock of the device
 letting someone in, so it is trusted only to those who could make a new link anyway. A link does not
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
-makes a new one, so the removed device can no longer find the others
-([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the
+carries a new one, sealed to every device but it, so the removed device can no longer find the others
+([0050](../decisions/0050-networking-review.md), [0916](../decisions/0916-the-removal-carries-the-secret.md)). Removing someone, or a computer, also revokes the
 link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. To close every other
 invite link still open too, in case they have one, tick the box in the Remove dialog; a computer lost or stolen closes
 them all. Anyone sent one who has not joined yet is then sent a new one
@@ -246,7 +246,7 @@ copies the workspace; it copies from whichever device of the workspace let it in
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told, and the first device still in to hear of it makes the workspace's secret anew, [0670](../decisions/0670-the-removals-gaps.md); the owner makes someone else owner first, as the button's dialog says to them,
+settings, **Leave this workspace…** takes you out (everyone is told, and your leave carries the workspace's secret anew for those still in, [0670](../decisions/0670-the-removals-gaps.md), [0916](../decisions/0916-the-removal-carries-the-secret.md); the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
@@ -305,7 +305,7 @@ workspaces and keeps its copies. A device removed this way says so in Settings �
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
-red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
+red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
 once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-second-identity-review.md))
@@ -356,7 +356,7 @@ with **Stop the move**, which makes a move of its own at the same place, so neit
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
-device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
+device of every workspace it was in says its removal there, which carries that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
 and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity key is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it

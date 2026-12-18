@@ -60,8 +60,8 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
 2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
    who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
-   revocation right after the last operation its maker had seen (`policyHeads`); each secret's mark after the
-   revocation that came before it.
+   revocation right after the last operation its maker had seen (`policyHeads`). The workspace's secret rides in
+   the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made

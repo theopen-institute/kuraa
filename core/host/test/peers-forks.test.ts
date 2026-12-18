@@ -547,8 +547,12 @@ describe('equal members, and forks', () => {
   });
 
   describe('a device of yours removed, signing in again (0433)', () => {
-    /** Ada on two computers in one workspace: her laptop (the first) and her phone, each with a signing key of its own. */
-    async function adaTwice() {
+    /**
+     * Ada on two computers in one workspace: her laptop (the first) and her phone, each with a signing key of its own; the
+     * phone removed on the laptop, `retired` (0433: it may come back) or as one that may be in someone else's hands,
+     * whose removal carries the workspace's secret anew (0916).
+     */
+    async function adaTwice(o: { retired?: boolean } = {}) {
       const home = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
       dirs.push(home);
       const ada = await createPerson('Ada', join(home, 'ada', 'person.json'));
@@ -564,11 +568,12 @@ describe('equal members, and forks', () => {
       // Removed on the laptop, as Account's Remove… does: the phone's key revoked by Ada's identity (in tests the
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
+      const before = git(dirA, 'config', 'kuraa.secret');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.branchTips());
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.branchTips(), { secret: !o.retired });
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
-      return { ada, a, b, dirA, dirB, phone, old };
+      return { ada, a, b, dirA, dirB, phone, old, before };
     }
 
     /** The phone signed in again: a new signing key, and its copy started again (as Host.comeBack does). */
@@ -580,7 +585,9 @@ describe('equal members, and forks', () => {
     }
 
     it('takes it back once it signs with a new key, and what it changes reaches the others', async () => {
-      const { ada, a, b, dirA, dirB, phone, old } = await adaTwice();
+      const { ada, a, b, dirA, dirB, phone, old, before } = await adaTwice({ retired: true });
+      // Retired: its removal carried no new secret, so it finds the laptop by the one it knows.
+      expect(git(dirA, 'config', 'kuraa.secret')).toBe(before);
       expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayFoundAlone: false });
       expect((await a.host.peers!.status()).devices.some((d) => d.key === phone)).toBe(false);
       const again = await signInAgain(b, dirB, ada);
@@ -595,8 +602,9 @@ describe('equal members, and forks', () => {
     });
 
     it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
-      const { ada, a, b, dirB, phone, old } = await adaTwice();
-      expect(await a.host.peers!.secretAnewFor(old)).toBe(true);
+      const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
+      // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
+      expect(git(dirA, 'config', 'kuraa.secret')).not.toBe(before);
       const again = await signInAgain(b, dirB, ada);
       // It starts, signing with a new key, and looks for the laptop by the secret it knew: the laptop turns it away.
       expect((await again.host.peers!.status()).removed).toBe(false);

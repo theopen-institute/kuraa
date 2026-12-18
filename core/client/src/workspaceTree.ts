@@ -6,6 +6,7 @@ import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
 import { feedSays } from './feedSays.js';
+import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
@@ -136,7 +137,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
     };
     onCleanup(followChanges(() => host.changesSocket(), {
-      files: (paths) => treeSoon(paths),
+      files: (paths) => {
+        // What shows a file that was not there looks again (0882: a document's images), then the list.
+        filesChanged(host.baseUrl);
+        treeSoon(paths);
+      },
       // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
       ready: (first, says) => {
         feedSays(host, says);

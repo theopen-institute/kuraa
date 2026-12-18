@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 322 not decided and 406 left for later, in 349 records.
+321 not decided and 408 left for later, in 349 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 68
+- [Identity, keys and permissions](#identity-keys-and-permissions): 71
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2012,6 +2013,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
 
 - B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
+
+### [0903](0903-the-policy-settled-by-checkpoints.md) The policy settled by checkpoints
+
+*Not decided* ([Not decided](0903-the-policy-settled-by-checkpoints.md#not-decided)):
+
+- Whether a checkpoint should also place the `signs` records (which log a device writes to), as the base did, or whether their order never matters once the base is gone.
+
+*Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
+
+- A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
+- The checkpoint as the place a commit's policy line points into (0897): a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long.
 
 ## Hosts, hubs and servers
 

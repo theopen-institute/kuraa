@@ -4,6 +4,10 @@ area: people
 ---
 # 0899 · What the policy audit of 18 December found
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md).
+<!-- /made -->
+
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
 > made, carried, ordered and judged, from [0066](0066-permissions-without-a-centre.md) to
 > [0883](0883-a-device-in-already-let-in-by-a-link.md), through the base
@@ -200,6 +204,9 @@ carry; the last two follow.
     came in: nothing votes); a handover is placed by the old owner's last checkpoint. For the spike: the rule at a
     fork (the least ID; or the longer chain, the least ID breaking ties, which makes a fork from far back pointless),
     and pacing (a short random wait, nothing written where a checkpoint covering the same operations came meanwhile).
+  - *Spiked, 2026-12-18, and designed in [0903](0903-the-policy-settled-by-checkpoints.md)*, which narrows the
+    settlers to the owner's devices alone (the owner: *"simpler and cleaner without clear downsides"*): the longer
+    chain, then the least ID; a fork harmless; backdating closed; the build in five steps there.
 - **R7. An operation names its person.** Each operation carries its maker's identity ID and the number of the
   statement by which the signing key is theirs (0713); `personOf` then checks the statement, not who is who as of a
   prefix. `policyInOrder`'s contexts per identity record (`contextAt`, `WHO_KINDS`) go; the cuts stay the order's, in

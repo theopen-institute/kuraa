@@ -15,9 +15,9 @@
 //                APPLE_KEYCHAIN_PROFILE
 //   --install    copied to /Applications
 //
-// Updates (0872): KURAA_NOTES_UPDATES says where the app looks for newer releases, as KURAA_UPDATES does for Kuraa's
-// desktop app: github:<owner>/<repo> (the appcast in that repository's notes-updates release, which the Release
-// workflow keeps) or an https URL of a folder holding appcast.xml. With it, KURAA_NOTES_UPDATER_PUBKEY must hold the
+// Updates (0872, 0887): KURAA_NOTES_UPDATES says where the app looks for newer releases, as KURAA_UPDATES does for
+// Kuraa's desktop app: github:<owner>/<repo> (the appcast in that repository's latest release, notes-appcast.xml, which
+// the Release workflow puts in each Kuraa release, as latest.json) or an https URL of a folder holding appcast.xml. With it, KURAA_NOTES_UPDATER_PUBKEY must hold the
 // public half of the key the appcast is signed with (Sparkle's generate_keys): the app takes only updates signed with
 // it, and with the same Developer ID as itself. Without KURAA_NOTES_UPDATES, the app has no updater.
 import { execFileSync } from 'node:child_process';
@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import console from 'node:console';
 import { argv, env, execPath, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { NOTES_APPCAST } from '../../tauri/scripts/release-names.mjs';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(APP_DIR, '../..');
@@ -44,7 +45,7 @@ function feed() {
   const where = (env.KURAA_NOTES_UPDATES || '').trim();
   if (!where) return null;
   const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec(where);
-  if (gh) return `https://github.com/${gh[1]}/${gh[2]}/releases/download/notes-updates/appcast.xml`;
+  if (gh) return `https://github.com/${gh[1]}/${gh[2]}/releases/latest/download/${NOTES_APPCAST}`;
   if (/^https:\/\//.test(where)) return `${where.replace(/\/$/, '')}/appcast.xml`;
   throw new Error(`KURAA_NOTES_UPDATES should be github:<owner>/<repo> or an https URL, not "${where}"`);
 }

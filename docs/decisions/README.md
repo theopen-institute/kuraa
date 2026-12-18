@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 136 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 53 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 54 records
 - [How Kuraa is made](#how-kuraa-is-made): 55 records
 - [Open](#open): 49 records proposed, decided or in progress
 
@@ -999,10 +999,11 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
 | [0845](0845-a-browser-too-old-says-so.md) | A browser too old says so | done; changed by [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) |
 | [0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md) | Open Kuraa in your browser when the system's engine is too old | done |
-| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done; changed by [0855](0855-download-links-to-the-latest-release.md) |
+| [0852](0852-a-releases-files-named-one-way.md) | A release's files named one way, and only those something reads | done; changed by [0855](0855-download-links-to-the-latest-release.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0855](0855-download-links-to-the-latest-release.md) | Download links to the latest release, its files named without a version | done |
-| [0872](0872-kuraa-notes-for-mac-updates-itself.md) | Kuraa Notes for Mac updates itself | done |
+| [0872](0872-kuraa-notes-for-mac-updates-itself.md) | Kuraa Notes for Mac updates itself | done; changed by [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md) | Kuraa Notes shows its Markdown, and keeps its split | done |
+| [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) | Kuraa Notes' appcast in Kuraa's release, as latest.json is | done |
 
 ## How Kuraa is made
 
@@ -1052,7 +1053,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0580](0580-tests-leave-the-keychain-alone.md) | The tests leave your Keychain alone | done |
 | [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
-| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md) |
+| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |

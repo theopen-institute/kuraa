@@ -3,7 +3,7 @@ status: proposed
 area: people
 changes: [0073, 0778]
 ---
-# 0881 · A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+# 0914 · A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
 
 > Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and
 > [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,

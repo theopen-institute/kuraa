@@ -64,8 +64,11 @@ function makeRepo(): string {
   return dir;
 }
 
+/** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long, as CI's runners are). */
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+
 async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what = 'condition'): Promise<void> {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * SLOW;
   while (Date.now() < end) {
     if (await cond()) return;
     await new Promise((r) => setTimeout(r, 25));

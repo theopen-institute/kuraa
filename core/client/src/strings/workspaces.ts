@@ -43,7 +43,7 @@ export const workspacesStrings = {
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',
-    namePlaceholder: 'Field notes',
+    namePlaceholder: 'Writings',
     progress: {
       pairing: 'Fetching the invite link from the computer showing the words…',
       waiting: 'Waiting for another workspace to finish being added…',

@@ -11,6 +11,7 @@ import { startHost, type RunningHost } from '../../../core/host/test/kuraa-host.
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 
 const PAPER = '---\n# Set by the journal\ntitle: Old title\nauthor: Ada Lovelace\n---\n\n# Introduction\n\nThe text.\n';
+const LONG = `---\ntitle: Long\n---\n\n${Array.from({ length: 120 }, (_, i) => `Paragraph ${i + 1} of a document longer than the window.`).join('\n\n')}\n`;
 const ANALYSIS = '---\ntitle: Analysis\n---\n\n# Data\n\n```{r}\nx <- 1\n```\n';
 
 async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
@@ -21,6 +22,7 @@ async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'paper.md'), PAPER);
   writeFileSync(join(dir, 'plain.md'), '# Plain\n\nNo header.\n');
+  writeFileSync(join(dir, 'long.md'), LONG);
   writeFileSync(join(dir, 'analysis.Rmd'), ANALYSIS);
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
@@ -249,27 +251,37 @@ test('the title is typed in the page: only the header’s title changes', async 
   }
 });
 
-test('a document opened has the cursor at the start of its text, below its title, whether it has one or not (0641)', async ({ page }) => {
+test('a document opened has the cursor at the end of its text, the page shown from its top, whether it has a title or not (0641, 0905)', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     const editor = page.getByTestId('editor');
     const title = editor.locator('h1.editor-title');
-    // A title: what is typed at once goes at the start of the text, the header left as it was.
+    // A title: what is typed at once goes at the end of the text, the header left as it was.
     await page.getByTestId('file:paper.md').click();
     await expect(title).toHaveText('Old title');
     await expect(editor).toBeFocused();
-    await page.keyboard.type('Start ');
-    await expect.poll(onDisk(dir, 'paper.md')).toBe(PAPER.replace('# Introduction', '# Start Introduction'));
+    await page.keyboard.type(' End');
+    await expect.poll(onDisk(dir, 'paper.md')).toBe(PAPER.replace('The text.', 'The text. End'));
 
-    // None: still the start of the text, not the title.
+    // None: still the end of the text, not the title.
     await page.getByTestId('file:plain.md').click();
     await expect(editor).toContainText('No header.');
     await expect(title).toHaveText('');
     await expect(title).not.toBeFocused();
-    await page.keyboard.type('Start ');
-    await expect.poll(onDisk(dir, 'plain.md')).toContain('# Start Plain\n\nNo header.\n');
+    await page.keyboard.type(' End');
+    await expect.poll(onDisk(dir, 'plain.md')).toContain('# Plain\n\nNo header. End\n');
     await expect(title).toHaveText('');
+
+    // Longer than the window: shown from its top, its title in view, though the cursor is at its end.
+    await page.getByTestId('file:long.md').click();
+    await expect(title).toHaveText('Long');
+    await expect(editor).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(await page.locator('.editor-scroll').first().evaluate((e) => e.scrollTop)).toBe(0);
+    await expect(title).toBeInViewport();
+    await page.keyboard.type(' End');
+    await expect.poll(onDisk(dir, 'long.md')).toContain('Paragraph 120 of a document longer than the window. End\n');
   } finally {
     await host.close();
   }

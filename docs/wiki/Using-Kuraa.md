@@ -506,8 +506,10 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, with the cursor at the start of its text, below its title, as a new document has it
-([decision 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md)); **‹** at its top left
+place, shown from its top, with the cursor at the end of its text, where writing goes on
+([decisions 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md),
+[0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)); a new document has it at the start of its
+empty text; **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
@@ -891,7 +893,9 @@ its title above it; when you leave it, its filename is made from the title you t
 taken away again), it leaves nothing behind ([decision 0682](../decisions/0682-a-new-document-left-empty-leaves-nothing.md)). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
-workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
+workspace name to move it to the top level; each move is committed. A closed folder held over for a second opens, so
+you can drop into a folder inside it; once the drag ends, it closes again unless you dropped into it
+([decision 0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)). In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a

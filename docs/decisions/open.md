@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 408 left for later, in 350 records.
+324 not decided and 409 left for later, in 351 records.
 
-- [Writing in the editor](#writing-in-the-editor): 37
+- [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 152
@@ -152,6 +152,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
 - Whether a rename in a folder kept by name should arrange the folder (above).
+
+### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
+
+*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
+
+- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
+
+*Later* ([Later](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#later)):
+
+- A component added from a git repository, its updates approved by hand (owner, 2026-12-18).
 
 ## Formats and files
 

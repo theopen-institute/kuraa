@@ -144,7 +144,7 @@ export const settingsStrings = {
     componentsOn: (on: number, of: number, attention: number) => `${on} out of ${of} active${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''}`,
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
-    acknowledgmentsAbout: 'We ❤️ Open Source',
+    acknowledgmentsAbout: 'We ♡ Open Source',
     engines: 'Languages',
   }, 'sections'),
 

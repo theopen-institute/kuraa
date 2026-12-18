@@ -175,6 +175,8 @@ export function runtimeFiles(platform = RUNTIME_PLATFORM): Pinned | null {
 
 /** What it says with: the model's revision, its export, and misaki's version. */
 export const KOKORO_VERSION = `${K.revision.slice(0, 8)}+q8f16+misaki-${K.misaki}`;
+/** What Kokoro says with where the 16-bit model is chosen (0881): a passage kept from the 8-bit is not reused. */
+export const KOKORO_16_VERSION = `${K.revision.slice(0, 8)}+fp16+misaki-${K.misaki}`;
 /** What its other languages say with: the model's revision and espeak's version. */
 export const LANGUAGES_VERSION = `${K.revision.slice(0, 8)}+espeak-${L.espeak}`;
 
@@ -190,6 +192,13 @@ export const RUN_BY_THE_APP = (process.platform as string) === 'ios';
  * fp16 on four was NaN for a tenth (silence).
  */
 export const MODEL = 'model_q8f16.onnx';
+/**
+ * The 16-bit model (0881), a computer's by choice (read aloud's settings, kept for the device): fuller to the ear,
+ * twice the download, about twice as long to render, and given as NaN for some passages by the number of threads
+ * (speak.ts's THREADS), said again on another. Fetched on its own, beside the 8-bit one, which stays the default and
+ * an iPhone's only (0812: fp16 cannot keep up there under iOS's limit).
+ */
+export const MODEL_16 = 'model_fp16.onnx';
 
 const kokoro = pinnedFolder({
   id: 'kokoro',
@@ -203,6 +212,19 @@ const kokoro = pinnedFolder({
   replaces: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}`,
   // Data alone (the model, its voices, misaki's dictionaries and weights), which an iPhone app may fetch (0812); its
   // other languages carry espeak, a program, and ONNX Runtime is code.
+  data: true,
+});
+
+const K16 = sources.kokoro16;
+/** The 16-bit model alone (0881): its voices and misaki are the 8-bit download's, which it needs too. */
+const kokoro16 = pinnedFolder({
+  id: 'kokoro-16-bit',
+  label: 'Kokoro, 16-bit',
+  description: 'Kokoro’s 16-bit model, fuller to the ear: read aloud fetches it when you choose it in its settings.',
+  version: `${K.revision.slice(0, 8)}+fp16`,
+  folder: `kokoro-${K.revision.slice(0, 8)}-fp16`,
+  files: K16.files as Pinned,
+  own: 'KURAA_KOKORO_16',
   data: true,
 });
 
@@ -237,6 +259,9 @@ export const runtimeDownloads = (): Download[] => (runtimeFetched() && runtime ?
 /** Where what Kokoro needs is on this computer, or null. */
 export const kokoroDir = kokoro.dir;
 export const kokoroDownload = kokoro.download;
+/** Where the 16-bit model is on this computer (or KURAA_KOKORO_16's folder), or null. */
+export const kokoro16Dir = kokoro16.dir;
+export const kokoro16Download = kokoro16.download;
 /** Where what its other languages need is on this computer, or null. */
 export const languagesDir = languages.dir;
 export const languagesDownload = languages.download;

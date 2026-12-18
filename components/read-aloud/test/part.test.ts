@@ -11,11 +11,11 @@ import { consentName } from '../src/part.js';
 import { saying, SPEECH, type SaidPassage, type Speech, type VoiceSource } from '../src/contract.js';
 
 /** A download of the test's: absent, then downloading once asked for, then here once `finish()` is called. */
-function download(bytes: number) {
+function download(bytes: number, id = 'fake-voice-model') {
   let now: DownloadState = { state: 'absent', progress: null, error: null, unavailable: null, bytes };
   let finish: () => void = () => undefined;
   const d: GivenDownload = {
-    id: 'fake-voice-model',
+    id,
     state: async () => now,
     fetch: () => new Promise<void>((resolve) => {
       now = { ...now, state: 'downloading', progress: 'Downloading the fake model: 2 MB of 5 MB' };
@@ -97,6 +97,55 @@ describe('read aloud, the broker of voices (0427 §4)', () => {
     const [after] = await speech.sources('ws');
     expect(after).toMatchObject({ ready: true, download: { bytes: 0, state: 'ready' } });
     expect(await speech.voices()).toEqual([{ id: 'one', name: 'One', language: 'en-US', quality: 'premium', source: 'fake' }]);
+  });
+
+  it('shows a source’s choice (1.1); choosing fetches what the option needs, and the version names it', async () => {
+    const model = download(5_000_000);
+    const extra = download(2_000_000, 'fake-voice-extra');
+    let chosen = 'small';
+    const s: VoiceSource = {
+      id: 'fake',
+      label: 'Fake',
+      description: 'A voice for the test.',
+      get version() {
+        return `v1+${chosen}`;
+      },
+      get downloads() {
+        return chosen === 'big' ? [model.d, extra.d] : [model.d];
+      },
+      choice: {
+        label: 'Model',
+        options: [
+          { id: 'small', label: 'Small', about: 'Smaller.' },
+          { id: 'big', label: 'Big', about: 'Fuller.' },
+        ],
+        chosen: async () => chosen,
+        async choose(id) {
+          chosen = id;
+        },
+      },
+      voices: () => [{ id: 'one', name: 'One', language: 'en-US', quality: 'premium' }],
+      say: async (_voice, text) => PASSAGE(text),
+    };
+    const { speech } = start({ contributions: { 'read-aloud.voices': from(s) } });
+    void model.d.fetch();
+    model.finish();
+    expect((await speech.sources('ws'))[0]).toMatchObject({ ready: true, choice: { label: 'Model', chosen: 'small', options: [{ id: 'small' }, { id: 'big' }] } });
+    expect(speech.version('fake')).toBe('v1+small');
+
+    await speech.choose('fake', 'big');
+    await settled();
+    expect((await speech.sources('ws'))[0]).toMatchObject({ ready: false, choice: { chosen: 'big' }, download: { bytes: 2_000_000, state: 'downloading' } });
+    expect(speech.version('fake')).toBe('v1+big');
+    extra.finish();
+    await settled();
+    expect((await speech.sources('ws'))[0]).toMatchObject({ ready: true, download: { bytes: 0, state: 'ready' } });
+
+    await expect(speech.choose('fake', 'huge')).rejects.toThrow('no such option');
+    const plain = local();
+    const other = start({ contributions: { 'read-aloud.voices': from(plain.s) } });
+    expect((await other.speech.sources('ws'))[0]).not.toHaveProperty('choice');
+    await expect(other.speech.choose('fake', 'big')).rejects.toThrow('offers no choice');
   });
 
   it('says each passage it is asked for, with its source’s version, and refuses a voice or a source it has not', async () => {

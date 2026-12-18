@@ -3,7 +3,9 @@
 // Kokoro's (laid out as the one downloaded), the model itself says a passage.
 import { describe, expect, it } from 'vitest';
 import { FRAME, phonemeIds, placeTokens, SAMPLE_RATE, wordMarks, wordStarts, type G2PToken } from '../src/marks.js';
-import { kokoroLanguages, kokoroVoices } from '../src/index.js';
+import { kokoroFeature, kokoroLanguages, kokoroVoices } from '../src/index.js';
+import { fakePersonContext } from '@kuraa-writer/component-fakes';
+import type { VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { passageOf } from '@kuraa-writer/read-aloud/contract';
 import { clausesOf, espeakAsk, fromEspeak, shareOut } from '../src/espeak.js';
 import sources from '../src/sources.json' with { type: 'json' };
@@ -71,6 +73,47 @@ describe('the source', () => {
     const voices = await kokoroVoices.voices();
     for (const v of voices) expect(files).toContain(`voices/${v.id}.bin`);
     expect(voices.find((v) => v.quality === 'premium')?.id).toBe('af_heart');
+  });
+});
+
+describe('the model chosen for this device (0881)', () => {
+  /** The part's sources, as contributed: each a plain object whose version and downloads answer as the choice stands. */
+  const sourcesOf = (ctx: ReturnType<typeof fakePersonContext>) => {
+    const part = kokoroFeature.person!(ctx);
+    const by = new Map((part.contributes ?? []).map((c) => [(c.contribution as VoiceSource).id, c.contribution as VoiceSource]));
+    return { english: by.get('kokoro')!, languages: by.get('kokoro-languages')! };
+  };
+
+  it('reads with the 8-bit model until the 16-bit is chosen, which the downloads and version then name, kept for the device', async () => {
+    const ctx = fakePersonContext({ feature: kokoroFeature });
+    const { english, languages } = sourcesOf(ctx);
+    expect(english.choice).toMatchObject({ label: 'Model', options: [{ id: '8-bit' }, { id: '16-bit' }] });
+    expect(languages.choice).toBeUndefined();
+    expect(await english.choice!.chosen()).toBe('8-bit');
+    expect(english.version).toContain('+q8f16+');
+    expect(english.downloads!.map((d) => d.id)).not.toContain('kokoro-16-bit');
+    expect(languages.downloads!.map((d) => d.id)).not.toContain('kokoro-16-bit');
+
+    await english.choice!.choose('16-bit');
+    expect(await english.choice!.chosen()).toBe('16-bit');
+    expect(english.version).toContain('+fp16+');
+    expect(english.downloads!.map((d) => d.id)).toContain('kokoro-16-bit');
+    expect(languages.version).toMatch(/\+fp16$/);
+    expect(languages.downloads!.map((d) => d.id)).toContain('kokoro-16-bit');
+    await expect(english.choice!.choose('32-bit')).rejects.toThrow('no model');
+
+    // Kept for the device: a part started again reads it.
+    const again = sourcesOf(fakePersonContext({ feature: kokoroFeature, kept: Object.fromEntries(ctx.keptFiles) }));
+    expect(await again.english.choice!.chosen()).toBe('16-bit');
+    expect(again.english.downloads!.map((d) => d.id)).toContain('kokoro-16-bit');
+  });
+
+  it('offers the 16-bit model as a download of its own, of the model file alone', () => {
+    const ids = kokoroFeature.downloads!.map((d) => d.id);
+    expect(ids).toContain('kokoro');
+    expect(ids).toContain('kokoro-16-bit');
+    expect(Object.keys(sources.kokoro16.files)).toEqual(['model_fp16.onnx']);
+    expect(kokoroFeature.downloads!.find((d) => d.id === 'kokoro-16-bit')).toMatchObject({ data: true, downloadBytes: sources.kokoro16.files['model_fp16.onnx'].bytes });
   });
 });
 

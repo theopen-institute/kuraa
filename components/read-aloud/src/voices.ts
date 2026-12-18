@@ -335,6 +335,8 @@ export interface HostVoiceSource {
   ready: boolean;
   unusable: string | null;
   download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
+  /** A choice it offers for this device (Kokoro's model, 0881), as it stands. */
+  choice?: { label: string; options: { id: string; label: string; about: string }[]; chosen: string };
 }
 
 /** How the page asks the reader's host half: its feature's routes (./routes.ts), as `ctx.route`. */

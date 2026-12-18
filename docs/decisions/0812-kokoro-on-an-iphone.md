@@ -5,6 +5,10 @@ changes: [0254, 0271]
 ---
 # 0812 · Kokoro on an iPhone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0881](0881-kokoros-model-a-choice-for-the-device.md).
+<!-- /made -->
+
 > What it would take to bring Kokoro's voices to the iPhone app, which [0254](0254-read-aloud-and-voices.md)'s step 5
 > and [0695](0695-reading-on-in-the-background.md) left for later (*Kokoro on an iPhone*). Beside
 > [0811](0811-cloud-voices-on-an-iphone.md), which brought the cloud voices there.
@@ -197,4 +201,5 @@ says a tenth of its runs twice and fails on a few: see *Not decided*.
 - Kokoro's precision looked at again (the owner, 16 December 2026): the 8-bit model (`model_q8f16`) on the phone and
   the computer, chosen because fp16 gave passages as NaN (silence) on ONNX Runtime 1.31 and is slower and twice the
   download, not for how it sounds. To weigh again, by listening as much as by measuring: the 16-bit model (`model_fp16`)
-  once an ONNX Runtime runs it without NaN, at least on computers, where its speed and size matter less.
+  once an ONNX Runtime runs it without NaN, at least on computers, where its speed and size matter less. *Done in
+  [0881](0881-kokoros-model-a-choice-for-the-device.md)*: measured and heard; a computer's choice, 8-bit by default.

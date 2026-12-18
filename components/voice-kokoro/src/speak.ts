@@ -135,7 +135,23 @@ class Loaded {
   private readonly accents = new Map<'us' | 'gb', Promise<(text: string) => G2PToken[]>>();
   private readonly styles = new Map<string, Promise<Float32Array>>();
   private espeakRunning: Espeak | null = null;
-  constructor(readonly dir: string, public languagesDir: string | null, readonly runner: Runner) {}
+  /** The model file run: the 8-bit in Kokoro's folder, unless another is chosen (0881). */
+  private modelPath: string;
+  constructor(readonly dir: string, public languagesDir: string | null, readonly runner: Runner) {
+    this.modelPath = join(dir, MODEL);
+  }
+
+  /** The model file to run from now on: one loaded let go of where it is another. Between passages (speak's queue). */
+  use(modelPath: string): void {
+    if (modelPath === this.modelPath) return;
+    this.modelPath = modelPath;
+    const s = this.session;
+    const c = this.careful;
+    this.session = null;
+    this.careful = null;
+    void s?.then((x) => x.release()).catch(() => undefined);
+    void c?.then((x) => x.release()).catch(() => undefined);
+  }
 
   /** Its other languages where they are now (fetched since, or removed), the model kept. */
   languages(dir: string | null): void {
@@ -169,14 +185,14 @@ class Loaded {
   }
 
   model(): Promise<Model> {
-    this.session ??= this.runner.open(join(this.dir, MODEL), this.runner.threads);
+    this.session ??= this.runner.open(this.modelPath, this.runner.threads);
     this.session.catch(() => (this.session = null));
     return this.session;
   }
 
   /** The model on its careful number of threads, loaded only for a run that came out as NaN. */
   carefulModel(): Promise<Model> {
-    this.careful ??= this.runner.open(join(this.dir, MODEL), this.runner.careful);
+    this.careful ??= this.runner.open(this.modelPath, this.runner.careful);
     this.careful.catch(() => (this.careful = null));
     return this.careful;
   }
@@ -244,9 +260,9 @@ export function letGo(): void {
 
 /**
  * Say `text` with a voice ('af_heart'), from what is in `dir` (and, for another language, `languagesDir`), the model run
- * by `runner`.
+ * by `runner`: the 8-bit in `dir`, or the file `modelPath` names (0881: the 16-bit, fetched on its own).
  */
-export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null, runner: Runner = hostRunner): Promise<SaidPassage> {
+export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null, runner: Runner = hostRunner, modelPath: string = join(dir, MODEL)): Promise<SaidPassage> {
   if (loaded?.dir !== dir || loaded.runner !== runner) {
     void loaded?.release();
     loaded = new Loaded(dir, languagesDir, runner);
@@ -256,6 +272,7 @@ export function speak(dir: string, voice: string, text: string, signal?: AbortSi
   busy++;
   const turn = queue.then(() => {
     signal?.throwIfAborted();
+    l.use(modelPath);
     return said(l, voice, text);
   });
   queue = turn.catch(() => undefined).finally(() => {

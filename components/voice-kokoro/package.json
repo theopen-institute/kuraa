@@ -25,7 +25,7 @@
       "kuraa.host": "6.0",
       "kuraa.host.person": "1.0",
       "kuraa.host.downloads": "1.2",
-      "read-aloud.voices": "1.0"
+      "read-aloud.voices": "1.1"
     },
     "uses": {
       "platform.onnx": "1.0"

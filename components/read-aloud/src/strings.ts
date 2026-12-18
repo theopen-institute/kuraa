@@ -54,5 +54,7 @@ export const S = {
     loading: 'Looking for voices…',
     empty: 'There are no voices here yet.',
     later: 'Voices still to download, or needing a key, are listed here once they can read.',
+    /** A source's choice for this device (0881): 'Kokoro’s model'. */
+    choiceOf: (source: string, choice: string) => `${source}’s ${choice.toLowerCase()}`,
   },
 };

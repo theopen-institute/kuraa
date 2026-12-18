@@ -850,6 +850,12 @@ export class Peers {
       // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
       const b = await this.host.serial((turn) => this.host.dropBranches(turn));
       if (b) this.host.log(`peers: the workspace is sealed, so this server let go of its ${b === 1 ? 'branch' : `${b} branches`} and their files: it carries the workspace's history sealed now`);
+      // And of their objects, which nothing here reaches then: once each run, and after letting go of more.
+      if (n || b || !this.emptied) {
+        this.emptied = true;
+        const o = await this.host.serial((turn) => this.host.dropUnreached(turn));
+        if (o) this.host.log(`peers: the workspace is sealed, so this server let go of ${o} objects of its plain history that nothing here reaches`);
+      }
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }
@@ -857,6 +863,9 @@ export class Peers {
 
   /** How many refs of plain history this server last said it keeps, not yet held sealed (notHeldSealed): said once. */
   private toldUnheld = 0;
+
+  /** Whether this run has let go of the objects nothing here reaches (dropUnreached): once, and after each let-go. */
+  private emptied = false;
 
   /**
    * What each device last said of its branches and spaces in the clear (0832): a member of a sealed workspace says this

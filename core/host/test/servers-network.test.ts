@@ -352,10 +352,20 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await s.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'both members online to the server');
     expect(read(dirS, 'notes.md')).toBe(NOTES);
 
-    // The owner seals the workspace: the server lets go of its branches and their files.
+    // The owner seals the workspace: the server lets go of its branches and their files, and of their objects (0868).
+    const first = git(dirA, 'rev-list', '--max-parents=0', 'HEAD');
     await a.host.peers!.seal();
     const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
     await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server');
+    const holdsObject = (dir: string, id: string) => {
+      try {
+        git(dir, 'cat-file', '-e', id);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    await until(() => !holdsObject(dirS, first), 30_000, 'the server’s plain objects let go of');
     const packLogs = (dir: string) => {
       try {
         return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };

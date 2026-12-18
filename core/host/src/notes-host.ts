@@ -401,6 +401,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return Promise.resolve(0);
   }
 
+  /** Nothing let go of: a notes workspace is no server's (0601). */
+  dropUnreached(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
   spaceOf(path: string): string | null {
     return this.spaces.spaceOf(path);
   }

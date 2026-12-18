@@ -407,7 +407,12 @@ others; step 7 ends the trial.
    own plain heads that work holds (its own commits, nothing it did not know), and the server lets them go as it would
    for heads said in the clear; a copy of one of your workspaces dials its servers where they take TCP, and waits for
    your computers only a while where there is a server (0789); and a copy waiting for its history begins no new
-   document, whose text would be written into the workspace once the history came (0846).
+   document, whose text would be written into the workspace once the history came (0846). And a fourth: a server that
+   let go of its plain history kept its objects for good, as only a fetch or a commit packs a store anew and such a
+   server makes neither (App Testing's, 6,336 objects, 18 MB, with no ref; its index still listing 422 files, and their
+   files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, once each run and after
+   each let-go, the server takes what the index still lists out of the folder and the index, then every object and the
+   reflogs (`dropUnreached`). Where some other ref is left, nothing is taken.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

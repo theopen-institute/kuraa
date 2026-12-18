@@ -103,11 +103,14 @@ the release once it passes.
 job says which, and why (`node dev/scripts/notes-changed.mjs` says the same here: its apps, what builds them, and what its
 host is made of). Then **notes-draft** makes its draft, never the latest release (installed apps and servers read the
 latest); **notes-mac** adds the Mac app to it, signed and notarized, and the appcast installed copies update from,
-signed with the updater key; **notes-ios** sends the iPhone app to TestFlight once Kuraa's release is published;
-**notes-publish** publishes it once Kuraa's is published, then puts the appcast in the `notes-updates` release, whose
-address installed copies of Kuraa Notes look at ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)).
-Kuraa's release waits for none of these: if one fails, Kuraa
-is released all the same, and Kuraa Notes goes out with the next release. Its notes are the `## Kuraa Notes` section
+signed with the updater key ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)); **notes-ios** sends
+the iPhone app to TestFlight once Kuraa's release is published. Kuraa's **publish** publishes Kuraa Notes' release
+first, where its Mac app is in it, then puts the newest Kuraa Notes appcast in Kuraa's release as `notes-appcast.xml`,
+and publishes that: installed copies of Kuraa Notes for Mac look at `releases/latest/download/notes-appcast.xml`, as
+Kuraa's look for `latest.json` ([0887](../decisions/0887-kuraa-notes-appcast-in-kuraas-release.md)). A release in which
+Kuraa Notes did not change carries the last one's appcast forward. So publish waits for **notes-mac** to end, but not
+for it to pass: if a Kuraa Notes job fails, Kuraa is released all the same, and Kuraa Notes goes out with the next
+release. Its notes are the `## Kuraa Notes` section
 of the release's notes, which the draft has where its apps changed (the merges that changed them): write it, or delete
 it, and Kuraa Notes' release says only which Kuraa it went out with. Kuraa's release leaves that section out.
 

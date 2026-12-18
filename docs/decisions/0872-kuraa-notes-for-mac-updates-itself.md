@@ -5,6 +5,10 @@ changes: [0636]
 ---
 # 0872 · Kuraa Notes for Mac updates itself
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0887](0887-kuraa-notes-appcast-in-kuraas-release.md).
+<!-- /made -->
+
 > Settles [0636](0636-kuraa-notes-released-with-kuraa.md)'s first open item: Kuraa Notes for Mac was updated by
 > downloading it again. Asked for by the owner (2026-12-17): "Go ahead and build it with Sparkle." The iPhone app is
 > the store's to update ([0636](0636-kuraa-notes-released-with-kuraa.md): TestFlight), and nothing changes there.

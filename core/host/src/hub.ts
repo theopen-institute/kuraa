@@ -1027,6 +1027,7 @@ export class Hub implements HubServed, HubParts {
       ...(this.owner ? {} : { ownerOff: this.ownerOff }),
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
       ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
+      trash: this.hasTrash,
     };
   }
 

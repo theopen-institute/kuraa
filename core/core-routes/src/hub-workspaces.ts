@@ -66,6 +66,8 @@ export interface HubList {
   folder?: string;
   /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
   newer?: true;
+  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
+  trash?: boolean;
 }
 
 /** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
@@ -193,11 +195,8 @@ export const HUB_WORKSPACES = {
   whyNotDelete: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/delete', params: ID, reply: wire<{ why: string | null }>() }),
   /** A workspace you are alone in deleted (0545): on all your computers, each folder put away; refused (409) in words for people. */
   delete: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/delete', params: ID, reply: wire<{ ok: true; went: PutAway | null }>() }),
-  /**
-   * Whether this device holds work of a workspace no other device is known to hold (0545), and whether it has a Trash
-   * its folder would go to (none on a phone: Kuraa keeps it thirty days instead), both said before it is put away.
-   */
-  onlyHere: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/only-here', params: ID, reply: wire<{ onlyHere: boolean; trash?: boolean }>() }),
+  /** Whether this device holds work of a workspace no other device is known to hold (0545). */
+  onlyHere: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/only-here', params: ID, reply: wire<{ onlyHere: boolean }>() }),
   /** A workspace taken off the list: its folder stays, or (`folder: away`, 0545) goes to the Trash, else is kept thirty days. */
   remove: coreRoute({ method: 'DELETE', path: '/hub/api/workspaces/:id', params: ID, query: wire<{ folder?: 'away' }>(), reply: wire<{ ok: true; went?: PutAway }>() }),
 } as const;

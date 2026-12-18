@@ -446,6 +446,8 @@ export interface HubList {
   folder?: string;
   /** A newer Kuraa wrote this device's data (0644): nothing of it is opened until this one is updated. */
   newer?: true;
+  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
+  trash: boolean;
 }
 
 /** What GET /hub/api/folders answers: the folders in one, to choose one from. */

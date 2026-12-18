@@ -3,8 +3,8 @@
 // component is written against: the kits, the shared lines and look), components/ (every one with a manifest: the
 // features, the formats, the providers, the language pack) and tools/ (what a component's author starts from, builds
 // and tests with: the template, the test kit); the signer in core/, a Rust program, is no package of these (no
-// package.json); and in fixtures/ a component as from elsewhere, the example authors copy (feature-example), held to every rule
-// Kuraa's own are. A folder in fixtures/ without a package.json is a fixture of another kind (the corpus, a platform's
+// package.json); and in tests/fixtures/ (0884) a component as from elsewhere, the example authors copy (feature-example), held to every rule
+// Kuraa's own are. A folder in tests/fixtures/ without a package.json is a fixture of another kind (the corpus, a platform's
 // ids), not a package. The apps (apps/) and own-components/ are not among them.
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 /** Kuraa's own, by what each is (0844). */
 export const OWN_FOLDERS = ['core', 'contracts', 'components', 'tools'];
 
-export const PACKAGE_FOLDERS = [...OWN_FOLDERS, 'fixtures'];
+export const PACKAGE_FOLDERS = [...OWN_FOLDERS, 'tests/fixtures'];
 
 const ROOT = resolve(import.meta.dirname, '..');
 

@@ -240,7 +240,7 @@ describe('the packages its points are declared in (0426, H3)', () => {
 
 describe('Kuraa’s own components', () => {
   it('each say in their manifests the versions their sources use', () => {
-    // And the example component, as from elsewhere, in fixtures/ (0839).
+    // And the example component, as from elsewhere, in tests/fixtures/ (0839, 0884).
     const packages = workspacePackages(ROOT)
       .map(({ dir }) => dir)
       .map((dir) => ({ dir, pkg: JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; kuraa?: object } }))

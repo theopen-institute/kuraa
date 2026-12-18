@@ -5,6 +5,10 @@ changes: [0839]
 ---
 # 0844 · Packages by what they are
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0884](0884-the-fixtures-among-the-tests.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Shown that `packages/` held three kinds of package (the core, the
 contracts, the components) and a few tools: *"I would like to break packages into core, contracts, and components, just
 for clarity of organization."* Of where: at the root, beside `apps/`.

@@ -168,7 +168,7 @@ apps say as they say it.
 | Milestone | Test |
 | --- | --- |
 | M0 | `pnpm check` |
-| M1, M6, M7 | `components/format-*/test`: identity, locality, oracle, fixed point, fuzz and totality on the 22-file corpus in [fixtures/corpus](../../fixtures/corpus/); exact round trips and matching for source files in [fixtures/text](../../fixtures/text/) |
+| M1, M6, M7 | `components/format-*/test`: identity, locality, oracle, fixed point, fuzz and totality on the 22-file corpus in [tests/fixtures/corpus](../../tests/fixtures/corpus/); exact round trips and matching for source files in [tests/fixtures/text](../../tests/fixtures/text/) |
 | M2–M5, M9 | `core/host/test`: headless clients against a real host and git repo |
 | M2 | `tests/e2e/collab.spec.ts`: two browsers type into one paragraph, converge and show each other's cursors |
 | — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
@@ -207,7 +207,7 @@ Kuraa's own packages are in four folders by what each is ([0844](../decisions/08
   fakes (`component-fakes`, published inside it).
 
 Beside them: the programs (`apps/`), Kuraa's own components as the programs carry them (`own-components/`), the
-example component from elsewhere and the test data (`fixtures/`).
+example component from elsewhere and the test data (`tests/fixtures/`, beside the browser specs in `tests/`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)).
 Package names do not change with their folders (`@kuraa-writer/host` is in `core/host`).
 
 | Package | Role |
@@ -247,6 +247,6 @@ Package names do not change with their folders (`@kuraa-writer/host` is in `core
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
 | `apps/kuraa` | The `kuraa` program ([0838](../decisions/0838-the-program-an-app-the-server-a-package.md)): the release's entry, which picks the role (`release.ts`, built by `scripts/build-server.mjs`); the host's command line (`host-cli.ts`, `pnpm host`) and the server's (`cli.ts`, `pnpm server`); their help, and installing and updating a release (`selfupdate.ts`) |
-| `fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `scripts/package-folders.mjs` |
+| `tests/fixtures/feature-example` | The example component (marks), kept apart from Kuraa's own as a component from elsewhere would be, and held to every rule theirs are: sealed, its manifest's "may" checked, its versions checked. The host's tests and the browser specs load it (`pnpm test:e2e` only; never shipped) ([0839](../decisions/0839-the-example-component-among-the-fixtures.md)). The tools that go through every package find it by `scripts/package-folders.mjs` |
 | `own-components` | Kuraa's own components as the programs carry them, made from their manifests and kept in no list ([0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)): `pnpm install` writes `made/` (git ignores it; `node scripts/own-components.mjs` makes it again, and lint says when a manifest changed since), whose modules import each component's host and page halves; `src/` sorts them by what each manifest says (a format, by `kuraa.format`; a provider, by the broker's point it requires; where it runs, by `runtimes`) into the groups each program passes. Entries: `.` the manifests alone; `/node` and `/bare` the host halves for each runtime (`standardFeatures`, `standardTypes`, `standardFormatServices`, the providers); `/formats` the formats alone; `/page` the page halves (`standardPages`, `standardFeatureClients`, `standardBlocks`). Their order, the one thing the manifests do not say, is `src/order.ts` |
 | `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

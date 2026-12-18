@@ -14,7 +14,7 @@ import { signingPair } from '../src/storedKeys.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const bin = process.env.KURAA_SIGNER_BIN ?? `${root}core/signer/target/debug/kuraa-signer${process.platform === 'win32' ? '.exe' : ''}`;
-const v = JSON.parse(readFileSync(`${root}fixtures/signer/vectors.json`, 'utf8'));
+const v = JSON.parse(readFileSync(`${root}tests/fixtures/signer/vectors.json`, 'utf8'));
 const b = (h: string) => Buffer.from(h, 'hex');
 
 describe.skipIf(!existsSync(bin))('the signer as a program the host starts (0743, step 3)', () => {

@@ -21,12 +21,17 @@
 // None is edited by hand. README.md and open.md merge as a union (.gitattributes), so two branches' records never
 // conflict there; --tidy makes it again once main is merged in.
 //
+// --merge <base> <ours> <theirs> [<marker size>]: git's merge driver for a record (.gitattributes: merge=decisions;
+// `git config merge.decisions.driver`, 0889). Git's own merge, and then two shapes of conflict resolved: a header's
+// changes:/replaces: list or the made line both sides named more records in (the union), and one line both sides only
+// added to the end of (a step marked built by each: both additions). Any other conflict is left, markers and all.
+//
 // --tidy <main>, in a branch's worktree with main merged in: a record numbered as one of main's that main lacks (two
 // chats took the same next number) is given the next free number, and the lines this branch added are changed to say
 // it: every mention in Markdown, and in other files those on a comment line or that say `decisions/`; any other line
 // still saying the old number is listed and nothing is committed, for whoever merges to look at. Then the index and the
 // records' lines are made again, and committed if that changed anything.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import console from 'node:console';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -412,6 +417,100 @@ function renumber(main) {
 
 // ── Main ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// ── Merging a record ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** What a side did to a set, against its base, applied to both: what either added, less what either took out. */
+function setMerge(base, ours, theirs) {
+  const out = new Map([...ours, ...theirs]);
+  for (const k of base.keys()) if (!ours.has(k) || !theirs.has(k)) out.delete(k);
+  return [...out.keys()].sort().map((k) => out.get(k));
+}
+const LIST = /^(changes|replaces):\s*\[([^\]]*)\]\s*$/;
+const listOf = (line) => new Map((LIST.exec(line)?.[2].match(/\d{4}/g) ?? []).map((n) => [n, n]));
+/** The made line's links, as `Replaced by` and `Changed by` give them: number → link. */
+function madeOf(line) {
+  const at = line.indexOf('Changed by ');
+  const links = (s) => new Map([...s.matchAll(/\[(\d{4})\]\([^)]*\)/g)].map((m) => [m[1], m[0]]));
+  return { replaced: links(at < 0 ? line : line.slice(0, at)), changed: links(at < 0 ? '' : line.slice(at)) };
+}
+
+/** One conflict's resolution, where it is one of the shapes that can be told (0889), or null. */
+function resolveHunk(b, o, t, before) {
+  if (b.length !== o.length || b.length !== t.length || !b.length) return null;
+  if (b.length > 1) {
+    // Lines that stand line for line: each left alone by one side, or only added to at its end by both.
+    const lines = b.map((l, i) => (o[i] === l ? t[i] : t[i] === l || t[i] === o[i] ? o[i] : appended(l, o[i], t[i])));
+    return lines.includes(null) ? null : lines.join('\n');
+  }
+  const [base, ours, theirs] = [b[0], o[0], t[0]];
+  // A header's list of records, both sides naming more: the union, in number order.
+  const key = LIST.exec(base)?.[1];
+  if (key && LIST.exec(ours)?.[1] === key && LIST.exec(theirs)?.[1] === key) {
+    return `${key}: [${setMerge(listOf(base), listOf(ours), listOf(theirs)).join(', ')}]`;
+  }
+  // The made line under the title: the later records both sides name, as madeLine says them (--tidy makes it again).
+  if (before === MADE_START && [base, ours, theirs].every((l) => l.startsWith('> '))) {
+    const [mb, mo, mt] = [base, ours, theirs].map(madeOf);
+    const replaced = setMerge(mb.replaced, mo.replaced, mt.replaced);
+    const changed = setMerge(mb.changed, mo.changed, mt.changed);
+    const said = [];
+    if (replaced.length) said.push(`Replaced by ${and(replaced)}.`);
+    if (changed.length) said.push(`Changed by ${and(changed)}.`);
+    return said.length ? `> ${said.join(' ')}` : null;
+  }
+  // One line both sides only added to the end of (a step marked built by each): what each added, in turn.
+  return appended(base, ours, theirs);
+}
+/** A line both sides only added to the end of: the base, and what each added, in turn; else null. */
+function appended(base, ours, theirs) {
+  if (!ours.startsWith(base) || !theirs.startsWith(base) || ours === base || theirs === base) return null;
+  if (ours === theirs) return ours;
+  const mine = ours.slice(base.length);
+  const yours = theirs.slice(base.length);
+  return base + mine + (/\s$/.test(mine) || /^\s/.test(yours) ? '' : ' ') + yours;
+}
+
+/**
+ * The merge driver for a record (`.gitattributes`: merge=decisions; 0889): git's own merge of the three, and then the
+ * conflicts of two shapes resolved: a header list or the made line both sides added records to, and one line both sides
+ * added to the end of. Any other is left as git leaves it, markers and all, for whoever merges.
+ */
+function mergeRecord(base, ours, theirs, size) {
+  const r = spawnSync('git', ['merge-file', '-p', '--zdiff3', `--marker-size=${size}`, '-L', 'ours', '-L', 'base', '-L', 'theirs', ours, base, theirs], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (r.status === null || r.status < 0 || r.status > 127 || r.error) {
+    throw new Error(`git merge-file failed: ${r.error?.message ?? r.stderr}`);
+  }
+  if (r.status === 0) return { text: r.stdout, left: 0 };
+  const [lt, bar, eq, gt] = ['<', '|', '=', '>'].map((c) => c.repeat(size));
+  const lines = r.stdout.split('\n');
+  const out = [];
+  let left = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith(`${lt} `) && lines[i] !== lt) {
+      out.push(lines[i]);
+      continue;
+    }
+    const part = { o: [], b: [], t: [] };
+    let at = 'o';
+    let j = i + 1;
+    for (; j < lines.length && !(lines[j].startsWith(`${gt} `) || lines[j] === gt); j++) {
+      if (lines[j].startsWith(`${bar} `) || lines[j] === bar) at = 'b';
+      else if (lines[j] === eq) at = 't';
+      else part[at].push(lines[j]);
+    }
+    const done = j < lines.length ? resolveHunk(part.b, part.o, part.t, out.at(-1)) : null;
+    if (done === null) {
+      out.push(...lines.slice(i, j + 1));
+      left++;
+    } else out.push(done);
+    i = j;
+  }
+  return { text: out.join('\n'), left };
+}
+
 const [mode, arg] = process.argv.slice(2);
 if (mode === '--check') {
   const state = load();
@@ -453,7 +552,13 @@ if (mode === '--check') {
     : 'Decision records: the index and their lines made again after merging main';
   git('commit', '-q', '-m', msg);
   console.log(`decisions: ${msg}`);
+} else if (mode === '--merge' && process.argv.length >= 6) {
+  const [base, ours, theirs, size = '7'] = process.argv.slice(3);
+  const { text, left } = mergeRecord(base, ours, theirs, Number(size) || 7);
+  writeFileSync(ours, text);
+  if (left) console.error(`decisions: ${left} conflict${left > 1 ? 's' : ''} left in the record, for whoever merges`);
+  process.exit(left ? 1 : 0);
 } else {
-  console.error('usage: node dev/scripts/decisions.mjs --check | --write | --tidy <main>');
+  console.error('usage: node dev/scripts/decisions.mjs --check | --write | --tidy <main> | --merge <base> <ours> <theirs> [<marker size>]');
   process.exit(2);
 }

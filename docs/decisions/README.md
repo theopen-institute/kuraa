@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
 - [Components and the core](#components-and-the-core): 66 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 54 records
-- [How Kuraa is made](#how-kuraa-is-made): 55 records
+- [How Kuraa is made](#how-kuraa-is-made): 56 records
 - [Open](#open): 49 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -1026,7 +1026,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0193](0193-tests-for-the-change.md) | Tests for the change, the whole suite on CI | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
 | [0226](0226-what-the-audit-found-next.md) | What the audit of the core found next, and what changed | done |
-| [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md) |
+| [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md) |
 | [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done |
@@ -1056,7 +1056,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
-| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
+| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
@@ -1068,6 +1068,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0884](0884-the-fixtures-among-the-tests.md) | The fixtures among the tests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done; changed by [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
+| [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
 
 ## Open
 

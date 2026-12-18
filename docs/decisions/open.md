@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-312 not decided and 402 left for later, in 340 records.
+313 not decided and 402 left for later, in 341 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
-- [How Kuraa is made](#how-kuraa-is-made): 29
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -2538,3 +2538,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
+
+### [0889](0889-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing
+
+*Not decided* ([Not decided](0889-fewer-merges-stopped-for-nothing.md#not-decided)):
+
+- Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.

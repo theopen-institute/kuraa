@@ -3,7 +3,8 @@
 // Kuraa's own folder in it, but with the sealed copy of the history kept there, 0895) and Kuraa's records (the rest of
 // that folder, `kuraa/`: the records of who is in it, the base putting them in order, and what this device keeps for
 // it), each in bytes on the disk and a count (files, versions, records);
-// and what is free on the disk new workspaces go to. Read from the disk as asked, never kept: the owner's alone (0047).
+// what is kept of workspaces deleted or taken off where there is no Trash (0899); and what is free on the disk new
+// workspaces go to. Read from the disk as asked, never kept: the owner's alone (0047).
 import { lstat, opendir, readFile, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pointerOf } from './repositoryHome.js';
@@ -32,6 +33,11 @@ export interface WorkspaceDiskUse {
 
 export interface DiskUse {
   workspaces: WorkspaceDiskUse[];
+  /**
+   * What is kept of workspaces deleted or taken off with their folders, where the device gives no Trash (a phone):
+   * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0899).
+   */
+  kept: Taken | null;
   /** The disk new workspaces go to: bytes free on it and its size (null where the system does not say). */
   disk: { free: number; size: number } | null;
 }
@@ -147,7 +153,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; kept?: () => string }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -157,6 +163,7 @@ export class DiskUseReader {
   private async work(): Promise<DiskUse> {
     const workspaces: WorkspaceDiskUse[] = [];
     for (const e of this.o.entries().filter((e) => !this.o.removed?.(e.id))) workspaces.push(await workspaceDiskUse(e));
-    return { workspaces, disk: await diskOf(this.o.root()) };
+    const kept = this.o.kept ? await taken(this.o.kept()) : null;
+    return { workspaces, kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
   }
 }

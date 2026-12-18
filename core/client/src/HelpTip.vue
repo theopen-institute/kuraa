@@ -73,6 +73,7 @@ onBeforeUnmount(hide);
   <span class="help-tip">
     <TooltipProvider :delay-duration="0" disable-closing-trigger>
       <TooltipRoot :open="shown" @update:open="update">
+        <!-- Its ? drawn, not typed (0899): centred in its circle whatever the font's metrics. -->
         <TooltipTrigger
           as="button"
           type="button"
@@ -83,7 +84,9 @@ onBeforeUnmount(hide);
           @pointerenter="undismiss"
           @pointerleave="undismiss"
           @blur="undismiss"
-        >?</TooltipTrigger>
+        >
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5.75 5.7a2.25 2.25 0 1 1 3.97 1.45C9.08 7.92 8 8.6 8 9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><circle cx="8" cy="11.75" r="0.95" fill="currentColor" /></svg>
+        </TooltipTrigger>
         <TooltipContent
           class="help-tip-pop"
           side="bottom"

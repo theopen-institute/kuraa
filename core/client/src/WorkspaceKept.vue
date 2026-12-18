@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, each built on the one
 // before (its files, their history, the records of who is in it, its people and rules, and how changes travel), each
-// said in a sentence and counted; the longer lists folded under Details, so the part stays under a window high (0722).
+// said in a sentence and counted; the longer lists folded under one Details, each a name and its count side by side
+// (0899), so the part stays under a window high (0722).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed } from 'vue';
 import { time } from './labels.js';
@@ -81,11 +82,17 @@ const sync = computed(() => {
   const said = [...releases].sort((a, b) => b[1] - a[1]).map(([v, n]) => S.kept.releases(n, v));
   if (unknown) said.push(S.kept.releasesUnknown(unknown));
   const each = devices.map((d) => {
-    const runs = d.release ? S.kept.device(d.name, d.release) : S.kept.deviceUnknown(d.name);
-    return d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs;
+    const runs = d.release ? S.kept.device(d.release) : S.kept.deviceUnknown;
+    return { key: d.key, name: d.name, said: d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs };
   });
   return { line, network, copies, releases: said.join('; '), each, sealedRefs: !!p.people?.sealed?.sealedRefs };
 });
+
+/** A file's path in two: its folder, said muted and cut short first, and its name. */
+const split = (path: string) => {
+  const cut = path.lastIndexOf('/') + 1;
+  return { folder: path.slice(0, cut), name: path.slice(cut) };
+};
 </script>
 
 <template>
@@ -100,10 +107,6 @@ const sync = computed(() => {
           <dd>
             <span>{{ files?.line ?? S.kept.noFiles }}</span>
             <span class="kept-about">{{ S.kept.filesAbout }}</span>
-            <details v-if="files?.largest.length">
-              <summary>{{ S.kept.largest }}</summary>
-              <ul><li v-for="l in files.largest" :key="l.path"><span class="kept-path">{{ l.path }}</span> {{ S.images.bytes(l.bytes) }}</li></ul>
-            </details>
           </dd>
         </div>
         <div data-testid="kept-history">
@@ -112,11 +115,6 @@ const sync = computed(() => {
             <span>{{ history?.line ?? S.kept.noHistory }}</span>
             <span v-if="wholeKept" data-testid="kept-whole">{{ wholeKept }}</span>
             <span class="kept-about">{{ S.kept.historyAbout }}</span>
-            <details v-if="history?.by.length">
-              <summary>{{ S.kept.byWhom }}</summary>
-              <ul><li v-for="b in history.by" :key="b.name">{{ b.name }}: {{ S.health.versions(b.versions) }}</li></ul>
-              <p class="kept-about">{{ S.kept.syncMerges }}</p>
-            </details>
           </dd>
         </div>
         <div data-testid="kept-records">
@@ -128,10 +126,6 @@ const sync = computed(() => {
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
             <span class="kept-about">{{ S.kept.recordsAbout }}</span>
-            <details v-if="records?.kinds.length">
-              <summary>{{ S.kept.byKind }}</summary>
-              <ul><li v-for="k in records.kinds" :key="k.kind" :data-testid="`kept-kind-${k.kind}`">{{ S.kept.kinds[k.kind] ?? k.kind }}: {{ S.kept.kindRow(k.held, k.inOrder, k.lastWeek) }}</li></ul>
-            </details>
           </dd>
         </div>
         <div data-testid="kept-people">
@@ -157,14 +151,42 @@ const sync = computed(() => {
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
             <span class="kept-about">{{ S.kept.syncAbout }}</span>
-            <details v-if="sync">
-              <summary>{{ S.kept.eachDevice }}</summary>
-              <p data-testid="kept-releases">{{ sync.releases }}</p>
-              <ul><li v-for="d in sync.each" :key="d">{{ d }}</li></ul>
-            </details>
           </dd>
         </div>
       </dl>
+      <!-- The longer lists, under one Details (0899): each a name on the left, its count on the right. -->
+      <details v-if="files?.largest.length || history?.by.length || records?.kinds.length || sync" class="kept-details" data-testid="kept-details">
+        <summary>{{ S.kept.details }}</summary>
+        <template v-if="files?.largest.length">
+          <h4 class="menu-subhead">{{ S.kept.largest }}</h4>
+          <ul class="kept-list">
+            <li v-for="l in files.largest" :key="l.path" :title="l.path">
+              <span class="kept-path"><span class="kept-folder">{{ split(l.path).folder }}</span><span class="kept-file">{{ split(l.path).name }}</span></span>
+              <span class="kept-count">{{ S.images.bytes(l.bytes) }}</span>
+            </li>
+          </ul>
+        </template>
+        <template v-if="history?.by.length">
+          <h4 class="menu-subhead">{{ S.kept.byWhom }}</h4>
+          <ul class="kept-list">
+            <li v-for="b in history.by" :key="b.name"><span class="kept-name">{{ b.name }}</span><span class="kept-count">{{ S.health.versions(b.versions) }}</span></li>
+          </ul>
+          <p class="kept-about">{{ S.kept.syncMerges }}</p>
+        </template>
+        <template v-if="records?.kinds.length">
+          <h4 class="menu-subhead">{{ S.kept.byKind }}</h4>
+          <ul class="kept-list">
+            <li v-for="k in records.kinds" :key="k.kind" :data-testid="`kept-kind-${k.kind}`"><span class="kept-name">{{ S.kept.kinds[k.kind] ?? k.kind }}</span><span class="kept-count">{{ S.kept.kindRow(k.held, k.inOrder, k.lastWeek) }}</span></li>
+          </ul>
+        </template>
+        <template v-if="sync">
+          <h4 class="menu-subhead">{{ S.kept.eachDevice }}</h4>
+          <p class="kept-about" data-testid="kept-releases">{{ sync.releases }}</p>
+          <ul class="kept-list">
+            <li v-for="d in sync.each" :key="d.key"><span class="kept-name">{{ d.name }}</span><span class="kept-count">{{ d.said }}</span></li>
+          </ul>
+        </template>
+      </details>
     </template>
   </fieldset>
 </template>
@@ -175,9 +197,17 @@ const sync = computed(() => {
 .kept dt { font-weight: 600; }
 .kept dd { margin: 0; display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
 .kept-about { font-size: var(--fs-12); color: var(--muted); }
-.kept ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
-.kept details summary { font-size: var(--fs-13); cursor: pointer; }
-.kept-path { overflow-wrap: anywhere; }
+.kept-details { display: grid; gap: var(--sp-4); margin-top: var(--sp-12); }
+.kept-details summary { width: fit-content; font-size: var(--fs-13); cursor: pointer; }
+.kept-details .menu-subhead { margin-top: var(--sp-8); }
+/* A name and its count in two columns, without bullets: a path's folder muted and cut short first, its whole in the title. */
+.kept-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
+.kept-list li { display: flex; align-items: baseline; gap: var(--sp-12); }
+.kept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kept-path { flex: 1; min-width: 0; display: flex; white-space: nowrap; }
+.kept-folder { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.kept-file { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.kept-count { flex: none; margin-left: auto; text-align: right; color: var(--muted); white-space: nowrap; }
 @media (max-width: 560px) {
   .kept > div { grid-template-columns: 1fr; }
 }

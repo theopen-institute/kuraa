@@ -4,6 +4,10 @@ area: interface
 ---
 # 0545 · A workspace deleted, and a folder put in the Trash
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0899](0899-a-testers-fifth-round-second-quick-batch.md).
+<!-- /made -->
+
 > Extends [0376](0376-your-workspaces-on-all-your-computers.md) (an entry may say its workspace was deleted) and
 > [0111](0111-settings-workspace.md)'s ways out of a workspace (a third, for one you are alone in). A new platform
 > service, `platform.trash` 1.0, the host's side ([0391](0391-the-platform-for-the-host.md)). `PROTOCOL` is

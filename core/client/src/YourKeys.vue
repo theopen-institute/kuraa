@@ -616,15 +616,21 @@ async function renewDeclined() {
   const alone = me.value?.identity?.ownedAlone ?? [];
   await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
 }
-/** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. */
+/** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. Its field
+ *  shown only once asked for (0899), folded back by Cancel or Escape. */
 const backupXwingLine = ref('');
+const backupXwingOpen = ref(false);
 const namingBackup = ref(false);
+function foldBackupXwing() {
+  backupXwingOpen.value = false;
+  backupXwingLine.value = '';
+}
 async function nameBackupXwing() {
   if (!person.value || namingBackup.value) return;
   namingBackup.value = true;
   try {
     const line = backupXwingLine.value.trim();
-    if (await done(await person.value.nameBackupXwing(line || undefined), S.account.backupXwingDone)) backupXwingLine.value = '';
+    if (await done(await person.value.nameBackupXwing(line || undefined), S.account.backupXwingDone)) foldBackupXwing();
   } finally {
     namingBackup.value = false;
   }
@@ -909,10 +915,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div v-if="me.identity.recovery === 'here'" class="menu-actions">
                 <button type="button" :disabled="namingBackup" data-testid="backup-xwing-here" @click="nameBackupXwing">{{ S.account.backupXwingHere }}</button>
               </div>
-              <form v-else class="menu-actions" @submit.prevent="nameBackupXwing">
-                <input v-model="backupXwingLine" :aria-label="S.account.backupXwingPaste" :placeholder="S.account.backupXwingPaste" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="backup-xwing-line">
+              <form v-else-if="backupXwingOpen" class="menu-actions" @submit.prevent="nameBackupXwing" @keydown.esc.stop.prevent="foldBackupXwing">
+                <input v-model="backupXwingLine" v-focus :aria-label="S.account.backupXwingPaste" :placeholder="S.account.backupXwingPaste" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="backup-xwing-line">
                 <button type="submit" :disabled="namingBackup || !backupXwingLine.trim()" data-testid="backup-xwing-use">{{ S.account.backupXwingUse }}</button>
+                <button type="button" data-testid="backup-xwing-cancel" @click="foldBackupXwing">{{ S.common.cancel }}</button>
               </form>
+              <div v-else class="menu-actions">
+                <button type="button" data-testid="backup-xwing-open" @click="backupXwingOpen = true">{{ S.account.backupXwingOpen }}</button>
+              </div>
             </div>
             <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">

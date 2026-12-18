@@ -17,6 +17,7 @@
     "allow-update-held",
     "allow-update-anyway",
     "allow-restart-to-update",
+    "allow-restart-app",
     "allow-spelling",
     "allow-learn-word",
     "allow-system-voices",

@@ -103,15 +103,18 @@ describe('what a property is called where it is shown', () => {
 });
 
 describe('while nothing is typed', () => {
-  it('offers what a search can be narrowed by: the built-ins, then the fields', () => {
+  it('offers what a search can be narrowed by: the built-ins, then the fields, by name or their keys in plain words, no counts (0899)', () => {
     const all = narrowBy(LIST).map((s) => s.label);
     expect(all.slice(0, 3)).toEqual(['words:', 'title:', 'tag:']);
     expect(all).toContain('modified:');
     expect(all).not.toContain('created-by:');
-    expect(all).toContain('status:');
+    expect(all).toContain('Status:');
     expect(all).toContain('Importance to Mateo:');
-    expect(narrowBy(LIST).find((s) => s.label === 'Importance to Mateo:')).toMatchObject({ key: 'importance-to-mateo', query: 'importance-to-mateo:' });
-    expect(narrowBy(LIST).find((s) => s.label === 'status:')).toMatchObject({ query: 'status:', caret: 7, detail: '12 files' });
+    expect(narrowBy(LIST).find((s) => s.label === 'Importance to Mateo:')).toMatchObject({ key: 'importance-to-mateo', query: 'importance-to-mateo:', detail: '' });
+    expect(narrowBy(LIST).find((s) => s.label === 'Status:')).toMatchObject({ key: 'status', query: 'status:', caret: 7, detail: '' });
+    expect(narrowBy(LIST).find((s) => s.label === 'words:')).toMatchObject({ detail: 'its words' });
+    // A field named as a built-in: by its name too, said to be the header's, taken by header.
+    expect(narrowBy(LIST).find((s) => s.key === 'header.words')).toMatchObject({ label: 'Words:', detail: 'a field in its header', query: 'header.words:' });
   });
 });
 
@@ -180,6 +183,7 @@ describe('properties other components add (0218)', () => {
     const keys = narrowBy(WITH).map((s) => s.label);
     expect(keys).toContain('code:');
     expect(keys).not.toContain('comments:');
-    expect(keys.indexOf('code:')).toBeLessThan(keys.indexOf('status:'));
+    expect(keys.indexOf('code:')).toBeLessThan(keys.indexOf('Status:'));
+    expect(narrowBy(WITH).find((s) => s.label === 'code:')).toMatchObject({ detail: 'a code on it' });
   });
 });

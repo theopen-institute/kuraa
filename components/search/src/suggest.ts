@@ -55,19 +55,27 @@ const begins = (want: string, key: string, name: string) => {
 /** What other components add (0218), where the host says (one from before them says nothing). */
 const addedOf = (list: PropertyList) => list.added ?? [];
 
+/** A field's key as plain words, where its sets give it no name (`header.type`: Type, `in-process`: In process). */
+const asWords = (key: string) => {
+  const words = key.replace(/[-_.\s]+/g, ' ').trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : key;
+};
+
 /**
  * The built-ins, what other components add (0218) and the fields not named as either, as keys to offer: built-ins
- * first, then the added, then fields, most used first. `count`: in how many files have an added one.
+ * first, then the added, then fields, most used first. `count`: in how many files have an added one. `plain` and
+ * `about`: as Narrow by lists it (0899), a field by its name or its key in plain words, and no counts.
  */
-function keys(list: PropertyList): { key: string; name: string; detail: string; count?: number }[] {
+function keys(list: PropertyList): { key: string; name: string; detail: string; plain: string; about: string; count?: number }[] {
   const added = addedOf(list);
   const named = new Set<string>([...BUILT_IN, ...added.map((a) => a.key)]);
   return [
-    ...BUILT_IN.map((k) => ({ key: k, name: S.builtInName[k] ?? k, detail: S.builtIn[k] ?? '' })),
-    ...added.map((a) => ({ key: a.key, name: a.key, detail: a.count ? `${a.about} · ${S.files(a.count)}` : a.about, count: a.count })),
+    ...BUILT_IN.map((k) => ({ key: k, name: S.builtInName[k] ?? k, detail: S.builtIn[k] ?? '', plain: S.builtInName[k] ?? k, about: S.builtIn[k] ?? '' })),
+    ...added.map((a) => ({ key: a.key, name: a.key, detail: a.count ? `${a.about} · ${S.files(a.count)}` : a.about, plain: a.key, about: a.about, count: a.count })),
     ...list.fields.map((f) => {
       const key = named.has(f.key.toLowerCase()) ? `${HEADER_PREFIX}${f.key}` : f.key;
-      return { key, name: key === f.key ? (f.name ?? key) : key, detail: S.files(f.count) };
+      // A field named as a built-in: said to be the header's, beside the built-in of that name.
+      return { key, name: key === f.key ? (f.name ?? key) : key, detail: S.files(f.count), plain: f.name ?? asWords(f.key), about: key === f.key ? '' : S.headerField };
     }),
   ];
 }
@@ -159,10 +167,13 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
     .map((v) => ({ label: v.name ?? v.value, ...(v.name ? { key: v.value } : {}), detail: v.detail, ...take(`${minus}${key}:${op}${asTyped(v.value)}`, true) }));
 }
 
-/** While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested). */
+/**
+ * While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested).
+ * Each by its plain name and what it is, no counts (0899): in how many files a field is said nothing worth a line.
+ */
 export function narrowBy(list: PropertyList): Suggestion[] {
   return keys(list)
     // Of the history, when it last changed and who changed it; another component's property where some file has it.
     .filter((k) => (!(HISTORY as readonly string[]).includes(k.key) || k.key === 'modified' || k.key === 'by') && k.count !== 0)
-    .map((k) => ({ ...shown(k), detail: k.detail, query: `${k.key}:`, caret: k.key.length + 1 }));
+    .map((k) => ({ ...shown({ key: k.key, name: k.plain }), detail: k.about, query: `${k.key}:`, caret: k.key.length + 1 }));
 }

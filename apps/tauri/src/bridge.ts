@@ -141,6 +141,8 @@ if (isAppPage || config) {
             void invoke<unknown>('update_ready').then(said, () => undefined);
           },
           restartToUpdate: () => void invoke('restart_to_update'),
+          // Restart Kuraa (0899): a component removed is in use until the app starts again.
+          restartApp: () => void invoke('restart_app'),
           // An update held for servers it would leave behind (0293): its version, the servers, its notes; and Update Anyway.
           onUpdateHeld: (show: (held: HeldUpdate) => void) => {
             const said = (u: unknown) => {

@@ -513,9 +513,7 @@ impl Shell {
                 log(&app, "[updates] installing the package: the system asks for an administrator's password");
                 match shell.updates.install(&app) {
                     Ok(true) => {
-                        crate::tray::before_restart(&app);
-                        to_the_closing_page(&app);
-                        shell.close_down(&app, true);
+                        shell.close_for_restart(&app);
                         crate::relaunch::restart(&app);
                     }
                     Ok(false) => {}
@@ -523,14 +521,32 @@ impl Shell {
                 }
                 return;
             }
-            crate::tray::before_restart(&app);
-            to_the_closing_page(&app);
-            shell.close_down(&app, true);
+            shell.close_for_restart(&app);
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));
             }
             crate::relaunch::restart(&app);
         });
+    }
+
+    /// Save every workspace, quit and start again, no update asked for (the window saying so meanwhile): Restart Kuraa,
+    /// where a component removed is still in use until the app starts again (0899). An update downloaded meanwhile is
+    /// put in place as the app quits, as at any quit.
+    pub fn restart_app(self: &Arc<Self>, app: &AppHandle) {
+        let shell = self.clone();
+        let app = app.clone();
+        std::thread::spawn(move || {
+            shell.close_for_restart(&app);
+            crate::relaunch::restart(&app);
+        });
+    }
+
+    /// Before a restart: the window's state kept for the next start, the closing page shown, and the host stopped
+    /// (every workspace saved first). Blocks: on a thread of its own.
+    fn close_for_restart(&self, app: &AppHandle) {
+        crate::tray::before_restart(app);
+        to_the_closing_page(app);
+        self.close_down(app, true);
     }
 
     /// Stop the host as the app quits (or restarts to update), saying so in the window, never a page that has lost

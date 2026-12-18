@@ -46,6 +46,8 @@ export const S = {
     'modified-by': 'who changed it last',
     by: 'anyone who changed it',
   } as Record<string, string>,
+  /** In Narrow by, a field named as a built-in (`header.type`), beside the built-in (0899). */
+  headerField: 'a field in its header',
   files: (n: number) => count(n, 'file', 'files'),
   period: {
     today: 'today',

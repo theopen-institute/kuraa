@@ -95,5 +95,19 @@ describe('disk use', () => {
     expect(u.workspaces.map((w) => w.id)).toEqual(['a']);
     expect(u.disk!.free).toBeGreaterThan(0);
     expect(u.disk!.size).toBeGreaterThanOrEqual(u.disk!.free);
+    expect(u.kept).toBeNull();
+  });
+
+  it('counts what is kept of workspaces deleted or taken off (0899), none where that folder is empty or not there', async () => {
+    const a = workspace();
+    const kept = join(temp(), 'Deleted workspaces');
+    const reader = new DiskUseReader({ root: () => a.dir, entries: () => [{ id: 'a', name: 'A', dir: a.dir }], kept: () => kept });
+    expect((await reader.read()).kept).toBeNull();
+    mkdirSync(join(kept, 'B (deleted 2026-12-18)'), { recursive: true });
+    expect((await reader.read()).kept).toBeNull();
+    writeFileSync(join(kept, 'B (deleted 2026-12-18)', 'b.md'), 'x'.repeat(5000));
+    const u = await reader.read();
+    expect(u.kept!.files).toBe(1);
+    expect(u.kept!.bytes).toBeGreaterThanOrEqual(5000);
   });
 });

@@ -212,6 +212,15 @@ pub fn restart_to_update(app: AppHandle, webview: Webview) -> Result<(), String>
     Ok(())
 }
 
+/// Save everything, quit and start again: Restart Kuraa, a component removed still in use until then (0899).
+#[tauri::command]
+pub fn restart_app(app: AppHandle, webview: Webview) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    let shell = app.state::<Shared>().inner().clone();
+    shell.restart_app(&app);
+    Ok(())
+}
+
 /// A misspelled word's suggestions (perhaps none), or None if it is spelled right: the system's spell checker.
 #[tauri::command]
 pub async fn spelling(app: AppHandle, webview: Webview, word: String) -> Result<Option<Vec<String>>, String> {

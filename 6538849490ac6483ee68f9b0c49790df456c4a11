@@ -1,0 +1,25 @@
+Kuraa-Release: v0.33.1
+
+Devices on 0.33.0 and this version work together: nothing in how they sync changed. Servers update themselves within hours.
+
+## New
+
+- **Notes workspaces look like the notes app** (0877, 0878). In a workspace made by Kuraa Notes, each note's title is its file's name, the editor draws no title line, and ＋ asks for the title and names the file after it, as the notes app does. Search has a field of its own above the notes: type, and the notes found take the list's place. Behind this, a workspace now has *parameters* (how documents are named, where search is), set by the workspace's kind or in its own file, so other kinds of workspace can follow.
+- **Hide a workspace from the menu** (0880). In Settings › You › Your workspaces, untick a workspace to leave it out of the workspaces menu. It stays on this device and keeps syncing. Workspaces on your other devices are no longer offered in the menu, only in Settings › You, under *On your other devices*. The keyboard shortcuts ⌘1 to ⌘9 count the workspaces shown.
+- **Settings on a phone is a list of sections** (0879). Opened on a phone, Settings shows its sections as a list; each section has ‹ Settings at its head to go back. The row of tabs across the top is gone.
+- **Kokoro's 16-bit model, for a computer** (0881). Read aloud's settings offer a 16-bit model, a larger download kept for this device, which reads more clearly at faster speeds. The 8-bit model stays the default, and the only one on an iPhone.
+- **A picture on its way** (0882). A picture added on another device shows, until its file has arrived, as a frame of its size marked *On its way*, and fills in the moment the file is here. Before, it said *Image not found* until the document was opened again.
+
+## Changed
+
+- **The invite dialog, Add a device…, Move your identity key, Permissions… and Health say less** (0876). A link made is a heading and the link; the words to read out are under it. What could keep someone from joining is said if and when it fails. Add a device… and Move your identity key offer their choices by name alone. *Send a copy…* is gone, and *Claim ownership…* is not offered to the owner.
+- Settings' list says how many components are active, and the acknowledgments page is titled *We ❤️ Open Source*.
+
+## Fixed
+
+- **A device already in a workspace can use an invite link for it** (0883). Opening an ordinary invite link on a device that was in the workspace already made a second copy whose join never counted, and Health said *it did not count* with a *Make it again* that changed nothing. Now the copy already there joins in place, with no second copy, and the join is admitted by a device that may. Health no longer lists a refused change whose effect holds anyway.
+- **Sealed refs** (0868, experimental): a workspace switched to sealed refs refused its own whole pack when the pack held a change of a binary file it left out, and said in Health, at every message, that its own chain was behind. Both fixed, and whole packs are made no oftener than every 4 MiB of packs.
+
+## Kuraa Notes
+
+- **A note's Markdown is styled as you type** (0875): headings, emphasis, lists and links show as such, on the Mac and the iPhone, with the text still plain Markdown in the file. The Mac window's split starts a third for the list, two thirds for the note, and stays where you put it. The note has room around it.

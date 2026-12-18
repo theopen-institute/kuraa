@@ -530,7 +530,7 @@ impl Shell {
     }
 
     /// Save every workspace, quit and start again, no update asked for (the window saying so meanwhile): Restart Kuraa,
-    /// where a component removed is still in use until the app starts again (0899). An update downloaded meanwhile is
+    /// where a component removed is still in use until the app starts again (0900). An update downloaded meanwhile is
     /// put in place as the app quits, as at any quit.
     pub fn restart_app(self: &Arc<Self>, app: &AppHandle) {
         let shell = self.clone();

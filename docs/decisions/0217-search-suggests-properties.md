@@ -5,7 +5,7 @@ area: interface
 # 0217 · Search suggests properties
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0899](0899-a-testers-fifth-round-second-quick-batch.md).
+> Changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md).
 <!-- /made -->
 
 **Status: built.** Step 3 of [0203](0203-search-by-properties.md): conditions are suggested in the search field as they

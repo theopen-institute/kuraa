@@ -6,7 +6,7 @@ changes: [0647, 0638]
 # 0722 · Settings in parts, each under a heading
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0899](0899-a-testers-fifth-round-second-quick-batch.md).
+> Changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md).
 <!-- /made -->
 
 > Amends [0647](0647-your-servers-as-people-are-listed.md) and [0638](0638-a-servers-settings-from-the-app.md): a

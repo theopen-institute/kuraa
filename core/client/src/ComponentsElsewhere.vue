@@ -4,7 +4,7 @@
 // whether it is in use or why not: one in the Components folder that failed to load is listed here, the app having
 // started without it. Add from a folder… copies a component into the folder, loads it and opens every workspace again
 // with it, then the page loads again to use its part in the page; Remove takes it out of the folder, in use until the
-// app starts again (a module once loaded cannot be unloaded): Restart Kuraa, where the app restarts itself (0899).
+// app starts again (a module once loaded cannot be unloaded): Restart Kuraa, where the app restarts itself (0900).
 import { computed, ref, shallowRef } from 'vue';
 import type { ComponentInfo, HubApi } from './api.js';
 import type { HostSettingsForm } from './hostSettings.js';
@@ -102,7 +102,7 @@ const points = (p: { [point: string]: string } | undefined) => Object.entries(p 
         </details>
         <p v-if="c.problem" class="elsewhere-problem" data-testid="component-problem">{{ S.elsewhere.notInUse(c.problem) }}</p>
         <!-- Removed, but in use until the app starts again: said in a line, and Restart Kuraa where the app restarts
-             itself (the desktop app's; 0899). -->
+             itself (the desktop app's; 0900). -->
         <div v-if="c.removed" class="elsewhere-removed">
           <span class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</span>
           <button v-if="shell.restartApp" type="button" data-testid="component-restart" @click="shell.restartApp()">{{ S.elsewhere.restart }}</button>

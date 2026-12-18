@@ -88,7 +88,7 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
 /**
  * Whether a device has this computer's latest work (0551), beside how it is connected: connected, *synced*, *syncing…*
  * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did (its time
- * not said twice where it is when it was last seen, 0899). A server connected says so in its own words instead
+ * not said twice where it is when it was last seen, 0900). A server connected says so in its own words instead
  * (serverHolds), and a separate workspace's device nothing.
  */
 export function deviceSync(d: Device, now = Date.now()): { text: string; title: string; behind: boolean } | null {
@@ -103,7 +103,7 @@ export function deviceSync(d: Device, now = Date.now()): { text: string; title: 
   }
   if (!d.lastSynced) return null;
   const synced = time(new Date(d.lastSynced).toISOString());
-  // Away since the time it last had it (deviceState's "last seen", to the minute): the time said once (0899).
+  // Away since the time it last had it (deviceState's "last seen", to the minute): the time said once (0900).
   const seen = !d.online && !d.through.length && d.lastSeen ? time(new Date(d.lastSeen).toISOString()) : null;
   return { text: synced === seen ? S.devices.hadAll : S.devices.lastSynced(synced), title: S.devices.lastSyncedTitle, behind: false };
 }

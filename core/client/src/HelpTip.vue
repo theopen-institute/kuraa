@@ -73,7 +73,7 @@ onBeforeUnmount(hide);
   <span class="help-tip">
     <TooltipProvider :delay-duration="0" disable-closing-trigger>
       <TooltipRoot :open="shown" @update:open="update">
-        <!-- Its ? drawn, not typed (0899): centred in its circle whatever the font's metrics. -->
+        <!-- Its ? drawn, not typed (0900): centred in its circle whatever the font's metrics. -->
         <TooltipTrigger
           as="button"
           type="button"

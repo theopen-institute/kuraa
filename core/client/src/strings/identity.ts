@@ -81,7 +81,7 @@ export const identityStrings = {
     // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
     backupXwing: 'Use your recovery key once more, so that with every device of yours lost, a new one opens your sealed spaces from what your servers keep.',
     backupXwingHere: 'Confirm…',
-    /** Shows the field to paste it in (0899): folded until asked for. */
+    /** Shows the field to paste it in (0900): folded until asked for. */
     backupXwingOpen: 'Use your recovery key…',
     backupXwingPaste: 'Your recovery key',
     backupXwingUse: 'Use it',
@@ -632,7 +632,7 @@ export const identityStrings = {
     noWorkspaces: 'It holds no workspaces.',
     /** What its size counts (0858): more than the files, by design (0073). */
     sizeAbout: 'All this server keeps of the workspace: every version of its files, and the sealed copies it passes on to its members’ devices, which hold the work whole as well as its changes. Several times the size of the files themselves is usual.',
-    /** Its size said as what it is (0899): the server cannot read the files (sealed), so all it keeps, history and all. */
+    /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
       [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size ? `${size} with its history` : null].filter(Boolean).join(' · '),
     /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */

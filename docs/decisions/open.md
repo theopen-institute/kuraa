@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-319 not decided and 404 left for later, in 346 records.
-320 not decided and 405 left for later, in 346 records.
+321 not decided and 405 left for later, in 347 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -1206,9 +1205,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
 
-### [0899](0899-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
+### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
 
-*Not decided* ([Not decided](0899-a-testers-fifth-round-second-quick-batch.md#not-decided)):
+*Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
 
 - What the rest of the tester's 814 MB is (item 7), on their Mac: the kept folder and the people's histories measured there.
 

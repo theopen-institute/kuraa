@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0217, 0545, 0551, 0722, 0742, 0744, 0806]
 ---
-# 0899 · A tester's fifth round: the second quick batch
+# 0900 · A tester's fifth round: the second quick batch
 
 **Status: asked for by the owner (2026-12-18), from the round's reports left after 0890, 0891, 0893, 0895 and 0896;
 built.** Eight reports, each a title and a picture, whose remedy is small: what a box shows, folded or said once,

@@ -2,7 +2,7 @@
 // Settings › Host, Disk use (0742): what each workspace here takes on this device's disk, its folder (your files),
 // its history (every version saved) and Kuraa's records (who is in it, in order, and what this device keeps for it),
 // each with a count, the whole, and what is free on the disk; and what is kept of workspaces deleted or taken off where
-// there is no Trash (a phone: 0899). Read from the disk as Settings opens (it may take a
+// there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
 // moment for many files), the owner's alone, as the folders are (0047).
 import { computed, shallowRef, watch } from 'vue';
 import type { DiskTaken, DiskUse, HubApi } from './hubApi.js';

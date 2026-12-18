@@ -42,7 +42,7 @@
 /* A key as it is typed (`status:`); a value as written. */
 .search-suggest-key { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 .search-narrow { border-bottom: 0; overflow: auto; }
-/* A key's name kept whole, what it is beside it or, short of room, below it (0899: not `comme…`). */
+/* A key's name kept whole, what it is beside it or, short of room, below it (0900: not `comme…`). */
 .search-narrow button, ul.search-suggest > li > button { flex-wrap: wrap; row-gap: 0; }
 .search-narrow .search-suggest-label, ul.search-suggest > li > button > .search-suggest-label { flex: none; max-width: 100%; }
 .search-matches { list-style: none; margin: 0; padding: 0; }

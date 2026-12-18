@@ -269,7 +269,7 @@ export const settingsStrings = {
     failed: message('Could not add it up: {why}', 'why'),
     inAll: message('{size} in all, for {count, plural, one {# workspace} other {# workspaces}}.', 'size', 'count'),
     free: message('{free} free of {size} on this disk.', 'free', 'size'),
-    /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0899). */
+    /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
     kept: message('Kept of workspaces deleted or taken off, for 30 days: {size}.', 'size'),
     each: message('Each of the {count} workspaces', 'count'),
     workspace: 'Workspace',
@@ -424,7 +424,7 @@ export const settingsStrings = {
     noOther: 'No other device yet.',
     releases: message('{count, plural, one {# device runs} other {# devices run}} Kuraa {version}', 'count', 'version'),
     releasesUnknown: message('{count, plural, one {# device runs} other {# devices run}} a Kuraa that is not a release, or did not say which', 'count'),
-    /** Beside the device's name (0899). */
+    /** Beside the device's name (0900). */
     device: message('Kuraa {release}', 'release'),
     deviceUnknown: 'its release not known',
     lastSynced: message('last synced {when}', 'when'),

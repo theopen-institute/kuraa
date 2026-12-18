@@ -26,7 +26,7 @@ export interface WorkspaceDiskUse {
 /** What the workspaces here take on the disk, and what is free on the disk new ones go to (0742). */
 export interface DiskUse {
   workspaces: WorkspaceDiskUse[];
-  /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0899). */
+  /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
   kept?: DiskTaken | null;
   disk: { free: number; size: number } | null;
 }

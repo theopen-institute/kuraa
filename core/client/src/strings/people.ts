@@ -107,7 +107,7 @@ export const peopleStrings = {
     /** Not when it was last connected (`lastSeen`), but when it last held all of it (0890: the two read as one). */
     lastSynced: (when: string) => `last had all your work ${when}`,
     lastSyncedTitle: 'When it last had everything written on this computer.',
-    /** When it last had it is when it was last seen (0899): the time said once, by `lastSeen`. */
+    /** When it last had it is when it was last seen (0900): the time said once, by `lastSeen`. */
     hadAll: 'had all your work',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,

@@ -240,7 +240,7 @@ async function rename(current: string) {
           <span v-if="i.device.release" class="device-tag" :title="S.devices.ownReleaseTitle(i.device.release)">{{ i.device.release }}</span>
           <span class="device-state">{{ S.devices.thisComputer }}</span>
         </li>
-        <!-- One row each (0899): what it can do in the row's tooltip, how it is and Remove… on the row's right. -->
+        <!-- One row each (0900): what it can do in the row's tooltip, how it is and Remove… on the row's right. -->
         <li v-for="d in devices" :key="d.key" :title="offersOf(d) || undefined" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who">{{ d.name }}</span>

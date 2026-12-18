@@ -212,7 +212,7 @@ pub fn restart_to_update(app: AppHandle, webview: Webview) -> Result<(), String>
     Ok(())
 }
 
-/// Save everything, quit and start again: Restart Kuraa, a component removed still in use until then (0899).
+/// Save everything, quit and start again: Restart Kuraa, a component removed still in use until then (0900).
 #[tauri::command]
 pub fn restart_app(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, OWN)?;

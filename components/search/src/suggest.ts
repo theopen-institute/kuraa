@@ -64,7 +64,7 @@ const asWords = (key: string) => {
 /**
  * The built-ins, what other components add (0218) and the fields not named as either, as keys to offer: built-ins
  * first, then the added, then fields, most used first. `count`: in how many files have an added one. `plain` and
- * `about`: as Narrow by lists it (0899), a field by its name or its key in plain words, and no counts.
+ * `about`: as Narrow by lists it (0900), a field by its name or its key in plain words, and no counts.
  */
 function keys(list: PropertyList): { key: string; name: string; detail: string; plain: string; about: string; count?: number }[] {
   const added = addedOf(list);
@@ -169,7 +169,7 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
 
 /**
  * While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested).
- * Each by its plain name and what it is, no counts (0899): in how many files a field is said nothing worth a line.
+ * Each by its plain name and what it is, no counts (0900): in how many files a field is said nothing worth a line.
  */
 export function narrowBy(list: PropertyList): Suggestion[] {
   return keys(list)

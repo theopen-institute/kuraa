@@ -103,7 +103,7 @@ describe('what a property is called where it is shown', () => {
 });
 
 describe('while nothing is typed', () => {
-  it('offers what a search can be narrowed by: the built-ins, then the fields, by name or their keys in plain words, no counts (0899)', () => {
+  it('offers what a search can be narrowed by: the built-ins, then the fields, by name or their keys in plain words, no counts (0900)', () => {
     const all = narrowBy(LIST).map((s) => s.label);
     expect(all.slice(0, 3)).toEqual(['words:', 'title:', 'tag:']);
     expect(all).toContain('modified:');

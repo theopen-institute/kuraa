@@ -3,7 +3,7 @@
 // Kuraa's own folder in it, but with the sealed copy of the history kept there, 0895) and Kuraa's records (the rest of
 // that folder, `kuraa/`: the records of who is in it, the base putting them in order, and what this device keeps for
 // it), each in bytes on the disk and a count (files, versions, records);
-// what is kept of workspaces deleted or taken off where there is no Trash (0899); and what is free on the disk new
+// what is kept of workspaces deleted or taken off where there is no Trash (0900); and what is free on the disk new
 // workspaces go to. Read from the disk as asked, never kept: the owner's alone (0047).
 import { lstat, opendir, readFile, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ export interface DiskUse {
   workspaces: WorkspaceDiskUse[];
   /**
    * What is kept of workspaces deleted or taken off with their folders, where the device gives no Trash (a phone):
-   * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0899).
+   * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0900).
    */
   kept: Taken | null;
   /** The disk new workspaces go to: bytes free on it and its size (null where the system does not say). */

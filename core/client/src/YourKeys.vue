@@ -617,7 +617,7 @@ async function renewDeclined() {
   await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
 }
 /** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. Its field
- *  shown only once asked for (0899), folded back by Cancel or Escape. */
+ *  shown only once asked for (0900), folded back by Cancel or Escape. */
 const backupXwingLine = ref('');
 const backupXwingOpen = ref(false);
 const namingBackup = ref(false);

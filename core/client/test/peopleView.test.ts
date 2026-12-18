@@ -35,7 +35,7 @@ describe('a device having your work (0551)', () => {
     expect(deviceSync(mac({ online: false, lastSynced: null }), now)).toBeNull();
   });
 
-  it('away since it last had it, to the minute: the time said once, by when it was last seen (0899)', () => {
+  it('away since it last had it, to the minute: the time said once, by when it was last seen (0900)', () => {
     const at = now - 3600_000;
     expect(deviceSync(mac({ online: false, lastSeen: at + 5_000, lastSynced: at }), now)).toMatchObject({ text: 'had all your work' });
     // Seen later than it last had it, or reached through another: both times said.

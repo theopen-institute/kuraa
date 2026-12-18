@@ -98,7 +98,7 @@ describe('disk use', () => {
     expect(u.kept).toBeNull();
   });
 
-  it('counts what is kept of workspaces deleted or taken off (0899), none where that folder is empty or not there', async () => {
+  it('counts what is kept of workspaces deleted or taken off (0900), none where that folder is empty or not there', async () => {
     const a = workspace();
     const kept = join(temp(), 'Deleted workspaces');
     const reader = new DiskUseReader({ root: () => a.dir, entries: () => [{ id: 'a', name: 'A', dir: a.dir }], kept: () => kept });

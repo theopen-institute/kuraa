@@ -2,7 +2,7 @@
 // Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, each built on the one
 // before (its files, their history, the records of who is in it, its people and rules, and how changes travel), each
 // said in a sentence and counted; the longer lists folded under one Details, each a name and its count side by side
-// (0899), so the part stays under a window high (0722).
+// (0900), so the part stays under a window high (0722).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed } from 'vue';
 import { time } from './labels.js';
@@ -154,7 +154,7 @@ const split = (path: string) => {
           </dd>
         </div>
       </dl>
-      <!-- The longer lists, under one Details (0899): each a name on the left, its count on the right. -->
+      <!-- The longer lists, under one Details (0900): each a name on the left, its count on the right. -->
       <details v-if="files?.largest.length || history?.by.length || records?.kinds.length || sync" class="kept-details" data-testid="kept-details">
         <summary>{{ S.kept.details }}</summary>
         <template v-if="files?.largest.length">

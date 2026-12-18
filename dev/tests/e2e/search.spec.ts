@@ -287,7 +287,7 @@ test('search suggests keys and the values in use, taken from the keyboard or by 
   // Nothing typed: what a search can be narrowed by, the built-ins first.
   const narrow = panel.getByTestId('search-narrow').getByTestId('search-suggestion');
   await expect(narrow.first()).toContainText('words:');
-  // A field by its key in plain words, no count (0899); found here as hasText is not case-sensitive.
+  // A field by its key in plain words, no count (0900); found here as hasText is not case-sensitive.
   await expect(narrow.filter({ hasText: `${key}:` })).toBeVisible();
   await expect(narrow.filter({ hasText: `${key}:` })).not.toContainText('files');
 

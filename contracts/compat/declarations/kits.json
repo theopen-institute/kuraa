@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.4",
+      "kuraa.host": "6.5",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.2",
       "kuraa.host.downloads": "1.2",
@@ -35,7 +35,7 @@
   },
   "page-kit": {
     "points": {
-      "kuraa.page": "6.0",
+      "kuraa.page": "6.1",
       "kuraa.page.files": "1.4",
       "kuraa.page.window": "1.1",
       "kuraa.drag": "1.0",
@@ -47,7 +47,7 @@
       "shell.menus": "2.2",
       "shell.settings": "1.1",
       "shell.tabs": "2.1",
-      "shell.document-surface": "1.0",
+      "shell.document-surface": "1.1",
       "shell.views": "1.2",
       "shell.popup-menus": "1.0",
       "shell.citing": "1.0",

@@ -385,6 +385,41 @@ test('dragging moves files into folders, and folders to the top level', async ({
   expect(existsSync(join(E2E.dir, folder))).toBe(false);
 });
 
+test('a closed folder held over in a drag opens, and shuts again once the drag has gone on and dropped elsewhere (0905)', async ({ page }) => {
+  const base = `spring-${Date.now().toString(36)}`;
+  const [passed, target, file] = [`${base}/passed`, `${base}/target`, `${base}/moved.md`];
+  for (const [path, content] of [[file, '# Moved\n'], [`${passed}/inside.md`, '# In passed\n'], [`${target}/inside.md`, '# In target\n']]) {
+    const res = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }) });
+    expect(res.status).toBe(201);
+  }
+  await openApp(page);
+  await expect(page.getByTestId(`file:${file}`)).toBeVisible();
+  for (const folder of [passed, target]) {
+    if (await page.getByTestId(`file:${folder}/inside.md`).isVisible()) await page.getByTestId(`fold:${folder}`).click();
+    await expect(page.getByTestId(`file:${folder}/inside.md`)).toBeHidden();
+  }
+  const middle = async (testid: string) => {
+    const box = (await page.getByTestId(testid).locator('.files-tree-row').first().or(page.getByTestId(testid)).first().boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  // Picked up, and held over the first folder's middle: it opens after a moment.
+  const from = await middle(`file:${file}`);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y - 6, { steps: 3 });
+  const over = await middle(`folder:${passed}`);
+  await page.mouse.move(over.x, over.y, { steps: 6 });
+  await expect(page.getByTestId(`file:${passed}/inside.md`)).toBeVisible();
+
+  // On to the other, dropped into it at once: moved there, and the folder only passed through shut again.
+  const into = await middle(`folder:${target}`);
+  await page.mouse.move(into.x, into.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByTestId(`file:${target}/moved.md`)).toBeVisible();
+  await expect(page.getByTestId(`file:${passed}/inside.md`)).toBeHidden();
+});
+
 test('right-clicking a folder renames it, with what is in it', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const folder = `ren-${stamp}`;

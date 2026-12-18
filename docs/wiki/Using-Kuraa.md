@@ -510,8 +510,10 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, with the cursor at the start of its text, below its title, as a new document has it
-([decision 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md)); **‹** at its top left
+place, shown from its top, with the cursor at the end of its text, where writing goes on
+([decisions 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md),
+[0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)); a new document has it at the start of its
+empty text; **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
@@ -545,7 +547,8 @@ where a document is; its icon opens and closes it, as does a double click on its
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
-press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card names the first few things
+in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a document's title opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
 and its other files (PDFs, pictures) ([0853](../decisions/0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md)).
@@ -895,7 +898,9 @@ its title above it; when you leave it, its filename is made from the title you t
 taken away again), it leaves nothing behind ([decision 0682](../decisions/0682-a-new-document-left-empty-leaves-nothing.md)). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
-workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
+workspace name to move it to the top level; each move is committed. A closed folder held over for a second opens, so
+you can drop into a folder inside it; once the drag ends, it closes again unless you dropped into it
+([decision 0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)). In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a

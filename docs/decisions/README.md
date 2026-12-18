@@ -41,16 +41,16 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 ## Areas
 
-- [Writing in the editor](#writing-in-the-editor): 66 records, 1 replaced
+- [Writing in the editor](#writing-in-the-editor): 67 records, 1 replaced
 - [Formats and files](#formats-and-files): 41 records
 - [Reading and research](#reading-and-research): 65 records
-- [The window](#the-window): 183 records, 4 replaced
+- [The window](#the-window): 184 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 135 records, 2 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 140 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 54 records, 4 replaced
-- [Components and the core](#components-and-the-core): 67 records, 4 replaced
+- [Components and the core](#components-and-the-core): 68 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 55 records
 - [How Kuraa is made](#how-kuraa-is-made): 56 records
 - [Open](#open): 52 records proposed, decided or in progress
@@ -117,7 +117,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0547](0547-a-document-opens-where-it-is-written-on.md) | A document opens where it is written on | replaced by [0641](0641-a-document-opens-at-the-start-of-its-text.md) |
 | [0553](0553-fields-under-the-title-in-the-documents-face.md) | Fields under the title in the document's face | done |
 | [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done |
-| [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done |
+| [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done; changed by [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) |
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
 | [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
@@ -130,6 +130,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | in progress |
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done |
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
+| [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done |
 
 ## Formats and files
 
@@ -273,7 +274,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0074](0074-the-document-menu-is-a-menu.md) | The document's ⋯ menu is a menu | done |
 | [0076](0076-a-quieter-sidebar.md) | A quieter sidebar, and Settings in subpanels | done; changed by [0080](0080-tester-fixes.md), [0083](0083-host-components-by-kind.md), [0156](0156-the-sidebars-header.md) |
 | [0086](0086-plus-makes-files-and-folders.md) | ＋ makes a new file or a new folder | done; changed by [0097](0097-starting-to-write.md) |
-| [0096](0096-corkboard-and-outline.md) | The corkboard and the outline | done; changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0895](0895-a-testers-fifth-round-later-reports.md) |
+| [0096](0096-corkboard-and-outline.md) | The corkboard and the outline | done; changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0908](0908-a-folders-card-names-what-is-in-it.md) |
 | [0119](0119-quiet-file-rows.md) | Quiet file rows | done |
 | [0124](0124-search-searches-for-itself.md) | Search searches for itself | done |
 | [0128](0128-folders-stay-as-they-were-left.md) | Folders stay open or closed as they were left | done; changed by [0379](0379-folds-follow-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
@@ -444,6 +445,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
 | [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
+| [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
 
 ## Rendering, export and publishing
 
@@ -923,9 +925,9 @@ and [0586](0586-shapes.md).
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
 | [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
 | [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
-| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md), [0873](0873-a-site-linked-whole.md) |
+| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md), [0873](0873-a-site-linked-whole.md), [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) |
 | [0418](0418-the-core-the-shell-and-surfaces.md) | How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces | done |
-| [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md) |
+| [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md), [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) |
 | [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done; changed by [0835](0835-a-title-typed-told-of-its-file-alone.md) |
 | [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md), [0841](0841-kuraas-own-components-made-from-their-manifests.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
@@ -958,6 +960,7 @@ and [0586](0586-shapes.md).
 | [0841](0841-kuraas-own-components-made-from-their-manifests.md) | Kuraa's own components made from their manifests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md) |
 | [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) | Components with no workspace open, and Podman off until wanted | done |
 | [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done |
+| [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) | Part of a document replaced, and replies streamed | done |
 
 ## The desktop and phone apps
 

@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 412 left for later, in 351 records.
+325 not decided and 414 left for later, in 353 records.
 
-- [Writing in the editor](#writing-in-the-editor): 37
+- [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 152
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 108
 - [Identity, keys and permissions](#identity-keys-and-permissions): 71
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
-- [Components and the core](#components-and-the-core): 53
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
@@ -152,6 +152,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
 - Whether a rename in a folder kept by name should arrange the folder (above).
+
+### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
+
+*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
+
+- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
+
+*Later* ([Later](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#later)):
+
+- A component added from a git repository, its updates approved by hand (owner, 2026-12-18).
 
 ## Formats and files
 
@@ -2356,6 +2366,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What the editor and the bar show is read when a box is drawn and when the editor is opened.
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
 - The importers (Obsidian, Notion) still map their callouts to Quarto's five.
+
+### [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) Part of a document replaced, and replies streamed
+
+*Not decided* ([Not decided](0907-part-of-a-document-replaced-and-replies-streamed.md#not-decided)):
+
+- Whether a body may stream too (a recording sent as it is made).
+
+*Later* ([Later](0907-part-of-a-document-replaced-and-replies-streamed.md#later)):
+
+- An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument` covers those that don't.
 
 ## The desktop and phone apps
 

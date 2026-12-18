@@ -52,7 +52,7 @@ export async function quoteInOpenDocument(ctx: PageContext, q: Quotation): Promi
   const doc = lastQuotable;
   if (!doc) return false;
   // Opened again for this: its editor quotes where its cursor was as it closed, though opening it put its cursor (and
-  // the focus) at the start of its text (0641), which cursorOf would take as the person's.
+  // the focus) at the end of its text (0641, 0905), which cursorOf would take as the person's.
   const kept = cursors.get(doc);
   const since = registered;
   ctx.files.open(doc, undefined, { in: 'beside' });

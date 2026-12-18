@@ -19,8 +19,9 @@ export const POINTS = Object.freeze({
   // Its members are marked `@since page 6.1` from its first minor on. 6.0 (0434 §5): without `ctx.drag` (`kuraa.drag`),
   // `ctx.files` (`kuraa.page.files`) and `ctx.window` (`kuraa.page.window`), each a point of its own, and without the
   // window's ProseMirror view (`kuraa.prosemirror`); 5.0 served (SERVED), a component naming it given all of them as
-  // before (src/translate/kuraa-page-5.ts).
-  'kuraa.page': '6.0', // service point
+  // before (src/translate/kuraa-page-5.ts). 6.1: a route's reply streamed, read chunk by chunk as it comes (`ctx.route`
+  // of a route whose reply is `streamOf(…)`, 0907).
+  'kuraa.page': '6.1', // service point
   // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
   // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
@@ -83,8 +84,9 @@ export const POINTS = Object.freeze({
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
-  // component whose manifest names it.
-  'shell.document-surface': '1.0', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
+  // component whose manifest names it. 1.1: part of its text replaced, read and replaced in one step
+  // (`OpenDocument.replaceRange`, `replaceInDocument`, 0907).
+  'shell.document-surface': '1.1', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429). 1.2: one file edited alone told with it
   // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1.
   'shell.views': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.views())

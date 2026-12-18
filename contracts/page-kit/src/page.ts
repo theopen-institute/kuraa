@@ -449,7 +449,10 @@ export interface PageContext {
   settings: PageSettings;
   /**
    * One of its own routes on the host, typed from its definition (0417 §8: `defineRoute`): its params, query and body
-   * as the definition says, and a signal to stop it. Rejects with a RouteError (`code`, `message`, `status`).
+   * as the definition says, and a signal to stop it. Rejects with a RouteError (`code`, `message`, `status`). A route
+   * whose reply streams (`streamOf`, 0907, kuraa.page 6.1) answers with its chunks as they come, an AsyncIterable:
+   * `for await (const c of await ctx.route(ASK, { body, signal }))`; one that fails on the way throws its RouteError
+   * from the loop, and the signal aborted or the loop left stops it, the handler's signal aborted.
    */
   route<D extends RouteDef>(def: D, ...input: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>>;
   /**

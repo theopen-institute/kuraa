@@ -406,6 +406,15 @@ describe('the points’ fake contexts', () => {
     expect(fakeOpenDocument({ text: null }).replaceText('x')).toBe(false);
   });
 
+  it('an open document’s text replaced in part (0907): spliced at source positions, refused outside them', () => {
+    const open = fakeOpenDocument({ text: 'one two three' });
+    expect(open.replaceRange!(4, 7, '2')).toBe(true);
+    expect([open.text(), open.replaced]).toEqual(['one 2 three', ['one 2 three']]);
+    expect(() => open.replaceRange!(5, 99, 'x')).toThrow(RangeError);
+    expect(() => open.replaceRange!(3, 2, 'x')).toThrow(RangeError);
+    expect(fakeOpenDocument({ text: null }).replaceRange!(0, 0, 'x')).toBe(false);
+  });
+
   it('a view’s navigation: what the view does recorded, and done to the files', async () => {
     const navigation = fakeNavigation({ files: [{ path: 'a.md', type: 'pandoc-markdown', title: 'A' }] });
     navigation.open('a.md');

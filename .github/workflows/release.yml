@@ -600,8 +600,12 @@ jobs:
   # release that is not published (a build failed) sends nothing to TestFlight either.
   # Without the certificate in the environment's secrets, it sends nothing and says so. A re-run of a job that sent
   # the build is refused by App Store Connect (one build number, once): give the release a new version instead.
+  # Its condition says what it waits for: without one, GitHub's success() asks it of every job before it, publish's
+  # needs too, so a failed Kuraa Notes job (notes-mac, which publish waits for but goes on without) skipped it, and
+  # v0.33.2 reached TestFlight only by hand.
   ios:
     needs: [tag, publish]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.publish.result == 'success' }}
     environment:
       name: release
       deployment: false
@@ -1008,6 +1012,8 @@ jobs:
   # as the ios job (0758): it syncs through the same servers.
   notes-ios:
     needs: [tag, notes-draft, publish]
+    # What it waits for, said, as the ios job's: not every job before it, so notes-mac's failure does not skip it.
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.notes-draft.result == 'success' && needs.publish.result == 'success' }}
     environment:
       name: release
       deployment: false

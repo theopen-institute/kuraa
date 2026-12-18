@@ -394,7 +394,7 @@ export interface FakeOpenDocument extends OpenDocument {
   readonly commanded: string[];
   /** The components' commands done, `feature:id`, in order. */
   readonly ran: string[];
-  /** The texts it was made to read (`replaceText`), in order. */
+  /** The texts it was made to read (`replaceText`, and `replaceRange` as the whole text it made), in order. */
   readonly replaced: string[];
   /** How many times it was given the focus. */
   readonly focused: number;
@@ -440,6 +440,14 @@ export function fakeOpenDocument(o: FakeOpenDocumentOptions = {}): FakeOpenDocum
       now = { ...now, text };
       changed.tell();
       return true;
+    },
+    // Read and replaced in the one step, as a surface does (0907); its positions checked as page-kit's `splicedText`
+    // checks them (not imported: these fakes run against older page-kits too).
+    replaceRange: (from, to, text) => {
+      if (now.text === null) return false;
+      const t = now.text ?? '';
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > t.length) throw new RangeError(`${from}–${to} is not a range of the document's text (0–${t.length})`);
+      return doc.replaceText(t.slice(0, from) + text + t.slice(to));
     },
     focus: () => void (doc as { focused: number }).focused++,
     place: () => now.place ?? null,

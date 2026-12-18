@@ -19,7 +19,7 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -803,11 +803,18 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
-    // First opened with nothing of the kind, and no place to go back to: the cursor at the start of its text (0641).
+    // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
+    // shown from its top all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
     if (first && !back && !typingAt && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
-        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v, type);
+        if (v.isDestroyed || view.value !== v || revealAsked || !mayTakeFocus(focusAsOpening)) return;
+        cursorOnOpening(v, type);
+        const top = () => {
+          if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = 0;
+        };
+        top();
+        requestAnimationFrame(top);
       });
     }
     // The title and conflicts are read from the whole document: after it is on the screen.
@@ -1058,6 +1065,16 @@ const documentActions = {
     return true;
   },
   text: (): string | null => (view.value && !view.value.isDestroyed ? frame.type.serialize(view.value.state.doc) : null),
+  /**
+   * Put `text` in place of the source text from `from` to `to` (0907): read, spliced and replaced in this one step, so
+   * that nothing (another person's edit, arriving through the room) comes between the reading and the replacing. A
+   * RangeError for positions not within it.
+   */
+  replaceRange(from: number, to: number, text: string): boolean {
+    const now = documentActions.text();
+    if (now === null) return false;
+    return documentActions.replaceText(splicedText(now, from, to, text));
+  },
 };
 
 // What features put beside the text (0082): marks in the margin, at their lines, kept clear of each other. What can be
@@ -1389,6 +1406,7 @@ const openDocument: OpenDocument = markRaw({
   run: (feature: string, id: string) => runFeatureCommand(feature, id),
   text: () => documentActions.text(),
   replaceText: (text: string) => documentActions.replaceText(text),
+  replaceRange: (from: number, to: number, text: string) => documentActions.replaceRange(from, to, text),
   focus: () => liveView()?.focus(),
   place: () => placeNow() as unknown as Json | null,
 });

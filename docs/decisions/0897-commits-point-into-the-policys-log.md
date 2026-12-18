@@ -1,7 +1,7 @@
 ---
 status: proposed
 area: people
-changes: [0071, 0504, 0898]
+changes: [0071, 0504]
 ---
 # 0897 · Commits point into the policy's log
 

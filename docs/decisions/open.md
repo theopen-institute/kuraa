@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-317 not decided and 403 left for later, in 344 records.
-315 not decided and 404 left for later, in 344 records.
+318 not decided and 404 left for later, in 345 records.
 
 - [Writing in the editor](#writing-in-the-editor): 35
 - [Formats and files](#formats-and-files): 68
@@ -17,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 150
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 105
-- [Identity, keys and permissions](#identity-keys-and-permissions): 67
 - [Sync, history and backups](#sync-history-and-backups): 107
-- [Identity, keys and permissions](#identity-keys-and-permissions): 64
+- [Identity, keys and permissions](#identity-keys-and-permissions): 67
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37

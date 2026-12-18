@@ -172,28 +172,42 @@ const shownTitle = (view: EditorView) => {
 };
 
 /**
- * The cursor put in a document just opened (0641): at the start of its text, below its title and header, as a new
- * document's is (0303); never in the title, which a document is given as it is made (when it was made). A document with
- * nothing but its header has no text to put it in, the header's end being where typing is kept out: the paragraph its
- * placeholder offers is made, as a click there makes it. A document of a kind with no header: at its start.
+ * The cursor put in a document just opened (0641, 0905): at the end of its text, where writing goes on, the page shown
+ * from its top all the same (its caller keeps it there: nothing here scrolls); never in the title, which a document is
+ * given as it is made (when it was made). A document with nothing but its header has no text to put it in, the header's
+ * end being where typing is kept out: the paragraph its placeholder offers is made, as a click there makes it. A
+ * document of a kind with no header: at its end too.
  */
 export function cursorOnOpening(view: EditorView, type: DocumentType): void {
   const block = blockOf(type);
   if (!block) {
     // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
     view.focus();
-    view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
+    view.dispatch(view.state.tr.setSelection(atTextEnd(view.state.doc, 0)));
     return;
   }
   if (emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
-  toText(view, block);
+  toTextEnd(view, block);
 }
 
-/** To the text below the title: the cursor at its start. */
+/** The last place text can be typed, in a text block, not before `from`; else the first after it. */
+function atTextEnd(doc: PMNode, from: number): Selection {
+  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
+  return end && end.from >= from ? end : (Selection.findFrom(doc.resolve(from), 1) ?? Selection.atStart(doc));
+}
+
+/** To the text below the title, from the title (Return, Tab, ↓): the cursor at its start. */
 function toText(view: EditorView, block: DocumentHeaderBlock): void {
   const start = Selection.findFrom(view.state.doc.resolve(headerEnd(view.state.doc, block)), 1) ?? Selection.atStart(view.state.doc);
   view.focus();
   view.dispatch(view.state.tr.setSelection(start).scrollIntoView());
+}
+
+/** To the text below the title: the cursor at its end, not scrolled to. */
+function toTextEnd(view: EditorView, block: DocumentHeaderBlock): void {
+  const end = atTextEnd(view.state.doc, headerEnd(view.state.doc, block));
+  view.focus();
+  view.dispatch(view.state.tr.setSelection(end));
 }
 
 /**

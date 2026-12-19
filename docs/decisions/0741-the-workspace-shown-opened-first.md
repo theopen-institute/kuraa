@@ -5,6 +5,10 @@ changes: [0103]
 ---
 # 0741 · The workspace shown opened first, and read from disk as it opens
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0917](0917-the-other-workspaces-ready-as-they-open.md).
+<!-- /made -->
+
 > Changes [0103](0103-workspaces-out-of-cloud-folders.md), whose hub opened every workspace at once and handed on
 > nothing of one until it had opened.
 

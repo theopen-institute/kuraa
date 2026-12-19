@@ -5,6 +5,10 @@ changes: [0073, 0778]
 ---
 # 0914 · A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md).
+<!-- /made -->
+
 > Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and
 > [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,
 > as a state of the workspace its owner chooses, until the owner says sealing's ways are trusted on real devices.

@@ -7,6 +7,9 @@
 //
 //   pnpm kits                    into dist/kits/
 //   pnpm kits --out <folder>     into that folder (an author's, beside their component)
+//   pnpm kits --release <tag>    as a release carries them (0928): the checkout must be that tag, with nothing changed;
+//                                component-test with every platform's libgit2, pinned; and kits.txt beside them, each
+//                                file's address in that release, a line each, for `npm install $(curl … kits.txt)`
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -58,7 +61,7 @@ const short = (name) => name.replace(/^@kuraa-writer\//, '');
  * The packages built and packed into `into` (made where it is not there): every one an author installs, or those
  * `only` names (`host-kit`, or `@kuraa-writer/host-kit`). Each one's file and version, by name.
  */
-export function packKits(into, { only } = {}) {
+export function packKits(into, { only, release = false } = {}) {
   const all = kitPackages();
   const names = only ? only.map((n) => (n.startsWith('@') ? n : `@kuraa-writer/${n}`)) : all;
   for (const n of names) if (!all.includes(n)) throw new Error(`${n} is not among the kits (${all.map(short).join(', ')})`);
@@ -66,7 +69,7 @@ export function packKits(into, { only } = {}) {
   return withKitsBuilt(() => {
     const contracts = names.filter((n) => n !== COMPONENT_TEST);
     if (contracts.length) execFileSync('pnpm', [...contracts.flatMap((n) => ['--filter', n]), 'build'], { cwd: ROOT, stdio: 'pipe' });
-    if (names.includes(COMPONENT_TEST)) execFileSync('pnpm', ['build'], { cwd: packageDir(COMPONENT_TEST), stdio: 'pipe' });
+    if (names.includes(COMPONENT_TEST)) execFileSync('pnpm', ['build'], { cwd: packageDir(COMPONENT_TEST), stdio: 'pipe', env: { ...process.env, ...(release ? { KURAA_KIT_RELEASE: '1' } : {}) } });
     const out = {};
     for (const n of names) {
       const dir = packageDir(n);
@@ -93,18 +96,34 @@ function commitOf() {
   }
 }
 
+/** Where a release's files are downloaded from: this repository's, or the one GitHub's runner names. */
+export const releaseDownloads = (tag, repository = process.env.GITHUB_REPOSITORY || 'theopen-institute/kuraa') => `https://github.com/${repository}/releases/download/${tag}`;
+
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at >= 0 ? process.argv[at + 1] ?? null : null;
+};
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const at = process.argv.indexOf('--out');
-  const into = resolve(at >= 0 && process.argv[at + 1] ? process.argv[at + 1] : join(ROOT, 'dist/kits'));
+  const into = resolve(option('--out') ?? join(ROOT, 'dist/kits'));
+  const release = option('--release');
+  if (release) {
+    const from = commitOf();
+    if (from.tag !== release || from.changed !== false) {
+      console.error(`pnpm kits --release ${release}: the checkout is ${from.tag ?? from.commit ?? 'not a git checkout'}${from.changed ? ', with changes not committed' : ''}, not the tag ${release} as it is`);
+      process.exit(1);
+    }
+  }
   // A folder of these alone: what an earlier packing left is taken away, so that `npm install <folder>/*.tgz` takes
   // only this commit's.
   mkdirSync(into, { recursive: true });
-  for (const f of readdirSync(into)) if (/^kuraa-writer-.+\.tgz$/.test(f) || f === 'kits.json') rmSync(join(into, f));
+  for (const f of readdirSync(into)) if (/^kuraa-writer-.+\.tgz$/.test(f) || f === 'kits.json' || f === 'kits.txt') rmSync(join(into, f));
   console.log(`Building and packing ${kitPackages().length} packages…`);
-  const packed = packKits(into);
+  const packed = packKits(into, { release: !!release });
   const from = commitOf();
   writeFileSync(join(into, 'kits.json'), `${JSON.stringify({ ...from, packages: packed }, null, 2)}\n`);
+  if (release) writeFileSync(join(into, 'kits.txt'), Object.values(packed).map((p) => `${releaseDownloads(release)}/${p.file}\n`).join(''));
   console.log(`\nInto ${into}${from.tag ? `, from ${from.tag}` : from.commit ? `, from ${from.commit.slice(0, 9)}` : ''}${from.changed ? ' (with changes not committed)' : ''}:`);
   for (const [n, p] of Object.entries(packed)) console.log(`  ${n} ${p.version}`);
-  console.log(`\nIn your component: npm install --save-dev ${join(into, '*.tgz')}`);
+  console.log(release ? `\nkits.txt: each file's address in ${release}` : `\nIn your component: npm install --save-dev ${join(into, '*.tgz')}`);
 }

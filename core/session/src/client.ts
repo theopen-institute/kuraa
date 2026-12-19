@@ -106,7 +106,7 @@ export interface RoomConnection {
   setUser(user: PresenceUser): void;
   /**
    * Try to connect again now, rather than after the wait between attempts (Try again, while offline; the page back to
-   * the front). `stale`: a connection that says it is open is not believed either (0939: the page was away long enough
+   * the front). `stale`: a connection that says it is open is not believed either (0943: the page was away long enough
    * for it to have died without a word), and made anew; the room syncs again as it joins, so nothing typed is lost.
    */
   reconnect(o?: { stale?: boolean }): void;

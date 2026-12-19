@@ -140,7 +140,7 @@ class KuraaPlugin: Plugin {
    */
   private func lookAtPage() {
     guard let view, let page, !view.isLoading else { return }
-    // Its connections to the host made anew at once (0939): the host was suspended, and what the page held open to it
+    // Its connections to the host made anew at once (0943): the host was suspended, and what the page held open to it
     // may have died without a word; the page would otherwise wait out its tries, saying it is offline meanwhile.
     view.evaluateJavaScript("window.dispatchEvent(new Event('kuraa:back'))", completionHandler: nil)
     // Drawn: something to see or press in the app's root (the tester's blank window had not even the sidebar's button).

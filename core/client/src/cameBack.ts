@@ -1,4 +1,4 @@
-// The page come back to the front (0939): its connections to the host tried again at once, not at the end of the wait
+// The page come back to the front (0943): its connections to the host tried again at once, not at the end of the wait
 // their tries had grown to while it was hidden; and where it was hidden long enough for them to have died without a
 // word (an app on a phone, suspended with its page: the host's end gone, the page's never told), made anew. Said by
 // the page's own visibility, and by the app around it, which knows its host was suspended (iOS: `kuraa:back`).

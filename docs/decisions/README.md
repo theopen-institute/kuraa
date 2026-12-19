@@ -937,7 +937,7 @@ and [0586](0586-shapes.md).
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0906](0906-callout-kinds-components-add.md) |
 | [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md) | The host's checks, and small parts, from libraries | done |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md) |
-| [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0939](0939-the-page-reconnects-as-it-comes-back.md) |
+| [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0943](0943-the-page-reconnects-as-it-comes-back.md) |
 | [0211](0211-templates.md) | Templates | in progress |
 | [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done |
 | [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md), [0852](0852-a-releases-files-named-one-way.md) |
@@ -1014,7 +1014,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0262](0262-release-notes-shown-in-the-app.md) | Release notes shown in the app | done; changed by [0296](0296-an-update-catches-up.md) |
 | [0275](0275-kuraa-on-ios-a-first-app.md) | Kuraa on iOS, a first app | done |
 | [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) | A smaller code update and a steadier shell | done |
-| [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) | Kuraa on an iPhone, and in TestFlight | done; changed by [0360](0360-every-transport-let-go-in-the-background.md), [0939](0939-the-page-reconnects-as-it-comes-back.md) |
+| [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) | Kuraa on an iPhone, and in TestFlight | done; changed by [0360](0360-every-transport-let-go-in-the-background.md), [0943](0943-the-page-reconnects-as-it-comes-back.md) |
 | [0293](0293-an-update-that-leaves-a-server-behind.md) | The app warns before an update that leaves a server behind | done; changed by [0937](0937-a-testers-seventh-round.md) |
 | [0294](0294-the-page-at-a-phones-width.md) | The page at a phone's width | done |
 | [0296](0296-an-update-catches-up.md) | An update catches up, and shows every release's notes | done |
@@ -1057,7 +1057,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 | [0909](0909-the-workspaces-in-the-go-menu.md) | The workspaces in the Go menu | done |
 | [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done |
-| [0939](0939-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done |
+| [0943](0943-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done |
 
 ## How Kuraa is made
 

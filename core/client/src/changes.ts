@@ -107,7 +107,7 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
     connect();
   };
   globalThis.addEventListener?.('online', online);
-  // Back to the front (0939): at once too; and where it was away long enough for its socket to have died without a
+  // Back to the front (0943): at once too; and where it was away long enough for its socket to have died without a
   // word (a phone's app suspended), that socket let go of and another made, not waited on until it is quiet too long.
   const stopBack = onCameBack((stale) => {
     if (stopped) return;

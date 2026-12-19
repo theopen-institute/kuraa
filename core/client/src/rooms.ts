@@ -423,7 +423,7 @@ export function useRooms(ctx: RoomsContext) {
   watch(() => state.settings.value.token, () => {
     for (const r of [...open]) r.retoken();
   });
-  // Back to the front (0939): every room connected again now, not at the end of the wait its tries grew to meanwhile.
+  // Back to the front (0943): every room connected again now, not at the end of the wait its tries grew to meanwhile.
   onScopeDispose(onCameBack((stale) => {
     for (const r of open) r.reconnect({ stale });
   }));

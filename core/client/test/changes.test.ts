@@ -113,7 +113,7 @@ describe('following the change feed', () => {
   });
 });
 
-describe('the page come back to the front (0939)', () => {
+describe('the page come back to the front (0943)', () => {
   let page: EventTarget & { hidden: boolean };
   let win: EventTarget;
   let follow: typeof followChanges;

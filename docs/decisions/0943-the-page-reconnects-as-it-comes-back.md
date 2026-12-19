@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0204, 0291]
 ---
-# 0939 · The page reconnects as it comes back to the front
+# 0943 · The page reconnects as it comes back to the front
 
 > Changes [0204](0204-a-change-feed-for-every-page.md), whose feed came again only at the end of its wait, and
 > [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), whose app looked at its page on coming back but left its

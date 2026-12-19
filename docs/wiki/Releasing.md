@@ -60,7 +60,7 @@ component-test carry no point and are versioned by hand. Nothing is published to
 carries them, packed at its tag (`pnpm kits --release <tag>`: component-test with every platform's pinned libgit2), with
 `kits.json` and `kits.txt` (each file's address in the release), added to the draft by the release's `kits` job, which
 publish waits for ([0926](../decisions/0926-the-kits-from-kuraas-source.md),
-[0927](../decisions/0927-the-kits-in-each-release.md)). An author installs them with
+[0928](../decisions/0928-the-kits-in-each-release.md)). An author installs them with
 `npm install --save-dev $(curl -fsSL …/releases/download/<tag>/kits.txt)`.
 
 The kits are held to the last release's ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7):

@@ -3,7 +3,7 @@ status: done
 area: components
 changes: [0926]
 ---
-# 0927 · The kits in each release
+# 0928 · The kits in each release
 
 **Status: decided by the owner (2026-12-19); built.** Told that `pnpm kits` (0926) still needed a clone of Kuraa, and
 that an author's `package.json` would name files on their own disk, the owner: *"attach the kits to each release"*.

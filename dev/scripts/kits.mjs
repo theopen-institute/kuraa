@@ -7,7 +7,7 @@
 //
 //   pnpm kits                    into dist/kits/
 //   pnpm kits --out <folder>     into that folder (an author's, beside their component)
-//   pnpm kits --release <tag>    as a release carries them (0927): the checkout must be that tag, with nothing changed;
+//   pnpm kits --release <tag>    as a release carries them (0928): the checkout must be that tag, with nothing changed;
 //                                component-test with every platform's libgit2, pinned; and kits.txt beside them, each
 //                                file's address in that release, a line each, for `npm install $(curl … kits.txt)`
 import { execFileSync } from 'node:child_process';

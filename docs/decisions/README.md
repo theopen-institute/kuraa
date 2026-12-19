@@ -977,8 +977,8 @@ and [0586](0586-shapes.md).
 | [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done |
 | [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) | Part of a document replaced, and replies streamed | done |
 | [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done |
-| [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0927](0927-the-kits-in-each-release.md) |
-| [0927](0927-the-kits-in-each-release.md) | The kits in each release | done |
+| [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
+| [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
 
 ## The desktop and phone apps
 

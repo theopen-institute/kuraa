@@ -25,7 +25,7 @@
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
 #   kits    the kits a component's author installs, packed as npm would serve
-#           them (pnpm kits --release, 0926, 0927), with kits.json and kits.txt
+#           them (pnpm kits --release, 0926, 0928), with kits.json and kits.txt
 #           (each file's address here), added to the draft
 #   ios     the iOS app, archived, signed for the App Store and sent to App Store
 #           Connect for TestFlight (0308), once publish has published the release
@@ -592,7 +592,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" server/kuraa-server-*.tar.gz*
 
-  # The kits (0927): every package a component's author installs (the contracts and component-test), packed at the tag
+  # The kits (0928): every package a component's author installs (the contracts and component-test), packed at the tag
   # as npm would serve them (pnpm kits, 0926), component-test with every platform's libgit2 as pinned; with kits.json
   # (the commit, the tag, each package's version) and kits.txt (each file's address in this release), so that an author
   # installs them with no clone of Kuraa until they are on npm. Needed by publish: a release carries its kits, and a

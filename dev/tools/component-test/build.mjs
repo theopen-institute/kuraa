@@ -11,7 +11,7 @@
 //
 // libgit2, the host's only git (0346), is carried beside the bundle where a shipped host has it (native/<platform>-<arch>/
 // es-git.node, as core/git-native/build/carry.mjs puts it for the app and the server): this computer's, the one this
-// checkout's host uses; in the kit a release carries (KURAA_KIT_RELEASE=1, pnpm kits --release: 0927), each platform's
+// checkout's host uses; in the kit a release carries (KURAA_KIT_RELEASE=1, pnpm kits --release: 0928), each platform's
 // from the pinned libgit2 release, fetched and checked as the server's build does, as its authors build on any of them.
 //
 // The host's own files read at run time (its font for what it draws into PDFs) are beside the bundle, as in the app.

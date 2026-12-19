@@ -6,7 +6,7 @@ changes: [0196]
 # 0926 · The kits from Kuraa's source, until they are on npm
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0927](0927-the-kits-in-each-release.md).
+> Changed by [0928](0928-the-kits-in-each-release.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19); built.** Asked what publishing the contracts to npm would give over

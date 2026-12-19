@@ -13,7 +13,7 @@ why, is [decision 0196](../../../docs/decisions/0196-components-from-elsewhere.m
    a component from elsewhere may not take one.
 3. Take the four `workspace:*` lines out of its `devDependencies`, and install the kits: they are not on npm yet, so
    each Kuraa release carries them, packed as npm will serve them
-   ([0927](../../../docs/decisions/0927-the-kits-in-each-release.md)), with `kits.txt` listing their addresses there.
+   ([0928](../../../docs/decisions/0928-the-kits-in-each-release.md)), with `kits.txt` listing their addresses there.
    From the release your component is for:
 
    ```sh

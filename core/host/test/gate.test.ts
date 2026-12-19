@@ -85,7 +85,7 @@ describe('the gate, step 4', () => {
     void unsigned;
   });
 
-  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0898), or what it holds already (0934)', async () => {
+  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0898), or what it holds already (0935)', async () => {
     const r = repo();
     const p = policy();
     const heads = [...p.known].slice(-1);
@@ -96,7 +96,7 @@ describe('the gate, step 4', () => {
       writeFileSync(join(r.dir, path), text);
       return commitSigned(r.git, [path], line(`Change ${path}`), ada.key, join(r.dir, '.git', 'tmp'));
     };
-    // Work arriving from another device: on none of this device's branches while it is judged (0934: what they hold
+    // Work arriving from another device: on none of this device's branches while it is judged (0935: what they hold
     // already is waited for no more), as fetched work is.
     const arriving = async <T>(fn: () => Promise<T>): Promise<T> => {
       const tip = run(r.dir, 'rev-parse', 'HEAD');
@@ -115,7 +115,7 @@ describe('the gate, step 4', () => {
       expect((await gate(r.git, null, before, p)).waitFor).toEqual([...gone].sort());
     });
     // Held here already, on a branch of this device's (another branch's, merged into it long since): nothing waited for
-    // (0934; Field Notes on the iPhone, 2026-12-19).
+    // (0935; Field Notes on the iPhone, 2026-12-19).
     expect(await policyWaits(r.git, null, before, p.known)).toEqual([]);
     expect((await gate(r.git, null, before, p)).waitFor).toEqual([]);
     // Since the start: Ada's work on top of it, under the policy as this device holds it.

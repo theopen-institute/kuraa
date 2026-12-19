@@ -130,7 +130,7 @@ export async function policyWaits(git: Repository, ours: string | null, theirs: 
 }
 
 /**
- * What this device holds already, to wait for nothing a commit of it names (0934): `ours`, and the tips of its own
+ * What this device holds already, to wait for nothing a commit of it names (0935): `ours`, and the tips of its own
  * branches and spaces. Each was taken here (judged then) or made here. A branch this device holds none of by its name,
  * merged long since into one it holds, was otherwise read from its first commit, and waited for operations named before
  * a fresh start (0712) that no device holds (Field Notes on the iPhone, 2026-12-19).

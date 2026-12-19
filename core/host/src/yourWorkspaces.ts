@@ -260,7 +260,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
   }
   // Said again once a day (0464): one due takes along every holder of this computer's said more than half a day ago, so
   // they fall due together, in one write, not one write for each workspace this computer holds, each at its own hour
-  // (0934; a commit each, all day, on each computer).
+  // (0935; a commit each, all day, on each computer).
   const due = held.some((h) => {
     const mine = stored[h.workspace.id]?.holders.find((x) => x.key === h.key);
     return !!mine && at - mine.at >= HOLDER_REFRESH_MS;
@@ -283,7 +283,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     }
     const key = ring(keys)[0]!;
     const now = openedBy(keys, id, s);
-    // Why it is written again, by field, never what they say (0934): two computers of yours that see a workspace
+    // Why it is written again, by field, never what they say (0935): two computers of yours that see a workspace
     // differently write its entry by turns, each as it reads the other's.
     if (now && o.why) {
       const differs = now.now ? entryDiffers(now.entry, h) : ['sealed with a key before the one now'];

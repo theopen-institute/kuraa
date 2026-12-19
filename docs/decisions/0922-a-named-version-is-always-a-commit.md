@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0026]
 ---
-# 0921 · A named version is always a commit
+# 0922 · A named version is always a commit
 
 > Changes [0026](0026-commit-messages-and-history.md), whose named versions were commits only where something had
 > changed since the last save.

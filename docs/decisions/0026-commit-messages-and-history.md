@@ -5,7 +5,7 @@ area: sync
 # 0026 · Automatic commits say what changed; history groups them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) and [0921](0921-a-named-version-is-always-a-commit.md).
+> Changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) and [0922](0922-a-named-version-is-always-a-commit.md).
 <!-- /made -->
 
 The host commits often: 30 seconds after the last edit, at least every 5 minutes while editing

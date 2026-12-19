@@ -363,7 +363,7 @@ describe('host', () => {
     expect(res.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Draft for review');
 
-    // Named after the autosave took every edit (0921): still a commit of its own, by its name, at the state it names.
+    // Named after the autosave took every edit (0922): still a commit of its own, by its name, at the state it names.
     a.write(insertAt(a.read(), 'Light rain', 'v3 '));
     await until(() => git(dir, 'log', '-1', '--format=%B').includes('Kuraa-Kind: autosave') && git(dir, 'show', 'HEAD:notes.md').includes('v3 '), 15_000, 'autosave');
     const saved = git(dir, 'rev-parse', 'HEAD').trim();

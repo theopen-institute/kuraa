@@ -96,7 +96,7 @@ export class Committer {
    * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
-   * `always`: made even where nothing changed since the last commit (a named version, 0921), so it is in the history.
+   * `always`: made even where nothing changed since the last commit (a named version, 0922), so it is in the history.
    */
   async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.

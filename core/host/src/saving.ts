@@ -230,7 +230,7 @@ export class Saving {
     const companions = [...rec.companions];
     const people = [...rec.contributors.values()];
     const extra = message === undefined ? [AUTOSAVE_TRAILER] : [];
-    // A named version is a commit of its own, even where the autosave took every edit before it (0921): History shows
+    // A named version is a commit of its own, even where the autosave took every edit before it (0922): History shows
     // it by its name, at the state it names, and nothing already made is rewritten (0026).
     const always = message !== undefined;
     let committed: string | null;

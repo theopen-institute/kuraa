@@ -517,7 +517,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 |---|---|---|
 | [0007](0007-history-paths.md) | History entries carry the file's path at that commit | done |
 | [0025](0025-merging.md) | Merges read documents, and keep conflicts in them | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md) |
-| [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md), [0921](0921-a-named-version-is-always-a-commit.md) |
+| [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md), [0922](0922-a-named-version-is-always-a-commit.md) |
 | [0027](0027-room-seeds.md) | Rooms start from the file's git blob, the same way everywhere | done; changed by [0077](0077-one-leader-per-room.md) |
 | [0028](0028-peers.md) | Devices of one workspace sync with each other, without a server | done; changed by [0049](0049-joining-on-slow-networks.md), [0050](0050-networking-review.md), [0071](0071-network-review.md), [0077](0077-one-leader-per-room.md) |
 | [0036](0036-backups.md) | Backups: git servers pushed to, and nothing more | replaced by [0039](0039-online-copy.md) |
@@ -651,7 +651,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done |
 | [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done |
-| [0921](0921-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
+| [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 
 ## Identity, keys and permissions
 

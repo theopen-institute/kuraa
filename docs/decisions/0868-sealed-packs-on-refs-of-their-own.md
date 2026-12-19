@@ -421,6 +421,12 @@ others; step 7 ends the trial.
    taken as that whole pack would be; one no newer is a fork (item 8), refused, its numbers and first commit said. A tip
    refused for what it is (a fork, or a commit not a sealed pack of that device) is fetched no more while the app runs;
    one refused for whose it is, the room, or a fetch broken off is asked again.
+   On v0.33.3 (the same evening), a copy of App Testing from You on the phone, the Mac closed: it reached the server at
+   once (0789, step 6), and was turned away there, "not in this workspace", for as long as it tried. A copy is a new
+   device key of its person, signing with their key; all it has to show is its word that it signs with that key, as the
+   person's vouch for the key is known already. The server weighs what a device not known sends only where it could show
+   it is in (`mayProve`): a vouch new to it, a server's key, a link's join; not a person's key it holds a vouch for.
+   Mended: that too is weighed, and weighed in full as any proof is.
 7. **The trial ended**, by the end set in *Tried first* (item 5): sealed refs made the one way, or taken out. Made the
    one way, every workspace is **carried over**:
    - **each device on its own** writes a whole pack (item 7) of each space it reads as the first commit of its ref,

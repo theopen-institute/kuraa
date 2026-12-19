@@ -908,7 +908,7 @@ test('PDFs dropped on a tablet’s folder in the Devices view added there (0720)
 
     // Off: nothing added, and where to switch it on said.
     await dropFiles(books, [pdf]);
-    await expect(page.getByTestId('notice')).toContainText('add files');
+    await expect(page.getByTestId('notice')).toContainText('turn on Change it from Kuraa');
     expect(ADDED).toEqual([]);
 
     // On: a PDF added in Books, named without its extension, Books opened to show it; a text file not sent, said; a

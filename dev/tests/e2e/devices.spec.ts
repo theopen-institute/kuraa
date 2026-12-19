@@ -133,7 +133,7 @@ test('people on two devices edit one document; a member made owner renames their
     // On Bo's device: a member, he may not invite or remove anyone, nor say Ada's computers are lost.
     await openSettings(bo);
     await bo.getByTestId('settings-tab-workspace').click();
-    await expect(bo.getByTestId('not-admin')).toContainText('Only the workspace’s admins');
+    await expect(bo.getByTestId('not-admin')).toContainText('Only admins');
     await expect(bo.getByTestId('invite-button')).toHaveCount(0);
     await bo.getByTestId('person:Ada').click();
     await expect(bo.getByTestId('member-remove')).toHaveCount(0);
@@ -245,7 +245,7 @@ test('a member leaves the workspace from its settings: taken out, everyone told;
     await expect(ada.getByTestId('menu-leave-workspace')).toBeVisible();
     // Bo leaves: asked first, then taken out; his device says so, and Ada's list no longer has him.
     await bo.getByTestId('menu-leave-workspace').click();
-    await expect(bo.getByTestId('ask')).toContainText('everyone is told');
+    await expect(bo.getByTestId('ask')).toContainText('Everyone in it is told');
     await bo.getByTestId('ask').getByRole('button', { name: 'Leave' }).click();
     await expect(bo.getByTestId('device-removed')).toBeVisible({ timeout: 20_000 });
     await expect(bo.getByTestId('menu-leave-workspace')).toHaveCount(0);

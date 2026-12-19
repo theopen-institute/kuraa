@@ -173,7 +173,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     const shown = dialog.getByTestId('add-workspace-progress');
     await expect(shown).toContainText('Looking for a computer with the workspace…');
     status = { step: 'looking', slowNetwork: true };
-    await expect(dialog.getByTestId('add-workspace-slow')).toContainText('take a few tries');
+    await expect(dialog.getByTestId('add-workspace-slow')).toContainText('take a minute or two');
     status = { step: 'copying', slowNetwork: false, from: 'bo' };
     await expect(shown).toContainText('Copying the workspace from bo…');
     await expect(dialog.getByTestId('add-workspace-slow')).toHaveCount(0);
@@ -685,7 +685,7 @@ test('a workspace in a folder a cloud service keeps is said to be, and moved out
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('workspace-name')).toHaveText('notes');
     const notice = page.getByTestId('notice');
-    await expect(notice).toContainText('in a folder Dropbox syncs');
+    await expect(notice).toContainText('in a Dropbox folder');
     await notice.getByTestId('move-out-of-cloud').click();
     await expect(page.getByTestId('ask')).toContainText(`into ${root}`);
     await page.getByTestId('ask').getByRole('button', { name: 'Move', exact: true }).click();

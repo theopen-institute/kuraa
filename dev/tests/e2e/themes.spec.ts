@@ -113,7 +113,7 @@ test('a theme based on another (0566): Edit… on a host’s theme makes one of 
     await expect(theme.getByTestId('theme-edit-copy')).toHaveAttribute('title', 'Edit a copy of Sepia');
     await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
-    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('Sepia can’t be changed, so this is a theme of your own based on it.');
+    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('This is your own theme, based on Sepia.');
     await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
     await expect(editor.getByTestId('theme-editor-changes')).toHaveText('The same as Sepia.');
     await expect(editor.getByTestId('theme-editor-reset-bg')).toBeDisabled();

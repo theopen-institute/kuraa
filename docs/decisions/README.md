@@ -50,7 +50,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 138 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 149 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 55 records, 4 replaced
-- [Components and the core](#components-and-the-core): 70 records, 4 replaced
+- [Components and the core](#components-and-the-core): 71 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
 - [How Kuraa is made](#how-kuraa-is-made): 57 records
 - [Open](#open): 55 records proposed, decided or in progress
@@ -977,7 +977,8 @@ and [0586](0586-shapes.md).
 | [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done |
 | [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) | Part of a document replaced, and replies streamed | done |
 | [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done |
-| [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done |
+| [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
+| [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
 
 ## The desktop and phone apps
 

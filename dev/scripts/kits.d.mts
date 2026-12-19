@@ -10,4 +10,7 @@ export declare function kitPackages(): string[];
 export declare function withKitsBuilt<T>(work: () => T): T;
 
 /** The packages built and packed into `into`: every one an author installs, or those `only` names. Each one's file and version, by name. */
-export declare function packKits(into: string, o?: { only?: string[] }): Record<string, { file: string; version: string }>;
+export declare function packKits(into: string, o?: { only?: string[]; release?: boolean }): Record<string, { file: string; version: string }>;
+
+/** Where a release's files are downloaded from. */
+export declare function releaseDownloads(tag: string, repository?: string): string;

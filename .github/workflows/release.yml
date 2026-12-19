@@ -24,6 +24,9 @@
 #           shows: 0262)
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
+#   kits    the kits a component's author installs, packed as npm would serve
+#           them (pnpm kits --release, 0926, 0928), with kits.json and kits.txt
+#           (each file's address here), added to the draft
 #   ios     the iOS app, archived, signed for the App Store and sent to App Store
 #           Connect for TestFlight (0308), once publish has published the release
 #           (0758): no iPhone runs a version before servers can update to it;
@@ -589,6 +592,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" server/kuraa-server-*.tar.gz*
 
+  # The kits (0928): every package a component's author installs (the contracts and component-test), packed at the tag
+  # as npm would serve them (pnpm kits, 0926), component-test with every platform's libgit2 as pinned; with kits.json
+  # (the commit, the tag, each package's version) and kits.txt (each file's address in this release), so that an author
+  # installs them with no clone of Kuraa until they are on npm. Needed by publish: a release carries its kits, and a
+  # published release takes no file. The token that adds them is given only to the step that does (0136).
+  kits:
+    needs: [tag, draft]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write
+      deployments: write
+    steps:
+      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
+      # rather than left a failure until publish (or failed) says otherwise.
+      - name: The release's deployment, in progress again
+        if: github.run_attempt > 1
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The kits, packed
+        run: pnpm kits --release "$TAG" --out kits
+      - name: Add them to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kits/*.tgz kits/kits.json kits/kits.txt
+
   # The iOS app (apps/ios, 0275, 0291), archived for the App Store and sent to App Store Connect, where TestFlight takes
   # it (0308): the release's version, its build number the release commit's count of commits (a whole clone, not a
   # shallow one). Signed by hand with the team's Apple Distribution certificate, in a keychain of the job's own, and the
@@ -723,8 +768,8 @@ jobs:
   # among its needs so that its release, and its appcast, are ready before Kuraa's is published, and are not what holds
   # it back.
   publish:
-    needs: [tag, draft, build, manifests, server-sign, notes, notes-draft, notes-mac]
-    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.build.result == 'success' && needs.manifests.result == 'success' && needs.server-sign.result == 'success' }}
+    needs: [tag, draft, build, manifests, server-sign, kits, notes, notes-draft, notes-mac]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.build.result == 'success' && needs.manifests.result == 'success' && needs.server-sign.result == 'success' && needs.kits.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -1114,7 +1159,7 @@ jobs:
   # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft). Kuraa
   # Notes' jobs are not among those: a failure of theirs leaves Kuraa's release as it is.
   failed:
-    needs: [tag, draft, build, manifests, server-key, server, server-sign, publish]
+    needs: [tag, draft, build, manifests, server-key, server, server-sign, kits, publish]
     if: always() && needs.draft.outputs.deployment != '' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     env:

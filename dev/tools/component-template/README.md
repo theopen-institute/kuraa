@@ -11,22 +11,21 @@ why, is [decision 0196](../../../docs/decisions/0196-components-from-elsewhere.m
 2. In `package.json`, give it your own name, and an id with **your publisher's name** first: `"id": "acme.wordcount"`
    in its `kuraa` manifest, and the same id in `src/host.ts` and `src/client.ts`. Kuraa's own ids are single words;
    a component from elsewhere may not take one.
-3. Take the four `workspace:*` lines out of its `devDependencies`, and install the kits from Kuraa's source
-   ([0926](../../../docs/decisions/0926-the-kits-from-kuraas-source.md)): they are not on npm yet. In a clone of Kuraa,
-   at the release you build for, pack them, then install them in your component:
+3. Take the four `workspace:*` lines out of its `devDependencies`, and install the kits: they are not on npm yet, so
+   each Kuraa release carries them, packed as npm will serve them
+   ([0928](../../../docs/decisions/0928-the-kits-in-each-release.md)), with `kits.txt` listing their addresses there.
+   From the release your component is for:
 
    ```sh
-   git clone https://github.com/theopen-institute/kuraa && cd kuraa
-   git checkout v0.34.0          # the release your component is for
-   pnpm install
-   pnpm kits --out ../kuraa-kits # every kit, as npm would serve it, and kits.json saying from which commit
-   cd ../my-component
-   npm install --save-dev ../kuraa-kits/*.tgz vitest
+   npm install --save-dev $(curl -fsSL https://github.com/theopen-institute/kuraa/releases/download/v0.35.0/kits.txt) vitest
    ```
 
-   Your `package.json` then names each kit by its file. Once they are on npm, the same packages at the same versions,
-   install them from there instead (`npm install --save-dev @kuraa-writer/host-kit@2.7.0 …`): nothing in your code
-   changes.
+   Your `package.json` then names each kit by its address in that release, so anyone who clones your component (and
+   its CI) installs the same. A release before the first that carries them, or a commit between releases: pack them
+   from a clone of Kuraa at that commit, `pnpm kits --out ../kuraa-kits`, and `npm install --save-dev
+   ../kuraa-kits/*.tgz vitest` ([0926](../../../docs/decisions/0926-the-kits-from-kuraas-source.md)). Once the kits
+   are on npm, the same packages at the same versions, install them from there instead (`npm install --save-dev
+   @kuraa-writer/host-kit@2.7.0 …`): nothing in your code changes.
 4. Set its `test` script to `vitest run` (the one here runs inside Kuraa's repository), then `npm run build` and
    `npm test`.
 

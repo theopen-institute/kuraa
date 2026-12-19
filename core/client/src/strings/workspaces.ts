@@ -196,7 +196,7 @@ export const workspacesStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
     newer: (device: string) => `${device} runs a newer version of Kuraa, so this device can’t sync with it until you update Kuraa here.`,
     older: (device: string) => `${device} runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there.`,
-    /** A server (0922): said as one, and whose it is to update. */
+    /** A server (0923): said as one, and whose it is to update. */
     serverOlder: (server: string) => `The server ${server} runs an older version of Kuraa, so this device can’t sync with it until whoever runs the server updates it.`,
     /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
     /** The server, not a person's device on it (0920): said as what keeps the workspace. */

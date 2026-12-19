@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0078, 0504, 0744, 0754, 0876]
 ---
-# 0922 · Health said plainly
+# 0923 · Health said plainly
 
 **Status: asked for by the owner (2026-12-19), from Health as it showed on one of their workspaces; built.** *"These
 'health' messages are completely incoherent. They need to say more clearly what's going on."* The tile read:

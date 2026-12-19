@@ -47,7 +47,7 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ rules }), NOW)).toEqual([
       { level: 'failing', text: rules.clashes[0]!.words },
       { level: 'failing', text: rules.clashes[1]!.words, redo: rules.clashes[1]!.lost },
-      // A join made again is said by what it does (0922).
+      // A join made again is said by what it does (0923).
       { level: 'failing', text: rules.clashes[2]!.words, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
     ]);
   });
@@ -73,7 +73,7 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 400 }) }), NOW)).toEqual([]);
   });
 
-  it('says what could not be brought up to this version as a delayed line, and not what was (0754, 0922)', () => {
+  it('says what could not be brought up to this version as a delayed line, and not what was (0754, 0923)', () => {
     const carries = [
       { id: 'a', record: '0750', what: 'its base begun', at: NOW, carried: true },
       { id: 'b', record: '0753', what: 'its keys named', at: NOW, carried: false, why: 'the disk is full' },

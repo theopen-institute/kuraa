@@ -171,7 +171,7 @@ place once it is placed. Going through it, every device does the same:
    why (its maker was no longer an admin, the person it took out was already out, the link was revoked or
    used, …), and listed in Workspace settings' **Health**, for its owner and admins
    ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)), which says it in plain words
-   ([0922](../decisions/0922-health-said-plainly.md)): "You took Bo out, but it didn't go through: they had already
+   ([0923](../decisions/0923-health-said-plainly.md)): "You took Bo out, but it didn't go through: they had already
    left the workspace." Whoever may can **Make it again**: the same change, made now, so it falls after both and
    counts; a join is made again as a grant of its place, its button saying so ("Let Mateo change things"). Not said at all once what it would have done holds (someone
    taken out who is out now, a join or grant whose person is in the group now, a link unlinked, a key dropped):

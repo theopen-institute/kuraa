@@ -6,7 +6,7 @@
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
 // could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
 // (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). What did carry it
-// is not said: nothing is wrong there (0922). Nothing here is kept or watched: read again as asked.
+// is not said: nothing is wrong there (0923). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
@@ -32,7 +32,7 @@ export interface HealthLine {
   text: string;
   where?: 'people';
   redo?: string;
-  /** What making it again does, where it is not the same change (0922: a join made again lets its person in). */
+  /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
   redoWords?: string;
 }
 

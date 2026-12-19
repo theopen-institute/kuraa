@@ -2,7 +2,7 @@
 // Settings › Workspace, Health (0744): how the workspace stands, its first part, for its owner and admins. Shown only
 // when something is wrong (0876), as a warning: a line for each thing wrong, the failing first, each that People tells
 // in full going there; and changes to the workspace itself made from a server someone made their device (0870), which
-// may be meant or not. Not what carried it to this version (0754): nothing is wrong there (0922). Nothing at all when
+// may be meant or not. Not what carried it to this version (0754): nothing is wrong there (0923). Nothing at all when
 // all is well: what the all-well line said (devices connected, versions, where the whole history is) is How it is kept's.
 // The facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed, ref, shallowRef } from 'vue';

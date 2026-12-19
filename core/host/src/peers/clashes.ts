@@ -2,7 +2,7 @@
 // fell in the order (0504), each said in plain words with why ("You took Dee out,
 // but it didn't go through: they had already left the workspace."), for Settings ›
 // Workspace's Health, with whether this person may make the one that lost again,
-// and what doing so does (0922).
+// and what doing so does (0923).
 import { CHANGERS } from './changers.js';
 import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
@@ -16,7 +16,7 @@ export interface ClashInfo {
   words: string;
   /** Whether this person may make the change that lost again, after both. */
   redo: boolean;
-  /** What making it again does, where it is not the same change (a join made again is a grant of its place: 0922). */
+  /** What making it again does, where it is not the same change (a join made again is a grant of its place: 0923). */
   redoWords?: string;
 }
 
@@ -52,7 +52,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
 /** A sentence's first word capitalised where it is one of ours ("you", "someone"), never a person's name as they wrote it. */
 const cap = (s: string) => (s === 'you' || s.startsWith('someone') ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-/** A join made again (0922): a grant of its place to whoever joined, said as what it gives them. */
+/** A join made again (0923): a grant of its place to whoever joined, said as what it gives them. */
 function joinAgain(group: string, who: string): string {
   if (isChangers(group)) return who === 'you' ? 'Let yourself change things' : `Let ${who} change things`;
   return group === WORKSPACE ? `Let ${who} in` : `Put ${who} in ${group}`;
@@ -109,7 +109,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
   }
 }
 
-/** Why a change was refused where it fell in the one order (0504), after "but it didn’t go through:", in plain words (0922). */
+/** Why a change was refused where it fell in the one order (0504), after "but it didn’t go through:", in plain words (0923). */
 function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null, me: string | null, name: (id: string | null) => string): string {
   const maker = name(lostBy);
   const was = (n: string) => (n === 'you' ? 'were' : 'was');

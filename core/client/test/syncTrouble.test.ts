@@ -52,7 +52,7 @@ describe('what keeps a workspace from syncing', () => {
     expect(syncTrouble(peers(ds), [], NOW)).toEqual([
       expect.stringMatching(/^Ada.*phone.* runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there\.$/),
       'desk runs a newer version of Kuraa, so this device can’t sync with it until you update Kuraa here.',
-      // A server, as one (0922): whose it is to update.
+      // A server, as one (0923): whose it is to update.
       'The server sync.example.org runs an older version of Kuraa, so this device can’t sync with it until whoever runs the server updates it.',
     ]);
   });

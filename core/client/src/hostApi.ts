@@ -341,6 +341,8 @@ export class HostApi {
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
   setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
   switchSealedRefs() { return this.call(ACCESS.sealedRefs); }
+  /** Seal a workspace made unsealed (0914): the owner's, for good. */
+  seal() { return this.call(ACCESS.seal); }
   setRule(path: string, by: string[]) { return this.call(ACCESS.setRule, { body: { path, by } }); }
   /** Put someone in a group as admin or member, or take them out (null). */
   setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.call(ACCESS.group, { params: { group }, body: { who, role } }); }

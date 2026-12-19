@@ -120,8 +120,8 @@ export interface GenesisState {
   /** TRANSITION(0915, until 0.36): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
   base?: string;
   /**
-   * Sealed (0073, *Decided* 15): `true`, sealed as it was founded; `false`, founded unsealed by its owner's choice (0914,
-   * reserved here: nothing writes it yet); absent, not said (a genesis carried from a start of before), so the owner's
+   * Sealed (0073, *Decided* 15): `true`, sealed as it was founded; `false`, founded unsealed by its owner's choice (0914),
+   * judged as one not sealed and left so by the carry; absent, not said (a genesis carried from a start of before), so the owner's
    * device seals it as it opens (0778).
    */
   sealed?: boolean;

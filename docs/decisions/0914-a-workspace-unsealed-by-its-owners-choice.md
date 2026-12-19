@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [0073, 0778]
 ---
@@ -9,11 +9,12 @@ changes: [0073, 0778]
 > [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,
 > as a state of the workspace its owner chooses, until the owner says sealing's ways are trusted on real devices.
 
-**Status: proposed (2026-12-18); nothing built.** Asked by the owner after two days in which a second person could not
+**Status: step 1 built (2026-12-19); steps 2 and 3 proposed, for later.** Asked by the owner after two days in which a second person could not
 join the Aging Project, a sealed workspace with a server: *"I'm hoping to make this workspace unencrypted for now, to
 simplify pairing and storage"*; then *"Draft the record for unsealing a workspace, but we'll do it later. For now, we
 should have an option for duplicating a workspace in unsealed-mode."* Step 1 is the option for now; steps 2 and 3 are
-the unsealing, for later.
+the unsealing, for later. On 2026-12-19: *"Begin 0914, step 1. It should be possible to create a new workspace
+without encryption: There should be a ui pathway for duplicating an existing workspace into an unsealed one as well."*
 
 ## Why
 
@@ -107,7 +108,23 @@ the clear.
 
 1. **Founded unsealed by choice**: the box under New workspace… and Make a copy…, the entry's flag, `sealed: false` in
    the start, the carry leaving it, Permissions and the link saying it; Duplicate… under Workspace settings; Seal… back
-   for an unsealed workspace. *Not built.*
+   for an unsealed workspace. *Built.* As built:
+   - **The words**, shorter than proposed (0930): the box under New workspace… is *Unsealed (not recommended)*, with
+     beneath it *Its owner and its servers can read everything in it. Update Kuraa on all your devices first.*; under
+     Make a copy… and Duplicate…, one line, *Unsealed: its owner and its servers can read everything in it. Not
+     recommended.* Permissions: *Unsealed. The owner and the servers can read everything.*, where one from before 0778
+     still says *Not sealed yet*.
+   - **Told apart in the policy**: `Policy.unsealed`, true where the start says `sealed: false` and no `sealed`
+     operation counts since. The carry's question (`maySeal`) is no where it is true; a checkpoint's genesis and a
+     workspace founded again (0688, 0740) say `sealed: false` again. No protocol of its own: 0915 reserved the field,
+     so every device on 0.34 reads such a start.
+   - **Sealed refs** (0868) are a sealed workspace's: ticking Unsealed unticks and greys that box.
+   - **Duplicate…** is the hub's (`POST /hub/api/workspaces/:id/duplicate`, the owner's): the open workspace's edits
+     written and committed, its folder copied beside it in the host's turn (*name* copy), opened as 0696's `own` (a
+     history of its own, nothing of the workspace's sync), and renamed *name* copy. A duplicate of a sealed workspace
+     holds what this device reads of it: a space this person does not read is not in the folder, and so not in the copy.
+   - **Seal…** is among the commands at the foot of Workspace settings (0876), the owner's, shown only where the
+     workspace was founded unsealed (`POST /api/workspace/seal`).
 2. **Unseal…**: the operation, its rules and protocol, the readers' agreement, the servers' and devices' carries, and
    what Permissions says. *Not built; later.*
 3. **Seal… after Unseal…**: the markers alternating. *Not built; later.*

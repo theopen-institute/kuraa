@@ -113,7 +113,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
     <!-- Sealed (0876): the box alone, what sealing means in its tip; not yet sealed: said, as it is passing. -->
     <div data-testid="reading">
-      <p v-if="!people?.sealed" class="menu-facts" data-testid="reading-line">{{ S.rules.readingOpen }}</p>
+      <p v-if="!people?.sealed" class="menu-facts" data-testid="reading-line">{{ people?.unsealed ? S.rules.readingUnsealed : S.rules.readingOpen }}</p>
       <template v-else>
         <label v-if="youOwn" class="check" data-testid="owner-reads">
           <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="`${S.rules.readingSealed} ${S.rules.ownerReadsAbout}`" :about="S.rules.ownerReads" />

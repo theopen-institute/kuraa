@@ -4,7 +4,8 @@
 // before is sealed here, on its owner's device, the one whose word seals it: readers only, the owner reading everything
 // only if they then turn it on (Settings › Workspace › Permissions). Needed where the records say the workspace is not
 // sealed and this device's person owns it; carried once: sealed, it stays so. A member's device, a server's, or the
-// owner's not yet updated, leaves it as it is. When it goes, at 0.33, so does the unsealed way.
+// owner's not yet updated, leaves it as it is. Not one its owner chose to make unsealed (0914: its start says so),
+// which stays as it is until they seal it. The unsealed way stays while 0914's does.
 import { carry } from './carry.js';
 
 export default carry({

@@ -99,6 +99,9 @@ export const workspacesStrings = {
     /** Its sealed work on refs of its own (0868): chosen as it is made, and only then; experimental, off at first. */
     sealedRefs: 'Sealed refs (experimental)',
     sealedRefsAbout: 'Can’t be changed later. Only devices on Kuraa 0.33 or later can sync it.',
+    /** Made unsealed (0914): its owner's choice as it is made, off at first, not recommended. */
+    unsealed: 'Unsealed (not recommended)',
+    unsealedAbout: 'Its owner and its servers can read everything in it. Update Kuraa on all your devices first.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
 
@@ -122,6 +125,8 @@ export const workspacesStrings = {
     copyDuplicate: (name: string, of: string) =>
       `${quote(name)} is a duplicate of the folder at ${of}. Open it as a separate workspace? It won’t sync with the original.`,
     asOwn: 'Make a copy…',
+    /** The box under Make a copy… and Duplicate… (0914): the copy made unsealed. */
+    unsealedBox: 'Unsealed: its owner and its servers can read everything in it. Not recommended.',
   }, 'openFolder'),
 
   workspaceSwitcher: messages('core', {

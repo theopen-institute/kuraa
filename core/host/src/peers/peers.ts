@@ -116,7 +116,7 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
-  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
+  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: its owner's choice, 0914, or a test's). */
   unsealed?: boolean;
   /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
   sealedRefs?: boolean;

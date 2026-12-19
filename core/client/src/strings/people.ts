@@ -319,6 +319,12 @@ export const peopleStrings = {
     takeOut: 'Take out',
     /** How the workspace is read (0073, step 5): said first under Permissions. */
     readingOpen: 'Not sealed yet. The owner and the servers can read everything.',
+    /** Made unsealed by its owner's choice (0914): it stays so until they seal it. */
+    readingUnsealed: 'Unsealed. The owner and the servers can read everything.',
+    seal: 'Seal…',
+    sealAbout: 'Sealed, each file is read only by the people chosen for it, and servers can’t read what is in the workspace. It can’t be unsealed again.',
+    sealAsk: 'Seal this workspace? Servers stop reading it, and so do you, but for files shared with you. It can’t be undone.',
+    sealButton: 'Seal',
     readingSealed: 'Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
     ownerReadsLine: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
     /** The owner's box (0876): short; what it does is its tip's. */

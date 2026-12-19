@@ -35,7 +35,11 @@ that workspace back instead, the same workspace, as **Your workspaces** does
 ([0788](../decisions/0788-a-workspace-from-a-repository.md)). A folder that is a copy of a workspace that syncs (copied from another computer, sent by
 someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
-no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes, joins or copies
+no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). **Duplicate…**, at the foot of Workspace
+settings on a computer of your own, does this in one step: it copies the open workspace's folder beside it (as
+*name* copy), with its files and its history, and opens the copy as a workspace of your own; tick **Unsealed** there, or
+under Make a copy…, for a copy that is not sealed
+([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); *Working together*). A workspace Kuraa makes, joins or copies
 keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,
 on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositories` on the computer's own disk, or in
 `.kuraa/<account>/people/<folder>/repositories` at the top of another disk (that disk's `.kuraa/<account>` is to it what

@@ -5,6 +5,10 @@ changes: [0196, 0905]
 ---
 # 0925 · Your components, from a git repository or a zip file
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0931](0931-components-released-on-their-own.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a
 primary path for custom components, alongside simple zip uploads. Create a screen for managing one's custom
 components."* It builds 0905's *Later* item (a component added from a git repository, its updates approved by hand),

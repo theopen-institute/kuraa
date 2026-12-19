@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 443 left for later, in 367 records.
+343 not decided and 446 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 61
+- [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2493,6 +2493,22 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The packed kits attached to each GitHub release, so that an author needs no clone: the same files, made by the release.
 - Publishing to npm, as 0196 step 3 has it, when the owner says.
+
+### [0931](0931-components-released-on-their-own.md) Components released on their own, from a signed catalogue
+
+*Not decided* ([Not decided](0931-components-released-on-their-own.md#not-decided)):
+
+- Where the catalogue and the index's pages live: a domain of Kuraa's own (needed for universal links) or GitHub Pages under one.
+- Whether a workspace should, beyond names (§7), also be able to hold its devices on one version of a component (an owner's choice for a course, say), and how a device that cannot reach that version is told.
+- How a version of another's is looked at before Kuraa lists it, by whom, and how long it may take.
+- What the phone does for a component whose host half it may not run: its page half against the person's server's or desktop's host half, or nothing.
+- Whether a server's operator may keep a catalogue of their own for their members' desktops (never for an iPhone).
+
+*Later* ([Later](0931-components-released-on-their-own.md#later)):
+
+- A component replaced inside a running host, without starting it again: the host keeping what each component brought (its routes, services, points' providers, rounds, formats), and taking it out.
+- A server starting its host again without its members noticing: a new process taking the listening socket from the old before it stops.
+- Downloads of a component's changed files only, not its whole archive.
 
 ## The desktop and phone apps
 

@@ -161,7 +161,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     if (route.request().method() !== 'POST') return route.fallback();
     progress = (route.request().postDataJSON() as { progress: string }).progress;
     await released;
-    return route.fulfill({ status: 400, json: { error: 'Could not reach a device of the workspace: is one running, with syncing on?' } });
+    return route.fulfill({ status: 400, json: { error: 'Could not join: no device of the workspace was online to let you in. Try again when the person who sent you the link has Kuraa open.' } });
   });
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
@@ -181,7 +181,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     expect(progress).toMatch(/^[0-9a-f]{24}$/);
     expect([...asked]).toEqual([progress]);
     release();
-    await expect(dialog.getByRole('alert')).toContainText('Could not reach a device');
+    await expect(dialog.getByRole('alert')).toContainText('no device of the workspace was online');
     await expect(shown).toHaveCount(0);
   } finally {
     release();

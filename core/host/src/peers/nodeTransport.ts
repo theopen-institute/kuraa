@@ -3,6 +3,7 @@
 // relays; tunnels through the devices here; dialling and looking the workspace up; and what it remembers of the others
 // between runs. The transport part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it reaches
 // through TransportContext; the links made on its connections are the node's (linkUp).
+import type HyperDHT from 'hyperdht';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import type { SecretPair } from '../base/keys.js';
@@ -23,6 +24,7 @@ import { NetworkView } from './network.js';
 import { Connections, QUIET_MS } from './connections.js';
 import { CONTROL, type ControlMessage, type PeerLink } from './link.js';
 import { whose } from './whose.js';
+import { hereLines, triesLines, watchedConnects, type Try } from './pair-diagnosis.js';
 import type { NodeOptions } from './nodeTypes.js';
 
 /** What the transport reaches of the node it is part of (node.ts builds it): each read when asked. */
@@ -83,6 +85,8 @@ export class NodeTransport {
   readonly tunnels: Tunnels;
   /** What this device remembers of the others between runs (hints.ts). */
   readonly hintsStore: HintsStore;
+  /** A joining node's tries to reach a device through the DHT, each with why it failed: said as a join gives up (0921). */
+  readonly tries: Try[] = [];
 
   /** Hyperswarm and its DHT node, as a transport: let go of and taken up again with the app (0360). */
   private readonly swarmTransport: Transport = {
@@ -312,7 +316,8 @@ export class NodeTransport {
   private makeSwarm(dht: unknown, keyPair: SecretPair): Hyperswarm {
     const swarm = new Hyperswarm({
       keyPair,
-      dht,
+      // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
+      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries).dht : dht,
       firewall: (remote) => {
         const key = this.weekly.of.get(remote.toString('hex')) ?? remote.toString('hex');
         return key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
@@ -324,6 +329,12 @@ export class NodeTransport {
     });
     swarm.on('connection', (conn) => this.connected(conn));
     return swarm;
+  }
+
+  /** What a join saw of the network, as lines for Details: each try to reach a device and why it failed, and how this computer stands. */
+  seenLines(): string[] {
+    const dht = this.swarm?.dht as HyperDHT | undefined;
+    return [...triesLines(this.tries, 'The device'), ...(dht ? hereLines(dht) : [])];
   }
 
   /** What the DHT node says of the network, followed: as the swarm starts, and for each made again (rekey). */

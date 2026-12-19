@@ -123,8 +123,9 @@ of each still offered:
   key that can do that should not also be the one that replaces the app. Every build carries the public half, and the
   one that will follow it, so the key can be changed without a release that cannot read the next catalogue. The owner
   makes it once (`pnpm component-release --new-key`): its secret half kept beside the release's other keys
-  (`~/.tauri/kuraa-catalogue.key`, not the app's own data in `~/.kuraa`), and given to the release workflow as a secret
-  of its `release` environment (`CATALOGUE_SIGNING_KEY`), as the server's signing key is; the catalogue is signed there,
+  (`~/.tauri/kuraa-catalogue.key`, not the app's own data in `~/.kuraa`), and given to the workflow *Component* as a
+  secret of an environment of its own, `catalogue` (`CATALOGUE_SIGNING_KEY`), as the server's signing key is the
+  `release` environment's; the catalogue is signed there,
   not on a computer. Until its public half is in `CATALOGUE_KEYS`, no catalogue is trusted. The host only checks:
   signing is the release's, as a host signs nothing itself (0743). *Reading built (`core/host/src/catalogue.ts`).*
 - **Each version's whole manifest is in it**, as built, so a host knows whether it may run a version (its points, its
@@ -270,7 +271,8 @@ They are put in place as §5 says. They are not on the iPhone.
    component by the same function, so what it checks is what is released. *Built.*
 2. **The catalogue made and read.** Its form and its key; the release scripts make it and publish it; the host reads
    it, checks it, and shows in each component's page the newest version offered. Nothing fetched yet. *Its form, its
-   reading and the choice of a version built; making, publishing and showing it not yet.*
+   reading, the choice of a version, the release command and the workflow *Component* (publishing, renewing each
+   week, withdrawing) built; showing it in the app not yet.*
 3. **The host started again on request** (desktop, iPhone, server), at the moments §5 names, with 0925's updates
    the first to use it.
 4. **Kuraa's carried components updated from the catalogue** on desktops and servers: fetched, staged, put in place by

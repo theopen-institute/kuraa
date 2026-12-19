@@ -23,6 +23,13 @@ export const CATALOGUE_FORM = 1;
  */
 export const CATALOGUE_KEYS: readonly string[] = [];
 
+/**
+ * Where the catalogue is published (0931 §2: GitHub Pages, the owner's choice), and each version's archive beside it
+ * (`<id>/<id>-<version>.zip`); its signature at `catalogue.json.sig`.
+ */
+export const CATALOGUE_BASE = 'https://theopen-institute.github.io/kuraa/components/';
+export const CATALOGUE_URL = `${CATALOGUE_BASE}catalogue.json`;
+
 const semver = z.string().refine((v) => valid(v) === v, 'a version (1.4.0)');
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a SHA-256, in hexadecimal');
 const https = z.url().refine((u) => u.startsWith('https://'), 'an https address');

@@ -1,0 +1,78 @@
+# Kuraa's components released on their own (docs/decisions/0931-components-released-on-their-own.md §3): the catalogue
+# of them, and their zips, on GitHub Pages (the branch gh-pages, under components/), signed with the catalogue
+# environment's CATALOGUE_SIGNING_KEY (pnpm component-release --new-key). Three ways in, one job:
+#
+# - a tag component/<id>@<version> (pushed by `pnpm component-release <id>`, which checked that CI passed on the commit):
+#   the component built at that commit, its zip and the next catalogue published;
+# - each week: the catalogue made again as it is, so that one with no release in a month does not lapse (a host fetches
+#   nothing new by a catalogue past its time);
+# - by hand, a version withdrawn: gh workflow run component.yml -f withdraw="khaani 0.2.0".
+#
+# One at a time: each reads the catalogue the one before published.
+name: Component
+
+on:
+  push:
+    tags: ['component/**']
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      withdraw:
+        description: 'The version to withdraw: its component id and version, as "khaani 0.2.0"'
+        required: true
+
+concurrency:
+  group: component-catalogue
+  cancel-in-progress: false
+
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    environment:
+      name: catalogue
+      deployment: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Pages branch beside the checkout; made, with nothing in it, the first time.
+      - name: The Pages branch
+        run: |
+          PAGES="$RUNNER_TEMP/pages"
+          if git fetch --depth 1 origin gh-pages; then
+            git worktree add "$PAGES" FETCH_HEAD
+            git -C "$PAGES" switch -c gh-pages
+          else
+            git worktree add --detach "$PAGES"
+            git -C "$PAGES" switch --orphan gh-pages
+            touch "$PAGES/.nojekyll"
+          fi
+          echo "PAGES=$PAGES" >> "$GITHUB_ENV"
+      - name: The catalogue
+        env:
+          CATALOGUE_SIGNING_KEY: ${{ secrets.CATALOGUE_SIGNING_KEY }}
+          WITHDRAW: ${{ inputs.withdraw }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push) pnpm component-release --publish "$GITHUB_REF_NAME" --pages "$PAGES"; WHAT="$GITHUB_REF_NAME" ;;
+            schedule) pnpm component-release --renew --pages "$PAGES"; WHAT="renewed" ;;
+            workflow_dispatch)
+              [[ "$WITHDRAW" =~ ^[a-z][a-z0-9.-]*\ [0-9]+\.[0-9]+\.[0-9]+([-][0-9A-Za-z.-]+)?$ ]] || { echo "withdraw: \"<id> <version>\", as \"khaani 0.2.0\""; exit 1; }
+              read -r ID VERSION <<< "$WITHDRAW"
+              pnpm component-release --withdraw "$ID" "$VERSION" --pages "$PAGES"; WHAT="$ID $VERSION withdrawn" ;;
+          esac
+          echo "WHAT=$WHAT" >> "$GITHUB_ENV"
+      - name: Published
+        run: |
+          cd "$PAGES"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "The catalogue: $WHAT"
+          git push origin gh-pages

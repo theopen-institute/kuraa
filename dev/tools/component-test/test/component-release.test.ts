@@ -7,7 +7,17 @@ import { join } from 'node:path';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { readCatalogue, type CatalogueVersion } from '../../../../core/host/src/catalogue.js';
 import { OFFERED } from '../../../../core/host/src/manifest-schema.js';
-import { catalogueBytes, nextCatalogue, publicKeyOf, sha256, writeCatalogue, zipFolder } from '../../../scripts/component-release.js';
+import { catalogueBytes, fromTag, nextCatalogue, publicKeyOf, renewedCatalogue, sha256, tagOf, withdrawnFrom, writeCatalogue, zipFolder } from '../../../scripts/component-release.js';
+
+describe('a release’s tag (0931 §3)', () => {
+  it('is component/<id>@<version>, read back as the workflow has it', () => {
+    expect(tagOf('khaani', '0.2.0')).toBe('component/khaani@0.2.0');
+    expect(fromTag('refs/tags/component/khaani@0.2.0')).toEqual({ id: 'khaani', version: '0.2.0' });
+    expect(fromTag('component/blocks-mermaid@1.0.0-beta.1')).toEqual({ id: 'blocks-mermaid', version: '1.0.0-beta.1' });
+    expect(() => fromTag('v0.34.1')).toThrow('release tag');
+    expect(() => fromTag('component/khaani@latest')).toThrow();
+  });
+});
 
 const version = (v: string): CatalogueVersion => ({
   version: v,
@@ -52,6 +62,22 @@ describe('the next catalogue (0931 §2)', () => {
   it('refuses a version listed already: a version names one archive for good', () => {
     const first = nextCatalogue(null, words, version('1.0.0'), now);
     expect(() => nextCatalogue(first, words, version('1.0.0'), now)).toThrow('listed already');
+  });
+
+  it('is made again each week as it is, its serial one higher and good for thirty days more', () => {
+    const first = nextCatalogue(null, words, version('1.0.0'), now);
+    const later = new Date('2026-12-26T10:00:00Z');
+    const renewed = renewedCatalogue(first, later);
+    expect(renewed).toMatchObject({ serial: 2, expires: '2027-01-25T10:00:00.000Z', components: first.components });
+  });
+
+  it('withdraws a version listed, once', () => {
+    const c = nextCatalogue(nextCatalogue(null, words, version('1.0.0'), now), words, version('1.1.0'), now);
+    const w = withdrawnFrom(c, 'example.words', '1.1.0', now);
+    expect(w.serial).toBe(3);
+    expect(w.components[0]!.versions.map((v) => [v.version, v.withdrawn])).toEqual([['1.0.0', false], ['1.1.0', true]]);
+    expect(() => withdrawnFrom(w, 'example.words', '1.1.0', now)).toThrow('withdrawn already');
+    expect(() => withdrawnFrom(w, 'example.words', '2.0.0', now)).toThrow('not listed');
   });
 
   it('is written signed, and read by the host with the key’s public half', () => {

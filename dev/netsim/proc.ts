@@ -1,4 +1,4 @@
-// A program run in one of the sim's namespaces (decision 0920), its output kept in a log of its own and looked through
+// A program run in one of the sim's namespaces (decision 0921), its output kept in a log of its own and looked through
 // as it comes. Each is a process group of its own, so stopping it stops what it started (tsx starts a second Node).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream, type WriteStream } from 'node:fs';

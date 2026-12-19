@@ -1,4 +1,4 @@
-// What a pairing or a join that failed saw of the network (0836, 0920): said under its plain sentence, as the lines after
+// What a pairing or a join that failed saw of the network (0836, 0921): said under its plain sentence, as the lines after
 // its first, which the app shows behind Details and the log keeps whole. Two computers on one network that could not reach each
 // other otherwise leave nothing to go on: whether the offer was found, what each try to reach it ran into, and how
 // this computer stands on the network (its public address, its router, its addresses on the local network).
@@ -97,7 +97,7 @@ export function hereLines(dht: HyperDHT): string[] {
 const FOUND_NOT_REACHED = new Set(['PEER_CONNECTION_FAILED', 'HOLEPUNCH_PROBE_TIMEOUT', 'HOLEPUNCH_ABORTED', 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS', 'CANNOT_HOLEPUNCH', 'REMOTE_NOT_HOLEPUNCHABLE', 'REMOTE_NOT_HOLEPUNCHING', 'RELAY_ABORTED']);
 
 /**
- * Why a join reached no device of the workspace, in a sentence for the person (0920): the network the sim found said
+ * Why a join reached no device of the workspace, in a sentence for the person (0921): the network the sim found said
  * as the cause where it is one, not the link. `network` is this computer's (network.ts: hard, a router that changes its
  * port for each connection; unreachable, the DHT not reached at all); `throughServer`, whether the link names a server
  * or a relay to go through.

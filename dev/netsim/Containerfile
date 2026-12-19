@@ -1,4 +1,4 @@
-# The network sim's computer (decision 0920): Linux, with what it takes to make networks (iproute2's namespaces and
+# The network sim's computer (decision 0921): Linux, with what it takes to make networks (iproute2's namespaces and
 # tc, nftables for the routers' NAT), git, and the Node the host runs on. The checkout is not in the image: netsim.mjs
 # sends it in each run, into a volume that keeps node_modules and pnpm's store between runs.
 FROM docker.io/library/node:24-bookworm-slim

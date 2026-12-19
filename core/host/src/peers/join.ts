@@ -194,7 +194,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     let onlyOthers = false;
     // Reached only the workspace's servers, which let no one in by a link for anyone (0112): said so at the end.
     let onlyServers = false;
-    // No device reached: why, as far as this computer can tell (0920), not a guess that the link was used; under it, for
+    // No device reached: why, as far as this computer can tell (0921), not a guess that the link was used; under it, for
     // Details, each try and why it failed, and how this computer stands on the network.
     const unreachedError = () => {
       const seen = node.joinSeen();

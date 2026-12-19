@@ -1,4 +1,4 @@
-// The network sim (decision 0920): devices on networks of their own (home routers, phone hotspots, a carrier's NAT,
+// The network sim (decision 0921): devices on networks of their own (home routers, phone hotspots, a carrier's NAT,
 // poor lines) joining a workspace, each scenario against what the design promises. The networks are Linux's, so it
 // runs in a container: Podman's machine on a Mac, Docker on a Linux runner (--engine docker).
 //

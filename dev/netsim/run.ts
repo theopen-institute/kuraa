@@ -1,4 +1,4 @@
-// The network sim's runner (decision 0920), inside its container as root (netsim.mjs starts it there): for each
+// The network sim's runner (decision 0921), inside its container as root (netsim.mjs starts it there): for each
 // scenario, the sim's networks made afresh, its own DHT, a device that runs its host and invites as the app does (by
 // its API), the workspace's server first where the scenario has one, and a device that joins by the link; then a
 // report of what happened against what the design promises.

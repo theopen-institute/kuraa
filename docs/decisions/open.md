@@ -2710,15 +2710,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.
 
-### [0920](0920-a-network-sim.md) A network sim: devices on networks of their own, joining
+### [0921](0921-a-network-sim.md) A network sim: devices on networks of their own, joining
 
-*Later* ([Later](0920-a-network-sim.md#later)):
+*Later* ([Later](0921-a-network-sim.md#later)):
 
 - Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.
 
-*Not decided* ([Not decided](0920-a-network-sim.md#not-decided)):
+*Not decided* ([Not decided](0921-a-network-sim.md#not-decided)):
 
 - Whether scenarios become assertions of the integration suite (a vitest project run in the container), or stay a report: a report while the promises are being found out; the suite once they hold.

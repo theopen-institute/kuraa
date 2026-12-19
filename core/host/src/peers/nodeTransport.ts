@@ -85,7 +85,7 @@ export class NodeTransport {
   readonly tunnels: Tunnels;
   /** What this device remembers of the others between runs (hints.ts). */
   readonly hintsStore: HintsStore;
-  /** A joining node's tries to reach a device through the DHT, each with why it failed: said as a join gives up (0920). */
+  /** A joining node's tries to reach a device through the DHT, each with why it failed: said as a join gives up (0921). */
   readonly tries: Try[] = [];
 
   /** Hyperswarm and its DHT node, as a transport: let go of and taken up again with the app (0360). */

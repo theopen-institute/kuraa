@@ -3,7 +3,7 @@ status: in progress
 area: process
 changes: [0238, 0836]
 ---
-# 0920 · A network sim: devices on networks of their own, joining
+# 0921 · A network sim: devices on networks of their own, joining
 
 > Changes [0238](0238-tests-for-real-questions.md): a kind of test of its own, heavier than the integration project,
 > run for a question about the peer layer and not with the suite.

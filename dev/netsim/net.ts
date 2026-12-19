@@ -1,4 +1,4 @@
-// The sim's networks (decision 0920): Linux network namespaces joined by virtual cables, as the internet, routers and
+// The sim's networks (decision 0921): Linux network namespaces joined by virtual cables, as the internet, routers and
 // the computers behind them. Run as root in the sim's container (netsim.mjs), never on a computer of one's own.
 //
 // The internet is one flat segment, 11.0.0.0/16: an address range no device takes for private or reserved (hyperdht

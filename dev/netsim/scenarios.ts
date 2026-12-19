@@ -1,4 +1,4 @@
-// The sim's scenarios (decision 0920): who invites and who joins, behind which networks, and what the design says
+// The sim's scenarios (decision 0921): who invites and who joins, behind which networks, and what the design says
 // should happen. A scenario's `expect` is the design's promise (0050, 0850), not what was seen once: one that fails
 // what it promises is a finding, and a promise the design does not make (`fails`, with why) says so.
 import type { Machine, Net, Router } from './net.js';

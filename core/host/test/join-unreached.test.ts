@@ -1,4 +1,4 @@
-// Why a join reached no device, said to the person (0920, pair-diagnosis.ts unreached): the network where it is the
+// Why a join reached no device, said to the person (0921, pair-diagnosis.ts unreached): the network where it is the
 // cause, not the link. Found by the network sim: two phone hotspots were told the link may have been used or revoked.
 import { describe, expect, it } from 'vitest';
 import { triesLines, unreached, type Try } from '../src/peers/pair-diagnosis.js';

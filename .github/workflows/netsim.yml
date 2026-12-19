@@ -1,4 +1,4 @@
-# The network sim (dev/netsim, 0920): real hosts on networks of their own (home routers, phone hotspots, a carrier's NAT,
+# The network sim (dev/netsim, 0921): real hosts on networks of their own (home routers, phone hotspots, a carrier's NAT,
 # an office network with no UDP, poor lines, a server), each scenario against what the design promises: whether a device
 # joins, how long it takes, how the two meet, and what the person is told when it cannot. In Docker on the runner, as
 # Podman's machine runs it on a Mac; about 25 minutes for every scenario.

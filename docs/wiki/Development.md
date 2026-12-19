@@ -145,7 +145,7 @@ release's candidate ([0193](../decisions/0193-tests-for-the-change.md),
 `pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
 start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
-**The network sim** ([0920](../decisions/0920-a-network-sim.md)). The peer tests run every device on one computer, where
+**The network sim** ([0921](../decisions/0921-a-network-sim.md)). The peer tests run every device on one computer, where
 a direct connection always works. The sim puts real hosts on networks of their own (home routers, phone hotspots that
 change their port for each connection, a carrier's NAT above a home's, an office network with no UDP, a poor line) and
 a server with a public address, all made of Linux's network namespaces, with a DHT of the sim's own; then it has one

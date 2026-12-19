@@ -1,4 +1,4 @@
-// A host's API asked from inside the sim (decision 0920), in the host's own namespace: what the app asks, as the app
+// A host's API asked from inside the sim (decision 0921), in the host's own namespace: what the app asks, as the app
 // asks it. Prints the answer's body; fails on an answer that is not 2xx.
 //
 //   node dev/netsim/ask.mjs <method> <url> <token> [<json body>]

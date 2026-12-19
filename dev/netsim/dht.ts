@@ -1,4 +1,4 @@
-// The sim's own DHT (netsim, decision 0920): a first node and more, each on an address of its own on the sim's
+// The sim's own DHT (netsim, decision 0921): a first node and more, each on an address of its own on the sim's
 // internet, so a device's NAT is sampled by four or more nodes at different addresses, as on the public DHT
 // (hyperdht's nat.js needs four samples to tell a consistent router from one that changes its port). As
 // hyperdht/testnet.js makes one, with addresses of the sim's own.

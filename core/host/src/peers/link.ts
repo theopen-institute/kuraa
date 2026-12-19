@@ -632,7 +632,7 @@ export class PeerLink {
   /**
    * Where the other end is reached, for the log: the address and port this connection goes to, and over what. Over
    * UDP through a relay, the address is the relay's; on the local network, the device's own; else its router's
-   * (0920: how a device met another, told apart in the network sim and in the field).
+   * (0921: how a device met another, told apart in the network sim and in the field).
    */
   get way(): string {
     const raw = (this.conn as { rawStream?: { remoteHost?: string; remoteAddress?: string; remotePort?: number } }).rawStream;

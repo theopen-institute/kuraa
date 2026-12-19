@@ -5,7 +5,7 @@ area: people
 # 0899 · What the policy audit of 18 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0903](0903-the-policy-settled-by-checkpoints.md) and [0915](0915-the-genesis-carries-its-state.md).
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md) and [0916](0916-the-removal-carries-the-secret.md).
 <!-- /made -->
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
@@ -184,6 +184,9 @@ carry; the last two follow.
   operation, ordered with it: which secret counts is which removal counts. The `secret` and `rekey` kinds,
   `currentSecret`, `secretAnewSince`, `secretMatches` by the clock, `leftHere`, `racedHere`, `secretAnewFor` and the
   secret half of `lostHere` go; a device joining takes the secret of the last counted removal. With R4's bump.
+  - *Built, 2026-12-19, in [0916](0916-the-removal-carries-the-secret.md): the removal carries the secret, sealed to
+    each remaining device's X-Wing key; `revoke-key` records carry it too; a device sealed nothing is handed it over its
+    link; what it gives up on purpose is said there.*
 - **R6. The order decided: Autobase narrowed, or checkpoints in the records.** Two ways; the second is proposed.
   - *(a) Keep the base, as R3 leaves it:* an order and nothing else, its failure shown, mended only by the owner. Keeps
     `policyBase.ts` (307), `baseKeeper.ts` (393), the Corestore per workspace, the chain of base records, the second

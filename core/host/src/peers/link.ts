@@ -551,7 +551,9 @@ export type ControlMessage =
    */
   | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean }
   /** Pack logs (0073, sealedPacks.ts), only to a device whose person reads the space: each bound to its device by its signed word. */
-  | { type: 'pack-logs'; logs: unknown[] };
+  | { type: 'pack-logs'; logs: unknown[] }
+  /** The workspace's secret, from a device in to one that did not show it knows it (0916: node.ts, handSecret). */
+  | { type: 'secret'; secret: string };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')

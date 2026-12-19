@@ -12,7 +12,7 @@ import { PERSON, type CoreRoute } from '@kuraa-writer/core-routes';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
+import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { isPairCode } from './peers/words.js';
 import { recoverIdentity } from './recovery.js';
@@ -177,11 +177,10 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
         if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
       }), { t: 'remove', name, key });
     }
-    // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
-    // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
+    // Said in each workspace it is in, the revocation carrying the workspace's secret anew (0916), so it can no longer
+    // find the others; then, if it may be in someone else's hands (0433):
     await personChanged(host);
     if (elsewhere) {
-      await secretsAnew(host, key);
       // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
       await settingsKeyAnew(host, [key]);
       // And the server keeping your identity given the new secret, for the devices that sign in after (0702, M11).

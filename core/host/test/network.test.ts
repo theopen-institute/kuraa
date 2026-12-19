@@ -177,14 +177,4 @@ describe('invites and pairing, under a policy', () => {
     expect(words[0]).toMatch(/joined by an invite link to change it: it did not count/);
     expect(words[0]).not.toMatch(/can-change/);
   });
-
-  it('a new secret is dated after the latest on record, whatever this computer’s clock says', async () => {
-    const { id } = await workspace();
-    const ahead = Date.now() + 5 * 60_000;
-    await id.takeRecords([]);
-    await id.decide('secret', 'ee'.repeat(32), { at: ahead });
-    const secret = await id.newSecret();
-    expect((await id.workspace())!.secret).toBe(secret);
-    expect((await id.records()).find((r) => r.kind === 'secret' && r.subject === secret)!.at).toBeGreaterThan(ahead);
-  });
 });

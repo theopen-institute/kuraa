@@ -9,7 +9,7 @@ import crypto from 'hypercore-crypto';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { type RunningHost } from './kuraa-host.js';
 import { Identity } from '../src/peers/identity.js';
-import { decodeLink } from '../src/peers/invite.js';
+import { decodeLink, secretHashOf } from '../src/peers/invite.js';
 import { topicsFor, weekOf, weeklyKeyPair } from '../src/peers/topics.js';
 import { NOTES, SLOW, api, dirs, file, git, head, hosts, inviteFrom, joinWorkspace, pair, personFor, repo, signingKeys, start, swarmOf, testnet, until } from './peers-setup.js';
 
@@ -119,8 +119,13 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(under(b)).toBe(weekly(b, secret));
     expect(under(a)).not.toBe(a.host.peers!.node.myKey);
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
-    await a.host.peers!.node.newSecret();
+    // Cy joins and is taken out: the removal carries a new secret (0916), sealed to Ada's device and Bo's.
+    const cy = await createPerson('Cy', join(mkdtempSync(join(tmpdir(), 'kuraa-people-')), 'cy', 'person.json'));
+    const dirC = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-c-')), 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: cy });
+    await a.host.peers!.removePerson(cy.id);
     const now = git(dirA, 'config', 'kuraa.secret');
+    expect(now).not.toBe(secret);
     await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
     await until(() => under(a) === weekly(a, now) && under(b) === weekly(b, now), 15_000, 'both under the new secret’s keys of the week');
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
@@ -414,7 +419,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
   });
 
-  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0517)', async () => {
+  it('which secret counts is which removal counts (0916): the removal carries it, sealed to the devices still in, which open it, and a device out never has it', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -433,30 +438,22 @@ describe('the policy settled by checkpoints (0903)', () => {
     const { h: b } = await joined('bee', bo);
     const { dir: dirC } = await joined('cee', cy);
     const idB = b.host.peers!.node.identity;
-    const bKey = b.host.peers!.node.myKey;
     // Both joins placed by Ada's device, and read on Bo's.
     const joins = async (id: Identity) => (await id.settled()).placed.filter((r) => r.kind === 'policy' && r.op?.t === 'join').length;
     await until(async () => (await joins(idA)) === 2 && (await joins(idB)) === 2, 20_000, 'Bo’s and Cy’s joins placed, on Ada’s device and Bo’s');
     const secretOf = async (id: Identity) => (await id.workspace())!.secret;
-    // Bo's device's clock runs an hour ahead: the secret it makes is dated then (the others wait for a record so dated).
-    idB.clock = () => Date.now() + 3600_000;
-    await b.host.peers!.node.newSecret();
-    const ahead = (await idB.records()).find((r) => r.kind === 'secret' && r.by === bKey)!;
-    expect(await secretOf(idB)).toBe(ahead.subject);
-    // (Dated an hour ahead, Ada's device waits for it; Bo's mark says the policy as he had it, Cy still in.)
-    expect((await idB.records()).find((r) => r.kind === 'rekey' && r.by === bKey)?.policyHeads).toEqual((await idB.policy()).heads);
-    // Ada takes Cy out, and makes the secret anew, dated now: before Bo's.
+    const before = await secretOf(idA);
+    expect(await secretOf(idB)).toBe(before);
+    // Ada takes Cy out: the removal carries the secret anew, sealed to the X-Wing keys of Ada's device and Bo's; the
+    // record holds its hash, never the secret.
     await a.host.peers!.removePerson(cy.id);
     const made = await secretOf(idA);
-    const madeAt = (await idA.records()).find((r) => r.kind === 'secret' && r.subject === made)!.at;
-    expect(madeAt).toBeLessThan(ahead.at);
-    await until(async () => (await secretOf(idB)) === made, 15_000, 'Bo’s device on the secret made after the removal');
-    // An hour on, Ada's device takes Bo's secret too: the later by the clocks, it is before Ada's in the order, and counts not.
-    idA.clock = () => Date.now() + 3600_000;
-    await idA.takeRecords(await idB.records());
-    expect((await idA.records()).some((r) => r.sig === ahead.sig)).toBe(true);
-    expect(await secretOf(idA)).toBe(made);
-    expect(await secretOf(idB)).toBe(made);
+    expect(made).not.toBe(before);
+    const removal = (await idA.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
+    expect(removal.op!.t === 'revoke' && removal.op.secret?.hash).toBe(secretHashOf(made));
+    expect(JSON.stringify(await idA.records())).not.toContain(made);
+    await until(async () => (await secretOf(idB)) === made, 15_000, 'Bo’s device on the secret the removal carries');
+    expect(await idB.secretBefore()).toBe(before);
     // Cy's device, out, never had it.
     expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(made);
   }, 120_000);

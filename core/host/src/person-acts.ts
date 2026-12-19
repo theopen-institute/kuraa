@@ -43,14 +43,6 @@ export const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(i
 export const settingsKeyAnew = async (host: PersonHere, except: string[]) => {
   await host.person.settingsKeyAnew(except).catch((e: Error) => host.log(`your settings' key: ${e.message}`));
 };
-/**
- * The secret made anew where a device that signs with `key` is (0433: one removed that may be in someone else's
- * hands): every workspace on a hub, else this one (PersonScope).
- */
-export const secretsAnew = async (host: PersonHere, key: string, o: { besides?: boolean } = {}) => {
-  // `besides`: in the others only, this one's made anew already (removeDevice).
-  await host.person.secretsAnew(key, o.besides ? host : undefined);
-};
 /** The signing keys workspaces know to be this identity's: every workspace on a hub, else this one (PersonScope). */
 const knownKeys = (host: PersonHere, id: string): Promise<string[]> => host.person.knownKeys(id);
 /**

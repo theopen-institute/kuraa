@@ -179,7 +179,6 @@ export class HubPerson {
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
     keptRelays: () => this.keptRelays(),
-    secretsAnew: (key, except) => this.secretsAnew(key, except),
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
     lostKey: (r) => this.lostKey(r),
@@ -393,14 +392,6 @@ export class HubPerson {
   /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
   private async keysSeen(id: string): Promise<KeysKnown> {
     return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
-  }
-
-  /**
-   * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
-   * someone else's hands), and in your settings' store; `except`, one that made it already.
-   */
-  private async secretsAnew(key: string, except?: unknown): Promise<void> {
-    await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.p.log(`a new secret: ${e.message}`))));
   }
 
   /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */

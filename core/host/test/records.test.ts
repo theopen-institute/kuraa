@@ -9,11 +9,13 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { RecordStore } from '../src/peers/recordStore.js';
-import { decodeLink } from '../src/peers/invite.js';
+import { decodeLink, secretHashOf, type InviteLink } from '../src/peers/invite.js';
 import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
+import { xwingKeys } from '../src/boxKey.js';
+import { lockboxFor } from '../src/peers/spaceKeys.js';
 import { backupXwingFile, backupXwingHere, nameBackupXwing, readBackupXwing } from '../src/peers/backupXwing.js';
 import { backupNamed } from '../src/peers/backupKey.js';
 import { backupsOfLine, createPerson, nameBackupXwingWith, personInfo, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
@@ -825,104 +827,109 @@ describe('a device and its records', () => {
     expect(await id.takeRecords([signRecord({ kind: 'ack', workspace: ws.id, subject: 'cd'.repeat(32), policyHeads: (await id.policy()).heads }, bo)])).toEqual([]);
   });
 
-  it('makes its secret anew on record, the latest counting, and keeps its records from other users of the computer', async () => {
+  it('carries the secret anew in the removal that takes someone out (0916), sealed, and keeps its records from other users of the computer', async () => {
     const { dir, id } = repo();
     const { ws, myKey } = await founded(id);
     const b = inRecords(ws.id, bo, 'Bo');
     await id.takeRecords(b.records);
     await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
-    const mine = await id.newSecret();
-    expect((await id.workspace())!.secret).toBe(mine);
-    expect(mine).not.toBe(ws.secret);
-    // Bo's, made later, counts here too; an older one does not.
-    const later = signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32), at: Date.now() + 1000 }, bo);
-    const older = signRecord({ kind: 'secret', workspace: ws.id, subject: 'ef'.repeat(32), at: Date.now() - 60_000 }, bo);
-    await id.takeRecords([later, older]);
-    expect((await new Git(dir).out(['config', 'kuraa.secret']))).toBe('cd'.repeat(32));
+    // A secret's record from before (0517), Bo's while in: read, and counting no more.
+    expect(await id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo)])).toHaveLength(1);
+    expect((await id.workspace())!.secret).toBe(ws.secret);
+    // Taking Bo out: the removal carries a new secret, which this device goes on by, the old one kept beside; the
+    // record holds its hash and what is sealed to each device still in, never the secret.
+    await id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
+    const made = (await id.workspace())!.secret;
+    expect(made).not.toBe(ws.secret);
+    expect(await id.secretBefore()).toBe(ws.secret);
+    const removal = (await id.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
+    expect(removal.op!.t === 'revoke' && removal.op.secret).toMatchObject({ hash: secretHashOf(made) });
+    expect(JSON.stringify(await id.records())).not.toContain(made);
+    expect((await new Git(dir).out(['config', 'kuraa.secret']))).toBe(made);
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
   });
 
-  // 0136: the latest secret on record counted whoever made it, so one a device made while in, dated after the one made
-  // as it was removed, kept the devices that held it on a secret the removed one made, apart from the rest.
-  describe('a secret made by a device since removed', () => {
-    /** Ada's device (the owner's), Bo a member; and devices that only take records (as another member's would). */
+  // 0136, 0916: which secret counts is which removal counts, in the records' one order: a device taking the records in
+  // any order ends on the secret the counted removal carries, opened with the X-Wing key the removal sealed it to.
+  describe('the secret a removal carries', () => {
+    /** Ada's device (the owner's, no X-Wing key named); Bo in; Cy in, with a device whose X-Wing key his identity named. */
     async function shared() {
       const a = repo();
       const { ws, myKey } = await founded(a.id);
       const b = inRecords(ws.id, bo, 'Bo');
-      await a.id.takeRecords(b.records);
-      await a.id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
-      const another = async () => {
-        const c = repo();
-        await c.id.adopt(ws);
-        await c.id.setPin((await a.id.pin())!);
-        await c.id.takeRecords(await a.id.records());
-        return c.id;
+      const c = inRecords(ws.id, cy, 'Cy');
+      await a.id.takeRecords([...b.records, ...c.records]);
+      for (const p of [b, c]) await a.id.adminOp({ t: 'grant', group: 'workspace', who: p.person.id, role: 'member' }, myKey);
+      // Cy's device's X-Wing key, kept beside a person file of its own, named by his identity (0755).
+      const personC = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
+      const xwing = (await xwingKeys(personC)).publicKey.toString('hex');
+      await a.id.xwingNamed(nameXwing({ name: 'Cy', ...c.person.key, id: c.person.id, events: c.person.events }, hex(c.key), xwing, xwingWord(c.key, xwing)));
+      /** A copy on Cy's device: it opens what is sealed to the key beside `personC`. */
+      const another = async (person?: string) => {
+        const r = repo();
+        const id = person ? new Identity(r.git, join(r.dir, '.git', 'kuraa'), person) : r.id;
+        await id.adopt(ws);
+        await id.setPin((await a.id.pin())!);
+        return id;
       };
       const secretOf = async (id: Identity) => (await id.workspace())!.secret;
-      /** Ada takes Bo out, and makes the secret anew, as removing does (Peers.removePerson). */
+      /** Ada takes Bo out: the removal carries the secret anew (Peers.removePerson). */
       const remove = async () => {
         await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
         expect(await a.id.removed()).toContain(hex(bo));
-        return a.id.newSecret();
+        return secretOf(a.id);
       };
-      return { a, ws, another, secretOf, remove, b, myKey };
+      return { a, ws, another, personC, xwing, secretOf, remove, b };
     }
 
-    it('does not count, in whichever order it and the removal come: dated after the remover’s, and never shown to the remover', async () => {
-      const { a, ws, another, secretOf, remove } = await shared();
-      // Bo's, dated as far ahead as a clock may be, given to some devices only.
-      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo);
-      const [first, second, third] = [await another(), await another(), await another()];
-      expect(await first.takeRecords([bos])).toHaveLength(1);
-      expect(await secretOf(first)).toBe('bb'.repeat(32));
-      expect(await third.takeRecords([bos])).toHaveLength(1);
+    it('is opened by a device in with the X-Wing key it was sealed to, in whichever order the records come, the one before kept; and checked as a welcome hands it', async () => {
+      const { a, ws, another, personC, xwing, secretOf, remove } = await shared();
       const before = await a.id.records();
       const made = await remove();
+      expect(made).not.toBe(ws.secret);
       const after = await a.id.records();
-      // It first, then the removal with the new secret.
-      await first.takeRecords(after);
-      expect(await secretOf(first)).toBe(made);
-      // The removal first: Bo's is not taken at all.
-      await second.takeRecords(after);
-      expect(await second.takeRecords([bos])).toEqual([]);
-      expect(await secretOf(second)).toBe(made);
-      // It, then the new secret alone (Bo still in, as far as this device knows: his is the later), then the removal.
-      const had = new Set(before.map((r) => r.sig));
-      await third.takeRecords(after.filter((r) => !had.has(r.sig) && r.kind === 'secret'));
-      expect(await secretOf(third)).toBe('bb'.repeat(32));
-      await third.takeRecords(after);
-      expect(await secretOf(third)).toBe(made);
+      const removal = after.find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
+      // Sealed to Cy's device's key and to no other: Ada's device named none, and Bo's is out.
+      expect(removal.op!.t === 'revoke' && removal.op.secret!.to.map(([f]) => f)).toEqual([lockboxFor(xwing)]);
+      // Cy's device: the records as this one had them, then the removal.
+      const c = await another(personC);
+      await c.takeRecords(before);
+      expect(await secretOf(c)).toBe(ws.secret);
+      await c.takeRecords(after);
+      expect(await secretOf(c)).toBe(made);
+      expect(await c.secretBefore()).toBe(ws.secret);
+      // Another copy of Cy's: one record at a time, the newest first.
+      const d = await another(personC);
+      for (const r of [...after].reverse()) await d.takeRecords([r]);
+      await d.takeRecords(after);
+      expect(await secretOf(d)).toBe(made);
+      // A welcome's secret checked against the removal (0916), from a person's device or a server alike.
+      expect(await c.secretMatches(after, ws.id, made, undefined, false)).toBe(true);
+      expect(await c.secretMatches(after, ws.id, ws.secret, undefined, false)).toBe(false);
+      expect(await c.secretMatches(after, ws.id, ws.secret, { secretHash: secretHashOf(ws.secret) } as InviteLink, true)).toBe(false);
     });
 
-    it('says nothing of whether the secret was made anew since a device was lost: dated ahead, it is passed over once its maker is out (0473 M7)', async () => {
-      const { a, ws, b, myKey } = await shared();
-      const lostAt = Date.now();
-      // Bo's device, stolen, makes a secret dated ahead before its revocation reaches the others.
-      await a.id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: lostAt + 5 * 60_000 }, bo)]);
-      expect(await a.id.secretSince({ at: lostAt })).toBe(true);
-      // Out: his secret no longer counts as one made since, so the others make it anew (Peers.lostHere).
-      await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
-      expect(await a.id.removed()).toContain(hex(bo));
-      expect(await a.id.secretSince({ at: lostAt })).toBe(false);
-      await a.id.newSecret();
-      expect(await a.id.secretSince({ at: lostAt })).toBe(true);
-    });
-
-    it('made while in and held by all is replaced by the remover’s, as ever, in either order', async () => {
+    it('is handed, not opened, where the removal sealed it to no key of the device’s; a secret from before, dated ahead, counts no more (0136)', async () => {
       const { a, ws, another, secretOf, remove } = await shared();
-      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() - 60_000 }, bo);
-      const [first, second] = [await another(), await another()];
-      for (const id of [a.id, first]) expect(await id.takeRecords([bos])).toHaveLength(1);
-      expect(await secretOf(a.id)).toBe('bb'.repeat(32));
+      // Bo's secret of the old kind, dated as far ahead as a clock may be: read while he is in, counting for nothing.
+      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo);
+      expect(await a.id.takeRecords([bos])).toHaveLength(1);
+      expect(await secretOf(a.id)).toBe(ws.secret);
+      // Ada's device named no X-Wing key: the removal is its own, so it has the secret all the same.
       const made = await remove();
       expect(await secretOf(a.id)).toBe(made);
-      await first.takeRecords(await a.id.records());
-      expect(await secretOf(first)).toBe(made);
-      // The removal and the new secret before Bo's (one record at a time, the newest first).
-      for (const r of [...(await a.id.records())].reverse()) await second.takeRecords([r]);
-      await second.takeRecords(await a.id.records());
-      expect(await secretOf(second)).toBe(made);
+      // A device with no key the removal was sealed to: on the old secret still, until a device in hands it the new one
+      // (node.ts, handSecret), which it takes only where it is the counted removal's, once.
+      const plain = await another();
+      await plain.takeRecords(await a.id.records());
+      expect(await secretOf(plain)).toBe(ws.secret);
+      expect(await plain.handedSecret('ab'.repeat(32))).toBe(false);
+      expect(await plain.handedSecret(made)).toBe(true);
+      expect(await secretOf(plain)).toBe(made);
+      expect(await plain.handedSecret(made)).toBe(false);
+      // Bo out: nothing more of his is taken.
+      expect(await a.id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'cc'.repeat(32), at: Date.now() + 6 * 60_000 }, bo)])).toEqual([]);
+      expect(await secretOf(a.id)).toBe(made);
     });
   });
 
@@ -932,7 +939,7 @@ describe('a device and its records', () => {
     const config = join(dir, '.git', 'config');
     const open = () => statSync(config).mode & 0o077;
     expect(open()).not.toBe(0);
-    const { ws } = await founded(id);
+    const { ws, myKey } = await founded(id);
     expect(open()).toBe(0);
     // A workspace from before, its config as git made it: closed when the device starts (reconcile).
     chmodSync(config, 0o644);
@@ -940,7 +947,10 @@ describe('a device and its records', () => {
     expect(open()).toBe(0);
     // Written again by git (a setting, a remote, the secret made anew): still closed.
     await id.setDeviceName('laptop');
-    await id.newSecret();
+    const b = inRecords(ws.id, bo, 'Bo');
+    await id.takeRecords(b.records);
+    await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
+    await id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
     expect((await id.workspace())!.secret).not.toBe(ws.secret);
     expect(open()).toBe(0);
     // Forked: the secret of the one it came from is kept there too.

@@ -9,6 +9,8 @@ export const S = {
   create: 'Create section…',
   createAsk: 'Name of the new section',
   createOk: 'Create',
+  /** A name taken by a folder there already (a tester: the warning stayed, the dialog gone): asked again, the name kept. */
+  createTaken: (name: string) => `There is a folder called ${name} already: another name for the new section`,
   /** The mark, said on pointing at the heading and to screen readers. */
   mark: 'Section',
   /** Refusals. */

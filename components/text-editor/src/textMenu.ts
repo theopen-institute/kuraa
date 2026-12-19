@@ -13,6 +13,7 @@ import type { WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { changeBack, correctionAt } from './replacedWords.js';
 
 /** The menu's own words. */
 export interface TextMenuWords {
@@ -21,6 +22,8 @@ export interface TextMenuWords {
   paste: string;
   noSuggestions: string;
   learn: string;
+  /** Over a word the system corrected (replacedWords.ts): the word typed, put back. */
+  changeBack: (word: string) => string;
 }
 
 /**
@@ -107,6 +110,21 @@ export function wordAt(doc: PMNode, pos: number): { word: string; from: number; 
  * A misspelled word's lines for the menu: its suggestions (each replacing it), then Add to Dictionary. None if it is
  * spelled right, the spell checker cannot be asked, or the word may not be changed here (a document read only).
  */
+/** Over a word the system corrected as it was typed, or as a spelling was chosen: that word put back, as the system's own menu offers. */
+export function changeBackItems(view: EditorView, at: number, words: TextMenuWords): WindowMenuItem[] {
+  const c = view.editable ? correctionAt(view.state, at) : null;
+  if (!c) return [];
+  return [{
+    label: words.changeBack(c.was),
+    testid: 'spelling:change-back',
+    run: () => {
+      if (view.isDestroyed) return;
+      const tr = changeBack(view.state, c);
+      if (tr) view.dispatch(tr.scrollIntoView());
+    },
+  }];
+}
+
 export async function spellingItems(view: EditorView, spelling: Spelling | undefined, at: number, words: TextMenuWords): Promise<WindowMenuItem[]> {
   const found = spelling && view.editable ? wordAt(view.state.doc, at) : null;
   const suggestions = found ? await Promise.resolve(spelling!.suggest(found.word)).catch(() => null) : null;

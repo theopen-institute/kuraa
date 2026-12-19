@@ -42,14 +42,20 @@ function known(ctx: PageContext, folder: string, is: boolean): void {
   ctx.files.marksChanged();
 }
 
-async function make(ctx: PageContext, folder: string, fresh = false): Promise<void> {
+/** Whether a route refused a new folder's name as taken (its RouteError's code). */
+const taken = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'conflict';
+
+/** A folder made a section; false where a new one's name was taken (said by whoever asked it, not here). */
+async function make(ctx: PageContext, folder: string, fresh = false): Promise<boolean> {
   try {
     await ctx.route(MAKE_SECTION, { body: { folder, ...(fresh ? { new: true } : {}) } });
     known(ctx, folder, true);
     ctx.files.changed();
   } catch (e) {
+    if (fresh && taken(e)) return false;
     ctx.notify(ctx.explain(e).text, 'warn');
   }
+  return true;
 }
 
 async function unmake(ctx: PageContext, folder: string): Promise<void> {
@@ -68,8 +74,12 @@ const create = (ctx: PageContext, parent: string): FeatureMenuItem => ({
   testid: 'context:create-section',
   makes: true,
   run: () => void (async () => {
-    const name = (await ctx.window.ask(S.createAsk, '', S.createOk))?.trim().replace(/^\/+|\/+$/g, '');
-    if (name) await make(ctx, parent ? `${parent}/${name}` : name, true);
+    let asked = S.createAsk;
+    let name: string | undefined = '';
+    while ((name = (await ctx.window.ask(asked, name, S.createOk))?.trim().replace(/^\/+|\/+$/g, ''))) {
+      if (await make(ctx, parent ? `${parent}/${name}` : name, true)) return;
+      asked = S.createTaken(name);
+    }
   })(),
 });
 

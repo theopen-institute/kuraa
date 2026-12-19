@@ -356,7 +356,6 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
   word-break: normal; pointer-events: none; user-select: none; opacity: 0; transition: opacity 0.3s;
 }
 .editor-prose .ProseMirror-yjs-cursor.ProseMirror-yjs-cursor-typing, .editor-lines .ProseMirror-yjs-cursor.ProseMirror-yjs-cursor-typing { opacity: 1; transition: opacity 0.1s; }
-.editor-prose .ProseMirror-yjs-selection, .editor-lines .ProseMirror-yjs-selection { opacity: 0.25; }
 .editor-lines { --presence-inset: 60px; }
 .editor-mount > .editor-presence { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .editor-mount > .editor-presence > .editor-presence-avatar {

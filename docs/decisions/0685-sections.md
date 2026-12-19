@@ -4,6 +4,10 @@ area: interface
 ---
 # 0685 · Sections: folders grouped under headings
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0920](0920-a-testers-sixth-round.md).
+<!-- /made -->
+
 > Adds to [0417](0417-feature-5-shell-and-surfaces.md) §6 (file marks: facts about files, drawn by whatever shows them) a fact a folder
 > may carry, `section` (kuraa.file-marks 1.1), and a component, Sections, that gives it. Uses [0608](0608-a-folder-of-a-kind-offered-its-way-back.md)'s
 > folder kinds and [0571](0571-import-adds-any-file-and-create-in-plus.md)'s Create … on ＋'s menu as Document sets does.

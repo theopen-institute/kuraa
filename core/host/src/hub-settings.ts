@@ -23,6 +23,8 @@ export interface HubSettingsPort {
   run(): HostOptions['run'];
   /** The components loaded, so that a setting naming an environment no longer there is passed over (hub-components.ts). */
   loadComponents: HubComponents['loadComponents'];
+  /** The components as Settings shows them: where each came from, and its update (0925). */
+  shownComponents?: HubComponents['shown'];
   /** Where new workspaces go by default. */
   defaultRoot(): string;
   /** People may add workspaces: not to a hub of one folder. */
@@ -61,7 +63,7 @@ export class HubSettings {
       formats: (this.p.o.hosts?.types ?? []).map((t) => ({ id: t.id, label: t.label })),
       features: knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}), ...(f.category ? { category: f.category } : {}), ...(f.listedWith ? { listedWith: f.listedWith } : {}) })),
       canAdd: this.p.canAdd(),
-      components: this.p.o.hosts?.components ?? [],
+      components: this.p.shownComponents ? await this.p.shownComponents(this.p.o.hosts?.components ?? []) : this.p.o.hosts?.components ?? [],
       componentsFolder: this.p.o.componentsDir ?? null,
       withoutComponents: !!this.p.o.withoutComponents,
       git: { libgit2: libgitHere(), inUse: gitInUse(store.current.gitProgram) },

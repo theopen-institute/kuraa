@@ -5,6 +5,10 @@ changes: [0641]
 ---
 # 0905 · The cursor at the end on opening; folders a drag opened, shut again
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18), from a tester's fifth round (0904's undecided item, and a report on
 dragging in the file tree); built.** The owner also decided three of the round's other questions here: the Go menu
 stays, to be added to later; folders' open state, which the tester asked to follow them across devices, the owner
@@ -46,4 +50,5 @@ git repository, its updates applied only when you approve them, the screens for 
   needs it removed and the app started again. The repository, the ref followed and the commit installed would be kept
   by the host beside the component, not declared by the component, so that a component cannot point its own updates
   elsewhere; its `package.json` version is compared, and a new version's manifest checked (`manifestProblem`) before
-  it is offered. No published contract changes. The screens for it are to be built later.
+  it is offered. No published contract changes. The screens for it are to be built later. *Done in
+  [0925](0925-your-components-from-a-git-repository-or-a-zip.md)*, with a zip file as a way in beside it.

@@ -116,7 +116,7 @@ export interface HubParts {
   /** Its settings as Preferences shows and keeps them (hub-settings.ts). */
   readonly preferences: Pick<HubSettings, 'settingsView' | 'saveSettings'>;
   /** The components it has (hub-components.ts): what they rest on, one added from a folder, one taken out. */
-  readonly components: Pick<HubComponents, 'acknowledgments' | 'addComponent' | 'removeComponent'>;
+  readonly components: Pick<HubComponents, 'acknowledgments' | 'addComponent' | 'removeComponent' | 'checkUpdates' | 'updateComponent'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): those with work no other device holds. */
   readonly nodes: Pick<HubNodes, 'onlyHere'>;
   /** Moves and imports between the workspaces here (across.ts: 0393, 0415). */
@@ -453,7 +453,18 @@ const ownerRoutes: HubRoute[] = [
   }),
   served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
-  served(HUB_SETTINGS.addComponent, 'owner', async ({ parts, req }) => parts.components.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path)),
+  // From a git repository or a zip file too (0925): a zip file's bytes in the body, as base64.
+  served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, req }) => parts.components.addComponent(await readBody(req))),
+  served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, req }) => parts.components.checkUpdates(((await readBody(req)) as { force?: unknown }).force === true)),
+  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => {
+    let id: string;
+    try {
+      id = decodeURIComponent(params.id);
+    } catch {
+      throw new HttpError(400, 'Not a component’s id');
+    }
+    return parts.components.updateComponent(id);
+  }),
   served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => {
     let id: string;
     try {

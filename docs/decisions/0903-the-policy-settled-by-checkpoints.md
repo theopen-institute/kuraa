@@ -94,7 +94,9 @@ In `core/host/src/peers/checkpoints.ts` (the reading rule and the next checkpoin
    `base-order.json` names a settled prefix and no checkpoint is on record, the first checkpoint places that prefix's
    operations in the base's order. So what the base settled stays settled, and no workspace is founded again (the
    owner's question, answered in 0899's memory of it). Every device then drops `kuraa/base/` and `base-order.json`
-   ([0754](0754-transitions-marked-to-go.md)'s drops). *Built.*
+   ([0754](0754-transitions-marked-to-go.md)'s drops). *Built.* Your settings' store kept a base too and was missed by
+   0.34.0, which carried workspaces alone: carried as one since (`carries/settings-checkpoint-from-base.ts`, scope
+   settings, after its pin is moved: [0915](0915-the-genesis-carries-its-state.md), step 3). *Built.*
 4. **Health.** The status says how far the chain has come (`settled` of `of`), since when the tail has waited, and
    the operation a checkpoint waits for, where one does; the sync light says, as trouble, only what is wrong: no
    device of the owner's seen for a long while with changes unsettled ([0876](0876-the-invite-and-move-pages-say-less.md): a line when wrong, nothing when right). *Begin settling again…* goes from Settings, with

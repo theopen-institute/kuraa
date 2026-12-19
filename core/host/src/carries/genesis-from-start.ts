@@ -12,7 +12,7 @@ import { identitiesOf, personOfKey, whoOf } from '../peers/who.js';
 import { WORKSPACE } from '../peers/policy.js';
 import type { SignedEntry } from '../peers/policyOps.js';
 import { signedEntry, type MemberRecord } from '../peers/records.js';
-import { carry } from './carry.js';
+import { carry, type WorkspaceContext } from './carry.js';
 
 /** The operations an entry has in its past, by their parents (itself not among them). */
 function pastOf(entries: readonly SignedEntry[], id: string): Set<string> {
@@ -116,15 +116,13 @@ async function startToPin(id: { workspace(): Promise<{ id: string } | null>; pin
   return start;
 }
 
-export default carry({
-  id: 'genesis-from-start',
-  record: '0915',
-  version: '0.34.0',
-  until: '0.36',
-  scope: 'workspace',
-  what: 'moving its starting point to the fresh start its devices already follow',
-  needed: async ({ host, log }) => !!host.peers && !!(await startToPin(host.peers.node.identity, log)),
-  carry: async ({ host, log }) => {
+/**
+ * The pin moved, where a place (a workspace, or your settings' store: settings-genesis-from-start.ts) is still pinned
+ * to a genesis of the old form with a start from it followed: what both carries do.
+ */
+export const pinToStart = {
+  needed: async ({ host, log }: Pick<WorkspaceContext, 'host' | 'log'>) => !!host.peers && !!(await startToPin(host.peers.node.identity, log)),
+  carry: async ({ host, log }: Pick<WorkspaceContext, 'host' | 'log'>) => {
     if (!host.peers) return;
     const id = host.peers.node.identity;
     const start = await startToPin(id, () => undefined);
@@ -134,4 +132,14 @@ export default carry({
     // Where the policy begins moved: the members and topics as it has them now.
     await host.peers.node.membersChanged().catch(() => undefined);
   },
+};
+
+export default carry({
+  id: 'genesis-from-start',
+  record: '0915',
+  version: '0.34.0',
+  until: '0.36',
+  scope: 'workspace',
+  what: 'pinned to the fresh start its devices followed, which is its genesis now, not the old genesis before it',
+  ...pinToStart,
 });

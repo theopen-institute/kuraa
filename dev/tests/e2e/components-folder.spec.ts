@@ -1,8 +1,10 @@
-// Components from elsewhere in Settings › Components, under its Device tab (decision 0196, step 8; 0614): the
+// Your components in Settings › Components, under its Device tab (decision 0196, step 8; 0614; 0925): the
 // Components folder's, one that failed listed with why (the app started without it); one added from a folder by the
-// owner, and in use once the page has loaded again.
+// owner, and in use once the page has loaded again; one added from a git repository, its newer commit offered and taken
+// to be in use as the app starts again.
 import { expect, test } from '@playwright/test';
-import { cpSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +63,69 @@ test('components from elsewhere: one that failed listed with why, one added from
     await expect(page.getByTestId('component-elsewhere:acme.sepia').getByTestId('component-problem')).toHaveCount(0);
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('theme-choice').locator('option', { hasText: 'Sepia' })).toHaveCount(1);
+  } finally {
+    await hub.close();
+  }
+});
+
+/** git in a repository of the test's own, not one a hook's or a bisect's GIT_DIR names. */
+function git(cwd: string, ...args: string[]): string {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  return execFileSync('git', ['-c', 'user.name=Author', '-c', 'user.email=a@example.org', ...args], { cwd, encoding: 'utf8', env }).trim();
+}
+
+test('your components: one added from a git repository, its newer commit offered and taken at a restart', async ({ page }) => {
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-git-'));
+  const app = join(base, 'app');
+  const folder = join(app, 'components');
+  mkdirSync(folder, { recursive: true });
+  const repo = join(base, 'sepia');
+  cpSync(fixture('acme-sepia'), repo, { recursive: true });
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'Sepia 1.0.0');
+  const first = git(repo, 'rev-parse', 'HEAD');
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: STATIC,
+    componentsDir: folder,
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS },
+  });
+  await hub.hub.create('Notes');
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openComponents(page, 'device');
+    const yours = page.getByTestId('components-elsewhere');
+    await yours.getByTestId('component-add-git').click();
+    const form = yours.getByTestId('component-git');
+    await form.getByTestId('component-git-url').fill(`file://${repo}`);
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 });
+    await form.getByTestId('component-git-add').click();
+    await expect(yours.getByTestId('component-added')).toContainText('@acme/kuraa-sepia added');
+    await reloaded;
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes', { timeout: 15_000 });
+    await openComponents(page, 'device');
+    const sepia = page.getByTestId('component-elsewhere:acme.sepia');
+    await expect(sepia.getByTestId('component-source')).toHaveText(`From file://${repo}, branch main, at ${first.slice(0, 7)}`);
+    // Asked as the screen opened: nothing newer.
+    await expect(sepia.getByTestId('component-up-to-date')).toContainText('Up to date, checked');
+
+    // Its author releases 1.1.0 on the branch: Check for updates offers it; taken, it is in use as the app starts again.
+    const file = join(repo, 'package.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8')) as { version: string };
+    pkg.version = '1.1.0';
+    writeFileSync(file, JSON.stringify(pkg, null, 2));
+    git(repo, 'commit', '-q', '-am', 'Sepia 1.1.0');
+    await sepia.getByTestId('component-check:acme.sepia').click();
+    await sepia.getByTestId('component-update:acme.sepia').click();
+    await expect(sepia.getByTestId('component-updated')).toHaveText('Updated to 1.1.0: in use when Kuraa restarts.');
+    await expect(sepia.getByTestId('component-update:acme.sepia')).toHaveCount(0);
   } finally {
     await hub.close();
   }

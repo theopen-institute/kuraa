@@ -5,7 +5,8 @@ document), a theme, a language pack or export styles. A kind of device people se
 provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
 is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
 is the map for a feature's author; the [component template](../../dev/tools/component-template/README.md) is where to start,
-and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
+and how it builds, tests and is added to Kuraa (from a git repository, a zip file or a folder,
+[0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)) is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
 [0417](../decisions/0417-feature-5-shell-and-surfaces.md) and [0418](../decisions/0418-the-core-the-shell-and-surfaces.md).
 

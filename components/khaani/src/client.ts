@@ -98,8 +98,12 @@ export const khaaniPage = definePage('khaani', (ctx) => {
               testid: 'context:create-khaani',
               makes: true,
               run: () => void (async () => {
-                const folder = (await ctx.window.ask(S.createAsk, '', S.createOk))?.trim().replace(/^\/+|\/+$/g, '');
-                if (folder) await makeProject(ctx, folder, true);
+                let asked = S.createAsk;
+                let folder: string | undefined = '';
+                while ((folder = (await ctx.window.ask(asked, folder, S.createOk))?.trim().replace(/^\/+|\/+$/g, ''))) {
+                  if (await makeProject(ctx, folder, true)) return;
+                  asked = S.createTaken(folder);
+                }
               })(),
             }];
           }

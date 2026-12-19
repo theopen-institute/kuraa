@@ -6,7 +6,11 @@
 // out "drainagee", the cursor between the two e's: the range one letter short. So it is made here, as a change to the
 // document: the range read where the page is now, widened to whole words (the system only ever puts a word in a word's
 // place), and the cursor left where the person is typing.
-import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
+//
+// The system's own menu would then offer the word back ("Change back to …", the word underlined in blue on a Mac): the
+// page's menu takes its place (0791), so the corrections made here are remembered, followed through every change, and
+// that menu offers the word as it was typed over a correction still there (a tester: "this should include the autocorrect").
+import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
 /** A letter or a digit, or what joins them in a word (don't, l'eau, e-mail is two). */
@@ -30,7 +34,36 @@ export function replaceWords(state: EditorState, from: number, to: number, text:
   while (a > 0 && WORD.test(all[a - 1]!) && WORD.test(all[a]! ?? '')) a--;
   while (b < all.length && b > 0 && WORD.test(all[b - 1]!) && WORD.test(all[b]!)) b++;
   if (a === b && !text) return null;
-  return state.tr.insertText(text, start + a, start + b);
+  const correction: Correction = { from: start + a, to: start + a + text.length, was: all.slice(a, b), now: text };
+  return state.tr.insertText(text, start + a, start + b).setMeta(corrections, correction);
+}
+
+/** A correction the system made here: where the word it put is now, and the word typed before it. */
+export interface Correction {
+  from: number;
+  to: number;
+  was: string;
+  now: string;
+}
+
+/** How many corrections are remembered, the latest. */
+const KEPT = 20;
+const corrections = new PluginKey<Correction[]>('replaced-words');
+
+/** The correction whose word is at `pos` (or just after it), still as the system put it; null where there is none. */
+export function correctionAt(state: EditorState, pos: number): Correction | null {
+  const all = corrections.getState(state) ?? [];
+  for (let i = all.length - 1; i >= 0; i--) {
+    const c = all[i]!;
+    if (pos >= c.from && pos <= c.to && c.was !== c.now && state.doc.textBetween(c.from, c.to) === c.now) return c;
+  }
+  return null;
+}
+
+/** The word typed put back in a correction's place: null where the correction is no longer there. */
+export function changeBack(state: EditorState, c: Correction): Transaction | null {
+  if (state.doc.textBetween(c.from, c.to) !== c.now) return null;
+  return state.tr.insertText(c.was, c.from, c.to);
 }
 
 /** Where a DOM boundary is in the document, or null where it is not in the text the view draws. */
@@ -42,8 +75,26 @@ function posAt(view: EditorView, node: Node, offset: number): number | null {
   }
 }
 
-export function replacedWords(): Plugin {
-  return new Plugin({
+export function replacedWords(): Plugin<Correction[]> {
+  return new Plugin<Correction[]>({
+    key: corrections,
+    state: {
+      init: () => [],
+      apply(tr, kept) {
+        const meta = tr.getMeta(corrections) as Correction | undefined;
+        let next = kept;
+        // Followed through each change; gone once its word is changed (typed in, changed back, deleted).
+        if (tr.docChanged) {
+          next = [];
+          for (const c of kept) {
+            const from = tr.mapping.mapResult(c.from, 1);
+            const to = tr.mapping.mapResult(c.to, -1);
+            if (!from.deleted && !to.deleted && to.pos - from.pos === c.now.length) next.push({ ...c, from: from.pos, to: to.pos });
+          }
+        }
+        return meta ? [...next.filter((c) => c.to <= meta.from || c.from >= meta.to), meta].slice(-KEPT) : next;
+      },
+    },
     props: {
       handleDOMEvents: {
         beforeinput(view, e) {

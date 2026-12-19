@@ -9,7 +9,7 @@ import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import { FRAGMENT, type RoomConnection } from '@kuraa-writer/session/client';
 import { readDocument, updateDocument } from './index.js';
-import { caretBuilder, presencePlugin } from './presence.js';
+import { caretBuilder, presencePlugin, selectionBuilder } from './presence.js';
 import { undoSteps } from './undoSteps.js';
 
 export { typedHere } from './presence.js';
@@ -71,7 +71,7 @@ export function prosemirrorBinding(conn: RoomConnection, schema: Schema): ProseM
   return {
     plugins: () => [
       ySyncPlugin(conn.doc.getXmlFragment(FRAGMENT)),
-      yCursorPlugin(conn.awareness, { cursorBuilder: caretBuilder(conn.awareness), awarenessStateFilter: (_own, other) => conn.someoneElse(other) }),
+      yCursorPlugin(conn.awareness, { cursorBuilder: caretBuilder(conn.awareness), selectionBuilder, awarenessStateFilter: (_own, other) => conn.someoneElse(other) }),
       // Others quietly (0436): a monogram in the margin at their line, their caret only while they type.
       presencePlugin(conn.awareness, (clientId) => conn.someoneElse(clientId)),
       yUndoPlugin(),

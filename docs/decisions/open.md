@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-334 not decided and 422 left for later, in 361 records.
+335 not decided and 422 left for later, in 362 records.
 
-- [Writing in the editor](#writing-in-the-editor): 39
+- [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
 - [The window](#the-window): 155
@@ -162,6 +162,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#later)):
 
 - A component added from a git repository, its updates approved by hand (owner, 2026-12-18).
+
+### [0920](0920-a-testers-sixth-round.md) A tester's sixth round: four fixes
+
+*Not decided* ([Not decided](0920-a-testers-sixth-round.md#not-decided)):
+
+- How a person's own device on a server is told apart from the server itself: for instance, the row Your device on kuraa.mateo.lol, and Health's line The server kuraa.mateo.lol, which keeps the workspace, ….
 
 ## Formats and files
 

@@ -86,8 +86,11 @@ export async function setProjectLibrary(ctx: PageContext, folder: string, librar
   projectLibraries.value = next;
 }
 
+/** Whether a route refused a new folder's name as taken (its RouteError's code). */
+const taken = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'conflict';
+
 /** A folder made a project, with a code of its own where Coding is in use: shown as its dashboard at once. */
-export async function makeProject(ctx: PageContext, folder: string, fresh = false): Promise<void> {
+export async function makeProject(ctx: PageContext, folder: string, fresh = false): Promise<boolean> {
   try {
     await ctx.route(MAKE_PROJECT, { body: { folder, ...(fresh ? { new: true } : {}) } });
     await makeProjectCode(ctx, folder);
@@ -95,8 +98,11 @@ export async function makeProject(ctx: PageContext, folder: string, fresh = fals
     ctx.files.changed();
     if (!ctx.window.showFolder(folder, 'khaani:dashboard')) ctx.notify(S.made(folder.slice(folder.lastIndexOf('/') + 1)));
   } catch (e) {
+    // A new one's name taken: said by whoever asked it, not here.
+    if (fresh && taken(e)) return false;
     ctx.notify(ctx.explain(e).text, 'warn');
   }
+  return true;
 }
 
 // ---------------------------------------------------------------------------

@@ -36,8 +36,11 @@ const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')
 /** A document of a set: directly in a set's folder, of a type with a header (0123), not the set's own file. */
 const inSet = (ctx: PageContext, path: string): boolean => sets.value.has(folderOf(path)) && nameOf(path) !== SET_FILE && !!ctx.files.typeOf(path)?.header;
 
+/** Whether a route refused a new folder's name as taken (its RouteError's code). */
+const taken = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'conflict';
+
 /** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
-async function make(ctx: PageContext, folder: string, fresh = false): Promise<void> {
+async function make(ctx: PageContext, folder: string, fresh = false): Promise<boolean> {
   try {
     await ctx.route(SAVE_SET, { body: { folder, ...(fresh ? { new: true } : {}) } });
     madeHere(folder);
@@ -45,14 +48,21 @@ async function make(ctx: PageContext, folder: string, fresh = false): Promise<vo
     ctx.files.changed();
     if (!ctx.window.showFolder(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
   } catch (e) {
+    // A new one's name taken: said by whoever asked it, not here.
+    if (fresh && taken(e)) return false;
     ctx.notify(ctx.explain(e).text, 'warn');
   }
+  return true;
 }
 
 /** A new folder that is a set (0571: Create document set… on ＋'s menu), its name (or path from the top) asked. */
 async function create(ctx: PageContext): Promise<void> {
-  const folder = (await ctx.window.ask(S.createAsk, '', S.createOk))?.trim().replace(/^\/+|\/+$/g, '');
-  if (folder) await make(ctx, folder, true);
+  let asked = S.createAsk;
+  let folder: string | undefined = '';
+  while ((folder = (await ctx.window.ask(asked, folder, S.createOk))?.trim().replace(/^\/+|\/+$/g, ''))) {
+    if (await make(ctx, folder, true)) return;
+    asked = S.createTaken(folder);
+  }
 }
 
 export const setsClient = definePage('sets', (ctx) => {

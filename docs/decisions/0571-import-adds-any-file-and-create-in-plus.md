@@ -6,7 +6,7 @@ changes: [0116, 0156, 0297]
 # 0571 · Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md).
+> Changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) and [0920](0920-a-testers-sixth-round.md).
 <!-- /made -->
 
 Revises [0297](0297-any-file-dropped-on-the-file-list.md)'s **Add files…** on a folder's menu (and the top level's),

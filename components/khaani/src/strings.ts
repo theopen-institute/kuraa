@@ -17,6 +17,8 @@ export const S = {
   create: 'Create Kuraa Khaani…',
   createAsk: 'Name of the new Kuraa Khaani project',
   createOk: 'Create',
+  /** A name taken by a folder there already (a tester: the warning stayed, the dialog gone): asked again, the name kept. */
+  createTaken: (name: string) => `There is a folder called ${name} already: another name for the new project`,
   unmake: 'No longer a Khaani project',
   unmakeAsk: (name: string) => `${name} will no longer be a Khaani project. Its documents, their kinds and their links stay as they are.`,
   unmakeOk: 'No longer a project',

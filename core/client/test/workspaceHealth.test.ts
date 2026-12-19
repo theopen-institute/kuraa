@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
 import { S } from '../src/strings.js';
 import { time } from '../src/labels.js';
-import { carriedLine, FAST_FLOOR, fromServersLines, healthLines, seesHealth, wholeKeptLine, type HealthFacts } from '../src/workspaceHealth.js';
+import { FAST_FLOOR, fromServersLines, healthLines, seesHealth, wholeKeptLine, type HealthFacts } from '../src/workspaceHealth.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -41,11 +41,14 @@ describe('a workspace’s health', () => {
   it('says each change that did not count, failing, with the one to make again where you may (0078, 0876)', () => {
     const rules = { admin: true, rules: [], groups: [], clashes: [
       { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false },
-      { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy joined by an invite link: it did not count, as the link was revoked', redo: true },
+      { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
+      { lost: 'c'.repeat(64), won: null, why: 'refused', words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
     ] };
     expect(healthLines(facts({ rules }), NOW)).toEqual([
       { level: 'failing', text: rules.clashes[0]!.words },
       { level: 'failing', text: rules.clashes[1]!.words, redo: rules.clashes[1]!.lost },
+      // A join made again is said by what it does (0923).
+      { level: 'failing', text: rules.clashes[2]!.words, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
     ]);
   });
 
@@ -66,11 +69,11 @@ describe('a workspace’s health', () => {
   it('weighs the records: a day busier than the week before', () => {
     // A new workspace people joined today: busier than the week before, but under the floor.
     expect(healthLines(facts({ counted: counted({ lastDay: FAST_FLOOR - 1, weekBefore: 0 }) }), NOW)).toEqual([]);
-    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20) }]);
+    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20), where: 'people' }]);
     expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 400 }) }), NOW)).toEqual([]);
   });
 
-  it('says what could not be brought up to this version as a delayed line, and what was, quietly beneath (0754)', () => {
+  it('says what could not be brought up to this version as a delayed line, and not what was (0754, 0923)', () => {
     const carries = [
       { id: 'a', record: '0750', what: 'its base begun', at: NOW, carried: true },
       { id: 'b', record: '0753', what: 'its keys named', at: NOW, carried: false, why: 'the disk is full' },
@@ -78,10 +81,6 @@ describe('a workspace’s health', () => {
     ];
     const f = facts({ counted: { ...counted(), carries } });
     expect(healthLines(f, NOW)).toEqual([{ level: 'delayed', text: S.health.notCarried('its keys named', 'the disk is full') }]);
-    expect(carriedLine(f)).toBe(S.health.carried('its base begun; its old file read'));
-    // A host from before 0754 says none; nothing carried, nothing said.
-    expect(carriedLine(facts())).toBeNull();
-    expect(carriedLine(facts({ counted: { ...counted(), carries: [] } }))).toBeNull();
   });
 
   it('says a device keeping the whole history that answered wrongly or not at all for past versions let go of, and what could not come back (0756)', () => {
@@ -122,6 +121,8 @@ describe('a workspace’s health', () => {
   it('says a workspace kept by your own devices alone, with no one else, no server and no personal backup (0862)', () => {
     const alone = { founded: true, admin: true, people: [{ id: 'a', role: 'owner' as const, name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] };
     expect(healthLines(facts({ peers: peers({ people: alone }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone }]);
+    // With Add a server… where this person adds servers (0924).
+    expect(healthLines(facts({ peers: peers({ people: { ...alone, managesServers: true } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone, where: 'server' }]);
     // A server among its devices, a server of the workspace, or a personal backup keeps a copy elsewhere.
     expect(healthLines(facts({ peers: peers({ people: alone, devices: [device({ name: 'srv', server: true })] }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ people: { ...alone, servers: [{ key: 's', name: 'srv', devices: [], you: false }] } }) }), NOW)).toEqual([]);
@@ -156,8 +157,8 @@ describe('a workspace’s health', () => {
     ];
     const lines = healthLines(facts({ counted: { ...counted(), sealedRefused } }), NOW);
     expect(lines.filter((l) => l.level === 'failing').map((l) => l.text)).toEqual([
-      expect.stringContaining('Bo’s full copy of the history'),
-      expect.stringContaining('This device’s full copy of the history'),
+      expect.stringContaining('Bo’s device sent its history with a part missing'),
+      expect.stringContaining('This device could not send its history'),
     ]);
     expect(lines[0]!.text).toContain('the tree 1234 is not here');
   });

@@ -113,7 +113,7 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
     const who = label({ name: d.name, person: d.person ?? null });
     // This one to be updated: red, as it must be. Another to be updated: yellow here (0858), red there, where it is done.
     if (d.why?.reason === 'newer-kuraa') once('failing', S.syncTrouble.newer(who));
-    else if (d.why?.reason === 'older-kuraa') once('delayed', S.syncTrouble.older(who));
+    else if (d.why?.reason === 'older-kuraa') once('delayed', d.server && !d.person ? S.syncTrouble.serverOlder(d.name) : S.syncTrouble.older(who));
     if (!d.server || !d.connected) continue;
     if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) once('delayed', S.syncTrouble.serverBehind(d.name, time(new Date(d.since).toISOString())));
     if (d.why?.reason === 'full') once('failing', S.syncTrouble.serverFull(d.name));

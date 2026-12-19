@@ -2,7 +2,7 @@
 // Settings › Workspace, Health (0744): how the workspace stands, its first part, for its owner and admins. Shown only
 // when something is wrong (0876), as a warning: a line for each thing wrong, the failing first, each that People tells
 // in full going there; and changes to the workspace itself made from a server someone made their device (0870), which
-// may be meant or not. With it, quietly, what carried it to this version since Kuraa started (0754). Nothing at all when
+// may be meant or not. Not what carried it to this version (0754): nothing is wrong there (0923). Nothing at all when
 // all is well: what the all-well line said (devices connected, versions, where the whole history is) is How it is kept's.
 // The facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed, ref, shallowRef } from 'vue';
@@ -10,7 +10,7 @@ import type { HostApi } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import { carriedLine, fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
+import { fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
 
 const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
 /** The facts changed by something done here: read again by whoever holds them. */
@@ -33,14 +33,15 @@ async function redo(lost: string) {
 }
 
 const lines = computed(() => (props.facts ? healthLines(props.facts) : []));
-const carried = computed(() => (props.facts ? carriedLine(props.facts) : null));
 const fromServers = computed(() => (props.facts ? fromServersLines(props.facts) : []));
 /** Something to warn of: a line, or a change made from a server. */
 const shown = computed(() => lines.value.length > 0 || fromServers.value.length > 0);
 
-/** The part a line is told in full in, brought into view. */
+/** What a line's button does (0924): People brought into view, or Add a server… opened, as People's own button opens it. */
 function show(line: HealthLine) {
-  if (line.where === 'people') document.querySelector('[data-testid="devices"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const add = line.where === 'server' ? document.querySelector<HTMLButtonElement>('[data-testid="add-server"]') : null;
+  if (add) add.click();
+  else document.querySelector('[data-testid="devices"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 </script>
 
@@ -50,12 +51,11 @@ function show(line: HealthLine) {
     <ul v-if="lines.length" class="health-lines" data-testid="health-lines">
       <li v-for="l in lines" :key="l.text" :class="['health-line', l.level]" :data-testid="`health-${l.level}`">
         <span>{{ l.text }}</span>
-        <button v-if="l.where" type="button" class="link" @click="show(l)">{{ S.health.see }}</button>
-        <button v-if="l.redo" type="button" :disabled="busy" :title="S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ S.rules.redo }}</button>
+        <button v-if="l.where" type="button" class="link" :data-testid="`health-${l.where}`" @click="show(l)">{{ l.where === 'server' ? S.servers.add : S.health.see }}</button>
+        <button v-if="l.redo" type="button" :disabled="busy" :title="l.redoWords ? undefined : S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ l.redoWords ?? S.rules.redo }}</button>
       </li>
     </ul>
     <ErrorBanner v-if="error" :error="error" inline />
-    <p v-if="carried" class="pref-hint" data-testid="health-carried">{{ carried }}</p>
     <div v-if="fromServers.length" data-testid="health-from-servers">
       <p class="pref-hint">{{ S.health.fromServers }}</p>
       <ul class="health-from">

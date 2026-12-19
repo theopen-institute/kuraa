@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 443 left for later, in 367 records.
+338 not decided and 445 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -2302,6 +2302,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
 
 - A name in the invite link itself, so that a joined workspace is named as it is from the start.
+
+### [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) A server taken out joins again as a new device
+
+*Later* ([Later](0933-a-server-taken-out-joins-again-as-a-new-device.md#later)):
+
+- A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same way.
+- A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
 
 ## Components and the core
 

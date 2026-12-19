@@ -196,6 +196,39 @@ describe('a server, run from its folder (0099)', () => {
     expect(removals()).toEqual({});
   });
 
+  /** A server in Ada's workspace, then taken out by her, and hearing it: its device there out (0933). */
+  async function takenOut(): Promise<{ a: RunningHost; s: RunningServer; data: string; w: { id: string }; first: string[]; link: () => Promise<string> }> {
+    const a = await owner();
+    const data = tmp('data');
+    const s = await server(data);
+    const link = () => a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
+    const w = await joinServer(await link(), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'the server taken in');
+    const first = (await a.host.peers!.people()).servers[0]!.devices;
+    await a.host.peers!.removeServer(s.key);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.out === 'removed'), 20_000, 'the server hearing it is out');
+    return { a, s, data, w, first, link };
+  }
+
+  it('is let back in by a new link once its owner took it out, its copy still kept: as a new device (0933)', async () => {
+    const { a, data, first, link } = await takenOut();
+    // The week not out: invited back, it joins again, as a device the members' firewalls do not turn away.
+    const back = await joinServer(await link(), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === back.id && x.in), 20_000, 'the server in again');
+    expect((await listServer(data)).map((x) => x.id)).toEqual([back.id]);
+    expect((await a.host.peers!.people()).servers[0]!.devices.some((d) => !first.includes(d))).toBe(true);
+  }, 150_000 * SLOW);
+
+  it('is let back in by a new link once its owner took it out, its copy let go of: as a new device (0933)', async () => {
+    const { a, s, data, first, link } = await takenOut();
+    await s.sweep();
+    await s.sweep(Date.now() + 8 * 24 * 3600_000);
+    expect(await listServer(data)).toEqual([]);
+    const back = await joinServer(await link(), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === back.id && x.in), 20_000, 'the server in again');
+    expect((await a.host.peers!.people()).servers[0]!.devices.some((d) => !first.includes(d))).toBe(true);
+  }, 150_000 * SLOW);
+
   it('stays the owner’s to block once removed: its key then never let back, its copy gone when the week is out (0121)', async () => {
     const a = await owner();
     const data = tmp('data');
@@ -450,7 +483,7 @@ describe('a server, run from its folder (0099)', () => {
     const s = await server(data);
     const res = await fetch(`${s.hub.url}/hub/api/workspaces`, { method: 'POST', headers: { authorization: `Bearer ${s.hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name: 'Mine' }) });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toMatch(/makes none of its own/);
+    expect(((await res.json()) as { error: string }).error).toMatch(/can’t make workspaces/);
   });
 
   it('is headless: no app, nothing of what it holds over HTTP but its list, no rooms; its workspaces’ hosts not reachable with its code', async () => {

@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 changes: [0376, 0464, 0898]
 ---
@@ -26,16 +26,14 @@ Each computer says again once a day that it holds each workspace (0464), each at
 your settings for each workspace it holds, all day, on each computer. **Decided:** one due takes along every holder of
 that computer's said more than half a day before, so they fall due together, in one write. *Built.*
 
-## A workspace's entry written by turns
+## Why a workspace's entry is written again
 
-Your Mac and your iPhone wrote some workspaces' entries by turns (0376), each as it read the other's: about twenty
-writes a day each, for Test Space, Bayesian Workflows, Aging Project, App Testing and Field Notes. The two had the same
-records, secret, genesis, branch, name and servers when looked at, and the entries are sealed, so which of what they
-compare differs at the moment of writing is not known yet.
+Your settings were written about twenty times a day by each of your computers ("Change which workspaces your computers
+know of"), which looked like the Mac and the iPhone writing workspaces' entries by turns
+([0896](0896-behind-since-the-oldest-work-it-lacks.md), Later). Read with the settings key on 2026-12-19, each rewrite of
+an entry was a computer's own view changing as a workspace started: written once under the old genesis and again under
+the start the pin was carried to (0915, at the update to 0.34.0), or before its policy had its servers and sealed flag,
+and again after. None was a lasting disagreement between the two; most of the writes were holders (above).
 
-**Decided:** a rewrite of an entry says in the log which of its fields differ, by name, never what they hold, so the
-next says why. *Built.*
-
-## Later
-
-- Mend what the log names, once it has.
+**Decided:** a rewrite of an entry says in the log which of its fields differ, by name, never what they hold, so any
+that comes again says why. *Built.*

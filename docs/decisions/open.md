@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 446 left for later, in 369 records.
+338 not decided and 444 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 159
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 112
+- [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
@@ -1742,10 +1742,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
 
-*Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
-
-- A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
-
 ### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
 
 *Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
@@ -1767,12 +1763,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0927-a-first-copy-shows-how-far-it-has-come.md#later)):
 
 - The sealed pack logs: A workspace sealed before sealed refs (0073) has its history replicated as pack logs, whose blocks are not counted: its copy shows the band as before, without a bar.
-
-### [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md) Your settings written less; work held here waits for nothing
-
-*Later* ([Later](0934-settings-written-less-and-held-work-waits-for-nothing.md#later)):
-
-- Mend what the log names, once it has.
 
 ## Identity, keys and permissions
 

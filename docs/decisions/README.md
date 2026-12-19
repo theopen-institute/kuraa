@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 71 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
 - [How Kuraa is made](#how-kuraa-is-made): 57 records
-- [Open](#open): 57 records proposed, decided or in progress
+- [Open](#open): 56 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -654,7 +654,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done |
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 | [0927](0927-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
-| [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | in progress |
+| [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | done |
 
 ## Identity, keys and permissions
 
@@ -1175,4 +1175,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |
-| [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | in progress |

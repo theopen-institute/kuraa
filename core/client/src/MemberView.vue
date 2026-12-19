@@ -22,7 +22,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import {
-  deviceState, deviceSync, offersOf, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceName, deviceState, deviceSync, label, offersOf, onServer, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -83,7 +83,7 @@ async function lostOrStolen(d: Device) {
     removingOwn.value = d;
     return;
   }
-  const ok = await askConfirm(S.keys.blockAsk(S.devices.on(nameOf(m.value.p), d.name)), S.keys.blockButton, true);
+  const ok = await askConfirm(S.keys.blockAsk(label({ ...d, person: nameOf(m.value.p) })), S.keys.blockButton, true);
   if (!ok) return;
   note.value = null;
   // Lost or stolen: every invite link still open closed too (0676), as whoever has it may hold any.
@@ -243,7 +243,7 @@ async function rename(current: string) {
         <!-- One row each (0900): what it can do in the row's tooltip, how it is and Remove… on the row's right. -->
         <li v-for="d in devices" :key="d.key" :title="offersOf(d) || undefined" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
-          <span class="device-who">{{ d.name }}</span>
+          <span class="device-who" :title="onServer(d) ? S.devices.onServerTitle(onServer(d)!, you) : undefined">{{ deviceName(d, you) }}</span>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
           <span v-if="d.related" class="device-tag" :title="S.devices.separateTitle">{{ S.devices.separate }}</span>
           <span v-if="d.thisComputer" class="device-tag" :title="S.devices.sameComputerTitle" :data-testid="`same-computer:${d.name}`">{{ S.devices.sameComputer }}</span>

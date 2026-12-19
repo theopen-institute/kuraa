@@ -2,7 +2,7 @@
 // last read; and the version a host runs chosen from it, the carried copy its floor.
 import { describe, expect, it } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
-import { CATALOGUE_KEYS, chooseVersion, readCatalogue, versionProblem, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../src/catalogue.js';
+import { CATALOGUE_KEYS, chooseVersion, offeredFor, readCatalogue, versionProblem, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../src/catalogue.js';
 import { OFFERED } from '../src/manifest-schema.js';
 
 const secret = ed25519.utils.randomSecretKey();
@@ -110,6 +110,15 @@ describe('the version a host runs (0931 §4)', () => {
     expect(versionProblem(version('1.3.0', { host: newer }), 'node')).toContain('needs a newer Kuraa');
     expect(versionProblem(version('1.4.0', { runtimes: ['node'] }), 'bare')).toContain('does not run on this device');
     expect(versionProblem(version('1.1.0', { withdrawn: true }), 'node')).toBe('it was withdrawn');
+  });
+
+  it('is said for Settings for each component here with a newer version: offered, or the newest and why it may not run', () => {
+    const [major, minor] = OFFERED['kuraa.host']!.split('.').map(Number);
+    const c = catalogue({ components: [component([version('1.0.0'), version('1.1.0'), version('1.2.0', { host: `${major}.${minor! + 1}` })])] });
+    expect(offeredFor(c, new Map([['example.words', '1.0.0']]), 'node')).toEqual({ 'example.words': { version: '1.1.0' } });
+    expect(offeredFor(c, new Map([['example.words', '1.1.0']]), 'node')).toEqual({ 'example.words': { version: '1.2.0', problem: expect.stringContaining('needs a newer Kuraa') } });
+    expect(offeredFor(c, new Map([['example.words', '1.2.0']]), 'node')).toEqual({});
+    expect(offeredFor(c, new Map(), 'node')).toEqual({});
   });
 
   it('is the carried copy (null) where nothing offered is newer than it: the carried copy is the floor', () => {

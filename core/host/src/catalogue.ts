@@ -164,3 +164,24 @@ export function chooseVersion(c: CatalogueComponent, runtime: Runtime, have: Hav
   if (have.carried && valid(have.carried) && compare(best.version, have.carried) <= 0) return null;
   return best;
 }
+
+/**
+ * Each component here (`here`: its id and the version this host has of it, carried or added) with a newer version in the
+ * catalogue (0931 §4, for Settings): the one this host would run, or, where it may run none, the newest listed and why
+ * not. Components the host has none of are not said.
+ */
+export function offeredFor(catalogue: Catalogue, here: ReadonlyMap<string, string>, runtime: Runtime, points: PointsServed = CORE_POINTS): { [id: string]: { version: string; problem?: string } } {
+  const out: { [id: string]: { version: string; problem?: string } } = {};
+  for (const c of catalogue.components) {
+    const have = here.get(c.id);
+    if (!have || !valid(have)) continue;
+    const best = chooseVersion(c, runtime, { carried: have }, points);
+    if (best) {
+      out[c.id] = { version: best.version };
+      continue;
+    }
+    const newest = c.versions.filter((v) => !v.withdrawn && compare(v.version, have) > 0).sort((a, b) => compare(b.version, a.version))[0];
+    if (newest) out[c.id] = { version: newest.version, problem: versionProblem(newest, runtime, points) ?? 'it may not run here' };
+  }
+  return out;
+}

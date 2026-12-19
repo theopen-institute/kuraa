@@ -628,6 +628,9 @@ export const settingsStrings = {
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     /** A feature's block renderers, said in its row (0585). */
     draws: (languages: string[]) => `Draws ${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks.`,
+    /** A newer version of it in Kuraa's catalogue (0931), on its page. */
+    out: (version: string) => `Version ${version} is out.`,
+    outForNewer: (version: string) => `Version ${version} is out, for a newer Kuraa.`,
     toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,

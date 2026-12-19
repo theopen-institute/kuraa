@@ -296,7 +296,7 @@ export class Hub implements HubServed, HubParts {
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
     });
     this.preferences = new HubSettings({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list), catalogue: () => this.components.catalogueStanding(),
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({

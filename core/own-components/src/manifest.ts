@@ -7,6 +7,8 @@ export interface OwnManifest {
   readonly page?: string;
   readonly runtimes?: readonly string[];
   readonly requires?: { readonly [point: string]: string };
+  /** Its package's version, beside the manifest (0931 §4): the one the program carries. */
+  readonly version?: string;
 }
 
 /** A provider to one of the brokers (0427), by the point it contributes to. */

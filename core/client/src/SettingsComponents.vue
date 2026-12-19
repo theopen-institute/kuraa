@@ -167,6 +167,11 @@ watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
   loadComponents(api, name);
 }, { immediate: true });
 const title = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
+/** A newer version of a component in Kuraa's catalogue (0931), on its page: out, or out for a newer Kuraa. */
+const offeredOf = (id: string): PageLine[] => {
+  const o = view.value?.catalogue?.offered[id];
+  return o ? [{ text: o.problem ? S.components.outForNewer(o.version) : S.components.out(o.version), testid: `component-offered-${id}` }] : [];
+};
 /** An environment's name, without a '(not sandboxed)' its label may carry: that is shown apart. */
 const envName = (label: string) => title(label.replace(/\s*\(not sandboxed\)\s*$/i, ''));
 /** Where code runs, as the switch says it: the chosen environment, else the first. */
@@ -657,6 +662,7 @@ const featurePage = computed(() => {
     ...enginesOf(x.id).map((e) => ({ text: S.components.gives.engine(e.label, e.on), testid: `engine:${e.id}` })),
     ...environmentsOf(x.id).map((e) => ({ text: S.components.gives.environment(envName(e.label), e.on) + (e.sandboxed ? '' : S.components.notSandboxed), testid: `environment:${e.id}` })),
     ...renderersOf(x.id).map((r) => ({ text: S.components.gives.renderer(r.label), testid: `renderer:${r.id}` })),
+    ...offeredOf(x.id),
   ];
   return {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
@@ -682,7 +688,7 @@ const formatPage = computed(() => {
   const exceptions = editing && props.formatExceptions ? exceptionRows(props.formatExceptions, t.id, dflt) : [];
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
-    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, exceptions, noLevel: P.noLevel, panels: [],
+    about: [...(t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : []), ...offeredOf(t.id)], relations: [], problems: [], levels, exceptions, noLevel: P.noLevel, panels: [],
     panelsLater: null, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
   };
 });

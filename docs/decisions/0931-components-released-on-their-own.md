@@ -5,7 +5,7 @@ changes: [0196, 0221, 0291, 0925]
 ---
 # 0931 · Components released on their own, from a signed catalogue
 
-**Status: decided by the owner (2026-12-19), *"Yes, start building this"*; step 1 built, step 2 begun.** Asked by the owner: *"My goal would be to allow release cycles that
+**Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built.** Asked by the owner: *"My goal would be to allow release cycles that
 are separate from the core. Right now, the core is updating very rapidly, but down the road I expect core and
 especially contracts to stabilize significantly. Components may have very different cycles, with some staying stable
 for months while others iterate rapidly. For many components as well, it's acceptable for different uses to be on
@@ -270,9 +270,10 @@ They are put in place as §5 says. They are not on the iPhone.
    says its catalogue entry; its hash the same on two builds. The sealed test (`sealed.test.ts`) builds every
    component by the same function, so what it checks is what is released. *Built.*
 2. **The catalogue made and read.** Its form and its key; the release scripts make it and publish it; the host reads
-   it, checks it, and shows in each component's page the newest version offered. Nothing fetched yet. *Its form, its
-   reading, the choice of a version, the release command and the workflow *Component* (publishing, renewing each
-   week, withdrawing) built; showing it in the app not yet.*
+   it, checks it, and shows in each component's page the newest version offered. Nothing fetched yet. *Built: its form, its reading, the choice of a version, the release
+   command and the workflow *Component* (publishing, renewing each week, withdrawing); the host fetching it at most
+   once a day into the Components folder's `.catalogue/`, and a component's page saying *Version 0.2.0 is out* (or *is
+   out, for a newer Kuraa*). Inert until the key's public half is in `CATALOGUE_KEYS`.*
 3. **The host started again on request** (desktop, iPhone, server), at the moments §5 names, with 0925's updates
    the first to use it.
 4. **Kuraa's carried components updated from the catalogue** on desktops and servers: fetched, staged, put in place by

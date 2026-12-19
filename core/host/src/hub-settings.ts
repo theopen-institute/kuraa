@@ -25,6 +25,8 @@ export interface HubSettingsPort {
   loadComponents: HubComponents['loadComponents'];
   /** The components as Settings shows them: where each came from, and its update (0925). */
   shownComponents?: HubComponents['shown'];
+  /** How the host stands with Kuraa's catalogue (0931), where it reads one. */
+  catalogue?: HubComponents['catalogueStanding'];
   /** Where new workspaces go by default. */
   defaultRoot(): string;
   /** People may add workspaces: not to a hub of one folder. */
@@ -66,6 +68,7 @@ export class HubSettings {
       components: this.p.shownComponents ? await this.p.shownComponents(this.p.o.hosts?.components ?? []) : this.p.o.hosts?.components ?? [],
       componentsFolder: this.p.o.componentsDir ?? null,
       withoutComponents: !!this.p.o.withoutComponents,
+      catalogue: this.p.catalogue?.() ?? null,
       git: { libgit2: libgitHere(), inUse: gitInUse(store.current.gitProgram) },
     };
   }

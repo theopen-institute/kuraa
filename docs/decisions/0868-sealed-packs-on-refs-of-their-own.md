@@ -450,7 +450,10 @@ others; step 7 ends the trial.
      `TRANSITION(0868, until …)` two minor versions after the release that carries over (0754's default), and go when
      `transitions.mjs --due` names them.
 
-   PROTOCOL raised: a cost for the whole release, in bytes and time on every device, said in its notes.
+   PROTOCOL not raised (2026-12-19): every release that syncs at all knows sealed refs already (0.34's least protocol is
+   past 30, as *Tried first* item 5 has it), and pack logs are still carried and read until the transition's end, so no
+   device of a release since stops syncing with one that has carried over. The carrying over is still a cost for the
+   whole release, in bytes and time on every device, said in its notes.
 
 ## Not decided
 

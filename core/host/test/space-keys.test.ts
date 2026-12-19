@@ -141,6 +141,7 @@ function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carr
     box: async () => d.box,
     xwing: async () => d.xwing,
     sealed: () => world.sealed,
+    sealedSpace: () => world.sealed,
     carries: () => world.sealed && d.carries,
     log: () => undefined,
   });

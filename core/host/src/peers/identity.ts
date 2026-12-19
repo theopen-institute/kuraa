@@ -1244,6 +1244,11 @@ export class Identity {
     return this.making.ownerReads(on, key);
   }
 
+  /** Private files sealed (0938): PolicyMaking.privateSealed. */
+  privateSealed(on: boolean, key: KeyPair): Promise<void> {
+    return this.making.privateSealed(on, key);
+  }
+
   /** Say no, as a space's reader, to whom its audience proposes (0073, step 5): PolicyMaking.decline. */
   decline(space: string, key: KeyPair): Promise<void> {
     return this.making.decline(space, key);

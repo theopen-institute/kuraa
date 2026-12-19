@@ -106,15 +106,17 @@ export class SpaceMoves {
    * Every space this copy holds let go of (0073, step 4: a server in a sealed workspace reads none): their branches and
    * what was fetched of them, and their files taken out of the working tree. Their objects stay in the store until it
    * is packed anew. `also`: other prefixes its spaces' refs are kept under (what was fetched of them). How many spaces
-   * it held.
+   * it held. `only`: those spaces alone (0938: a server of a workspace not sealed, of the spaces sealed on their own).
    */
-  async dropSpaces(turn: Turn, also: readonly string[] = []): Promise<number> {
-    const own = await this.host.git.refs(SPACES);
+  async dropSpaces(turn: Turn, also: readonly string[] = [], only?: ReadonlySet<string>): Promise<number> {
+    const ofOnly = (name: string) => !only || [...only].some((id) => name.includes(`/${id}/`));
+    const own = (await this.host.git.refs(SPACES)).filter((r) => ofOnly(r.name));
     const refs = [...own];
-    for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)));
+    for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)).filter((r) => ofOnly(r.name)));
     if (!refs.length) return 0;
     const ids = new Set(own.map((r) => r.name.slice(SPACES.length, SPACES.length + 32)));
     for (const id of this.host.spaces.ids()) {
+      if (only && !only.has(id)) continue;
       const ref = this.host.spaces.refOf(id);
       const at = ref ? await this.host.git.commitAt(ref) : null;
       if (!at) continue;

@@ -541,7 +541,7 @@ export class SealedPacks {
    * Who reads a space for sealing (its audience alone, as step 2's keys), and whose each signing key is; and, where the
    * workspace is sealed, the ID its own history is sealed under (0757), else null.
    */
-  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string>; signerReads(key: string, space: string): boolean; everyone: string | null }> {
+  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string>; signerReads(key: string, space: string): boolean; everyone: string | null; sealedSpace(space: string): boolean }> {
     const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
     const reads = (person: string | null | undefined, space: string) => !!person && policy.audienceReaders(space).has(person);
     return {
@@ -554,6 +554,9 @@ export class SealedPacks {
       // that wrote a space, as one on a blank computer does, finds what they wrote in it on a carrier.
       signerReads: (key, space) => reads(sealing.personOfKey.get(key) ?? sealing.onceOfKey.get(key), space),
       everyone: policy.sealed ? policy.everyone : null,
+      // Whether a space is sealed (Policy.spaceSealed): every one in a sealed workspace; in one not, those sealed on their
+      // own (0938), whose logs alone a carrier keeps, as its servers read the rest.
+      sealedSpace: (space) => policy.spaceSealed(space),
     };
   }
 
@@ -905,7 +908,7 @@ export class SealedPacks {
     const toCarrier = this.ctx.isCarrier(link.key) || this.ctx.sealed();
     const carried = Object.values(state.carried ?? {}).map((x) => ({ binding: x.binding, snapshots: x.snapshots?.map((at) => ({ at, blocks: 0 })) }));
     const logs: Said[] = [...Object.values(state.mine), ...Object.values(state.theirs), ...carried]
-      .filter((x) => toCarrier || r.reads(person, x.binding.space))
+      .filter((x) => (toCarrier && r.sealedSpace(x.binding.space)) || r.reads(person, x.binding.space))
       .map((x) => {
         const at = x.snapshots?.at(-1)?.at;
         return at === undefined ? x.binding : { ...x.binding, snapshot: at };
@@ -1010,7 +1013,8 @@ export class SealedPacks {
     let changed = false;
     for (const v of m.logs.slice(0, 10_000)) {
       const b = readBinding(this.ctx.workspace(), v);
-      if (!b) continue;
+      // Only a sealed space's (0938): one its servers read comes to them plain.
+      if (!b || !r.sealedSpace(b.space)) continue;
       if (!r.reads(r.personOfKey.get(b.by), b.space)) {
         if (!carried[b.core] && this.unjudged.size < 1000) this.unjudged.set(b.core, { link, said: v as Said });
         continue;

@@ -10,7 +10,7 @@ changes: [0073, 0110, 0914]
 > [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), whose unsealed workspace would keep its private files
 > sealed.
 
-**Status: steps 1 and 2 built (2026-12-19); the rest proposed.** The owner, the same day: *"yes, merge it, and begin working on the remaining parts of this feature"*. Asked by the owner, on 0914's step 2 leaving the spaces no reader
+**Status: steps 1 to 3 built (2026-12-19); 4 and 5 proposed.** The owner, the same day: *"yes, merge it, and begin working on the remaining parts of this feature"*. Asked by the owner, on 0914's step 2 leaving the spaces no reader
 unsealed still sealed in an unsealed workspace: *"Is it possible to give users the ability to seal just some of their
 spaces on otherwise unsealed workspaces? Could mixed sealed/unsealed spaces be the default, and is this a reasonable
 idea? I'd want to think about the UI, but from a technical standpoint what costs does this come with?"* Then: *"This
@@ -122,7 +122,23 @@ could, for example, be a general setting: base workspace unsealed, but private d
      a device linked as the setting comes is let go, as for the marker (`turnAwayOlder`). PROTOCOL is 32.
    - `PolicyMaking.privateSealed(on)`; nothing in the app calls it yet (step 4). Tested in `policy-private-sealed.test.ts`.
 3. **Both paths in one workspace**: carrying, the server's merging beside its sealed refs, the devices' sealed refs
-   per space, the carries that seal a space later; tests of a workspace partly sealed. *Not built.*
+   per space, the carries that seal a space later; tests of a workspace partly sealed. *Built (2026-12-19)*, as:
+   - **By pack logs, as a sealed workspace not on sealed refs is.** Devices write a sealed pack log of every space
+     they read already, sealed or not (0073, step 3a); what was missing was a carrier. Sealed refs (0868) are chosen
+     by a sealed workspace as it is founded, while they are tried; a workspace partly sealed moves to them when 0868's
+     step 7 makes them the one way, with every other.
+   - **A server is a carrier where anything is sealed** (`someSealed`), of the sealed spaces' logs alone: a device
+     says it those (`SealedPacks.say`), and it takes in no other (`takeCarried`); and of their keys' records that
+     carriers keep (`SpaceKeyring`, by `sealedSpace`), as in a sealed workspace. A person's device carries nothing
+     for others there: that is a sealed workspace's (0073, step 6).
+   - **The plain copy let go of, space by space** (`Peers.dropSealedSpaces`): a server that held a space plain lets
+     go of its refs, what it fetched of it and its files once it is sealed, and only once the logs it carries hold
+     every commit it would let go of (0832, as `dropSpaces`), asked again as they grow; the workspace's own branches
+     and its other spaces kept, read and merged as ever. It fetches no more of it: a device serves its refs only to
+     whoever may read it.
+   - Tested end to end in `servers-network.test.ts`: a space held plain by the server let go of as private files are
+     sealed, the workspace's own change still reaching it plain, a reader's change carried sealed while the other
+     reader is away, and read by them from the server alone.
 4. **The setting and what is said**: *Private files sealed* in Privacy (0914), the owner's; New private file sealed
    from its first commit; Permissions… saying a file is sealed and what narrowing leaves behind; Privacy saying how
    many files are sealed. *Not built.*

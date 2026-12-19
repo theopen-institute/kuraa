@@ -145,6 +145,9 @@ export class NodeHistory {
       branchesWithheld: () => !!o().branchesSealedOnly || access.withholdsBranches(ctx.myKey()),
       readsNoSpace: () => ctx.readsNoSpace(),
       letGoOfSpaces: () => ctx.events().carrying?.(),
+      letGoOfSealedSpaces: () => {
+        if (access.policy?.someSealed && access.isServerDevice(ctx.myKey())) ctx.events().carryingSome?.();
+      },
     }, o().maxFetchBytes);
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(o().dir, () => this.transfer.versionSource());
@@ -170,8 +173,10 @@ export class NodeHistory {
       xwing: () => xwingKeys(o().keys.file),
       // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6): every
       // device of a sealed workspace, whatever it keeps of past versions (0829).
-      sealed: () => !!access.policy?.sealed,
-      carries: () => !!access.policy?.sealed,
+      // Anything sealed: in a workspace not sealed, its spaces sealed on their own (0938), whose keys its servers carry.
+      sealed: () => !!access.policy?.someSealed,
+      sealedSpace: (space) => !!access.policy?.spaceSealed(space),
+      carries: () => !!access.policy?.sealed || (!!access.policy?.someSealed && access.isServerDevice(ctx.myKey())),
       changed: () => {
         this.sealedPacks.retry();
         this.sealedRead();
@@ -229,9 +234,10 @@ export class NodeHistory {
       closing: () => ctx.closing(),
       log: (m) => ctx.log(m),
       taken: (by, space) => ctx.events().sealed?.(by, space),
-      // A server of a sealed workspace carries its readers' logs (0073, step 4).
-      carrier: () => !!access.policy?.sealed && access.isServerDevice(ctx.myKey()),
-      isCarrier: (device) => !!access.policy?.sealed && access.isServerDevice(device),
+      // A server of a sealed workspace carries its readers' logs (0073, step 4); of one not sealed, those of the spaces
+      // sealed on their own (0938), reading the rest.
+      carrier: () => !!access.policy?.someSealed && access.isServerDevice(ctx.myKey()),
+      isCarrier: (device) => !!access.policy?.someSealed && access.isServerDevice(device),
       sealed: () => !!access.policy?.sealed,
       // And any person's device, of the spaces its person does not read (step 6), whole, whatever it keeps of its own
       // past versions (0829): what it carries it cannot open, so none of it is ever let go of as a past version.

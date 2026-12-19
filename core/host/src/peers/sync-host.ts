@@ -62,7 +62,7 @@ export interface SyncHost {
   /** Bring a device's work in a space into this one's. */
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   /** Let go of every space held, their files and refs (`also`: other prefixes of theirs): a carrier's (0073, step 4). */
-  dropSpaces(turn: Turn, also?: readonly string[]): Promise<number>;
+  dropSpaces(turn: Turn, also?: readonly string[], only?: ReadonlySet<string>): Promise<number>;
   /** Let go of the workspace's branches and their files: a server of a sealed workspace's (0757). */
   dropBranches(turn: Turn): Promise<number>;
   /** Where no ref is left, every object let go of, with what the index still lists: a server of a sealed workspace's (0868). */

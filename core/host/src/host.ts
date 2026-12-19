@@ -1805,8 +1805,8 @@ export class Host implements HostPorts, HostServed {
     return this.spaceMoves.bringSpace(turn, id, branch, ref);
   }
 
-  dropSpaces(turn: Turn, also: readonly string[] = []): Promise<number> {
-    return this.spaceMoves.dropSpaces(turn, also);
+  dropSpaces(turn: Turn, also: readonly string[] = [], only?: ReadonlySet<string>): Promise<number> {
+    return this.spaceMoves.dropSpaces(turn, also, only);
   }
 
   dropBranches(turn: Turn): Promise<number> {

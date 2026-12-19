@@ -254,6 +254,9 @@ export interface PeerRooms {
   onOpened: ((link: PeerLink, path: string) => void) | null;
 }
 
+/** The most commits kept of what one device said in the clear (Peers.saidClear). */
+const SAID_IN_CLEAR_MOST = 5000;
+
 export class Peers {
   readonly node: PeerNode;
   /** Live editing across devices, as the host made it (rooms.ts); null for a host with none. */
@@ -326,6 +329,8 @@ export class Peers {
         // and a server of a sealed workspace told heads at all (vouchSealed: a member saying which of its own its sealed
         // work holds), which after a restart has not looked yet.
         if (this.toldUnheld || (Object.keys(link.heads ?? {}).length && this.node.withholdsBranches(this.node.myKey))) this.dropSpacesAgain();
+        // And one keeping plain a space sealed since (0938), as for the whole workspace.
+        if (this.toldUnheldSome) void this.dropSealedSpaces();
         // Its plain heads, said by a server of a sealed workspace: which this device's sealed work holds, said back.
         if (this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
       }
@@ -337,10 +342,13 @@ export class Peers {
     sealed: (by, space) => void this.sync.bringSealed(by, space),
     // A server of a sealed workspace (0073, step 4): every space it held let go of.
     carrying: () => void this.dropSpaces(),
+    // A server of a workspace not sealed (0938): the spaces sealed on their own it held let go of.
+    carryingSome: () => void this.dropSealedSpaces(),
     // A log it carries grew, where it kept plain history its carried packs were not known to hold (0832): asked again, as
     // the packs may hold it now and the device that sealed them say no more heads (its refs said before its log grew).
     carriedGrew: () => {
       if (this.toldUnheld) this.dropSpacesAgain();
+      if (this.toldUnheldSome) void this.dropSealedSpaces();
     },
     // Sealed work taken in (0849): `server status` says when work last came in by it too, as by a fetch.
     carriedTaken: () => {
@@ -856,6 +864,34 @@ export class Peers {
   /** How many refs of plain history this server last said it keeps, not yet held sealed (notHeldSealed): said once. */
   private toldUnheld = 0;
 
+  /**
+   * Let go of the spaces sealed on their own that this server held plain (0938, step 3): a server of a workspace not
+   * sealed reads its branches and its other spaces, and carries those sealed. As dropSpaces, only once the sealed packs
+   * it carries hold what it would let go of.
+   */
+  private async dropSealedSpaces(): Promise<void> {
+    try {
+      const policy = await this.node.identity.policy();
+      if (!policy.founded || policy.sealed || !this.node.isServerDevice(this.node.myKey)) return;
+      const held = new Set([...(await this.host.git.refs(SPACES)), ...(await this.host.git.refs(PEER_SPACES))].map((r) => /\/([0-9a-f]{32})\/heads\//.exec(r.name)?.[1]).filter((id): id is string => !!id && policy.spaceSealed(id)));
+      if (!held.size) return;
+      const unheld = await this.notHeldSealed((name) => [...held].some((id) => name.includes(`/${id}/`)));
+      if (unheld) {
+        if (this.toldUnheldSome !== unheld) this.host.log(`peers: some spaces are sealed, but this server keeps ${unheld} of their plain history until a reader's sealed packs it carries hold them`);
+        this.toldUnheldSome = unheld;
+        return;
+      }
+      this.toldUnheldSome = 0;
+      const n = await this.host.serial((turn) => this.host.dropSpaces(turn, [PEER_SPACES], held));
+      if (n) this.host.log(`peers: ${n === 1 ? 'a space is' : `${n} spaces are`} sealed, so this server let go of ${n === 1 ? 'it' : 'them'}: it carries their sealed packs now`);
+    } catch (e) {
+      this.host.log(`peers: could not let go of the sealed spaces held here: ${(e as Error).message}`);
+    }
+  }
+
+  /** As toldUnheld, for the spaces sealed on their own (dropSealedSpaces). */
+  private toldUnheldSome = 0;
+
   /** Whether this run has let go of the objects nothing here reaches (dropUnreached): once, and after each let-go. */
   private emptied = false;
 
@@ -869,7 +905,12 @@ export class Peers {
 
   private saidClear(link: PeerLink): void {
     const oids = [...Object.values(link.heads ?? {}), ...Object.values(link.spaces ?? {})];
-    if (oids.length) this.saidInClear.set(link.key, new Set(oids));
+    if (!oids.length) return;
+    // Added to what it said before, not put in its place (0938): in a workspace not sealed a device goes on saying its
+    // branches in the clear once a space is sealed, and says that space no more, whose tips it said before. What it
+    // said is in its history still, and in the logs that pack it as it moves. The newest kept, so many at most.
+    const said = [...(this.saidInClear.get(link.key) ?? []), ...oids];
+    this.saidInClear.set(link.key, new Set(said.slice(-SAID_IN_CLEAR_MOST)));
   }
 
   private droppingAgain: Promise<void> | null = null;
@@ -897,9 +938,9 @@ export class Peers {
    * head, or a space's tip, that has the ref's commit in its history. A device says its branches' heads in the clear as
    * it meets this one, and packs them in its logs as they move.
    */
-  private async notHeldSealed(): Promise<number> {
+  private async notHeldSealed(only?: (ref: string) => boolean): Promise<number> {
     const git = this.host.git;
-    const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))];
+    const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))].filter((r) => !only || only(r.name));
     if (!refs.length) return 0;
     const signers = await this.node.sealedPacks.carriedSigners();
     // And the devices whose chains it holds (0868): their sealed packs, where the workspace chose sealed refs.
@@ -955,6 +996,12 @@ export class Peers {
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
   async ownerReads(on: boolean): Promise<void> {
     await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
+  /** Private files sealed, in a workspace not sealed (0938): the owner's word. Nothing in the app asks it yet (step 4). */
+  async privateSealed(on: boolean): Promise<void> {
+    await this.node.identity.privateSealed(on, await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
 

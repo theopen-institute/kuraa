@@ -58,7 +58,10 @@ export interface KeyringContext {
   /** This device's X-Wing key (boxKey.ts, 0755); null where it has none. */
   xwing(): Promise<BoxPair | null>;
   /** Whether the workspace is sealed (0073), and whether this device carries in it (any device there: 0829). */
+  /** Whether anything in the workspace is sealed (Policy.someSealed): it alone, or some of its spaces (0938). */
   sealed(): boolean;
+  /** Whether a space is sealed (Policy.spaceSealed): what carriers keep of it is passed on beyond its readers. */
+  sealedSpace(space: string): boolean;
   carries(): boolean;
   /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */
   changed?(): void;
@@ -396,7 +399,7 @@ export class SpaceKeyring {
     const share = (space: string) => {
       if (out.has(space)) return;
       if (reads(person, space) && reads(me, space)) out.set(space, true);
-      else if (sealed) out.set(space, false);
+      else if (sealed && this.ctx.sealedSpace(space)) out.set(space, false);
     };
     for (const x of await this.records()) share(x.space);
     for (const space of r.policy.sealedSpaces()) if (reads(me, space)) share(space);
@@ -446,8 +449,9 @@ export class SpaceKeyring {
       // Carriers keep only what a reader's key made, so nothing it made after reaches a reader through them.
       const madeByReaderOnce = (x: SpaceKeyRecord) => madeByReader(x) || reads(r.onceOfKey?.get(x.by), x.space);
       const keeps = (x: SpaceKeyRecord) => {
-        if (reads(me, x.space)) return reads(person, x.space) || (sealed && carriable(x) && madeByReaderOnce(x));
-        return sealed && this.ctx.carries() && carriable(x) && madeByReader(x);
+        const carried = sealed && this.ctx.sealedSpace(x.space);
+        if (reads(me, x.space)) return reads(person, x.space) || (carried && carriable(x) && madeByReaderOnce(x));
+        return carried && this.ctx.carries() && carriable(x) && madeByReader(x);
       };
       if (m.records?.length) {
         const taken: SpaceKeyRecord[] = [];
@@ -465,7 +469,7 @@ export class SpaceKeyring {
           if (!/^[0-9a-f]{32}$/.test(space)) continue;
           const all = reads(person, space) && reads(me, space);
           // Not sealed: among readers alone. Sealed: what carriers keep, where this device reads the space or carries.
-          if (!all && !(sealed && (reads(me, space) || this.ctx.carries()))) continue;
+          if (!all && !(sealed && this.ctx.sealedSpace(space) && (reads(me, space) || this.ctx.carries()))) continue;
           const mine = await this.view(space, all);
           const d = spaceDigest(mine);
           if (d === digest) continue;

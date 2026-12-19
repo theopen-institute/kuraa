@@ -253,6 +253,8 @@ export class NodeMembership {
     this.ctx.turnAwayOlder(this.ctx.links().values());
     // A server of a sealed workspace (0073, step 4): a carrier, which lets go of every space it held.
     if (this.readsNoSpace()) this.ctx.events().carrying?.();
+    // A server of a workspace not sealed, some of whose spaces are (0938): those it held let go of.
+    else if (this.access.policy?.someSealed && this.access.isServerDevice(this.ctx.myKey())) this.ctx.events().carryingSome?.();
     // The members' keys of the week, as the members now are (0677).
     steps?.begin('reading the workspace’s policy: the keys of the week');
     if (this.ctx.ws()) await this.ctx.weeklyKeys();

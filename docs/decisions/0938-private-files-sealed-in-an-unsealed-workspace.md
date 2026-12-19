@@ -1,0 +1,117 @@
+---
+status: proposed
+area: people
+changes: [0073, 0110, 0914]
+---
+# 0938 · Private files sealed in an unsealed workspace: sealing a space's, not the workspace's
+
+> Changes [0073](0073-encrypted-spaces.md), where a workspace is sealed or not as a whole;
+> [0110](0110-the-owner-reads-everything.md), where an unsealed workspace's servers read every space; and
+> [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), whose unsealed workspace would keep its private files
+> sealed.
+
+**Status: proposed (2026-12-19); nothing built.** Asked by the owner, on 0914's step 2 leaving the spaces no reader
+unsealed still sealed in an unsealed workspace: *"Is it possible to give users the ability to seal just some of their
+spaces on otherwise unsealed workspaces? Could mixed sealed/unsealed spaces be the default, and is this a reasonable
+idea? I'd want to think about the UI, but from a technical standpoint what costs does this come with?"* Then: *"This
+could, for example, be a general setting: base workspace unsealed, but private documents/spaces sealed by default."*
+
+## Why
+
+- **It is sealing's own grain.** 0073 seals space by space: a key for each space by epoch, lockboxes for its readers'
+  devices, a pack log or a sealed chain (0868) for each space. A sealed workspace is every space sealed, its own
+  branches among them, as the space whose audience is everyone (0073, *The workspace's own history, sealed*). What is
+  the workspace's alone is the switch: some 200 places in the host ask whether the workspace is sealed (`Policy.sealed`,
+  `Policy.unsealed`), most in `core/host/src/peers/`.
+- **0914 makes the state anyway.** Unseal…, as settled there, goes on without the readers who do not answer, and
+  leaves their spaces sealed in a workspace judged unsealed. This record makes that state a choice too, reached from
+  the other side.
+- **What people mean by private.** In an unsealed workspace a file for some people is kept from the other members,
+  not from its owner or its servers (0914, Privacy says so). Sealing the files for some people keeps them from the
+  servers too, which is what the word leads people to expect, while the shared bulk of the workspace keeps the plain
+  path: a newcomer's copy from a server, no pack logs, the server reading what it serves.
+- **The reason against an option, weighed again.** 0073 kept sealing universal so that no path would be the one used
+  less, where bugs hide. In a workspace partly sealed both paths run every day, side by side, on every device and
+  server. That answers the bugs hiding; it does not answer the cost of the two paths, and adds the seam between them
+  (below).
+
+## What is proposed
+
+1. **Sealed is a space's, not the workspace's.** Each space is sealed or not; the base (the workspace's own branches)
+   is a space like the others. A *sealed workspace* (0073, 0778) is one whose base is sealed, and every space in it
+   with it; an *unsealed workspace* (0914) one whose base is not. Whether the servers read a space, and whether the
+   owner does, is judged for the space: a sealed space by its agreed audience (0073, step 5a), the servers never; an
+   unsealed one as 0110 has it.
+2. **A setting of the workspace's, the owner's: private files sealed.** In an unsealed workspace, a space whose audience
+   is narrower than everyone in it is sealed from its making. On by default for a workspace founded after this is
+   built (the owner's proposal; see *Not decided*). Turned on in a workspace already there, each private space there
+   is sealed by its readers' devices as they next sync, from then on (below, 4). Turned off, the spaces already sealed
+   stay so, and new private spaces are made unsealed: unsealing one is its readers' (0914, step 2).
+3. **A file's own choice.** Where the setting is off, or for a file shared with everyone in an unsealed workspace,
+   whether one space is sealed may be chosen in its Permissions…, by a reader of it. A space sealed this way is
+   unsealed only by one of its readers (0914). Whether this is offered at all is the UI's question (*Not decided*).
+4. **Sealing protects from then on.** A space sealed after it was plain starts a new epoch; what its servers already
+   hold of it, plain, stays theirs. So the setting's best moment is the space's making: **New private file** (0687)
+   puts nothing of the file on the base, not even its name, and with the setting on it is sealed from its first
+   commit. A file narrowed from everyone by Permissions… leaves its name and its versions before on the base, plain on
+   the servers, as 0687 found: Permissions… says so as it narrows.
+5. **The owner.** In an unsealed workspace the owner reads everything (0110), and wanted it so (0687: *"I still think
+   that owners should see everything"*). A private space sealed keeps the servers out; whether it keeps the owner out
+   is the workspace's *The owner reads everything* rule (0073, step 5a), on by default in an unsealed workspace so that
+   nothing the owner reads today is taken from them. Off, the owner reads a private space only where its audience
+   names them.
+6. **A protocol of its own.** A device that does not know a space is sealed would judge it as an unsealed workspace's,
+   read by its servers, and send it to them plain. So a workspace with any space sealed syncs only with devices on the
+   release that knows it, as a sealed workspace does (0073, *Decided* 15), and an older one is told a newer Kuraa is
+   out. Every member's devices update before the setting is turned on in a workspace already there.
+
+## What it costs
+
+- **Two paths in one workspace.** Plain branches for the base and its plain spaces, sealed chains (0868) for the
+  sealed ones, on each device and server, at once. The server fetches and merges the plain branches and carries the
+  sealed refs as it carries a sealed workspace's; a device writes sealed refs only for its sealed spaces. Each of the
+  200 places that ask about the workspace asks about a space instead.
+- **The seam.** What crosses from a sealed space to a plain one is plain on the servers from then on: a file moved or
+  copied out of it, and whatever the base keeps of a sealed file (links between documents, quotations, codings,
+  comments, the details and shapes indexes, the links index). In a sealed workspace such things reach only the
+  members; in a workspace partly sealed they reach its servers and its owner. Which features write of a file into the
+  base, and which keep it in the file's own space, is not yet looked at: step 1 below.
+- **What a server does, file by file.** Search, previews, publishing, running work, reports and the web app a server
+  serves stop at a sealed space, unless the server is a device of a reader's (0170), and then while they are there.
+  In a sealed workspace that is so of everything; here it is so of some files, and the page says why for each.
+- **Joining.** A newcomer's copy of the base comes from the server, plain: the simple path. The sealed path (0757,
+  step 4), not yet tried on a real second person's device, is needed only for the private spaces they are added to,
+  and a failure there costs that space, not the workspace.
+- **Storage and recovery.** Sealed chains are kept for the sealed spaces only, as large as their history. A sealed
+  space comes back by its readers' backup keys (0073, *Keys*) and no other way; a plain one is on the server.
+- **The trust, the other way.** An unsealed workspace's owner and servers read everything (0110): one rule, said
+  once. Here who reads a file depends on the file, and is said for each.
+
+## Steps
+
+1. **What the base keeps of a file**: every feature that writes of a file outside its own space (links, quotations,
+   codings, comments, indexes), listed, and each either kept in the file's space or said in Permissions…. *Not
+   built.*
+2. **Sealing per space in the rules**: a space's mark, the base a space, `Policy.sealed` and `Policy.unsealed` read for
+   a space; judging the servers and the owner per space; the protocol. *Not built.*
+3. **Both paths in one workspace**: carrying, the server's merging beside its sealed refs, the devices' sealed refs
+   per space, the carries that seal a space later; tests of a workspace partly sealed. *Not built.*
+4. **The setting and what is said**: *Private files sealed* in Privacy (0914), the owner's; New private file sealed
+   from its first commit; Permissions… saying a file is sealed and what narrowing leaves behind; Privacy saying how
+   many files are sealed. *Not built.*
+5. **0914's step 2 on this**: Unseal… unseals the base and the spaces the owner reads, and leaves the workspace with
+   private files sealed; asking each private space's readers is then theirs to take up or not. *Not built.*
+
+## Not decided
+
+- **The UI**, which the owner would think about: where the setting is, what it is called, whether a file's own choice
+  (3) is offered beside it, and how a sealed file is shown in the tree and in Permissions….
+- **When it is the default.** On for new workspaces at once, as the owner proposes, or offered as experimental first
+  and made the default once sealing's ways have been used by a second person's devices for a while: the caution 0914
+  gave for making unsealed the default.
+- **Files for some people only, or for one person too.** Whether *private* means every audience narrower than
+  everyone, or only files for their maker alone.
+- **The owner's reading**, (5): on by default in an unsealed workspace, as proposed, or off, so that private means
+  private from the owner as well.
+- **Sealed workspaces after this.** Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or
+  becomes this setting with the base sealed too.

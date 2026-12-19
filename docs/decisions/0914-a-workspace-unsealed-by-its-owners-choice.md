@@ -5,6 +5,10 @@ changes: [0073, 0778]
 ---
 # 0914 · A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md).
+<!-- /made -->
+
 > Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and
 > [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,
 > as a state of the workspace its owner chooses, until the owner says sealing's ways are trusted on real devices.
@@ -63,29 +67,50 @@ the clear.
    - **Sealing it later: Seal…**, the button 0778's step 3 removed, back for a workspace founded unsealed alone, the
      owner's word (`Peers.seal`, kept for the tests). Sealed, it stays so, as any sealed workspace, unless step 2.
 2. **Unseal…, the owner's word on a sealed workspace.** A policy operation `unsealed`, the owner's alone, in a sealed
-   workspace, judged like `sealed` in reverse: from it on, the workspace is judged as in (1); the owner-reads rule and
-   `sealedRefs` fall with it. A rule set and a protocol of their own, as 0073's *Decided* 15 had for sealing: a device
+   workspace, judged like `sealed` in reverse: from it on, the workspace is judged as in (1), but for the spaces still
+   sealed (below); `sealedRefs` falls with it, and the owner-reads rule with the last space sealed. A rule set and a
+   protocol of their own, as 0073's *Decided* 15 had for sealing: a device
    that does not know the operation would drop it as unreadable, go on judging the workspace sealed, send its servers
    sealed packs and no branches, and refuse theirs; so it is not synced with in that workspace until it updates, and
    is told a newer Kuraa is out.
-   - **The readers asked first.** Unsealing lets the owner and the servers read every space, which is what each
-     space's readers agreed sealing kept from them (0073, step 2b). So the operation is a proposal until the readers of
-     every space with readers beyond the owner have said yes, each reader's device signing it as it signs a widened
-     audience; then the unsealing counts, in the one order. Permissions shows the proposal to each reader (*Peter
-     proposes to unseal the workspace: its servers would read these files of yours: …*), with *Agree*.
+   - **Each space unsealed by one of its readers.** Only a device that holds a space's key can send its branches
+     plain, so a space is unsealed by a reader of it, not by the owner's word: a space the owner does not read, the
+     owner cannot unseal. The owner's word unseals the base (the workspace's own branches, whose audience is everyone,
+     the owner among them: 0073, *The workspace's own history, sealed*) and every space the owner reads. Each other
+     space, read by people beyond the owner, is unsealed when one of its readers says yes, as one reader's yes widens
+     its audience (0073, steps 2b and 5a): their device signs it, and sends the space plain as it sends its branches.
+     The unsealing does not wait for them: it counts, in the one order, as the owner says it, and a space none of
+     whose readers has said yes stays sealed: its servers carry its sealed packs and chains, and its readers' devices
+     seal it for each other, as before. A reader who comes back later, or answers later, unseals it then; there is no
+     time after which it is no longer asked. Permissions shows each reader the question for each sealed space of
+     theirs (*Peter unsealed the workspace: its servers, and the owner, would read these files of yours: …*), with
+     *Unseal* and *Keep sealed*; kept sealed, it is asked again only if the owner asks again. Asked by the owner
+     (2026-12-19): *"Yes, each space has to be unsealed by one of the readers, by technical constraint. If possible,
+     allow the unsealing to proceed and keep spaces that can't be unsealed still sealed, but allow them to be unsealed
+     at a later date if/when readers come back."*
+   - **Readers who would rather not.** A reader who does not want their files read by the owner and the servers keeps
+     their space sealed and may fork the workspace: a copy of their own (Make a copy…, 0696), which holds what their
+     device reads, sealed or not as they choose it. To the original, a space its readers keep sealed is then lost in
+     effect: still carried, sealed, but read by no one who stays. The owner (2026-12-19): *"If readers don't like the
+     decision to unseal, they can keep their spaces sealed and fork the repo. To the original, their sealed spaces
+     would effectively be lost then."* The question to readers says so (*Keep sealed: the owner and its servers won't
+     read them. You can make a copy of the workspace of your own.*).
    - **Servers readers again.** A member's device, the first to meet a server after the unsealing counts, sends it the
-     plain branches, as 0112 had; the server fetches and merges again (0121, 0243), and makes its server devices'
-     copies from its plain copy. It lets go of the pack logs and the sealed chains it carried once its plain copy
-     holds every tip they held, by a carry of its own (0754: scope workspace; needed while any is left).
-   - **Devices.** Each stops writing pack logs and sealed refs for the workspace as it judges it unsealed, and sends
-     its branches plain to carriers again. It keeps its space keys and sealed logs while any holds a commit its plain
-     history lacks (a reader catching up from them), then lets them go (`space-keys.json`, `pack-logs/`, `sealed.git`
-     for the workspace), by a carry.
+     plain branches of what it reads that is unsealed, as 0112 had; the server fetches and merges again (0121, 0243),
+     and makes its server devices' copies from its plain copy. It lets go of a space's pack logs and sealed chains once
+     that space is unsealed and its plain copy holds every tip they held, by a carry of its own (0754: scope
+     workspace; needed while any is left), and keeps those of the spaces still sealed.
+   - **Devices.** Each stops writing pack logs and sealed refs for each space as it judges it unsealed, and sends its
+     branches plain to carriers again. It keeps a space's key and sealed logs while the space is sealed, and after,
+     while any holds a commit its plain history lacks (a reader catching up from them), then lets them go
+     (`space-keys.json`, `pack-logs/`, `sealed.git` for the workspace, when the last space is unsealed), by a carry.
    - **Links** made while it was sealed keep working; the key in them (0757, step 4) goes unused. A personal backup
      (0757, item 7) is plain where you read, as before.
-   - **Said.** Permissions: *Unseal (not recommended)…*, with the question: that its owner and its servers will read
-     everything in it; that everyone in it needs the release that knows it; and that the readers of *N* files are asked
-     first, naming them. Health (0744) shows the carries as it shows the others.
+   - **Said.** Privacy: *Unseal…*, with the question: that its owner and its servers will read everything in it that
+     is unsealed; that everyone in it needs the release that knows it; and that *N* files the owner does not read stay
+     sealed until one of their readers unseals them, naming them. Afterwards Privacy says *Unsealed*, and while any
+     space is still sealed, *N files are still sealed, until one of their readers unseals them.* Health (0744) shows
+     the carries as it shows the others.
    - **With 0868.** Sealed refs are a sealed workspace's. If step 7 has made them the one way by then, the server's and
      the devices' carries let go of chains, not logs; if not, both.
 3. **Seal… after Unseal…**: (1)'s button, for an unsealed workspace whatever made it so, so that the markers alternate
@@ -97,6 +122,9 @@ the clear.
   tests of the unsealed way (0778, *Tests*) stay instead of being written again for a sealed workspace, and every
   change to carrying is made, and tried, twice. 0778's step 4 waits on the owner's word, and is then this record's
   (1) and (3) going too, with (2) kept or not as the owner says.
+- **A workspace partly sealed.** After Unseal…, the spaces no reader has unsealed are sealed in a workspace judged
+  unsealed, for as long as their readers keep them so: both ways at once in one workspace (space keys, pack logs or
+  sealed chains for those spaces, plain branches for the rest), on its devices and its servers, and tried so.
 - **The trust.** An unsealed workspace is 0110 again: its owner and its servers read everything, chosen by one person
   for everyone in it. That is why the box says *not recommended*, why a link to it says who reads it, and why (2) asks
   the readers.
@@ -163,7 +191,8 @@ further: sealing is a choice, and not the usual one, while its ways are tried. B
 
 - **Readers who never answer.** Whether the owner may unseal over the readers of a space who never agree (a reader
   gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of each
-  item (0723).
+  item (0723). Neither could unseal such a space, as only its readers hold its key: the unsealing goes on, and a space
+  no reader has unsealed stays sealed until one does (step 2). *Settled (owner, 2026-12-19): each space by a reader.*
 - **The Aging Project itself.** Whether it is unsealed by (2), when that is built, or founded again unsealed by (1)
   and everyone invited again, which keeps the files, the codebook and the codings, as they are in the folder, and
   loses the history's sync with the copies that exist.

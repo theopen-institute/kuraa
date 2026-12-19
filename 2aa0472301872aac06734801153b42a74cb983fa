@@ -1,0 +1,30 @@
+Kuraa-Release: v0.35.0
+
+## Update every device
+
+**Devices on 0.34 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers update themselves within hours.
+
+**If you own a workspace**, open Kuraa on one of your devices once it's on 0.35: that device signs the workspace's record of who is in it again, in the new, safer way (below).
+
+## New
+
+- **New workspaces are unsealed by default** (0914). A new workspace, a copy, and the new **Duplicate…** in Workspace settings are unsealed unless you tick **Sealed (experimental)**: the workspace's owner and its servers can read everything in it, which makes adding people and servers simpler. A new **Privacy** part in Workspace settings says how a workspace is kept, and an unsealed workspace can be sealed there with **Seal…**. Workspaces that are sealed already stay sealed.
+- **Private files stay sealed in an unsealed workspace** (0938). Files shared with only some people can now be sealed on their own in a workspace that is otherwise unsealed, so its servers don't read them. A server that kept such files unsealed lets go of its readable copies.
+- **Send a report when something goes wrong** (0936). **Help › Send a report…** sends this device's logs, sealed, to a server you choose in **Settings › You › Reports**, and gives you a code to quote in an issue. With no server chosen, it saves the report as a file. A server takes reports only once its owner turns that on.
+- **Kuraa's components can be updated between releases** (0944). On a computer, Kuraa checks once a day for newer versions of its own components and uses them from its next start. If a new version doesn't work, it goes back to the one before.
+
+## Changed
+
+- **Fewer words everywhere** (0930). Settings, the welcome screens, dialogs and messages say less, in plainer words. The details are behind a (?), or come with the message when something goes wrong.
+- **Who is in a workspace is harder to tamper with** (0929, 0931, 0932, 0939–0942, 0945). An audit of how devices work out who is in a workspace found ways that someone holding a stolen or retired device could undo changes or confuse that record. These are closed. Handing a workspace to a new owner is now final once it has gone through. A device waiting to hear about a handover it followed says so in Health and People, and how to join again.
+
+## Fixed
+
+- **A server taken out of a workspace can be invited back** (0933). It used to be refused, as it came back as the device that had been taken out.
+- **Coming back to the iPhone app no longer leaves it offline** (0943). It reconnects as soon as it's back in front, rather than after a minute or until you quit it.
+- **An update held back by a server names the right server, once** (0937), with its workspaces, and says what to do.
+- **A change in Health that can't take effect says why** (0937), instead of adding another line each time you try it again, and such a line can be dismissed.
+
+## Kuraa Notes
+
+- Kuraa Notes 0.35 syncs with Kuraa 0.35, and not with 0.34: update it with your other devices. Its words are shorter too.

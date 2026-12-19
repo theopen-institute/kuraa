@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: in progress
 area: components
 changes: [0196, 0221, 0291, 0925]
 ---
 # 0931 · Components released on their own, from a signed catalogue
 
-**Status: proposed (2026-12-19); nothing built.** Asked by the owner: *"My goal would be to allow release cycles that
+**Status: decided by the owner (2026-12-19), *"Yes, start building this"*; step 1 built, step 2 begun.** Asked by the owner: *"My goal would be to allow release cycles that
 are separate from the core. Right now, the core is updating very rapidly, but down the road I expect core and
 especially contracts to stabilize significantly. Components may have very different cycles, with some staying stable
 for months while others iterate rapidly. For many components as well, it's acceptable for different uses to be on
@@ -13,7 +13,9 @@ slightly different versions, whereas version parity is important to keep constan
 core updates have an operations cost that components don't need to have."* On restarts: *"my real goal is just to
 decrease user friction associated with restarting constantly; if it requires rebooting the host behind the scenes,
 that's fine, especially if it's fast and seamless."* On the iPhone: *"it'd be nice to give full plugin functionality on
-iOS if feasible."* They then set the four kinds below, and asked for this design.
+iOS if feasible."* They then set the four kinds below, and asked for this design. Deciding it, they put the wait for
+steady contracts aside: *"I'm not too worried about changing contracts, as that can be covered with a new core build
+with updated base components."*
 
 ## What is there
 
@@ -106,11 +108,10 @@ of each still offered:
     "page": "https://…/components/khaani",   // its page in the index (§9), a universal link
     "versions": [{
       "version": "1.4.0",
-      "requires": { "kuraa.host": "6.3", "kuraa.page": "6.0", "…": "…" },
-      "runtimes": ["node", "bare"],
+      "package": "@kuraa-writer/khaani",
+      "manifest": { "id": "khaani", "requires": { "kuraa.host": "6.3", "…": "…" }, "runtimes": ["node", "bare"], "…": "…" },
       "writes": ["khaani:steps"],            // its 0208 names (§7)
-      "archive": { "url": "https://…/khaani-1.4.0.tar.br", "size": 412311, "sha256": "…" },
-      "files": "https://…/khaani-1.4.0.manifest.json",   // each file's size and SHA-256, as 0145's
+      "archive": { "url": "https://…/khaani-1.4.0.zip", "size": 412311, "sha256": "…" },
       "withdrawn": false
     }]
   }]
@@ -120,11 +121,17 @@ of each still offered:
 - **Signed by Kuraa's catalogue key**, an Ed25519 key of its own, kept as the updater's key is
   ([0051](0051-the-app-updates-itself.md)), not the updater's key itself: the catalogue can name another's code, and a
   key that can do that should not also be the one that replaces the app. Every build carries the public half, and the
-  one that will follow it, so the key can be changed without a release that cannot read the next catalogue.
-- **The archive is not trusted by where it is.** Its hash and its file list are in the signed catalogue, so it may be
-  served from anywhere (a release's assets, npm's registry, a mirror), as Mermaid's lockfile hash already makes its
-  npm tarball safe. It is unpacked and checked as 0145's code is: each file listed, of its size and hash, nothing
-  else.
+  one that will follow it, so the key can be changed without a release that cannot read the next catalogue. The owner
+  makes it once (`pnpm component-release --new-key`, its secret half in `~/.kuraa/keys/catalogue.key`); until its
+  public half is in `CATALOGUE_KEYS`, no catalogue is trusted. The host only checks: signing is the release script's,
+  as a host signs nothing itself (0743). *Reading built (`core/host/src/catalogue.ts`).*
+- **Each version's whole manifest is in it**, as built, so a host knows whether it may run a version (its points, its
+  runtimes) by reading it as it reads any component's (`manifestProblem`), before fetching anything.
+- **The archive is not trusted by where it is.** It is a zip file, as 0925's are, whose size and hash are in the signed
+  catalogue, so it may be served from anywhere (a release's assets, npm's registry, a mirror), as Mermaid's lockfile
+  hash already makes its npm tarball safe. Its hash is checked before it is unpacked, and it is unpacked as 0925's are
+  (`unpackZip`: its paths read as names only, its size bounded). Its bytes depend on its sources alone (its files in
+  order, each at one time), so a component built twice from the same commit has one hash. *Built.*
 - **Withdrawn** is how a version is taken back: no host fetches it, and a host running it falls back to the version
   before it that it may run, or the carried copy (§4). It is how Kuraa answers a report (4.7.1).
 - **Made by the release scripts, never by hand**: a new version of a component, or a new release of the app, makes a
@@ -133,10 +140,11 @@ of each still offered:
 ### 3. A component's own release
 
 - **A component's version is real.** It follows semver against what it does for people and what it writes; its
-  `requires` says the points it needs, as now. Versions start where each component stands when this is built, not at
-  `0.1.0`.
-- **Released by one command, `pnpm release-component <id> <version>`**: the component built alone (as
-  `component-test` builds an outside one, its shared modules left out), its archive and file list made, a tag
+  `requires` says the points it needs, as now. Every component is at `0.1.0`, and stays there until its first release
+  on its own sets it.
+- **Released by one command, `pnpm component-release <id> <version>`**: the component built alone (as the template
+  builds an outside one, its shared modules left out, then checked as `kuraa-component check` checks one), its zip
+  made, a tag
   `component/<id>@<version>`, the archive attached to that tag's GitHub release, a new catalogue made and published.
 - **Tested against the apps it will run in.** Its tests run against `main` and against the oldest app release still
   in use that serves its `requires` (the catalogue's floor, §4); a version whose tests fail on either is not listed.
@@ -252,11 +260,12 @@ They are put in place as §5 says. They are not on the iPhone.
 
 ## Steps
 
-1. **Real versions, and a component built alone.** Each component's version set where it stands; `pnpm
-   release-component --dry` builds one into its archive and file list, as a release would, its hash the same on two
-   builds.
+1. **A component built alone.** `pnpm component-release <id> --dry` builds one into its zip, as a release would, and
+   says its catalogue entry; its hash the same on two builds. The sealed test (`sealed.test.ts`) builds every
+   component by the same function, so what it checks is what is released. *Built.*
 2. **The catalogue made and read.** Its form and its key; the release scripts make it and publish it; the host reads
-   it, checks it, and shows in each component's page the newest version offered. Nothing fetched yet.
+   it, checks it, and shows in each component's page the newest version offered. Nothing fetched yet. *Its form, its
+   reading and the choice of a version built; making, publishing and showing it not yet.*
 3. **The host started again on request** (desktop, iPhone, server), at the moments §5 names, with 0925's updates
    the first to use it.
 4. **Kuraa's carried components updated from the catalogue** on desktops and servers: fetched, staged, put in place by
@@ -269,9 +278,9 @@ They are put in place as §5 says. They are not on the iPhone.
    problem; then a build to TestFlight's external review before it reaches anyone.
 8. **Listed components** (§8): an entry of another's, by hash, and later by their key off the iPhone.
 
-Steps 1–3 can be built before the kits are published. Step 4 waits until the points the first components use stop
-changing their majors with each release, which is the condition the owner named; until then a carried component's
-update would mostly be refused for needing a newer Kuraa, and would not be worth its weight.
+None waits for the contracts to settle (the owner's word, above). Where a component's new version needs points a
+Kuraa in use lacks, it is refused there, saying it needs a newer Kuraa, and comes with the next release of the app
+instead, carried.
 
 ## Not decided
 

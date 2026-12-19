@@ -981,7 +981,7 @@ and [0586](0586-shapes.md).
 | [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done; changed by [0931](0931-components-released-on-their-own.md) |
 | [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
 | [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
-| [0931](0931-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | proposed |
+| [0931](0931-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress |
 
 ## The desktop and phone apps
 
@@ -1174,4 +1174,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |
-| [0931](0931-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | proposed |
+| [0931](0931-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress |

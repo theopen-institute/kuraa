@@ -4,16 +4,24 @@
 // options' `hosts` are what they change: every workspace opened again with them.
 import { readFileSync, watch, type FSWatcher } from 'node:fs';
 import { isThereFollowing } from './base/files.js';
-import { cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './base/errors.js';
-import { loadComponents, loadedIds, manifestProblem, withLoaded, type LoadedComponents } from './component-packages.js';
+import { loadComponents, loadedIds, manifestProblem, withLoaded, type ComponentInfo, type LoadedComponents } from './component-packages.js';
 import { runProviders, type RunProviders } from './run-providers.js';
 import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
+import type { ComponentUpdate } from '@kuraa-writer/core-routes';
+import { fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource } from './component-sources.js';
+import type { Login } from './repository.js';
+
+/** How long a repository looked at is not looked at again unless asked (0923 §5). */
+const CHECKED_FOR_MS = 10 * 60_000;
+/** The most a zip file sent from the page may be (0923 §3), as base64 within the body's 64 MB. */
+const ZIP_MOST_SENT = 48 * 1024 * 1024;
 
 /** What a hub's components are given of it. */
 export interface HubComponentsPort {
@@ -30,6 +38,40 @@ export interface HubComponentsPort {
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
   settingsView(): Promise<SettingsView>;
   log(m: string): void;
+  /** The sign-in Kuraa keeps for a repository's site (0923 §4), else none. */
+  signIn?(url: string): Promise<Login | null>;
+}
+
+/** What a component is added from (0923), as it was asked for, checked. */
+type From =
+  | { kind: 'folder'; path: string }
+  | { kind: 'git'; url: unknown; branch?: string; folder: string[] }
+  | { kind: 'zip'; name: string; bytes: Buffer; replace?: string };
+
+/** What was asked for, or why it is no way of adding one (400). */
+function fromOf(raw: unknown): From {
+  const o = (typeof raw === 'string' ? { path: raw } : raw) as Record<string, unknown> | null;
+  if (o && typeof o === 'object' && typeof o.path === 'string') {
+    if (!isAbsolute(o.path)) throw new HttpError(400, 'Which folder? Its full path');
+    return { kind: 'folder', path: o.path };
+  }
+  const git = o?.git as Record<string, unknown> | undefined;
+  if (git && typeof git === 'object') {
+    let folder: string[];
+    try {
+      folder = repositoryFolder(git.folder);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    return { kind: 'git', url: git.url, ...(typeof git.branch === 'string' && git.branch.trim() ? { branch: git.branch.trim() } : {}), folder };
+  }
+  const zip = o?.zip as Record<string, unknown> | undefined;
+  if (zip && typeof zip === 'object' && typeof zip.data === 'string') {
+    if (zip.data.length > (ZIP_MOST_SENT * 4) / 3 + 4) throw new HttpError(413, `The zip file is larger than ${ZIP_MOST_SENT / 1024 / 1024} MB`);
+    const name = typeof zip.name === 'string' && zip.name.trim() ? zip.name.trim().slice(0, 200) : 'component.zip';
+    return { kind: 'zip', name, bytes: Buffer.from(zip.data, 'base64'), ...(typeof o?.replace === 'string' ? { replace: o.replace } : {}) };
+  }
+  throw new HttpError(400, 'Add a component from a folder, a git repository or a zip file');
 }
 
 export class HubComponents {
@@ -77,51 +119,195 @@ export class HubComponents {
     return out;
   }
 
+  /** The Components folder, where one can be added; else why not. */
+  private folder(): string {
+    const dir = this.p.o.componentsDir;
+    if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
+    if (this.p.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
+    return dir;
+  }
+
   /**
-   * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
-   * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
-   * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
+   * Add a component (0196, step 8; 0923), its owner's alone: from a folder of this computer, a git repository's branch
+   * (the host's copy of it fetched, the tip's files written out; never built) or a zip file. Staged in the Components
+   * folder's staging folder, checked by its manifest, moved in, loaded, and every workspace opened again with it; its
+   * source kept by the host. One that cannot be loaded is not added, saying why. A zip file that `replace`s a component
+   * already here is its update instead, in use when the app starts again.
    */
-  addComponent(from: unknown): Promise<SettingsView> {
-    return this.p.serial(async () => {
-      this.p.mayOwn();
-      const dir = this.p.o.componentsDir;
-      if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
-      if (this.p.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
-      if (typeof from !== 'string' || !isAbsolute(from)) throw new HttpError(400, 'Which folder? Its full path');
-      let pkg: Record<string, unknown>;
+  async addComponent(raw: unknown): Promise<SettingsView> {
+    this.p.mayOwn();
+    const dir = this.folder();
+    const from = fromOf(raw);
+    const staging = await stagingFolder(dir);
+    try {
+      let at: string;
+      let source: ComponentSource;
+      // What is fetched or unpacked first, outside the hub's turn: a repository may take a while.
       try {
-        pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
-        // eslint-disable-next-line kuraa/read-not-absent -- refused
-      } catch {
-        throw new HttpError(400, `${from} is not a component: it has no package.json`);
+        if (from.kind === 'folder') {
+          if (!isThereFollowing(join(from.path, 'package.json'))) throw new HttpError(400, `${from.path} is not a component: it has no package.json`);
+          at = join(staging, 'c');
+          await cp(from.path, at, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
+          source = { kind: 'folder', path: from.path };
+        } else if (from.kind === 'git') {
+          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn);
+          at = await writeCommit(r.repo, r.commit, from.folder, join(staging, 'c'));
+          source = { kind: 'git', url: r.url, branch: r.branch, ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
+        } else {
+          at = await unpackZip(from.bytes, join(staging, 'c'));
+          source = { kind: 'zip', name: from.name };
+        }
+      } catch (e) {
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
       }
-      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
-      if (problem) throw new HttpError(400, `${from} is not a component this host can add: ${problem}`);
-      const id = (pkg.kuraa as { id: string }).id;
-      const listed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
-      if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
-      // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
-      // two of its ids at once, which no workspace opens with.
-      const removed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
-      if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
-      const to = join(dir, id);
-      if (isThereFollowing(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
-      await mkdir(dir, { recursive: true });
-      await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
-      // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
-      const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}) });
-      const info = loaded.components[0];
-      if (!info || info.problem) {
-        await rm(to, { recursive: true, force: true });
-        throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
-      }
-      const hosts = this.p.o.hosts ?? {};
-      this.p.o.hosts = withLoaded(hosts, loaded);
-      this.p.log(`added the component ${info.label} (${id}) from ${from}`);
-      await this.p.reconfigure();
+      const shown = from.kind === 'folder' ? from.path : from.kind === 'zip' ? from.name : source.kind === 'git' ? source.url : '';
+      return await this.p.serial(() => this.install(dir, at, source, shown, from.kind === 'zip' ? from.replace : undefined));
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /** A component's manifest as staged, checked: its id, its version; or why it is none this host can add (400). */
+  private async checked(at: string, shown: string): Promise<{ id: string; version: string | null; label: string }> {
+    let pkg: Record<string, unknown>;
+    try {
+      pkg = await packageOf(at);
+    } catch {
+      throw new HttpError(400, `${shown} is not a component: its package.json could not be read`);
+    }
+    const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+    if (problem) throw new HttpError(400, `${shown} is not a component this host can add: ${problem}`);
+    const id = (pkg.kuraa as { id: string }).id;
+    return { id, version: typeof pkg.version === 'string' ? pkg.version : null, label: typeof (pkg.kuraa as { label?: unknown }).label === 'string' ? (pkg.kuraa as { label: string }).label : id };
+  }
+
+  /** A staged component moved in and loaded (or put aside as an update of `replace`), in the hub's turn. */
+  private async install(dir: string, at: string, source: ComponentSource, shown: string, replace?: string): Promise<SettingsView> {
+    this.p.mayOwn();
+    const { id, version } = await this.checked(at, shown);
+    const listed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
+    if (replace !== undefined) {
+      if (replace !== id) throw new HttpError(400, `${shown} holds ${id}, not ${replace}`);
+      if (!listed || listed.from !== 'folder') throw new HttpError(404, `No component ${id} in the Components folder to update`);
+      if (!notOlder(version, listed.version)) throw new HttpError(409, `${shown} holds version ${version} of ${listed.label}, older than the ${listed.version} here`);
+      await putUpdate(dir, id, at, source);
+      this.p.log(`put version ${version ?? '?'} of the component ${id} beside the one in use, from ${shown}: in use when the app starts again`);
       return this.p.settingsView();
-    });
+    }
+    if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: update it from Your components`);
+    // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
+    // two of its ids at once, which no workspace opens with.
+    const removed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
+    if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
+    const to = join(dir, id);
+    if (isThereFollowing(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
+    await mkdir(dir, { recursive: true });
+    await rename(at, to);
+    // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
+    const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}) });
+    const info = loaded.components[0];
+    if (!info || info.problem) {
+      await rm(to, { recursive: true, force: true });
+      throw new HttpError(400, info?.problem ?? `${shown} could not be loaded`);
+    }
+    await writeSource(dir, id, source);
+    const hosts = this.p.o.hosts ?? {};
+    this.p.o.hosts = withLoaded(hosts, loaded);
+    this.p.log(`added the component ${info.label} (${id}) from ${shown}`);
+    await this.p.reconfigure();
+    return this.p.settingsView();
+  }
+
+  /** Each repository looked at (0923 §5): when, and what it had. */
+  private checks = new Map<string, { at: number; update: ComponentUpdate | null }>();
+
+  /**
+   * The components from repositories looked at for a newer commit on their branch (0923 §5): `force`, each now; else
+   * those not looked at for ten minutes. A newer commit is offered where its manifest is sound, its id the same and its
+   * version not lower; else why not is said.
+   */
+  async checkUpdates(force = false): Promise<SettingsView> {
+    this.p.mayOwn();
+    const dir = this.p.o.componentsDir;
+    if (dir) {
+      for (const c of this.p.o.hosts?.components ?? []) {
+        if (!c.id || c.from !== 'folder' || c.removed) continue;
+        const s = await readSource(dir, c.id);
+        if (s?.kind !== 'git') continue;
+        const last = this.checks.get(c.id);
+        if (!force && last && Date.now() - last.at < CHECKED_FOR_MS) continue;
+        this.checks.set(c.id, { at: Date.now(), update: await this.newer(dir, c, s) });
+      }
+    }
+    return this.p.settingsView();
+  }
+
+  /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
+  private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
+    try {
+      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+      if (r.commit === s.commit) return null;
+      const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
+      if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
+      const pkg = JSON.parse(text.toString('utf8')) as Record<string, unknown>;
+      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+      if (problem) return { commit: r.commit, problem };
+      const id = (pkg.kuraa as { id: string }).id;
+      if (id !== c.id) return { commit: r.commit, problem: `its newest commit is another component, ${id}` };
+      const version = typeof pkg.version === 'string' ? pkg.version : '';
+      if (!notOlder(version, c.version)) return { commit: r.commit, problem: `its newest commit is version ${version}, older than the ${c.version} here` };
+      return { commit: r.commit, version };
+    } catch (e) {
+      return { commit: s.commit, problem: (e as Error).message };
+    }
+  }
+
+  /**
+   * A component from a repository updated to its branch's newest commit (0923 §5, §6), as checked again now: written
+   * out, checked, and put beside the one in use, to take its place when the app starts again.
+   */
+  async updateComponent(id: string): Promise<SettingsView> {
+    this.p.mayOwn();
+    const dir = this.folder();
+    const c = (this.p.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
+    if (!c) throw new HttpError(404, `No component ${id} in the Components folder`);
+    const s = await readSource(dir, id);
+    if (s?.kind !== 'git') throw new HttpError(409, `${c.label} did not come from a git repository: update it from a zip file or a folder`);
+    const staging = await stagingFolder(dir);
+    try {
+      let at: string;
+      let commit: string;
+      try {
+        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+        if (r.commit === s.commit) throw new HttpError(409, `${c.label} is up to date with ${s.branch}`);
+        commit = r.commit;
+        at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));
+      } catch (e) {
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+      }
+      const view = await this.p.serial(() => this.install(dir, at, { ...s, commit }, s.url, id));
+      this.checks.delete(id);
+      return view;
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /** The components as Settings shows them (0923 §7): each one's source, the update found, one waiting for a restart. */
+  async shown(list: readonly ComponentInfo[]): Promise<ComponentInfo[]> {
+    const dir = this.p.o.componentsDir;
+    if (!dir) return [...list];
+    return Promise.all(list.map(async (c) => {
+      if (!c.id || c.from !== 'folder' || c.removed) return c;
+      const [source, updated] = await Promise.all([readSource(dir, c.id), waitingUpdate(dir, c.id)]);
+      const check = this.checks.get(c.id);
+      return {
+        ...c,
+        source: source ?? { kind: 'folder' as const, path: c.path },
+        ...(check ? { checked: check.at, update: check.update && updated === null ? check.update : null } : {}),
+        ...(updated !== null ? { updated } : {}),
+      };
+    }));
   }
 
   /**
@@ -136,6 +322,11 @@ export class HubComponents {
       const at = resolve(c.path);
       if (dirname(at) !== resolve(this.p.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
       await rm(at, { recursive: true, force: true });
+      // What the host kept of where it came from, and an update waiting for it, gone with it (0923).
+      await forgetSource(this.p.o.componentsDir, id);
+      await rm(join(this.p.o.componentsDir, UPDATES, encodeURIComponent(id)), { recursive: true, force: true });
+      await rm(join(this.p.o.componentsDir, UPDATES, `${encodeURIComponent(id)}.json`), { force: true });
+      this.checks.delete(id);
       c.removed = true;
       this.p.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
       return this.p.settingsView();

@@ -54,7 +54,33 @@ export interface ComponentInfo {
   runtimes: ('node' | 'bare')[] | null;
   problem: string | null;
   removed?: boolean;
+  /** Where it came from, as the host keeps it (0923): a repository, a zip file or a folder; none for one named as the host started. */
+  source?: ComponentSource;
+  /** A newer version on its repository's branch (0923): offered, or why it is not; null where it is up to date. */
+  update?: ComponentUpdate | null;
+  /** When its repository was last looked at for a newer version (ms since 1970). */
+  checked?: number;
+  /** An update installed, in use when the app starts again (0923): its version. */
+  updated?: string;
 }
+
+/** Where a component of the Components folder came from (0923), kept by the host, never said by the component. */
+export type ComponentSource =
+  | { kind: 'git'; url: string; branch: string; folder?: string; commit: string }
+  | { kind: 'zip'; name: string }
+  | { kind: 'folder'; path: string };
+
+/** A newer commit found on a component's branch (0923): its version, offered; or why it is not. */
+export type ComponentUpdate = { commit: string; version: string } | { commit: string; problem: string };
+
+/**
+ * How a component is added (0923): from a folder of the host's computer; from a git repository (its address, a branch,
+ * the folder in it); or from a zip file (its name, and its bytes as base64), `replace` naming the component it updates.
+ */
+export type ComponentFrom =
+  | { path: string }
+  | { git: { url: string; branch?: string; folder?: string } }
+  | { zip: { name: string; data: string }; replace?: string };
 
 /** What the Preferences dialog shows. */
 export interface SettingsView {
@@ -89,8 +115,12 @@ export const HUB_SETTINGS = {
   save: coreRoute({ method: 'PUT', path: '/hub/api/settings', body: wire<HubSettings>(), reply: VIEW }),
   /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments. */
   acknowledgments: coreRoute({ method: 'GET', path: '/hub/api/acknowledgments', reply: wire<{ acknowledgments: Acknowledgment[] }>() }),
-  /** A component added from a folder of the host's computer (0196, step 8): answered once every workspace has reopened with it. */
-  addComponent: coreRoute({ method: 'POST', path: '/hub/api/components', body: wire<{ path: string }>(), reply: VIEW }),
+  /** A component added (0196, step 8; 0923: from a folder, a git repository or a zip file): answered once every workspace has reopened with it. */
+  addComponent: coreRoute({ method: 'POST', path: '/hub/api/components', body: wire<ComponentFrom>(), reply: VIEW }),
+  /** The components from repositories looked at for a newer version (0923): `force`, now, else where not looked at for ten minutes. */
+  checkComponents: coreRoute({ method: 'POST', path: '/hub/api/components/check', body: wire<{ force?: boolean }>(), reply: VIEW }),
+  /** A component from a repository updated to the newer version found (0923): in use when the app starts again. Its id, encoded. */
+  updateComponent: coreRoute({ method: 'POST', path: '/hub/api/components/:id/update', params: { id: '.*' }, reply: VIEW }),
   /** A component taken out of the Components folder: in use until the app starts again. Its id, encoded (400 where it is not UTF-8). */
   removeComponent: coreRoute({ method: 'DELETE', path: '/hub/api/components/:id', params: { id: '.*' }, reply: VIEW }),
 } as const;

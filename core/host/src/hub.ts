@@ -28,6 +28,7 @@
 // on its own (0103): one slow to open (its folder kept by a cloud service, say)
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
+import { applyUpdates } from './component-sources.js';
 import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -291,9 +292,11 @@ export class Hub implements HubServed, HubParts {
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
+      // A private repository's sign-in (0923 §4): the one Kuraa keeps for its site, as a personal backup's.
+      signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
     });
     this.preferences = new HubSettings({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list),
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
@@ -1613,6 +1616,8 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   startLibgitThread();
   // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
   const from = { folder: options.componentsDir, without: options.withoutComponents };
+  // The updates waiting (0923 §6) put in their components' places first, before the folder is loaded.
+  if (options.componentsDir && !options.withoutComponents) await applyUpdates(options.componentsDir, (m) => options.log?.(m));
   let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();

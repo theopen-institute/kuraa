@@ -19,6 +19,7 @@
 //
 // A module named without a manifest is no component (0403): one way of being one, not two.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
+import type { ComponentSource, ComponentUpdate } from '@kuraa-writer/core-routes';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
@@ -73,6 +74,11 @@ export interface ComponentInfo {
   problem: string | null;
   /** Taken out of the Components folder: in use until the app starts again. */
   removed?: boolean;
+  /** Where it came from, the update found for it, when that was looked for, and one waiting for a restart (0923). */
+  source?: ComponentSource;
+  update?: ComponentUpdate | null;
+  checked?: number;
+  updated?: string;
 }
 
 /** What components bring the host: features' host halves, formats and data, in the order they were named. */

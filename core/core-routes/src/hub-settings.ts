@@ -75,6 +75,14 @@ export interface CatalogueStanding {
   expired: boolean;
   problem: string | null;
   offered: { [id: string]: { version: string; problem?: string } };
+  /** Kuraa's own components running in a version from the catalogue (step 4): that version, and the one carried. */
+  inUse: { [id: string]: { version: string; carried: string } };
+  /** Versions fetched, in use once the host starts again (§5). */
+  ready: { [id: string]: string };
+  /** Why the newest version of a component could not be fetched, until it is. */
+  unfetched: { [id: string]: string };
+  /** Versions that failed their trial here (§4), each with why: not run here again. */
+  failed: { [id: string]: { [version: string]: string } };
 }
 
 /** Where a component of the Components folder came from (0925), kept by the host, never said by the component. */

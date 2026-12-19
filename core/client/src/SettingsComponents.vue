@@ -167,10 +167,24 @@ watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
   loadComponents(api, name);
 }, { immediate: true });
 const title = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
-/** A newer version of a component in Kuraa's catalogue (0931), on its page: out, or out for a newer Kuraa. */
+/**
+ * A component and Kuraa's catalogue (0931), on its page: the version in use where it is one from the catalogue; a newer
+ * one downloaded, or that could not be, or out (for a newer Kuraa); one that did not work here.
+ */
 const offeredOf = (id: string): PageLine[] => {
-  const o = view.value?.catalogue?.offered[id];
-  return o ? [{ text: o.problem ? S.components.outForNewer(o.version) : S.components.out(o.version), testid: `component-offered-${id}` }] : [];
+  const c = view.value?.catalogue;
+  if (!c) return [];
+  const lines: PageLine[] = [];
+  const inUse = c.inUse[id];
+  if (inUse) lines.push({ text: S.components.updated(inUse.version), testid: `component-updated-${id}` });
+  const o = c.offered[id];
+  const ready = c.ready[id];
+  if (ready) lines.push({ text: S.components.ready(ready), testid: `component-offered-${id}` });
+  else if (o && !o.problem && c.unfetched[id]) lines.push({ text: S.components.notFetched(o.version), testid: `component-offered-${id}`, problem: true });
+  else if (o) lines.push({ text: o.problem ? S.components.outForNewer(o.version) : S.components.out(o.version), testid: `component-offered-${id}` });
+  const failed = Object.keys(c.failed[id] ?? {}).at(-1);
+  if (failed) lines.push({ text: S.components.failedHere(failed), testid: `component-failed-${id}`, problem: true });
+  return lines;
 };
 /** An environment's name, without a '(not sandboxed)' its label may carry: that is shown apart. */
 const envName = (label: string) => title(label.replace(/\s*\(not sandboxed\)\s*$/i, ''));

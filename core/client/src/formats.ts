@@ -28,18 +28,27 @@ export interface FormatsContext {
   contributions?: <T>(point: ContributionPoint<T>) => Contributed<T>[];
 }
 
+/** Formats' page halves of a newer version of the app's own (0931 §4: the host runs it from the catalogue), marked as loaded. */
+const replacing = new WeakSet<object>();
+/** A format's page half marked as the newer version of one the app has: it is used in place of the app's. */
+export const markReplacing = (f: object): void => void replacing.add(f);
+
 export function useFormats(ctx: FormatsContext) {
   /**
    * Formats from components' page halves (0196, step 7), as the page loads them (the feature host): after the app's
-   * own, whose types and page halves come first where both have an id.
+   * own, whose types and page halves come first where both have an id; but a newer version of the app's own (marked),
+   * in its place.
    */
   const componentFormats = shallowRef<EditorFormat[]>([]);
+  const replaced = computed(() => new Set(componentFormats.value.filter((f) => replacing.has(f)).map((f) => f.type.id)));
+  const ownTypes = () => ctx.types().filter((t) => !replaced.value.has(t.id));
+  const ownFormats = () => ctx.formats().filter((f) => !replaced.value.has(f.type.id));
   const allTypes = computed<FormatType[]>(() => {
-    const own = new Set(ctx.types().map((t) => t.id));
-    return [...ctx.types(), ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
+    const own = new Set(ownTypes().map((t) => t.id));
+    return [...ownTypes(), ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
   });
-  /** Every page half by its type's id: the app's own first, a component's for an id the app has none of. */
-  const allPages = computed<Record<string, EditorFormat>>(() => ({ ...Object.fromEntries(componentFormats.value.map((f) => [f.type.id, f])), ...Object.fromEntries(ctx.formats().map((f) => [f.type.id, f])) }));
+  /** Every page half by its type's id: the app's own first, a component's for an id the app has none of (or in place of the app's). */
+  const allPages = computed<Record<string, EditorFormat>>(() => ({ ...Object.fromEntries(componentFormats.value.map((f) => [f.type.id, f])), ...Object.fromEntries(ownFormats().map((f) => [f.type.id, f])) }));
   const allEditors = computed<Record<string, FormatEditor>>(() => Object.fromEntries(Object.entries(allPages.value).flatMap(([id, f]) => (f.editor ? [[id, f.editor]] : []))));
   // The languages they highlight in, for every format's code (0298), their page halves' whether or not their editing is
   // on: the first format's where two give one name.
@@ -137,7 +146,7 @@ export function useFormats(ctx: FormatsContext) {
     // By its point's token (0468) or, as before it, by name; offered as offers or by name alike.
     service: ((asked: string | { readonly id: string }) => {
       const name = serviceName(asked);
-      for (const f of [...ctx.formats(), ...componentFormats.value]) {
+      for (const f of [...componentFormats.value.filter((x) => replacing.has(x)), ...ownFormats(), ...componentFormats.value.filter((x) => !replacing.has(x))]) {
         const offered = servicesByName(f.services)?.[name];
         if (offered) return offered;
       }

@@ -111,6 +111,11 @@ export interface AppHubOptions extends HubCommonOptions {
    * change. The page loads its part again when it is loaded again itself.
    */
   componentsDev?: string[];
+  /**
+   * Kuraa's own components run in a version fetched from the catalogue (0931 §4), each with the version carried; set
+   * by startHub as it chooses them, not by a program starting the hub.
+   */
+  fromCatalogue?: ReadonlyMap<string, { version: string; carried: string }>;
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
   /**

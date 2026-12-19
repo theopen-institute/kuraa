@@ -5,7 +5,7 @@ changes: [0196, 0221, 0291, 0925]
 ---
 # 0931 · Components released on their own, from a signed catalogue
 
-**Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built.** Asked by the owner: *"My goal would be to allow release cycles that
+**Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built, 3 and 4 on the desktop.** Asked by the owner: *"My goal would be to allow release cycles that
 are separate from the core. Right now, the core is updating very rapidly, but down the road I expect core and
 especially contracts to stabilize significantly. Components may have very different cycles, with some staying stable
 for months while others iterate rapidly. For many components as well, it's acceptable for different uses to be on
@@ -282,6 +282,22 @@ They are put in place as §5 says. They are not on the iPhone.
 4. **Kuraa's carried components updated from the catalogue** on desktops and servers: fetched, staged, put in place by
    step 3, a trial on each, withdrawn versions left. The first ones released on their own: those whose pace is set by
    another's service (`import-notion`, `site-ghost`, `references-zotero`, `device-remarkable`), and `khaani`.
+   *Built on the desktop and the command line's host (an app's hub, the one with a Components folder): after each
+   reading of the catalogue, the version of each carried component it would run is fetched in the background, checked
+   against the catalogue (size, hash, package, version, manifest) and kept whole in `.catalogue/components/<id>/<version>/`,
+   those neither in use nor the newest taken away. As the hub starts, the newest fetched that the catalogue kept here
+   lists, does not withdraw, and that may run here, runs in place of the carried copy where newer: what the carried copy
+   brings is taken out of the options and the package loaded as any component is, against the rest. One that cannot be
+   loaded is marked bad (`.catalogue/bad.json`); one newly run is on trial in a file of its process's
+   (`.catalogue/trials/<pid>.json`), ended by a minute's running or the hub closed as it should be, and one left by a
+   process no longer running marks its versions bad as the next hub starts. The page takes a served part of a component
+   of Kuraa's own id (which the host lists only where it replaced one) in place of the one built in: its page parts,
+   formats and block renderers. A component's page in Settings says the version in use from the catalogue, one
+   downloaded for the next start, one that could not be, and one that did not work here. Kuraa's own ids are now claimed
+   by their manifests, so one from the Components folder is refused. Not yet: the host started again for it at a quiet
+   moment (§5: until then, at the next start or by Your components' Restart); the device's budget (0389) pacing the
+   downloads; servers, which have no Components folder; a page part's feature that a newer version no longer gives
+   still drawn from the page's own. Untried in a built app, as no catalogue is published yet.*
 5. **A component not carried**: one of Kuraa's taken out of the app's build and fetched when turned on.
 6. **Workspaces kept together by names** (§6, §7): `alike` in the manifest, `writes` in the catalogue, the fetch on an
    unknown name.

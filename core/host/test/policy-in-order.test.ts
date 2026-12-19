@@ -207,3 +207,54 @@ describe('a key stated by a later key of its identity (0.34.1)', () => {
     expect(q.groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 });
+
+describe('a key left behind and kept again (0801, 0.34.2)', () => {
+  // Fay's laptop was stated by the key her identity began with. A recovery left it behind; a later recovery kept it
+  // again, as the recovery key's word on which keys are still hers. Its word stops at the first and starts again at
+  // the second: 0.34.1 never started it again, so all it signed since counted for nothing once it was revoked.
+  const first = crypto.keyPair();
+  const [r0, r1, r2] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+  const laptopKey = crypto.keyPair();
+  const icp = incept(first, r0);
+  const id = identityId(icp);
+  const leaves = rotate([icp], r0, r1, []);
+  const keeps = rotate([icp, leaves], r1, r2, [hex(laptopKey)]);
+  const asFirst: Person = { id, key: first, events: [icp, leaves, keeps] };
+  const asNow: Person = { id, key: r1, events: [icp, leaves, keeps] };
+  const at = (e: KeyEvent) => signRecord({ kind: 'key-event', workspace: WS, subject: id, event: e }, relay);
+  const fayDevice = crypto.keyPair();
+  const stated = [at(icp), device(laptopKey, asFirst, 'Fay'), device(fayDevice, asFirst, 'Fay'), ...events(bo), device(boKey, bo, 'Bo'), ...events(cy)];
+
+  it('counts what it signed once kept again, and not what it signed while left behind', () => {
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(id) }, [], fayDevice);
+    const between = makeOp(WS, member(bo), [genesis.id], laptopKey);
+    const after = makeOp(WS, member(cy), [between.id], laptopKey);
+    // Fay's other device, kept by neither recovery, signed the genesis before either.
+    const p = policyInOrder([...stated, record(genesis), at(leaves), record(between), at(keeps), record(after), revoke(laptopKey, asNow)], WS, genesis.id);
+    expect(p.counted.has(between.id)).toBe(false);
+    expect(p.counted.has(after.id)).toBe(true);
+    expect(p.groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
+  });
+});
+
+describe('a person whose identity is in dispute (0712, 0.34.2)', () => {
+  // Gil's recovery key was used twice: one change keeps his laptop, the other nothing. His laptop still counts as his
+  // (either side keeps it), so what it signed under his numbered statement is still his: 0.34.0 and 0.34.1 left it no
+  // one's, so every grant and admit he made since 0.34 went, and the people they let in with them.
+  const [g0, g1] = [crypto.keyPair(), crypto.keyPair()];
+  const icp = incept(g0, g1);
+  const gil: Person = { id: identityId(icp), key: g0, events: [icp] };
+  const gilLaptop = crypto.keyPair();
+  const m = vouchMessage(hex(gilLaptop), gil.id, 'Gil', false, 'cd'.repeat(32));
+  const statement = signRecord({ kind: 'vouch', workspace: WS, subject: hex(gilLaptop), person: gil.id, personKey: hex(g0), name: 'Gil', proof: sign(m, g0, 'identity'), keyProof: sign(m, gilLaptop, 'device'), box: 'cd'.repeat(32), n: 1 }, relay);
+  const fork = [rotate([icp], g1, crypto.keyPair(), [hex(gilLaptop)]), rotate([icp], g1, crypto.keyPair(), [])];
+  const at = (e: KeyEvent) => signRecord({ kind: 'key-event', workspace: WS, subject: gil.id, event: e }, relay);
+  const by = { person: gil.id, n: 1 };
+
+  it('still counts what his device signed under his statement', () => {
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(gil.id) }, [], gilLaptop, by);
+    const toBo = makeOp(WS, member(bo), [genesis.id], gilLaptop, by);
+    const base = [...events(gil), statement, ...events(bo), device(boKey, bo, 'Bo'), record(genesis), record(toBo)];
+    for (const order of [base, [...base, ...fork.map(at)]]) expect(policyInOrder(order, WS, genesis.id).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+  });
+});

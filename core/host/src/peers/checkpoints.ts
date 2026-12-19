@@ -9,7 +9,6 @@
 // placing a record this device does not hold ends the chain here until it comes. Only the owner's devices write
 // (checkpointing.ts); every device reads, and every device holding the same records reads the same order.
 import { hashing } from '../base/crypto.js';
-import { evaluateInOrder, type PolicyContext } from './judging.js';
 import type { Policy } from './policy.js';
 import { MOST_PLACED, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 
@@ -46,9 +45,23 @@ export function checkpointsOf(records: readonly MemberRecord[], workspace: strin
   return [...byId.values()];
 }
 
+/**
+ * What a chain is read by (recordOrder gives it): the policy over what a chain places, judged as the whole order is
+ * (who.ts, policyInOrder: one judge of the order, 0.34.2; before, the chain had a judge of its own, its keys' word
+ * never ending by its place, and could read another owner than the device writing the checkpoints); whose a signing
+ * key is; and whether the records say it is cut (revoked or left behind: a branch built by it loses, compare).
+ */
+export interface ChainJudge {
+  policy(placed: MemberRecord[]): Policy;
+  personOf(key: string): string | null;
+  cut(key: string): boolean;
+}
+
 export interface Chain {
   /** The chain read, first to last. */
   chain: Checkpoint[];
+  /** Who owns the workspace as the policy stands at the chain's end: whose device may write the next (checkpointing.ts). */
+  owner: string | null;
   /** The records it places, in its order. */
   placed: MemberRecord[];
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends before it until it comes. */
@@ -65,9 +78,9 @@ const changesOwner = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r)
  * device as the policy stood at the end of the one before it (the first: over its own places), its signing key cut by
  * no revocation placed before it, and it places something, nothing placed already. The policy is judged again only
  * after a checkpoint placing what could change the owner. `signingKeyOf`: a device's signing key, as its latest `signs`
- * says (whose device it is: ctx.personOf; whether revoked: ctx.cutKey).
+ * says (whose device it is: judge.personOf; whether revoked: judge.cut).
  */
-export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], ctx: PolicyContext, signingKeyOf: (device: string) => string | null): Chain {
+export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge, signingKeyOf: (device: string) => string | null): Chain {
   const byPrevious = new Map<string | null, Checkpoint[]>();
   for (const c of checkpoints) byPrevious.set(c.previous, [...(byPrevious.get(c.previous) ?? []), c]);
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
@@ -77,13 +90,13 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     for (let at = s; at; at = at.before) parts.push(at.records);
     return parts.reverse().flat();
   };
-  const judged = (s: Step) => (s.after ??= evaluateInOrder(placedOf(s).filter((r) => r.kind === 'policy').map(policyEntry), ctx));
+  const judged = (s: Step) => (s.after ??= judge.policy(placedOf(s)));
   // What the path walked so far has placed, and the signing keys its revocations have cut (each as often as cut).
   const onPath = new Set<string>();
   const cutOnPath = new Map<string, number>();
   const mayWrite = (c: Checkpoint, policy: Policy) => !!policy.owner && c.signers.some((d) => {
     const k = signingKeyOf(d);
-    return !!k && ctx.personOf(k) === policy.owner && !cutOnPath.has(k);
+    return !!k && judge.personOf(k) === policy.owner && !cutOnPath.has(k);
   });
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
@@ -135,7 +148,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   // the least ID where they first differ.
   const revoked = (c: Checkpoint) => c.signers.every((d) => {
     const k = signingKeyOf(d);
-    return !!k && !!ctx.cutKey?.(k);
+    return !!k && judge.cut(k);
   });
   const compare = (a: Step, b: Step) => {
     const [x, y] = [stepsOf(a), stepsOf(b)];
@@ -148,7 +161,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   };
   ends.sort((a, b) => compare(a.step, b.step));
   const best = ends[0] ?? { step: root, waitingFor: null };
-  return { chain: stepsOf(best.step).map((st) => st.c!), placed: placedOf(best.step), waitingFor: best.waitingFor };
+  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), waitingFor: best.waitingFor };
 }
 
 function compareIds(a: string[], b: string[]): number {
@@ -165,11 +178,13 @@ export interface CheckpointSaid {
 }
 
 /**
- * What a settling device would write next: the first of the tail (at most MOST_PLACED records), after the last
- * checkpoint of the chain; null where nothing waits to be placed, or the chain waits for a record not held.
+ * What a settling device would write next: the first of the tail (at most MOST_PLACED records, and none from the first
+ * naming a record not held: `settles`), after the last checkpoint of the chain; null where nothing may be placed, or the
+ * chain waits for a record not held.
  */
-export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; waitingFor: string | null }): CheckpointSaid | null {
-  if (read.waitingFor || !read.tail.length) return null;
+export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; settles?: number; waitingFor: string | null }): CheckpointSaid | null {
+  const settles = Math.min(read.settles ?? read.tail.length, MOST_PLACED);
+  if (read.waitingFor || !settles) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  return { previous: last?.id ?? null, placed: read.tail.slice(0, MOST_PLACED).map(recordKey) };
+  return { previous: last?.id ?? null, placed: read.tail.slice(0, settles).map(recordKey) };
 }

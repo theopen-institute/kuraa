@@ -10,7 +10,6 @@ import type { Identity } from './identity.js';
 import { PLACED_KINDS, checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints.js';
 import { MOST_PLACED, recordKey, type MemberRecord } from './records.js';
 import type { SettledRecords } from './policyOrder.js';
-import { policyInOrder } from './who.js';
 
 /** The wait before writing, at least and at most (ms): a second or two at random. */
 export const WRITE_WAIT_MS: readonly [number, number] = [1000, 2500];
@@ -133,18 +132,18 @@ export class Checkpointing {
    */
   private async ownersDevice(read: SettledRecords): Promise<boolean> {
     const id = this.ctx.identity;
-    const ws = await id.workspace();
-    const policy = read.chain.length && ws ? policyInOrder(read.order.filter((r) => !read.tail.includes(r)), ws.id, await id.pin()) : await id.policy();
-    if (!policy.owner) return false;
+    // The chain's own judge's word (readChain), so the device writing and the chain reading never disagree on whose turn it is.
+    const owner = read.chain.length ? read.owner : (await id.policy()).owner;
+    if (!owner) return false;
     const key = await id.signingKeyOf(this.ctx.self());
-    return !!key && (await id.personOfKey(key)) === policy.owner;
+    return !!key && (await id.personOfKey(key)) === owner;
   }
 
   /** What was read, and what Settings and Health say of it. */
   private note(read: SettledRecords): { read: SettledRecords; settling: Settling } {
     if (read.tail.length) this.tailSince ??= Date.now();
     else this.tailSince = null;
-    return { read, settling: { settled: read.placed.length, of: read.placed.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor } };
+    return { read, settling: { settled: read.placed.length, of: read.placed.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor } };
   }
 
   close(): void {

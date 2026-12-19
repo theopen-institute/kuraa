@@ -97,6 +97,12 @@ export interface WorkspaceHealthInfo {
    * device's own, not written), why, when. None from a host before, or where the workspace has no sealed refs.
    */
   sealedRefused?: { name: string; here: boolean; why: string; at: number }[];
+  /**
+   * The same changes last read differently on this device, by an update (0.34.2): people in now who were not, out who
+   * were in, in another role, by name; how many changes count now that did not, and no longer; from which release to
+   * which (null: not a release). Said for two weeks. None from a host before, or where nothing was read differently.
+   */
+  reread?: { at: number; from: string | null; to: string | null; joined: string[]; left: string[]; roles: string[]; counts: number; countsNoMore: number } | null;
 }
 
 /** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */

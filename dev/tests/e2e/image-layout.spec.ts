@@ -193,8 +193,15 @@ test('an image cropped by dragging its edges, the file kept whole', async ({ pag
   const frame = image.locator('.format-pandoc-image-frame');
   const whole = (await frame.boundingBox())!;
   const drag = async (grip: string, dx: number, dy: number) => {
-    const h = (await image.getByTestId(`image-crop-${grip}`).boundingBox())!;
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    // Pressed only once the grip is what the pointer takes there: read as the crop began, its box could still be where
+    // the picture was laid out before, the press landing on the text beside it, which takes the image's selection and
+    // so ends the crop (Chromium, here and on CI).
+    let h = (await image.getByTestId(`image-crop-${grip}`).boundingBox())!;
+    await expect.poll(async () => {
+      h = (await image.getByTestId(`image-crop-${grip}`).boundingBox())!;
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      return page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement | null)?.dataset.testid, [h.x + h.width / 2, h.y + h.height / 2]);
+    }).toBe(`image-crop-${grip}`);
     await page.mouse.down();
     await page.mouse.move(h.x + h.width / 2 + dx, h.y + h.height / 2 + dy, { steps: 6 });
     await page.mouse.up();

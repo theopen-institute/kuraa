@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-345 not decided and 452 left for later, in 377 records.
-353 not decided and 467 left for later, in 378 records.
+349 not decided and 467 left for later, in 378 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -18,8 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 101
-- [Identity, keys and permissions](#identity-keys-and-permissions): 107
+- [Identity, keys and permissions](#identity-keys-and-permissions): 103
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
@@ -2170,9 +2168,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What a device keeps (the third limit): known, and left as it is for now (the owner, 2026-12-19).
 
-### [0944](0944-a-handover-placed-with-its-keys-revocation.md) A handover placed with its key's revocation, and a lost one said
+### [0945](0945-a-handover-placed-with-its-keys-revocation.md) A handover placed with its key's revocation, and a lost one said
 
-*Later* ([Later](0944-a-handover-placed-with-its-keys-revocation.md#later)):
+*Later* ([Later](0945-a-handover-placed-with-its-keys-revocation.md#later)):
 
 - The handover first in the tail, and its revocation more than 500 records after it: placed without it still, as waiting would never mend it.
 

@@ -66,7 +66,7 @@ export interface SettledRecords {
   waitingFor: string | null;
   /**
    * No chain held makes final the handover this device followed (0942), so none is read: it followed a chain it no
-   * longer holds, or the wrong one first. Joining again by a link mends it (0944: Health says so).
+   * longer holds, or the wrong one first. Joining again by a link mends it (0945: Health says so).
    */
   lacksHandover: boolean;
   /** Who owns the workspace at the chain's end (readChain): whose device may write the next checkpoint; none with no chain. */
@@ -102,7 +102,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
 }
 
 /**
- * How many of the tail a checkpoint may place now, a handover never without its key's revocation (0944): a handover
+ * How many of the tail a checkpoint may place now, a handover never without its key's revocation (0945): a handover
  * placed by one checkpoint is final (0942), so one whose signing key its own person has revoked, the revocation in
  * the tail after it, is placed only in the checkpoint that places the revocation too, and counts or not as that
  * says (a stolen device's, which its revoker had not seen, does not). Where the revocation cannot be placed yet (it

@@ -57,7 +57,7 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 10 * 60_000, waitingFor: null } }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettled(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledAwaiting(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
-    // Waiting for the handover it followed (0944): the way out said.
+    // Waiting for the handover it followed (0945): the way out said.
     expect(healthLines(facts({ peers: peers({ settling: { settled: 0, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64), lacksHandover: true } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledHandover(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
   });
 

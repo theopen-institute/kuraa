@@ -6,7 +6,7 @@ changes: [0070, 0708, 0903]
 # 0942 · A handover is final
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0944](0944-a-handover-placed-with-its-keys-revocation.md).
+> Changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md).
 <!-- /made -->
 
 **Status: step 7 of the plan after the audit of 19 December
@@ -69,17 +69,17 @@ So which a handover is had to be chosen: final, or the giver's to take back. The
   made before it. A link made since names the handover, which mends the second for new joins. Whether a chain that
   makes a handover final should win over one that makes none, wherever both are held: not decided; a former owner's
   chain can place a handover of its own, so it would be told by what the handover's own chain went on to, not by
-  there being one. *Settled by [0944](0944-a-handover-placed-with-its-keys-revocation.md): no such rule; a device
+  there being one. *Settled by [0945](0945-a-handover-placed-with-its-keys-revocation.md): no such rule; a device
   trusts the first handover it follows.*
 - **A copy of a workspace made from your settings or a backup** (0376, 0445) is not handed the handover followed: it
   takes it from the records your own device gives it, as it reads them first. *Settled by
-  [0944](0944-a-handover-placed-with-its-keys-revocation.md): as it is.*
+  [0945](0945-a-handover-placed-with-its-keys-revocation.md): as it is.*
 - **A handover followed in error** (the first chain a device read was the wrong one) is kept: joining again by a link
   from the right one is the way out. Nothing in the app says so yet. *Done in
-  [0944](0944-a-handover-placed-with-its-keys-revocation.md): Health and People say so.*
+  [0945](0945-a-handover-placed-with-its-keys-revocation.md): Health and People say so.*
 
 ## Later
 
 - More than 500 records between a stolen device's handover and the revocation in one tail would put them in two
   checkpoints, and make it final: the owner's device should place a key's revocation with what it cuts. *Done in
-  [0944](0944-a-handover-placed-with-its-keys-revocation.md), and where the revocation names a change not held yet.*
+  [0945](0945-a-handover-placed-with-its-keys-revocation.md), and where the revocation names a change not held yet.*

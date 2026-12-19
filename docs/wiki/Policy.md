@@ -138,7 +138,7 @@ names the signing key it is said with and carries that key's signature
   device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
   again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
   devices place a handover whose key its own person has revoked only together with that revocation, and wait where
-  they cannot yet ([0944](../decisions/0944-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
+  they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
   chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
   link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each

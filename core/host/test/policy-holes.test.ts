@@ -186,7 +186,7 @@ describe('a handover is final (0942)', () => {
     expect(w.read().lacksHandover).toBe(false);
   });
 
-  // 0944: a handover placed by one checkpoint is final, so the owner's other device never places a stolen device's
+  // 0945: a handover placed by one checkpoint is final, so the owner's other device never places a stolen device's
   // without the revocation of its key, where it holds one: placed with it, the handover counts for nothing.
   it('a handover is not placed while its key’s revocation, naming a change not held yet, cannot be placed with it', () => {
     const w = workspace();

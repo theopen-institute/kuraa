@@ -831,8 +831,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0939](0939-a-keys-first-claim-stands.md) | A key's first claim stands | done |
 | [0940](0940-a-checkpoint-is-its-signing-keys.md) | A checkpoint is its signing key's | done |
 | [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) | Junk kept out of the heads and of the members' share | done |
-| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0944](0944-a-handover-placed-with-its-keys-revocation.md) |
-| [0944](0944-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done |
+| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md) |
+| [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done |
 
 ## Hosts, hubs and servers
 

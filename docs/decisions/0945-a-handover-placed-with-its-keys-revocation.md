@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0942]
 ---
-# 0944 · A handover placed with its key's revocation, and a lost one said
+# 0945 · A handover placed with its key's revocation, and a lost one said
 
 **Status: what [0942](0942-a-handover-is-final.md) left open, taken up at the owner's word (2026-12-19). Built
 2026-12-19.**

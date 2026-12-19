@@ -27,7 +27,7 @@ export interface Settling {
   unmovedSince: number | null;
   /** A checkpoint places a record not held here (its key): the chain waits for it. */
   waitingFor: string | null;
-  /** What it waits for is the handover this device followed, which no chain held here includes (0944): joining again by a link mends it. */
+  /** What it waits for is the handover this device followed, which no chain held here includes (0945): joining again by a link mends it. */
   lacksHandover?: boolean;
 }
 

@@ -1,0 +1,210 @@
+// The network sim's runner (decision 0920), inside its container as root (netsim.mjs starts it there): for each
+// scenario, the sim's networks made afresh, its own DHT, a device that runs its host and invites as the app does (by
+// its API), the workspace's server first where the scenario has one, and a device that joins by the link; then a
+// report of what happened against what the design promises.
+//
+//   node --import tsx dev/netsim/run.ts [scenario...] [--times N] [--out <folder>] [--keep]
+//     --times N  each scenario N times, each in networks made afresh: how often it joins, and how long it takes
+//     --keep     leave the networks and programs of the last run going, to look at by hand
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { Net, type Machine } from './net.js';
+import { runIn, stopAll, type Run } from './proc.js';
+import { resetNumbering, scenarios, SERVER, type Scenario } from './scenarios.js';
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { out: { type: 'string', default: '/out' }, keep: { type: 'boolean', default: false }, times: { type: 'string', default: '1' } },
+});
+const OUT = values.out!;
+const TIMES = Math.max(1, Number(values.times) || 1);
+const SIM = '/sim';
+const ROOT = process.cwd();
+/** The sim's DHT: five nodes at addresses of their own (hyperdht samples a NAT from four). */
+const DHT = ['11.0.0.11', '11.0.0.12', '11.0.0.13', '11.0.0.14', '11.0.0.15'].map((a) => `${a}:49737`);
+const BOOTSTRAP = DHT.slice(0, 2).flatMap((b) => ['--bootstrap', b]);
+/** The owner's host's access code, so the sim can ask its API as the app does. */
+const TOKEN = 'netsim-token';
+const HOST_PORT = 4321;
+
+const chosen = positionals.length ? positionals.map((n) => {
+  const s = scenarios.find((x) => x.name === n);
+  if (!s) throw new Error(`No scenario ${n}: ${scenarios.map((x) => x.name).join(', ')}`);
+  return s;
+}) : scenarios;
+
+/** One run of a scenario. */
+interface Attempt {
+  joined: boolean;
+  seconds: number;
+  /** What the joining device said last. */
+  said: string;
+  /** How the device that let it in met it: on the local network, directly through the routers, through a relay, or over TCP. */
+  path: string;
+  how: string[];
+}
+
+const node = (m: Machine, label: string, script: string, args: string[], log: string): Run =>
+  runIn(m.ns, `${m.name} ${label}`, 'node', ['--import', 'tsx', join(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN }, log, cwd: ROOT });
+const kuraa = (m: Machine, label: string, args: string[], log: string) => node(m, label, 'apps/kuraa/src/host-cli.ts', args, log);
+const server = (m: Machine, label: string, args: string[], log: string) => node(m, label, 'apps/kuraa/src/main.ts', args, log);
+
+/** The owner's host's API, asked from inside its namespace as the app asks it. */
+function ask(m: Machine, method: string, path: string, body?: unknown): unknown {
+  try {
+    const out = execFileSync('ip', ['netns', 'exec', m.ns, 'node', join(ROOT, 'dev/netsim/ask.mjs'), method, `http://127.0.0.1:${HOST_PORT}${path}`, TOKEN, ...(body ? [JSON.stringify(body)] : [])], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return JSON.parse(out);
+  } catch (e) {
+    throw new Error(`${m.name}'s API: ${(e as { stderr?: string }).stderr?.trim() || (e as Error).message}`, { cause: e });
+  }
+}
+
+function home(m: Machine): string {
+  const dir = join(SIM, m.name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '.gitconfig'), `[user]\n\tname = ${m.name}\n\temail = ${m.name}@sim.invalid\n[init]\n\tdefaultBranch = main\n`);
+  return dir;
+}
+
+/** The way a device says it was connected to the joiner (peers.ts, PeerLink.way), named by who has that address. */
+function pathOf(lines: string[], joiner: Machine, machines: Machine[]): string | null {
+  const re = new RegExp(`peers: ${joiner.name} \\(.*\\) connected \\((?:::ffff:)?([^:]+):(\\d+), (UDP|TCP)\\)`);
+  const m = lines.map((l) => re.exec(l)).find(Boolean);
+  if (!m) return null;
+  const [, addr, , over] = m;
+  if (addr === joiner.address) return `local network (${over})`;
+  if (addr === Net.publicAddressOf(joiner)) return `direct, through the routers (${over})`;
+  const other = machines.find((x) => x !== joiner && (x.address === addr || Net.publicAddressOf(x) === addr));
+  return `through ${other ? other.name : addr} (${over}${over === 'UDP' ? ': its relay' : ''})`;
+}
+
+async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attempt> {
+  rmSync(logs, { recursive: true, force: true });
+  mkdirSync(logs, { recursive: true });
+  rmSync(SIM, { recursive: true, force: true });
+  resetNumbering();
+  const net = new Net();
+  try {
+    const dhtMachine = net.publicMachine('dht', DHT.map((d) => d.split(':')[0]!));
+    const dht = runIn(dhtMachine.ns, 'dht', 'node', ['--import', 'tsx', join(ROOT, 'dev/netsim/dht.ts'), ...DHT], { log: join(logs, 'dht.log'), cwd: ROOT });
+    if (!(await dht.waitFor(/^dht ready/, 30_000))) throw new Error(`the sim's DHT did not start: ${dht.lines.slice(-3).join(' / ')}`);
+
+    const pair = s.build(net);
+    const { owner, joiner } = pair;
+    const ownerHome = home(owner);
+    home(joiner);
+
+    // The owner's workspace: a folder with a file, a git repository, served by its host.
+    const ws = join(ownerHome, 'ws');
+    mkdirSync(ws);
+    writeFileSync(join(ws, 'hello.md'), '# Hello\n\nA workspace the sim joins.\n');
+    // A workspace of some size: pictures, say, a megabyte each, of bytes git cannot compress.
+    for (let i = 0; i < (s.workspaceMB ?? 0); i++) writeFileSync(join(ws, `picture-${i + 1}.bin`), randomBytes(1 << 20));
+    const git = (...a: string[]) => execFileSync('git', ['-C', ws, ...a], { env: { ...process.env, HOME: ownerHome }, stdio: 'pipe' });
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'Begin');
+    const host = kuraa(owner, 'host', ['--dir', ws, '--port', String(HOST_PORT), ...BOOTSTRAP], join(logs, 'owner-host.log'));
+    if (!(await host.waitFor(/ready:/, 90_000))) throw new Error(`the owner's host did not start: ${host.lines.slice(-3).join(' / ')}`);
+    const links = '/w/ws/api/peers/links';
+
+    // The server, given the workspace by a link for a server (Add a server…), before the joiner's link is made.
+    let serverRun: Run | null = null;
+    if (pair.server) {
+      home(pair.server);
+      serverRun = server(pair.server, 'server', ['--public-address', SERVER, ...BOOTSTRAP], join(logs, 'server.log'));
+      if (!(await serverRun.waitFor(/bring a workspace here/, 90_000))) throw new Error(`the server did not start: ${serverRun.lines.slice(-3).join(' / ')}`);
+      const { link } = ask(owner, 'POST', links, { hours: 168, once: true, role: 'server' }) as { link: string };
+      const joining = server(pair.server, 'join', ['join', link], join(logs, 'server-join.log'));
+      const code = await joining.exited(180_000);
+      if (code !== 0) throw new Error(`the server did not join the workspace (${code === undefined ? 'still going after 180 s' : `exited ${code}`}): ${joining.lines.slice(-2).join(' / ')}`);
+    }
+
+    // The joiner's link, as Invite people… makes it: for one person, a week.
+    const made = ask(owner, 'POST', links, { hours: 168, once: true }) as { link: string; throughServer?: boolean };
+    if (pair.server && !made.throughServer) host.lines.push('[netsim] the link does not go through the server (throughServer false)');
+    if (s.ownerOffline) await host.stop();
+    if (s.joinAfterS) await new Promise((r) => setTimeout(r, s.joinAfterS! * 1000));
+
+    const limit = (s.expect.joins ? s.expect.withinS : 60) + 60;
+    const t0 = Date.now();
+    const joining = kuraa(joiner, 'join', ['join', made.link, '--dir', join(SIM, joiner.name, 'ws'), '--name', joiner.name, ...BOOTSTRAP], join(logs, 'joiner-join.log'));
+    const code = await joining.exited(limit * 1000);
+    const seconds = Math.round((Date.now() - t0) / 100) / 10;
+    const joined = code === 0 && joining.lines.some((l) => /joined:|copied:/.test(l));
+    const said = joining.lines.filter((l) => l.startsWith('[kuraa]')).at(-1)?.replace(/^\[kuraa\] /, '') ?? (code === undefined ? `still going after ${limit} s` : `exited ${code}`);
+    const machines = [dhtMachine, owner, joiner, ...(pair.server ? [pair.server] : [])];
+    const path = pathOf(host.lines, joiner, machines) ?? (serverRun && pathOf(serverRun.lines, joiner, machines)?.replace(/^/, 'the server, ')) ?? (joined ? 'not said' : '');
+    const how = [...joining.lines, ...host.lines, ...(serverRun?.lines ?? [])]
+      .filter((l) => /relay|local network|TCP|slow|direct|punch|connected|left:|\[netsim\]/i.test(l)).map((l) => l.replace(/^\[kuraa\] /, '')).slice(0, 12);
+    if (code === undefined) await joining.stop(5_000);
+    return { joined, seconds, said, path, how };
+  } catch (e) {
+    return { joined: false, seconds: 0, said: `sim error: ${(e as Error).message}`, path: '', how: [] };
+  } finally {
+    if (!keep) {
+      await stopAll();
+      net.destroy();
+    }
+  }
+}
+
+interface Result {
+  scenario: string;
+  about: string;
+  promised: string;
+  attempts: Attempt[];
+  /** Whether every attempt did what the design promises. */
+  asPromised: boolean;
+}
+
+const stop = () => void stopAll().then(() => {
+  Net.clearLeftovers();
+  process.exit(130);
+});
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);
+
+Net.clearLeftovers();
+mkdirSync(OUT, { recursive: true });
+const results: Result[] = [];
+for (const [i, s] of chosen.entries()) {
+  console.log(`\n▶ ${s.name}: ${s.about}`);
+  const promised = s.expect.joins ? `joins within ${s.expect.withinS} s` : `no join: ${s.expect.why}`;
+  const attempts: Attempt[] = [];
+  for (let t = 0; t < TIMES; t++) {
+    const a = await attempt(s, join(OUT, s.name, TIMES > 1 ? String(t + 1) : ''), values.keep! && i === chosen.length - 1 && t === TIMES - 1);
+    attempts.push(a);
+    const ok = s.expect.joins ? a.joined && a.seconds <= s.expect.withinS : !a.joined;
+    console.log(`  ${ok ? '✓' : '✗'} ${TIMES > 1 ? `${t + 1}. ` : ''}${a.joined ? `joined in ${a.seconds} s` : 'did not join'}${a.path ? `, met: ${a.path}` : ''}`);
+    if (!a.joined || TIMES === 1) {
+      console.log(`    last said: ${a.said}`);
+      for (const h of a.how) console.log(`    · ${h}`);
+    }
+  }
+  const asPromised = attempts.every((a) => (s.expect.joins ? a.joined && a.seconds <= s.expect.withinS : !a.joined));
+  results.push({ scenario: s.name, about: s.about, promised, attempts, asPromised });
+}
+
+function happened(r: Result): string {
+  const joined = r.attempts.filter((a) => a.joined);
+  const times = joined.map((a) => a.seconds).sort((a, b) => a - b);
+  const spread = times.length ? (times.length === 1 ? `${times[0]} s` : `${times[0]}–${times.at(-1)} s, median ${times[Math.floor(times.length / 2)]} s`) : '';
+  if (r.attempts.length === 1) return joined.length ? `joined in ${spread}` : `no join: ${r.attempts[0]!.said}`;
+  return `${joined.length} of ${r.attempts.length} joined${spread ? ` (${spread})` : ''}`;
+}
+const paths = (r: Result) => [...new Set(r.attempts.map((a) => a.path).filter(Boolean))].join('; ') || '–';
+const table = [
+  '| Scenario | Promised | Happened | Met | As promised |',
+  '|---|---|---|---|---|',
+  ...results.map((r) => `| ${r.scenario} | ${r.promised} | ${happened(r)} | ${paths(r)} | ${r.asPromised ? 'yes' : '**no**'} |`),
+].join('\n');
+writeFileSync(join(OUT, 'report.md'), `# Network sim, ${new Date().toISOString()}\n\n${TIMES > 1 ? `Each scenario ${TIMES} times.\n\n` : ''}${table}\n\nEach scenario's logs are in its folder.\n`);
+writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));
+console.log(`\n${table}\n`);
+const broken = results.filter((r) => !r.asPromised).length;
+console.log(broken ? `${broken} of ${results.length} not as promised.` : `All ${results.length} as promised.`);
+if (!values.keep) process.exit(broken ? 1 : 0);

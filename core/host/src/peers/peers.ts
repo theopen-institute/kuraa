@@ -284,7 +284,7 @@ export class Peers {
 
   private readonly events: NodeEvents = {
     accepted: (link) => {
-      if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected`);
+      if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected${link.way ? ` (${link.way})` : ''}`);
       this.rooms?.connected(link);
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);

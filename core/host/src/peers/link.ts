@@ -628,6 +628,18 @@ export class PeerLink {
   proved = false;
   /** The devices of the workspace the other end says it is connected to. */
   present = new Set<string>();
+
+  /**
+   * Where the other end is reached, for the log: the address and port this connection goes to, and over what. Over
+   * UDP through a relay, the address is the relay's; on the local network, the device's own; else its router's
+   * (0920: how a device met another, told apart in the network sim and in the field).
+   */
+  get way(): string {
+    const raw = (this.conn as { rawStream?: { remoteHost?: string; remoteAddress?: string; remotePort?: number } }).rawStream;
+    if (raw?.remoteHost) return `${raw.remoteHost}:${raw.remotePort}, UDP`;
+    if (raw?.remoteAddress) return `${raw.remoteAddress}:${raw.remotePort}, TCP`;
+    return '';
+  }
   /** This device's hello to it, sent (node.ts): what this device says on the link comes after it. */
   said: Promise<void> = Promise.resolve();
   /** Its branches as it last said (name → commit); null: not said, so fetched to know. */

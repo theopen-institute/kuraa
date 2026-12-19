@@ -400,7 +400,7 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     const { clashWords } = await import('../src/peers/clashes.js');
     const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo'], [c.person.id, 'Cy']]);
     const [said] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k);
-    expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out: it did not count, as only the owner makes and unmakes admins, and takes out a server' });
+    expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out, but it didn’t go through: only the owner can make or unmake admins, or take out a server.' });
     // Bo, an admin but not the owner, may not make it again.
     expect((await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, b.person.id, (k) => k))[0]!.redo).toBe(false);
     await id.redo(out.id, myKey, []);

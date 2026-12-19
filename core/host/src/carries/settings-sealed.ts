@@ -12,7 +12,7 @@ export default carry({
   version: '0.31.2',
   until: '0.33',
   scope: 'settings',
-  what: 'your settings sealed, as every workspace is, so your servers keep them without reading them',
+  what: 'sealing your settings, so your servers keep them without reading them',
   needed: async ({ host }) => !!(await host.peers?.maySeal()),
   carry: async ({ host }) => void (await host.peers?.seal()),
 });

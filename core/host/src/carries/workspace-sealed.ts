@@ -13,7 +13,7 @@ export default carry({
   version: '0.31.1',
   until: '0.33',
   scope: 'workspace',
-  what: 'the workspace sealed, as every workspace is now: each file read by its readers alone',
+  what: 'sealing it, so each file can be read only by those it is shared with',
   needed: async ({ host, server }) => !server && !!(await host.peers?.maySeal()),
   carry: async ({ host }) => void (await host.peers?.seal()),
 });

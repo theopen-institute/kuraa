@@ -18,7 +18,7 @@ export default carry({
   record: '0862',
   version: '0.32.6',
   scope: 'device',
-  what: 'your recovery key’s quantum-safe half named, from the recovery key on this computer, so that it opens your sealed spaces from what others keep',
+  what: 'adding the quantum-safe half of your recovery key, so it opens your sealed spaces from what others keep',
   // A server's own hub holds no one's identity to name it for.
   needed: async (ctx) => !ctx.server && (await backupXwingNameable(fileOf(ctx))),
   carry: async (ctx) => {

@@ -36,7 +36,7 @@ export default carry({
   version: '0.34.0',
   until: '0.36',
   scope: 'workspace',
-  what: 'the order of changes to who is in it carried from its base into the first checkpoint, and the base taken away',
+  what: 'moving its record of who is in it into a checkpoint',
   needed: async ({ host }) => {
     const { store, order } = await left(host.git);
     return isThere(store) || isThere(order);

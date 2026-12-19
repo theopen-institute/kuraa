@@ -122,7 +122,7 @@ export default carry({
   version: '0.34.0',
   until: '0.36',
   scope: 'workspace',
-  what: 'pinned to the fresh start its devices followed, which is its genesis now, not the old genesis before it',
+  what: 'moving its starting point to the fresh start its devices already follow',
   needed: async ({ host, log }) => !!host.peers && !!(await startToPin(host.peers.node.identity, log)),
   carry: async ({ host, log }) => {
     if (!host.peers) return;

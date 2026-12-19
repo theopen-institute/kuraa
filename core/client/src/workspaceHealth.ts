@@ -5,7 +5,8 @@
 // records growing unusually fast, or put in the order again; what could not carry it to this version (0754); and past
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
 // could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
-// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). Nothing here is kept or watched: read again as asked.
+// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). What did carry it
+// is not said: nothing is wrong there (0923). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
@@ -31,6 +32,8 @@ export interface HealthLine {
   text: string;
   where?: 'people';
   redo?: string;
+  /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
+  redoWords?: string;
 }
 
 /** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
@@ -94,7 +97,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
-  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost } : {}) });
+  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 
@@ -105,12 +108,6 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
  */
 export function fromServersLines(f: HealthFacts): string[] {
   return (f.counted?.fromServers ?? []).map((c) => S.health.fromServer(c.by, c.server, S.health.fromWhat[c.what] ?? c.what, at(c.at)));
-}
-
-/** What carried it to how this version has it since Kuraa started (0754), in a line; null where nothing did. Not wrong: said quietly. */
-export function carriedLine(f: HealthFacts): string | null {
-  const done = (f.counted?.carries ?? []).filter((c) => c.carried);
-  return done.length ? S.health.carried(done.map((c) => c.what).join('; ')) : null;
 }
 
 /**

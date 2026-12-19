@@ -6,6 +6,10 @@ replaces: [0701]
 ---
 # 0876 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0923](0923-health-said-plainly.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-17), of the invite dialog with a link made: *"This is waaaay too verbose. The explanatory
 > text goes on and on, and noone will read it. Simplify it dramatically. Instead of presenting all this info at once,
 > find ways to dish it out through error messages, if and when it is needed."* And of Move your identity key: *"The

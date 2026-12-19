@@ -253,8 +253,8 @@ export interface HostCommits {
   commitSoon(name: string, ms?: number): void;
   commitAll(turn: Turn, message?: string): Promise<void>;
   commitOpenRoom(path: string): Promise<void>;
-  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState }): Promise<string | null>;
-  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState }): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState; always?: boolean }): Promise<string | null>;
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState; always?: boolean }): Promise<string | null>;
   filesChanged(paths: readonly string[] | null, o?: { rooms?: boolean }): void;
 }
 

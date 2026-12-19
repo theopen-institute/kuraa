@@ -129,7 +129,12 @@ the hash of what it says, and it is signed and gossiped as any record.
   device comes to the same one.
 - **A record not held waits.** A checkpoint placing a record this device does not hold ends the chain there until
   the record comes (asked of every device connected, 0899's R2); the tail is still judged meanwhile, and nothing is
-  written on top of a chain that waits.
+  written on top of a chain that waits. Nor is a record placed that names one not held: a change whose parent has not come, a
+  revocation naming as seen a change that has not: a checkpoint places the tail up to it, and it waits, the
+  revocation last in the tail meanwhile, cutting nothing by its place, so that the change its maker had seen is not
+  settled after it and cut ([0929](../decisions/0929-the-policy-read-checked.md)).
+- **One judge.** Whose turn it is to write is read by the same judging as the policy itself: the chain over what it
+  places, the device writing asking the chain (0929).
 - **A workspace from before** ([0504](../decisions/0504-the-policy-settled.md)'s base): the owner's device places
   what the base had settled, in the base's order, in its first checkpoint, so what counted counts, and every
   device drops the base's store. A new workspace's first checkpoint places its genesis. A device still
@@ -181,6 +186,12 @@ place once it is placed. Going through it, every device does the same:
    someone let in can work at once, and a removal closes links at once. Until it is settled, a change made
    elsewhere at the same time may still be put before it, and what it did may then change (a grant refused
    after all). Once settled, nothing ever changes how it was judged.
+6. **A new reading said.** Each device keeps how it last read the policy and from which changes. Where an update
+   reads the same changes otherwise (who is in, in what role, which changes count), which only a change in how
+   the rules are read can do, it is logged and said in **Health** for two weeks ("Since Kuraa was updated, this
+   device reads who is in this workspace differently from the same changes: Mateo now in")
+   ([0929](../decisions/0929-the-policy-read-checked.md)). Before a release that changes the reading, it is run
+   over real workspaces against the last release ([Releasing](Releasing.md)).
 
 Nothing in these steps reads a clock: devices whose clocks differ would reach different policies. An invite
 link's expiry is checked once, by the device letting its holder in, which says so in its `admit`; so a `join` counts

@@ -5,6 +5,10 @@ changes: [0708, 0793]
 ---
 # 0801 · The identity played on several devices
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0929](0929-the-policy-read-checked.md).
+<!-- /made -->
+
 **Status: done.** From [0792](0792-what-the-architecture-review-of-15-december-found.md), A2.
 
 A property test (`identity-properties.test.ts`, fast-check) plays the identity and the policy on three devices at once:

@@ -5,6 +5,10 @@ changes: [0504, 0702, 0708, 0713, 0899, 0903]
 ---
 # 0918 · An operation names its person
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0929](0929-the-policy-read-checked.md).
+<!-- /made -->
+
 > Changes [0504](0504-the-policy-settled.md), whose order judged each operation with who is who as the records before
 > it said; [0702](0702-one-holder-and-devices.md) and [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md),
 > whose statements an operation now names; [0708](0708-four-holes-in-the-identity-closed.md), whose revocation

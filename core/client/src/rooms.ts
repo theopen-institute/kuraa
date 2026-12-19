@@ -14,7 +14,7 @@
 // Who may change a room's document (0066) is the room's too (`mayChange`, 0423 step 3): a pane's room has it as the
 // pane does (paneAccess.ts: the host asked, its rules followed from other devices, the document's link, a draft, a
 // document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
-import { computed, markRaw, shallowReactive, watch } from 'vue';
+import { computed, markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
 import { browserStorage, type FeatureState, type Json, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
@@ -22,6 +22,7 @@ import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
 import type { RunInfo } from './api.js';
+import { onCameBack } from './cameBack.js';
 import { carryOver } from './carry.js';
 import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs.js';
 import { useShellState } from './shellState.js';
@@ -87,7 +88,7 @@ interface CoreRoom extends Room {
   /** The document's runner, where it may have code to run (step 2 gives it through `kuraa.code`). */
   readonly runner: ChunkRunner | null;
   /** Try to connect again now (Try again, while offline). */
-  reconnect(): void;
+  reconnect(o?: { stale?: boolean }): void;
   /** The person's name or colour changed. */
   setUser(user: { name: string; email: string; color: string }): void;
   /** What the host runs changed. */
@@ -392,7 +393,7 @@ export function useRooms(ctx: RoomsContext) {
         told.gone.clear();
         told.may.clear();
       },
-      reconnect: () => conn?.reconnect(),
+      reconnect: (o) => conn?.reconnect(o),
       setUser: (u) => conn?.setUser(u),
       runChanged: () => {
         if (!runner) return;
@@ -422,6 +423,10 @@ export function useRooms(ctx: RoomsContext) {
   watch(() => state.settings.value.token, () => {
     for (const r of [...open]) r.retoken();
   });
+  // Back to the front (0939): every room connected again now, not at the end of the wait its tries grew to meanwhile.
+  onScopeDispose(onCameBack((stale) => {
+    for (const r of open) r.reconnect({ stale });
+  }));
 
   const services = new Map<string | null, RoomsService>();
   return {

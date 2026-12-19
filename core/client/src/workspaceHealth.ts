@@ -66,7 +66,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (p && !p.removed) {
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
-    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.lacksHandover ? S.health.unsettledHandover(at(s.unmovedSince)) : s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     const proposed = p.people?.proposed;
     if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });

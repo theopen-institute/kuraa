@@ -5,7 +5,7 @@ import { claimants, identitiesOf, personOfKey, policyInOrder, revocationsCountin
 import type { Policy } from './policy.js';
 import type { IdentityState } from './kel.js';
 import { linearOrder } from './judging.js';
-import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import { MOST_PLACED, claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { latestEach } from './recordIndex.js';
 
@@ -64,6 +64,11 @@ export interface SettledRecords {
   tailWaitsFor: string | null;
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends there until it comes. */
   waitingFor: string | null;
+  /**
+   * No chain held makes final the handover this device followed (0942), so none is read: it followed a chain it no
+   * longer holds, or the wrong one first. Joining again by a link mends it (0945: Health says so).
+   */
+  lacksHandover: boolean;
   /** Who owns the workspace at the chain's end (readChain): whose device may write the next checkpoint; none with no chain. */
   owner: string | null;
 }
@@ -86,8 +91,37 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace, signingKeyOf(mine)) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), handover) : { chain: [], owner: null, placed: [], claims: [], final: [], waitingFor: null };
-  return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, final: read.final, waitingFor: read.waitingFor };
+  const by = judge ?? judgeFor(mine, workspace, pin);
+  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, by, handover) : { chain: [], owner: null, placed: [], claims: [], final: [], waitingFor: null };
+  const arranged = arrange(mine, read.placed, read.claims);
+  return {
+    ...arranged, settles: settlesWithRevocation(arranged.tail, arranged.settles, (r) => by.revokes(r)), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, final: read.final, waitingFor: read.waitingFor,
+    // No chain held makes final the handover this device followed (readChain): it waits for that, not for a record.
+    lacksHandover: !!handover && !read.chain.length && read.waitingFor === `p:${handover}`,
+  };
+}
+
+/**
+ * How many of the tail a checkpoint may place now, a handover never without its key's revocation (0945): a handover
+ * placed by one checkpoint is final (0942), so one whose signing key its own person has revoked, the revocation in
+ * the tail after it, is placed only in the checkpoint that places the revocation too, and counts or not as that
+ * says (a stolen device's, which its revoker had not seen, does not). Where the revocation cannot be placed yet (it
+ * names a record not held, or lies past what one checkpoint holds), the tail settles up to the handover and it waits.
+ * The one case left as it was: the handover first in the tail and the revocation more than a checkpoint's worth
+ * after it, which waiting would never mend.
+ */
+function settlesWithRevocation(tail: readonly MemberRecord[], settles: number, revokes: (r: MemberRecord) => boolean): number {
+  const limit = Math.min(settles, MOST_PLACED);
+  for (let i = 0; i < limit; i++) {
+    const r = tail[i]!;
+    if (r.kind !== 'policy' || r.op?.t !== 'owner' || !r.signer) continue;
+    for (let j = limit; j < tail.length; j++) {
+      const x = tail[j]!;
+      if (x.kind !== 'revoke-key' || x.subject !== r.signer || !revokes(x)) continue;
+      return i > 0 || j >= settles ? i : settles;
+    }
+  }
+  return settles;
 }
 
 /** The policy as an order read makes it (who.ts, policyInOrder), its chain's handovers final (0942). */

@@ -814,7 +814,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md) |
 | [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done |
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done |
-| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
+| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress |
 | [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done |
 | [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md) |
@@ -1171,6 +1171,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md) |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress |
-| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
+| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |

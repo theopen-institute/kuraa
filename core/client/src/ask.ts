@@ -88,7 +88,7 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
       close(input ? input.value : check?.checked ? 'checked' : '');
     });
     cancel.addEventListener('click', () => close(null));
-    other?.addEventListener('click', () => close(OTHER));
+    other?.addEventListener('click', () => close(check?.checked ? OTHER_CHECKED : OTHER));
     dialog.addEventListener('mousedown', (e) => {
       if (e.target === dialog) close(null);
     });
@@ -123,6 +123,16 @@ export async function askTell(message: string): Promise<void> {
 
 /** What `open` says for the second answer: never a text field's (a question with two answers has none). */
 const OTHER = '\u0000other';
+
+/** The same, with the box beneath ticked. */
+const OTHER_CHECKED = '\u0000other-checked';
+
+/** A question with two answers and a box to tick beneath: which answer, and whether ticked. */
+export async function askChoiceChecked(message: string, ok: string, other: string, check: string): Promise<{ chose: 'ok' | 'other'; checked: boolean } | null> {
+  const said = await open(message, { ok, other, check });
+  if (said === null) return null;
+  return said === OTHER || said === OTHER_CHECKED ? { chose: 'other', checked: said === OTHER_CHECKED } : { chose: 'ok', checked: said === 'checked' };
+}
 
 /** Ask a question with two answers besides Cancel: `ok` the first (its button the main one), `other` the second. */
 export async function askChoice(message: string, ok: string, other: string): Promise<'ok' | 'other' | null> {

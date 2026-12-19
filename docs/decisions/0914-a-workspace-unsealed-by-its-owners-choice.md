@@ -1,19 +1,20 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [0073, 0778]
 ---
-# 0914 · A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+# 0914 · A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
 > Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and
 > [0778](0778-every-workspace-sealed-without-asking.md)'s step 4, the unsealed way's removal at 0.33: the way stays,
 > as a state of the workspace its owner chooses, until the owner says sealing's ways are trusted on real devices.
 
-**Status: proposed (2026-12-18); nothing built.** Asked by the owner after two days in which a second person could not
+**Status: step 1 built (2026-12-19); steps 2 and 3 proposed, for later.** Asked by the owner after two days in which a second person could not
 join the Aging Project, a sealed workspace with a server: *"I'm hoping to make this workspace unencrypted for now, to
 simplify pairing and storage"*; then *"Draft the record for unsealing a workspace, but we'll do it later. For now, we
 should have an option for duplicating a workspace in unsealed-mode."* Step 1 is the option for now; steps 2 and 3 are
-the unsealing, for later.
+the unsealing, for later. On 2026-12-19: *"Begin 0914, step 1. It should be possible to create a new workspace
+without encryption: There should be a ui pathway for duplicating an existing workspace into an unsealed one as well."*
 
 ## Why
 
@@ -107,10 +108,56 @@ the clear.
 
 1. **Founded unsealed by choice**: the box under New workspace… and Make a copy…, the entry's flag, `sealed: false` in
    the start, the carry leaving it, Permissions and the link saying it; Duplicate… under Workspace settings; Seal… back
-   for an unsealed workspace. *Not built.*
+   for an unsealed workspace. *Built.* As built:
+   - **Turned round the same day** (below, *Unsealed the default*): the box is *Sealed (experimental)*, and a
+     workspace is unsealed unless it is ticked.
+   - **Told apart in the policy**: `Policy.unsealed`, true where the start says `sealed: false` and no `sealed`
+     operation counts since. The carry's question (`maySeal`) is no where it is true; a checkpoint's genesis and a
+     workspace founded again (0688, 0740) say `sealed: false` again. No protocol of its own: 0915 reserved the field,
+     so every device on 0.34 reads such a start.
+   - **Duplicate…** is the hub's (`POST /hub/api/workspaces/:id/duplicate`, the owner's): the open workspace's edits
+     written and committed, its folder copied beside it in the host's turn (*name* copy), opened as 0696's `own` (a
+     history of its own, nothing of the workspace's sync), and renamed *name* copy; a copy that could not be made a
+     workspace is removed again. A duplicate of a sealed workspace holds what this device reads of it: a space this
+     person does not read is not in the folder, and so not in the copy.
+   - **Seal…** is Privacy's (below), the owner's (`POST /api/workspace/seal`).
 2. **Unseal…**: the operation, its rules and protocol, the readers' agreement, the servers' and devices' carries, and
    what Permissions says. *Not built; later.*
 3. **Seal… after Unseal…**: the markers alternating. *Not built; later.*
+
+## Unsealed the default, sealed experimental (2026-12-19)
+
+The owner, the day step 1 was built: *"Don't mark unsealed as unrecommended. In fact, I think we want unsealed to be
+the default with sealed as an experimental feature."* And: *"Create a new section in workspace settings called
+privacy, where sealing status and owner read-all status are indicated. When it's possible to change these options,
+we'll do it there."* So step 1's choice is turned round, which changes 0073's *Universal, not an option* and 0778
+further: sealing is a choice, and not the usual one, while its ways are tried. Built.
+
+- **A workspace founded on a person's device is unsealed unless made sealed.** The hub's entry says `sealedRefs`
+  where the person chose sealed: a workspace made sealed is on sealed refs (0868), and pack logs are not offered for a
+  new one. Without it, the hub passes `unsealed` as its peers are started, and the start says `sealed: false`. So with a new workspace, a folder opened,
+  a copy and a duplicate. The routes take `sealed` (`POST /hub/api/workspaces`, `…/open`, `…/:id/duplicate`). A host
+  started by itself (`startHost`, the tests') founds sealed as before, unless `unsealed`; your settings' store stays
+  sealed (0830).
+- **The words**, with no *not recommended*. Under New workspace…: *Sealed (experimental)*, off, and beneath it *Each
+  file is read only by the people chosen for it, and servers can't read it. Can't be undone. Without it, the owner and
+  the servers can read everything.* Under Make a
+  copy… and Duplicate…, one line: *Sealed (experimental): servers can't read it. Without it, the owner and the servers
+  can read everything.*
+- **No workspace is sealed by its owner's device by itself any more** on a hub: the carry of 0778 (`workspace-sealed`)
+  asks `Peers.maySeal`, which is no wherever the hub passed `unsealed`, that is every workspace not made sealed. One
+  from before 0778 never sealed stays as it is, its owner's to seal.
+- **Privacy**, a part of Workspace settings after Permissions (`PrivacySection`), for everyone, changed by the owner:
+  - *Unsealed. The servers can read everything.* and *The owner can read everything.* (*As owner, you can…*), with
+    **Seal (experimental)…** for the owner, for good, onto sealed refs at once (`Peers.sealOnRefs`); or
+  - *Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.*,
+    with the owner's box *Owner can read everything* (0073, step 5; moved from Permissions, 0876), and for everyone
+    else whether the owner does.
+  Unseal… (step 2) goes there when it is built. Permissions keeps what readers are asked (0073, step 2b).
+- **What it costs.** A device of an owner's on a release before this one does not know the choice and still has the
+  carry: it seals a new workspace as its owner opens it there. Every owner updates all their devices first. And a
+  file *for some people* in an unsealed workspace is kept from the other members, not from its owner or its servers:
+  Privacy says so.
 
 ## Not decided
 

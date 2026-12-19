@@ -48,8 +48,9 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
-// Its sealed work on refs of its own (0868, *Tried first*): chosen as it is made, off at first, said experimental.
-const sealedRefs = ref(false);
+// Made sealed (0914): its owner's choice as it is made, off at first, said experimental; unsealed otherwise. A sealed
+// one's work is on refs of its own (0868): pack logs are not offered for a new workspace.
+const sealed = ref(false);
 onMounted(async () => {
   void props.hub.backupOffers().catch(() => []).then((o) => {
     offers.value = o;
@@ -179,7 +180,7 @@ async function submit() {
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
         id,
-        sealedRefs.value ? { sealedRefs: true } : {},
+        sealed.value ? { sealed: true } : {},
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -301,12 +302,13 @@ async function submit() {
           <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
         </template>
       </fieldset>
-      <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealed-refs">
+      <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealing">
+        <!-- Sealed (0914): the owner's choice as it is made, experimental; unsealed otherwise. -->
         <label class="check">
-          <input v-model="sealedRefs" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-refs-box">
-          {{ S.addWorkspace.sealedRefs }}
+          <input v-model="sealed" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-box">
+          {{ S.addWorkspace.sealed }}
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
+        <p class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

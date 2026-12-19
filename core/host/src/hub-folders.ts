@@ -13,7 +13,7 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -222,9 +222,9 @@ export class HubFolders {
 
   /**
    * A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`, called
-   * `name` (default: the folder's name).
+   * `name` (default: the folder's name). `sealed` (0914): founded sealed, on sealed refs (0868), once it is shared; unsealed otherwise.
    */
-  async addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
+  async addFolder(folder: string, init = false, name?: string, sealed = false): Promise<HubWorkspace> {
     // Listed in the list's turn, opened after it (0831 R10d): the same folder added twice is one workspace, opened once.
     return this.p.whenOpen(await this.p.serial(async () => {
       this.p.mayAdd();
@@ -251,7 +251,7 @@ export class HubFolders {
       }
       const label = name?.trim() || basename(dir);
       const id = this.p.freeId(label);
-      await this.p.add({ id, name: label, dir, added: new Date().toISOString() });
+      await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(sealed ? { sealedRefs: true as const } : {}) });
       return id;
     }));
   }
@@ -259,9 +259,10 @@ export class HubFolders {
   /**
    * Open any folder on this computer as a workspace (the owner's Open a folder…).
    * A folder that is not yet a git repository is made one only if `init`; else the
-   * answer says so (409), with what the app asks before making it one.
+   * answer says so (409), with what the app asks before making it one. `sealed` (0914): a copy opened as a workspace
+   * of your own (`own`) is founded sealed, once it is shared; unsealed otherwise.
    */
-  async openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace> {
+  async openFolder(path: unknown, init: boolean, as?: unknown, sealed = false): Promise<HubWorkspace> {
     this.p.mayOwn();
     this.p.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
@@ -282,9 +283,46 @@ export class HubFolders {
       if (followed) return followed;
       await this.copyMadeOurs(info.repoRoot, as);
     }
-    const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
+    const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot, undefined, as === 'own' && sealed);
     // To claim ownership of (0738, 0753): opened as this device's copy; the claim is the app's dialog's, on it.
     return added;
+  }
+
+  /**
+   * Duplicate… (0914): a workspace's folder copied beside it, once its open edits are written and committed, and the
+   * copy opened as a workspace of your own (0696's `own`): its files and history, a history of its own, nothing of the
+   * workspace's sync, called `<name> copy`. `sealed`: founded sealed, once it is shared; unsealed otherwise.
+   */
+  async duplicate(id: string, sealed: boolean): Promise<HubWorkspace> {
+    this.p.mayOwn();
+    this.p.mayAdd();
+    const e = this.p.table.get(id);
+    if (!e) throw new HttpError(404, `No workspace ${id}`);
+    const host = this.p.table.hostOf(id)?.host;
+    if (!host) throw new HttpError(409, `${e.name} is not open yet. Try again in a moment.`);
+    const to = freeFolder(dirname(e.dir), `${basename(e.dir)} copy`);
+    let made: HubWorkspace;
+    try {
+      // In the host's turn: nothing of it moves while it is copied.
+      await host.serial(async (turn) => {
+        await host.commitAll(turn);
+        await cp(e.dir, to, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true, verbatimSymlinks: true });
+      });
+      // Its history inside its folder (not kept beside it, 0700), copied with it: the copy's device and sync let go of
+      // here, as Open a folder… does for a duplicate of a history kept beside.
+      if ((await repositoryState(to, this.p.repositories)).kind !== 'duplicate') await makeCopyOurs(to, 'own');
+      made = await this.openFolder(to, false, 'own', sealed);
+    } catch (err) {
+      // Not made a workspace: the copy goes, with the history it was given, never one a listed folder is on.
+      if (!this.p.table.entries().some((x) => sameFolder(x.dir, to))) {
+        await removeWithHistory(to, { others: this.p.table.entries().map((x) => x.dir) }).catch(() => undefined);
+      }
+      throw err;
+    }
+    // Called a copy, so the two are told apart on the list: renamed as anyone would rename it.
+    const name = `${e.name} copy`;
+    await this.p.table.hostOf(made.id)?.host.rename(name).catch((err: Error) => this.p.log(`[${made.id}] the copy could not be called ${name}: ${err.message}`));
+    return this.p.list().find((w) => w.id === made.id) ?? made;
   }
 
   /**

@@ -725,7 +725,7 @@ function leaveWorkspace(o: { carry?: boolean } = {}) {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -1870,6 +1870,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :document-header="activeDocHeader"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
+      :can-duplicate-workspace="canOpenFolder && canAdd && !!chosen"
       :can-add-workspace="canAdd"
       :hub-workspace="chosen"
       :editors="allEditors"
@@ -1898,6 +1899,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"
+      @duplicate-workspace="chosen && duplicateWorkspace(chosen)"
       @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
       @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"

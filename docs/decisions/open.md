@@ -2063,7 +2063,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
-### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
 *Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
 

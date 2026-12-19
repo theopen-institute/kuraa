@@ -146,7 +146,14 @@ export class DeviceData implements PeerData {
       onReady: () => () => undefined,
     };
     this.shelves.set(id, s);
+    // Its own signed by a key this device signs with no longer: signed again, now (resignNow).
+    void this.serial(() => this.resignNow(id, own, s.maxBytes)).catch((e: Error) => this.d.log(`device data: this device’s ${id} data not signed again: ${e.message}`));
     return s.shelf;
+  }
+
+  /** Done with what it was asked to do so far: publishing, taking, signing again. */
+  settled(): Promise<void> {
+    return this.chain.then(() => undefined);
   }
 
   /** Every data ref here, by `<shelf>/<device key>`: this device's, and the others' it took. */
@@ -157,7 +164,22 @@ export class DeviceData implements PeerData {
   // ---------------------------------------------------------------------------
   // Publishing this device's
 
-  private async publishNow(id: string, own: string, files: DataFile[], maxBytes: number): Promise<string | null> {
+  /**
+   * This device's data signed by a key it signs with no longer (its key changed since it last published: its identity
+   * recovered, its key made again): the same files published again, signed by the key it signs with now. The others
+   * take a device's data only as signed by that key (adoptNow), and a shelf whose files do not change is not published
+   * again by its component, so it was refused everywhere for good (the trial, 2026-12-19).
+   */
+  private async resignNow(id: string, own: string, maxBytes: number): Promise<void> {
+    const before = await this.d.git.resolve(own);
+    if (!before) return;
+    const mine = (await this.d.signing()).publicKey.toString('hex');
+    if ((await this.readCommit(before))?.signer === mine) return;
+    const files = (await this.list(before)).map((f) => ({ path: f.path, oid: f.oid }));
+    if (await this.publishNow(id, own, files, maxBytes, true)) this.d.log(`device data: this device’s ${id} data signed again, by the key it signs with now`);
+  }
+
+  private async publishNow(id: string, own: string, files: DataFile[], maxBytes: number, resign = false): Promise<string | null> {
     const git = this.d.git;
     const before = await git.resolve(own);
     if (!before && !files.length) return null;
@@ -172,7 +194,7 @@ export class DeviceData implements PeerData {
     const made = await git.commitFiles({
       base: null, parents: [], changes, message: `${id}\n`, author: who, committer: who, sign: (raw) => signCommitObject(raw, key), always: true,
       accept: async (tree) => {
-        if (tree === beforeTree) return false;
+        if (tree === beforeTree && !resign) return false;
         // No more than the others take: what they would refuse is not published.
         const size = (await this.list(tree)).reduce((n, f) => n + f.size, 0);
         if (size > maxBytes) throw new Error(`${id}’s data would hold ${Math.round(size / 1024)} KiB, more than it may (${Math.round(maxBytes / 1024)} KiB)`);

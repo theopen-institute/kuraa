@@ -4,6 +4,10 @@ area: components
 ---
 # 0319 · Device data: each device's own, shared, for any component
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0933](0933-device-data-signed-again-after-a-key-change.md).
+<!-- /made -->
+
 > Follows [0316](0316-the-link-bubble-the-links-components.md): the second review of the core (3 December 2026, kept
 > outside the repository), its section 2, and the run outputs it found the core's. Generalises
 > [0058](0058-shared-outputs.md) (run outputs shared between devices) and [0062](0062-outputs-as-they-happen.md) (as

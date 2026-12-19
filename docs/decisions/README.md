@@ -655,6 +655,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 | [0927](0927-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
 | [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | done |
+| [0934](0934-device-data-signed-again-after-a-key-change.md) | Device data signed again after a key change; the page's WebSocket closed on the phone | done |
 
 ## Identity, keys and permissions
 
@@ -815,7 +816,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md) |
 | [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done |
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done |
-| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
+| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress |
 | [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done |
 | [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md) |
@@ -938,7 +939,7 @@ and [0586](0586-shapes.md).
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0305](0305-a-components-word-to-every-page.md) | A component's word to every page | done |
 | [0311](0311-small-moves-out-of-the-core.md) | Small moves out of the core | done |
-| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done |
+| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md) |
 | [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
 | [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done |
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
@@ -1172,6 +1173,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md) |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress |
-| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
+| [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |

@@ -67,8 +67,9 @@ export interface NodeOptions extends DeviceFor {
   branchesSealedOnly?: boolean;
   /**
    * A workspace made here founded unsealed, as before 0778, and never sealed by the carry (carries/workspace-sealed):
-   * a test's, trying what an unsealed workspace still does until the unsealed way goes (0073, *Decided* 15). Your
-   * settings' store is sealed too since 0830.
+   * its owner's choice where it was made (0914: the hub's entry says so, and its start, `sealed: false`), or a test's,
+   * trying what an unsealed workspace still does until the unsealed way goes (0073, *Decided* 15). Your settings' store
+   * is sealed too since 0830.
    */
   unsealed?: boolean;
   /**

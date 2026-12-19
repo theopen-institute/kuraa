@@ -343,8 +343,9 @@ export interface Entry {
    */
   follows?: boolean;
   /**
-   * Made with its sealed work carried on refs of its own (0868, *Tried first*), as the person chose where it was made:
-   * read as it is founded, its start saying so from then on.
+   * Made sealed (0914: experimental, the person's choice where it was made or copied), its sealed work carried on refs
+   * of its own (0868), the one way a workspace is made sealed now: read as it is founded (its first sharing), its
+   * start saying so from then on. Without it, a workspace founded here is founded unsealed (`sealed: false`).
    */
   sealedRefs?: true;
 }

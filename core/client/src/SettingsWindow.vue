@@ -102,6 +102,8 @@ const props = defineProps<{
   documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
+  /** The host copies folders (its owner's): Duplicate… (0914). */
+  canDuplicateWorkspace?: boolean;
   /** Workspaces may be added here: You lists yours on your other devices, to copy here (0376). */
   canAddWorkspace?: boolean;
   /** The open workspace's id on the hub: its People hand it to a server of yours (0442). */
@@ -152,6 +154,8 @@ const emit = defineEmits<{
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
+  /** Duplicate… (0914): a copy of this workspace, of your own. */
+  duplicateWorkspace: [];
   invite: [];
   /** This workspace joined again by a new invite link (0730), where this device was removed from it. */
   rejoin: [];
@@ -424,12 +428,14 @@ function onEscape() {
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
+            :can-duplicate="!!canDuplicateWorkspace"
             :slot-offers="slotOffers ?? []"
             :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
             :set-slot="setSlot ?? (async () => undefined)"
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
+            @duplicate="thenClose(() => emit('duplicateWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @rejoin="thenClose(() => emit('rejoin'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

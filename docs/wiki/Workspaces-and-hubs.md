@@ -85,12 +85,17 @@ old copy of the app on a phone where it was deleted and installed again
 with a computer that holds it, which can take a few minutes; Settings › You shows *On your other devices* only while
 there is a workspace to copy ([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)).
 A workspace opened from a folder and never shared shows once it syncs (someone invited to it).
-While one is being copied here, or is still opening, the menu shows it greyed, with a turning sync icon after its
+While one is being copied here, the menu shows it greyed, with a turning sync icon after its
 name; pointed at, the icon says how it goes: *Finding your other device…*, *Connecting…*, *Downloading 45%, 12.3 MiB…*,
 then *Opening…*. Chosen, it opens once ready. The notice at the foot of the window says the same
 ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md),
 [0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
+
+As Kuraa starts, it opens the workspace you had on screen first, then the others together. The menu shows them as it
+shows any other, not as loading: they are on the device already. One chosen before it has opened is opened at once, and
+shows its files as soon as it can ([0741](../decisions/0741-the-workspace-shown-opened-first.md),
+[0917](../decisions/0917-the-other-workspaces-ready-as-they-open.md)).
 
 Where none of your computers that hold it answers (it is off), it comes from a server that holds the workspace
 instead, as its records name them, and the notice says so (*Mateo's Mac is not on, so from the workspace's server,

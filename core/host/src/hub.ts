@@ -43,6 +43,7 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
+import { openingTurns, type OpeningTurns } from './openingTurns.js';
 import { redeemed } from './pairing-routes.js';
 import { localUrl, sameToken, send } from './http-core.js';
 import { otherStylesOver } from './other-styles.js';
@@ -270,7 +271,7 @@ export class Hub implements HubServed, HubParts {
     this.passing = new HubPass({
       o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
       entries: () => this.table.entries(), openingWait: (id) => this.openingWait(id), closing: () => this.closing,
-      early: (id) => this.table.earlyOf(id), shown: (id) => this.noteShown(id),
+      early: (id) => this.table.earlyOf(id), whenEarly: (id) => this.table.whenEarly(id), shown: (id) => this.noteShown(id),
     });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
@@ -844,31 +845,38 @@ export class Hub implements HubServed, HubParts {
     return this.shownLast;
   }
 
-  /** A page's own workspace, its file list asked for: kept, to be opened first the next time (openShownFirst). */
+  /**
+   * A page's own workspace, its file list asked for: given its turn to open now if it is still waiting for it (0917),
+   * and kept, to be opened first the next time (openShownFirst).
+   */
   private noteShown(id: string): void {
+    this.turns?.now(id);
     if (id === this.shownLast || this.profile.headless) return;
     this.shownLast = id;
     void writeAtomic(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
   }
 
+  /** The turns of the workspaces opening as the hub started (openShownFirst), till each has had its own. */
+  private turns: OpeningTurns | null = null;
+
   /**
    * Every workspace on the list opened as the hub starts: the one a page showed last first, the others once it has
-   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long). All at once they share the process's one thread
-   * (a phone's, slow), each slower than alone, and the page waits for its own. Each is opening from now (openingWait).
+   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long), and one a page asks to show meanwhile at once
+   * (noteShown, 0917). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
+   * the page waits for its own. Each is opening from now (openingWait).
    */
   private openShownFirst(shown: string | null): void {
     const entries = this.table.entries();
     const first = shown ? this.table.get(shown) : undefined;
-    if (!first || entries.length < 2) return void entries.map((e) => this.open(e));
-    const firstOpen = this.open(first);
-    const after = Promise.race([firstOpen, new Promise<void>((done) => setTimeout(done, SHOWN_FIRST_MS).unref?.())]);
-    for (const e of entries) if (e !== first) void this.open(e, false, undefined, after);
+    const order = first ? [first, ...entries.filter((e) => e !== first)] : [];
+    const turns = (this.turns = openingTurns(order.map((e) => e.id), (id) => this.table.waitFor(id) ?? Promise.resolve(), SHOWN_FIRST_MS));
+    for (const e of first ? order : entries) void this.open(e, false, undefined, turns.turn(e.id));
   }
 
   /**
    * Start a workspace's host. A workspace that cannot open is listed with why.
    * `joined`: the node that just joined it, still connected, for its host to go on with. `after`: what it waits for
-   * first (the workspace shown, opening before it).
+   * first (its turn, as the hub starts: openShownFirst).
    */
   private open(e: Entry, init = false, joined?: PeerNode, after?: Promise<void>): Promise<void> {
     return this.table.openingUntil(e.id, Promise.all([
@@ -1560,7 +1568,9 @@ export class Hub implements HubServed, HubParts {
     // host from now on (openNow), so none is left open once the others are closed.
     await parts.time('joins and copies under way', Promise.allSettled([...this.joining.underWay]));
     await parts.time('what was asked of its list', this.serial(async () => undefined));
-    // A workspace still opening is let finish, and closed with the others; your identity being named, too.
+    // A workspace still opening is let finish, and closed with the others (one waiting for its turn given it, to stop
+    // where it begins); your identity being named, too.
+    this.turns?.all();
     await parts.time('workspaces still opening', this.opened());
     await parts.time('your identity being named', this.person.naming);
     const saves: Promise<void>[] = [];

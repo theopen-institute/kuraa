@@ -1,0 +1,28 @@
+Kuraa-Release: v0.34.1
+
+## Update every device
+
+Devices on 0.34.0 and this version sync with each other: nothing in how they sync changed. But each device works out for itself who is in a workspace, so update every device, Kuraa Notes too, to have the fixes below everywhere. Servers update themselves within hours.
+
+## Fixed
+
+- **People left out of a workspace on 0.34.0** (0918). On 0.34.0, App Testing and Field Notes counted no one but you. Mateo and this-gavagai are members again. Without the fix, a new copy of App Testing waited, and work from Mateo after he updated would have been refused. 0.34.0 set aside everything signed by a device of yours that had since been retired, so the people that device had let in were no longer in.
+- **Your settings syncing with your server** (0915). On 0.34.0, a computer of yours could read its settings from before the update, turn away the server it had given them to, and say *the link was used, or revoked* every 30 seconds. Your settings are now brought up to this version as your workspaces are.
+- **Save version… always saves a version** (0922). Where the autosave had already saved every edit, *Save version…* made no version yet said *Saved*. It now always makes one under the name you give it, and where it can't, the page says so.
+- **Someone else's selection no longer fades the text** (0920). It is lightly tinted in their colour, the text left as it is.
+- **The page no longer jumps while someone else types** (0920). Only your own typing moves the line you are writing.
+- **Change back a word the system corrected** (0920). Right-click a corrected word: the menu offers *Change back to* the word you typed.
+- **A name already taken is asked for again in the same dialog** (0920), when you create a section, a document set or a Kuraa Khaani project, instead of a warning that stays after the dialog has closed.
+
+## New
+
+- **A first copy shows how far it has come** (0927). While a workspace is copied to a device for the first time, the sidebar and the workspaces menu show a bar with how much has come of how much there is (*120 of 480 MB*), and say so if nothing has come for 30 seconds.
+- **Your components, from a git repository or a zip file** (0925). *Settings › Components › Your components* adds a component from a git repository, a zip file or a folder, says where each came from, and offers a newer version from the same repository as an update.
+- **Health said plainly** (0923, 0924). Each line says what happened and what to do about it, with a button where one helps (*Add a server…*, *See People*). A device of yours that runs on a server is now called *Your device on* that server, told apart from the server that keeps the workspace.
+- **For people who write components:** the packages a component is built against come with each release, so they install with npm, without a copy of Kuraa's source (0926, 0928).
+
+## Kuraa Notes
+
+- Kuraa Notes 0.34.1 has the same fixes to who is in a workspace: update it with your other devices.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.34.0...v0.34.1

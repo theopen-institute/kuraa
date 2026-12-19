@@ -84,8 +84,18 @@ async function server(): Promise<RunningServer> {
  * A server device: a hub of its own, for one person, no owner's features, making no workspace (0170). Sealing nothing
  * by the carry (0778), as the desktops here: the owner's device as it is, it would seal the workspaces tested unsealed.
  */
+/** What each server device said, by name: told with a wait that timed out, as CI keeps no more of a run (one stalled). */
+const said = new Map<string, string[]>();
+const lastSaid = (name: string, about: RegExp) => (said.get(name) ?? []).filter((m) => about.test(m)).slice(-40).join('\n');
+
 async function serverDevice(name: string, peers: Record<string, unknown>, o: { deviceKey?: ReturnType<typeof crypto.keyPair> } = {}): Promise<RunningHub> {
-  const h = await startHub({ root: tmp(`server-device-${name}`), owner: false, create: false, deviceName: `${name}'s server device`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server-device-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `server-device-${name}`, unsealed: true, ...peers } as never });
+  const lines: string[] = [];
+  said.set(name, lines);
+  const log = (m: string) => {
+    lines.push(m);
+    if (process.env.PEER_LOG) console.log(`[server-device-${name}] ${m}`);
+  };
+  const h = await startHub({ root: tmp(`server-device-${name}`), owner: false, create: false, deviceName: `${name}'s server device`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), log, peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `server-device-${name}`, unsealed: true, ...peers } as never });
   running.push(h);
   return h;
 }
@@ -177,7 +187,9 @@ describe('a server device (0170)', () => {
     const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(cy.id))[0]!.workspace);
     expect(src).not.toBeNull();
     const cyW = await cyServerDevice.hub.joining.copyFrom(src!);
-    await until(() => existsSync(join(cyW.path, 'notes.md')), 60_000, 'the notes on Cy’s server device, from the sealed packs');
+    await until(() => existsSync(join(cyW.path, 'notes.md')), 60_000, 'the notes on Cy’s server device, from the sealed packs').catch((e: Error) => {
+      throw new Error(`${e.message}; Cy's server device said:\n${lastSaid('cy', /seal|pack|key|lockbox|fetch|stream|refus|history|wait/i)}`);
+    });
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     // The workspace's one history, Ada's, with no root of the copy's own.
     await until(() => git(cyW.path, 'rev-parse', 'HEAD') === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');

@@ -49,6 +49,8 @@ export interface HearingContext {
   ticket(): string | undefined;
   /** Whether a device is out of the workspace (node.ts, isOut), and out only by its own person's revocation (0433). */
   isOut(device: string): boolean;
+  /** The workspace's secret handed to a device in that did not show it knows it (0916: node.ts, handSecret). */
+  handSecret(link: PeerLink): void;
   mayComeBack(device: string): boolean;
   /** What a device does by its kind, and whether it is a server's (access.ts). */
   can(device: string, cap: Capability): boolean;
@@ -69,8 +71,6 @@ export interface HearingContext {
   signingKeyNow(): Promise<SigningKey>;
   /** A link let in: the listener counts it no longer (connections.ts, settle). */
   settle(conn: PeerLink['conn']): void;
-  /** The workspace's base carried over a link let in (baseKeeper.ts, carry). */
-  carry(link: PeerLink): void;
   /** A server's health said to a device let in (transfer.ts, sayHealth). */
   sayHealth(link: PeerLink): Promise<void>;
   /** Tell the devices connected here whom this one is connected to (reach.ts). */
@@ -322,12 +322,14 @@ export class Hearing {
     this.ctx.settle(link.conn);
     link.remote = member.name;
     link.hello = h;
+    // A device in that did not show it knows the secret (0916): the removal that carried it anew sealed it to no key of
+    // its, or has not reached it; handed over its link. Not one joining, welcomed with it.
+    if (same && !link.belongs && !(h.link !== undefined && h.signer !== undefined)) this.ctx.handSecret(link);
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
     link.data = readData(h.data);
     link.sealed = readHeads(h.sealed);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
-    if (same) this.ctx.carry(link);
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);

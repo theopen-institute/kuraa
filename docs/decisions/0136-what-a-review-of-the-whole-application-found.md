@@ -6,7 +6,7 @@ changes: [0037, 0075]
 # 0136 · What a review of the whole application found, and what changed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md) and [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md).
+> Changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) and [0916](0916-the-removal-carries-the-secret.md).
 <!-- /made -->
 
 > Changes which requests the host takes and how it calls git ([0037](0037-host-safety.md),

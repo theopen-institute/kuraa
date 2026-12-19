@@ -63,8 +63,8 @@ export interface WorkspaceHealthInfo {
     lastDay: number;
     weekBefore: number;
     kinds: { kind: string; held: number; inOrder: number; lastDay: number; lastWeek: number }[];
-    order: { records: number; settled: number; repeats: number } | null;
-    bases: { first: number | null; begunAgain: number; lastDay: number };
+    order: { records: number; settled: number } | null;
+    checkpoints: { first: number | null; count: number; lastDay: number };
   } | null;
   history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
   files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;

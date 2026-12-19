@@ -67,13 +67,13 @@ export async function copiedFolder(dir: string, me: ThisComputer, listed: (works
  * answers for; the link it joined by; whom it held back (0670); and the runs it waits on. Taken away, the next host
  * here makes its own, as a copy from a backup does (0445).
  */
-const DEVICE_FILES = ['device.json', 'base', 'links.json', 'joined-link', 'held-back.json', 'waiting-runs.json'];
+const DEVICE_FILES = ['device.json', 'links.json', 'joined-link', 'held-back.json', 'waiting-runs.json'];
 
 /**
  * The workspace's own, besides, which a workspace of one's own lets go of: its records of who is in it, their order,
  * and what was heard of its devices. The allowed signers stay, so the history's signatures still read as whose they were.
  */
-const WORKSPACE_FILES = ['records.json', 'base-order.json', 'hints.json', 'names-seen.json'];
+const WORKSPACE_FILES = ['records.json', 'hints.json', 'names-seen.json'];
 
 /** The settings (`kuraa.*`) only the device whose copy this was had: what it is called. */
 const DEVICE_SETTINGS = ['kuraa.devicename'];

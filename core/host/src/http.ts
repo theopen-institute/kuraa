@@ -26,7 +26,7 @@ import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
-import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
+import { personChanged, personGate, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
 import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type CompanionFile, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
@@ -721,9 +721,11 @@ const peerRoutes: Route[] = [
       if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message);
     }
-    if (revoked && key && secret !== false) {
-      await secretsAnew(host, key, { besides: true });
-      await settingsKeyAnew(host, [key]);
+    // One's own key revoked: said in your other workspaces too (each revocation carrying their secret anew, 0916), and
+    // what your devices share sealed with a key it does not have (0454).
+    if (revoked && key) {
+      await personChanged(host);
+      if (secret !== false) await settingsKeyAnew(host, [key]);
     }
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
     return { ok: true, revoked };
@@ -739,14 +741,6 @@ const peerRoutes: Route[] = [
   served(PEERS.fork, async ({ host, req }) => {
     const body = await readBody(req);
     await allowed(() => host.fork({ reclaims: body.reclaims === true, offer: body.offer !== false }));
-    return { ok: true };
-  }),
-
-  // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
-  served(PEERS.settleAgain, async ({ host }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
-    await allowed(() => peers.settleAgain());
     return { ok: true };
   }),
 
@@ -910,7 +904,7 @@ const peerRoutes: Route[] = [
     return workspaceHealth({
       dir: host.dir,
       repo: host.git,
-      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused() } : null,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused() } : null,
       facts: host.device.pastVersions,
       fetched: host.pastVersions.fetched,
     });

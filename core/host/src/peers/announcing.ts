@@ -79,10 +79,6 @@ export class Announcing {
       if (origin) for (const t of topicsFor(origin)) want.set(t.toString('hex'), { server: true, client: true });
       // A server too (0099): it lets people in by their links while every member is away, so it announces them.
       if (!this.ctx.joining()) {
-        // A fresh start of a workspace never started here (0712), the owner's, as its copy says: followed.
-        if (await this.ctx.identity.followStart((m) => this.ctx.log(m)).catch((e: Error) => (this.ctx.log(`peers: fresh start: ${e.message}`), false))) {
-          void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
-        }
         // A link from before that has expired since (its grant counts without anyone letting its holder in): unlinked.
         await this.ctx.identity.unlinkStale(await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not unlink old invite links: ${e.message}`));
         const links = await this.ctx.identity.linkTopics();

@@ -395,7 +395,6 @@ export class HostApi {
   fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.call(PEERS.fork, { body: o }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.call(PEERS.proposals); }
-  settleAgain() { return this.call(PEERS.settleAgain); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.

@@ -21,10 +21,9 @@ import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { clashWords } from '../src/peers/clashes.js';
 import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
-import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder, type PolicyContext } from '../src/peers/judging.js';
 import { evaluate, joinOp } from './policyOf.js';
-import { firstState } from '../src/peers/start.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
@@ -143,13 +142,12 @@ const adversarialStep: fc.Arbitrary<Step> = fc.oneof(
 
 const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : 1);
 
-/** The workspace's genesis, Ada its owner, and its start (0712), pinned: Bo and Cy admins, Dee a member, Bo an admin of the team. */
+/** The workspace's genesis, Ada its owner, pinned: Bo and Cy admins, Dee a member, Bo an admin of the team. */
 function begin(): { entries: PolicyEntry[]; ctx: PolicyContext } {
-  const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
   const ws: [string, Role][] = [[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'admin'], [dee.id, 'member']];
   const groups: [string, [string, Role][]][] = [[WORKSPACE, ws.sort(byFirst)], ['team', [[bo.id, 'admin']]]];
-  const start = makeOp(WS, { t: 'start', from: genesis.id, state: { ...firstState(ada.id), groups: groups.sort(byFirst) } }, [genesis.id], ada.key);
-  return { entries: [genesis, start], ctx: { workspace: WS, pin: start.id, personOf } };
+  const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups: groups.sort(byFirst) } }, [], ada.key);
+  return { entries: [genesis], ctx: { workspace: WS, pin: genesis.id, personOf } };
 }
 
 const headsOf = (held: Map<string, PolicyEntry>) => {
@@ -242,7 +240,7 @@ function play(steps: Step[]) {
       if (e) put(s.device, makeOp(WS, e.op, heads, people[s.by]!.key));
     } else if (s.k === 'rival') {
       // A genesis of someone's own, and an operation on it and on the workspace's heads both.
-      const g = makeOp(WS, { t: 'genesis', admins: [ids[s.by]!], legacy: false }, [], people[s.by]!.key);
+      const g = makeOp(WS, { t: 'genesis', state: firstState(ids[s.by]!) }, [], people[s.by]!.key);
       put(s.device, g);
       put(s.device, makeOp(WS, { t: 'grant', group: WORKSPACE, who: ids[s.by]!, role: 'admin' }, [g.id, ...heads], people[s.by]!.key));
     } else if (s.k === 'server') {
@@ -368,7 +366,7 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
     if (isPerson(w) && !ws.has(w)) out.push(`${w.slice(0, 6)} is in ${g} but not the workspace`);
     if (w === ids[EVE]) out.push(`Eve, never let in, is in ${g}`);
   }
-  const counted = [...p.counted].map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis' && e.op.t !== 'start');
+  const counted = [...p.counted].map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis');
   for (const e of counted) {
     const serverJoin = e.op.t === 'join' && e.op.role === 'server';
     const serverAdmit = e.op.t === 'admit' && serverIds.includes(e.signer);
@@ -379,7 +377,7 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
     if (forged.has(e.id)) out.push('an operation naming a parent no one holds counted');
     if (personOf(e.signer) === ids[EVE]) out.push('an operation of Eve’s counted');
   }
-  const applied = p.applied.map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis' && e.op.t !== 'start');
+  const applied = p.applied.map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis');
   const after = (a: PolicyEntry, b: PolicyEntry) => at.get(a.id)! > at.get(b.id)!;
   // Of someone out of the workspace: nothing after their last removal in the order (but their leaving).
   for (const e of applied) {

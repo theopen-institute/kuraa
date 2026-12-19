@@ -26,7 +26,7 @@ import { branchTips } from './tips.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
-import type { Settling } from './baseKeeper.js';
+import type { Settling } from './checkpointing.js';
 import { Gossip } from './gossip.js';
 import type { MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
@@ -75,7 +75,7 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   /** How this device reaches the others, and they it: the DHT, TCP and the local network, relays, tunnels, dialling, hints (nodeTransport.ts). */
   private readonly transport: NodeTransport;
-  /** Who is in and what each may do: whom this device is for, access, admission, the base, the devices out or held back (nodeMembership.ts). */
+  /** Who is in and what each may do: whom this device is for, access, admission, the policy's checkpoints, the devices out or held back (nodeMembership.ts). */
   private readonly membership: NodeMembership;
   /** What this device says to another: its hello, the link it shows, what shows it is in (hellos.ts). */
   private readonly hellos: Hellos;
@@ -248,6 +248,7 @@ export class PeerNode {
       weeklyKeys: () => this.transport.weeklyKeys(),
       turnAwayOlder: (links) => this.hearing.turnAwayOlder(links),
       changed: (before, taken) => this.gossiping.changed(before, taken),
+      told: () => (this.closing ? Promise.resolve() : this.membersChanged()),
       sayHealth: () => this.history.transfer.sayHealth(),
       refsMissed: (link) => this.history.refsAgain(link),
       sayKeys: (link) => this.history.sayKeys(link),
@@ -427,6 +428,7 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       ticket: () => this.o.ticket,
       isOut: (device) => this.isOut(device),
+      handSecret: (link) => this.handSecret(link),
       mayComeBack: (device) => this.membership.mayComeBack(device),
       can: (device, cap) => this.can(device, cap),
       isServerDevice: (device) => this.isServerDevice(device),
@@ -438,7 +440,6 @@ export class PeerNode {
       membersChanged: (except) => this.membersChanged(except),
       signingKeyNow: () => this.signingKeyNow(),
       settle: (conn) => this.transport.connections.settle(conn),
-      carry: (link) => this.membership.keeping.carry(link),
       sayHealth: (link) => this.history.transfer.sayHealth(link),
       tellPresence: () => this.transport.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
@@ -465,20 +466,21 @@ export class PeerNode {
       events: () => this.events,
       joining: () => !!this.o.joining,
       isOut: (device) => this.isOut(device),
+      secretChanged: () => this.secretChanged(),
       takeRecords: (link, records) => this.takeRecords(link, records),
       reach: () => this.transport.reaching.reach(),
       log: (m) => this.o.log(m),
     });
   }
 
-  /** How far the workspace's policy has settled here (0504), null with no base yet. */
-  get settling(): Settling | null {
-    return this.membership.keeping.settling;
+  /** How far the workspace's policy has settled here (0903). */
+  settling(): Promise<Settling> {
+    return this.membership.checkpointing.settling();
   }
 
-  /** Begin settling again, in a new base carrying on from this one (0504, step 4): the owner's. */
-  settleAgain(): Promise<void> {
-    return this.membership.keeping.beginAgain();
+  /** The policy's checkpoints (0903): the first written from the base's order by its carry. */
+  get checkpointing() {
+    return this.membership.checkpointing;
   }
 
   get myKey(): string {
@@ -531,8 +533,8 @@ export class PeerNode {
       await this.close();
       return;
     }
-    // The workspace's base, opened, or made on its owner's device (0504): not waited for.
-    this.keepBase();
+    // The policy's order read, its next checkpoint written on its owner's device (0903): not waited for.
+    this.orderChanged();
     if (!(await this.transport.start(steps))) return;
     this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
     // Joined by a link carrying a key to the workspace's own history (0757): tried as it starts, not only as keys or
@@ -596,23 +598,27 @@ export class PeerNode {
     return this.transport.announcing.retopic();
   }
 
-  /** The workspace's secret on file now (a record made it anew): the topics follow it. */
+  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it, and the devices in connected here are handed it. */
   private async secretChanged(): Promise<void> {
     const ws = await this.identity.workspace();
     if (!ws || ws.secret === this.ws.secret) return;
     this.ws = ws;
     this.o.log('peers: the workspace\'s secret was made anew; finding the devices by the new one');
     await this.retopic();
+    this.handSecret();
   }
 
   /**
-   * Make the workspace's secret anew (Peers.removeDevice: a device removed knew
-   * the old one) and go on by it; the members get it with the records, and a
-   * removed device never does (membersChanged).
+   * The workspace's secret said to the devices in connected here, or to `link` alone (0916): over their links, each
+   * the device's own (link.ts). One the removal sealed nothing to (it had named no X-Wing key when the removal was
+   * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret).
    */
-  async newSecret(): Promise<void> {
-    await this.identity.newSecret();
-    await this.secretChanged();
+  handSecret(link?: PeerLink): void {
+    const secret = this.ws.secret;
+    if (!secret || this.o.joining) return;
+    for (const l of link ? [link] : this.links.values()) {
+      if (l.accepted && !l.closed && l.hello?.workspace === this.ws.id && !this.isOut(l.key)) l.send({ type: 'secret', secret });
+    }
   }
 
   /** Members not connected here that a device connected here says it is connected to. */
@@ -697,7 +703,7 @@ export class PeerNode {
    * device was being let in are answered now, as a member.
    */
   async becomeMember(o: MemberOptions, events: NodeEvents): Promise<void> {
-    // A copy (0376) goes on making no base until it holds what the device it came from holds (mayMakeBase).
+    // A copy (0376) writes no checkpoint until it holds what the device it came from holds (holdsWhatItCameFrom).
     if (this.o.copying) this.membership.awaitRecordsOf([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     // Copied, or joined, from a carrier of a sealed workspace alone: none of its history here yet, which comes from the
     // sealed packs (0757); what this device passes on of its person's revocations waits for it (0830, awaitHistory).
@@ -953,19 +959,14 @@ export class PeerNode {
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     await this.gossiping.takeRecords(link, records);
-    // A fresh start of the policy among them (0712), the owner's: pinned, and the topics and members as it has them.
-    if (!this.o.joining && (await this.identity.followStart((m) => this.o.log(m)).catch(() => false))) {
-      void this.retopic();
-      void this.membersChanged().catch((e: Error) => this.logUnlessClosing(e));
-    }
     await this.membership.recordsTaken(link);
-    this.keepBase();
+    this.orderChanged();
     await this.membership.confirmHeld(link);
   }
 
-  /** The base opened, or made, and given the records it lacks (0504): after records taken or made here (nodeMembership.ts, keepBase). */
-  private keepBase(): void {
-    this.membership.keepBase();
+  /** The policy's order read again, its next checkpoint written where this device may (0903): after records taken or made here. */
+  private orderChanged(): void {
+    this.membership.settle();
   }
 
   /**
@@ -973,7 +974,7 @@ export class PeerNode {
    * one) the records taken or made here since, and a new hello (gossip.ts, membersChanged).
    */
   membersChanged(except?: PeerLink): Promise<void> {
-    this.keepBase();
+    this.orderChanged();
     this.history.membersChanged();
     return this.gossiping.membersChanged(except);
   }
@@ -1082,7 +1083,7 @@ export class PeerNode {
     this.transport.announcing.close();
     this.history.transfer.close();
     this.transport.connections.close();
-    await timed("the workspace's base", this.membership.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`)));
+    this.membership.checkpointing.close();
     await timed('pack logs', this.history.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
     this.history.sealedRefs.close();
     if (this.key) this.transport.tunnels.unregister();

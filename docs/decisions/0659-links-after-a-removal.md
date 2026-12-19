@@ -6,7 +6,7 @@ changes: [0050, 0072, 0121]
 # 0659 · Links after a removal
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0670](0670-the-removals-gaps.md).
+> Changed by [0670](0670-the-removals-gaps.md) and [0916](0916-the-removal-carries-the-secret.md).
 <!-- /made -->
 
 > Amends [0050](0050-networking-review.md)'s link topics,

@@ -36,11 +36,6 @@ export interface HealthLine {
 /** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
 export const UNSETTLED_MS = 60 * 60_000;
 /**
- * More `base` records in a day than this, and something keeps beginning the order again: a workspace begins one when it
- * is made, and again only when its settling stops for good, by itself at most three an hour (0733).
- */
-export const BASES_A_DAY = 3;
-/**
  * Records in a day weighed against the week before: more than that week's, and at least this many (people joining a
  * new workspace make a few dozen in a day, with none the week before).
  */
@@ -60,11 +55,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const out: HealthLine[] = [];
   const p = f.peers?.enabled ? f.peers : null;
   if (p && !p.removed) {
-    if (p.waiting) out.push({ level: 'failing', text: S.health.waiting, where: 'people' });
+    // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
-    if (s?.heldBack) out.push({ level: 'failing', text: S.health.heldBack, where: 'people' });
-    else if (s?.stopped) out.push({ level: 'failing', text: S.health.stopped, where: 'people' });
-    else if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     const proposed = p.people?.proposed;
     if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
@@ -81,9 +74,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     out.push({ level: 'delayed', text: S.devices.noContact(at(p.noContactSince)), where: 'people' });
   const r = f.counted?.records;
   if (r) {
-    if (r.bases.lastDay > BASES_A_DAY) out.push({ level: 'failing', text: S.health.basesLoop(r.bases.lastDay) });
     if (r.lastDay >= FAST_FLOOR && r.lastDay > r.weekBefore) out.push({ level: 'delayed', text: S.health.recordsFast(r.lastDay, r.weekBefore) });
-    if (r.order?.repeats) out.push({ level: 'delayed', text: S.health.repeats(r.order.repeats) });
   }
   // Past versions this device let go of (0756): a device keeping the whole history that answered wrongly for them, or
   // none that answered, and what could not be fetched back.

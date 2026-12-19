@@ -1610,7 +1610,7 @@ export class Host implements HostPorts, HostServed {
     const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
     const { policy, me } = await peers.node.policy();
     // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there).
-    if (me && !policy.waiting && policy.role(me) && !(await peers.status()).removed) {
+    if (me && policy.role(me) && !(await peers.status()).removed) {
       await peers.leave();
       // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
       // network is slow: Peers.reachedSince); anyone who has them passes them on after.

@@ -23,7 +23,7 @@ import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { saidByPeer } from './said.js';
-import type { Settling } from './baseKeeper.js';
+import type { Settling } from './checkpointing.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
@@ -204,11 +204,6 @@ export interface PeersStatus {
    */
   mayFoundAlone: boolean;
   /**
-   * Never started (0712, step 5): made by a Kuraa from before 0712, it is judged no more and waits for its owner to
-   * begin it again. `mayBegin`: this person is its owner, whom the UI suggests claiming it (0753), from nothing; else they wait for a link.
-   */
-  waiting?: { mayBegin: boolean };
-  /**
    * Removed only because its own signing key was revoked by its own person, whose identity is kept here (0433): signing
    * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
    */
@@ -234,7 +229,7 @@ export interface PeersStatus {
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
   tooLarge?: string;
-  /** How far the workspace's policy has settled here (0504); null with no base yet. */
+  /** How far the workspace's policy has settled here (0903); null before its first reading. */
   settling: Settling | null;
   /** Records this device made too many of lately, by kind, held back (0745: selfWrites.ts). */
   writesHeld: Held[];
@@ -355,10 +350,6 @@ export class Peers {
     members: () => {
       this.sync.retryNow();
       this.statusChanged();
-      // A link for one person that let in two devices at once (0659): the secret made anew where this one let the second in.
-      void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
-      // Someone who took themselves out (0670): the secret made anew where none was since, by a device still in.
-      void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
       // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
       // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5).
       void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
@@ -366,7 +357,7 @@ export class Peers {
       // owner's new identity by one (0862): given as their join counts.
       void this.members.givePlacesByLinks().catch((e: Error) => this.host.log(`giving a place by its link: ${e.message}`));
     },
-    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
+    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one says it here.
     lost: (r) => {
       const said = this.host.options.person ? this.host.options.person.lostKey(r) : this.lostHere(r);
       void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
@@ -1032,14 +1023,6 @@ export class Peers {
     return this.members.lostHere(r);
   }
 
-  secretAnewFor(key: string): Promise<boolean> {
-    return this.members.secretAnewFor(key);
-  }
-
-  settleAgain(): Promise<void> {
-    return this.members.settleAgain();
-  }
-
   /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
   founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
     return this.members.founding(o);
@@ -1147,32 +1130,15 @@ export class Peers {
       devices,
       removed,
       mayFoundAlone: removed && (await this.mayFoundAlone()),
-      ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
       policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
-      settling: this.node.settling,
+      settling: await this.node.settling(),
       writesHeld: this.node.identity.writes.list(),
     };
-  }
-
-  /**
-   * A workspace waiting for its owner (0712, step 5): whether this person may begin it again, and whose fresh start of it
-   * is on record and not followed (0747), naming this person its owner (`you`) or someone else, by name: the start of
-   * the least ID, as every device would follow it.
-   */
-  private async waiting(): Promise<{ mayBegin: boolean; startedBy?: { you: boolean; name: string } }> {
-    const id = this.node.identity;
-    const owner = await id.startNotFollowed();
-    const mayBegin = await this.mayFoundAlone();
-    if (!owner) return { mayBegin };
-    const { me } = await this.node.policy();
-    if (owner === me) return { mayBegin, startedBy: { you: true, name: '' } };
-    const name = (await id.people()).find((p) => p.key === owner)?.name;
-    return { mayBegin, startedBy: { you: false, name: name || `${owner.slice(0, 8)}…` } };
   }
 
   /**

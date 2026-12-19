@@ -4,11 +4,10 @@
 // member holding an expired link of an admin's can no longer let people in by it.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { boundGrantMessage, linkProofMessage, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { boundGrantMessage, linkProofMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder } from '../src/peers/judging.js';
 import { Inviting, NOT_MINE_TO_LET_IN, type InvitingContext } from '../src/peers/inviting.js';
 import type { InviteLink } from '../src/peers/invite.js';
-import { startAfter } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -19,7 +18,7 @@ function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
   const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key) => {
     const e = makeOp(WS, op, op.t === 'genesis' ? [] : now().heads, key);
@@ -32,10 +31,8 @@ function history() {
     return p;
   };
   const O = person();
-  const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  const start = startAfter(WS, genesis, O.key);
-  entries.push(start);
-  return { now, add, person, O, genesis: start };
+  const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
+  return { now, add, person, O, genesis };
 }
 
 let n = 0;

@@ -20,9 +20,10 @@ import { Identity } from '../src/peers/identity.js';
 import { BLOCKED_HERE } from '../src/peers/policyMaking.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { WORKSPACE } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, type PolicyContext } from '../src/peers/judging.js';
-import { evaluate, joinOp, startAfter } from './policyOf.js';
+import { foundedState } from '../src/peers/founding.js';
+import { evaluate, joinOp } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL, type RoomMessage } from '../src/peers/link.js';
@@ -82,15 +83,14 @@ describe('invite links in the policy', () => {
     const p = people();
     const [ada, bo, mal, mal2] = [p.person(), p.person(), p.person(), p.person()];
     const entries: PolicyEntry[] = [];
-    const ctx = (): PolicyContext => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf: p.personOf });
+    const ctx = (): PolicyContext => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf: p.personOf });
     const now = () => evaluate(entries, ctx());
     const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
       const e = makeOp(WS, op, parents, by.key);
       entries.push(e);
       return e;
     };
-    const g = startAfter(WS, add({ t: 'genesis', admins: [ada.id], legacy: false }, ada), ada.key);
-    entries.push(g);
+    const g = add({ t: 'genesis', state: firstState(ada.id) }, ada);
     add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
     const link = '0123456789abcdef';
     const expires = Date.now() - 30 * 86_400_000;
@@ -197,7 +197,7 @@ describe('what a device not known to be in sends', () => {
     expect((await id.policy()).isAdmin(ada.id)).toBe(true);
     const eve = deviceOf(ws.id, identity(), 'Eve');
     const eveId = (eve.records.find((r) => r.kind === 'vouch')!).person!;
-    const g = makeOp(ws.id, { t: 'genesis', admins: [eveId], legacy: false }, [], eve.signing);
+    const g = makeOp(ws.id, { t: 'genesis', state: firstState(eveId) }, [], eve.signing);
     const s = makeOp(ws.id, { t: 'rule', path: '', by: [eveId] }, [g.id], eve.signing);
     const proof = [...eve.records, policyRecord(ws.id, g, eve.device), policyRecord(ws.id, s, eve.device)];
     const before = readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8');
@@ -713,10 +713,10 @@ describe('the gate, on what a commit brings', () => {
   function ctx(...ops: PolicyOp[]): GateContext {
     const p = people();
     const ada = p.person();
-    const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
-    const entries: PolicyEntry[] = [genesis, startAfter(WS, genesis, ada.key)];
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], ada.key);
+    const entries: PolicyEntry[] = [genesis];
     for (const op of ops) entries.push(makeOp(WS, op, [entries.at(-1)!.id], ada.key));
-    return { policy: evaluate(entries, { workspace: WS, pin: entries[1]!.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
+    return { policy: evaluate(entries, { workspace: WS, pin: genesis.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
   }
 
   it('refuses a link (a symlink) a commit brings, whatever the rules, keeping the rest', async () => {
@@ -958,7 +958,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
     // Not as anyone else, nor with another key.
     expect(await id.mayFoundAlone(identity().id, adaKey)).toBe(false);
     expect(await id.mayFoundAlone(ada.id, crypto.keyPair())).toBe(false);
-    await id.forkUnder(ada.id, adaKey, null);
+    await id.forkUnder(ada.id, adaKey, foundedState(await id.policy(), ada.id, null));
     const now = (await id.workspace())!;
     expect(now.id).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
@@ -969,7 +969,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(p.out.keys.size).toBe(0);
     expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
     expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
-    // The old policy let go of: every policy record left is its genesis, or counts from its start (0712).
+    // The old policy let go of: every policy record left is its genesis, or counts from it.
     const policies = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis');
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
   });
@@ -977,7 +977,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
   it('a device still in is not urged to claim it, but may: a fork of its own copy (0753)', async () => {
     const { id, ws, ada, adaKey } = await workspace();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
-    const genesis = await id.forkUnder(ada.id, adaKey, null);
+    const genesis = await id.forkUnder(ada.id, adaKey, foundedState(await id.policy(), ada.id, null));
     expect((await id.workspace())!.id).toBe(ws.id);
     expect((await id.policy()).isOwner(ada.id)).toBe(true);
     expect(genesis).toBeTruthy();

@@ -28,13 +28,6 @@ export type PeersInfo =
       removed?: boolean;
       /** Removed, with no way back in (0138): this copy may be founded again alone (0740), a workspace of its own. */
       mayFoundAlone?: boolean;
-      /** Never started (0712): made by an older Kuraa, it waits for its owner to begin it again; `mayBegin`: you are its owner. */
-      /**
-       * Waiting for its owner (0712): `mayBegin`, this person may begin it again; `startedBy`, whose fresh start of it is on
-       * record and not followed (0747: an owner who changed hands before it, which only the old rules could tell), `you`
-       * where the start names this person its owner.
-       */
-      waiting?: { mayBegin: boolean; startedBy?: { you: boolean; name: string } };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
@@ -51,10 +44,11 @@ export type PeersInfo =
       /** The workspace's people, as its policy says (0066). */
       people?: PeopleInfo;
       /**
-       * How far changes to who is in it and what they may do have settled here (0504): how many of how many, since when
-       * (ms since 1970) nothing more has (null: all have), and whether it has stopped for good. Null with none yet.
+       * How far changes to who is in it and what they may do have settled here (0903): how many of how many the owner's
+       * devices have placed in the order, since when (ms since 1970) some have waited (null: none wait), and a change a
+       * checkpoint placed that has not come here yet (its key), if one. Null before the first reading.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean; heldBack?: 'often' | 'uncounted' } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
@@ -183,8 +177,6 @@ export const PEERS = {
   claim: coreRoute({ method: 'GET', path: '/api/peers/claim', reply: wire<ClaimPlan>() }),
   /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   fork: coreRoute({ method: 'POST', path: '/api/peers/fork', body: wire<{ reclaims?: boolean; offer?: boolean }>(), reply: wire<{ ok: boolean }>() }),
-  /** Settling begun again (0504, step 4): the owner's. */
-  settleAgain: coreRoute({ method: 'POST', path: '/api/peers/settle-again', reply: wire<{ ok: boolean }>() }),
   /** A server taken out (0099); `for-good`, never with that key again. The owner's. */
   removeServer: coreRoute({ method: 'DELETE', path: '/api/peers/servers/:key', params: { key: KEY }, query: wire<{ 'for-good'?: '1' }>(), reply: wire<PeopleInfo>() }),
   /** Someone made an admin or a member (an admin's to do, 0066). */

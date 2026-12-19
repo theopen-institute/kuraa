@@ -92,18 +92,14 @@ const claims = computed(() => peopleHere.value?.claims ?? []);
 const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.genesis)));
 const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.genesis)));
 
-/** How long the policy's changes may go unsettled before it is said (0504): an hour. */
+/** How long the policy's changes may go unsettled before it is said (0504, 0903): an hour. */
 const UNSETTLED_MS = 60 * 60_000;
-/** Since when, as words, changes to who is in have not settled, once that is long or settling has stopped for good. */
+/** Since when, as words, changes to who is in have not settled, once that is long. */
 const unsettled = (i: Info) => {
   const s = i.removed ? null : i.settling;
-  if (!s || s.unmovedSince === null || (!s.stopped && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
+  if (!s || s.unmovedSince === null || Date.now() - s.unmovedSince < UNSETTLED_MS) return null;
   return time(new Date(s.unmovedSince).toISOString());
 };
-/** Settling begun again (0504, step 4): the owner's, asked first. */
-async function settleAgain() {
-  if (await askConfirm(S.devices.settleAgainAsk, S.devices.settleAgainButton)) await act(() => props.api.settleAgain());
-}
 
 /** What People proposes (0702, H5): yours to do, asked first. */
 async function acceptProposals(p: { spaces: number; places: number }) {
@@ -112,11 +108,9 @@ async function acceptProposals(p: { spaces: number; places: number }) {
 
 /**
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
- * 0433) nor any at all (0138: founded again alone), or waiting for an owner (0712), this person too (0747), whose claim
- * made on another of their devices is joined by its link (0813).
+ * 0433) nor any at all (0138: founded again alone).
  */
-const rejoins = (i: Info) =>
-  !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
+const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && i.removed;
 
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
@@ -160,38 +154,13 @@ const noContact = (i: Info) =>
       <p class="menu-facts" data-testid="found-alone-about">{{ S.devices.foundAloneAbout }}</p>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="found-alone" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
-    <template v-if="info.waiting?.mayBegin">
-      <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
-      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="claiming = true">{{ S.claim.open }}</button></div>
-    </template>
-    <!-- Its last fresh start yours, not followed (0747): founded again here. The state first, in a line; then why, and
-         what claiming does, plainly; then, as another device of this person's may have claimed it already, the link from
-         there, by Join again below (0813). -->
-    <template v-else-if="info.waiting?.startedBy?.you">
-      <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingYours }}</p>
-      <p class="menu-facts">{{ S.devices.waitingYoursWhy }}</p>
-      <p class="menu-facts">{{ S.devices.waitingYoursClaim }}</p>
-      <div class="menu-actions"><button type="button" :class="{ primary: !rejoins(info) }" :disabled="busy" data-testid="found-again-yours" @click="claiming = true">{{ S.claim.open }}</button></div>
-      <p class="menu-facts" data-testid="claimed-elsewhere">{{ S.devices.waitingYoursElsewhere(rejoins(info)) }}</p>
-    </template>
-    <!-- Someone else's, by name (0747): their new link waited for. -->
-    <template v-else-if="info.waiting?.startedBy">
-      <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingStartedBy(info.waiting.startedBy.name) }}</p>
-      <p class="menu-facts">{{ S.devices.waitingStartedByWhy(info.waiting.startedBy.name, rejoins(info)) }}</p>
-    </template>
-    <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ rejoins(info) ? S.devices.waiting : S.devices.waitingLink }}</p>
-    <!-- Out, or waiting for its owner (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
+    <!-- Out (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
     <div v-if="rejoins(info)" class="menu-actions"><button type="button" class="primary" data-testid="rejoin" @click="emit('rejoin')">{{ S.devices.rejoin }}</button></div>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <template v-if="unsettled(info)">
-      <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
-      <!-- Not begun again by itself: too often lately (0733), or a new base would not count this device either (0735). -->
-      <p v-if="info.people?.assignsAdmins && info.settling?.heldBack" class="menu-facts warn" data-testid="settling-held-back">{{ info.settling.heldBack === 'uncounted' ? S.devices.settlingUncounted : S.devices.settlingHeldBack }}</p>
-      <div v-if="info.people?.assignsAdmins" class="menu-actions"><button type="button" :disabled="busy" data-testid="settle-again" @click="settleAgain">{{ S.devices.settleAgain }}</button></div>
-    </template>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
     <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->

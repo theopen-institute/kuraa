@@ -6,7 +6,7 @@ changes: [0712, 0737]
 # 0746 · Where the policy begins, the records say
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0749](0749-a-base-begun-again-chosen-by-its-key.md).
+> Replaced by [0915](0915-the-genesis-carries-its-state.md). Changed by [0749](0749-a-base-begun-again-chosen-by-its-key.md).
 <!-- /made -->
 
 Changes [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s fresh start, which a device pinned as it pins a

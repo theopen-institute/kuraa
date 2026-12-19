@@ -1,18 +1,17 @@
-// How a workspace's policy is worked out from its operations (0066; docs/wiki/Policy-in-full.md): from the fresh start it is pinned
-// to (0712), in one order, the base's (0504), or where there is none parents first, then by hash (linearOrder, 0616),
-// each operation judged by everything before it (refusal), by one set of rules, and applied if it counts (effect). A
-// workspace pinned to a genesis with no start is judged no more (0712, step 5): it waits for its owner. What each
-// operation is, and who may make it, is said at the top of policy.ts; the Policy this makes, policy.ts's too.
+// How a workspace's policy is worked out from its operations (0066; docs/wiki/Policy-in-full.md): from the genesis it
+// is pinned to, whose state it begins with (0915; 0712's one set of rules), in one order, the checkpoints' (0903), or
+// where there is none parents first, then by hash (linearOrder, 0616), each operation judged by everything before it
+// (refusal), and applied if it counts (effect). What each operation is, and who may make it, is said at the top of
+// policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
-import { droppedByOwner } from './start.js';
-import { boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type PolicyOp, type StartState } from './policyOps.js';
+import { boundGrantMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
 
 export interface PolicyContext {
   workspace: string;
-  /** The start this workspace is pinned to (or a genesis with none: waiting); null: none (no policy yet). */
+  /** The genesis this workspace is pinned to; null: none (no policy yet). */
   pin: string | null;
   /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
   personOf(signingKey: string): string | null;
@@ -32,29 +31,20 @@ export interface PolicyContext {
  * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin, the spaces
  * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
- * parents (Autobase's does); one whose parents are not all before it is left out. `at`: who is who for each operation,
- * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all. Pinned to a genesis with no
- * start: waiting (waitingPolicy).
+ * parents (the checkpoints' does); one whose parents are not all before it is left out. `at`: who is who for each
+ * operation, as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
  */
 export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
-  // What it is judged from: the fresh start it is pinned to (0712), as a genesis was.
-  const pinned = ctx.pin ? order.find((e) => e.id === ctx.pin && (e.op.t === 'genesis' || e.op.t === 'start')) : undefined;
-  if (pinned?.op.t === 'genesis') {
-    // Keys its owner dropped (by a key of theirs, as the records before it say), or each dropped itself: taken as they
-    // say, a drop shutting out and never letting in (start.ts, droppedByOwner).
-    const owner = pinned.op.admins[0] ?? '';
-    const dropped = droppedByOwner(order, owner, (e) => (at?.(e) ?? ctx).personOf(e.signer));
-    return waitingPolicy(pinned, ctx.workspace, dropped);
-  }
-  const genesis = pinned;
-  if (!genesis || genesis.op.t !== 'start') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
+  // What it is judged from: the genesis it is pinned to, and the state it carries (0915).
+  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
+  if (!genesis || genesis.op.t !== 'genesis') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
   // Each one's past: what a revoked key's revoker had seen is asked of it.
   const place = new Map<string, number>([[genesis.id, 0]]);
   const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
   const ops: PolicyEntry[] = [];
   const seen = new Set<string>();
   for (const e of order) {
-    if (e.op.t === 'genesis' || e.op.t === 'start' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
+    if (e.op.t === 'genesis' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
     seen.add(e.id);
     const at = ops.length + 1;
     const bits = new Uint32Array((at >>> 5) + 1);
@@ -69,8 +59,8 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     ops.push(e);
   }
   if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
-  const s = startedState(genesis.id, genesis.op.state);
-  // From a fresh start (0712): its admins and owner those ever made admins, and every space it holds one no one makes again.
+  const s = firstStateOf(genesis.id, genesis.op.state);
+  // From the genesis's state (0915): its admins and owner those ever made admins, and every space it holds one no one makes again.
   const everAdmins = new Set<string>([s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)]);
   const nonceSpaces = new Set<string>(s.spaces.keys());
   const env: Env = { ctx, grants: new Map(), everAdmins, nonceSpaces };
@@ -132,19 +122,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   });
 }
 
-/**
- * A workspace pinned to a genesis with no start (0712, step 5): made by a Kuraa from before 0712 and never started, its
- * history is judged no more (what it said could only be known by the old rules). Read from its genesis alone: its owner,
- * the genesis's first admin, is the one person in it, so the devices of theirs bring it a start their own make; it
- * waits for them to begin it again (Identity.beginAgain), or for a start that this device can follow (start.ts).
- */
-export function waitingPolicy(genesis: PolicyEntry, workspace: string, dropped: ReadonlyMap<string, string[]> = new Map()): Policy {
-  const owner = genesis.op.t === 'genesis' ? (genesis.op.admins[0] ?? '') : '';
-  return new Policy({
-    groups: new Map([[WORKSPACE, new Map<string, Role>(owner ? [[owner, 'admin']] : [])]]), geneses: [genesis.id], applied: [genesis.id], heads: [genesis.id],
-    counted: new Set([genesis.id]), owner, workspace, waiting: true, out: { keys: new Map([...dropped].map(([k, c]) => [k, droppedCut(c)])), people: new Map() },
-  });
-}
 
 /**
  * The operations in one order, parents first, then by ID: where there is no base's order, or after it (movingOrder,
@@ -227,8 +204,8 @@ const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits
 /** A view of a state to judge by. */
 const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads });
 
-/** The state a fresh start says (0712), to judge what comes after it by. */
-function startedState(id: string, st: StartState): State {
+/** The state a genesis says (0915; 0712's start), to judge what comes after it by. */
+function firstStateOf(id: string, st: GenesisState): State {
   const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
   return {
@@ -452,7 +429,6 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       return may(op.space ?? null) ? null : 'notTheirs';
     }
     case 'genesis':
-    case 'start':
       return 'other';
   }
 }
@@ -587,7 +563,6 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       s.publications.delete(op.id);
       return true;
     case 'genesis':
-    case 'start':
       return false;
   }
 }

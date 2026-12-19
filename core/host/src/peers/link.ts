@@ -133,9 +133,13 @@ export const CONTROL = 'kuraa/control/1';
  * by a record of a kind an older device drops: it seals for your backup to its X25519 half alone, and makes a new epoch
  * where a newer device sealed one to the X-Wing half); 30: 0868 (a sealed workspace whose start says `sealedRefs`, its
  * sealed work carried on refs of its own: an older device would drop the start's field, so judge its start unsigned, and
- * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone).
+ * carry pack logs where its devices carry refs: SEALED_REFS_PROTOCOL, there alone); 31: 0903 (the policy's order
+ * settled by checkpoints in the records, the base gone: an older device would judge by its base's order, write to a
+ * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
+ * the order: MIN_PROTOCOL), and 0915 (the genesis carries its state, no start after it: an older device would drop a
+ * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL).
  */
-export const PROTOCOL = 30;
+export const PROTOCOL = 31;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -153,13 +157,16 @@ export const PROTOCOL = 30;
  * 23 since 0712's break: a device from before can't read a workspace's fresh
  * start, and would judge what follows it otherwise. 24 since 0713: a device from
  * before can't read a numbered statement or binding, and would count the device
- * by an older one.
+ * by an older one. 31 since 0903 and 0915: a device from before judges the
+ * policy's order by its base, not the checkpoints, and can't read a genesis
+ * that carries its state.
  */
-export const MIN_PROTOCOL = 24;
+export const MIN_PROTOCOL = 31;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by
- * sealing's rules, and sends a server no branches (0757). Elsewhere MIN_PROTOCOL still holds, so no workspace stops for one sealed.
+ * sealing's rules, and sends a server no branches (0757). Elsewhere MIN_PROTOCOL still holds, so no workspace stops for
+ * one sealed; and a sealed workspace's floor is never below MIN_PROTOCOL (since 0915's floor at 31, both are under it).
  */
 export const SEALED_PROTOCOL = 27;
 
@@ -169,9 +176,9 @@ export const SEALED_PROTOCOL = 27;
  */
 export const SEALED_REFS_PROTOCOL = 30;
 
-/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs. */
+/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs, never below MIN_PROTOCOL. */
 export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean): number =>
-  sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL;
+  Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
@@ -544,7 +551,9 @@ export type ControlMessage =
    */
   | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean }
   /** Pack logs (0073, sealedPacks.ts), only to a device whose person reads the space: each bound to its device by its signed word. */
-  | { type: 'pack-logs'; logs: unknown[] };
+  | { type: 'pack-logs'; logs: unknown[] }
+  /** The workspace's secret, from a device in to one that did not show it knows it (0916: node.ts, handSecret). */
+  | { type: 'secret'; secret: string };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')

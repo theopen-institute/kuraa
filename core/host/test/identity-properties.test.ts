@@ -6,14 +6,15 @@
 // revocation of it on with heads of their own, and, where they took her identity's key too, moves it, floods moves beside
 // its first ones, vouches for a device of their own (which acts), and revokes her laptop. Each device takes what another
 // holds, all of it or some, in any order, as a device does (intake.ts: judged by records.ts, each maker's share kept,
-// 0793, with shares made small); what a device that writes takes or makes goes into the base (0504) while it is in.
-// Then every device takes everything from every other, and reads the base.
+// 0793, with shares made small); a device of the owner's writes the next checkpoint of the order as it reads it (0903),
+// the stolen phone placing the tail as the thief likes. Then every device takes everything from every other, the
+// laptop places what is left, and every device takes once more.
 //
 // What is promised (and asserted):
 // - Convergence: the same records in any order make the same identities, people, cuts and policy (0616); and every device,
-//   once it has taken all and read the base, comes to the same as each other (0504). Without the base, its people and
-//   keys too; not its policy, which is a passage only (0616), until the base settles it. As the shares keep them: a
-//   device's own records past its maker's share it alone keeps (0793), compared as the others keep them. (0801.)
+//   once it has taken all, comes to the same as each other (0903): who is who alike wherever it holds the same records;
+//   the policy alike where it holds the same, or is in and waits for no record a checkpoint places. As the shares keep
+//   them: a device's own records past its maker's share it alone keeps (0793), compared as the others keep them. (0801.)
 // - Safety (0708, 2): where Ada's own device (not the phone) passed her revocation of the phone on, no operation the
 //   phone signed counts unless one of those revocations had seen it, and no commit of the phone's counts but those they
 //   had; where only Bo's did, nothing after the revocation in the order. After Ada recovers, nothing a key she did not
@@ -38,10 +39,10 @@ import { edSigner } from '../src/peers/keyKinds.js';
 import { recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
-import { movingOrder } from '../src/peers/policyOrder.js';
-import { firstState } from '../src/peers/start.js';
+import { recordOrder } from '../src/peers/policyOrder.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -90,10 +91,9 @@ function again(held: MemberRecord, heads: string[], policyHeads: string[], by: K
 
 // The workspace: Ada's genesis and its start (0712), Ada the owner, Bo an admin, Cy a member; Dee not in.
 const byFirst = <T,>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : 1);
-const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop.signing);
-const startState = { ...firstState(ada.id), groups: [[WORKSPACE, ([[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'member']] as [string, Role][]).sort(byFirst)]] as [string, [string, Role][]][] };
-const start = makeOp(WS, { t: 'start', from: genesis.id, state: startState }, [genesis.id], laptop.signing);
-const PIN = start.id;
+const genesisState = { ...firstState(ada.id), groups: [[WORKSPACE, ([[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'member']] as [string, Role][]).sort(byFirst)]] as [string, [string, Role][]][] };
+const genesis = makeOp(WS, { t: 'genesis', state: genesisState }, [], laptop.signing);
+const PIN = genesis.id;
 /**
  * What every device holds at first, passed on by a device of no one's (as a workspace's records reach a device joining):
  * so none of it is any of the three's own, which each keeps whatever its maker's share (0793).
@@ -104,20 +104,19 @@ function beginning(): MemberRecord[] {
     ...people.map((p) => keyEventOf(p.id, p.icp, relay)),
     stated(laptop, ada, ada.key, relay), stated(phone, ada, ada.key, relay), stated(boDevice, bo, bo.key, relay),
     signsOf(laptop), signsOf(phone), signsOf(boDevice),
-    opOf(genesis, relay), opOf(start, relay),
+    opOf(genesis, relay),
   ];
 }
 
-/** What records make, as a device works it out (Identity): with the base's order, `base` first and the rest after it. */
-function viewOf(records: MemberRecord[], base?: MemberRecord[]) {
+/** What records make, as a device works it out (Identity): the one order the checkpoints held settle (recordOrder). */
+function viewOf(records: MemberRecord[]) {
   const ids = identitiesOf(records);
   const w = whoOf(records, ids);
-  const inBase = base && new Set(base.map(recordKey));
-  const order = base ? [...base, ...movingOrder(records.filter((r) => !inBase!.has(recordKey(r))), WS)] : movingOrder(records, WS);
-  const policy = policyInOrder(order, WS, PIN);
+  const read = recordOrder(records, WS, PIN);
+  const policy = policyInOrder(read.order, WS, PIN);
   const devices = devicesFrom(w, policy);
   const cuts = cutKeysOf(records, ids, w, policy);
-  return { ids, w, policy, devices, cuts, order };
+  return { ids, w, policy, devices, cuts, order: read.order, read };
 }
 type View = ReturnType<typeof viewOf>;
 const memo = new Map<string, View>();
@@ -161,6 +160,7 @@ type Step =
   | { k: 'op'; at: number; spec: OpSpec }
   | { k: 'commit'; at: number }
   | { k: 'sync'; from: number; to: number; some: boolean; seed: number }
+  | { k: 'checkpoint'; at: number; seed: number }
   | { k: 'revoke'; lost: boolean }
   | { k: 'relay' }
   | { k: 'rewrap' }
@@ -185,6 +185,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 5, arbitrary: fc.record({ k: fc.constant('op' as const), at: replica, spec: opSpec }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('commit' as const), at: replica }) },
   { weight: 6, arbitrary: fc.record({ k: fc.constant('sync' as const), from: replica, to: replica, some: fc.boolean(), seed: fc.nat() }) },
+  { weight: 3, arbitrary: fc.record({ k: fc.constant('checkpoint' as const), at: replica, seed: fc.nat() }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('revoke' as const), lost: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('relay' as const) }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('rewrap' as const) }) },
@@ -213,23 +214,9 @@ function shuffle<T>(list: T[], seed: number): T[] {
 const wire = (list: MemberRecord[]) => JSON.parse(JSON.stringify(list)) as unknown[];
 const headsOf = (records: MemberRecord[]) => viewMemo(records).policy.heads;
 
-/** Play the steps; returns what each device holds, the base, and what the model knows of what was made. */
+/** Play the steps; returns what each device holds and what the model knows of what was made. */
 async function play(steps: Step[]) {
   memo.clear();
-  // The base's order (0504): what a device in appends, in the order it does.
-  const base: MemberRecord[] = [];
-  const inBase = new Set<string>();
-  const writes = (self: Device) => viewMemo(base).devices.in.has(hex(self.device));
-  const append = (self: Device, list: MemberRecord[]) => {
-    if (!list.length || !writes(self)) return;
-    for (const r of list) {
-      const k = recordKey(r);
-      if (!inBase.has(k) && ['policy', 'key-event', 'vouch', 'revoke-key', 'signs'].includes(r.kind)) {
-        inBase.add(k);
-        base.push(r);
-      }
-    }
-  };
   const replicas: Replica[] = [];
   for (const [name, self] of [['laptop', laptop], ['bo', boDevice], ['phone', phone]] as [string, Device][]) {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-idprop-'));
@@ -263,7 +250,6 @@ async function play(steps: Step[]) {
         return { managers: v.policy.founded ? managers : null, persons, once };
       },
       clock: () => clock + 1,
-      baseWriter: () => async (list) => (append(self, list), null),
       applyOrLater: async () => undefined,
       applySecret: async () => undefined,
       reconcileNow: async () => undefined,
@@ -281,13 +267,23 @@ async function play(steps: Step[]) {
   const [L, B, P] = replicas as [Replica, Replica, Replica];
   const first = beginning();
   for (const r of replicas) await r.store.batch(async () => { for (const x of first) await r.store.keepRecord(x); });
-  base.push(...first);
-  for (const r of first) inBase.add(recordKey(r));
 
-  /** A record made on a device: kept there, and into the base if it writes. */
-  const make = async (r: Replica, rec: MemberRecord) => {
-    await r.store.keepRecord(rec);
-    append(r.self, [rec]);
+  /** A record made on a device: kept there. */
+  const make = (r: Replica, rec: MemberRecord) => r.store.keepRecord(rec);
+  /**
+   * The next checkpoint of the order as `r` reads it (checkpointing.ts), where `r` is a device of the owner's as it
+   * sees it; the stolen phone places the tail in an order of the thief's (`seed`). Whether one was written.
+   */
+  const checkpoint = async (r: Replica, seed: number) => {
+    const records = await r.store.records();
+    const v = viewMemo(records);
+    const signing = v.w.signsWith.get(hex(r.self.device));
+    if (!signing || !v.devices.in.has(hex(r.self.device)) || v.w.personOf.get(signing)?.key !== v.policy.owner) return false;
+    const said = nextCheckpoint(v.read);
+    if (!said) return false;
+    const placed = r === P && stolen ? shuffle(said.placed, seed) : said.placed;
+    await make(r, signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(said.previous, placed), placed, ...(said.previous ? { previous: said.previous } : {}), at: at() }, r.self.device));
+    return true;
   };
   const adaEvents = async (r: Replica) => (await r.store.records()).filter((x) => x.kind === 'key-event' && x.subject === ada.id).map((x) => x.event!);
   // What the model knows: Ada's identity key in hand (her laptop's), the keys the thief holds of hers.
@@ -310,6 +306,8 @@ async function play(steps: Step[]) {
           : { t: 'perm', path: PATHS[spec.path]!, ...(spec.write.length ? { write: spec.write.map((i) => people[i]!.id).sort() } : {}) };
       const e = makeOp(WS, op, headsOf(await r.store.records()), signer.signing);
       await make(r, opOf(e, signer.device));
+    } else if (s.k === 'checkpoint') {
+      await checkpoint(replicas[s.at]!, s.seed);
     } else if (s.k === 'commit') {
       replicas[s.at]!.commits.add((++commitN).toString(16).padStart(40, s.at === 2 ? 'f' : 'a'));
     } else if (s.k === 'sync') {
@@ -414,22 +412,22 @@ async function play(steps: Step[]) {
       }
     }
   }
-  // Every device takes all from every other, twice round, then reads the base (Identity.takeFromBase).
-  for (let round = 0; round < 2; round++) {
+  // Every device takes all from every other, twice round; the laptop places what is left (as the owner's device does
+  // once the records stop coming); every device takes all once more, and lets go of what is past the shares.
+  const all = async () => {
     for (const from of replicas) for (const to of replicas) {
       if (from === to) continue;
       await to.intake.takeRecords(wire(await from.store.records()));
       for (const c of from.commits) to.commits.add(c);
     }
-  }
-  for (const r of replicas) {
-    await r.store.batch(async () => {
-      for (const x of base) if (!r.intake.passedOver(x.sig)) await r.store.keepRecord(x);
-      await r.intake.letGoPastShares();
-    });
-  }
+  };
+  await all();
+  await all();
+  for (let n = 0; n < 10 && (await checkpoint(L, 0)); n++);
+  await all();
+  for (const r of replicas) await r.store.batch(() => r.intake.letGoPastShares());
   const held = await Promise.all(replicas.map((r) => r.store.records()));
-  return { replicas, held, base, recovered: leaked ? null : recovered, stolen, adaKey };
+  return { replicas, held, recovered: leaked ? null : recovered, stolen, adaKey };
 }
 
 /** Each operation's past (itself, and every operation it descends from), from all the operations made. */
@@ -488,16 +486,15 @@ describe('the identity and the policy, on several devices at once (0792, A2)', (
   it('converge, cut what is revoked, and recover, whatever order and whatever the thief does', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(step, { minLength: 8, maxLength: 40 }), async (steps) => {
-        const { held, base, recovered, replicas, adaKey } = await play(steps);
+        const { held, recovered, replicas, adaKey } = await play(steps);
         const all = [...new Map(held.flat().map((r) => [r.sig, r])).values()];
         const views = held.map((h) => viewOf(h));
-        const based = held.map((h) => viewOf(h, base));
         // Convergence: the same records in another order make the same (0616)...
         for (const [i, h] of held.entries()) {
           expect(said(viewOf(shuffle(h, 7 + i)))).toEqual(said(views[i]!));
         }
-        // ...and every device, once it has taken all and read the base, the same as the others (0504); without the
-        // base, who is who alike.
+        // ...and every device, once it has taken all, the same as the others (0903): who is who alike, and the policy
+        // alike where it holds the same records, or is in and waits for none a checkpoint places.
         // A device in comes to what the laptop does; one out (the phone, Bo's once he is taken out) where it holds the
         // same. (What one holds and another not: a record waiting, as a revocation by a device whose person is in
         // dispute does, which counts for nothing until it is taken; and a device's own records past its maker's share,
@@ -506,16 +503,18 @@ describe('the identity and the policy, on several devices at once (0792, A2)', (
           const { over } = overShares(h, MOST);
           return h.filter((r) => !over.has(r));
         });
-        const fairBased = fair.map((h) => viewOf(h, base));
         const fairViews = fair.map((h) => viewOf(h));
         for (let i = 1; i < held.length; i++) {
-          if (!based[0]!.devices.in.has(hex(replicas[i]!.self.device)) && !sameRecords(fair[i]!, fair[0]!)) continue;
+          const same = sameRecords(fair[i]!, fair[0]!);
+          if (!views[0]!.devices.in.has(hex(replicas[i]!.self.device)) && !same) continue;
           const why = differ(fair[i]!, fair[0]!).join('\n');
-          expect(said(fairBased[i]!), `${replicas[i]!.name} and the laptop, with the base; held apart:\n${why}`).toEqual(said(fairBased[0]!));
+          if (same || (fairViews[i]!.read.waitingFor === null && fairViews[0]!.read.waitingFor === null)) {
+            expect(said(fairViews[i]!), `${replicas[i]!.name} and the laptop; held apart:\n${why}`).toEqual(said(fairViews[0]!));
+          }
           expect(whoSaid(fairViews[i]!), `${replicas[i]!.name} and the laptop, who is who; held apart:\n${why}`).toEqual(whoSaid(fairViews[0]!));
         }
         for (const [i, h] of held.entries()) {
-          for (const v of [views[i]!, based[i]!]) {
+          for (const v of [views[i]!]) {
             // Safety (0708, 2): the phone's word, revoked, only where Ada's device had seen it.
             phoneCut(h, v, all);
             if (!recovered) continue;

@@ -3,6 +3,7 @@
 // are never online at once;
 // changes nothing (what it signs is kept out everywhere); and is taken out by the owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { Identity } from '../src/peers/identity.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -898,34 +899,30 @@ describe('a server in a workspace (0099)', () => {
   });
 });
 
-describe('the policy settled with a server (0504)', () => {
-  /** Whose logs settling counts on now in a host's base (its keeper's, private). */
-  const settlers = (h: RunningHost) => (h.host.peers!.node as unknown as { membership: { keeping: { base: { settlers: string[] } | null } } }).membership.keeping.base?.settlers ?? [];
-  /** A device's log in the base, as its latest signs record names it. */
-  const logOf = (o: { records: { kind: string; by: string; writer?: string }[] } | null, key: string) => o?.records.findLast((r) => r.kind === 'signs' && r.by === key && r.writer)?.writer ?? null;
-
-  it('settled by the server alone; the owner taking the only server out begins settling again on her device, everything carried over', async () => {
+describe('the policy settled with a server (0903)', () => {
+  it('settled by the owner’s device alone, never by the server; the only server stopped and taken out, its removal is placed too', async () => {
     const { a, s, sk } = await withServer();
     const idA = a.host.peers!.node.identity;
+    const idS = s.host.peers!.node.identity;
     const adaDevice = a.host.peers!.node.myKey;
-    const serverDevice = s.host.peers!.node.myKey;
-    // The server's log named in the order, and settling counting on it alone.
-    await until(async () => {
-      const log = logOf(await idA.baseOrder(), serverDevice);
-      return !!log && settlers(a).join() === log;
-    }, 20_000, 'the server settling Ada’s base');
-    const before = (await idA.baseRecord())!.subject;
-    // Gone for good, then taken out: nothing it counted on can sign the change, so it would never settle.
+    // Everything placed, on both, in a chain written by Ada's device alone.
+    const allPlaced = async (id: Identity) => {
+      const r = await id.settled();
+      return r.chain.length > 0 && r.tail.length === 0 && r.waitingFor === null;
+    };
+    await until(async () => (await allPlaced(idA)) && (await allPlaced(idS)), 20_000, 'the order settled on both');
+    const makers = async (id: Identity) => [...new Set((await id.records()).filter((r) => r.kind === 'checkpoint').map((r) => r.by))];
+    expect(await makers(idA)).toEqual([adaDevice]);
+    expect(await makers(idS)).toEqual([adaDevice]);
+    expect((await idA.settled()).chain.map((c) => c.id)).toEqual((await idS.settled()).chain.map((c) => c.id));
+    // Gone for good, then taken out: the removal placed by Ada's device, nothing waiting on the server.
     await stop(s);
     expect((await api(a, `/api/peers/servers/${sk}`, { method: 'DELETE' })).status).toBe(200);
-    await until(async () => (await idA.baseRecord())?.subject !== before, 20_000, 'settling begun again in a new base');
-    // Carried over, the server's removal with it, and all of it settled by Ada's device alone.
     await until(async () => {
-      const o = await idA.baseOrder();
-      return !!o && o.base !== before && o.settled === o.records.length && settlers(a).join() === logOf(o, adaDevice);
-    }, 20_000, 'everything settled again, by Ada’s device');
-    const o = (await idA.baseOrder())!;
-    expect(o.records.some((r) => r.kind === 'policy' && r.op?.t === 'revoke' && r.op.who === sk)).toBe(true);
-    expect(a.host.peers!.node.settling).toMatchObject({ unmovedSince: null, stopped: false });
+      const r = await idA.settled();
+      return r.tail.length === 0 && r.placed.some((x) => x.kind === 'policy' && x.op?.t === 'revoke' && x.op.who === sk);
+    }, 20_000, 'the server’s removal placed');
+    expect(await makers(idA)).toEqual([adaDevice]);
+    expect(await a.host.peers!.node.settling()).toMatchObject({ unmovedSince: null, waitingFor: null });
   });
 });

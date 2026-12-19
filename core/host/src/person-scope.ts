@@ -32,11 +32,6 @@ export interface PersonScope {
   identityLog(id: string): Promise<KeyEvent[]>;
   /** The keys this identity's keys vouched for in the workspaces, with the key that vouched and when (0702, H3). */
   vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
-  /**
-   * The secret made anew in every workspace where a device that signs with `key` is (0433: a device removed that may be
-   * in someone else's hands); `except`, a host that made it already.
-   */
-  secretsAnew(key: string, except?: unknown): Promise<void>;
   /** What one of a person's keys is among their devices (0550: Identity.nameKey), signed by `naming` (0713), said in each workspace: how many said it. */
   nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<number>;
   /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
@@ -107,7 +102,6 @@ interface OneHost {
       readonly spaceKeys: { recover(backups: BoxPair[]): Promise<number> };
     };
     keysOf(person: string): Promise<KeysKnown>;
-    secretAnewFor(key: string): Promise<boolean>;
     lostHere(r: MemberRecord): Promise<boolean>;
   } | null;
   comeBack(): Promise<void>;
@@ -123,7 +117,6 @@ export function hostScope(host: OneHost): PersonScope {
     keysSeen: async (id) => (host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] }),
     identityLog: async (id) => (host.peers ? host.peers.node.identity.identityEvents(id) : []),
     vouchesOf: async (id) => (host.peers ? host.peers.node.identity.vouchesOf(id) : []),
-    secretsAnew: async (key, except) => void (except === host ? undefined : await host.peers?.secretAnewFor(key)),
     nameKey: async (...a) => Number(!!(await host.peers?.node.identity.nameKey(...a))),
     recovered: async () => undefined,
     lostKey: async (r) => void (await host.peers?.lostHere(r)),

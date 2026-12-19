@@ -12,10 +12,14 @@ import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
 import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
 import backupXwingNamed from '../src/carries/backup-xwing-named.js';
+import checkpointFromBase from '../src/carries/checkpoint-from-base.js';
 import gitHelperGone from '../src/carries/git-helper-gone.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
 import { Identity } from '../src/peers/identity.js';
+import { Checkpointing } from '../src/peers/checkpointing.js';
+import { movingOrder } from '../src/peers/policyOrder.js';
+import { recordKey } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { backupXwingFile, backupXwingHere } from '../src/peers/backupXwing.js';
 import { backupNamed } from '../src/peers/backupKey.js';
@@ -278,5 +282,49 @@ describe('each carry in the list', () => {
     expect((await personInfo([], undefined, file)).identity?.backupXwing).toBe('asked');
     // Nor on a server's own hub.
     expect(await carryDevice({ ...ctx, server: true }, [backupXwingNamed as AnyCarry])).toEqual([]);
+  });
+
+  it('checkpoint-from-base: what the base had settled placed in the first checkpoint, in its order, and the base taken away; twice, nothing done (0903)', async () => {
+    const dir = folder();
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const state = join(dir, '.git', 'kuraa');
+    const id = new Identity(repositoryAt(dir), state);
+    const ws = (await id.found()).id;
+    const ada = person('Ada');
+    const adaKey = crypto.keyPair();
+    await id.signsWith(adaKey);
+    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
+    await id.ensureGenesis(ada.id, adaKey, true);
+    await id.adminOp({ t: 'grant', group: 'workspace', who: person('Bo').id, role: 'member' }, adaKey);
+    const self = (await id.deviceKey()).publicKey.toString('hex');
+    const { lines, log } = logged();
+    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, mayWrite: () => true, told: async () => undefined, log });
+    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
+    // As before 0903 left it: the base's store, and its order written down, all of it settled but the last operation.
+    const order = movingOrder(await id.records(), ws);
+    expect(order[order.length - 1]!.op?.t).toBe('grant');
+    mkdirSync(join(state, 'base'), { recursive: true });
+    writeFileSync(join(state, 'base', 'db'), 'x');
+    writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length - 1, records: order }));
+    const settledOps = order.slice(0, -1).filter((r) => r.kind === 'policy').map(recordKey);
+    expect(settledOps).toHaveLength(1);
+    // Nothing written over the base's order while it is there (checkpointing.ts).
+    expect(await checkpointing.writeNow()).toBeNull();
+    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);
+    expect(existsSync(join(state, 'base'))).toBe(false);
+    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
+    const read = await id.settled();
+    expect(read.chain).toHaveLength(1);
+    expect(read.chain[0]!.placed).toEqual(settledOps);
+    expect(read.placed.map(recordKey)).toEqual(settledOps);
+    expect(lines.some((l) => l.includes('carried into the first checkpoint'))).toBe(true);
+    // Again: not needed, nothing made.
+    const records = (await id.records()).length;
+    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toEqual([]);
+    expect((await id.records()).length).toBe(records);
+    // And the writer goes on from it: the last record placed in the next checkpoint.
+    expect(await checkpointing.writeNow()).toMatchObject({ previous: read.chain[0]!.id });
+    expect((await id.settled()).tail).toEqual([]);
+    checkpointing.close();
   });
 });

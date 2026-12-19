@@ -1,13 +1,12 @@
 // The policy's operations made here (0066, 0070, 0072, 0078, 0099, 0121, 0138): an operation signed with this person's
 // key after all this device knows of, an admin's change refused here first if this person may not make it, a clash's
-// loser made again, spaces made and given their audience, a new workspace's genesis and its start (0712), and a
+// loser made again, spaces made and given their audience, a new workspace's genesis (0915), and a
 // computer's key dropped. How the policy judges each is policy.ts's. Part of Identity (identity.ts), which it
 // reaches through PolicyMakingContext.
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
-import { spaceIdFor, makeOp, type PolicyOp, type StartState } from './policyOps.js';
-import { firstState } from './start.js';
+import { firstState, spaceIdFor, makeOp, type GenesisState, type PolicyOp, type SealedSecret } from './policyOps.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
@@ -18,9 +17,6 @@ export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
 
-/** Said where a workspace never started (0712, step 5: Policy.waiting) is asked to change its policy. */
-export const WAITING = 'This workspace waits for its owner to begin it again: nothing about who is in it can change until then';
-
 /** What making the policy's operations reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface PolicyMakingContext {
   workspace(): Promise<WorkspaceIdentity | null>;
@@ -30,7 +26,11 @@ export interface PolicyMakingContext {
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Promise<Who>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
+  /** The secret the removal of `outgoing` devices carries (0916, workspaceSecret.ts); null where none goes out. */
+  sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
 }
+
+type Removal = Extract<PolicyOp, { t: 'revoke' | 'drop' }>;
 
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
@@ -44,12 +44,23 @@ export class PolicyMaking {
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
-    // Judged no more (0712, step 5): nothing made but the start of a workspace just founded (found).
-    if (policy?.waiting && op.t !== 'start') throw new Error(WAITING);
     const parents = policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;
+  }
+
+  /**
+   * A removal with the secret it carries (0916): the devices it takes out (a person's, a server's, those signing with
+   * the key dropped), and the secret made anew sealed to every other device in; as it is where none goes out.
+   */
+  private async withSecret<O extends Removal>(op: O): Promise<O> {
+    if (op.t === 'revoke' && op.group !== WORKSPACE) return op;
+    const who = await this.ctx.who(await this.ctx.records());
+    const goes = (key: string) => (op.t === 'drop' ? key === op.key : key === op.who || who.personOf.get(key)?.key === op.who);
+    const outgoing = new Set([...who.signsWith].filter(([, key]) => goes(key)).map(([device]) => device));
+    const secret = await this.ctx.sealedSecret(outgoing);
+    return secret ? { ...op, secret } : op;
   }
 
   /**
@@ -76,7 +87,7 @@ export class PolicyMaking {
     } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
       throw new Error(op.group === WORKSPACE ? 'Only an admin of this workspace can change who is in it' : `Only an admin of ${op.group} can change who is in it`);
     }
-    const id = await this.makePolicy(op, key);
+    const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
   }
 
@@ -97,12 +108,13 @@ export class PolicyMaking {
     const cutoff = [...new Set(tips)].sort();
     // A server's join is its own to make (0099): no one makes it again for it.
     if (was.t === 'join' && was.role === 'server') throw new Error('A server’s joining is the server’s own: invite it again');
+    if (was.t === 'genesis' || was.t === 'start' || was.t === 'admit') throw new Error('That change is not one to make again');
+    // A removal made again carries a secret of its own (0916), never the one it lost with.
     const again: PolicyOp = was.t === 'join' ? { t: 'grant', group: was.group, who: by ?? '', role: was.role as Role }
-      : was.t === 'revoke' ? { ...was, cutoff }
-        : was.t === 'drop' ? { ...was, cutoff }
+      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, cutoff })
+        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff })
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
-    if (['genesis', 'start', 'admit'].includes(again.t)) throw new Error('That change is not one to make again');
     const made = await this.makePolicy(again, key);
     if (!(await this.ctx.policy()).counted.has(made)) throw new Error('You may not make that change');
   }
@@ -128,7 +140,7 @@ export class PolicyMaking {
    */
   async maySeal(key: KeyPair): Promise<boolean> {
     const policy = await this.ctx.policy();
-    if (!policy.founded || policy.waiting || policy.sealed) return false;
+    if (!policy.founded || policy.sealed) return false;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     return policy.isOwner(me);
   }
@@ -208,8 +220,8 @@ export class PolicyMaking {
   }
 
   /**
-   * Write the policy down for a workspace just made (`fresh`): its genesis,
-   * naming this person its owner, and its start (found), pinned. Sealed from its start (0778), unless `unsealed` (a
+   * Write the policy down for a workspace just made (`fresh`): its genesis, this person its owner and one admin
+   * (found), pinned. Sealed from the first (0778), unless `unsealed` (a
    * test's, trying the unsealed way while it is still there; your settings' store is sealed too since 0830). Its sealed
    * work carried on refs of its own where `sealedRefs` (0868, *Tried first*: chosen as it is made, and only then).
    */
@@ -219,14 +231,13 @@ export class PolicyMaking {
   }
 
   /**
-   * A workspace's policy begun (ensureGenesis; Identity.beginAgain): its genesis, naming this person its owner, and
-   * right after it its start (0712), saying `state`, from which it is judged by one set of rules: a workspace pinned
-   * to a genesis alone is one from before 0712, judged no more (Policy.waiting). The start pinned. Its genesis.
+   * A workspace's policy begun (ensureGenesis; Identity.beginAgain): its genesis, carrying `state` (0915), from which
+   * it is judged by one set of rules (0712), pinned. Its genesis. `person`: whom the state names owner.
    */
-  async found(person: string, key: KeyPair, state: StartState): Promise<string> {
-    const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);
+  async found(person: string, key: KeyPair, state: GenesisState): Promise<string> {
+    if (state.owner !== person) throw new Error('A workspace is founded by its owner');
+    const genesis = await this.makePolicy({ t: 'genesis', state }, key);
     await this.ctx.setPin(genesis);
-    await this.ctx.setPin(await this.makePolicy({ t: 'start', from: genesis, state }, key));
     return genesis;
   }
 
@@ -238,7 +249,7 @@ export class PolicyMaking {
    */
   async dropKey(target: string, cutoff: string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
-    const made = await this.makePolicy({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }, key);
+    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }), key);
     if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
   }
 }

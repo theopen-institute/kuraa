@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-327 not decided and 418 left for later, in 355 records.
+332 not decided and 421 left for later, in 358 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 108
-- [Identity, keys and permissions](#identity-keys-and-permissions): 72
+- [Identity, keys and permissions](#identity-keys-and-permissions): 80
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2028,10 +2028,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0903](0903-the-policy-settled-by-checkpoints.md) The policy settled by checkpoints
 
-*Not decided* ([Not decided](0903-the-policy-settled-by-checkpoints.md#not-decided)):
-
-- Whether a checkpoint should also place the `signs` records (which log a device writes to), as the base did, or whether their order never matters once the base is gone.
-
 *Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
 
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
@@ -2042,6 +2038,39 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
 
 - Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
+
+### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+
+*Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
+
+- Readers who never answer: Whether the owner may unseal over the readers of a space who never agree (a reader gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of…
+- The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
+- A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
+
+*Later* ([Later](0914-a-workspace-unsealed-by-its-owners-choice.md#later)):
+
+- 0778's step 4, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this record's (1) and (3), and the tests that try it.
+
+### [0915](0915-the-genesis-carries-its-state.md) The genesis carries its state
+
+*Not decided* ([Not decided](0915-the-genesis-carries-its-state.md#not-decided)):
+
+- Whether a workspace never started, read now from its old genesis with its owner alone, should rather be begun again by its owner as 0712 step 5 had it.
+
+*Later* ([Later](0915-the-genesis-carries-its-state.md#later)):
+
+- The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36.
+
+### [0916](0916-the-removal-carries-the-secret.md) The removal carries the secret
+
+*Not decided* ([Not decided](0916-the-removal-carries-the-secret.md#not-decided)):
+
+- Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device after the fact, as 0670 and 0659 had it, or a removal of their key by an admin.
+- Whether a retired device's revocation should carry no secret in the person's other workspaces too (it does, by default: only the asking workspace knows it was retired).
+
+*Later* ([Later](0916-the-removal-carries-the-secret.md#later)):
+
+- The transition (the `secret` and `rekey` kinds read, the old marks placed) goes at 0.36.
 
 ## Hosts, hubs and servers
 

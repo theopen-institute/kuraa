@@ -38,13 +38,12 @@ the file's history, listed as *not kept*, to read and for someone who may change
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
 policy go into one order that every device agrees on, and each counts as everything before it in that
 order says; one refused there is listed in Workspace settings, where whoever may can **Make it
-again**. Once most of the devices that settle the order have it (the workspace's servers, or else the
-owner's devices), it is settled: a late change from a device that was offline goes after it, never
-before ([0504](../decisions/0504-the-policy-settled.md), which replaced
-[0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). Where nothing has
-settled for an hour, Workspace settings says so, and the owner may **Begin settling again…**: their
-devices and the servers settle from then on, everything carried over; the owner's device does it by
-itself where the owner took out the only server. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+again**. Once a device of the owner's has placed it in a checkpoint, it is settled: a late change from a
+device that was offline goes after it, never before
+([0903](../decisions/0903-the-policy-settled-by-checkpoints.md), after [0504](../decisions/0504-the-policy-settled.md),
+which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While no
+device of the owner's is open, nothing settles; Workspace settings says how far the order has settled and
+since when something waits. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
@@ -133,8 +132,8 @@ link for one person. Others' devices leave it to one of theirs, and the person j
 ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)): a link's expiry is the clock of the device
 letting someone in, so it is trusted only to those who could make a new link anyway. A link does not
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
-makes a new one, so the removed device can no longer find the others
-([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the
+carries a new one, sealed to every device but it, so the removed device can no longer find the others
+([0050](../decisions/0050-networking-review.md), [0916](../decisions/0916-the-removal-carries-the-secret.md)). Removing someone, or a computer, also revokes the
 link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. To close every other
 invite link still open too, in case they have one, tick the box in the Remove dialog; a computer lost or stolen closes
 them all. Anyone sent one who has not joined yet is then sent a new one
@@ -247,15 +246,13 @@ copies the workspace; it copies from whichever device of the workspace let it in
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told, and the first device still in to hear of it makes the workspace's secret anew, [0670](../decisions/0670-the-removals-gaps.md); the owner makes someone else owner first, as the button's dialog says to them,
+settings, **Leave this workspace…** takes you out (everyone is told, and your leave carries the workspace's secret anew for those still in, [0670](../decisions/0670-the-removals-gaps.md), [0916](../decisions/0916-the-removal-carries-the-secret.md); the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
-blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People (where the start it waits on was yours, People says
-Kuraa no longer counts you its owner and offers **Claim ownership…** too; if you claimed it on another device already, take
-an invite link from there instead, as a claim made here would be a second beginning of it,
-[0813](../decisions/0813-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
+blocked from here, as it signs with the same key. A computer removed from its workspace has **Join again…** beside the
+message in People
+([0813](../decisions/0813-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
@@ -308,7 +305,7 @@ workspaces and keeps its copies. A device removed this way says so in Settings �
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
-red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
+red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
 once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-second-identity-review.md))
@@ -357,10 +354,9 @@ it was made, as the lost device had them too. Where the device keeping your iden
 never made (someone with its key moving it to a key of theirs), it does not follow: it keeps the key, and You says so,
 with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
-([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. A
-workspace made before 0.29 that waits for you, its owner, to begin it again offers **Claim ownership…**. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
-device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
+device of every workspace it was in says its removal there, which carries that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
 and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity key is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it

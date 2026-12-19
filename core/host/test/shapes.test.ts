@@ -20,8 +20,9 @@ const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 describe('readOp', () => {
   const join = { t: 'join', group: 'workspace', role: 'member', link: '0123456789abcdef', once: true, granter: H('a'), grant: SIG, expires: 0, issuer: H('e') };
   const accepted: [string, Record<string, unknown>][] = [
-    ['a genesis', { t: 'genesis', admins: [H('a')], legacy: false }],
-    ['a genesis naming no one', { t: 'genesis', admins: [], legacy: false }],
+    ['a genesis', { t: 'genesis', state: { owner: H('a'), groups: [['workspace', [[H('a'), 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [] } }],
+    ['a genesis of the old form (0915)', { t: 'genesis', admins: [H('a')], legacy: false }],
+    ['a genesis of the old form naming no one', { t: 'genesis', admins: [], legacy: false }],
     ['a grant', { t: 'grant', group: 'workspace', who: H('b'), role: 'member' }],
     ['a grant of a group into a group', { t: 'grant', group: 'editors', who: 'group:team', role: 'admin' }],
     ['a revoke', { t: 'revoke', group: 'editors', who: H('b') }],
@@ -56,6 +57,8 @@ describe('readOp', () => {
     ['nothing', null], ['a number', 5], ['a string', 'genesis'], ['a list', []], ['no kind', { admins: [] }],
     ['a kind not known', { t: 'nope' }], ['a seal', { t: 'seal', geneses: [H('a')] }], ['a witness', { t: 'witness', who: H('a'), on: true }],
     ['a verifier', { t: 'verifier', key: H('a'), url: 'https://v.example.org' }],
+    ['a genesis with no state', { t: 'genesis' }],
+    ['a genesis whose state names no owner', { t: 'genesis', state: { groups: [], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [] } }],
     ['a genesis unsorted', { t: 'genesis', admins: [H('b'), H('a')], legacy: false }],
     ['a genesis naming one twice', { t: 'genesis', admins: [H('a'), H('a')], legacy: false }],
     ['a genesis naming a group', { t: 'genesis', admins: ['group:x'], legacy: false }],

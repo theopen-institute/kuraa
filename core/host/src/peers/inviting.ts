@@ -17,7 +17,6 @@ import { boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
-import { WAITING } from './policyMaking.js';
 import { signHex, type SigningKey } from '../signer.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
@@ -119,8 +118,6 @@ export class Inviting {
     let linkKeys: SecretPair | undefined;
     if (policy.founded) {
       if (!(await this.ctx.pin())) throw new Error(this.ctx.noPolicy);
-      // Never started (0712, step 5): no one let in under a history judged no more.
-      if (policy.waiting) throw new Error(WAITING);
       if (!grant) throw new Error('Only a person can invite to this workspace: this computer has no identity');
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
@@ -168,8 +165,6 @@ export class Inviting {
   async refuseGrant(l: InviteLink): Promise<string | null> {
     const policy = await this.ctx.policy();
     if (!policy.founded) return null;
-    // Never started (0712, step 5): judged no more, it lets no one in until its owner begins it again.
-    if (policy.waiting) return 'the workspace waits for its owner to begin it again';
     const g = l.grant;
     if (!g || !g.linkKey) return 'the link was made by an older kuraa: ask for a new one';
     if (g.genesis !== (await this.ctx.pin())) return 'the link is for another history of this workspace';
@@ -266,7 +261,7 @@ export class Inviting {
    */
   async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
     const policy = await this.ctx.policy();
-    if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !policy.founded || policy.waiting) return;
+    if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !policy.founded) return;
     const records = await this.ctx.records();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));
@@ -293,7 +288,7 @@ export class Inviting {
    * `signer`: the key their join is signed with.
    */
   async admit(link: string, signer: string, key: KeyPair): Promise<void> {
-    if (!isHexKey(signer) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded || (await this.ctx.policy()).waiting) return;
+    if (!isHexKey(signer) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
     await this.ctx.makePolicy({ t: 'admit', link, key: signer }, key);
   }
 

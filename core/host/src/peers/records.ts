@@ -31,9 +31,10 @@
 // expired says nothing of where the devices are), which every member announces
 // while the link lets people in; and the workspace's secret, made anew (secret)
 // when a device is removed, so the removed device can no longer find the
-// others. Never passed to a removed device. Which secret counts is said by the workspace's base (0517): with each
+// others. Never passed to a removed device. Which secret counts is said by the policy's order (0517, 0903): with each
 // secret its maker marks that it made one (rekey: the secret record named by a hash of its signature, the secret not
-// in it), and the base orders the marks; the secret the last of them names counts. Where there is no order yet, the
+// in it, and, since 0903, the policy's heads its maker had seen), and the checkpoints order the marks; the secret the
+// last of them made under the latest policy names counts. Where there is no order yet, the
 // latest by its maker's clock.
 //
 // Attestations (attest: email checks by a verifier) are no longer taken since
@@ -46,13 +47,13 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
-import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { entrySigned, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
 
 export interface MemberRecord {
   v: 1;
@@ -74,7 +75,8 @@ export interface MemberRecord {
   /** revoke-key: the policy operations its maker's device had: those the key signed among them still count (0072). ack: the policy operations its maker's device holds (all they descend from too). */
   policyHeads?: string[];
   /** policy: the operation (policy.ts), the operations its maker had seen, and the signing key that signed it (`proof`). */
-  op?: PolicyOp;
+  /** The operation, as its signer made it (SignedOp: a form from before too, read as today's by policyEntry). */
+  op?: SignedOp;
   parents?: string[];
   signer?: string;
   /** signs: the signing key's signature (signsMessage); vouch, revoke-key: the person's (vouchMessage, revokeKeyMessage). Hex. */
@@ -113,19 +115,24 @@ export interface MemberRecord {
   xwing?: string;
   /**
    * revoke-key: the device may be in someone else's hands (0454: lost or stolen), as the person's device says, with its
-   * signature over the record: every device of the workspace where a device signs with it makes the secret anew.
+   * signature over the record.
    */
   lost?: true;
+  /**
+   * revoke-key (0916): the workspace's secret made anew with it, sealed to each remaining device, where a device of the
+   * workspace signs with the key revoked (the removal carries the secret: workspaceSecret.ts).
+   */
+  secret?: SealedSecret;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
   expires?: number;
-  /** signs: the device's log in the workspace's base (0504), hex: what makes it a writer there once it is in. */
+  /** signs: the device's log in the workspace's base, which 0504 kept and 0903 ended, hex: read as it was signed, said no more. */
   writer?: string;
-  /** base (0504; its key the subject): what the base is encrypted with, hex. Never to a removed device, as the secret. */
-  encryptionKey?: string;
-  /** base: the base it follows (its key), where the owner began settling again (0504, step 4). */
+  /** checkpoint (0903; its ID the subject): the checkpoint it follows (its ID); none, the first. */
   previous?: string;
+  /** checkpoint: the records it places after `previous`, in order, each by its key (recordKey). */
+  placed?: string[];
   /**
    * continues (0686): `subject`, a removal from the workspace (a policy operation's hash) that took out someone who lost
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
@@ -166,10 +173,10 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const held = r.held ? ['held'] : [];
   const box = r.box !== undefined ? ['box', r.box] : [];
   const lost = r.lost ? ['lost'] : [];
-  // A device's log in the base, and a base's key (0504): only where there are any, as the rest.
+  // A device's log in the base (0504, read still), and a checkpoint's (0903): only where there are any, as the rest.
   const writer = r.writer !== undefined ? ['writer', r.writer] : [];
-  const encryption = r.encryptionKey !== undefined ? ['encryptionKey', r.encryptionKey] : [];
   const previous = r.previous !== undefined ? ['previous', r.previous] : [];
+  const placed = r.placed !== undefined ? ['placed', signedList(r.placed)] : [];
   // What a key is among its person's devices (a vouch's), likewise.
   const places = r.places !== undefined ? ['places', JSON.stringify(r.places)] : [];
   const contests = r.contests ? ['contests'] : [];
@@ -178,7 +185,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const n = r.n !== undefined ? ['n', r.n] : [];
   // A device's X-Wing key (0755), likewise.
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing));
+  // The secret a revocation carries (0916), likewise.
+  const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
 }
 
 /**
@@ -252,8 +261,10 @@ export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
 /** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing): any member may pass it on. */
 export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
 
-/** A policy record's operation, as policy.ts takes it. */
-export const policyEntry = (r: MemberRecord): PolicyEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
+/** A policy record's operation as it was signed (its hash and signature checked on it). */
+export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
+/** A policy record's operation, as policy.ts takes it (readEntry: a form from before read as today's, 0915). */
+export const policyEntry = (r: MemberRecord): PolicyEntry => readEntry(signedEntry(r));
 
 export function signRecord(r: Omit<MemberRecord, 'v' | 'sig' | 'by' | 'at'> & { at?: number }, key: SigningKey): MemberRecord {
   const body = { v: 1 as const, ...r, by: key.publicKey.toString('hex'), at: r.at ?? Date.now() };
@@ -290,6 +301,10 @@ const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 /** An X-Wing key (0755): its public half, 1216 bytes, hex. */
 const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
+/** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
+export const MOST_PLACED = 500;
+/** A record's key as a checkpoint places it (recordKey): an operation by its hash, another record by its signature. */
+const placedKey = z.string().regex(/^[ps]:[0-9a-f]{64,128}$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.
@@ -299,20 +314,21 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, encryptionKey: absent, previous: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
+  // TRANSITION(0916, until 0.36): the secret as a record of its own, and the mark that one was made (0517), made no more
+  // (the removal carries the secret): read and kept, as a checkpoint from before places marks.
   anyRecord.extend({ kind: z.literal('secret') }),
-  // That a secret was made (0517), its record named (rekeyOf), for the base to order: never the secret itself.
-  anyRecord.extend({ kind: z.literal('rekey') }),
+  anyRecord.extend({ kind: z.literal('rekey'), policyHeads: policyHeads.optional() }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
-  // The workspace's base (0504): its key, and what it is encrypted with.
-  anyRecord.extend({ kind: z.literal('base'), encryptionKey: hexKey, previous: hexKey.optional() }),
+  // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED) }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).
@@ -323,7 +339,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   // A person's backup key's X-Wing half (0806), named by the backup key itself: whose (`subject`), the backup key (`box`).
   anyRecord.extend({ kind: z.literal('backup-xwing'), box: hexKey, xwing: xwingKey, proof: z.string().regex(/^[0-9a-f]{128}$/) }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
@@ -332,7 +348,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
   anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
-  anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
+  anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
 
@@ -367,7 +383,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
-  if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
+  if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
   return rec;
 }
 
@@ -406,7 +422,7 @@ export interface Standing {
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records whose word is wholly their makers' signatures, whoever passes them on: taken from a device out too (judge). */
-const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'backup-xwing', 'policy']);
+const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'backup-xwing', 'policy', 'checkpoint']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
 export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing' || k === 'backup-xwing';
@@ -432,10 +448,13 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no
   // other device in, and by the order alone for the policy (who.ts, ownWrapped).
   if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || s.once?.get(r.by) === r.person || !!s.managers?.has(r.by) ? 'take' : 'wait';
+  // A checkpoint (0903) is a device's word of the owner's: taken from a device that is, or was, someone's (which chain it
+  // counts in, and whether it counts, is the order's to say: checkpoints.ts), from a server's or a stranger's not.
+  if (r.kind === 'checkpoint') return s.persons?.has(r.by) || s.once?.has(r.by) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
-  if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'base' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
+  if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
   return 'take';
 }

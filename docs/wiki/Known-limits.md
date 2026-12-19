@@ -38,13 +38,12 @@
   outside the app moves open files to that branch's version, saving their edits on the old branch; the
   files fewer people read become that branch's too, which git alone does not switch (their changes not
   yet saved are saved on the old branch), also where the branch was switched while the app was closed.
-- A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once most
-  of the devices that settle the policy have it (the workspace's servers, else the owner's devices): until
-  then, a change made elsewhere at the same time may still come before it. While those devices are away,
-  nothing settles; the owner may begin settling again after an hour
-  ([0504](../decisions/0504-the-policy-settled.md); [The policy](Policy.md)). A workspace whose owner's
-  device has not opened it since it was updated has no base to settle in yet: there, as before, a change
-  made on a device long offline can still undo one made long ago.
+- A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once a
+  device of the owner's has placed it in a checkpoint: until then, a change made elsewhere at the same time
+  may still come before it. While the owner's devices are away, nothing settles
+  ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md); [The policy](Policy.md)). A workspace
+  whose owner's device has not opened it since it was updated has no checkpoint yet: there, as before, a
+  change made on a device long offline can still undo one made long ago.
 - A workspace's owner, and the servers they or an admin give it to, read everything in it, files only you read
   among them; a server one of its members made their device holds it too. And all that changes your identity rests
   on the one device or server that keeps it: while a server keeps it, its admins can act as you (your recovery key

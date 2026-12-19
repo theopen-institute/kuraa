@@ -1,82 +1,125 @@
-// SPIKE (0899, R6): the policy's order settled by checkpoints in the records (checkpoints.ts). What the spike asks:
-// every device reads one order from the same records; a checkpoint closes backdating (a removed admin's operation
-// naming old parents, its ID ground lower than the removal's); a fork between the owner's devices is read one way,
-// the loser's operations placed again; a handover passes the pen; a checkpoint naming an operation not held waits.
+// The policy's order settled by checkpoints in the records (0903: checkpoints.ts, policyOrder.ts recordOrder). What is
+// promised: every device reads one order from the same records, however they came; a checkpoint closes backdating (a
+// removed admin's operation naming old parents, its ID ground lower than the removal's, lands after it); a fork between
+// the owner's devices is read one way, the loser's records placed again; a handover passes the pen; a device of the
+// owner's that is revoked cannot build a chain of its own, nor write on past its revocation; a checkpoint placing what
+// is placed already, or nothing, counts for nothing; one naming a record not held waits; the key revocations and the
+// secrets' marks are placed as they came to the owner's device, after the operations.
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { firstState } from '../src/peers/start.js';
-import { checkpoint, nextCheckpoint, settledOrder, type Checkpoint } from '../src/peers/checkpoints.js';
+import { checkpointId, checkpointsOf, readChain, nextCheckpoint, type Checkpoint } from '../src/peers/checkpoints.js';
+import { recordOrder } from '../src/peers/policyOrder.js';
+import { policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
+import type { Cut } from '../src/peers/cuts.js';
 import { joinOp } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+/** A device: its own key and the key it signs operations with. */
+interface Device { device: Key; signing: Key }
 
-/** A workspace with its genesis and start (0712) by the owner's first device, and people with devices of their own. */
+/** A workspace with its genesis by the owner's first device, and people with devices of their own. */
 function history() {
-  const keys = new Map<string, string>();
+  const persons = new Map<string, string>();
   const entries: PolicyEntry[] = [];
+  /** Every record: the devices' `signs`, the operations, and what else is made (revocations, marks, checkpoints). */
+  const records: MemberRecord[] = [];
   let pin: string | null = null;
-  const personOf = (k: string) => keys.get(k) ?? null;
-  const ctx = () => ({ workspace: WS, pin, personOf });
-  const add = (op: PolicyOp, key: Key, parents?: string[]) => {
-    const e = makeOp(WS, op, op.t === 'genesis' ? [] : (parents ?? (entries.length ? [entries[entries.length - 1]!.id] : [])), key);
+  const personOf = (k: string) => persons.get(k) ?? null;
+  const ctx = (cutKey?: (k: string) => Cut | undefined) => ({ workspace: WS, pin, personOf, cutKey });
+  let clock = 1000;
+  const at = () => ++clock;
+  const add = (op: PolicyOp, d: Device, parents?: string[]) => {
+    const e = makeOp(WS, op, op.t === 'genesis' ? [] : (parents ?? (entries.length ? [entries[entries.length - 1]!.id] : [])), d.signing);
     entries.push(e);
+    records.push(signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, at: at() }, d.device));
     return e;
   };
   const person = () => {
     const id = crypto.keyPair().publicKey.toString('hex');
-    const device = () => {
-      const k = crypto.keyPair();
-      keys.set(hex(k), id);
-      return k;
+    const device = (): Device => {
+      const d = { device: crypto.keyPair(), signing: crypto.keyPair() };
+      persons.set(hex(d.signing), id);
+      records.push(signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device));
+      return d;
     };
     return { id, key: device(), device };
   };
   const O = person();
-  const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  const start = add({ t: 'start', from: genesis.id, state: firstState(O.id) }, O.key);
-  pin = start.id;
-  const held = (list: PolicyEntry[] = entries) => new Map(list.map((e) => [e.id, e]));
-  const read = (checkpoints: Checkpoint[], list: PolicyEntry[] = entries) => settledOrder(held(list), checkpoints, ctx());
-  const judge = (order: PolicyEntry[]) => evaluateInOrder(order, ctx());
+  const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
+  pin = genesis.id;
+  /** A checkpoint record by `d`, saying `previous` and `placed`; kept among the records unless `keep` is false. */
+  const checkpoint = (previous: string | null, placed: string[], d: Device, keep = true) => {
+    const r = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(previous, placed), placed, ...(previous ? { previous } : {}), at: at() }, d.device);
+    if (keep) records.push(r);
+    return r;
+  };
+  const read = (list: MemberRecord[] = records) => recordOrder(list, WS, pin, personOf);
+  /** The next checkpoint as the order reads it, written by `d`. */
+  const next = (d: Device) => {
+    const said = nextCheckpoint(read());
+    return said ? checkpoint(said.previous, said.placed, d) : null;
+  };
+  const judge = (order: MemberRecord[]) => evaluateInOrder(order.filter((r) => r.kind === 'policy').map(policyEntry), ctx());
+  /** A revocation of a device's signing key by its person's identity (the proof not looked at here), passed on by `d`. */
+  const revokeKey = (key: string, d: Device) => {
+    const r = signRecord({ kind: 'revoke-key', workspace: WS, subject: key, person: personOf(key)!, personKey: 'ab'.repeat(32), proof: 'cd'.repeat(32), heads: [], policyHeads: entries.length ? [entries[entries.length - 1]!.id] : [], at: at() }, d.device);
+    records.push(r);
+    return r;
+  };
+  /** A mark that a secret was made (0517), by `d`, saying the policy's heads as it has them (0903). */
+  const rekey = (d: Device) => {
+    const r = signRecord({ kind: 'rekey', workspace: WS, subject: crypto.randomBytes(32).toString('hex'), policyHeads: entries.length ? [entries[entries.length - 1]!.id] : [], at: at() }, d.device);
+    records.push(r);
+    return r;
+  };
   /** Someone let in by a link of `granter`'s (admitted by their device, then their join): the admit and the join. */
-  const letIn = (granter: Key, who: { key: Key }, parents?: string[]) => {
-    const j = joinOp(WS, start.id, { signer: hex(who.key), granter, link: crypto.randomBytes(8).toString('hex'), role: 'member', once: false, issuer: hex(granter) });
-    const admit = add({ t: 'admit', link: j.link, key: hex(who.key) }, granter, parents);
+  const letIn = (granter: Device, who: { key: Device }, parents?: string[]) => {
+    const j = joinOp(WS, genesis.id, { signer: hex(who.key.signing), granter: granter.signing, link: crypto.randomBytes(8).toString('hex'), role: 'member', once: false, issuer: hex(granter.signing) });
+    const admit = add({ t: 'admit', link: j.link, key: hex(who.key.signing) }, granter, parents);
     const joined = add(j, who.key, [admit.id]);
     return { admit, joined };
   };
-  return { entries, add, person, O, genesis, start, held, read, judge, ctx, letIn };
+  const keyOf = (e: PolicyEntry) => `p:${e.id}`;
+  const keysOf = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [keyOf(x.admit), keyOf(x.joined)];
+  const ids = (c: Checkpoint[]) => c.map((x) => x.id);
+  return { entries, records, add, person, O, genesis, read, judge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
 }
+const opsOf = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy').map((r) => r.subject);
+const subject = (r: MemberRecord) => r.subject;
 
-describe('the policy settled by checkpoints (0899, R6 spike)', () => {
-  it('reads one order on every device from the same records, however they came', () => {
+describe('the policy settled by checkpoints (0903)', () => {
+  it('reads one order on every device from the same records, however they came, and a prefix of it holding less', () => {
     const h = history();
     const bo = h.person();
     h.letIn(h.O.key, bo);
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, h.O.key);
-    const c1 = nextCheckpoint(h.read([]), hex(h.O.key))!;
+    const c1 = h.next(h.O.key)!;
     const cy = h.person();
     h.letIn(h.O.key, cy);
-    const c2 = nextCheckpoint(h.read([c1]), hex(h.O.key))!;
-    expect(h.judge(h.read([c1, c2]).order).role(cy.id)).toBe('member');
-    expect(c2.previous).toBe(c1.id);
-    const reference = h.read([c1, c2]);
-    expect(reference.settled).toBe(h.entries.length);
+    const c2 = h.next(h.O.key)!;
+    expect(c2.previous).toBe(c1.subject);
+    const reference = h.read();
+    expect(h.judge(reference.order).role(cy.id)).toBe('member');
+    expect(reference.tail).toEqual([]);
     expect(reference.waitingFor).toBeNull();
-    fc.assert(fc.property(fc.shuffledSubarray(h.entries, { minLength: h.entries.length }), fc.shuffledSubarray([c1, c2], { minLength: 2 }), (list, cs) => {
-      const got = h.read(cs, list);
-      expect(got.order.map((e) => e.id)).toEqual(reference.order.map((e) => e.id));
-      expect(got.chain.map((c) => c.id)).toEqual([c1.id, c2.id]);
+    expect(reference.placed.map(subject)).toEqual(h.entries.map((e) => e.id));
+    expect(h.ids(reference.chain)).toEqual([c1.subject, c2.subject]);
+    // (Who is who comes first, as it came: the records that are placed, and what is not placed yet, in one order.)
+    const settledPart = (r: MemberRecord) => r.kind !== 'signs';
+    fc.assert(fc.property(fc.shuffledSubarray(h.records, { minLength: h.records.length }), (list) => {
+      const got = h.read(list);
+      expect(got.order.filter(settledPart).map(recordKey)).toEqual(reference.order.filter(settledPart).map(recordKey));
+      expect(h.ids(got.chain)).toEqual([c1.subject, c2.subject]);
     }));
     // Holding less: what is settled is a prefix of the whole, never another order (nothing flaps as records come).
-    fc.assert(fc.property(fc.shuffledSubarray(h.entries), (list) => {
-      const got = h.read([c1, c2], list);
-      expect(reference.order.slice(0, got.settled).map((e) => e.id)).toEqual(got.order.slice(0, got.settled).map((e) => e.id));
+    fc.assert(fc.property(fc.shuffledSubarray(h.records), (list) => {
+      const got = h.read([...list, c1, c2]);
+      expect(reference.placed.slice(0, got.placed.length).map(recordKey)).toEqual(got.placed.map(recordKey));
     }));
   });
 
@@ -88,23 +131,23 @@ describe('the policy settled by checkpoints (0899, R6 spike)', () => {
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, h.O.key);
     const cyIn = h.letIn(h.O.key, cy).joined;
     const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, h.O.key);
-    expect(h.judge(h.read([]).order).role(bo.id)).toBeNull();
-    expect(h.judge(h.read([]).order).role(cy.id)).toBe('member');
-    const c1 = nextCheckpoint(h.read([]), hex(h.O.key))!;
+    expect(h.judge(h.read().order).role(bo.id)).toBeNull();
+    expect(h.judge(h.read().order).role(cy.id)).toBe('member');
+    h.next(h.O.key);
     // Bo, out, writes as if not: an operation naming the parent the removal names, its ID ground until it is the lower.
     let forged: PolicyEntry | null = null;
     for (let k = 0; k < 400 && !forged; k++) {
-      const e = makeOp(WS, { t: 'grant', group: `team${k}`, who: cy.id, role: 'member' }, [cyIn.id], bo.key);
+      const e = makeOp(WS, { t: 'grant', group: `team${k}`, who: cy.id, role: 'member' }, [cyIn.id], bo.key.signing);
       if (e.id < out.id) forged = e;
     }
     expect(forged).not.toBeNull();
-    const all = [...h.entries, forged!];
+    const forgedRecord = signRecord({ kind: 'policy', workspace: WS, subject: forged!.id, op: forged!.op, parents: forged!.parents, signer: forged!.signer, proof: forged!.proof }, bo.key.device);
     // By the fallback order alone, it falls before the removal, and counts.
-    const alone = h.judge(linearOrder(all));
+    const alone = evaluateInOrder(linearOrder([...h.entries, forged!]), h.ctx());
     expect(alone.role(cy.id, (forged!.op as { group: string }).group)).toBe('member');
     // Under the checkpoint, it falls after, and Bo was out by then.
-    const read = h.read([c1], all);
-    expect(read.order.indexOf(forged!)).toBeGreaterThan(read.order.indexOf(out));
+    const read = h.read([...h.records, forgedRecord]);
+    expect(opsOf(read.order).indexOf(forged!.id)).toBeGreaterThan(opsOf(read.order).indexOf(out.id));
     expect(h.judge(read.order).role(cy.id, (forged!.op as { group: string }).group)).toBeNull();
   });
 
@@ -113,33 +156,34 @@ describe('the policy settled by checkpoints (0899, R6 spike)', () => {
     const phone = h.O.device();
     const bo = h.person();
     const cy = h.person();
-    const c0 = nextCheckpoint(h.read([]), hex(h.O.key))!;
+    const c0 = h.next(h.O.key)!;
     // Each of the owner's devices lets one person in, apart from the other, and writes a checkpoint from c0.
-    const boIn = h.letIn(h.O.key, bo, [h.start.id]);
-    const cyIn = h.letIn(phone, cy, [h.start.id]);
-    const ids = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [x.admit.id, x.joined.id];
-    const a = checkpoint(c0.id, ids(boIn), hex(h.O.key));
-    const b = checkpoint(c0.id, ids(cyIn), hex(phone));
-    const tie = h.read([c0, a, b]);
-    const least = a.id < b.id ? a : b;
+    const boIn = h.letIn(h.O.key, bo, [h.genesis.id]);
+    const cyIn = h.letIn(phone, cy, [h.genesis.id]);
+    const a = h.checkpoint(c0.subject, h.keysOf(boIn), h.O.key);
+    const b = h.checkpoint(c0.subject, h.keysOf(cyIn), phone);
+    const tie = h.read();
+    const least = a.subject < b.subject ? a : b;
     const lost = least === a ? cyIn : boIn;
-    expect(tie.chain.map((c) => c.id)).toEqual([c0.id, least.id]);
+    expect(h.ids(tie.chain)).toEqual([c0.subject, least.subject]);
     // The loser's operations are in the tail, and judged there: both people are in.
-    expect(tie.order.slice(tie.settled).map((e) => e.id)).toEqual(ids(lost));
+    expect(tie.tail.map(recordKey)).toEqual(h.keysOf(lost));
     expect(h.judge(tie.order).role(bo.id)).toBe('member');
     expect(h.judge(tie.order).role(cy.id)).toBe('member');
     // The next checkpoint places them: whichever device writes next continues the chain it read.
-    const c2 = nextCheckpoint(tie, hex(phone))!;
-    expect(c2.previous).toBe(least.id);
-    expect(c2.places).toEqual(ids(lost));
-    const settled = h.read([c0, a, b, c2]);
-    expect(settled.settled).toBe(h.entries.length);
+    const c2 = h.next(phone)!;
+    expect(c2.previous).toBe(least.subject);
+    expect(c2.placed).toEqual(h.keysOf(lost));
+    const settled = h.read();
+    expect(settled.tail).toEqual([]);
+    const lostIds = [lost.admit.id, lost.joined.id];
+    expect(settled.placed.map(subject)).toEqual([...h.entries.map((e) => e.id).filter((id) => !lostIds.includes(id)), ...lostIds]);
     expect(h.judge(settled.order).role(bo.id)).toBe('member');
     expect(h.judge(settled.order).role(cy.id)).toBe('member');
     // A longer chain beats a lower ID: the other side continued once is read over the least alone.
     const other = least === a ? b : a;
-    const c3 = checkpoint(other.id, ids(lost === cyIn ? boIn : cyIn), hex(phone));
-    expect(h.read([c0, a, b, c3]).chain.map((c) => c.id)).toEqual([c0.id, other.id, c3.id]);
+    const c3 = h.checkpoint(other.subject, h.keysOf(lost === cyIn ? boIn : cyIn), phone, false);
+    expect(h.ids(h.read([...h.records.filter((r) => r !== c2), c3]).chain)).toEqual([c0.subject, other.subject, c3.subject]);
   });
 
   it('passes the pen at a handover, and a stale device of the old owner cannot take it back', () => {
@@ -147,42 +191,123 @@ describe('the policy settled by checkpoints (0899, R6 spike)', () => {
     const bo = h.person();
     const oldPhone = h.O.device();
     h.letIn(h.O.key, bo);
-    const c1 = nextCheckpoint(h.read([]), hex(h.O.key))!;
+    const c1 = h.next(h.O.key)!;
     const handover = h.add({ t: 'owner', who: bo.id }, h.O.key);
     // The old owner's device places the handover: its last.
-    const c2 = nextCheckpoint(h.read([c1]), hex(h.O.key))!;
-    expect(c2.places).toEqual([handover.id]);
-    expect(h.judge(h.read([c1, c2]).order).owner).toBe(bo.id);
+    const c2 = h.next(h.O.key)!;
+    expect(c2.placed).toEqual([h.keyOf(handover)]);
+    expect(h.judge(h.read().order).owner).toBe(bo.id);
     const cy = h.person();
     const cyIn = h.letIn(bo.key, cy);
-    const places = [cyIn.admit.id, cyIn.joined.id];
+    const placed = h.keysOf(cyIn);
     // After it, only Bo's devices write: the old owner's checkpoint from c2 is not read.
-    const byOld = checkpoint(c2.id, places, hex(h.O.key));
-    expect(h.read([c1, c2, byOld]).chain.map((c) => c.id)).toEqual([c1.id, c2.id]);
-    const byNew = checkpoint(c2.id, places, hex(bo.key));
-    expect(h.read([c1, c2, byOld, byNew]).chain.map((c) => c.id)).toEqual([c1.id, c2.id, byNew.id]);
+    h.checkpoint(c2.subject, placed, h.O.key);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
+    const byNew = h.checkpoint(c2.subject, placed, bo.key);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, byNew.subject]);
     // A device of the old owner's that never saw the handover forks from c1: one checkpoint against two, it loses.
-    const stale = checkpoint(c1.id, places, hex(oldPhone));
-    expect(h.read([c1, c2, byNew, stale]).chain.map((c) => c.id)).toEqual([c1.id, c2.id, byNew.id]);
-    expect(h.judge(h.read([c1, c2, byNew, stale]).order).owner).toBe(bo.id);
+    h.checkpoint(c1.subject, placed, oldPhone);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, byNew.subject]);
+    expect(h.judge(h.read().order).owner).toBe(bo.id);
   });
 
-  it('waits where a checkpoint places an operation not held, and judges the tail meanwhile', () => {
+  it('a device of the owner’s revoked writes no more once its revocation is placed, and a chain of its own from before loses to the one that places it', () => {
+    const h = history();
+    const phone = h.O.device();
+    const bo = h.person();
+    h.letIn(h.O.key, bo);
+    const c1 = h.next(h.O.key)!;
+    // The phone, stolen: the owner revokes its key on her laptop, and the laptop places the revocation.
+    const cut = h.revokeKey(hex(phone.signing), h.O.key);
+    const c2 = h.next(h.O.key)!;
+    expect(c2.placed).toEqual([recordKey(cut)]);
+    const cy = h.person();
+    const cyIn = h.letIn(h.O.key, cy);
+    // The phone, from c2 on: not read; the laptop's, read.
+    h.checkpoint(c2.subject, h.keysOf(cyIn), phone);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
+    expect(h.read().tail.map(recordKey)).toEqual(h.keysOf(cyIn));
+    const c3 = h.next(h.O.key)!;
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
+    // From before its revocation, the phone builds a longer chain of its own, placing what it likes: with the records
+    // saying its key is cut (ctx.cutKey, as who.ts says it on every device), the laptop's shorter chain is read.
+    const dee = h.person();
+    const deeIn = h.letIn(phone, dee, [h.genesis.id]);
+    const p1 = h.checkpoint(c1.subject, [h.keyOf(deeIn.admit)], phone);
+    const p2 = h.checkpoint(p1.subject, [h.keyOf(deeIn.joined)], phone);
+    const p3 = h.checkpoint(p2.subject, h.keysOf(cyIn), phone);
+    const held = new Map(h.records.filter((r) => r.kind === 'policy' || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
+    const signingKeyOf = (device: string) => h.records.find((r) => r.kind === 'signs' && r.by === device)?.subject ?? null;
+    const cutKey = (k: string): Cut | undefined => (k === hex(phone.signing) ? { person: h.O.id, commits: null, ops: null, why: 'revoked' } : undefined);
+    const withCut = readChain(held, checkpointsOf(h.records, WS), h.ctx(cutKey), signingKeyOf);
+    expect(withCut.chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
+    // Without that word (the revocation not yet taken on a device), the longer chain would be read: the fork rule
+    // alone does not know the phone; the placed revocation is what cuts it everywhere once held.
+    const without = readChain(held, checkpointsOf(h.records, WS), h.ctx(), signingKeyOf);
+    expect(without.chain.map((c) => c.id)).toEqual([c1.subject, p1.subject, p2.subject, p3.subject]);
+  });
+
+  it('a checkpoint placing what is placed already, or nothing, or not saying its own ID, counts for nothing', () => {
     const h = history();
     const bo = h.person();
     h.letIn(h.O.key, bo);
-    const c1 = nextCheckpoint(h.read([]), hex(h.O.key))!;
-    const missing = 'ff'.repeat(32);
-    const c2 = checkpoint(c1.id, [missing], hex(h.O.key));
+    const c1 = h.next(h.O.key)!;
     const cy = h.person();
     const cyIn = h.letIn(h.O.key, cy);
-    const read = h.read([c1, c2]);
-    expect(read.chain.map((c) => c.id)).toEqual([c1.id]);
+    // Again the genesis among them: not read, the places left in the tail.
+    h.checkpoint(c1.subject, [h.keyOf(h.genesis), ...h.keysOf(cyIn)], h.O.key);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject]);
+    expect(h.read().tail.map(recordKey)).toEqual(h.keysOf(cyIn));
+    h.checkpoint(c1.subject, [], h.O.key);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject]);
+    h.records.push(signRecord({ kind: 'checkpoint', workspace: WS, subject: 'ab'.repeat(32), placed: h.keysOf(cyIn), previous: c1.subject }, h.O.key.device));
+    expect(h.ids(h.read().chain)).toEqual([c1.subject]);
+    const c2 = h.next(h.O.key)!;
+    expect(c2.placed).toEqual(h.keysOf(cyIn));
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
+  });
+
+  it('waits where a checkpoint places a record not held, and judges the tail meanwhile', () => {
+    const h = history();
+    const bo = h.person();
+    h.letIn(h.O.key, bo);
+    const c1 = h.next(h.O.key)!;
+    const missing = `p:${'ff'.repeat(32)}`;
+    h.checkpoint(c1.subject, [missing], h.O.key);
+    const cy = h.person();
+    const cyIn = h.letIn(h.O.key, cy);
+    const read = h.read();
+    expect(h.ids(read.chain)).toEqual([c1.subject]);
     expect(read.waitingFor).toBe(missing);
-    expect(read.order.slice(read.settled).map((e) => e.id)).toEqual([cyIn.admit.id, cyIn.joined.id]);
+    expect(read.tail.map(recordKey)).toEqual(h.keysOf(cyIn));
     expect(h.judge(read.order).role(cy.id)).toBe('member');
     expect(h.judge(read.order).role(bo.id)).toBe('member');
     // Nothing written on top of a chain that waits.
-    expect(nextCheckpoint(read, hex(h.O.key))).toBeNull();
+    expect(nextCheckpoint(read)).toBeNull();
+  });
+
+  it('places the key revocations and the secrets’ marks after the operations, as they came to the owner’s device, and keeps them so everywhere', () => {
+    const h = history();
+    const phone = h.O.device();
+    const bo = h.person();
+    h.letIn(h.O.key, bo);
+    // The owner revokes her phone, and a secret is made anew after it (0517): the mark after the revocation.
+    const cut = h.revokeKey(hex(phone.signing), h.O.key);
+    const mark = h.rekey(h.O.key);
+    const read = h.read();
+    expect(read.tail.map(recordKey)).toEqual([...h.entries.map(h.keyOf), recordKey(cut), recordKey(mark)]);
+    // Had the mark come first here, it would be placed before the revocation: the order is this device's, the owner's.
+    const swapped = [...h.records.filter((r) => r !== cut && r !== mark), mark, cut];
+    const tail = h.read(swapped).tail;
+    expect(tail.indexOf(mark)).toBeLessThan(tail.indexOf(cut));
+    expect(tail[tail.length - 1]).toBe(cut);
+    // Placed, the order is everyone's, however the records come.
+    const c1 = h.next(h.O.key)!;
+    expect(c1.placed!.slice(-2)).toEqual([recordKey(cut), recordKey(mark)]);
+    fc.assert(fc.property(fc.shuffledSubarray(h.records, { minLength: h.records.length }), (list) => {
+      const got = h.read(list);
+      expect(got.placed.slice(-2).map(recordKey)).toEqual([recordKey(cut), recordKey(mark)]);
+      expect(got.order.indexOf(cut)).toBeLessThan(got.order.indexOf(mark));
+    }));
   });
 });

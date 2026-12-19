@@ -5,7 +5,7 @@ area: people
 # 0899 · What the policy audit of 18 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0903](0903-the-policy-settled-by-checkpoints.md).
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md) and [0916](0916-the-removal-carries-the-secret.md).
 <!-- /made -->
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
@@ -177,11 +177,16 @@ carry; the last two follow.
   `droppedByOwner`, `Policy.waiting` and `start.ts` but `firstState` go. A workspace from before is read as one (a
   genesis followed by its followed start is the new genesis), `TRANSITION(0899, until 0.36)`. Founding again makes the
   one record. A protocol bump.
+  - *Built, 2026-12-18, in [0915](0915-the-genesis-carries-its-state.md): the genesis carries its state; a workspace
+    from before read as one, its pin carried to the start it followed; the floor at 31.*
 - **R5. The removal carries the secret (B4).** A `revoke` or `drop` that takes a device, person or server out carries
   the new secret sealed to each remaining member's box key (0702's statements name them), in the same signed
   operation, ordered with it: which secret counts is which removal counts. The `secret` and `rekey` kinds,
   `currentSecret`, `secretAnewSince`, `secretMatches` by the clock, `leftHere`, `racedHere`, `secretAnewFor` and the
   secret half of `lostHere` go; a device joining takes the secret of the last counted removal. With R4's bump.
+  - *Built, 2026-12-19, in [0916](0916-the-removal-carries-the-secret.md): the removal carries the secret, sealed to
+    each remaining device's X-Wing key; `revoke-key` records carry it too; a device sealed nothing is handed it over its
+    link; what it gives up on purpose is said there.*
 - **R6. The order decided: Autobase narrowed, or checkpoints in the records.** Two ways; the second is proposed.
   - *(a) Keep the base, as R3 leaves it:* an order and nothing else, its failure shown, mended only by the owner. Keeps
     `policyBase.ts` (307), `baseKeeper.ts` (393), the Corestore per workspace, the chain of base records, the second
@@ -207,6 +212,7 @@ carry; the last two follow.
   - *Spiked, 2026-12-18, and designed in [0903](0903-the-policy-settled-by-checkpoints.md)*, which narrows the
     settlers to the owner's devices alone (the owner: *"simpler and cleaner without clear downsides"*): the longer
     chain, then the least ID; a fork harmless; backdating closed; the build in five steps there.
+  - *Built, 2026-12-18, in 0903: Autobase gone, the chain read with the keys cut along it; what the build found is there.*
 - **R7. An operation names its person.** Each operation carries its maker's identity ID and the number of the
   statement by which the signing key is theirs (0713); `personOf` then checks the statement, not who is who as of a
   prefix. `policyInOrder`'s contexts per identity record (`contextAt`, `WHO_KINDS`) go; the cuts stay the order's, in
@@ -227,4 +233,4 @@ carry; the last two follow.
 ## Later
 
 - B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only
-  if R6 keeps the base.
+  if R6 keeps the base. *Moot: R6 replaced the base (0903); both went with it.*

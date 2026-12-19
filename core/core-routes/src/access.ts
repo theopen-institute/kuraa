@@ -125,7 +125,7 @@ export const ACCESS = {
   decline: coreRoute({ method: 'POST', path: '/api/audience/decline', body: wire<{ path: string }>(), reply: wire<FileAccess>() }),
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
   ownerReads: coreRoute({ method: 'POST', path: '/api/workspace/owner-reads', body: wire<{ on: boolean }>(), reply: wire<{ ownerReads: boolean }>() }),
-  /** A workspace founded unsealed (0914) sealed, by its owner: for good. */
+  /** An unsealed workspace (0914) sealed, by its owner: for good. */
   seal: coreRoute({ method: 'POST', path: '/api/workspace/seal', reply: wire<{ sealed: true }>() }),
   /** The workspace switched to sealed refs (0868), by its owner: once, for good. */
   sealedRefs: coreRoute({ method: 'POST', path: '/api/workspace/sealed-refs', reply: wire<{ sealedRefs: true }>() }),

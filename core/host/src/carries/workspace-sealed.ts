@@ -5,7 +5,9 @@
 // only if they then turn it on (Settings › Workspace › Permissions). Needed where the records say the workspace is not
 // sealed and this device's person owns it; carried once: sealed, it stays so. A member's device, a server's, or the
 // owner's not yet updated, leaves it as it is. Not one its owner chose to make unsealed (0914: its start says so),
-// which stays as it is until they seal it. The unsealed way stays while 0914's does.
+// which stays as it is until they seal it. Nor, since 0914 made unsealed the usual way, any workspace a person's hub
+// did not make sealed: the hub passes `unsealed` for those, and Peers.maySeal is no. So on a hub this seals nothing
+// any more; it goes with its until.
 import { carry } from './carry.js';
 
 export default carry({

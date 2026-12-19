@@ -24,6 +24,7 @@ import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
+import PrivacySection from './PrivacySection.vue';
 import MemberView from './MemberView.vue';
 import RemovalView from './RemovalView.vue';
 import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
@@ -137,23 +138,6 @@ async function switchSealedRefs() {
   }
 }
 
-/** Made unsealed by its owner's choice (0914), and theirs to seal: Seal…, for good. */
-const unsealed = computed(() => (peers.value?.enabled ? !!peers.value.people?.unsealed : false));
-const sealing = ref(false);
-async function seal() {
-  if (!(await askConfirm(S.rules.sealAsk, S.rules.sealButton))) return;
-  sealing.value = true;
-  refsError.value = null;
-  try {
-    await props.api.seal();
-  } catch (e) {
-    refsError.value = e;
-  } finally {
-    sealing.value = false;
-    await loadPeers();
-  }
-}
-
 /** Claimed (0753): People read again, this copy now the claim. */
 async function claimed() {
   claiming.value = false;
@@ -170,11 +154,13 @@ async function claimed() {
       <WorkspaceHealth v-if="health" :api="api" :facts="facts" @changed="loadHealth" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
+      <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
+      <PrivacySection :api="api" @changed="loadPeers" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
       <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's;
-           Seal… (0914), the owner's, where they made it unsealed; Duplicate… (0914), on a computer of your own. -->
-      <section v-if="mayClaim || (sealed && youOwn) || (unsealed && youOwn) || canDuplicate" class="settings-part">
+           Duplicate… (0914), on a computer of your own. Seal… is Privacy's. -->
+      <section v-if="mayClaim || (sealed && youOwn) || canDuplicate" class="settings-part">
         <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
              for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
         <div v-if="mayClaim" class="pref-row">
@@ -185,11 +171,7 @@ async function claimed() {
           <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
         </div>
         <p v-if="sealed?.sealedRefs" class="pref-hint" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
-        <!-- Seal… (0914): a workspace its owner made unsealed, sealed by their word, for good. -->
-        <div v-if="unsealed && youOwn" class="pref-row">
-          <span><button type="button" :disabled="sealing" data-testid="workspace-seal" @click="seal">{{ S.rules.seal }}</button><HelpTip :text="S.rules.sealAbout" :about="S.rules.seal" /></span>
-        </div>
-        <!-- Duplicate… (0914): its folder copied beside it, the copy a workspace of your own, unsealed if ticked. -->
+        <!-- Duplicate… (0914): its folder copied beside it, the copy a workspace of your own, sealed if ticked. -->
         <div v-if="canDuplicate" class="pref-row">
           <span><button type="button" data-testid="menu-duplicate-workspace" @click="emit('duplicate')">{{ S.menu.duplicateWorkspace }}</button><HelpTip :text="S.menu.duplicateAbout" :about="S.menu.duplicateWorkspace" /></span>
         </div>

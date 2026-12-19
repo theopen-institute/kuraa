@@ -242,29 +242,29 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     return { h, call, you, home, host };
   }
 
-  it('founds a workspace made with sealed refs chosen so (0868): its start says it, kept on the list until then', async () => {
+  it('founds a workspace made sealed on sealed refs unless said not (0868); one made with nothing said, unsealed (0914)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     const policyOf = async (id: string) => {
       const peers = laptop.host(id)?.peers as unknown as { node: { policy(): Promise<{ policy: { founded: boolean; sealed: boolean; sealedRefs: boolean } }> } } | undefined;
       return peers ? (await peers.node.policy()).policy : null;
     };
-    const chosen = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealedRefs: true }) });
-    // Sealed refs unless said not: the default for a new workspace.
+    const chosen = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealed: true }) });
+    // Nothing said: unsealed, and so no sealed refs.
     const usual = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Usual' }) });
-    const plain = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Packs', sealedRefs: false }) });
+    const plain = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Packs', sealed: true, sealedRefs: false }) });
     expect([chosen.status, plain.status]).toEqual([201, 201]);
     await until(async () => !!(await policyOf(chosen.body.workspace.id))?.founded && !!(await policyOf(plain.body.workspace.id))?.founded, 30_000, 'both to be founded');
     expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: true });
     expect(await policyOf(plain.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: false });
     await until(async () => !!(await policyOf(usual.body.workspace.id))?.founded, 30_000, 'the usual one to be founded');
-    expect(await policyOf(usual.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: true });
+    expect(await policyOf(usual.body.workspace.id)).toMatchObject({ sealed: false, sealedRefs: false });
     const list = JSON.parse(readFileSync(join(laptop.home, 'workspaces.json'), 'utf8')) as { id: string; sealedRefs?: true }[];
     expect(list.find((e) => e.id === chosen.body.workspace.id)?.sealedRefs).toBe(true);
     expect(list.find((e) => e.id === plain.body.workspace.id)?.sealedRefs).toBeUndefined();
   });
 
-  it('founds a workspace made unsealed so (0914), and a duplicate made unsealed: the start says it, no carry seals it, its owner may', async () => {
+  it('founds a workspace unsealed unless made sealed (0914), and a duplicate too: the start says it, no carry seals it, its owner may', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     type Peers = { node: { policy(): Promise<{ policy: { founded: boolean; sealed: boolean; unsealed: boolean } }>; ws: { id: string } }; maySeal(): Promise<boolean>; seal(): Promise<void> };
@@ -274,26 +274,26 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
       return peers ? (await peers.node.policy()).policy : null;
     };
     const add = (body: object) => laptop.call<{ workspace: { id: string; name: string; path: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify(body) });
-    const chosen = await add({ kind: 'new', name: 'Plain', unsealed: true });
-    const sealed = await add({ kind: 'new', name: 'Kept' });
+    const chosen = await add({ kind: 'new', name: 'Plain' });
+    const sealed = await add({ kind: 'new', name: 'Kept', sealed: true });
     expect([chosen.status, sealed.status]).toEqual([201, 201]);
     await until(async () => !!(await policyOf(chosen.body.workspace.id))?.founded && !!(await policyOf(sealed.body.workspace.id))?.founded, 30_000, 'both to be founded');
     expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: false, unsealed: true });
     expect(await policyOf(sealed.body.workspace.id)).toMatchObject({ sealed: true, unsealed: false });
     // Not the carry's to seal (0778), though this is its owner's device.
     expect(await peersOf(chosen.body.workspace.id)!.maySeal()).toBe(false);
-    const listed = () => JSON.parse(readFileSync(join(laptop.home, 'workspaces.json'), 'utf8')) as { id: string; dir: string; unsealed?: true }[];
-    expect(listed().find((e) => e.id === chosen.body.workspace.id)?.unsealed).toBe(true);
-    expect(listed().find((e) => e.id === sealed.body.workspace.id)?.unsealed).toBeUndefined();
+    const listed = () => JSON.parse(readFileSync(join(laptop.home, 'workspaces.json'), 'utf8')) as { id: string; dir: string; sealed?: true }[];
+    expect(listed().find((e) => e.id === chosen.body.workspace.id)?.sealed).toBeUndefined();
+    expect(listed().find((e) => e.id === sealed.body.workspace.id)?.sealed).toBe(true);
 
-    // Duplicate… of the sealed one, unsealed: its files and history in a folder beside it, a workspace of its own.
+    // Duplicate… of the sealed one, with nothing said, so unsealed: its files and history in a folder beside it, a workspace of its own.
     const from = listed().find((e) => e.id === sealed.body.workspace.id)!.dir;
     writeFileSync(join(from, 'note.md'), 'Kept and copied.\n');
-    const copy = await laptop.call<{ workspace: { id: string; name: string } }>(`/hub/api/workspaces/${sealed.body.workspace.id}/duplicate`, { method: 'POST', body: JSON.stringify({ unsealed: true }) });
+    const copy = await laptop.call<{ workspace: { id: string; name: string } }>(`/hub/api/workspaces/${sealed.body.workspace.id}/duplicate`, { method: 'POST', body: JSON.stringify({}) });
     expect(copy.status).toBe(201);
     expect(copy.body.workspace.name).toBe('Kept copy');
     const entry = listed().find((e) => e.id === copy.body.workspace.id)!;
-    expect(entry.unsealed).toBe(true);
+    expect(entry.sealed).toBeUndefined();
     expect(entry.dir).not.toBe(from);
     expect(readFileSync(join(entry.dir, 'note.md'), 'utf8')).toBe('Kept and copied.\n');
     // It syncs with no one until shared; shared, it is a workspace of its own, founded unsealed.
@@ -315,7 +315,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const laptop = await computer(ada, 'Laptop');
     const desktop = await computer(ada, 'Desktop');
     await desktop.you.join((await laptop.you.source())!);
-    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealedRefs: true }) });
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealed: true }) });
     expect(made.status).toBe(201);
     let offered: { id: string }[] = [];
     await until(async () => {

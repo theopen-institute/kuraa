@@ -84,7 +84,7 @@ export interface PeopleInfo {
    * experimental (0868). Absent: the owner and the servers read everything (0110).
    */
   sealed?: { ownerReads: boolean; sealedRefs?: boolean };
-  /** Unsealed by its owner's choice where it was made (0914): it stays so until the owner seals it. */
+  /** Unsealed (0914): its owner and its servers read everything; it stays so until the owner seals it. */
   unsealed?: true;
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their

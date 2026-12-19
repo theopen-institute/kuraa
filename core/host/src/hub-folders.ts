@@ -222,9 +222,9 @@ export class HubFolders {
 
   /**
    * A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`, called
-   * `name` (default: the folder's name). `unsealed` (0914): a copy made a workspace of one's own, founded unsealed.
+   * `name` (default: the folder's name). `sealed` (0914): founded sealed, once it is shared; unsealed otherwise.
    */
-  async addFolder(folder: string, init = false, name?: string, unsealed = false): Promise<HubWorkspace> {
+  async addFolder(folder: string, init = false, name?: string, sealed = false): Promise<HubWorkspace> {
     // Listed in the list's turn, opened after it (0831 R10d): the same folder added twice is one workspace, opened once.
     return this.p.whenOpen(await this.p.serial(async () => {
       this.p.mayAdd();
@@ -251,7 +251,7 @@ export class HubFolders {
       }
       const label = name?.trim() || basename(dir);
       const id = this.p.freeId(label);
-      await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(unsealed ? { unsealed: true as const } : {}) });
+      await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(sealed ? { sealed: true as const } : {}) });
       return id;
     }));
   }
@@ -259,10 +259,10 @@ export class HubFolders {
   /**
    * Open any folder on this computer as a workspace (the owner's Open a folder…).
    * A folder that is not yet a git repository is made one only if `init`; else the
-   * answer says so (409), with what the app asks before making it one. `unsealed` (0914): a copy opened as a workspace
-   * of your own (`own`) is founded unsealed, once it is shared.
+   * answer says so (409), with what the app asks before making it one. `sealed` (0914): a copy opened as a workspace
+   * of your own (`own`) is founded sealed, once it is shared; unsealed otherwise.
    */
-  async openFolder(path: unknown, init: boolean, as?: unknown, unsealed = false): Promise<HubWorkspace> {
+  async openFolder(path: unknown, init: boolean, as?: unknown, sealed = false): Promise<HubWorkspace> {
     this.p.mayOwn();
     this.p.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
@@ -283,7 +283,7 @@ export class HubFolders {
       if (followed) return followed;
       await this.copyMadeOurs(info.repoRoot, as);
     }
-    const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot, undefined, as === 'own' && unsealed);
+    const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot, undefined, as === 'own' && sealed);
     // To claim ownership of (0738, 0753): opened as this device's copy; the claim is the app's dialog's, on it.
     return added;
   }
@@ -291,9 +291,9 @@ export class HubFolders {
   /**
    * Duplicate… (0914): a workspace's folder copied beside it, once its open edits are written and committed, and the
    * copy opened as a workspace of your own (0696's `own`): its files and history, a history of its own, nothing of the
-   * workspace's sync, called `<name> copy`. `unsealed`: founded unsealed, once it is shared.
+   * workspace's sync, called `<name> copy`. `sealed`: founded sealed, once it is shared; unsealed otherwise.
    */
-  async duplicate(id: string, unsealed: boolean): Promise<HubWorkspace> {
+  async duplicate(id: string, sealed: boolean): Promise<HubWorkspace> {
     this.p.mayOwn();
     this.p.mayAdd();
     const e = this.p.table.get(id);
@@ -311,7 +311,7 @@ export class HubFolders {
       // Its history inside its folder (not kept beside it, 0700), copied with it: the copy's device and sync let go of
       // here, as Open a folder… does for a duplicate of a history kept beside.
       if ((await repositoryState(to, this.p.repositories)).kind !== 'duplicate') await makeCopyOurs(to, 'own');
-      made = await this.openFolder(to, false, 'own', unsealed);
+      made = await this.openFolder(to, false, 'own', sealed);
     } catch (err) {
       // Not made a workspace: the copy goes, with the history it was given, never one a listed folder is on.
       if (!this.p.table.entries().some((x) => sameFolder(x.dir, to))) {

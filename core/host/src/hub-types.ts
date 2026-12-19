@@ -340,10 +340,11 @@ export interface Entry {
    */
   sealedRefs?: true;
   /**
-   * Made unsealed (0914), as the person chose where it was made or copied: read as it is founded (its first sharing),
-   * its start saying so from then on (`sealed: false`).
+   * Made sealed (0914: experimental, the person's choice where it was made or copied): read as it is founded (its
+   * first sharing). Without it, nor `sealedRefs`, a workspace founded here is founded unsealed, its start saying so
+   * (`sealed: false`).
    */
-  unsealed?: true;
+  sealed?: true;
 }
 
 /**

@@ -99,7 +99,7 @@ export interface PeopleInfo {
    * reads everything too, by the workspace's rule (step 5). Absent: the owner, and the servers, read everything (0110).
    */
   sealed?: { ownerReads: boolean; sealedRefs?: boolean };
-  /** Founded unsealed by its owner's choice (0914), and not sealed since: no carry seals it, its owner may (Seal…). */
+  /** Not sealed (0914): its owner and its servers read everything; its owner may seal it (Seal…). */
   unsealed?: true;
   /**
    * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
@@ -451,7 +451,7 @@ export class Members {
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
       ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads, ...(policy.sealedRefs ? { sealedRefs: true } : {}) } } : {}),
-      ...(policy.founded && policy.unsealed ? { unsealed: true as const } : {}),
+      ...(policy.founded && !policy.sealed ? { unsealed: true as const } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);
         // Not said of yourself: it is there so others know who you are, and you know what you were called.

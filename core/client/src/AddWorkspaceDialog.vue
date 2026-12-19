@@ -48,10 +48,10 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
-// Its sealed work on refs of its own (0868, *Tried first*): chosen as it is made, on at first (2026-12-19), said experimental.
+// Made sealed (0914): its owner's choice as it is made, off at first, said experimental; unsealed otherwise.
+const sealed = ref(false);
+// A sealed one's work on refs of its own (0868, *Tried first*): on at first (2026-12-19), unticked for pack logs.
 const sealedRefs = ref(true);
-// Made unsealed (0914): its owner's choice as it is made, off at first; sealed refs are a sealed workspace's.
-const unsealed = ref(false);
 onMounted(async () => {
   void props.hub.backupOffers().catch(() => []).then((o) => {
     offers.value = o;
@@ -181,7 +181,7 @@ async function submit() {
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
         id,
-        unsealed.value ? { unsealed: true } : sealedRefs.value ? {} : { sealedRefs: false },
+        sealed.value ? { sealed: true, ...(sealedRefs.value ? {} : { sealedRefs: false }) } : {},
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -303,18 +303,21 @@ async function submit() {
           <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
         </template>
       </fieldset>
-      <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealed-refs">
+      <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealing">
+        <!-- Sealed (0914): the owner's choice as it is made, experimental; unsealed otherwise. -->
         <label class="check">
-          <input v-model="sealedRefs" type="checkbox" :disabled="busy || unsealed" data-testid="add-workspace-sealed-refs-box">
-          {{ S.addWorkspace.sealedRefs }}
+          <input v-model="sealed" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-box">
+          {{ S.addWorkspace.sealed }}
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
-        <!-- Unsealed (0914): the owner's choice as it is made; not recommended, and said so. -->
-        <label class="check">
-          <input v-model="unsealed" type="checkbox" :disabled="busy" data-testid="add-workspace-unsealed-box" @change="sealedRefs = !unsealed">
-          {{ S.addWorkspace.unsealed }}
-        </label>
-        <p class="naming-hint">{{ S.addWorkspace.unsealedAbout }}</p>
+        <p class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
+        <!-- Sealed refs (0868), a sealed workspace's: on at first. -->
+        <template v-if="sealed">
+          <label class="check">
+            <input v-model="sealedRefs" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-refs-box">
+            {{ S.addWorkspace.sealedRefs }}
+          </label>
+          <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
+        </template>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

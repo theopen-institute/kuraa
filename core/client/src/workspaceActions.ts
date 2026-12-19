@@ -148,20 +148,20 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
             : c.kind === 'duplicate'
               ? S.openFolder.copyDuplicate(c.name, c.of)
               : S.openFolder.copyListed(c.name, c.listedAs);
-        // A copy of your own may be made unsealed (0914): a box beneath, off.
-        let unsealed = false;
+        // A copy of your own may be made sealed (0914, experimental): a box beneath, off.
+        let sealed = false;
         if (c.kind === 'theirs') {
           // Someone else's (0738, 0753): opened to claim ownership of (its owner's new identity, say), or a copy of your own.
-          const chose = await askChoiceChecked(ask, S.openFolder.asClaim, S.openFolder.asOwn, S.openFolder.unsealedBox);
+          const chose = await askChoiceChecked(ask, S.openFolder.asClaim, S.openFolder.asOwn, S.openFolder.sealedBox);
           if (!chose) return;
           as = chose.chose === 'ok' ? 'claim' : 'own';
-          unsealed = as === 'own' && chose.checked;
+          sealed = as === 'own' && chose.checked;
         } else if (as === 'own') {
-          const asked = await askConfirmChecked(ask, S.openFolder.asOwn, S.openFolder.unsealedBox);
+          const asked = await askConfirmChecked(ask, S.openFolder.asOwn, S.openFolder.sealedBox);
           if (!asked.yes) return;
-          unsealed = asked.checked;
+          sealed = asked.checked;
         } else if (!(await askConfirm(ask, S.openFolder.asYours))) return;
-        answer = await hubApi.value.openFolder(c.path, false, as, unsealed);
+        answer = await hubApi.value.openFolder(c.path, false, as, sealed);
         toClaim = as === 'claim';
         if (!('workspace' in answer)) return;
       }
@@ -248,13 +248,13 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   }
 
   /**
-   * Duplicate… (0914): asked, with the box for an unsealed copy; its folder copied beside it by the host, and the copy,
+   * Duplicate… (0914): asked, with the box for a sealed copy; its folder copied beside it by the host, and the copy,
    * a workspace of your own, opened.
    */
   async function duplicateWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w) return;
-    const asked = await askConfirmChecked(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, S.openFolder.unsealedBox);
+    const asked = await askConfirmChecked(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, S.openFolder.sealedBox);
     if (!asked.yes) return;
     notice.value = { kind: 'info', text: S.app.duplicating(w.name) };
     try {

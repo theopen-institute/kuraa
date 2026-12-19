@@ -97,16 +97,16 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
-**A workspace is sealed unless its owner chose otherwise** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5;
-[0778](../decisions/0778-every-workspace-sealed-without-asking.md)): read by each file's readers alone. A new one is
-sealed from the start; one made before Kuraa 0.31.1 is sealed by its owner's device the first time the owner opens it
-there, without asking. **Unsealed** is the owner's choice as a workspace is made
-([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md), not recommended): a box, off, under
-**New workspace…**, under **Make a copy…** and under **Duplicate…** at the foot of Workspace settings. Its owner and
-its servers read everything in it, a server hands a newcomer its history in the clear, and it keeps no sealed packs;
-Permissions and an invite link to it say so. It stays unsealed (no device seals it by itself) until its owner chooses
-**Seal…**, at the foot of Workspace settings, which is for good. Update Kuraa on all your devices before making one:
-an older Kuraa on a device of the owner's would seal it. **Permissions**, first under Workspace settings, says how the workspace is read; a sealed
+**A workspace is unsealed unless its owner chose to seal it**
+([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md)): its owner and its servers can read everything
+in it, a server hands a newcomer its history in the clear, and it keeps no sealed packs. **Sealed (experimental)** is
+the owner's choice ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5): a box, off, under
+**New workspace…**, under **Make a copy…** and under **Duplicate…** at the foot of Workspace settings; or later, for
+good, **Seal (experimental)…** under Privacy. Sealed, a workspace is read by each file's readers alone. A workspace that
+is sealed already stays sealed; one made before Kuraa 0.31.1 and never sealed is no longer sealed by its owner's device
+by itself. Update Kuraa on all your devices before making a workspace: a Kuraa before this one, on a device of the
+owner's, seals a new workspace as the owner opens it there. **Privacy**, under Workspace settings, says whether the
+workspace is sealed and whether its owner can read everything, and is where the owner changes either; a sealed
 workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syncing. In a sealed workspace
 the owner reads only what names them, and the workspace's servers know who is in it, never what is in it: they keep its
 files and history without being able to read them, and members' computers merge each other's changes

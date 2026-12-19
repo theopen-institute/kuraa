@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
-import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { policyInOrder } from '../src/peers/who.js';
@@ -181,4 +181,29 @@ describe('a revocation by its own person, reaching back (0708)', () => {
     expect(has(policyInOrder([...known, ...stated, genesis!, toBo!, toCy!, revokedBy(phone, ada, relay, [h.ops[1]!.id])], WS, h.pin), cy)).toBe(true);
   });
 
+});
+
+describe('a key stated by a later key of its identity (0.34.1)', () => {
+  // Dee's identity began with one key and was rotated to her recovery key, which stated both her devices: under the
+  // log's first event no statement for them counts yet, which is not their word ending there. 0.34.0 ended it there,
+  // so a device revoked since lost all it had signed: App Testing's first admits, and the people they let in.
+  const first = crypto.keyPair();
+  const recovery = crypto.keyPair();
+  const icp = incept(first, recovery);
+  const dee: Person = { id: identityId(icp), key: recovery, events: [icp, rotate([icp], recovery, crypto.keyPair(), [])] };
+  const old = crypto.keyPair();
+  const now = crypto.keyPair();
+  const stated = [...events(dee), device(old, dee, 'Dee'), device(now, dee, 'Dee'), ...events(bo), device(boKey, bo, 'Bo')];
+
+  it('counts what a device stated by a later key signed before its revocation, as any revoked key’s', () => {
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(dee.id) }, [], now);
+    const toBo = makeOp(WS, member(bo), [genesis.id], old);
+    const p = policyInOrder([...stated, record(genesis), record(toBo), revoke(old, dee)], WS, genesis.id);
+    expect(p.counted.has(toBo.id)).toBe(true);
+    expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+    // After its revocation, nothing.
+    const toCy = makeOp(WS, member(cy), [toBo.id], old);
+    const q = policyInOrder([...stated, ...events(cy), record(genesis), record(toBo), revoke(old, dee), record(toCy)], WS, genesis.id);
+    expect(q.groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+  });
 });

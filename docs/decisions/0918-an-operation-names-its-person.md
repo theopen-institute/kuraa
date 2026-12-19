@@ -67,6 +67,13 @@ the name and refuse it: the floor is 31 already.
    (`statementFor`); `makeOp` takes `by`.
 3. *Built.* **Judging in one pass.** `policyInOrder` (who.ts) as above; `PolicyContext.personOf` and `cutKey` take the
    operation; `evaluateInOrder`'s `at` gone.
+   *Mended in 0.34.1* (2026-12-19, a copy of App Testing on the owner's phone, from its server): a key's word ended at
+   the first change of its identity's under which no statement for it counted, and so, for a key stated by a key further
+   on in the identity's log (the owner's, rotated after it began), at the log's first event, before anything it signed.
+   A key of theirs revoked since then lost everything it had ever signed, as its end fell before all of it: App Testing's
+   first admits, by a device of the owner's retired later, so the people they let in (Mateo, and one more) were no
+   one, on every device on 0.34.0. Their work waited on each new copy for a join that had happened, and would have been
+   refused once they updated. Now a key's word ends at such a change only where a statement for it counted before it.
 4. *Built.* **Said anew**: the wiki's Policy in full, step 1.
 
 ## Not decided

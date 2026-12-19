@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 138 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 150 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 151 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 56 records, 4 replaced
 - [Components and the core](#components-and-the-core): 71 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
@@ -685,7 +685,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) |
-| [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0923](0923-health-said-plainly.md) |
+| [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0923](0923-health-said-plainly.md), [0934](0934-a-testers-seventh-round.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
 | [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
@@ -819,9 +819,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md) |
 | [0919](0919-the-reactions-in-one-place.md) | The reactions in one place | done |
-| [0923](0923-health-said-plainly.md) | Health said plainly | done; changed by [0924](0924-every-health-line-said-plainly.md) |
+| [0923](0923-health-said-plainly.md) | Health said plainly | done; changed by [0924](0924-every-health-line-said-plainly.md), [0934](0934-a-testers-seventh-round.md) |
 | [0924](0924-every-health-line-said-plainly.md) | Every Health line said plainly, with what to do | done |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |
+| [0934](0934-a-testers-seventh-round.md) | A tester's seventh round: a server's name, and changes that had no effect | done |
 
 ## Hosts, hubs and servers
 
@@ -891,7 +892,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0795](0795-each-server-device-in-a-process-of-its-own.md) | Each server device in a process of its own | done |
 | [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 | [0838](0838-the-program-an-app-the-server-a-package.md) | The program an app, the server a package | done |
-| [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md) |
+| [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0934](0934-a-testers-seventh-round.md) |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress |
 | [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) | A server taken out joins again as a new device | done |
 
@@ -1005,7 +1006,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0275](0275-kuraa-on-ios-a-first-app.md) | Kuraa on iOS, a first app | done |
 | [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) | A smaller code update and a steadier shell | done |
 | [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) | Kuraa on an iPhone, and in TestFlight | done; changed by [0360](0360-every-transport-let-go-in-the-background.md) |
-| [0293](0293-an-update-that-leaves-a-server-behind.md) | The app warns before an update that leaves a server behind | done |
+| [0293](0293-an-update-that-leaves-a-server-behind.md) | The app warns before an update that leaves a server behind | done; changed by [0934](0934-a-testers-seventh-round.md) |
 | [0294](0294-the-page-at-a-phones-width.md) | The page at a phone's width | done |
 | [0296](0296-an-update-catches-up.md) | An update catches up, and shows every release's notes | done |
 | [0321](0321-the-hosts-node-only-edges-named.md) | The host's Node-only edges, named | done |

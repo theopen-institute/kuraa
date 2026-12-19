@@ -223,8 +223,14 @@ describe('a server in a workspace (0099)', () => {
         }
       };
       await until(() => hints().servers?.[device]?.protocol === PROTOCOL, 5_000, 'the server kept in the hints');
-      // Started again updating itself (--auto-update): said in its hello, and listed no more.
+      // Named anew (0856: as the server is called), said by its newest name, not by the one it had when first met,
+      // which its remote here keeps (0934).
       await stop(s);
+      const renamed = await start(dirS, null, serverKey, undefined, { deviceName: 'kuraa.example.org' } as never);
+      await until(async () => (await node.serversLeftBehind(beyond))[0]?.name === 'kuraa.example.org', 20_000, 'the server said by its new name');
+      expect((await node.identity.members()).find((m) => m.key === device)?.name).toBe('srv');
+      await stop(renamed);
+      // Started again updating itself (--auto-update): said in its hello, and listed no more.
       setUpdatesItself(true);
       await start(dirS, null, serverKey);
       await until(() => hints().servers?.[device]?.updatesItself === true, 20_000, 'the server heard updating itself');

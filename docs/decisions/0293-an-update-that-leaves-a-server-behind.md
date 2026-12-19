@@ -4,6 +4,10 @@ area: apps
 ---
 # 0293 · The app warns before an update that leaves a server behind
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0934](0934-a-testers-seventh-round.md).
+<!-- /made -->
+
 Follows [0284](0284-a-server-takes-every-release.md) (a server that updates itself takes every release), from the
 other side: the desktop app, before it updates itself ([0051](0051-the-app-updates-itself.md),
 [0127](0127-a-tauri-shell.md), [0145](0145-code-only-updates.md)).

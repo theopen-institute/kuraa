@@ -45,10 +45,11 @@ describe('a workspace’s health', () => {
       { lost: 'c'.repeat(64), won: null, why: 'refused', words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
     ] };
     expect(healthLines(facts({ rules }), NOW)).toEqual([
-      { level: 'failing', text: rules.clashes[0]!.words },
-      { level: 'failing', text: rules.clashes[1]!.words, redo: rules.clashes[1]!.lost },
+      // Each may be dismissed on this device (0934).
+      { level: 'failing', text: rules.clashes[0]!.words, dismiss: rules.clashes[0]!.lost },
+      { level: 'failing', text: rules.clashes[1]!.words, dismiss: rules.clashes[1]!.lost, redo: rules.clashes[1]!.lost },
       // A join made again is said by what it does (0923).
-      { level: 'failing', text: rules.clashes[2]!.words, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
+      { level: 'failing', text: rules.clashes[2]!.words, dismiss: rules.clashes[2]!.lost, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
     ]);
   });
 

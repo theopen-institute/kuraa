@@ -26,7 +26,8 @@ export interface HealthFacts {
 /**
  * One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: what to do about it, a button
  * (0924): the part it is told in full (People), or Add a server…, where a server is the answer and this person adds one;
- * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0876).
+ * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0876); `dismiss`: the same, its line
+ * taken away on this device (0934).
  */
 export interface HealthLine {
   level: 'delayed' | 'failing';
@@ -35,6 +36,8 @@ export interface HealthLine {
   redo?: string;
   /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
   redoWords?: string;
+  /** A change that had no effect, whose line may be dismissed on this device (0934): its ID. */
+  dismiss?: string;
 }
 
 /** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
@@ -112,7 +115,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
-  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
+  // Each may be dismissed (0934): nothing changes but that it is no longer said here.
+  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 

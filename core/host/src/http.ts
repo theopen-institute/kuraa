@@ -923,6 +923,12 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.redo(params.op));
     return peers.rules();
   }),
+  // A change that had no effect, no longer said in Health on this device (0934): its line dismissed, nothing else.
+  served(ACCESS.dismissClash, async ({ host, params }) => {
+    const peers = await host.peersForInvites();
+    await peers.dismissClash(params.op);
+    return peers.rules();
+  }),
   served(ACCESS.setRule, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const rule = 'A rule has a path and whom it names';

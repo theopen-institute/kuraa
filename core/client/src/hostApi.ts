@@ -330,6 +330,7 @@ export class HostApi {
   health() { return this.call(ACCESS.health); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.call(ACCESS.redo, { params: { op } }); }
+  dismissClash(op: string) { return this.call(ACCESS.dismissClash, { params: { op } }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
   setAudience(path: string, audience: string[] | null) { return this.call(ACCESS.audience, { body: { path, audience } }); }

@@ -174,7 +174,7 @@ describe('invites and pairing, under a policy', () => {
     // Bo's is not said: an admin may change it whoever is in the group. Cy's is, the group by what it is, not its id.
     const words = await said();
     expect(words).toHaveLength(1);
-    expect(words[0]).toBe('Someone used an invite link that lets them change things, but it didn’t go through: no device already in the workspace had accepted the link from them.');
+    expect(words[0]).toBe('Someone used an invite link that lets them change things, but it had no effect: no device already in the workspace had accepted the link from them.');
     expect(words[0]).not.toMatch(/can-change/);
   });
 });

@@ -6,7 +6,7 @@ changes: [0645]
 # 0856 · A server's device in a workspace is named as the server is
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0895](0895-a-testers-fifth-round-later-reports.md).
+> Changed by [0895](0895-a-testers-fifth-round-later-reports.md) and [0934](0934-a-testers-seventh-round.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-16); built.** It carries [0645](0645-a-servers-name-follows-the-server.md)'s

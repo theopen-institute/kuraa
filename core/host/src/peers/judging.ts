@@ -26,6 +26,12 @@ export interface PolicyContext {
    * or the change of its identity that left the key behind, is before the operation, so nothing after it counts.
    */
   cutKey?: (signingKey: string, e?: PolicyEntry) => Cut | undefined;
+  /**
+   * The handovers that are final (0936): each counted as the policy stood at the end of the checkpoint that placed it
+   * (checkpoints.ts, readChain), so it counts here whatever came to be said since of the key that signed it or of what
+   * it was judged by. One not in the order's own chain is not among them.
+   */
+  final?: ReadonlySet<string>;
 }
 
 /**
@@ -86,6 +92,16 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   let strangers = 0;
   for (const e of ops) {
     const op = e.op;
+    // A handover made final (0936): it counts as it did when its checkpoint placed it, asked nothing again. A
+    // revocation of the key that signed it, saying its maker had not seen it (0708), came after: the giver's way back,
+    // which the records cannot tell from an owner's undoing what a stolen device of theirs did.
+    if (op.t === 'owner' && ctx.final?.has(e.id)) {
+      judged.push(e);
+      counted.add(e.id);
+      if (effect(e, s.owner, s)) s.applied.push(e.id);
+      everAdmins.add(op.who);
+      continue;
+    }
     const person = ctx.personOf(e.signer, e);
     const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) {

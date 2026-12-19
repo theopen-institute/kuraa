@@ -63,8 +63,11 @@ export function checkpointsOf(records: readonly MemberRecord[], workspace: strin
  * key is; and whether the records say it is cut (revoked or left behind: a branch built by it loses, compare).
  */
 export interface ChainJudge {
-  /** The policy over the records a chain places, its keys' claims standing as it places them (`claims`, in its order). */
-  policy(placed: MemberRecord[], claims: string[]): Policy;
+  /**
+   * The policy over the records a chain places, its keys' claims standing as it places them (`claims`, in its order),
+   * and the handovers its checkpoints before made final counting (`final`, 0936).
+   */
+  policy(placed: MemberRecord[], claims: string[], final: string[]): Policy;
   /**
    * Whether a signing key is this person's, or was, by their own identity's statement for it, whatever other identity
    * claims it too (0933): the owner's device writes for the owner, and only the owner's identity makes it one.
@@ -90,7 +93,16 @@ export interface Chain {
   placed: MemberRecord[];
   /** The claims on signing keys it places (claimKey), in its order: of several identities' on one key, the first stands (who.ts, standing). */
   claims: string[];
-  /** A checkpoint after the chain's last places a record not held here (its key): the chain ends before it until it comes. */
+  /**
+   * The handovers it makes final (0936), in its order: each an `owner` operation that counted as the policy stood at
+   * the end of the checkpoint that placed it, over what the chain had placed till then and nothing after. Such a one
+   * counts for good (judging.ts), and a device that followed it reads no chain without it (`handover`, readChain).
+   */
+  final: string[];
+  /**
+   * A checkpoint after the chain's last places a record not held here (its key): the chain ends before it until it
+   * comes. With no chain making final the handover this device followed: that handover's key, until one comes.
+   */
   waitingFor: string | null;
 }
 
@@ -109,13 +121,20 @@ const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r
  * something, nothing placed already. The policy is judged again only after a checkpoint placing what could change the
  * owner, or drops a key. Its makers: the signing keys it was said with (checkpointsOf; whose each is: judge.holds;
  * whether revoked: judge.cut). A claim it places (0933) waits for no record.
+ *
+ * A handover is final (0936): an `owner` operation that counts as the policy stands at the end of the checkpoint
+ * placing it is the chain's for good (`final`), judged no more by what comes after. `handover`: the latest this device
+ * followed (it keeps it as it keeps the genesis, and an invite link names it); only a chain that makes it final is
+ * read, so a former owner's chain from before it, however long, and whatever revocation it places first, is no chain
+ * here. With none such held, no chain is read, and it waits for the handover (`waitingFor`).
  */
-export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge): Chain {
+export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge, handover: string | null = null): Chain {
   const byPrevious = new Map<string | null, Checkpoint[]>();
   for (const c of checkpoints) byPrevious.set(c.previous, [...(byPrevious.get(c.previous) ?? []), c]);
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
   // `writers`: of its signing keys, those it counts by (the owner's, cut and dropped by nothing before it).
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; writers: string[]; before: Step | null; depth: number; after: Policy | null }
+  // `final`: the handovers it places that count at its end.
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; writers: string[]; final: string[]; before: Step | null; depth: number; after: Policy | null }
   const along = <T>(s: Step | null, of: (s: Step) => T[]): T[] => {
     const parts: T[][] = [];
     for (let at = s; at; at = at.before) parts.push(of(at));
@@ -123,7 +142,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   };
   const placedOf = (s: Step | null) => along(s, (at) => at.records);
   const claimsOf = (s: Step | null) => along(s, (at) => at.claims);
-  const judged = (s: Step) => (s.after ??= judge.policy(placedOf(s), claimsOf(s)));
+  const finalOf = (s: Step | null) => along(s, (at) => at.final);
+  const judged = (s: Step) => (s.after ??= judge.policy(placedOf(s), claimsOf(s), finalOf(s.before)));
   // What the path walked so far has placed, and the signing keys its revocations have cut (each as often as cut).
   const onPath = new Set<string>();
   const cutOnPath = new Map<string, number>();
@@ -131,7 +151,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], claims: [], cuts: [], writers: [], before: null, depth: 0, after: null };
+  const root: Step = { c: null, records: [], claims: [], cuts: [], writers: [], final: [], before: null, depth: 0, after: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -161,12 +181,18 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       continue;
     }
     const placed = records as MemberRecord[];
-    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), writers: [], before: step, depth: step.depth + 1, after: null };
+    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), writers: [], final: [], before: step, depth: step.depth + 1, after: null };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
     next.writers = writersOf(c, step.c ? judged(step) : judged(next));
     if (!next.writers.length) continue;
     // The same policy after it as before, unless it places what could change who may write, or whose a key is.
     if (step.c && !next.records.some(changesWriter) && !claims.some((k) => judge.contested(k))) next.after = step.after;
+    // The handovers it places that count at its end: final from here on (0936).
+    const handovers = placed.filter((r) => r.kind === 'policy' && r.op?.t === 'owner');
+    if (handovers.length) {
+      const counted = judged(next).counted;
+      next.final = handovers.map((r) => r.subject).filter((id) => counted.has(id));
+    }
     top.went = true;
     for (const k of c.placed) onPath.add(k);
     for (const r of next.cuts) cutOnPath.set(r.subject, (cutOnPath.get(r.subject) ?? 0) + 1);
@@ -192,9 +218,11 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     if (tx !== ty) return tx ? 1 : -1;
     return y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id));
   };
-  ends.sort((a, b) => compare(a.step, b.step));
-  const best = ends[0] ?? { step: root, waitingFor: null };
-  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), claims: claimsOf(best.step), waitingFor: best.waitingFor };
+  // Only the chains that make final the handover this device followed (0936); none held: no chain, until one comes.
+  const following = handover === null ? ends : ends.filter((e) => finalOf(e.step).includes(handover));
+  following.sort((a, b) => compare(a.step, b.step));
+  const best = following[0] ?? { step: root, waitingFor: handover === null ? null : `p:${handover}` };
+  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), claims: claimsOf(best.step), final: finalOf(best.step), waitingFor: best.waitingFor };
 }
 
 function compareIds(a: string[], b: string[]): number {

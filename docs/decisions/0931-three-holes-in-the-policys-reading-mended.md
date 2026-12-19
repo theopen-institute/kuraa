@@ -64,7 +64,8 @@ On this Mac's workspaces, read with this and with main: no difference.
   before reads a chain shorter than one with this does (step 1, where a fake revocation is on record), or longer
   (step 3), and counts a join this refuses (step 2, where an admin of the workspace named another group). None is on
   record in any workspace at hand. The plan's later steps change more; recommended: one bump for them all.
-  *Settled by the owner (2026-12-19): one bump for every step of the plan, made with the last of them.*
+  *Settled by the owner (2026-12-19): one bump for every step of the plan, made with the last of them: 32, with
+  [0936](0936-a-handover-is-final.md), the oldest still synced with too.*
 
 ## Later
 
@@ -81,9 +82,9 @@ On this Mac's workspaces, read with this and with main: no difference.
   there is a shorter way back, which no chain is needed for: the giver's identity revokes the key that signed the
   handover, by a device of theirs, as having seen the genesis alone (0708), and the handover counts for nothing
   wherever it was placed. That is what takes back a stolen device's handover, and the records do not tell the two
-  apart. Not built until the owner settles which a handover is: final, a stolen owner's device then mended only by
-  claiming the workspace again (0753); or the giver's to take back, as now. Both said as tests that fail
-  (`policy-holes.test.ts`).*
+  apart. Which a handover is was the owner's to settle: final, a stolen owner's device then mended only by
+  claiming the workspace again (0753); or the giver's to take back.* *Done in
+  [0936](0936-a-handover-is-final.md): the owner chose final.*
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's
   *Later*). The owner's to settle, for the operations from before 0.34 that name no one. *Done in
   [0933](0933-a-keys-first-claim-stands.md): the owner chose the checkpoints placing each claim, the first standing,

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-342 not decided and 445 left for later, in 371 records.
+346 not decided and 445 left for later, in 372 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 111
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2129,7 +2129,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0931-three-holes-in-the-policys-reading-mended.md#later)):
 
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
-- A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their handover count for nothing.
 
 ### [0933](0933-a-keys-first-claim-stands.md) A key's first claim stands
 
@@ -2153,6 +2152,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What a device keeps (the third limit): Letting go of operations passed over, the plan's first thought, does not hold as it is: the owner's device places everything it holds in a checkpoint, junk too, and a checkpoint…
 - Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+
+### [0936](0936-a-handover-is-final.md) A handover is final
+
+*Not decided* ([Not decided](0936-a-handover-is-final.md#not-decided)):
+
+- A device that never followed the handover: reads by the rules as they were: of two chains, first the one with no checkpoint by a key since revoked, then the longer.
+- A copy of a workspace made from your settings or a backup (0376, 0445) is not handed the handover followed: it takes it from the records your own device gives it, as it reads them first.
+- A handover followed in error (the first chain a device read was the wrong one) is kept: joining again by a link from the right one is the way out.
+- The protocol is 32, and nothing older is synced with (`PROTOCOL`, `MIN_PROTOCOL`): the one bump the owner settled for the plan's steps (0931), made here with the last of them decided.
+
+*Later* ([Later](0936-a-handover-is-final.md#later)):
+
+- More than 500 records between a stolen device's handover and the revocation in one tail would put them in two checkpoints, and make it final: the owner's device should place a key's revocation with what it cuts.
 
 ## Hosts, hubs and servers
 

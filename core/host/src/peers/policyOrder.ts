@@ -45,6 +45,11 @@ export interface SettledRecords {
    */
   claims: string[];
   /**
+   * The handovers the chain makes final (0936; readChain), in its order: what the policy is worked out with
+   * (policyInOrder's `final`), and the last of them what this device keeps as followed (Identity).
+   */
+  final: string[];
+  /**
    * What is held and not placed, in the order the next checkpoint would place it: a statement for each claim on a
    * signing key not placed, as they came here, then the records of the placed kinds.
    */
@@ -74,15 +79,19 @@ export interface SettledRecords {
  * its changes after it, go after the last operation its person's own revocations of those keys had seen, where each of
  * those keys has one, else last (0806): first, it would cut what those keys ever did, a recovered identity's founding
  * and every server and person its old devices let in among it. Each record once. No checkpoint counts without a `pin`.
- * `judge`: what reads the chain, for a test whose records say no one's (else the records', judgeFor).
+ * `judge`: what reads the chain, for a test whose records say no one's (else the records', judgeFor). `handover`: the
+ * latest handover this device followed (0936): only a chain that makes it final is read.
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge, handover: string | null = null): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace, signingKeyOf(mine)) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin)) : { chain: [], owner: null, placed: [], claims: [], waitingFor: null };
-  return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, waitingFor: read.waitingFor };
+  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), handover) : { chain: [], owner: null, placed: [], claims: [], final: [], waitingFor: null };
+  return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, final: read.final, waitingFor: read.waitingFor };
 }
+
+/** The policy as an order read makes it (who.ts, policyInOrder), its chain's handovers final (0936). */
+export const policyRead = (read: Pick<SettledRecords, 'order' | 'final'>, workspace: string, pin: string | null): Policy => policyInOrder(read.order, workspace, pin, read.final);
 
 /**
  * The records in the one order, `placed` settled in its order (recordOrder, after reading the chain), and the tail.
@@ -204,7 +213,7 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
   const holds = (key: string, person: string) => personOfKey(view(key, person), key) === person;
   const unplaced = mine.filter((r) => !PLACED_KINDS.has(r.kind));
   return {
-    policy: (placed, claims) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin),
+    policy: (placed, claims, final) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin, final),
     holds,
     cut: (key) => [...(by(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
     contested: (claim) => (by(claimOf(claim)?.key ?? '')?.size ?? 0) > 1,

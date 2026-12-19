@@ -8,8 +8,7 @@ import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey,
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { policyInOrder } from '../src/peers/who.js';
-import { recordOrder } from '../src/peers/policyOrder.js';
+import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { evaluate, joinOp, newSpace } from './policyOf.js';
@@ -56,8 +55,14 @@ function workspace() {
     records.push(record(e, d));
     return e;
   };
-  const read = () => recordOrder(records, WS, genesis.id);
-  const policy = () => policyInOrder(read().order, WS, genesis.id);
+  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0936).
+  let followed: string | null = null;
+  const read = () => {
+    const r = recordOrder(records, WS, genesis.id, undefined, followed);
+    followed = r.final.at(-1) ?? followed;
+    return r;
+  };
+  const policy = () => policyRead(read(), WS, genesis.id);
   /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0934, naming no signing key. */
   const settle = (d: Device, before = false) => {
     const said = nextCheckpoint(read());
@@ -76,10 +81,14 @@ function checkpoint(said: { previous: string | null; placed: string[] }, d: Devi
   return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), ...signed, at: at() }, d.device);
 }
 
-// What the audit found and 0931 leaves for records of their own (its *Later*): each says what should hold, and fails
-// until it does (`it.fails`: mended, it passes as a plain `it`).
-describe('holes still open (0931, Later)', () => {
-  it.fails('a handover is final: a former owner’s longer chain from the genesis, never placing it, does not make them owner again', () => {
+/** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
+const revocation = (w: ReturnType<typeof workspace>, key: Key, by: Device, heads: string[]) =>
+  signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(key)), w.ada.key, 'identity'), policyHeads: heads, at: at() }, by.device);
+
+// A handover that counted when a checkpoint placed it counts for good, and a device that followed it reads no chain
+// without it (0936): what the audit found of handovers, in 0931's *Later*.
+describe('a handover is final (0936)', () => {
+  it('a former owner’s longer chain from the genesis, never placing it, does not make them owner again', () => {
     const w = workspace();
     const bo = person();
     const bos = device();
@@ -102,26 +111,77 @@ describe('holes still open (0931, Later)', () => {
       previous = c.subject;
     }
     expect(w.policy().owner).toBe(bo.id);
+    // A device that joined by a link naming the handover reads the same; one that never followed it, the longer chain.
+    const handover = w.read().final.at(-1)!;
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id, undefined, handover), WS, w.genesis.id).owner).toBe(bo.id);
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(w.ada.id);
   });
 
-  // The giver's own way back: their identity revokes the key that signed the handover, passed on by another of
-  // their devices as having seen the genesis alone, and the handover is cut as unseen (0708). The records
-  // cannot tell this from an owner undoing what a stolen device did.
-  it.fails('a handover is final: the giver revoking the key that signed it, as having seen the genesis alone, does not make them owner again', () => {
+  /** Ada's workspace handed to Bo by her laptop, each step settled, Bo's device settling after; her phone a device of hers too. */
+  function handedOver() {
     const w = workspace();
     const phone = device();
     const bo = person();
     const bos = device();
     w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
     w.op(member(bo), w.laptop);
-    w.settle(w.laptop);
-    w.op({ t: 'owner', who: bo.id }, w.laptop);
+    const first = w.settle(w.laptop)!;
+    const handover = w.op({ t: 'owner', who: bo.id }, w.laptop);
     w.settle(w.laptop);
     w.op(member(person()), bos);
     w.settle(bos);
+    return { w, phone, bo, bos, first, handover };
+  }
+
+  // The giver's own way back: their identity revokes the key that signed the handover, passed on by another of
+  // their devices as having seen the genesis alone, and the handover would be cut as unseen (0708). The records
+  // cannot tell this from an owner undoing what a stolen device did.
+  it('the giver revoking the key that signed it, as having seen the genesis alone, does not make them owner again', () => {
+    const { w, phone, bo, handover } = handedOver();
     expect(w.policy().owner).toBe(bo.id);
-    w.records.push(signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.laptop.signing), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(w.laptop.signing)), w.ada.key, 'identity'), policyHeads: [w.genesis.id], at: at() }, phone.device));
+    expect(w.read().final).toEqual([handover.id]);
+    w.records.push(revocation(w, w.laptop.signing, phone, [w.genesis.id]));
+    const p = w.policy();
+    expect(p.owner).toBe(bo.id);
+    expect(p.counted.has(handover.id)).toBe(true);
+    // Whoever the new owner let in since is in still: their word goes on counting.
+    expect(w.read().chain.length).toBe(3);
+  });
+
+  it('nor does a chain of the giver’s from before it, placing that revocation first: no chain to a device that followed the handover', () => {
+    const { w, phone, bo, first, handover } = handedOver();
     expect(w.policy().owner).toBe(bo.id);
+    const cut = revocation(w, w.laptop.signing, phone, [w.genesis.id]);
+    w.records.push(cut, checkpoint({ previous: first.subject, placed: [recordKey(cut), `p:${handover.id}`] }, phone));
+    // The chain that made the handover final was written by the key now revoked, and so loses to the other wherever
+    // no handover is asked for: a device that never followed it reads the giver as owner (what a link's naming it mends).
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(w.ada.id);
+    expect(w.policy().owner).toBe(bo.id);
+    expect(w.read().chain.length).toBe(3);
+  });
+
+  it('a handover a stolen device of the owner’s made, placed with the revocation that had not seen it, is not final', () => {
+    const w = workspace();
+    const phone = device();
+    const mal = person();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
+    w.settle(w.laptop);
+    w.op(member(mal), w.laptop);
+    w.op({ t: 'owner', who: mal.id }, w.laptop);
+    w.records.push(revocation(w, w.laptop.signing, phone, [w.genesis.id]));
+    w.settle(phone);
+    expect(w.read().chain.length).toBe(2);
+    expect(w.read().final).toEqual([]);
+    expect(w.policy().owner).toBe(w.ada.id);
+  });
+
+  it('with no chain held that makes the handover followed final, none is read, and it waits for the handover', () => {
+    const { w } = handedOver();
+    const other = 'ee'.repeat(32);
+    const read = recordOrder(w.records, WS, w.genesis.id, undefined, other);
+    expect(read.chain).toEqual([]);
+    expect(read.waitingFor).toBe(`p:${other}`);
+    expect(nextCheckpoint(read)).toBeNull();
   });
 });
 

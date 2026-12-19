@@ -130,6 +130,13 @@ names the signing key it is said with and carries that key's signature
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
   beside the one that places its revocation: a branch with a checkpoint by a key since revoked loses to one
   without, whatever its length, and whoever else's key says the same checkpoints beside it.
+- **A handover is final** ([0936](../decisions/0936-a-handover-is-final.md)). A handover that counts as the policy
+  stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
+  undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
+  followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
+  so a former owner's chain from before it, however long, is no chain there. The cost: a handover made on a stolen
+  device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
+  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

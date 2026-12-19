@@ -23,8 +23,9 @@ if (at >= 0 && !against) throw new Error('usage: policy-replay [--against <git r
 
 interface Reader {
   readRecord(v: unknown): unknown;
-  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[] };
-  policyInOrder(order: unknown[], workspace: string, pin: string | null): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
+  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final?: string[] };
+  /** `final`: the handovers the chain made final (0936); a version from before takes none. */
+  policyInOrder(order: unknown[], workspace: string, pin: string | null, final?: string[]): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
 }
 
 async function readerAt(src: string): Promise<Reader> {
@@ -68,7 +69,7 @@ interface Reading { members: Map<string, string>; owner: string | null; counted:
 function readWith(r: Reader, raw: unknown[], workspace: string, pin: string | null): Reading {
   const records = raw.map((v) => r.readRecord(v)).filter((x) => !!x);
   const read = r.recordOrder(records, workspace, pin);
-  const p = r.policyInOrder(read.order, workspace, pin);
+  const p = r.policyInOrder(read.order, workspace, pin, read.final);
   const passedOver = new Map<string, number>();
   for (const why of p.passedOver?.values() ?? []) passedOver.set(why, (passedOver.get(why) ?? 0) + 1);
   return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0 };

@@ -420,9 +420,10 @@ export function statementsOn(list: readonly MemberRecord[], ids: Map<string, Ide
  * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
  * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
  * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
- * in the order (policyOrder.ts) and so cuts nothing.
+ * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0936;
+ * recordOrder's `final`), which count whatever is said since of the keys that signed them.
  */
-export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
+export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = []): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   const list = order.filter((r) => r.workspace === workspace);
@@ -471,6 +472,7 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
   const ctx: PolicyContext = {
     workspace,
     pin,
+    ...(final.length ? { final: new Set(final) } : {}),
     personOf: (key, e) => {
       if (e?.person === undefined) return personOfKey(w, key);
       return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;

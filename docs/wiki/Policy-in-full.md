@@ -74,7 +74,10 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    apart are simply one after the other, and what comes later never changes how one before it was
    judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
    genesis names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
-   owner, or from that person themselves.
+   owner, or from that person themselves. One exception, a handover made final
+   ([0936](../decisions/0936-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
+   the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
+   so no revocation that comes after, saying its maker had not seen it, undoes it.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).

@@ -31,10 +31,10 @@ import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { recordOrder, type SettledRecords } from './policyOrder.js';
+import { policyRead, recordOrder, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -138,6 +138,7 @@ export class Identity {
       deviceKey: () => this.deviceKey(),
       deviceName: () => this.deviceName(),
       pin: () => this.pin(),
+      handover: () => this.handover(),
       policy: (list) => this.policy(list),
       records: () => this.records(),
       who: (list) => this.who(list),
@@ -312,7 +313,7 @@ export class Identity {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
     // Worked out once for the same records (the policy is worked out from them): asked for at every hello.
-    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.followed ?? ''}\0${this.listKey(records)}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const policy = await this.policy(records);
     const value = this.devicesBy(records, policy, ws?.id ?? '', this.orderOf(records, ws?.id ?? '', await this.pin()).claims);
@@ -337,7 +338,7 @@ export class Identity {
     // Under the genesis the link names (a workspace from before has none: it is founded again first, 0078).
     const pin = await this.pin();
     const read = this.orderOf(records, workspace, pin);
-    const policy = policyInOrder(read.order, workspace, pin);
+    const policy = policyRead(read, workspace, pin);
     if (!policy.founded) return new Set();
     // `people`: people's devices only, not servers' (0099: a device joining takes its first copy from a person's).
     return new Set([...this.devicesBy(records, policy, workspace, read.claims).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
@@ -374,7 +375,7 @@ export class Identity {
     // As policy() works it out: in the one order (recordOrder).
     const pin = await this.pin();
     const read = this.orderOf(all, ws.id, pin);
-    const policy = policyInOrder(read.order, ws.id, pin);
+    const policy = policyRead(read, ws.id, pin);
     if (!this.devicesBy(all, policy, ws.id, read.claims).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
@@ -438,8 +439,9 @@ export class Identity {
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
     const pin = await this.pin();
-    const read = this.orderOf(records, workspace, pin);
-    return new Set(this.devicesBy(records, policyInOrder(read.order, workspace, pin), workspace, read.claims).in.keys());
+    // Another workspace's records: no handover of this one's is asked of them.
+    const read = this.orderOf(records, workspace, pin, null);
+    return new Set(this.devicesBy(records, policyRead(read, workspace, pin), workspace, read.claims).in.keys());
   }
 
   /** Let go of the remotes of devices that are not in (0112): a server's (remotes.ts). */
@@ -790,8 +792,38 @@ export class Identity {
   // The policy (policy.ts, 0066) -----------------------------------------------
 
   /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
-  pin(): Promise<string | null> {
-    return this.settings.pin();
+  async pin(): Promise<string | null> {
+    // With it, the latest handover this device followed (0936), which the order is read by (orderOf): every reader of
+    // the order asks the pin first, so both are of the same moment.
+    const [pin, handover] = await Promise.all([this.settings.pin(), this.settings.handover()]);
+    this.followed = pin ? handover : null;
+    return pin;
+  }
+
+  /**
+   * The latest handover of the workspace this device followed (0936): named by the link it joined by, or made final
+   * by the chain it read. Only a chain that makes it final is read here (readChain), as only a policy from the genesis
+   * pinned counts. As last read from the settings (pin).
+   */
+  private followed: string | null = null;
+
+  /** The latest handover followed, as kept; null: none yet. */
+  async handover(): Promise<string | null> {
+    return (await this.pin()) ? this.followed : null;
+  }
+
+  /** Keep the handover a link, or the device this workspace was copied from, names as the latest (join.ts). */
+  async setHandover(handover: string): Promise<void> {
+    await this.settings.setHandover(handover);
+    this.followed = handover;
+  }
+
+  /** The chain read makes a later handover final than the one kept: followed from here on (0936). */
+  private async follow(read: SettledRecords): Promise<void> {
+    const last = read.final.at(-1);
+    if (!last || last === this.followed) return;
+    this.log?.(`peers: the workspace was handed over (${last.slice(0, 8)}): only a chain of checkpoints with that handover is read from here on`);
+    await this.setHandover(last);
   }
 
   /** Keep the genesis this device trusts: made or founded here, or named by the link it joined by (pin). */
@@ -850,6 +882,8 @@ export class Identity {
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
+      await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
+      this.followed = null;
       await rm(this.inviting.linksFile, { force: true });
     });
   }
@@ -875,14 +909,19 @@ export class Identity {
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
     // In the one order the records themselves say (0903, recordOrder): the chain of checkpoints, then what is not placed yet.
     // The same records as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
-    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}`;
+    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.followed ?? ''}\0${this.listKey(records)}`;
     if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${this.followed ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) {
       this.policyMemo = { ...this.policyMemo, asked };
       return this.policyMemo.policy;
     }
-    const policy = Promise.resolve().then(() => policyInOrder(this.orderOf(records, ws?.id ?? '', pin).order, ws?.id ?? '', pin));
+    const policy = Promise.resolve().then(async () => {
+      const read = this.orderOf(records, ws?.id ?? '', pin);
+      // This device's own records (not a list another device sent): a later handover made final is followed.
+      if (!list) await this.follow(read).catch(() => undefined);
+      return policyRead(read, ws?.id ?? '', pin);
+    });
     this.policyMemo = { key, asked, policy };
     // Kept as read, and said where the same records read differently before (an update: reading.ts); never in its way.
     void policy.then((p) => this.readings.note(key, p)).then((r) => {
@@ -902,10 +941,10 @@ export class Identity {
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
   /** The records in the one order, as recordOrder reads them: worked out once for the same records. */
-  private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
-    const key = `${workspace}\0${pin ?? ''}\0${this.listKey(records)}`;
+  private orderOf(records: MemberRecord[], workspace: string, pin: string | null, handover: string | null = pin ? this.followed : null): SettledRecords {
+    const key = `${workspace}\0${pin ?? ''}\0${handover ?? ''}\0${this.listKey(records)}`;
     if (this.orderMemo?.key === key) return this.orderMemo.value;
-    const value = recordOrder(records, workspace, pin);
+    const value = recordOrder(records, workspace, pin, undefined, handover);
     this.orderMemo = { key, value };
     return value;
   }
@@ -921,7 +960,9 @@ export class Identity {
   async settled(): Promise<SettledRecords> {
     const ws = await this.workspace();
     const records = await this.records();
-    return this.orderOf(records, ws?.id ?? '', await this.pin());
+    const read = this.orderOf(records, ws?.id ?? '', await this.pin());
+    await this.follow(read).catch(() => undefined);
+    return read;
   }
 
   /** The policy operations on record in this workspace, by ID. */

@@ -534,6 +534,10 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   // busy machine the file was gone but the step not yet done, and the Undo asked for meanwhile was not taken).
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
   await expect(page.getByTestId('notice')).toContainText('Redone:');
+  // Nothing open now: the blank document, which takes the cursor as it opens where nothing has the focus (0303, 0139).
+  // Once it is open (its view, with its empty title, there; the cursor taken, if at all, a tick on), so that it does not
+  // take it as Undo is chosen, which would then be the blank text's (WebKit on CI, v0.34.1's candidate).
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('');
   await command('core:undo', 'undo');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);

@@ -886,7 +886,10 @@ describe('a server in a workspace (0099)', () => {
     const said: (CopyCount | undefined)[] = [];
     const asking = setInterval(() => void (boHost.host.awaitingHistory && said.push(boHost.host.historyWait?.came)), 5);
     await until(() => read(dirB, 'notes.md') === NOTES && read(dirB, 'later.md') !== null, 45_000, 'the workspace’s history on Bo’s device, by the chains and the key in the link').catch((e: Error) => {
-      throw new Error(`${e.message}; Bo's device said:\n${onBo.filter((m) => /key|lockbox|sealed|history|space|chain/i.test(m)).slice(-40).join('\n')}`);
+      // Nothing of its keys or history said (v0.34.1's candidate, once): all it said, as whether it reached the
+      // restarted server at all is then the question.
+      const about = onBo.filter((m) => /key|lockbox|sealed|history|space|chain/i.test(m));
+      throw new Error(`${e.message}; Bo's device said${about.length ? '' : ' (nothing of keys or history, so all of it)'}:\n${(about.length ? about : onBo).slice(-40).join('\n')}`);
     }).finally(() => {
       clearInterval(asking);
       got.mockRestore();

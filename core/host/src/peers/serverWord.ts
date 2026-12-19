@@ -86,7 +86,7 @@ export class ServerWord {
    * itself, and whose protocols do not meet the release's (0121). A server never heard
    * from since this release is not known, and not listed. Each by the server's name as People says it (0856, 0895), its
    * newest device's: not its remote's, which is the name its device had when this one first met it, and never follows
-   * it (0934).
+   * it (0937).
    */
   async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
     const members = await this.ctx.identity.members();

@@ -19,7 +19,7 @@ export const D = {
     readyDetail: 'Restart now, or it installs when Kuraa next starts.',
     /** A release held for servers it would leave behind (0293). */
     held: (version: string) => `Kuraa ${version} is out.`,
-    /** Each server once, by its name, with the workspaces it holds here (0934): "the server kuraa.example.org (Notes and Book)". */
+    /** Each server once, by its name, with the workspaces it holds here (0937): "the server kuraa.example.org (Notes and Book)". */
     heldDetail: (servers: readonly { server: string; workspace: string }[]) => {
       const by = new Map<string, string[]>();
       for (const s of servers) if (!by.get(s.server)?.includes(s.workspace)) by.set(s.server, [...(by.get(s.server) ?? []), s.workspace]);

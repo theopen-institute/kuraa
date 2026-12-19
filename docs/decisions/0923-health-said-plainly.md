@@ -6,7 +6,7 @@ changes: [0078, 0504, 0744, 0754, 0876]
 # 0923 · Health said plainly
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0924](0924-every-health-line-said-plainly.md) and [0934](0934-a-testers-seventh-round.md).
+> Changed by [0924](0924-every-health-line-said-plainly.md) and [0937](0937-a-testers-seventh-round.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-19), from Health as it showed on one of their workspaces; built.** *"These

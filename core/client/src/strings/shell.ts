@@ -168,7 +168,7 @@ export const shellStrings = {
     restartToUpdate: 'Restart now',
     /**
      * An update held, as it would leave servers behind (0293): each server once, by its name, with the workspaces it
-     * holds here (0934): "the server kuraa.example.org (Notes and Book)".
+     * holds here (0937): "the server kuraa.example.org (Notes and Book)".
      */
     updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
       const by = new Map<string, string[]>();

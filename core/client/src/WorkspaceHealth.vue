@@ -32,7 +32,7 @@ async function redo(lost: string) {
   }
 }
 
-/** A change that had no effect, its line no longer shown on this device (0934): nothing else changes. */
+/** A change that had no effect, its line no longer shown on this device (0937): nothing else changes. */
 async function dismiss(lost: string) {
   busy.value = true;
   error.value = null;

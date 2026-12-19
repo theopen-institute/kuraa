@@ -141,7 +141,7 @@ export const ACCESS = {
   rules: coreRoute({ method: 'GET', path: '/api/rules', reply: wire<RulesInfo>() }),
   /** A clash's losing change made again, on purpose, after both (0078). */
   redo: coreRoute({ method: 'POST', path: '/api/clashes/:op/redo', params: { op: '[0-9a-f]{64}' }, reply: wire<RulesInfo>() }),
-  /** A change that had no effect no longer said in Health, on this device (0934). */
+  /** A change that had no effect no longer said in Health, on this device (0937). */
   dismissClash: coreRoute({ method: 'POST', path: '/api/clashes/:op/dismiss', params: { op: '[0-9a-f]{64}' }, reply: wire<RulesInfo>() }),
   /** Who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
   setRule: coreRoute({ method: 'POST', path: '/api/rules', body: wire<{ path: string; by: Whom }>(), reply: wire<RulesInfo>() }),

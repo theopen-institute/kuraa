@@ -41,7 +41,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     // What it would have done holds now anyway (0883): nothing to say, nor to make again.
     if (holdsNow(policy, lost.op, lostBy)) continue;
     // Refused where it fell in the one order (0504): said with when, that it changed nothing, and why, as nothing else
-    // explains it (0934); and what to do first, where making it again would change nothing yet.
+    // explains it (0937); and what to do first, where making it again would change nothing yet.
     const redo = mayRedo(policy, lost.op, lostBy, me, c.refused);
     const when = madeAt(c.lost);
     const first = redo ? null : firstDo(policy, c.refused, lost.op, me);
@@ -62,7 +62,7 @@ function day(ms: number): string {
 }
 
 /**
- * What to do before a change that had no effect can be made (0934), where what stopped it holds still: someone put in a
+ * What to do before a change that had no effect can be made (0937), where what stopped it holds still: someone put in a
  * group, or made an admin, who is not in the workspace is invited first. Null where there is nothing to do first.
  */
 function firstDo(policy: Policy, r: Refusal | undefined, op: PolicyOp, me: string | null): string | null {
@@ -71,7 +71,7 @@ function firstDo(policy: Policy, r: Refusal | undefined, op: PolicyOp, me: strin
 }
 
 /**
- * Why a change asked for now would have no effect, so it was not made (0934: tried before it is made): as the line for
+ * Why a change asked for now would have no effect, so it was not made (0937: tried before it is made): as the line for
  * a change that did not count says it, of now rather than of then.
  */
 export function notCountedWords(r: Refusal | undefined, op: PolicyOp, names: Map<string, string>, me: string | null): string {
@@ -140,7 +140,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
   }
 }
 
-/** Why a change was refused where it fell in the one order (0504), after "but it had no effect:", in plain words (0923, 0934). */
+/** Why a change was refused where it fell in the one order (0504), after "but it had no effect:", in plain words (0923, 0937). */
 function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null, me: string | null, name: (id: string | null) => string): string {
   const maker = name(lostBy);
   const was = (n: string) => (n === 'you' ? 'were' : 'was');
@@ -187,7 +187,7 @@ function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | n
   if (refused === 'theOwner' || refused === 'aServer' || refused === 'alreadyDone' || refused === 'badLink' || refused === 'other') return false;
   if (op.t === 'revoke' && !policy.role(op.who, op.group)) return false;
   if (op.t === 'grant' && policy.role(op.who, op.group) === op.role) return false;
-  // Refused as whom it put in was not in the workspace (0934): made again, it would be refused again while they are not.
+  // Refused as whom it put in was not in the workspace (0937): made again, it would be refused again while they are not.
   if (refused === 'notMember' && op.t === 'grant' && policy.role(op.who) === null) return false;
   const admin = policy.isAdmin(me);
   switch (op.t) {

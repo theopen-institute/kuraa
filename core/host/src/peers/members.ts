@@ -665,7 +665,7 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  /** A change refused, as its person reads it: one tried and not made, as it would have no effect, with why (0934). */
+  /** A change refused, as its person reads it: one tried and not made, as it would have no effect, with why (0937). */
   private async notAllowed(e: unknown): Promise<NotAllowed> {
     if (!(e instanceof NotCounted)) return new NotAllowed((e as Error).message);
     const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));

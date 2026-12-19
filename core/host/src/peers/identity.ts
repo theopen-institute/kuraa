@@ -224,7 +224,7 @@ export class Identity {
     });
   }
 
-  /** Changes that had no effect whose lines are dismissed on this device (0934: config.ts). */
+  /** Changes that had no effect whose lines are dismissed on this device (0937: config.ts). */
   dismissedClashes(): Promise<string[]> {
     return this.settings.dismissedClashes();
   }
@@ -387,7 +387,7 @@ export class Identity {
   }
 
   /**
-   * A policy operation tried before it is made (0934): its record signed and judged with the rest, as policy() would
+   * A policy operation tried before it is made (0937): its record signed and judged with the rest, as policy() would
    * judge it once kept, but neither kept nor remembered as a reading. Whether it would count, and if not why.
    */
   async tryPolicy(subject: string, extra: Decided): Promise<{ counts: boolean; refused?: Refusal }> {

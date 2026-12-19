@@ -15,7 +15,7 @@ import type { Who } from './who.js';
 export const BLOCKED_HERE = 'This computer is blocked in this workspace, so nothing it does counts here';
 
 /**
- * A change a person asked for that would not count where it falls (0934), so it was not made: tried first, as one made
+ * A change a person asked for that would not count where it falls (0937), so it was not made: tried first, as one made
  * and refused would stay on record, and say once more that it did not count (a Make it again pressed twice, twice).
  */
 export class NotCounted extends Error {
@@ -36,7 +36,7 @@ export interface PolicyMakingContext {
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Promise<Who>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<MemberRecord>;
-  /** Whether an operation would count, judged with the rest, without keeping it (0934: Identity.tryPolicy). */
+  /** Whether an operation would count, judged with the rest, without keeping it (0937: Identity.tryPolicy). */
   tryPolicy(subject: string, extra: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<{ counts: boolean; refused?: Refusal }>;
   /** The secret the removal of `outgoing` devices carries (0916, workspaceSecret.ts); null where none goes out. */
   sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
@@ -61,7 +61,7 @@ export class PolicyMaking {
     const by = await this.statementFor(key.publicKey.toString('hex'));
     const e = makeOp(ws.id, op, parents, key, by);
     const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
-    // `mustCount`: what a person asked for is tried first (0934), and not made where it would not count.
+    // `mustCount`: what a person asked for is tried first (0937), and not made where it would not count.
     if (o.mustCount) {
       const tried = await this.ctx.tryPolicy(e.id, record);
       if (!tried.counts) throw new NotCounted(op, tried.refused);

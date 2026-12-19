@@ -245,7 +245,7 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.genesis', genesis));
   }
 
-  /** Changes that had no effect whose lines Health no longer shows here (0934): dismissed on this device, by their IDs. */
+  /** Changes that had no effect whose lines Health no longer shows here (0937): dismissed on this device, by their IDs. */
   async dismissedClashes(): Promise<string[]> {
     return this.getAll('kuraa.dismissedclashes');
   }

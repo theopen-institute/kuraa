@@ -630,7 +630,7 @@ export class PathRules {
         entries: [...entries].map(([who, role]) => ({ who, role, name: who.startsWith('group:') ? who.slice(6) : names.get(who) ?? null })),
       })),
       // Everyone sees them (every device holds the operations anyway); admins may make the one that lost again (0078).
-      // Each said with the day it was made (0934); none dismissed here.
+      // Each said with the day it was made (0937); none dismissed here.
       clashes: await this.clashes(policy, names, me, shown),
       // The owner's: what their file list leaves out (0687), to open from here.
       ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
@@ -638,7 +638,7 @@ export class PathRules {
     };
   }
 
-  /** Changes that had no effect, in words (clashes.ts), with the day each was made; those dismissed on this device left out (0934). */
+  /** Changes that had no effect, in words (clashes.ts), with the day each was made; those dismissed on this device left out (0937). */
   private async clashes(policy: Policy, names: Map<string, string>, me: string | null, shown: (key: string) => string | null): Promise<ClashInfo[]> {
     const id = this.node.identity;
     const ws = await id.workspace();

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0078, 0293, 0856, 0923]
 ---
-# 0934 · A tester's seventh round: a server's name, and changes that had no effect
+# 0937 · A tester's seventh round: a server's name, and changes that had no effect
 
 **Status: asked for by the owner (2026-12-19), from the two reports of 19 December; built.** *"Build both fixes, and add
 Dismiss too. The message is also completely unclear. Be clearer about what it actually means."*

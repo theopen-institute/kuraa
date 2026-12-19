@@ -224,7 +224,7 @@ describe('a server in a workspace (0099)', () => {
       };
       await until(() => hints().servers?.[device]?.protocol === PROTOCOL, 5_000, 'the server kept in the hints');
       // Named anew (0856: as the server is called), said by its newest name, not by the one it had when first met,
-      // which its remote here keeps (0934).
+      // which its remote here keeps (0937).
       await stop(s);
       const renamed = await start(dirS, null, serverKey, undefined, { deviceName: 'kuraa.example.org' } as never);
       await until(async () => (await node.serversLeftBehind(beyond))[0]?.name === 'kuraa.example.org', 20_000, 'the server said by its new name');

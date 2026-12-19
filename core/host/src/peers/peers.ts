@@ -1019,7 +1019,7 @@ export class Peers {
     return this.members.redo(op);
   }
 
-  /** A change that had no effect no longer said in Health, on this device (0934). */
+  /** A change that had no effect no longer said in Health, on this device (0937). */
   dismissClash(op: string): Promise<void> {
     return this.node.identity.dismissClash(op);
   }

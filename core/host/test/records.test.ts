@@ -411,7 +411,7 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     await expect(id.redo('ab'.repeat(32), myKey, [])).rejects.toThrow('No such change');
   });
 
-  it('a change that would have no effect is not made, and says why; its line offers Make it again only once it would count (0934)', async () => {
+  it('a change that would have no effect is not made, and says why; its line offers Make it again only once it would count (0937)', async () => {
     const { id } = repo();
     const { ws, me, myKey } = await founded(id);
     // Bo is known here (his identity, his device), but not in the workspace.

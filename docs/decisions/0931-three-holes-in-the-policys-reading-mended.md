@@ -64,6 +64,7 @@ On this Mac's workspaces, read with this and with main: no difference.
   before reads a chain shorter than one with this does (step 1, where a fake revocation is on record), or longer
   (step 3), and counts a join this refuses (step 2, where an admin of the workspace named another group). None is on
   record in any workspace at hand. The plan's later steps change more; recommended: one bump for them all.
+  *Settled by the owner (2026-12-19): one bump for every step of the plan, made with the last of them.*
 
 ## Later
 

@@ -30,4 +30,5 @@ main: no difference.
 
 ## Not decided
 
-- Its protocol number: with 0931's, one bump for the plan's steps.
+- Its protocol number: with 0931's, one bump for the plan's steps. *Settled by the owner (2026-12-19): one bump for
+  every step, as [0931](0931-three-holes-in-the-policys-reading-mended.md) says.*

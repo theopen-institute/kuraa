@@ -312,7 +312,7 @@ export const settingsStrings = {
     title: 'Send a report',
     holds: 'This device’s logs and the app’s errors. They name your workspaces, files and devices, never what they say.',
     what: 'What happened? (optional)',
-    nowhere: 'No server is set to send to: Save as file… and send it yourself, or set one in Settings › You › Reports.',
+    nowhere: 'No server set: save it as a file to send yourself.',
     send: 'Send',
     save: 'Save as file…',
     sent: message('Sent to {to}. Its code is {id}.', 'to', 'id'),

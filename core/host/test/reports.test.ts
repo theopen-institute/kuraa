@@ -1,6 +1,6 @@
 // Reports (0933): a device's logs made into a report, packed and sealed to an inbox's key, and opened there; the hub's
 // sent by themselves, each day and after an unexpected stop, only where its person turned that on.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +15,6 @@ const temp = () => {
   return d;
 };
 afterEach(() => {
-  vi.useRealTimers();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -83,7 +82,7 @@ describe('a report', () => {
 });
 
 describe('the hub’s reports', () => {
-  function hub(o: { daily: boolean; to?: string; stops?: boolean }) {
+  function hub(o: { daily: boolean; to?: string; stops?: boolean; now?: () => number }) {
     const d = temp();
     const log = join(d, 'kuraa.log');
     writeFileSync(log, 'a line\n');
@@ -92,37 +91,38 @@ describe('the hub’s reports', () => {
     const you = { read: async () => ({ reportsTo: o.to ?? 'kuraa.example.org', reportsDaily: o.daily }) };
     const reports = new HubReports({
       logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: () => you as never,
-      deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f,
+      deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
     });
     return { d, reports, box, said };
   }
 
   it('sends one after an unexpected stop, then one a day, where its person turned it on', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
-    const h = hub({ daily: true });
-    // Started and never stopped: as if Kuraa ended unexpectedly.
-    writeFileSync(join(h.d, 'reports.json'), JSON.stringify({ running: true, sent: Date.now() }));
+    let now = Date.parse('2026-12-19T10:00:00Z');
+    const h = hub({ daily: true, now: () => now });
+    // Started and never stopped: as if Kuraa ended unexpectedly, the day's sent an hour before.
+    writeFileSync(join(h.d, 'reports.json'), JSON.stringify({ running: true, sent: now - 60 * 60_000 }));
     await h.reports.start();
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
-    await vi.waitFor(() => expect(h.box.got.map((r) => r.why)).toEqual(['stopped']));
+    await Promise.all([h.reports.sendDue(), h.reports.sendDue()]);
+    expect(h.box.got.map((r) => r.why)).toEqual(['stopped']);
     expect(h.box.got[0]!.logs[0]!.text).toBe('a line\n');
     // Not again within the day; then the day's.
-    await vi.advanceTimersByTimeAsync(10 * 60 * 60_000);
+    now += 10 * 60 * 60_000;
+    await h.reports.sendDue();
     expect(h.box.got).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(15 * 60 * 60_000);
-    await vi.waitFor(() => expect(h.box.got.map((r) => r.why)).toEqual(['stopped', 'daily']));
+    now += 15 * 60 * 60_000;
+    await h.reports.sendDue();
+    await h.reports.sendDue();
+    expect(h.box.got.map((r) => r.why)).toEqual(['stopped', 'daily']);
     await h.reports.stop();
     expect(JSON.parse(readFileSync(join(h.d, 'reports.json'), 'utf8')).running).toBe(false);
   });
 
   it('sends nothing by itself unless turned on, and sends what is asked', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
     const h = hub({ daily: false });
     writeFileSync(join(h.d, 'reports.json'), JSON.stringify({ running: true }));
     await h.reports.start();
-    await vi.advanceTimersByTimeAsync(26 * 60 * 60_000);
+    await h.reports.sendDue();
     expect(h.box.got).toHaveLength(0);
-    vi.useRealTimers();
     expect(await h.reports.send({ what: 'It froze.', console: ['[warn] slow'] })).toEqual({ to: 'kuraa.example.org', id: 'r1' });
     expect(h.box.got[0]).toMatchObject({ why: 'asked', what: 'It froze.', console: ['[warn] slow'], device: { name: 'Laptop', release: '0.34.1' } });
     const file = JSON.parse((await h.reports.asFile({})).toString('utf8')) as Report;

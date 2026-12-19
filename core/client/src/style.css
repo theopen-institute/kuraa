@@ -833,6 +833,11 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 
 /* New file and Rename: the title, and the filename made from it. */
 .modal.naming { width: min(460px, 92vw); }
+/* Send a report… (0933). */
+.modal.send-report { width: min(460px, 92vw); }
+.send-report-what { display: grid; gap: var(--sp-4); font-size: var(--fs-13); color: var(--muted); }
+.send-report-what textarea { font: inherit; font-size: var(--fs-14); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); resize: vertical; }
+.send-report-sent { margin: 0; }
 .modal.add-images { width: min(560px, 94vw); max-height: min(720px, 90vh); grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .add-images-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-14); overflow: auto; min-height: 0; }
 .add-image { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-14); align-items: start; }

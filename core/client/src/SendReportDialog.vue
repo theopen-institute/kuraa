@@ -58,20 +58,20 @@ async function save(): Promise<void> {
 
 <template>
   <ModalDialog labelledby="report-title" @escape="emit('done')" @backdrop="emit('done')">
-    <form class="modal naming" data-testid="send-report" @submit.prevent="send">
+    <form class="modal send-report" data-testid="send-report" @submit.prevent="send">
       <h2 id="report-title">{{ S.reports.title }}<HelpTip :text="S.reports.holds" :about="S.reports.title" /></h2>
       <template v-if="sent">
-        <p data-testid="report-sent">{{ S.reports.sent(sent.to, sent.id) }}</p>
+        <p class="send-report-sent" data-testid="report-sent">{{ S.reports.sent(sent.to, sent.id) }}</p>
         <div class="modal-actions">
           <button type="button" class="primary" @click="emit('done')">{{ S.common.done }}</button>
         </div>
       </template>
       <template v-else>
-        <label class="field">
+        <label class="send-report-what">
           <span>{{ S.reports.what }}</span>
           <textarea v-model="what" v-focus rows="4" maxlength="2000" data-testid="report-what" />
         </label>
-        <p v-if="!to" class="pref-hint">{{ S.reports.nowhere }}</p>
+        <p v-if="!to" class="naming-hint">{{ S.reports.nowhere }}</p>
         <p v-if="error" class="naming-error" role="alert" data-testid="report-error">{{ error }}</p>
         <div class="modal-actions">
           <button type="button" @click="emit('done')">{{ S.common.cancel }}</button>

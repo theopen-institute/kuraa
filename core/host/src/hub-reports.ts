@@ -30,7 +30,9 @@ export interface HubReportsPort {
   list(): HubWorkspace[];
   version(): string | null;
   log(m: string): void;
+  /** Tests': how reports are sent, and the time now. */
   fetch?: typeof fetch;
+  now?: () => number;
 }
 
 /** What is kept of reports: whether Kuraa is running (set as it starts, unset as it stops), and when one was last sent by itself. */
@@ -50,8 +52,14 @@ export class HubReports {
   private first: ReturnType<typeof setTimeout> | undefined;
   /** Whether Kuraa stopped unexpectedly before this start, its report not sent yet. */
   private stoppedBefore = false;
+  /** A look under way (a report being sent): the next waits for none, so none is sent twice. */
+  private looking = false;
 
   constructor(private readonly p: HubReportsPort) {}
+
+  private now(): number {
+    return this.p.now?.() ?? Date.now();
+  }
 
   private get file(): string {
     return join(dirname(this.p.personFile), 'reports.json');
@@ -76,9 +84,9 @@ export class HubReports {
       this.stoppedBefore = (await this.kept()).running === true;
       await this.keep({ running: true });
     }
-    this.first = setTimeout(() => void this.look(), FIRST_LOOK_MS);
+    this.first = setTimeout(() => void this.sendDue(), FIRST_LOOK_MS);
     this.first.unref?.();
-    this.timer = setInterval(() => void this.look(), LOOK_MS);
+    this.timer = setInterval(() => void this.sendDue(), LOOK_MS);
     this.timer.unref?.();
   }
 
@@ -95,16 +103,26 @@ export class HubReports {
     return { to: reportsOrigin(you?.reportsTo ?? ''), daily: you?.reportsDaily === true };
   }
 
-  /** Sends what is due, where its person turned it on: the report of an unexpected stop, or the day's. */
-  private async look(): Promise<void> {
+  /** Sends what is due, where its person turned it on: the report of an unexpected stop, or the day's. One look at a time. */
+  async sendDue(): Promise<void> {
+    if (this.looking) return;
+    this.looking = true;
+    try {
+      await this.lookNow();
+    } finally {
+      this.looking = false;
+    }
+  }
+
+  private async lookNow(): Promise<void> {
     const s = await this.settings();
     if (!s.daily || !s.to) return;
-    const why: ReportWhy | null = this.stoppedBefore ? 'stopped' : Date.now() - ((await this.kept()).sent ?? 0) >= DAY_MS ? 'daily' : null;
+    const why: ReportWhy | null = this.stoppedBefore ? 'stopped' : this.now() - ((await this.kept()).sent ?? 0) >= DAY_MS ? 'daily' : null;
     if (!why) return;
     try {
       const { id } = await sendReport(s.to, await packReport(await this.make(why, {})), this.p.fetch);
       this.stoppedBefore = false;
-      await this.keep({ sent: Date.now() });
+      await this.keep({ sent: this.now() });
       this.p.log(`reports: ${why === 'stopped' ? 'a report of the unexpected stop' : 'the day’s report'} sent to ${new URL(s.to).host} (${id})`);
     } catch (e) {
       this.p.log(`reports: not sent to ${new URL(s.to).host}: ${(e as Error).message}`);

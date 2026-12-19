@@ -48,10 +48,12 @@ describe('what keeps a workspace from syncing', () => {
   });
 
   it('says a device on a Kuraa it does not sync with, once', () => {
-    const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' })];
+    const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'sync.example.org', server: true, kuraa: 'older' })];
     expect(syncTrouble(peers(ds), [], NOW)).toEqual([
-      expect.stringMatching(/^Ada.*phone.* runs an older Kuraa/),
-      'desk runs a newer Kuraa: the two do not sync until this one is updated.',
+      expect.stringMatching(/^Ada.*phone.* runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there\.$/),
+      'desk runs a newer version of Kuraa, so this device can’t sync with it until you update Kuraa here.',
+      // A server, as one (0922): whose it is to update.
+      'The server sync.example.org runs an older version of Kuraa, so this device can’t sync with it until whoever runs the server updates it.',
     ]);
   });
 

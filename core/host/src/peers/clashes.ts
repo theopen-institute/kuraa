@@ -1,7 +1,8 @@
 // Clashes in words (0078): changes to the policy that did not count where they
-// fell in the order (0504), each said with why ("You took Dee out: it did not
-// count, as they were already out"), for Settings › Workspace, with whether this
-// person may make the one that lost again.
+// fell in the order (0504), each said in plain words with why ("You took Dee out,
+// but it didn't go through: they had already left the workspace."), for Settings ›
+// Workspace's Health, with whether this person may make the one that lost again,
+// and what doing so does (0922).
 import { CHANGERS } from './changers.js';
 import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
@@ -15,6 +16,8 @@ export interface ClashInfo {
   words: string;
   /** Whether this person may make the change that lost again, after both. */
   redo: boolean;
+  /** What making it again does, where it is not the same change (a join made again is a grant of its place: 0922). */
+  redoWords?: string;
 }
 
 /** How many clashes are listed, the latest first. */
@@ -28,7 +31,7 @@ const SHOWN = 20;
 export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null): Promise<ClashInfo[]> {
   const at = new Map(policy.judged.map((id, i) => [id, i]));
   const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
-  const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? `${id.slice(0, 8)}…`);
+  const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
   const out: ClashInfo[] = [];
   for (const c of list) {
     if (out.length >= SHOWN) break;
@@ -38,13 +41,22 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     // What it would have done holds now anyway (0883): nothing to say, nor to make again.
     if (holdsNow(policy, lost.op, lostBy)) continue;
     // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
-    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}`;
-    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo: mayRedo(policy, lost.op, lostBy, me, c.refused) });
+    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}, but it didn’t go through: ${refusedWhy(c.refused, lost.op, lostBy, me, name)}.`;
+    const redo = mayRedo(policy, lost.op, lostBy, me, c.refused);
+    const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
+    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo, ...(again ? { redoWords: again } : {}) });
   }
   return out;
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A sentence's first word capitalised where it is one of ours ("you", "someone"), never a person's name as they wrote it. */
+const cap = (s: string) => (s === 'you' || s.startsWith('someone') ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** A join made again (0922): a grant of its place to whoever joined, said as what it gives them. */
+function joinAgain(group: string, who: string): string {
+  if (isChangers(group)) return who === 'you' ? 'Let yourself change things' : `Let ${who} change things`;
+  return group === WORKSPACE ? `Let ${who} in` : `Put ${who} in ${group}`;
+}
 
 /**
  * Whether what a refused change would have done holds now anyway (0883): made again, or by another (a join that
@@ -71,7 +83,7 @@ function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
 const isChangers = (g: string) => g === CHANGERS || (g.startsWith(`${CHANGERS}-`) && /^\d+$/.test(g.slice(CHANGERS.length + 1)));
 
 /** A group as people read it: the one the app makes for who may change the workspace (0729) by what it is, not its id. */
-const groupWord = (g: string) => (isChangers(g) ? 'those who may change it' : g);
+const groupWord = (g: string) => (isChangers(g) ? 'those who can change things' : g);
 const inGroup = (g: string) => (g === WORKSPACE ? '' : ` of ${groupWord(g)}`);
 
 /** What a change did, after its maker's name: "took Bo out of team". */
@@ -79,9 +91,10 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
   const who = (w: string) => (w.startsWith('group:') ? `the group ${w.slice(6)}` : name(w));
   const at = (p: string) => (p === '' ? 'everything' : path(p) ?? 'a private file');
   switch (op.t) {
-    case 'grant': return op.role === 'admin' ? `made ${who(op.who)} an admin${inGroup(op.group)}` : op.group === WORKSPACE ? `made ${who(op.who)} a member` : `put ${who(op.who)} in ${groupWord(op.group)}`;
-    case 'revoke': return op.who === by ? `left${op.group === WORKSPACE ? ' the workspace' : ` ${groupWord(op.group)}`}` : `took ${who(op.who)} out${op.group === WORKSPACE ? '' : ` of ${groupWord(op.group)}`}`;
-    case 'join': return isChangers(op.group) ? 'joined by an invite link to change it' : `joined${op.group === WORKSPACE ? '' : ` ${op.group}`} by an invite link`;
+    case 'grant': return op.role === 'admin' ? `made ${who(op.who)} an admin${inGroup(op.group)}` : op.group === WORKSPACE ? `made ${who(op.who)} a member` : isChangers(op.group) ? `let ${who(op.who)} change things` : `put ${who(op.who)} in ${op.group}`;
+    case 'revoke': return isChangers(op.group) ? (op.who === by ? 'stopped changing things' : `stopped ${who(op.who)} changing things`) : op.who === by ? `left${op.group === WORKSPACE ? ' the workspace' : ` ${op.group}`}` : `took ${who(op.who)} out${op.group === WORKSPACE ? '' : ` of ${op.group}`}`;
+    // A join by a link that lets its people change things (0729) is not a joining of anything they see: said by what it gives.
+    case 'join': return isChangers(op.group) ? `used an invite link that lets ${by && name(by) === 'you' ? 'you' : 'them'} change things` : op.group === WORKSPACE ? 'used an invite link to join the workspace' : `used an invite link to join ${op.group}`;
     case 'owner': return `gave the owner’s role to ${who(op.who)}`;
     case 'rule': return `said who may change ${at(op.path)}`;
     case 'perm': return op.read && !op.write ? `said who reads ${at(op.path)}` : `said who may change ${at(op.path)}`;
@@ -96,42 +109,43 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
   }
 }
 
-/** Why a change was refused where it fell in the one order (0504), after "it did not count, as". */
+/** Why a change was refused where it fell in the one order (0504), after "but it didn’t go through:", in plain words (0922). */
 function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null, me: string | null, name: (id: string | null) => string): string {
   const maker = name(lostBy);
   const was = (n: string) => (n === 'you' ? 'were' : 'was');
   // Whom it was about, said once already in the change's own words: "you" or "they".
   const about = op.t === 'grant' || op.t === 'revoke' || op.t === 'owner' ? (op.who === me ? 'you' : 'they') : null;
-  const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink') && op.group !== WORKSPACE ? groupWord(op.group) : null;
+  const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink' || op.t === 'join') && op.group !== WORKSPACE ? groupWord(op.group) : null;
   switch (r) {
-    case 'droppedKey': return op.t === 'join' ? 'the computer the invite link was made on had been removed' : 'the computer it was made on had been removed';
-    case 'notIn': return `${maker} ${was(maker)} not in the workspace by then`;
-    case 'notAdmin': return `${maker} ${was(maker)} not an admin${group ? ` of ${group}` : ''} by then`;
+    case 'droppedKey': return op.t === 'join' ? 'the device the invite link was made on had been removed from the workspace' : 'the device it was made on had been removed from the workspace';
+    case 'notIn': return `${maker} ${was(maker)} not in the workspace at the time`;
+    case 'notAdmin': return `${maker} ${was(maker)} not an admin${group ? ` of ${group}` : ''} at the time`;
     case 'ownersOnly':
       switch (op.t) {
-        case 'owner': return 'only the owner hands on the owner’s role';
-        case 'sealed': return 'only the owner seals the workspace';
-        case 'sealed-refs': return 'only the owner switches the workspace to sealed refs';
-        case 'owner-reads': return 'only the owner says whether the owner reads everything';
-        case 'drop': return 'only the owner removes an admin’s computer, or a server’s';
-        case 'grant': case 'revoke': return 'only the owner makes and unmakes admins, and takes out a server';
-        default: return 'only the owner can make it';
+        case 'owner': return 'only the owner can hand on the owner’s role';
+        case 'sealed': return 'only the owner can seal the workspace';
+        case 'sealed-refs': return 'only the owner can switch the workspace to sealed refs';
+        case 'owner-reads': return 'only the owner can say whether the owner reads everything';
+        case 'drop': return 'only the owner can remove an admin’s device, or a server';
+        case 'grant': case 'revoke': return 'only the owner can make or unmake admins, or take out a server';
+        default: return 'only the owner can make that change';
       }
-    case 'wasAdmin': return about === 'you' ? 'you had been an admin, so only the owner, or you yourself, could make it' : `${about ? 'they' : 'whoever it was about'} had been an admin, so only the owner, or they themselves, could make it`;
-    case 'theOwner': return op.t === 'grant' ? 'the owner stays an admin' : op.t === 'revoke' && op.who === lostBy ? 'the owner hands on the role before leaving' : 'the owner is not taken out';
-    case 'alreadyOut': return op.t === 'revoke' && op.who === lostBy ? `${maker} had already left` : `${about ?? 'they'} were already ${group ? `not in ${group}` : 'out'}`;
+    case 'wasAdmin': return about === 'you' ? 'you have been an admin, so only the owner, or you yourself, can change that' : `${about ? 'they have' : 'whoever it was about has'} been an admin, so only the owner, or they themselves, can change that`;
+    case 'theOwner': return op.t === 'grant' ? 'the owner is always an admin' : op.t === 'revoke' && op.who === lostBy ? 'the owner has to hand on the role before leaving' : 'the owner can’t be taken out';
+    case 'alreadyOut': return op.t === 'revoke' && op.who === lostBy ? `${maker} had already left` : `${about ?? 'they'} ${group ? `were already not in ${group}` : 'had already left the workspace'}`;
     case 'notMember': return `${about ?? 'they'} were not in the workspace`;
-    case 'aServer': return 'a server is in no group';
+    case 'aServer': return 'a server can’t be put in a group';
     case 'unlinked': return 'the invite link had been revoked';
-    case 'linkUsed': return 'the invite link was for one person, and had been used';
-    case 'notLetIn': return 'no one in the workspace had let them in by the link';
-    case 'badLink': return 'the invite link was not a valid one';
-    case 'linkMaker': return op.t === 'join' && op.role === 'admin' ? 'only the owner’s invite links make admins' : 'whoever made the invite link was not an admin by then';
-    case 'takenOut': return 'they had been taken out, and come back by an invite link for them alone, or by an admin’s adding them';
-    case 'groupLink': return 'a group’s invite link lets in to the group only someone already in the workspace';
-    case 'alreadyDone': return op.t === 'drop' ? 'that computer had already been removed' : 'it had already been done';
-    case 'notTheirs': return `it was not ${maker === 'you' ? 'yours' : 'theirs'} to change`;
-    default: return `${maker} could not make it at that point, after the changes before it`;
+    case 'linkUsed': return 'the invite link was for one person, and had already been used';
+    case 'notLetIn': return 'no device already in the workspace had accepted the link from them';
+    case 'badLink': return 'the invite link wasn’t a valid one';
+    case 'linkMaker': return op.t === 'join' && op.role === 'admin' ? 'only the owner’s invite links can make admins' : 'whoever made the invite link was no longer an admin';
+    case 'takenOut': return 'they had been taken out of the workspace, and can come back only by an invite link made for them alone, or by an admin adding them';
+    case 'groupLink': return 'a group’s invite link only adds people who are already in the workspace';
+    case 'noGroup': return group && op.t === 'join' && isChangers(op.group) ? 'it arrived before the workspace had its list of who can change things' : `it arrived before ${group ?? 'that group'} existed`;
+    case 'alreadyDone': return op.t === 'drop' ? 'that device had already been removed' : 'it had already been done';
+    case 'notTheirs': return `it wasn’t ${maker === 'you' ? 'yours' : 'theirs'} to change`;
+    default: return 'Kuraa couldn’t apply it at the point it arrived, after the changes made before it';
   }
 }
 

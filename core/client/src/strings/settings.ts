@@ -313,8 +313,7 @@ export const settingsStrings = {
     proposed: 'Something in People is yours to decide.',
     recordsFast: message('{day, plural, one {# record was} other {# records were}} made in the last day, more than in the whole week before ({week}). Records are kept for good and copied to every device, so this is worth looking into.', 'day', 'week'),
     see: 'See People',
-    notCarried: message('Not brought up to this version of Kuraa: {what} ({why}). It is tried again each time the workspace opens.', 'what', 'why'),
-    carried: message('Brought up to this version of Kuraa since it started: {what}.', 'what'),
+    notCarried: message('Kuraa couldn’t finish updating this workspace for this version: {what} ({why}). It tries again each time the workspace opens.', 'what', 'why'),
     /** 0868, step 6: a whole sealed copy that does not hold the whole history, another's or this device's own. */
     sealedRefused: message('{name}’s full copy of the history, read here at {at}, is missing a part ({why}), so this device reads no more of it. Their device needs its history mended before it sends another; your files here are as they were.', 'name', 'at', 'why'),
     sealedNotWritten: message('This device’s full copy of the history, made at {at}, was missing a part ({why}), so it was not sent and this device’s changes are not being carried. Its history needs mending first; your files are as they were.', 'at', 'why'),

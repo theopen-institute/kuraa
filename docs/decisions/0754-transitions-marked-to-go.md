@@ -4,6 +4,10 @@ area: process
 ---
 # 0754 · Transitions kept apart, and marked
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0922](0922-health-said-plainly.md).
+<!-- /made -->
+
 Kuraa is a prototype, used by few, and every device updates within days. Some code exists only to carry devices from
 one version to the next: a record read in its old form, a key made again, a statement asked for once, a workspace begun
 again. Until now such code was written where the rest is, and said so in words ("one from before 0713"); nothing found

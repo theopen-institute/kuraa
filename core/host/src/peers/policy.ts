@@ -133,12 +133,13 @@ export interface Clash {
  *   by which no device in the workspace let them in, not signed as it should be, or whose maker could not give it;
  * - takenOut: a join by a link for anyone, by someone taken out by another and not put back since (0702, M13);
  * - groupLink: a join by a group admin's link, for a group, by someone not in the workspace (0702, M14);
+ * - noGroup: a join by a link to a group not made yet where it falls in the order (0922);
  * - alreadyDone: a computer removed, or a file unpublished, already;
  * - notTheirs: a space or a publication not its maker's to change;
  * - other: none of these (a malformed operation, say).
  */
 export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'wasAdmin' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
-  | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'takenOut' | 'groupLink' | 'alreadyDone' | 'notTheirs' | 'other';
+  | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'takenOut' | 'groupLink' | 'noGroup' | 'alreadyDone' | 'notTheirs' | 'other';
 
 export const WORKSPACE = 'workspace';
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');

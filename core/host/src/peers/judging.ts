@@ -355,7 +355,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // A link that makes admins of the workspace, only the owner's (0070).
       if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return 'linkMaker';
       if (!granter || !now.isAdmin(granter, op.group)) return 'linkMaker';
-      if (!s.groups.has(op.group)) return 'other';
+      // A link to a group not made yet where the join falls in the order (0922: said as such, not as anything else).
+      if (!s.groups.has(op.group)) return 'noGroup';
       // A group's link, from an admin of the group alone, admits to the group only someone in the workspace (0702, M14).
       if (op.group !== WORKSPACE && !ws.has(by) && !now.isAdmin(granter)) return 'groupLink';
       return used ? 'linkUsed' : null;

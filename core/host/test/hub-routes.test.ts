@@ -67,6 +67,8 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['PUT', '/hub/api/past-versions', 'owner'],
   ['POST', '/hub/api/past-versions/let-go-opened', 'owner'],
   ['POST', '/hub/api/components', 'owner'],
+  ['POST', '/hub/api/components/check', 'owner'],
+  ['POST', '/hub/api/components/a-component/update', 'owner'],
   ['DELETE', '/hub/api/components/a-component', 'owner'],
   ['GET', '/hub/api/you', 'yours'],
   ['PATCH', '/hub/api/you', 'yours'],

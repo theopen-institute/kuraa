@@ -28,11 +28,11 @@ person's, whatever vouches for it).
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
 | `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
-| `unlink` | an invite link lets no one into its group any more | an admin of the group |
+| `unlink` | an invite link lets no one in any more: into any group where an admin of the workspace made it, whatever group it names; into the group it names where an admin of that group alone did ([0931](../decisions/0931-three-holes-in-the-policys-reading-mended.md)) | an admin of the group |
 | `owner` | someone in the workspace is the owner now | the owner |
 | `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
 | `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
-| `space` | a space's audience | anyone in the workspace who is in that audience (to make it: with a `nonce`, only where the space's ID is the hash of the workspace, its maker and the nonce; once a space was made so, never again without one: 0121); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
+| `space` | a space's audience | anyone in the workspace who is in that audience (to make it: only with a `nonce`, the space's ID the hash of the workspace, its maker and the nonce, so no one else makes it: 0121, [0932](../decisions/0932-a-space-made-only-with-a-nonce.md)); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `publish` | a page published for anyone with its link ([0268](../decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
 | `unpublish` | a page is taken away, its ID for good: no `publish` of it after brings it back | whoever may publish its file |
@@ -61,6 +61,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    revoked by a device of its own person counts only where that device had seen what it signed
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
+   The chain places whose each signing key is too ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of
+   several identities' claims on one key (only whoever holds it can make a second), the first placed stands, and
+   the key is that identity's, or was, whatever is stated for it later; where none is placed yet, it is no one's.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
    who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
    revocation right after the last operation its maker had seen (`policyHeads`). The workspace's secret rides in
@@ -71,7 +74,10 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    apart are simply one after the other, and what comes later never changes how one before it was
    judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
    genesis names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
-   owner, or from that person themselves.
+   owner, or from that person themselves. One exception, a handover made final
+   ([0942](../decisions/0942-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
+   the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
+   so no revocation that comes after, saying its maker had not seen it, undoes it.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).
@@ -83,7 +89,8 @@ handovers, rules narrowed together). Each device now judges by the one order ins
 
 The result: groups and roles, the owner, the servers, permissions, spaces and their audiences, the links for one
 person used, the operations allowed (`judged`), that counted (`counted`) and that changed something
-(`applied`), the clashes, the heads (what a new operation names), and each person out of the
+(`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
+passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other).
 

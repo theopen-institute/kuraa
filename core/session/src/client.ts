@@ -104,8 +104,12 @@ export interface RoomConnection {
    */
   someoneElse(clientId: number): boolean;
   setUser(user: PresenceUser): void;
-  /** Try to connect again now, rather than after the wait between attempts (Try again, while offline). */
-  reconnect(): void;
+  /**
+   * Try to connect again now, rather than after the wait between attempts (Try again, while offline; the page back to
+   * the front). `stale`: a connection that says it is open is not believed either (0943: the page was away long enough
+   * for it to have died without a word), and made anew; the room syncs again as it joins, so nothing typed is lost.
+   */
+  reconnect(o?: { stale?: boolean }): void;
   /**
    * Edits made here that the host has not acknowledged: the room as the host last
    * had all of this client's edits, and as it is here, each read by `read` (the
@@ -313,7 +317,13 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     awareness,
     someoneElse,
     setUser,
-    reconnect: () => void provider.configuration.websocketProvider.connect(),
+    reconnect: (o) => {
+      const socket = provider.configuration.websocketProvider;
+      // Closed here as the provider closes one it hears nothing on (its checkConnection), the wait before trying again
+      // taken back at once by connect.
+      if (o?.stale && socket.status === WebSocketStatus.Connected) socket.onClose({ event: { code: 4408, reason: 'back' } as CloseEvent });
+      void socket.connect();
+    },
     unsent: (read) => acked.unsent(read),
     left: async (read) => (previousDatabase ? leftIn(previousDatabase, read) : null),
     settle: () => settleCache(storage, options.cacheKey, options.room),

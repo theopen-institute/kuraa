@@ -143,6 +143,7 @@ export class NodeMembership {
       identity: ctx.identity,
       stateDir: o().stateDir,
       self: () => ctx.myKey(),
+      signing: () => this.signingKeyNow(),
       // Not while joining, nor copying: what this device holds is not the workspace's yet.
       mayWrite: () => !ctx.closing() && !o().joining && !o().copying && this.holdsWhatItCameFrom(),
       told: () => ctx.told(),

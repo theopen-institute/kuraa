@@ -245,6 +245,19 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.genesis', genesis));
   }
 
+  /**
+   * The latest handover of the workspace this device followed (0942), an `owner` operation's ID: kept as the genesis
+   * is, named by the link it joined by or made final by the chain it read; null: none yet.
+   */
+  async handover(): Promise<string | null> {
+    return this.get('kuraa.handover');
+  }
+
+  async setHandover(handover: string): Promise<void> {
+    if (!isHexKey(handover)) throw new Error('Not a handover');
+    await this.write((g) => g.setSetting('kuraa.handover', handover));
+  }
+
   /** Changes that had no effect whose lines Health no longer shows here (0937): dismissed on this device, by their IDs. */
   async dismissedClashes(): Promise<string[]> {
     return this.getAll('kuraa.dismissedclashes');

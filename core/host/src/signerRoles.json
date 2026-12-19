@@ -13,7 +13,7 @@
       "SSHSIG",
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device",
       "kuraa-record", "kuraa-signs", "kuraa-signs-2", "kuraa-continues", "kuraa-founded", "kuraa-joined",
-      "kuraa-policy", "kuraa-grant/4", "kuraa-invite", "kuraa-link-proof", "kuraa-link-holder",
+      "kuraa-policy", "kuraa-checkpoint", "kuraa-grant/4", "kuraa-invite", "kuraa-link-proof", "kuraa-link-holder",
       "kuraa-space-epoch", "kuraa-space-lockbox", "kuraa-pack-log",
       "kuraa-box", "kuraa-xwing-key", "kuraa-sealed-for", "kuraa-settings-key-now", "kuraa-settings-key-anew",
       "kuraa-setting", "kuraa-setting-sealed", "kuraa-settings-signed", "kuraa-settings-all-signed", "kuraa-settings-said",

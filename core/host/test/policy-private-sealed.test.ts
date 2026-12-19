@@ -6,7 +6,7 @@ import crypto from 'hypercore-crypto';
 import { firstState, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
 import { foundedState, genesisStateOf } from '../src/peers/founding.js';
-import { minProtocolFor, PROTOCOL, protocolsMeet, SPACES_SEALED_PROTOCOL } from '../src/peers/link.js';
+import { MIN_PROTOCOL, minProtocolFor, PROTOCOL, protocolsMeet, SPACES_SEALED_PROTOCOL } from '../src/peers/link.js';
 import { evaluate } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
@@ -158,7 +158,9 @@ describe('private files sealed (0938, step 2)', () => {
   it('a device that does not know it is not synced with where anything is sealed; elsewhere as before', () => {
     const before = { protocol: SPACES_SEALED_PROTOCOL - 1, min: SPACES_SEALED_PROTOCOL - 1 };
     expect(protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(false, false, true) }, before)).toBe(false);
-    expect(protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(false, false, false) }, before)).toBe(true);
+    expect(minProtocolFor(false, false, true)).toBeGreaterThanOrEqual(SPACES_SEALED_PROTOCOL);
     expect(minProtocolFor(false, false, true)).toBeGreaterThanOrEqual(minProtocolFor(false));
+    // Where nothing is sealed, the floor everywhere alone.
+    expect(minProtocolFor(false, false, false)).toBe(MIN_PROTOCOL);
   });
 });

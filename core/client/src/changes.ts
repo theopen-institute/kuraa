@@ -4,6 +4,8 @@
 // drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one. It says the
 // changes of the workspace's devices and people, your backups and the downloads too, where the host says it does (0622).
 
+import { onCameBack } from './cameBack.js';
+
 /** What else a host's feed may say the changes of (0622): its `ready` names those it does (none, a host before it). */
 export const FEED_TOPICS = ['peers', 'backups', 'downloads'] as const;
 export type FeedTopic = (typeof FEED_TOPICS)[number];
@@ -105,12 +107,24 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
     connect();
   };
   globalThis.addEventListener?.('online', online);
+  // Back to the front (0943): at once too; and where it was away long enough for its socket to have died without a
+  // word (a phone's app suspended), that socket let go of and another made, not waited on until it is quiet too long.
+  const stopBack = onCameBack((stale) => {
+    if (stopped) return;
+    if (ws && stale) {
+      const was = ws;
+      ws = null;
+      was.close();
+    }
+    online();
+  });
   connect();
   return () => {
     stopped = true;
     clearTimeout(again);
     clearTimeout(quiet);
     globalThis.removeEventListener?.('online', online);
+    stopBack();
     const was = ws;
     ws = null;
     was?.close();

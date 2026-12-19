@@ -5,7 +5,7 @@ area: people
 # 0035 · Identities vouch for signing keys, one per person per computer
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0038](0038-equal-peers.md), [0066](0066-permissions-without-a-centre.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md) and [0454](0454-one-place-holds-your-identity.md).
+> Changed by [0038](0038-equal-peers.md), [0066](0066-permissions-without-a-centre.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0454](0454-one-place-holds-your-identity.md) and [0939](0939-a-keys-first-claim-stands.md).
 <!-- /made -->
 
 *Superseded in part by [0038](0038-equal-peers.md): keys and identities stay, for attribution only (who wrote what); no rule names them. Your identity is made for you, and the keys are under Advanced.*

@@ -182,6 +182,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   };
   // The workspace's genesis, as the link's grant names it: no other policy counts here (0066).
   if (l.grant?.genesis) await node.identity.setPin(l.grant.genesis);
+  // And the latest handover its maker had followed (0942): no chain of checkpoints without it is read here.
+  if (l.grant?.genesis && l.handover) await node.identity.setHandover(l.handover);
   if (o.name) await node.identity.setDeviceName(o.name);
   // The device that made the link is the first to look for.
   await node.identity.addRemote(l.issuer.key, l.issuer.name);

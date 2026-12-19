@@ -103,9 +103,8 @@ export function updateView(s: UpdateStatus, current: string): UpdateView {
     case 'ready':
       return { message: D.updates.ready(s.version), detail: D.updates.readyDetail, progress: 1, tone: 'info', buttons: [{ choice: 'restart', label: D.updates.restart }, { choice: 'later', label: D.updates.later }], ...notes };
     case 'held': {
-      const servers = s.servers.map((x) => D.updates.server(x.server, x.workspace, x.release)).join(', ');
       // Later first, the default: updating past a server is the person's choice, not Return's.
-      return { message: D.updates.held(s.version), detail: D.updates.heldDetail(servers, s.servers.length > 1), tone: 'warning', buttons: [{ choice: 'later', label: D.updates.later }, { choice: 'anyway', label: D.updates.anyway }], ...notes };
+      return { message: D.updates.held(s.version), detail: D.updates.heldDetail(s.servers), tone: 'warning', buttons: [{ choice: 'later', label: D.updates.later }, { choice: 'anyway', label: D.updates.anyway }], ...notes };
     }
     case 'waiting':
       return { message: D.updates.held(s.version), detail: D.updates.waitingDetail, tone: 'info', buttons: [{ choice: 'download', label: D.updates.download }, { choice: 'later', label: D.updates.later }], ...notes };

@@ -21,6 +21,8 @@ export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
+export { homeAsTilde, makeReport, packReport, REPORT_MOST, reportsOrigin, sealReport, sendReport, unpackReport, type Report, type ReportWhy } from './reports.js';
+export { openReport, xwingMake, xwingPublicOf } from './signerCore.js';
 export { boxKeys, keepBoxKeys, keepXwingKeys, newBoxKeys, newXwingKeys, openSealedTo, sealToKey, xwingKeys, type BoxKeys } from './boxKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
@@ -30,7 +32,7 @@ export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';
-export { absent, isThere, isThereFollowing, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './base/files.js';
+export { absent, isThere, isThereFollowing, readBytesIfThere, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './base/files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { JOINING_MARK } from './hub-joins.js';

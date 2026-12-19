@@ -87,6 +87,8 @@ export interface PairedOptions {
   devices?: () => ServerDeviceMaking | null;
   /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
   forPeople?: () => ForPeople | null;
+  /** Where it takes reports (0936): its web side, while it does; else null. Said to its owner and admins with its people. */
+  reportsAt?: () => Promise<string | null>;
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
   heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;
   log?: (m: string) => void;
@@ -384,7 +386,10 @@ export class Paired {
       return { t: 'claimed', role: got };
     }
     if (!role) return { t: 'refused', message: NO_ROLE };
-    if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}) };
+    if (r.t === 'people') {
+      const reports = await this.o.reportsAt?.().catch(() => null);
+      return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}), ...(reports ? { reports } : {}) };
+    }
     // Its settings and how it stands (0638): for its owner and admins alike to see.
     if (r.t === 'settings') return this.o.settings ? { t: 'settings', settings: this.o.settings.shown() } : { t: 'refused', message: NOT_HERE };
     if (r.t === 'about') return this.o.about ? { t: 'about', about: await this.o.about() } : { t: 'refused', message: NOT_HERE };

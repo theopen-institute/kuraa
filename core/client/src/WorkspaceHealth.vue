@@ -32,6 +32,20 @@ async function redo(lost: string) {
   }
 }
 
+/** A change that had no effect, its line no longer shown on this device (0937): nothing else changes. */
+async function dismiss(lost: string) {
+  busy.value = true;
+  error.value = null;
+  try {
+    await props.api.dismissClash(lost);
+    emit('changed');
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+  }
+}
+
 const lines = computed(() => (props.facts ? healthLines(props.facts) : []));
 const fromServers = computed(() => (props.facts ? fromServersLines(props.facts) : []));
 /** Something to warn of: a line, or a change made from a server. */
@@ -53,6 +67,7 @@ function show(line: HealthLine) {
         <span>{{ l.text }}</span>
         <button v-if="l.where" type="button" class="link" :data-testid="`health-${l.where}`" @click="show(l)">{{ l.where === 'server' ? S.servers.add : S.health.see }}</button>
         <button v-if="l.redo" type="button" :disabled="busy" :title="l.redoWords ? undefined : S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ l.redoWords ?? S.rules.redo }}</button>
+        <button v-if="l.dismiss" type="button" class="link" :disabled="busy" :title="S.rules.dismissTitle" :data-testid="`dismiss:${l.dismiss}`" @click="dismiss(l.dismiss)">{{ S.rules.dismiss }}</button>
       </li>
     </ul>
     <ErrorBanner v-if="error" :error="error" inline />

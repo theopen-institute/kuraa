@@ -62,6 +62,8 @@ type SetMode = '' | 'on' | 'off' | 'always-on' | 'always-off';
 const setModes = ref<Record<string, SetMode>>({});
 const limitWorkspaces = ref('');
 const limitGb = ref('');
+/** Its people's reports sent here (0936). */
+const peopleReports = ref(false);
 const modeOf = (c: ComponentSet | undefined): SetMode => (!c ? '' : c.fixed ? (c.on ? 'always-on' : 'always-off') : c.on ? 'on' : 'off');
 function fillForPeople(f: YourServerForPeople) {
   forPeople.value = f;
@@ -72,21 +74,22 @@ function fillForPeople(f: YourServerForPeople) {
   };
   limitWorkspaces.value = f.limits.workspaces === null ? '' : String(f.limits.workspaces);
   limitGb.value = f.limits.bytes === null ? '' : String(Math.round((f.limits.bytes / 1e9) * 100) / 100);
+  peopleReports.value = f.reports === true;
 }
 /** The form as the server would keep it, or why not. */
-const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'limits'> | string => {
+const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'limits' | 'reports'> | string => {
   const components: Record<string, ComponentSet> = {};
   for (const [id, m] of Object.entries(setModes.value)) if (m) components[id] = { on: m === 'on' || m === 'always-on', fixed: m.startsWith('always') };
   const n = limitWorkspaces.value.trim();
   const gb = limitGb.value.trim();
   if (n && !/^\d+$/.test(n)) return T.limitNotNumber;
   if (gb && !(Number(gb) > 0)) return T.limitNotNumber;
-  return { components, limits: { workspaces: n ? Number(n) : null, bytes: gb ? Math.round(Number(gb) * 1e9) : null } };
+  return { components, limits: { workspaces: n ? Number(n) : null, bytes: gb ? Math.round(Number(gb) * 1e9) : null }, ...(forPeople.value?.reports !== undefined ? { reports: peopleReports.value } : {}) };
 });
 const forPeopleDirty = computed(() => {
   const c = forPeopleChange.value;
   const f = forPeople.value;
-  return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits });
+  return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits, ...(f.reports !== undefined ? { reports: f.reports } : {}) });
 });
 function saveForPeople() {
   const c = forPeopleChange.value;
@@ -111,6 +114,7 @@ const form = ref({
   name: '',
   keepRemovedDays: 7,
   autoUpdate: false,
+  reports: false,
   deviceBackups: true,
   deviceCredentials: true,
   deviceMemory: 2048,
@@ -134,6 +138,7 @@ function fill(s: YourServerSettings) {
     name: s.name ?? '',
     keepRemovedDays: s.keepRemovedDays,
     autoUpdate: s.autoUpdate,
+    reports: s.reports === true,
     deviceBackups: s.deviceBackups,
     deviceCredentials: s.deviceCredentials,
     deviceMemory: s.deviceMemory,
@@ -193,6 +198,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
   if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays) c.keepRemovedDays = f.keepRemovedDays;
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
+  // Reports (0936): none from a server before, which offers no switch.
+  if (s.reports !== undefined && f.reports !== s.reports) c.reports = f.reports;
   if (!fixed('deviceBackups') && f.deviceBackups !== s.deviceBackups) c.deviceBackups = f.deviceBackups;
   if (!fixed('deviceCredentials') && f.deviceCredentials !== s.deviceCredentials) c.deviceCredentials = f.deviceCredentials;
   if (!fixed('deviceMemory') && f.deviceMemory !== s.deviceMemory && Number.isInteger(f.deviceMemory)) c.deviceMemory = f.deviceMemory;
@@ -414,6 +421,11 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               {{ T.autoUpdate }}
             </label>
             <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
+            <!-- Reports (0936): taken at its web side, in effect at once. -->
+            <label v-if="settings.web && settings.reports !== undefined" class="check" :title="T.reportsAbout">
+              <input v-model="form.reports" type="checkbox" :disabled="!owner" data-testid="your-server-setting-reports">
+              {{ T.reports }}
+            </label>
             <details v-if="settings.changes.length" class="your-server-changes">
               <summary>{{ T.changes }}</summary>
               <ul>
@@ -681,6 +693,11 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
           </label>
           <p class="muted components-note">{{ T.limitsAbout }}</p>
+          <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
+          <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
+            <input v-model="peopleReports" type="checkbox" :disabled="busy || !owner" data-testid="your-server-for-people-reports">
+            {{ T.forPeopleReports }}
+          </label>
           <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
           <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
           <div v-if="owner" class="menu-actions">

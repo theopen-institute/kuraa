@@ -245,6 +245,15 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.genesis', genesis));
   }
 
+  /** Changes that had no effect whose lines Health no longer shows here (0937): dismissed on this device, by their IDs. */
+  async dismissedClashes(): Promise<string[]> {
+    return this.getAll('kuraa.dismissedclashes');
+  }
+
+  async dismissClash(op: string): Promise<void> {
+    if (!(await this.dismissedClashes()).includes(op)) await this.write((g) => g.addSetting('kuraa.dismissedclashes', op));
+  }
+
   /** Links that no longer let anyone in: revoked, or used (for one person). */
   async revokedLinks(): Promise<string[]> {
     return this.getAll('kuraa.revokedlinks');

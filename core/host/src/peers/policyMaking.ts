@@ -5,7 +5,7 @@
 // reaches through PolicyMakingContext.
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
-import { WORKSPACE, type Policy, type Role } from './policy.js';
+import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
 import { firstState, spaceIdFor, makeOp, type GenesisState, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
@@ -13,6 +13,16 @@ import type { Who } from './who.js';
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace, so nothing it does counts here';
+
+/**
+ * A change a person asked for that would not count where it falls (0937), so it was not made: tried first, as one made
+ * and refused would stay on record, and say once more that it did not count (a Make it again pressed twice, twice).
+ */
+export class NotCounted extends Error {
+  constructor(readonly op: PolicyOp, readonly refused: Refusal | undefined) {
+    super('That change would have no effect, so it was not made');
+  }
+}
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
@@ -26,6 +36,8 @@ export interface PolicyMakingContext {
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Promise<Who>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<MemberRecord>;
+  /** Whether an operation would count, judged with the rest, without keeping it (0937: Identity.tryPolicy). */
+  tryPolicy(subject: string, extra: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<{ counts: boolean; refused?: Refusal }>;
   /** The secret the removal of `outgoing` devices carries (0916, workspaceSecret.ts); null where none goes out. */
   sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
 }
@@ -39,7 +51,7 @@ export class PolicyMaking {
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
    * naming its maker's statement for the key (0918), where the workspace has one.
    */
-  async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
+  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean } = {}): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
@@ -48,7 +60,13 @@ export class PolicyMaking {
     const parents = policy?.heads ?? [];
     const by = await this.statementFor(key.publicKey.toString('hex'));
     const e = makeOp(ws.id, op, parents, key, by);
-    await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) });
+    const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
+    // `mustCount`: what a person asked for is tried first (0937), and not made where it would not count.
+    if (o.mustCount) {
+      const tried = await this.ctx.tryPolicy(e.id, record);
+      if (!tried.counts) throw new NotCounted(op, tried.refused);
+    }
+    await this.ctx.decide('policy', e.id, record);
     return e.id;
   }
 
@@ -102,7 +120,7 @@ export class PolicyMaking {
     } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
       throw new Error(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
-    const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key);
+    const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
   }
 
@@ -130,7 +148,7 @@ export class PolicyMaking {
         : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff })
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
-    const made = await this.makePolicy(again, key);
+    const made = await this.makePolicy(again, key, { mustCount: true });
     if (!(await this.ctx.policy()).counted.has(made)) throw new Error('You may not make that change');
   }
 

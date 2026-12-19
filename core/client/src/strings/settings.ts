@@ -300,6 +300,29 @@ export const settingsStrings = {
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 
+  /** Settings › You › Reports, and Send a report… (0936): this device's logs sent, sealed, to a server that takes them. */
+  reports: messages('core', {
+    legend: 'Reports',
+    about: 'A report holds this device’s logs and the app’s errors. They name your workspaces, files and devices, never what they say. It is sealed, so only whoever runs the server can read it, and kept 30 days.',
+    to: 'Send to',
+    toPlaceholder: 'kuraa.example.org',
+    toWrong: 'Give a server’s address, such as kuraa.example.org.',
+    nowhereChoice: 'Nowhere',
+    otherChoice: 'Other server…',
+    daily: 'Send one each day, and after a crash',
+    open: 'Send a report…',
+    title: 'Send a report',
+    holds: 'This device’s logs and the app’s errors. They name your workspaces, files and devices, never what they say.',
+    what: 'What happened? (optional)',
+    nowhere: 'No server set: save it as a file to send yourself.',
+    send: 'Send',
+    save: 'Save as file…',
+    sent: message('Sent to {to}. Its code is {id}.', 'to', 'id'),
+    notSent: message('Not sent: {why}', 'why'),
+    notSaved: message('Not saved: {why}', 'why'),
+    failed: message('Could not change it: {why}', 'why'),
+  }, 'reports'),
+
   /** Settings › Workspace, Health (0744): what is wrong with the workspace, shown only then (0876); its owner's and admins'. */
   health: messages('core', {
     legend: 'Health',

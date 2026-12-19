@@ -1,0 +1,142 @@
+// Reports (0936): a device's logs made into a report, packed and sealed to an inbox's key, and opened there; the hub's
+// sent by themselves, each day and after an unexpected stop, only where its person turned that on.
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { homeAsTilde, LOG_TAIL, makeReport, packReport, reportsOrigin, sealReport, sendReport, unpackReport, type Report } from '../src/reports.js';
+import { openReport, xwingMake } from '../src/signerCore.js';
+import { HubReports } from '../src/hub-reports.js';
+
+const dirs: string[] = [];
+const temp = () => {
+  const d = mkdtempSync(join(tmpdir(), 'kuraa-reports-'));
+  dirs.push(d);
+  return d;
+};
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const given = { why: 'asked' as const, console: ['[error] it broke'], device: { name: 'Laptop', release: '0.34.1', platform: 'darwin arm64', system: 'Darwin 27.0.0' }, workspaces: [{ id: 'notes', name: 'Notes' }] };
+
+/** An inbox's key, and a fetch that answers as an inbox does: the reports it was sent, opened. */
+function inbox() {
+  const key = xwingMake();
+  const got: Report[] = [];
+  const f = (async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/reports/key')) return Response.json({ key: key.publicKey.toString('hex') });
+    const packed = openReport(key.secretKey, Buffer.from(init!.body as Uint8Array));
+    const r = packed && (await unpackReport(packed));
+    if (!r) return Response.json({ error: 'Not a report' }, { status: 400 });
+    got.push(r);
+    return Response.json({ id: `r${got.length}` }, { status: 201 });
+  }) as typeof fetch;
+  return { key, got, f };
+}
+
+describe('a report', () => {
+  it('takes the end of each log, from a line’s start, the home folder said as ~, and leaves out a log not there', async () => {
+    const d = temp();
+    const now = join(d, 'kuraa.log');
+    const filler = `${'x'.repeat(99)}\n`.repeat(Math.ceil((LOG_TAIL + 5000) / 100));
+    writeFileSync(now, `${filler}2026-12-19 opened /Users/ada/Kuraa Workspaces/notes\n`);
+    const r = await makeReport([now, join(d, 'kuraa.old.log')], { ...given, what: '  It froze.  ' }, '/Users/ada');
+    expect(r.logs.map((l) => l.name)).toEqual(['kuraa.log']);
+    const text = r.logs[0]!.text;
+    expect(text.length).toBeLessThanOrEqual(LOG_TAIL);
+    expect(text.startsWith('x'.repeat(99))).toBe(true);
+    expect(text.endsWith('opened ~/Kuraa Workspaces/notes\n')).toBe(true);
+    expect(r.what).toBe('It froze.');
+    expect(homeAsTilde('/Users/ada/x and /Users/ada', '/Users/ada')).toBe('~/x and ~');
+  });
+
+  it('is packed, sealed to an inbox’s key, and opened with it alone', async () => {
+    const r = await makeReport([], given);
+    const packed = await packReport(r);
+    expect(await unpackReport(packed)).toEqual(r);
+    const key = xwingMake();
+    const sealed = sealReport(key.publicKey.toString('hex'), packed);
+    expect(sealed.includes(Buffer.from('it broke'))).toBe(false);
+    expect(openReport(key.secretKey, sealed)).toEqual(packed);
+    expect(openReport(xwingMake().secretKey, sealed)).toBeNull();
+    expect(() => sealReport('ab'.repeat(32), packed)).toThrow();
+  });
+
+  it('goes to a server over HTTPS, or to this computer over HTTP', () => {
+    expect(reportsOrigin('kuraa.example.org')).toBe('https://kuraa.example.org');
+    expect(reportsOrigin(' https://kuraa.example.org/anything ')).toBe('https://kuraa.example.org');
+    expect(reportsOrigin('http://localhost:4323')).toBe('http://localhost:4323');
+    expect(reportsOrigin('http://kuraa.example.org')).toBeNull();
+    expect(reportsOrigin('')).toBeNull();
+    expect(reportsOrigin('not a server')).toBeNull();
+  });
+
+  it('is sent, and refused where the server takes none', async () => {
+    const box = inbox();
+    expect(await sendReport('https://kuraa.example.org', await packReport(await makeReport([], given)), box.f)).toEqual({ id: 'r1' });
+    expect(box.got[0]!.console).toEqual(['[error] it broke']);
+    const none = (async () => Response.json({ error: 'This server takes no reports' }, { status: 404 })) as typeof fetch;
+    await expect(sendReport('https://kuraa.example.org', Buffer.from([0]), none)).rejects.toThrow('kuraa.example.org takes no reports.');
+  });
+});
+
+describe('the hub’s reports', () => {
+  function hub(o: { daily: boolean; to?: string; stops?: boolean; now?: () => number }) {
+    const d = temp();
+    const log = join(d, 'kuraa.log');
+    writeFileSync(log, 'a line\n');
+    const box = inbox();
+    const said: string[] = [];
+    const you = { reportsTo: o.to ?? 'kuraa.example.org', reportsDaily: o.daily };
+    const reports = new HubReports({
+      logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: async () => you, places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org' }],
+      deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
+    });
+    return { d, reports, box, said };
+  }
+
+  it('sends one after an unexpected stop, then one a day, where its person turned it on', async () => {
+    let now = Date.parse('2026-12-19T10:00:00Z');
+    const h = hub({ daily: true, now: () => now });
+    // Started and never stopped: as if Kuraa ended unexpectedly, the day's sent an hour before.
+    writeFileSync(join(h.d, 'reports.json'), JSON.stringify({ running: true, sent: now - 60 * 60_000 }));
+    await h.reports.start();
+    await Promise.all([h.reports.sendDue(), h.reports.sendDue()]);
+    expect(h.box.got.map((r) => r.why)).toEqual(['stopped']);
+    expect(h.box.got[0]!.logs[0]!.text).toBe('a line\n');
+    // Not again within the day; then the day's.
+    now += 10 * 60 * 60_000;
+    await h.reports.sendDue();
+    expect(h.box.got).toHaveLength(1);
+    now += 15 * 60 * 60_000;
+    await h.reports.sendDue();
+    await h.reports.sendDue();
+    expect(h.box.got.map((r) => r.why)).toEqual(['stopped', 'daily']);
+    await h.reports.stop();
+    expect(JSON.parse(readFileSync(join(h.d, 'reports.json'), 'utf8')).running).toBe(false);
+  });
+
+  it('sends nothing by itself unless turned on, and sends what is asked', async () => {
+    const h = hub({ daily: false });
+    writeFileSync(join(h.d, 'reports.json'), JSON.stringify({ running: true }));
+    await h.reports.start();
+    await h.reports.sendDue();
+    expect(h.box.got).toHaveLength(0);
+    expect(await h.reports.send({ what: 'It froze.', console: ['[warn] slow'] })).toEqual({ to: 'kuraa.example.org', id: 'r1' });
+    expect(h.box.got[0]).toMatchObject({ why: 'asked', what: 'It froze.', console: ['[warn] slow'], device: { name: 'Laptop', release: '0.34.1' } });
+    const file = JSON.parse((await h.reports.asFile({})).toString('utf8')) as Report;
+    expect(file.logs[0]!.text).toBe('a line\n');
+    await h.reports.stop();
+  });
+
+  it('says where to send first, where no server is set', async () => {
+    const h = hub({ daily: true, to: '' });
+    await expect(h.reports.send({})).rejects.toThrow('Say where reports go first.');
+  });
+
+  it('says where reports may go: your servers that take them, and where yours go now', async () => {
+    expect(await hub({ daily: false }).reports.whereTo()).toEqual({ places: [{ name: 'Field server', to: 'https://kuraa.example.org' }], to: 'https://kuraa.example.org' });
+    expect((await hub({ daily: false, to: '' }).reports.whereTo()).to).toBeNull();
+  });
+});

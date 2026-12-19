@@ -32,8 +32,8 @@ export interface PolicyContext {
  * The policy (see the top of this file, and docs/wiki/Policy-in-full.md), in one order (0504): each operation judged by everything
  * before it in `order` (the base's, the same on every device; where there is none, linearOrder's: 0616), not by its own
  * past; none made at the same time as another, so no restrictive wins (0078) and nothing narrowed together: one not
- * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin, the spaces
- * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
+ * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin
+ * and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
  * parents (the checkpoints' does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
  * is given each operation it is asked about (0918: who.ts, policyInOrder, asks the statement it names, and where the
@@ -70,10 +70,9 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   }
   if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
   const s = firstStateOf(genesis.id, genesis.op.state);
-  // From the genesis's state (0915): its admins and owner those ever made admins, and every space it holds one no one makes again.
+  // From the genesis's state (0915): its admins and owner those ever made admins.
   const everAdmins = new Set<string>([s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)]);
-  const nonceSpaces = new Set<string>(s.spaces.keys());
-  const env: Env = { ctx, grants: new Map(), everAdmins, nonceSpaces };
+  const env: Env = { ctx, grants: new Map(), everAdmins };
   const judged: PolicyEntry[] = [];
   const counted = new Set<string>();
   const clashes: Clash[] = [];
@@ -115,7 +114,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     if (op.t === 'grant' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(op.who);
     else if (op.t === 'owner') everAdmins.add(op.who);
     else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
-    else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   const parents = new Set(ops.flatMap((e) => e.parents));
@@ -271,8 +269,6 @@ interface Env {
   grants: Map<string, boolean>;
   /** Everyone ever made an admin, or the owner, before (0121): only the owner overrides what they are. */
   everAdmins: Set<string>;
-  /** Spaces made with a nonce (0121): their IDs their makers'. */
-  nonceSpaces: Set<string>;
 }
 
 /** Whether a join's grant is signed, checked once: as a link of its own key (0121); one of no key of its own lets no one in (0712). */
@@ -431,9 +427,9 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
         const same = said === had.audience.join() || (!!had.agreed && said === had.agreed.join());
         return s.sealed && same && now.spaceHolds(op.id, by) ? null : 'notTheirs';
       }
-      // Made with a nonce (0121): its ID must be its maker's. A space some made so, no one makes again without one.
-      if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
-      return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
+      // Made only with a nonce (0121, 0932): its ID must be its maker's, so no one makes a space of an ID they saw in
+      // another's operation, theirs ground to fall before it in the order.
+      return !!op.nonce && holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
     }
     case 'publish':
     case 'unpublish': {

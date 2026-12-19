@@ -5,7 +5,7 @@ import crypto from 'hypercore-crypto';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { MemberRecord } from '../src/peers/records.js';
 import { spacesToCarry } from '../src/peers/continuity.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') });
@@ -24,8 +24,9 @@ describe('spaces of someone who goes on as a new identity (0702, H5)', () => {
   };
   add({ t: 'genesis', state: firstState(ada.id) }, ada);
   for (const p of [bo, cy, dee]) add({ t: 'grant', group: 'workspace', who: p.id, role: 'member' }, ada);
-  const SPACE = '12'.repeat(16);
-  add({ t: 'space', id: SPACE, audience: [bo.id, dee.id].sort() }, dee);
+  const made = newSpace(WS, dee.id, [bo.id, dee.id].sort());
+  const SPACE = made.id;
+  add(made, dee);
   // Bo lost his identity; Ada, an admin, says Cy goes on as him.
   const removal = add({ t: 'revoke', group: 'workspace', who: bo.id }, ada);
   const continues = { kind: 'continues', workspace: WS, subject: removal.id, person: cy.id, signer: hex(ada), at: 1 } as unknown as MemberRecord;

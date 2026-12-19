@@ -4,7 +4,7 @@ import crypto from 'hypercore-crypto';
 import { hashedPath, pathsAbove, permissionPaths, type Role } from '../src/peers/policy.js';
 import { makeOp, readOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp } from './policyOf.js';
+import { evaluate, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -451,7 +451,7 @@ describe('a workspace’s policy', () => {
       // Bo (an admin) lets Dee in, as Ada (the owner) takes Bo out; Dee then makes a space.
       const made = h.add(grant(dee, 'member'), bo, base);
       const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
-      const space = h.add({ t: 'space', id: '44'.repeat(16), audience: [dee.id] }, dee, [made.id]);
+      const space = h.add(newSpace(WS, dee.id, [dee.id]), dee, [made.id]);
       const p = inOrder(h, [out, made, space]);
       expect(p.role(bo.id)).toBeNull();
       expect(p.role(dee.id)).toBeNull();
@@ -506,8 +506,9 @@ describe('a workspace’s policy', () => {
     const h = history();
     h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     h.add(grant(bo, 'member'), ada);
-    const space = '33'.repeat(16);
-    h.add({ t: 'space', id: space, audience: [ada.id] }, ada);
+    const made = newSpace(WS, ada.id, [ada.id]);
+    const space = made.id;
+    h.add(made, ada);
     h.add({ t: 'perm', path: 'private/', read: [ada.id], space }, ada);
     expect(h.now().readFor('private/notes.md')).toMatchObject({ path: 'private/', audience: [ada.id], space });
     expect(h.now().isFolderSpace(space)).toBe(true);

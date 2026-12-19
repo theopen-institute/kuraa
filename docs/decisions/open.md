@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-339 not decided and 448 left for later, in 368 records.
+340 not decided and 447 left for later, in 369 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -2133,11 +2133,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0931-three-holes-in-the-policys-reading-mended.md#later)):
 
-- A space made only with a nonce (finding 4).
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
 - A checkpoint that names its signing key and is signed by it (finding 6).
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their handover count for nothing.
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's Later).
+
+### [0932](0932-a-space-made-only-with-a-nonce.md) A space made only with a nonce
+
+*Not decided* ([Not decided](0932-a-space-made-only-with-a-nonce.md#not-decided)):
+
+- Its protocol number: with 0931's, one bump for the plan's steps.
 
 ## Hosts, hubs and servers
 

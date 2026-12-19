@@ -67,7 +67,7 @@ On this Mac's workspaces, read with this and with main: no difference.
 
 ## Later
 
-- A space made only with a nonce (finding 4).
+- A space made only with a nonce (finding 4). *Done in [0932](0932-a-space-made-only-with-a-nonce.md).*
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an
   allowance apart for keys that are no one's.
 - A checkpoint that names its signing key and is signed by it (finding 6).

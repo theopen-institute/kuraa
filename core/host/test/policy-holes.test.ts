@@ -11,7 +11,8 @@ import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peer
 import { policyInOrder } from '../src/peers/who.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { evaluate, joinOp } from './policyOf.js';
+import { OPERATIONS_MOST, SHARE_MOST } from '../src/peers/judging.js';
+import { evaluate, joinOp, newSpace } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -48,9 +49,10 @@ function workspace() {
   const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
   records.push(record(genesis, laptop));
   let tip = genesis.id;
-  const op = (o: PolicyOp, d: Device) => {
-    const e = makeOp(WS, o, [tip], d.signing);
-    tip = e.id;
+  /** `parents`: made beside the others, after these alone; else after the last. */
+  const op = (o: PolicyOp, d: Device, parents?: string[]) => {
+    const e = makeOp(WS, o, parents ?? [tip], d.signing);
+    if (!parents) tip = e.id;
     records.push(record(e, d));
     return e;
   };
@@ -64,8 +66,86 @@ function workspace() {
     records.push(c);
     return c;
   };
-  return { ada, laptop, records, op, read, policy, settle, tip: () => tip };
+  return { ada, laptop, records, genesis, op, read, policy, settle, tip: () => tip };
 }
+
+// What the audit found and 0931 leaves for records of their own (its *Later*): each says what should hold, and fails
+// until it does (`it.fails`: mended, it passes as a plain `it`).
+describe('holes still open (0931, Later)', () => {
+  it.fails('a handover is final: a former owner’s longer chain from the genesis, never placing it, does not make them owner again', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    const grant = w.op(member(bo), w.laptop);
+    w.settle(w.laptop);
+    w.op({ t: 'owner', who: bo.id }, w.laptop);
+    w.settle(w.laptop);
+    w.op({ t: 'revoke', group: WORKSPACE, who: w.ada.id }, bos);
+    w.settle(bos);
+    expect(w.policy().owner).toBe(bo.id);
+    // Ada, with the key she always had: Bo taken out beside the handover, and a chain of her own, a record each.
+    const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop, [grant.id]);
+    const more = [1, 2].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, w.laptop, [out.id]));
+    let previous: string | null = null;
+    for (const e of [w.genesis, grant, out, ...more]) {
+      const placed = [`p:${e.id}`];
+      const c = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(previous, placed), placed, ...(previous ? { previous } : {}), at: at() }, w.laptop.device);
+      w.records.push(c);
+      previous = c.subject;
+    }
+    expect(w.policy().owner).toBe(bo.id);
+  });
+
+  it.fails('a checkpoint is its writer’s by what it signs: a later `signs` of its device, naming another key, ends none', () => {
+    const w = workspace();
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    const other = crypto.keyPair();
+    w.records.push(signRecord({ kind: 'signs', workspace: WS, subject: hex(other), proof: sign(signsMessage(hex(w.laptop.device)), other, 'device'), at: at() }, w.laptop.device));
+    expect(w.read().chain).toHaveLength(2);
+  });
+
+  it.fails('someone taken out, stating their old key under a second identity, takes out no one they let in', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    const cy = person();
+    w.op(member(cy), bos);
+    w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
+    w.settle(w.laptop);
+    expect(w.policy().role(cy.id)).toBe('member');
+    const second = person();
+    w.records.push(...events(second, bos), statement(bos, second));
+    expect(w.policy().role(cy.id)).toBe('member');
+  });
+
+  it.fails('keys that are no one’s do not use up the share the members have together', () => {
+    const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
+    const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
+    const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
+    const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups: [[WORKSPACE, [[ada.id, 'admin'], [bo.id, 'member']]]] } }, [], ada.key);
+    const junk: PolicyEntry[] = [];
+    const tips: string[] = [];
+    for (let k = 0; k < OPERATIONS_MOST / SHARE_MOST; k++) {
+      const key = crypto.keyPair();
+      let tip = genesis.id;
+      for (let i = 0; i < SHARE_MOST; i++) {
+        const e = makeOp(WS, { t: 'admit', link: i.toString(16).padStart(16, '0'), key: 'c0'.repeat(32) }, [tip], key);
+        tip = e.id;
+        junk.push(e);
+      }
+      tips.push(tip);
+    }
+    const space = makeOp(WS, newSpace(WS, bo.id, [bo.id]), tips, bo.key);
+    const p = evaluate([genesis, ...junk, space], { workspace: WS, pin: genesis.id, personOf });
+    expect(p.counted.has(space.id)).toBe(true);
+  });
+});
 
 describe('who may write the next checkpoint (0931)', () => {
   it('a revocation of the owner’s signing key by someone else’s identity, placed, stops nothing', () => {

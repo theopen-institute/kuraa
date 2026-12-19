@@ -13,15 +13,19 @@ export interface PolicyContext {
   workspace: string;
   /** The genesis this workspace is pinned to; null: none (no policy yet). */
   pin: string | null;
-  /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
-  personOf(signingKey: string): string | null;
+  /**
+   * The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099).
+   * For an operation's signer, the operation (`e`): the person whose statement it names (0917), where that statement is
+   * on record and the key is theirs; one naming none, its key's person as the whole order says.
+   */
+  personOf(signingKey: string, e?: PolicyEntry): string | null;
   /**
    * A signing key its person revoked (0072), its cut (cuts.ts): of what it signs, only the policy operations its revoker
    * had seen (`ops`) count, and their past; where no revocation said (`ops` null: one from before), all it signed;
-   * undefined, not revoked. (who.ts asks it as the order has come: `ops` [] once the revocation is before an
-   * operation, so nothing after it counts.)
+   * undefined, not revoked. For an operation (`e`), as the order has come to it (who.ts): `ops` [] once the revocation,
+   * or the change of its identity that left the key behind, is before the operation, so nothing after it counts.
    */
-  cutKey?: (signingKey: string) => Cut | undefined;
+  cutKey?: (signingKey: string, e?: PolicyEntry) => Cut | undefined;
 }
 
 /**
@@ -31,10 +35,11 @@ export interface PolicyContext {
  * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin, the spaces
  * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
- * parents (the checkpoints' does); one whose parents are not all before it is left out. `at`: who is who for each
- * operation, as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
+ * parents (the checkpoints' does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
+ * is given each operation it is asked about (0917: who.ts, policyInOrder, asks the statement it names, and where the
+ * order had come when it was made).
  */
-export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {
   // What it is judged from: the genesis it is pinned to, and the state it carries (0915).
   const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
   if (!genesis || genesis.op.t !== 'genesis') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
@@ -74,10 +79,9 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   let others = 0;
   for (const e of ops) {
     const op = e.op;
-    const c = (env.ctx = at?.(e) ?? ctx);
-    const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+    const who = ctx.personOf(e.signer, e) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) continue;
-    if (!opCounts(c.cutKey?.(e.signer), e.id, (h) => anc.get(h))) continue;
+    if (!opCounts(ctx.cutKey?.(e.signer, e), e.id, (h) => anc.get(h))) continue;
     if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
       const n = (shares.get(who) ?? 0) + 1;
       if (n > SHARE_MOST || others >= OPERATIONS_MOST) continue;

@@ -6,7 +6,7 @@
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
-import { firstState, spaceIdFor, makeOp, type GenesisState, type PolicyOp, type SealedSecret } from './policyOps.js';
+import { firstState, spaceIdFor, makeOp, type GenesisState, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
@@ -25,7 +25,7 @@ export interface PolicyMakingContext {
   records(): Promise<MemberRecord[]>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Promise<Who>;
-  decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
+  decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<MemberRecord>;
   /** The secret the removal of `outgoing` devices carries (0916, workspaceSecret.ts); null where none goes out. */
   sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
 }
@@ -36,7 +36,8 @@ export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
 
   /**
-   * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads.
+   * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
+   * naming its maker's statement for the key (0917), where the workspace has one.
    */
   async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
     const ws = await this.ctx.workspace();
@@ -45,9 +46,23 @@ export class PolicyMaking {
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = policy?.heads ?? [];
-    const e = makeOp(ws.id, op, parents, key);
-    await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
+    const by = await this.statementFor(key.publicKey.toString('hex'));
+    const e = makeOp(ws.id, op, parents, key, by);
+    await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) });
     return e.id;
+  }
+
+  /**
+   * The statement an operation signed with `key` names as its maker's (0917): the person whose the key is, as the
+   * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
+   * one's here yet, or stated with no number (from before 0713): the operation then names none.
+   */
+  async statementFor(key: string): Promise<MakerStatement | undefined> {
+    const list = await this.ctx.records();
+    const person = (await this.ctx.who(list)).personOf.get(key)?.key;
+    if (!person) return undefined;
+    const n = Math.max(0, ...list.filter((r) => r.kind === 'vouch' && r.subject === key && r.person === person && r.box !== undefined && r.n !== undefined).map((r) => r.n!));
+    return n > 0 ? { person, n } : undefined;
   }
 
   /**

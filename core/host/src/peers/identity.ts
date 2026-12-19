@@ -25,7 +25,7 @@ import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
-import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
@@ -1021,6 +1021,11 @@ export class Identity {
   /** Make a policy operation, signed with this person's signing key, after all this device knows of (policyMaking.ts). */
   makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
     return this.making.makePolicy(op, key);
+  }
+
+  /** The statement an operation signed with `key` names as its maker's (0917: policyMaking.ts); undefined where none. */
+  makerStatement(key: string): Promise<MakerStatement | undefined> {
+    return this.making.statementFor(key);
   }
 
   /** Say what one of a person's keys is among their devices (0550: keyRecords.ts); whether it was said. */

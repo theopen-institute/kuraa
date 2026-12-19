@@ -162,6 +162,20 @@ export interface PolicyEntry {
   /** The signing key that signed it: the person's who made it. */
   signer: string;
   proof: string;
+  /**
+   * The statement by which the signer is its person's (0917): the person's identity ID, and the number of their statement
+   * for the key as a device (0713), both signed in the operation; judged by that statement or a later of theirs for the
+   * key, as a later one replaces it in the store. One naming none (from before 0917, or by a key stated
+   * no number) is its key's person's as the whole order says (who.ts, policyInOrder).
+   */
+  person?: string;
+  n?: number;
+}
+
+/** What names an operation's maker (0917): the person, and their statement for the signing key. */
+export interface MakerStatement {
+  person: string;
+  n: number;
 }
 
 /** An operation as its signer made it and a record holds it (SignedOp): what its hash and signature are checked on. */
@@ -217,11 +231,11 @@ function encodeOp(op: SignedOp): string {
  * (0361): how many there are is told by its kind, and an optional one at its end (a cutoff, a space) by its form,
  * none of them the form of the parents' hashes or the signer's key that follow.
  */
-export const policyMessage = (workspace: string, op: SignedOp, parents: string[], signer: string) =>
-  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer)].join('\0'));
+export const policyMessage = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: MakerStatement) =>
+  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer, ...(by ? [`i:${by.person}`, `n:${by.n}`] : []))].join('\0'));
 
 /** An operation's hash. */
-export const opHash = (workspace: string, op: SignedOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
+export const opHash = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: MakerStatement) => sha256(policyMessage(workspace, op, parents, signer, by).toString('latin1'));
 
 /**
  * What an admin's signing key signs, since 0121, to let an invite link's holder in: with when the link stops letting
@@ -247,12 +261,18 @@ export const linkHolderMessage = (workspace: string, link: string, signer: strin
 /** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
 export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
 
-/** Make an operation, signed with a person's signing key (a form from before too, for the tests: readEntry reads it). */
-export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair): O extends PolicyOp ? PolicyEntry : SignedEntry {
+/**
+ * Make an operation, signed with a person's signing key (a form from before too, for the tests: readEntry reads it),
+ * naming its maker's statement for the key where given (0917, `by`).
+ */
+export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair, by?: MakerStatement): O extends PolicyOp ? PolicyEntry : SignedEntry {
   const signer = key.publicKey.toString('hex');
   const sorted = [...new Set(parents)].sort();
-  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer)) } as O extends PolicyOp ? PolicyEntry : SignedEntry;
+  return { id: opHash(workspace, op, sorted, signer, by), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer, by)), ...(by ? { person: by.person, n: by.n } : {}) } as O extends PolicyOp ? PolicyEntry : SignedEntry;
 }
+
+/** The statement an entry names (0917), where it names one. */
+export const makerOf = (e: Pick<PolicyEntry, 'person' | 'n'>): MakerStatement | undefined => (e.person !== undefined && e.n !== undefined ? { person: e.person, n: e.n } : undefined);
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
 const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins|owner)$/;
@@ -363,6 +383,10 @@ export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);
 export function entrySigned(workspace: string, e: SignedEntry): boolean {
   if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
-  if (e.id !== opHash(workspace, e.op, e.parents, e.signer)) return false;
-  return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));
+  // Its maker's statement (0917): both named or neither, the person an identity's ID, the number a statement's.
+  if ((e.person === undefined) !== (e.n === undefined)) return false;
+  if (e.person !== undefined && (!hexKey.safeParse(e.person).success || !Number.isInteger(e.n) || e.n! <= 0)) return false;
+  const by = makerOf(e);
+  if (e.id !== opHash(workspace, e.op, e.parents, e.signer, by)) return false;
+  return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer, by), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));
 }

@@ -5,6 +5,10 @@ changes: [0170, 0550, 0611, 0643, 0702, 0709]
 ---
 # 0713 · A device stated once and bound by number; server devices, one store each
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0917](0917-an-operation-names-its-person.md).
+<!-- /made -->
+
 > Changes [0702](0702-one-holder-and-devices.md) and [0550](0550-a-browser-named-in-its-vouch.md), whose statement and
 > key name are two words of the identity's, each chosen among others by its maker's clock; the `signs` record, whose
 > proof names only the device and is chosen by its maker's clock; [0170](0170-signing-in-to-a-server-from-a-browser.md),

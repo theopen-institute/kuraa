@@ -7,7 +7,7 @@
 // says which claim is the workspace: each person joins one, or stays.
 import { everAdmin } from './continuity.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
-import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 
 /** A claim of ownership as made here: whose ownership it claims, whether it reclaims it, and the places offered. */
@@ -65,8 +65,8 @@ export function founding(policy: Policy, me: string, o: { reclaims?: boolean; of
   return { owner, reclaims, roles: [...places.values()], state };
 }
 
-/** The genesis a claim is made under, carrying `state`, signed with `signer` (as Identity.forkUnder makes it). */
-export const genesisOf = (workspace: string, state: GenesisState, signer: string) => opHash(workspace, { t: 'genesis', state }, [], signer);
+/** The genesis a claim is made under, carrying `state`, signed with `signer` naming its statement `by` (0917), as Identity.forkUnder makes it. */
+export const genesisOf = (workspace: string, state: GenesisState, signer: string, by?: MakerStatement) => opHash(workspace, { t: 'genesis', state }, [], signer, by);
 
 const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 const sortedHeads = (list: readonly string[]) => [...new Set(list)].sort();

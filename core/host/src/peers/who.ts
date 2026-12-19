@@ -3,7 +3,7 @@
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
 import { hashing } from '../base/crypto.js';
-import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
@@ -300,32 +300,6 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
   return [signs, ...vouches, ...events, ...ops];
 }
 
-/** The records who is who is worked out from, for the policy (with a server's join: its key no person's, 0112). */
-const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key']);
-
-/**
- * Who is who for the policy, as `list` (the records before an operation in the order) says (whoOf). `later`: who is
- * who as every record in the order says (0708), for the revocations that came after the operation.
- */
-function contextOf(list: MemberRecord[], workspace: string, pin: string, later: Who): PolicyContext {
-  const w = whoOf(list, identitiesOf(list));
-  return {
-    workspace,
-    pin,
-    personOf: (key) => personOfKey(w, key),
-    cutKey: (key) => {
-      // A key revoked or left behind before it: nothing it signs from here on counts, as a dropped key's (0504).
-      const before = w.personOf.has(key) ? undefined : w.cut.get(key);
-      if (before) return { ...before, ops: [] };
-      // Revoked after it, by a device of its own person (0708): it counts only where the revoker had seen it, wherever
-      // it fell in the order, so what a stolen device did before its revocation reached the order is cut too. Where no
-      // device of the person said what it had seen (one passed on by an admin's device), the order alone says.
-      const after = !later.personOf.has(key) ? later.cut.get(key) : undefined;
-      return after?.ops ? after : undefined;
-    },
-  };
-}
-
 /**
  * The order with each of the workspace's operations after the operations it names as its parents (0504). The base
  * orders what devices append as they append it, and an operation can reach it before one it was made after (made
@@ -371,38 +345,84 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
 }
 
 /**
- * The policy from records in one order (0504: the workspace's base): each operation judged by everything before it,
- * and with who is who as the records before it say, not as all of them do; so a key revoked cuts only what comes after
- * it, but where its revocation by its own person reaches back (0708): what the key did that the revoker had not seen
- * counts for nothing, wherever it fell. Who is who is worked out again only where a record bearing on it came in between.
+ * The policy from records in one order (0504, 0903, 0917): each operation judged by everything before it, in one pass.
+ * Its maker is the person whose statement for the signing key it names (0917: `person`, `n`, a statement on record by a
+ * key ever that identity's; one naming none, from before, is its key's person as the whole order says). A key revoked,
+ * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
+ * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
+ * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
+ * in the order (policyOrder.ts) and so cuts nothing.
  */
-export function policyInOrder(order: MemberRecord[], workspace: string, pin: string | null): Policy {
+export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
-  const entries: PolicyEntry[] = [];
-  /** Who is who at a place in the order, as the records before it say: worked out only as judging asks. */
-  type At = () => PolicyContext;
-  const at = new Map<string, At>();
-  const before: MemberRecord[] = [];
-  let now: At | null = null;
-  // Who is who as the whole order says (every record in `before` once judging begins).
-  let whole: Who | undefined;
-  const later = () => (whole ??= whoOf(before, identitiesOf(before)));
-  const contextAt = (n: number): At => {
-    let made: PolicyContext | undefined;
-    return () => (made ??= contextOf(before.slice(0, n), workspace, pin, later()));
-  };
-  for (const r of parentsFirst(order, workspace)) {
-    if (r.kind === 'policy' && r.workspace === workspace) {
-      now ??= contextAt(before.length);
-      const e = policyEntry(r);
-      if (!at.has(e.id)) {
-        at.set(e.id, now);
-        entries.push(e);
-      }
-      if (r.op?.t === 'join' && r.op.role === 'server') now = null;
-    } else if (WHO_KINDS.has(r.kind)) now = null;
-    before.push(r);
+  const list = order.filter((r) => r.workspace === workspace);
+  const ids = identitiesOf(list);
+  const w = whoOf(list, ids);
+  // The statements on record (0713), by a key ever their identity's: the highest number held of each person's for a
+  // key, as an operation names the one it was made under or an earlier (0917): a later statement of the same key by
+  // the same person replaces it in the store (recordStore.ts, saidLater), so the one named may be gone, and a
+  // higher number than any held is a statement not yet here.
+  const statements = new Map<string, number>();
+  const statementsOf = new Map<string, MemberRecord[]>();
+  for (const r of list) {
+    if (r.kind !== 'vouch' || r.box === undefined || r.n === undefined) continue;
+    const state = ids.get(r.person!);
+    if (!state || state.disputed || !state.events.some((e) => e.key === r.personKey)) continue;
+    const k = `${r.person}\0${r.subject}`;
+    statements.set(k, Math.max(statements.get(k) ?? 0, r.n));
+    add(statementsOf, r.person!, r);
   }
-  return evaluateInOrder(entries, none, (e) => at.get(e.id)!());
+  // Where each key's word ends in the order: its first revocation that counts, or the first change of its identity's
+  // after which no statement for it counts (0702: a recovery, a move listing fewer); and where each operation falls.
+  const ends = new Map<string, number>();
+  const counting = new Set(revocationsCounting(list, ids));
+  const logs = new Map<string, KeyEvent[]>();
+  const entries: PolicyEntry[] = [];
+  const place = new Map<string, number>();
+  let i = 0;
+  for (const r of parentsFirst(list, workspace)) {
+    i++;
+    if (r.kind === 'policy') {
+      const e = policyEntry(r);
+      if (place.has(e.id)) continue;
+      place.set(e.id, i);
+      entries.push(e);
+    } else if (r.kind === 'revoke-key') {
+      const key = `${r.person}\0${r.subject}`;
+      if (counting.has(r) && !ends.has(key)) ends.set(key, i);
+    } else if (r.kind === 'key-event' && r.event) {
+      const log = [...(logs.get(r.subject) ?? []), r.event];
+      logs.set(r.subject, log);
+      const state = resolve(log, r.subject);
+      if (!state) continue;
+      for (const v of statementsOf.get(r.subject) ?? []) {
+        const key = `${r.subject}\0${v.subject}`;
+        if (ends.has(key) || statementsOf.get(r.subject)!.some((x) => x.subject === v.subject && vouchCounts(state, x.personKey!, x.subject))) continue;
+        ends.set(key, i);
+      }
+    }
+  }
+  const ctx: PolicyContext = {
+    workspace,
+    pin,
+    personOf: (key, e) => {
+      if (e?.person === undefined) return personOfKey(w, key);
+      return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;
+    },
+    cutKey: (key, e) => {
+      const c = w.personOf.has(key) ? undefined : w.cut.get(key);
+      if (!c) return undefined;
+      // Revoked or left behind before it, or never stated as a device (a vouch from before 0702 alone): nothing it
+      // signs from there on counts, as a dropped key's (0504).
+      const end = ends.get(`${c.person}\0${key}`) ?? 0;
+      const here = e ? place.get(e.id) : undefined;
+      if (here !== undefined && end < here) return { ...c, ops: [] };
+      // After it, by a device of its own person (0708): it counts only where the revoker had seen it, wherever it fell
+      // in the order, so what a stolen device did before its revocation reached the order is cut too. Where no device
+      // of the person said what it had seen (one passed on by an admin's device), the order alone says.
+      return c.ops ? c : undefined;
+    },
+  };
+  return evaluateInOrder(entries, ctx);
 }

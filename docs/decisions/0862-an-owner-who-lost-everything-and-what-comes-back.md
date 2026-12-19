@@ -5,6 +5,10 @@ changes: [0738, 0753, 0806, 0744]
 ---
 # 0862 · An owner who lost everything, and what comes back
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0919](0919-the-reactions-in-one-place.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-17); built.** Asked which open items matter most, then to weigh ways to settle
 the first (losing every device), the owner chose: *"do steps 1 through 5"*. Step 2, a space only you read recovered
 from a member's computer tried by a test, is [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md)'s.

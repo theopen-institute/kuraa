@@ -29,7 +29,7 @@ const MAX_LINK_TOPICS = 32;
 const MAX_SPENT_LINK_TOPICS = 8;
 const SPENT_LINK_MS = 7 * 24 * 3_600_000;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
-const GRACE_MS = 3600_000;
+export const GRACE_MS = 3600_000;
 
 /**
  * What a device in the workspace says to one joining by a link it may not let it in by (0711): only a device of someone

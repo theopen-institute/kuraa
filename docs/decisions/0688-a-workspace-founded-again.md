@@ -5,7 +5,7 @@ area: people
 # 0688 · A workspace founded again
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md) and [0753](0753-recovery-made-simple.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md) and [0919](0919-the-reactions-in-one-place.md).
 <!-- /made -->
 
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place, for people

@@ -111,7 +111,6 @@ export class NodeTransport {
       joinTopic: () => this.o.joinAs?.topic,
       joining: () => !!this.o.joining,
       identity: ctx.identity,
-      signingKeyNow: () => ctx.signingKeyNow(),
       log: (m) => ctx.log(m),
       logUnlessClosing: (e) => ctx.logUnlessClosing(e),
       membersChanged: () => ctx.membersChanged(),

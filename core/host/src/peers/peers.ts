@@ -350,17 +350,13 @@ export class Peers {
     members: () => {
       this.sync.retryNow();
       this.statusChanged();
-      // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
-      // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5).
-      void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
-      // Someone invited back in a lost identity's place by a link of this device's (0738), or a claim handed back to its
-      // owner's new identity by one (0862): given as their join counts.
-      void this.members.givePlacesByLinks().catch((e: Error) => this.host.log(`giving a place by its link: ${e.message}`));
+      // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,
+      // stale links unlinked; each once per change.
+      void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
     },
-    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one says it here.
+    // A device lost or stolen (0454): the hub says it in each workspace of yours (here it is reacted to as the policy changes).
     lost: (r) => {
-      const said = this.host.options.person ? this.host.options.person.lostKey(r) : this.lostHere(r);
-      void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
+      if (this.host.options.person) void this.host.options.person.lostKey(r).catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
     },
     // Operations its commits name that it does not hold: not waited for (knownFrom). Not a server's word (0121): it could
     // so have work judged by less of the policy than there is, its makers' joins left out.
@@ -536,6 +532,8 @@ export class Peers {
     await this.host.git.setSetting('core.symlinks', 'false').catch(() => undefined);
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
+    // The policy as it stands reacted to (0919): what a stop left undone, and links expired meanwhile.
+    void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
     this.stopRefs = this.host.onRefsChanged(() => this.announce());
     this.elsewhere.start();
     const identity = this.node.identity;
@@ -1057,8 +1055,9 @@ export class Peers {
     return this.members.acceptProposals();
   }
 
-  giveBackPlaces(): Promise<void> {
-    return this.members.giveBackPlaces();
+  /** The policy as it stands reacted to (0919, reacting.ts): awaited where what it does is wanted at once (a claim made here, host.ts). */
+  react(): Promise<void> {
+    return this.members.reacting.changed();
   }
 
   mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
@@ -1148,6 +1147,7 @@ export class Peers {
    */
   async close(judging?: Promise<unknown>, o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
     this.closed = true;
+    this.members.reacting.close();
     this.yours.close();
     clearTimeout(this.announceTimer);
     this.holdingClock.stop();

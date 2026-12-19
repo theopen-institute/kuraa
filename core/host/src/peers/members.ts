@@ -11,11 +11,12 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
-import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
+import { foundedMessage, joinedMessage, sign } from './records.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
-import { carryOverSpaces, continuing, handBack, mayGivePlace, mayHandBack, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { continuing, handBack, mayGivePlace, mayHandBack, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { Reacting, type LostRevocation } from './reacting.js';
 import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
@@ -155,7 +156,36 @@ export class Members {
     /** This computer's person, where given (PeerOptions.person), and their keys (SyncHost.keys). */
     private readonly opts: { person?: Person | null; keys: PersonKeys },
     private readonly stateDir: string,
-  ) {}
+  ) {
+    const id = () => this.node.identity;
+    this.reacting = new Reacting({
+      closing: () => this.node.isClosing,
+      joining: () => this.node.joining,
+      me: async () => (await this.node.me())?.id ?? null,
+      policy: () => this.node.policy(),
+      records: () => id().records(),
+      entries: () => id().policyEntries(),
+      links: () => id().links(),
+      placeDone: (link) => id().placeDone(link),
+      here: async () => (await this.founded()).here,
+      foundedByMe: () => this.foundedByMe(),
+      adminOp: (op) => this.adminOp(op),
+      recognise: (lost, next) => this.recognise(lost, next),
+      handBack: (next) => this.handBack(next),
+      continuity: () => this.continuityWork(),
+      signingKeyNow: () => this.node.signingKeyNow(),
+      unlinkStale: (key, now) => id().unlinkStale(key, now),
+      revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.branchTips(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
+      signedWithHere: async (key) => (await id().devicesSigningWith(key)).length > 0,
+      cutKeys: () => id().cutKeys(),
+      closeLinks: (before) => this.closeLinks({ before }),
+      membersChanged: () => this.node.membersChanged(),
+      log: (m) => this.node.log(m),
+    });
+  }
+
+  /** What the policy's change brings about here (0919: reacting.ts), run as it changes (Peers) and as this person accepts proposals. */
+  readonly reacting: Reacting;
 
   /** The names this device has seen its people go by (0292): for "formerly …". */
   private namesSeenStore: NamesSeen | null = null;
@@ -579,48 +609,6 @@ export class Members {
     }
   }
 
-  /** Giving places by links (givePlacesByLinks), one run at a time. */
-  private givingByLinks: Promise<void> | null = null;
-
-  /**
-   * The places this device's links invited people back in (0738) given, as their joins count: whoever joined by one takes
-   * the place of the one it names (recognise, 0686); and a claim handed back to its owner by one (0862). Each once; a
-   * place no longer this person's to give let go of.
-   */
-  givePlacesByLinks(): Promise<void> {
-    return (this.givingByLinks ??= (async () => {
-      try {
-        const id = this.node.identity;
-        for (const l of (await id.links()).filter((x) => x.place)) {
-          const { policy, me } = await this.node.policy();
-          const next = policy.usedBy.get(l.id);
-          if (mayGivePlace(policy, await id.policyEntries(), me, l.place!)) {
-            await id.placeDone(l.id);
-            continue;
-          }
-          if (!next) continue;
-          await this.recognise(l.place!, next).catch((e: Error) => this.node.log(`peers: could not give a place by its link: ${e.message}`));
-          await id.placeDone(l.id);
-        }
-        // A claim handed back to its owner's new identity by a link (0862): theirs as their join counts, each once.
-        for (const l of (await id.links()).filter((x) => x.owner)) {
-          const { policy, me } = await this.node.policy();
-          const here = (await this.founded()).here;
-          if (mayHandBack(policy, me, here) || here!.owner !== l.owner) {
-            await id.placeDone(l.id);
-            continue;
-          }
-          const next = policy.usedBy.get(l.id);
-          if (!next) continue;
-          await this.handBack(next).catch((e: Error) => this.node.log(`peers: could not hand the claim back by its link: ${e.message}`));
-          await id.placeDone(l.id);
-        }
-      } finally {
-        this.givingByLinks = null;
-      }
-    })());
-  }
-
   /** What is this person's to decide (PeopleInfo.proposed): spaces to carry over, places to give back. */
   async proposals(): Promise<{ spaces: number; places: number }> {
     if (!(await this.node.me())) return { spaces: 0, places: 0 };
@@ -640,33 +628,9 @@ export class Members {
     return !!signer && !!me && (await this.node.identity.personOfKey(signer)) === me;
   }
 
-  /** What is proposed (proposals) done, as this person chose to (0702, H5). */
-  async acceptProposals(): Promise<void> {
-    await this.carryOverSpaces();
-    await this.giveBackPlaces({ accepted: true });
-    await this.node.membersChanged();
-  }
-
-  /** Spaces carried over (carryOverSpaces), one run at a time. */
-  private carrying: Promise<void> | null = null;
-
-  /**
-   * The spaces this person may change carried over to the new identities of those who lost theirs (0689), where the
-   * admin who recognised them could not change them: as this person chose to (acceptProposals).
-   */
-  carryOverSpaces(): Promise<void> {
-    return (this.carrying ??= (async () => {
-      try {
-        if (!(await this.node.me())) return;
-        const n = await carryOverSpaces(this.continuityWork());
-        if (n) {
-          this.node.log(`peers: ${n} space${n === 1 ? '' : 's'} carried over to someone's new identity`);
-          await this.node.membersChanged();
-        }
-      } finally {
-        this.carrying = null;
-      }
-    })());
+  /** What is proposed (proposals) done, as this person chose to (0702, H5: reacting.ts, accept). */
+  acceptProposals(): Promise<void> {
+    return this.reacting.accept();
   }
 
   /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */
@@ -731,38 +695,9 @@ export class Members {
     };
   }
 
-  /**
-   * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
-   * be the only one of theirs in this workspace), carrying the secret anew where a device signs with it (0916), and every
-   * link still open closed. Whether the revocation counts here.
-   */
-  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
-    if (!r.person || !r.personKey || !r.proof) return false;
-    const me = (await this.node.me())?.id ?? null;
-    if (me === r.person) {
-      await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
-    } else if (await this.passOnAsAdmin(me, r.subject)) {
-      // Someone else's device, lost, in a workspace where this device is an admin's (0708): said here too, with the
-      // commits this device has, as dropping it would, where none of that person's devices may be in to say it.
-      await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true, admin: true });
-    }
-    // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
-    if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
-    // Lost or stolen, whoever has it may hold any link still open, or know its topic (0676): every one closed, by the first
-    // device to see it.
-    await this.closeLinks({ before: r.at });
-    return true;
-  }
-
-  /**
-   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0708): this device's person an
-   * admin, and a device here signing with the key.
-   */
-  private async passOnAsAdmin(me: string | null, key: string): Promise<boolean> {
-    if (!me) return false;
-    const { policy } = await this.node.policy();
-    if (!policy.isAdmin(me)) return false;
-    return (await this.node.identity.devicesSigningWith(key)).length > 0;
+  /** A key revoked as lost or stolen (0454), as a record of another workspace of this person's says (the hub, person-scope.ts): said here too, its links closed (reacting.ts, lostHere). */
+  lostHere(r: LostRevocation): Promise<boolean> {
+    return this.reacting.lostHere(r);
   }
 
   /**
@@ -893,31 +828,6 @@ export class Members {
     const persons = new Map(await Promise.all([...signers].map(async (k) => [k, await id.personOfKey(k)] as const)));
     const { policy } = await this.node.policy();
     return foundedRecords(records, await id.policyEntries(), policy, await id.pin(), (k) => persons.get(k) ?? null);
-  }
-
-  /** Giving back places (giveBackPlaces), one run at a time. */
-  private givingBack: Promise<void> | null = null;
-
-  /**
-   * The places of those who have come to the workspace founded again given back (0688, 0689): their groups and roles as
-   * they were, as far as this person may give them. Each once; nothing where it was not founded again.
-   */
-  async giveBackPlaces(o: { accepted?: boolean } = {}): Promise<void> {
-    // Accepted while a run of its own is on (which gives nothing, but on the founder's devices): after it, not in it.
-    if (o.accepted) await this.givingBack?.catch(() => undefined);
-    return (this.givingBack ??= (async () => {
-      try {
-        const f = (await this.founded()).here;
-        // By themselves only on the founder's devices, whose word the places are; anyone else's as they accept (0702, H5).
-        if (!f || (!o.accepted && !(await this.foundedByMe()))) return;
-        const { policy, me } = await this.node.policy();
-        for (const op of placesToGive(policy, await this.node.identity.policyEntries(), me, f)) {
-          await this.adminOp(op).catch((e: Error) => this.node.log(`peers: could not give back a place in ${op.group}: ${e.message}`));
-        }
-      } finally {
-        this.givingBack = null;
-      }
-    })());
   }
 
   /**

@@ -51,8 +51,8 @@ export const POINTS = Object.freeze({
   // 0568). 2.4: how the workspace's syncing stands, for navigation's light (`ConnectionInfo.sync`, 0662). 2.5: the
   // workspaces' menu without its Settings (`workspaceMenu`'s `o.settings`, 0770). 2.6: where the open workspace has its
   // search, a view or built in (`workspace().search`, 0877, 0878). 2.7: the open workspace not all here yet, and what it
-  // waits for (`ConnectionInfo.waiting`, 0868's trial).
-  'shell.surfaces': '2.7', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  // waits for (`ConnectionInfo.waiting`, 0868's trial). 2.8: how far it has come, a bar (`ConnectionInfo.waiting.bar`, 0925).
+  'shell.surfaces': '2.8', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,

@@ -150,6 +150,26 @@ export const workspacesStrings = {
       if (why === 'policy' && from.length) return `Waiting for ${either(from)} to be online with Kuraa open.`;
       return 'Waiting for one of its other devices to be online with Kuraa open.';
     },
+    /**
+     * How far it has come (0925): what is here of what there is, both in the whole's unit, what is here rounded down,
+     * so that it says all only once all has come ("120 of 480 MB").
+     */
+    cameOf: (came: number, of: number) => {
+      const [unit, name] = of >= 1024 ** 3 ? [1024 ** 3, 'GB'] : of >= 1024 ** 2 ? [1024 ** 2, 'MB'] : [1024, 'KB'];
+      const tenths = of / unit < 10;
+      const down = (n: number) => (tenths ? (Math.floor((n / unit) * 10) / 10).toFixed(1) : String(Math.floor(n / unit)));
+      const whole = tenths ? (Math.round((of / unit) * 10) / 10).toFixed(1) : String(Math.round(of / unit));
+      return `${came >= of ? whole : down(came)} of ${whole} ${name}`;
+    },
+    /** Connected, and nothing of it has come for a while (0925). */
+    stalled: (quietMs: number) => {
+      const m = Math.floor(quietMs / 60_000);
+      const h = Math.floor(m / 60);
+      const since = m < 1 ? 'half a minute' : m < 2 ? 'a minute' : h < 1 ? `${m} minutes` : h < 2 ? 'an hour' : `${h} hours`;
+      return `Nothing has come for ${since}. It carries on by itself when the connection allows.`;
+    },
+    /** All of it here, being put in place (0925). */
+    allCame: 'All of it is here. Opening it…',
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',

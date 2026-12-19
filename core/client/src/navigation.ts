@@ -268,9 +268,23 @@ export function syncLines(link: WorkspaceLink): string[] {
   return [...lines, ...link.trouble];
 }
 
-/** A copy still waiting for its history (0846), in a heading and a line: what it waits for, as its host said. */
+/** How long nothing has come, connected, before a copy waiting for its history says so (0925). */
+export const STALLED_MS = 30_000;
+
+/**
+ * A copy still waiting for its history (0846), in a heading and a line: what it waits for, as its host said; and how far
+ * it has come, where its host counted it (0925), as a bar with its words. Connected, the line says that nothing has
+ * come for a while where nothing has (STALLED_MS); all of it here, that it is being opened.
+ */
 export function waitingWords(waits: HistoryWait | undefined): NonNullable<ConnectionInfo['waiting']> {
-  return { heading: S.workspaceSwitcher.waiting, line: S.workspaceSwitcher.waitingFor(waits?.why ?? 'devices', waits?.from) };
+  const why = waits?.why ?? 'devices';
+  const c = waits?.came && waits.came.of > 0 ? waits.came : null;
+  const all = !!c && c.came >= c.of;
+  const W = S.workspaceSwitcher;
+  const line = all && (why === 'arriving' || why === 'devices') ? W.allCame
+    : c && !all && why === 'arriving' && c.quiet >= STALLED_MS ? W.stalled(c.quiet)
+    : W.waitingFor(why, waits?.from);
+  return { heading: W.waiting, line, ...(c ? { bar: { part: Math.min(1, Math.max(0, c.came / c.of)), words: W.cameOf(c.came, c.of) } } : {}) };
 }
 
 /**

@@ -15,6 +15,7 @@ import { splitSignature, sshSigner } from '../src/signing.js';
 import type { Repository } from '../src/repository.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { duplexPair } from 'node:stream';
+import { CopyProgress } from '../src/peers/copyProgress.js';
 
 const WS = 'ab'.repeat(16);
 const SPACE = 'cd'.repeat(16);
@@ -39,7 +40,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null } } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -71,6 +72,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
     ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
     readsHere: () => !o.readsNothing,
+    ...(o.progress ? { progress: () => o.progress!.value } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
     takeIn: async (by, space, envelope, data) => {
       execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: data });
@@ -354,6 +356,33 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect(again.bytes).toBeLessThan(whole.bytes);
     expect(await b.refs.said()).toEqual(await a.refs.said());
     for (const w of [a, b, fresh]) w.refs.close();
+  });
+
+  it('count a first copy as it comes, by the sizes its trees say, large files too; taken up, from what is here already (0925)', async () => {
+    const a = workspace();
+    const counting = { value: new CopyProgress() as CopyProgress | null };
+    const b = workspace(OTHER, { progress: counting });
+    a.commit('notes.md', 'Notes.\n');
+    await a.refs.append(SPACE, { main: a.commit('photo.bin', crypto.randomBytes(300_000)) });
+    // What there is: every blob of the chain's commit, its envelope, pack parts and the large file's parts.
+    const tip = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    const blobs = (await (await a.refs.sealed()).list(tip, { recursive: true, sizes: true })).filter((e) => e.type === 'blob');
+    expect(blobs.some((e) => e.path.startsWith('large/'))).toBe(true);
+    const all = blobs.reduce((n, e) => n + e.size!, 0);
+    // Broken off: some of it here, not all.
+    expect(await b.refs.fetchFrom(await linkTo(a, { cutAt: 150_000 }))).toBe(0);
+    const broken = counting.value!.count()!;
+    expect(broken.of).toBe(all);
+    expect(broken.came).toBeGreaterThan(0);
+    expect(broken.came).toBeLessThan(all);
+    // Taken up after a restart, counted anew: what is here counted as come at once, then the rest.
+    counting.value = new CopyProgress();
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(counting.value.count()).toMatchObject({ came: all, of: all });
+    // Nothing counted where no copy waits.
+    const c = workspace('34'.repeat(32), { progress: { value: null } });
+    expect(await c.refs.fetchFrom(await linkTo(a))).toBe(1);
+    for (const w of [a, b, c]) w.refs.close();
   });
 
   it('fetch nothing past the room this device has, said as that, and fetch once there is room again, as it is asked at each fetch (the trial, 2026-12-18)', async () => {

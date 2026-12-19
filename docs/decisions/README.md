@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 185 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 137 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 138 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 149 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 55 records, 4 replaced
 - [Components and the core](#components-and-the-core): 68 records, 4 replaced
@@ -634,7 +634,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
-| [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done; changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) |
+| [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done; changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0925](0925-a-first-copy-shows-how-far-it-has-come.md) |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
 | [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done; changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md), [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0851](0851-what-a-busy-device-typed-comes-in-once.md) | What a busy device typed comes in once | done; changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md) |
@@ -652,6 +652,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done |
 | [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done |
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
+| [0925](0925-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
 
 ## Identity, keys and permissions
 

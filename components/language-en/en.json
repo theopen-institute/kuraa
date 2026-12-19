@@ -1493,6 +1493,7 @@
       "workspaceName.prompt": "Rename this workspace for everyone in it",
       "workspaceName.rename": "Rename",
       "workspaceSwitcher.add": "Add a workspace…",
+      "workspaceSwitcher.allCame": "All of it is here. Opening it…",
       "workspaceSwitcher.allSettings": "Settings…",
       "workspaceSwitcher.cannotOpen": " (cannot open)",
       "workspaceSwitcher.needsNewer": " (needs a newer Kuraa)",

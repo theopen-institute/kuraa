@@ -21,6 +21,7 @@ import { GitTransfer } from './transfer.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
 import { SealedRefs } from './sealedRefs.js';
+import { CopyProgress, type CopyCount } from './copyProgress.js';
 import { letGoListFor, PastVersionsKeeping, PastVersionsSetting, setVersionSource } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
@@ -71,6 +72,8 @@ export class NodeHistory {
   readonly sealedPacks: SealedPacks;
   /** This device's chains of signed sealed commits, in a workspace that chose them (0868): written beside the pack logs. */
   readonly sealedRefs: SealedRefs;
+  /** How far a copy waiting for its history has come (0925): what its fetches bring, counted while it waits. */
+  private readonly copied = new CopyProgress();
   private readonly unsetVersionSource: () => void;
   /** Past versions kept as the device's setting says (0756). */
   private readonly pastVersions: PastVersionsKeeping;
@@ -92,12 +95,26 @@ export class NodeHistory {
    */
   private readonly refsUnsaid = new WeakSet<PeerLink>();
 
+  /** How far a copy waiting for its history has come (0925); null where nothing it fetches has been counted. */
+  copyCount(): CopyCount | null {
+    return this.ctx.options().awaitingHistory?.() ? this.copied.count() : null;
+  }
+
   constructor(private readonly ctx: HistoryContext) {
     const o = () => ctx.options();
     const access = ctx.access;
+    // Counted only while a copy waits for its history (0846); once it has come, nothing more is, and what was is let go.
+    const counting = () => {
+      if (o().awaitingHistory?.()) return this.copied;
+      this.copied.clear();
+      return null;
+    };
     // What git serving and fetching reach of this node, read as it is when they ask (becomeMember replaces options).
     this.transfer = new GitTransfer({
       git: () => o().git,
+      // Not from a sealed workspace's server, which offers none of its history in the clear: what it held from before
+      // the workspace was sealed is set aside (0832), not the copy's history coming.
+      progress: (device) => (access.withholdsBranches(device) ? null : counting()),
       dir: () => o().dir,
       log: (m) => ctx.log(m),
       closing: () => ctx.closing(),
@@ -164,6 +181,7 @@ export class NodeHistory {
     });
     this.sealedRefs = new SealedRefs({
       stateDir: () => o().stateDir,
+      progress: counting,
       workspace: () => ctx.ws().id,
       git: () => o().git,
       epoch: (space) => this.spaceKeys.prepare(space),

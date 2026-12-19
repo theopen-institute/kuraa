@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-335 not decided and 427 left for later, in 362 records.
+336 not decided and 427 left for later, in 363 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 110
+- [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 82
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
@@ -1641,7 +1641,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0846-a-copy-holds-the-workspaces-history.md#later)):
 
-- How far a first copy has come: Asked by the owner (2026-12-19), copying App Testing to the phone from a server: a first copy from a server, of a large workspace above all, says only that its history is coming; it…
 - Health says it: A device whose history is the workspace's, waiting on another that began one of its own, says so in its log alone: the workspace's Health (0744) could say not in step with that device: no history in…
 - Why the local network did not carry the first copy: The case above was two computers on one network; the first fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no…
 
@@ -1750,6 +1749,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0917-the-other-workspaces-ready-as-they-open.md#later)):
 
 - The shown workspace's first page requests take 5–7.5 s on the phone (`/api/features/links/ids`, `/api/features/details/documents`, `/api/features/shapes/shapes`, `/api/outside-links`), on a thread shared with the…
+
+### [0925](0925-a-first-copy-shows-how-far-it-has-come.md) A first copy shows how far it has come
+
+*Not decided* ([Not decided](0925-a-first-copy-shows-how-far-it-has-come.md#not-decided)):
+
+- How fast: A rate and the time left could be said from the same count; left out until a copy shows whether the bytes come evenly enough for a time left to be true.
+
+*Later* ([Later](0925-a-first-copy-shows-how-far-it-has-come.md#later)):
+
+- The sealed pack logs: A workspace sealed before sealed refs (0073) has its history replicated as pack logs, whose blocks are not counted: its copy shows the band as before, without a bar.
 
 ## Identity, keys and permissions
 

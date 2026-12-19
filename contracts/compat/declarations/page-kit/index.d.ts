@@ -2939,7 +2939,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.4";
     readonly 'kuraa.page.window': "1.2";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.7";
+    readonly 'shell.surfaces': "2.8";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
@@ -3040,6 +3040,16 @@ interface ConnectionInfo {
     waiting?: {
         heading: string;
         line: string;
+        /**
+         * How far it has come (0925), where that is known: the part of it here, 0 to 1, and in words ("120 of 480 MB"),
+         * drawn as a bar with its words under the heading. The line then says what it waits for, or that nothing has come
+         * for a while.
+         * @since shell.surfaces 2.8
+         */
+        bar?: {
+            part: number;
+            words: string;
+        };
     };
     /** Who has the open document open, by name, you marked as you. */
     peers: string[];

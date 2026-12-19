@@ -19,8 +19,10 @@
 // stream (item 5), so that a link that breaks loses at most one part:
 //
 //   asking:   { have: [commit…] }, the tips of the chains it holds
-//   serving:  { refs: { <space>/<device>: commit }, objects: [{ type, size }] }, then the bytes of each, one after
-//             another: the commits its chains have that those do not reach, and their trees, which are small
+//   serving:  { refs: { <space>/<device>: commit }, objects: [{ type, size }], sizes: { blob: size } }, then the bytes
+//             of each object, one after another: the commits its chains have that those do not reach, and their trees,
+//             which are small; `sizes`, the size of each blob those commits name, for a first copy to say how far it
+//             has come (0925; not said by a release before, nor past SIZES_MOST blobs)
 //   asking:   { blobs: [id…] }, as many times as it needs; then { done: true }
 //   serving:  { sizes: [size | null] }, then the bytes of each it gives: the first of those asked, in order, until
 //             they come to a part (8 MiB), the rest asked again; only blobs of the commits it sent
@@ -65,6 +67,7 @@ import { packLeaving } from './packEntries.js';
 import { frame, NO_ANSWER, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
+import type { CopyProgress } from './copyProgress.js';
 
 /** Each device's chain of a space: `<space>/<device key>`. */
 export const SEALED_REFS = 'refs/sealed/';
@@ -92,6 +95,8 @@ export const SEALED_VERSION = 'sealed=1';
  * and says the sizes of those it gave: a link that breaks loses no more than a part, and small ones come many a round.
  */
 export const BLOBS_ASKED = 256;
+/** The most blobs whose sizes are said with the commits (0925): past it, none are (a frame is 4 MiB at most). */
+const SIZES_MOST = 40_000;
 /** The most chains' tips a device says it has. */
 const MAX_HAVES = 1024;
 /** The most commits and trees a first part brings, and the most one of them may be. */
@@ -134,6 +139,8 @@ export interface SealedRefsContext {
   wholeLeast?(): number;
   /** Another device's chains taken here (a server says so with its health, 0849). */
   taken?(): void;
+  /** A copy waiting for its history (0846): what a fetch brings counted (0925); null while none waits. */
+  progress?(): CopyProgress | null;
   /** Whether this device's person reads a space now: its chains are read here (step 4). */
   readsHere(space: string): boolean;
   /** An epoch's key of a space, where it opens here (SpaceKeyring.open); null where not (yet). */
@@ -239,6 +246,16 @@ export function sealedBytes(epoch: { epoch: string; key: EpochKey }, place: Buff
   const body = Buffer.from(plain);
   const { nonce, tag } = sealBlock(epoch.key, place, body);
   return Buffer.concat([name, nonce, tag, body]);
+}
+
+/** The blobs' sizes a serving device said (0925), each a whole number of bytes no larger than a part; null where none. */
+function sizesOf(v: unknown): Map<string, number> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = new Map<string, number>();
+  for (const [id, n] of Object.entries(v)) {
+    if (ID.test(id) && typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= PART_MOST + HEAD_BYTES) out.set(id, n);
+  }
+  return out;
 }
 
 /** A tree object of these entries (each a blob, or a tree where `tree`), in git's order. */
@@ -616,14 +633,21 @@ export class SealedRefs {
       for (const h of asked) if (!gone.has(h) && (tips.includes(h) || (tips.length && (await sealed.mergeBases(h, tips)).includes(h)))) counted.push(h);
       const objects: { type: 'commit' | 'tree'; data: Buffer }[] = [];
       const blobs = new Set<string>();
+      // Each blob's size, said with the commits (0925): a git tree names its blobs but not their sizes, and the asking
+      // device has none of them yet.
+      const sizes: Record<string, number> = {};
       for (const { oid } of tips.length ? await sealed.walk(tips, counted) : []) {
         objects.push({ type: 'commit', data: (await sealed.rawCommit(oid))! });
         const trees = [(await sealed.treeAt(oid))!, ...(await this.treesUnder(sealed, oid, ''))];
         const got = await sealed.readMany(trees);
         for (const t of trees) objects.push({ type: 'tree', data: got.get(t)!.data });
-        for (const e of await sealed.list(oid, { recursive: true })) blobs.add(e.oid);
+        for (const e of await sealed.list(oid, { recursive: true, sizes: true })) {
+          blobs.add(e.oid);
+          if (e.type === 'blob' && e.size !== undefined) sizes[e.oid] = e.size;
+        }
       }
-      await send(stream, frame({ refs: Object.fromEntries(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid])), objects: objects.map((o) => ({ type: o.type, size: o.data.length })) }));
+      const sized = Object.keys(sizes).length <= SIZES_MOST;
+      await send(stream, frame({ refs: Object.fromEntries(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid])), objects: objects.map((o) => ({ type: o.type, size: o.data.length })), ...(sized ? { sizes } : {}) }));
       for (const o of objects) await send(stream, o.data);
       for (;;) {
         const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; done?: unknown } | null;
@@ -727,7 +751,7 @@ export class SealedRefs {
     try {
       const mine = Object.fromEntries((await sealed.refs(SEALED_REFS)).map((r) => [r.name.slice(SEALED_REFS.length), r.oid]));
       stream.write(frame({ have: [...new Set(Object.values(mine))].slice(0, MAX_HAVES) }));
-      const said = (await reader.frame()) as { refs?: unknown; objects?: unknown; error?: unknown };
+      const said = (await reader.frame()) as { refs?: unknown; objects?: unknown; sizes?: unknown; error?: unknown };
       if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
@@ -747,14 +771,24 @@ export class SealedRefs {
         if (why) this.ctx.log(`peers: a sealed ref of ${m[2]!.slice(0, 8)}… not taken: ${why}`);
         else wanted.push({ space: m[1]!, device: m[2]!, oid });
       }
-      // The blobs their new commits name that are not here, a few at a time, each kept as it comes.
+      // The blobs their new commits name that are not here, a few at a time, each kept as it comes. While a copy waits
+      // for its history (0925), each counted by its size as the other device said it, those here already as come: a
+      // fetch broken off and taken up again goes on from where it was. Not where it said none (a release before).
+      const sizes = sizesOf(said.sizes);
+      const counted = sizes ? this.ctx.progress?.() ?? null : null;
       const needed = new Set<string>();
       for (const w of wanted) {
         if (!(await sealed.has(w.oid))) continue;
         const held = mine[`${w.space}/${w.device}`];
         const not = held && (await sealed.isAncestor(held, w.oid).catch(() => false)) ? [held] : [];
         for (const { oid } of await sealed.walk([w.oid], not)) {
-          for (const id of await sealed.missing((await sealed.list(oid, { recursive: true, mayFail: true })).map((e) => e.oid))) needed.add(id);
+          const blobs = (await sealed.list(oid, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob');
+          const missing = new Set(await sealed.missing(blobs.map((e) => e.oid)));
+          for (const id of missing) needed.add(id);
+          for (const e of counted ? blobs : []) {
+            const size = sizes!.get(e.oid) ?? 0;
+            counted!.expect(e.oid, size, missing.has(e.oid) ? 0 : size);
+          }
         }
       }
       for (let ids = [...needed]; ids.length; ) {
@@ -770,6 +804,7 @@ export class SealedRefs {
           if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES) throw new Error('a blob larger than a part');
           if ((room -= size) < 0) throw new Error(NO_ROOM);
           if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
+          counted?.done(asked[j]!);
         }
       }
       stream.write(frame({ done: true }));

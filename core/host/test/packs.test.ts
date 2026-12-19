@@ -70,12 +70,12 @@ function open(kind: (d: string) => Repository, dir: string): Repository {
 }
 
 /** One fetch: `from` serves (these hidden), `to` asks. */
-async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number; thin?: false } = {}) {
+async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number; thin?: false; onBytes?: (got: number, size: number) => void } = {}) {
   const [asking, serving] = duplexPair();
   // As a link does: one end closed, the other is too.
   asking.once('close', () => serving.destroy());
   const served = servePack(from, serving, { hidden: o.hidden ?? [] });
-  const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000, ...(o.thin === false ? { thin: false as const } : {}) });
+  const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000, ...(o.thin === false ? { thin: false as const } : {}), ...(o.onBytes ? { onBytes: o.onBytes } : {}) });
   await served;
   // Sent from a file it was written to as it was made, and that file gone once sent.
   const outgoing = join(await from.gitDir(), 'kuraa', 'outgoing');
@@ -277,6 +277,19 @@ for (const [serverKind, server] of kinds) {
         expect(() => git(b, 'cat-file', '-e', secretBlob)).toThrow();
         expect(git(b, 'cat-file', '-p', `${first}:notes.md`)).toBe('# Notes');
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
+      it('says how much of the pack has come of its size, from none to all of it (0925)', async () => {
+        const a = repo();
+        commitFile(a, 'notes.md', 'x'.repeat(200_000));
+        const b = repo();
+        const said: [number, number][] = [];
+        expect((await exchange(open(server, a), open(client, b), { onBytes: (got, size) => void said.push([got, size]) })).ok).toBe(true);
+        const size = said[0]![1];
+        expect(size).toBeGreaterThan(0);
+        expect(said[0]).toEqual([0, size]);
+        expect(said.at(-1)).toEqual([size, size]);
+        expect(said.every(([, s], i) => s === size && (i === 0 || said[i - 1]![0] <= said[i]![0]))).toBe(true);
       });
 
       it('sends again only what is new, and takes away what they no longer have', async () => {

@@ -24,17 +24,17 @@ const S = {
   bar: 'Book',
   failed: (why: string) => `The book could not be had from the host: ${why}`,
   again: 'Try again',
-  locked: 'This book is locked (DRM): it can be read only in the app it was bought for.',
-  damaged: 'This book could not be read: its file may be damaged, or it may not be an EPUB.',
+  locked: 'This book is locked (DRM). Read it in the app it was bought for.',
+  damaged: 'This book could not be read. Its file may be damaged.',
   contents: 'Contents',
   prev: 'Previous page (←)',
   next: 'Next page (→)',
   smaller: 'Smaller type',
   larger: 'Larger type',
   pages: 'Pages',
-  pagesTitle: 'A page at a time, turned: click to scroll one long column instead',
+  pagesTitle: 'Paged. Click to scroll instead',
   scroll: 'Scroll',
-  scrollTitle: 'One long column, scrolled: click to turn a page at a time instead',
+  scrollTitle: 'Scrolled. Click to turn pages instead',
 };
 
 /** A heading's indent in the contents, a level at a time (spaces a list keeps). */

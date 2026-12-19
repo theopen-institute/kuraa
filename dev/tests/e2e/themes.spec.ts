@@ -110,10 +110,10 @@ test('a theme based on another (0566): Edit… on a host’s theme makes one of 
     const theme = page.getByTestId('settings-theme');
     const choice = theme.getByTestId('theme-choice');
     await choice.selectOption({ label: 'Sepia' });
-    await expect(theme.getByTestId('theme-edit-copy')).toHaveAttribute('title', 'Sepia can’t be changed: edit a theme of your own, based on it');
+    await expect(theme.getByTestId('theme-edit-copy')).toHaveAttribute('title', 'Edit a copy of Sepia');
     await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
-    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('Sepia can’t be changed, so this is a theme of your own based on it.');
+    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('This is your own theme, based on Sepia.');
     await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
     await expect(editor.getByTestId('theme-editor-changes')).toHaveText('The same as Sepia.');
     await expect(editor.getByTestId('theme-editor-reset-bg')).toBeDisabled();
@@ -174,7 +174,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
     await expect(page.getByTestId('settings-theme')).toBeHidden();
     // Nothing kept until something is changed.
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Changes are saved as you make them, in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as you go, in this browser.');
     await expect(editor.getByTestId('theme-editor-undo')).toBeDisabled();
     await editor.getByTestId('theme-editor-name').fill('Plum');
 
@@ -195,7 +195,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await muted.fill('#333333');
     // Too hard to read: said, pair by pair; saved as a draft (0559), not in use until it can be read.
     await expect(editor.getByTestId('theme-editor-unreadable')).toContainText('Quieter text on Background');
-    await expect(editor.getByTestId('theme-editor-held')).toContainText('Saved as a draft, not in use until it can be read: its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor.getByTestId('theme-editor-held')).toContainText('Saved as a draft, not in use: its dark "muted" (#333333) is too close to "bg"');
     await expect(editor.getByTestId('theme-editor-problem')).toHaveCount(0);
     await editor.getByTestId('theme-editor-reset-muted').click();
     await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
@@ -299,7 +299,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(2);
     await editor.getByTestId('theme-editor-revert').click();
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Changes are saved as you make them, in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as you go, in this browser.');
     await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
@@ -393,7 +393,7 @@ test('a theme too hard to read saved as a draft (0559): the readable colours kep
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
-    await expect(theme.getByTestId('theme-draft')).toContainText('Its latest colours are kept as a draft, not in use until they can be read: its dark "muted" (#333333)');
+    await expect(theme.getByTestId('theme-draft')).toContainText('Its latest colours aren’t in use yet: its dark "muted" (#333333)');
     await theme.getByTestId('theme-edit').click();
     await editor.getByTestId('theme-editor-scheme-dark').click();
     await expect(muted).toHaveValue('#333333');
@@ -733,7 +733,7 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     await expect(inter).toContainText('Inter');
     await expect(inter).toContainText('100–900');
     await expect(editor.getByTestId('theme-editor-family-3')).toHaveCount(0);
-    await expect(editor.getByTestId('theme-editor-font-note')).toHaveText(['Inter added, and chosen for a document’s text.', 'One static font was left out: the variable fonts cover their weights.']);
+    await expect(editor.getByTestId('theme-editor-font-note')).toHaveText(['Inter added, and chosen for a document’s text.', 'One static font was left out: the variable fonts cover it.']);
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:Inter');
     // Another chosen in its place: Inter in no list, said so, and the theme kept still, Inter with it (0556).
     await editor.getByTestId('theme-editor-face-serif').selectOption('brought:KaTeX Fraktur');

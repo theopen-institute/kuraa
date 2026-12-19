@@ -290,7 +290,7 @@ export class Renders {
   /** Why a document cannot be rendered where code runs, here and now, or null if it can. */
   private async engineUnavailable(path: string): Promise<string | null> {
     const { runner } = this.o;
-    if (!runner.enabled) return runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path))) ? 'This needs code to run (Podman), and running code is off on this host. Whoever runs the host can turn it on.' : 'Rendering is turned off on this host: documents are rendered where code runs, and running code is off here. Whoever runs the host can turn it on.';
+    if (!runner.enabled) return runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path))) ? 'This needs code to run, which is off on this host. Whoever runs the host can turn it on.' : 'Rendering is off on this host, as running code is off. Whoever runs the host can turn it on.';
     if (!runner.rendererFor(asRendered(path))) return 'Nothing on this host renders this kind of file.';
     const { environment } = await runner.describe();
     if (!environment?.available) return environment?.message ?? 'There is nowhere to render documents.';
@@ -690,7 +690,7 @@ export class Renders {
     const givenUp = new Promise<RenderResult & { givenUp: true }>((resolve) => {
       timer = setTimeout(() => {
         stop.abort();
-        resolve({ ok: false, message: `The render did not finish in time (${span(limit)}, the most this host allows), and was given up.`, log: '', givenUp: true });
+        resolve({ ok: false, message: `The render took longer than this host allows (${span(limit)}) and was stopped.`, log: '', givenUp: true });
       }, limit + (this.o.graceMs ?? GRACE_MS) + beyond);
       timer.unref();
     });

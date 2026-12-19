@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "blocks-mermaid",
     "label": "Mermaid",
-    "description": "Diagrams written as text in documents (flowcharts, sequences, timelines and more), drawn as you write. Mermaid is downloaded when you first ask for it.",
+    "description": "Diagrams written as text, drawn as you write. Downloaded when first used.",
     "scope": "person",
     "category": "code",
     "onByDefault": true,

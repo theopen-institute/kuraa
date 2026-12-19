@@ -31,7 +31,7 @@ const record = (v: unknown): Record<string, unknown> | null => (v && typeof v ==
 
 /** Thrown with a sentence for the person whose run it stops. */
 function refuse(why: string): never {
-  throw new Error(`renv.lock cannot be restored on this host: ${why} Packages are restored only from CRAN, Bioconductor and GitHub.`);
+  throw new Error(`renv.lock can’t be restored here: ${why} Only CRAN, Bioconductor and GitHub packages are.`);
 }
 
 function checkedPackage(name: string, entry: unknown): Record<string, unknown> {
@@ -63,7 +63,7 @@ function checkedPackage(name: string, entry: unknown): Record<string, unknown> {
       const host = str(p.RemoteHost);
       const owner = plain(p.RemoteUsername, OWNER);
       const repo = plain(p.RemoteRepo, REPO);
-      if ((host && !GITHUB_HOSTS.includes(host)) || !owner || !repo) refuse(`${name} comes from a GitHub repository that is not named as owner and repository on github.com.`);
+      if ((host && !GITHUB_HOSTS.includes(host)) || !owner || !repo) refuse(`${name} comes from a GitHub repository not named as owner/repo.`);
       Object.assign(out, { Source: 'GitHub', RemoteType: 'github', RemoteHost: 'api.github.com', RemoteUsername: owner, RemoteRepo: repo });
       for (const [field, as] of [['RemoteRef', REF], ['RemoteSha', SHA], ['RemoteSubdir', REF]] as const) {
         if (p[field] === undefined || p[field] === null || p[field] === '') continue;

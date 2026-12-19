@@ -290,7 +290,7 @@ class RefView implements NodeView {
     this.dom.addEventListener('mouseenter', () => {
       const target = findNode(view.state.doc, NOTE, this.node.attrs.label);
       const text = target ? shorten(target.node.textContent.trim(), 300) || '(empty note)' : 'No note with this label yet.';
-      this.dom.title = `${text}\n\n[^${String(this.node.attrs.label)}] · ⌘-click to go to the note · double-click to change the label`;
+      this.dom.title = `${text}\n\n[^${String(this.node.attrs.label)}] · ⌘-click goes to the note`;
     });
     this.dom.addEventListener('mousedown', (e) => {
       if (!(e.metaKey || e.ctrlKey)) return;

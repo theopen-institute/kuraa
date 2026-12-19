@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "publish",
     "label": "Publish",
-    "description": "A document’s pages published for anyone with a link, served by the workspace’s servers.",
+    "description": "Publish a document for anyone with the link.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "in-and-out",

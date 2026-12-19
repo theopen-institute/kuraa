@@ -145,7 +145,7 @@ describe.skipIf(!READY)('R packages', () => {
 
     const bad = await call(h, '/api/packages/install', { engine: 'r', refs: ['https://evil.example/pkg.tar.gz'] });
     expect(bad).toMatchObject({ status: 422, body: { ok: false } });
-    expect(String(bad.body.message)).toContain('Not a package name this host installs');
+    expect(String(bad.body.message)).toContain('Can’t install');
 
     const off = await host(repo(), false);
     expect((await call(off, '/api/packages/install', { engine: 'r', refs: ['hellno'] })).body.message).toContain('turned off');

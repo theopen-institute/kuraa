@@ -39,7 +39,7 @@ export const KEY_NAME = 'key';
 /** Who a key is and the libraries it reaches: its own, and each group it may read. */
 export async function connectZotero(key: string, o: ApiOptions = {}): Promise<ReferenceAccount> {
   const k = key.trim();
-  if (!KEY.test(k)) throw new Error('A Zotero API key is letters and digits, as zotero.org/settings/keys shows it.');
+  if (!KEY.test(k)) throw new Error('That is not a Zotero API key. Copy it from zotero.org/settings/keys.');
   const api = new ZoteroApi(k, o);
   const info = (await api.get<KeyInfo>('/keys/current')).body;
   if (typeof info?.userID !== 'number') throw new Error('Zotero did not say whose key this is.');
@@ -60,7 +60,7 @@ export async function connectZotero(key: string, o: ApiOptions = {}): Promise<Re
       libraries.push({ id: `groups/${g.id}`, name: g.data?.name ?? `Group ${g.id}`, read: true, notes: true, write: !!access.write });
     }
   }
-  if (!libraries.length) throw new Error('This key allows reading no library: make one with "Allow library access" at zotero.org/settings/keys.');
+  if (!libraries.length) throw new Error('This key can read no library. Make one with "Allow library access" at zotero.org/settings/keys.');
   return { name: info.username ?? String(info.userID), libraries };
 }
 
@@ -81,7 +81,7 @@ export function zoteroSource(ctx: PersonContext, o: ZoteroOptions = {}): Referen
   const kept = ctx.kept('account');
   const type = () => {
     const t = ctx.service(DOCUMENT_TYPES_SERVICE)?.type('pandoc-markdown');
-    if (!t) throw new Error('Notes are read and written as Pandoc Markdown, and this host has no such format on.');
+    if (!t) throw new Error('Notes need the Pandoc Markdown format, which is off here.');
     return t;
   };
   const secret = async () => (await ctx.credential(KEY_NAME))?.secret.trim() ?? null;
@@ -89,7 +89,7 @@ export function zoteroSource(ctx: PersonContext, o: ZoteroOptions = {}): Referen
   return {
     id: 'zotero',
     label: 'Zotero',
-    description: 'Cite from your Zotero library or a group library. What you cite is copied into the workspace’s bibliography, so others can render your documents without Zotero.',
+    description: 'Cite from your Zotero library or a group library.',
     account: async () => {
       const key = await secret();
       if (!key) return null;
@@ -142,9 +142,9 @@ export const zoteroFeature = defineHost({
       name: KEY_NAME,
       label: 'API key',
       placeholder: 'P9NiFoyLeZu2bZNvvuQPDWsd',
-      help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access”, and read access to any groups you cite from. Allow write access only if Kuraa should add notes to Zotero.',
-      reach: 'read your Zotero libraries, and change their notes and annotations where you allow it',
-      revoke: 'On zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new one.',
+      help: 'Make one at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access”. Write access lets Kuraa add notes.',
+      reach: 'read your Zotero libraries, and change notes and annotations where you allow it',
+      revoke: 'On zotero.org, Settings › Security, delete the key and enter a new one.',
       // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
       travels: true,
       hosts: ['api.zotero.org'],

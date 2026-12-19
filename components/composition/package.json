@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "composition",
     "label": "Composition mode",
-    "description": "The page alone, full screen, with typewriter scrolling and the words at its foot: ⌥⌘P, or the document’s ⋯ menu.",
+    "description": "The page alone, full screen (⌥⌘P).",
     "onByDefault": true,
     "scope": "person",
     "category": "writing",

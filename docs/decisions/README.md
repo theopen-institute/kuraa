@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 68 records, 1 replaced
 - [Formats and files](#formats-and-files): 41 records
 - [Reading and research](#reading-and-research): 65 records
-- [The window](#the-window): 185 records, 4 replaced
+- [The window](#the-window): 186 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 138 records, 3 replaced
@@ -265,7 +265,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 |---|---|---|
 | [0023](0023-file-icons.md) | File icons are defined by document types | done |
 | [0042](0042-search.md) | Searching every file, open documents as they are being edited | done |
-| [0044](0044-polish.md) | Polish: the app teaches itself, says what is happening in plain words, and works from the keyboard | done; changed by [0060](0060-one-settings-window.md), [0065](0065-no-menu.md), [0079](0079-host-not-server.md), [0085](0085-a-tidier-shortcuts-sheet.md), [0097](0097-starting-to-write.md), [0119](0119-quiet-file-rows.md), [0386](0386-welcome-signs-you-in-from-another-device.md) |
+| [0044](0044-polish.md) | Polish: the app teaches itself, says what is happening in plain words, and works from the keyboard | done; changed by [0060](0060-one-settings-window.md), [0065](0065-no-menu.md), [0079](0079-host-not-server.md), [0085](0085-a-tidier-shortcuts-sheet.md), [0097](0097-starting-to-write.md), [0119](0119-quiet-file-rows.md), [0386](0386-welcome-signs-you-in-from-another-device.md), [0930](0930-fewer-words-everywhere.md) |
 | [0054](0054-document-settings.md) | Document settings: the open document's own panel of the menu; a file's right-click menu is about the file | done; changed by [0065](0065-no-menu.md), [0086](0086-plus-makes-files-and-folders.md) |
 | [0060](0060-one-settings-window.md) | One Settings window | done |
 | [0061](0061-one-name-for-a-workspace.md) | One name for a workspace | done; changed by [0847](0847-a-folder-called-by-its-workspaces-name.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) |
@@ -286,7 +286,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0148](0148-a-folder-as-one-text.md) | A folder as one text | done |
 | [0149](0149-a-set-is-one-row.md) | A document set is one row in the file tree | done |
 | [0150](0150-files-chosen-together.md) | Files chosen together, as one text | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
-| [0152](0152-settings-say-less.md) | Settings say less, with more behind a (?) | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md), [0772](0772-your-identity-says-where-it-is-kept.md) |
+| [0152](0152-settings-say-less.md) | Settings say less, with more behind a (?) | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0930](0930-fewer-words-everywhere.md) |
 | [0154](0154-search-by-words.md) | Search by words, in any language | done |
 | [0156](0156-the-sidebars-header.md) | The sidebar's header, search in the sidebar, and a key for a new document | done; changed by [0176](0176-the-sidebars-strip-of-views.md), [0186](0186-settings-in-the-strip-and-the-sidebars-width.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md), [0571](0571-import-adds-any-file-and-create-in-plus.md) |
 | [0157](0157-quick-open.md) | Quick open: a file by a few letters of its title | done |
@@ -366,7 +366,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0438](0438-a-set-loading.md) | A set while it loads, and loading it sooner | done |
 | [0443](0443-one-pane-where-one-is-seen.md) | One pane where one is seen at a time | done |
 | [0444](0444-cmd-w-closes-the-tab.md) | ⌘W closes the tab, not the window | done |
-| [0457](0457-dialogs-say-what-is-useful.md) | Dialogs and settings say only what is useful | done |
+| [0457](0457-dialogs-say-what-is-useful.md) | Dialogs and settings say only what is useful | done; changed by [0930](0930-fewer-words-everywhere.md) |
 | [0462](0462-no-focus-ring-after-a-click.md) | No focus ring after a click | done |
 | [0463](0463-workspaces-in-the-order-you-give-them.md) | Workspaces in the order you give them, beside their keys | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0469](0469-files-dragged-out-to-other-apps.md) | Files dragged out of the sidebar into other apps | done |
@@ -448,6 +448,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
 | [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
 | [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done |
+| [0930](0930-fewer-words-everywhere.md) | Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error | done |
 
 ## Rendering, export and publishing
 
@@ -799,13 +800,13 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
-| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
+| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md) |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done; changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md) |
 | [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 | [0869](0869-a-claim-leaves-once-it-is-held.md) | A claim leaves once its notice is held | done |
 | [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) | A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33 | done; changed by [0871](0871-nothing-sealed-to-a-box-key.md), [0924](0924-every-health-line-said-plainly.md) |
 | [0871](0871-nothing-sealed-to-a-box-key.md) | Nothing sealed to a box key, now: X-Wing alone, and devices signed in with an account name theirs | done |
-| [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done; changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md) |
+| [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done; changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0930](0930-fewer-words-everywhere.md) |
 | [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done |

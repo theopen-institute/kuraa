@@ -147,7 +147,7 @@ test('someone who lost their identity is invited back in their place by a link, 
     // Back on Bo's view later, the link is said to be waiting.
     await ada.getByTestId('member-back').click();
     await ada.getByTestId('person:Bo').click();
-    await expect(ada.getByTestId('member-invited-back')).toContainText('hasn’t been used yet', { timeout: 20_000 });
+    await expect(ada.getByTestId('member-invited-back')).toContainText('is not used yet', { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
 
     // Bea, in her own app: Add a workspace › Invite link.

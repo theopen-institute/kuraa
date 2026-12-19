@@ -189,7 +189,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
     for (const p of carried) {
       const bytes = await from.readPathBytes(p);
       size += bytes.length;
-      if (size > MAX_MOVE_BYTES) throw new HttpError(413, `That is more than ${MAX_MOVE_BYTES / 1024 / 1024} MB to move at once: move what is in it a part at a time`);
+      if (size > MAX_MOVE_BYTES) throw new HttpError(413, `That is more than ${MAX_MOVE_BYTES / 1024 / 1024} MB. Move it a part at a time.`);
       files.push({ path: target(p), bytes });
     }
     // Documents here that link to it, left as they are (they would lead nowhere now): found as a move within the

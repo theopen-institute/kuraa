@@ -84,7 +84,7 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
   const image = named === DEFAULT_NAME ? DEFAULT_IMAGE : named;
   const allowed = [DEFAULT_IMAGE, ...((options as ROptions | undefined)?.images ?? [])];
   if (!allowed.includes(image)) {
-    throw new Error(`.kuraa/run.json asks for the image ${image}, which this host does not allow. It allows ${allowed.join(', ')}; whoever runs the host can allow more with --r-image.`);
+    throw new Error(`.kuraa/run.json asks for the image ${image}, which this host does not allow. It allows ${allowed.join(', ')}.`);
   }
   const packages = names(req.packages, '.kuraa/run.json: r.packages');
   const asked = names(req.system, '.kuraa/run.json: r.system');
@@ -92,7 +92,7 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
   if (!allowInstalls) {
     const wants = [...(packages.length ? ['packages (r.packages)'] : []), ...(asked.length ? ['system libraries (r.system)'] : []), ...(renv ? ['the packages of renv.lock (r.renv)'] : [])];
     if (wants.length) {
-      throw new Error(`.kuraa/run.json asks for ${wants.join(' and ')} to be installed where code runs, and installing packages is turned off in this host’s Settings (Let documents install packages and download tools). Turn it on, or take that out of .kuraa/run.json, to run code here.`);
+      throw new Error(`.kuraa/run.json asks for ${wants.join(' and ')} to be installed, but installing packages is off. Turn on Let documents install packages and download tools in Settings.`);
     }
   }
   // System libraries: what the workspace asks for, and what package installs added (its manifest).

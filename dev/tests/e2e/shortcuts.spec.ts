@@ -81,7 +81,7 @@ test('shortcuts are changed on the sheet, the editor’s among them, taken from 
     await expect(boldLine.getByTestId('help-slot')).toHaveText('Press keys…');
     // Not a shortcut: refused, saying why, still waiting.
     await page.keyboard.press('Shift+B');
-    await expect(sheet.getByTestId('help-said')).toContainText('can’t be a shortcut');
+    await expect(sheet.getByTestId('help-said')).toContainText('Hold ');
     await page.keyboard.press(NEW_BOLD);
     await expect(boldLine.getByTestId('help-slot')).toHaveText(NEW_BOLD_LABEL);
     await expect(boldLine.getByTestId('help-reset')).toBeVisible();

@@ -461,7 +461,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const mine = await readPerson(o.file);
   const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
   if (!(await others()).length) {
-    throw new Error('Invite Kuraa to these notes first (Sync › Invite a Device…): your identity has to be in them before this app can be one of your devices');
+    throw new Error('Invite Kuraa to these notes first (Sync › Invite a Device…).');
   }
   const asked = await requestKey(o.file);
   const key = asked.key.publicKey.toString('hex');

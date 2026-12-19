@@ -76,7 +76,7 @@ describe('the sign-in page’s API (0170, 0702)', () => {
     expect(await said(await ask('POST', '/auth/api/device', { body: '{' }))).toEqual([400, { error: 'Invalid JSON' }]);
     expect(await said(await ask('POST', '/auth/api/device', { body: 'token', type: 'text/plain' }))).toEqual([415, { error: 'A request with a body says it is JSON (content-type: application/json)' }]);
     expect(await said(await ask('POST', '/auth/api/device', { body: JSON.stringify({ token: 'x'.repeat(300 * 1024) }) }))).toEqual([413, { error: 'Request too large' }]);
-    expect(await said(await ask('POST', '/auth/api/device', { body: JSON.stringify({ token: 'gone' }) }))).toEqual([404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' }]);
+    expect(await said(await ask('POST', '/auth/api/device', { body: JSON.stringify({ token: 'gone' }) }))).toEqual([404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' }]);
     expect(await said(await ask('POST', '/auth/api/device/finish', { body: '{}' }))).toEqual([400, { error: 'Start again' }]);
     expect(await said(await ask('POST', '/auth/api/signin/finish', { body: '{}' }))).toEqual([400, { error: 'This took too long: start again' }]);
     expect(await said(await ask('POST', '/auth/api/passkeys', { signedIn: true }))).toEqual([403, { error: 'Confirm it is you with your passkey first', confirm: true }]);

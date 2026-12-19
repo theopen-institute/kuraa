@@ -8,7 +8,7 @@ export const KEYS = {
 export const S = {
   title: 'Outline',
   close: 'Close the outline',
-  empty: 'No headings yet. Start a line with # and a space for one.',
+  empty: 'No headings yet. Start a line with # for one.',
   untitled: 'Untitled heading',
   /** The group it is listed under on the Markdown and shortcuts sheet: the client's own, to sit with Find and Search. */
   helpGroup: 'Finding your way',

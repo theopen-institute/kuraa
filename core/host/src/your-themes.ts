@@ -118,7 +118,7 @@ export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fo
     for (const f of t.fontFiles ?? []) {
       // eslint-disable-next-line kuraa/read-not-absent -- refused
       const there = await readFile(join(host.dir, folder, f.file)).catch(() => null);
-      if (!there) throw new HttpError(400, `Its font ${f.file} is not kept with it: add the theme again with its fonts`);
+      if (!there) throw new HttpError(400, `Its font ${f.file} is missing. Add the theme again with its fonts.`);
       bytes.push(new Uint8Array(there.buffer, there.byteOffset, there.byteLength));
     }
   }

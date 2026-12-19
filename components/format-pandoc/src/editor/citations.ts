@@ -697,7 +697,7 @@ class PickerView {
     const { state } = view;
     const { from, to, $from } = state.selection;
     if (!$from.parent.inlineContent || $from.parent.type.spec.code || inCode(state, from, to) || !$from.sameParent(state.selection.$to)) {
-      throw new Error('Put the cursor in the text (not in code) to cite there.');
+      throw new Error('Put the cursor in the text to cite there.');
     }
     const pending: Pending = { id: ++this.nextPending, from, to, typed: state.doc.textBetween(from, to), bracketed: insideBrackets(textBefore(state, from)) };
     view.dispatch(state.tr.setMeta(pickerKey, { pending } satisfies PickerMeta));
@@ -714,7 +714,7 @@ class PickerView {
     const now = pickerKey.getState(view.state)?.pending.find((x) => x.id === pending.id);
     if (!now || now.from > now.to || view.state.doc.textBetween(now.from, now.to) !== now.typed) {
       view.dispatch(settle(view.state.tr));
-      throw new Error(`@${key} is in ${file}, but the text where it was to go changed meanwhile.`);
+      throw new Error(`@${key} is in ${file}, but the text changed meanwhile. Cite it again.`);
     }
     const tr = view.state.tr;
     if (!this.bib.reads(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
@@ -753,7 +753,7 @@ class PickerView {
     }
     const { from, to, $from } = view.state.selection;
     if (!$from.parent.inlineContent || $from.parent.type.spec.code || inCode(view.state, from, to) || !$from.sameParent(view.state.selection.$to)) {
-      throw new Error('Put the cursor in the text (not in code) to quote there.');
+      throw new Error('Put the cursor in the text to quote there.');
     }
     let key = q.key ?? null;
     let file: string | null = null;

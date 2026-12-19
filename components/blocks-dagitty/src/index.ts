@@ -48,9 +48,9 @@ export function loadDagitty(base: string): Promise<DagittyLibrary> {
     s.onload = () => {
       const lib = loaded();
       if (lib) resolve(lib);
-      else fail('DAGitty’s library loaded, but is not what this version of Kuraa expects.');
+      else fail('DAGitty loaded, but not the version Kuraa expects.');
     };
-    s.onerror = () => fail('DAGitty’s library could not be loaded from this computer. Try downloading it again in Settings › Components.');
+    s.onerror = () => fail('DAGitty could not be loaded. Download it again in Settings.');
     document.head.append(s);
   }));
 }
@@ -222,7 +222,7 @@ export const dagittyRenderer = defineBlockRenderer({
   version: DAGITTY_VERSION,
   languages: ['dagitty'],
   needs: ['dagitty'],
-  acknowledges: [{ name: 'DAGitty', licence: 'GPL-2.0-or-later', url: 'https://www.dagitty.net', about: 'Causal diagrams drawn and changed in documents; downloaded when first asked for, not part of Kuraa.', group: 'editing' }],
+  acknowledges: [{ name: 'DAGitty', licence: 'GPL-2.0-or-later', url: 'https://www.dagitty.net', about: 'Causal diagrams in documents. Downloaded when first used.', group: 'editing' }],
   render: draw,
   edit,
 });

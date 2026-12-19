@@ -68,7 +68,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
       Object.assign(env, use.env);
       env.KURAA_TOOL_PATH = use.path.join(':');
     } else if (use.canDownload) {
-      return { ok: false, needs: { tool: LATEX_TOOL }, message: `This document asks for LaTeX (${latex}) to make its PDF, which is not on this computer yet. ${use.reason}`, log: '' };
+      return { ok: false, needs: { tool: LATEX_TOOL }, message: `This PDF needs LaTeX (${latex}), which is not installed. ${use.reason}`, log: '' };
     } else withoutLatex = use.reason;
   }
   await Promise.all([ctx.files, ctx.scratch, where.lib, where.cache].map((d) => mkdir(d, { recursive: true })));
@@ -117,7 +117,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   if (ctx.signal.aborted) proc.kill();
   let stopped: string | null = null;
   const timer = setTimeout(() => {
-    stopped = `The render took longer than ${minutes(ctx.timeLimitMs)}, the most this host allows, and was stopped.`;
+    stopped = `The render took longer than ${minutes(ctx.timeLimitMs)} and was stopped.`;
     proc.kill();
   }, ctx.timeLimitMs);
   const onAbort = () => {

@@ -24,7 +24,7 @@ import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } fr
 import { CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
 
 /** What is said where nobody's libraries can be reached here. */
-export const NOT_HERE = 'Library sources are reached with your own key, only on the computer running this host, while it is not open to the network.';
+export const NOT_HERE = 'Libraries open only on the computer running Kuraa, while it is not open to the network.';
 
 /** The most a bibliography is read at: larger .json files are not bibliographies to look into. */
 const BIBLIOGRAPHY_MAX = 8 * 1024 * 1024;

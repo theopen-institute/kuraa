@@ -232,7 +232,7 @@ test('the first run signs you in from another device of yours instead, with no i
   await welcome.getByTestId('welcome-start').click();
   await expect(welcome).toHaveCount(0);
   await expect.poll(() => copied).toEqual(['novel']);
-  await expect(page.getByTestId('notice')).toContainText('“Novel” is on this device now, and syncs here.');
+  await expect(page.getByTestId('notice')).toContainText('“Novel” is on this device now.');
 
   // Your name, email and colour are the ones your settings brought; no identity was made here to be replaced.
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });
@@ -419,7 +419,7 @@ test('a device lost or stolen that never held your identity: removed, with no re
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   await dialog.getByTestId('remove-device-elsewhere').check();
-  await expect(dialog.getByTestId('remove-device-key-only')).toContainText('Ada’s iPhone never held your identity key');
+  await expect(dialog.getByTestId('remove-device-key-only')).toContainText('Ada’s iPhone never had your identity key');
   await expect(dialog.getByTestId('remove-device-recover')).toHaveCount(0);
   await expect(dialog.getByTestId('remove-device-confirm')).toHaveText('Remove Ada’s iPhone');
   await dialog.getByTestId('remove-device-confirm').click();

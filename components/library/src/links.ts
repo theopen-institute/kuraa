@@ -155,17 +155,17 @@ interface Draft {
 
 /** Why a link this person may keep is not kept in step here: another computer keeps it. */
 /** Why another person's link is not kept in step here (0191): their Kuraa keeps it, and what changes here goes with theirs. */
-const othersLink = (by: Linker, source: string) => [`Kept in step by ${by.name}’s Kuraa: changes made here reach ${source} when theirs next does.`];
+const othersLink = (by: Linker, source: string) => [`Synced by ${by.name}’s Kuraa. Your changes reach ${source} through it.`];
 
 function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
   return [whose(me, linker) === 'you'
-    ? 'Kept in step from your other computer, where you linked it. Keep it in step here instead, and that one stops.'
-    : 'It is kept in step from the computer it was linked on.'];
+    ? 'Synced from your other computer.'
+    : 'Synced from the computer it was linked on.'];
 }
 
 /** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
 const editsOff = (label: string, library: string) =>
-  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › Library (what you change goes to ${label} as you type).`;
+  `Editing ${library}’s notes is off. Turn it on in Settings › Components › Library. Changes go to ${label} as you type.`;
 
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
 
@@ -235,7 +235,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
   const textOf = (path: string): NoteText | null => noteTextOf(ctx.typeOf(path));
   /** A note's own text, Markdown, as a Markdown file is read and merged here. */
   const noteText = (): NoteText | null => noteTextOf(ctx.typeOf(NOTE_FILE));
-  const unreadable = (path: string) => `No format here reads ${path} as a Markdown document with a header, so it cannot be kept in step with a note.`;
+  const unreadable = (path: string) => `${path} can’t sync with a note: it isn’t read as Markdown here.`;
 
   /** The workspace's documents linked to notes: each one's path, the note it names, and who linked it. */
   const linkedDocs = async (): Promise<{ path: string; note: string; by: Linker | null }[]> =>
@@ -250,7 +250,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
     for (const d of docs) if (!first.has(d.note) || links[d.note]?.path === d.path) first.set(d.note, d.path);
     return first;
   };
-  const copyWhy = (of: string) => [`${of} is linked to the same note, and only it is kept in step with it. Unlink this one (a copy, say), or link it to a note of its own.`];
+  const copyWhy = (of: string) => [`${of} is linked to the same note, and only it syncs. Unlink this one.`];
 
   /** A document's text as last committed, or null where it is not yet. */
   const committedText = async (path: string): Promise<string | null> => (await ctx.history.read([{ commit: 'HEAD', path }]))[0] ?? null;
@@ -408,7 +408,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
     const md = textOf(path);
     if (!md) return void said({ path, note: uri, state: 'problem', why: [unreadable(path)] });
     const found = await readNote(libs, uri, path, state.by, round);
-    if (!found) return void said({ path, note: uri, state: 'gone', why: [`The note is not in your libraries switched on (deleted or trashed in ${l0label()}, or its library switched off): nothing is kept in step.`] });
+    if (!found) return void said({ path, note: uri, state: 'gone', why: [`The note was not found in ${l0label()}. It may be deleted, or its library off.`] });
     const { l, read } = found;
     const place = l.info.name;
     // Only what is committed is sent: what is being typed goes once it is.
@@ -437,14 +437,14 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const sent = md.merge(base, ours, theirs, sides);
       state.version = read.note.version;
       state.base = theirs;
-      if (conflicted) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
-      if (sent.conflicts) return void said({ place, path, note: uri, state: 'waiting', why: ['Merged with what is being typed: sent at the next round.'] });
+      if (conflicted) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed in both places. Resolve the conflict in the document.'] });
+      if (sent.conflicts) return void said({ place, path, note: uri, state: 'waiting', why: ['Merged with your typing. Sent shortly.'] });
       now = sent.text;
     }
     if (ending(now) === ending(state.base)) return void said({ place, path, note: uri, state: 'in-step' });
     // A conflict is never sent: once it is resolved in the document, the text goes.
-    if (md.conflicts(now)) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
-    if (!l.info.write) return void said({ place, path, note: uri, state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`] });
+    if (md.conflicts(now)) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed in both places. Resolve the conflict in the document.'] });
+    if (!l.info.write) return void said({ place, path, note: uri, state: 'not-sent', why: [`Your ${l.source.label} key can’t change ${l.info.name}.`] });
     if (!l.library.updateNote) return void said({ place, path, note: uri, state: 'not-sent', why: [`${l.source.label} cannot be written to here.`] });
     const r = await l.library.updateNote(uri, now, state.version, await writingFor(libs, now, round));
     if ('cannot' in r) return void said({ place, path, note: uri, state: 'not-sent', why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`) });
@@ -554,19 +554,19 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
     const linker = linkerOfText(path, text);
     const me = ctx.me();
     if (linker && whose(me, linker) === 'other') {
-      throw routeError('forbidden', `Only ${linker.name}, who linked it, keeps it in step. To keep it in step yourself, unlink it and link it again (the note’s text is then the document’s).`);
+      throw routeError('forbidden', `Only ${linker.name}, who linked it, syncs it. To sync it yourself, unlink it and link it again.`);
     }
     const links = await readStore();
     if (links[note]) return true;
     const who = kept(person);
     const found = await readNote(libs, note, path, who);
-    if (!found) throw routeError('not-found', 'The note is not in your libraries switched on.');
+    if (!found) throw routeError('not-found', 'The note was not found in your libraries.');
     const { read } = found;
     const committed = await committedText(path);
     if (committed === null) throw routeError('conflict', `${path} is not yet committed.`);
     const titled = docOfNote(read.markdown).titled;
     if (ending(noteOfDoc(md!, committed!, titled)) !== ending(read.markdown)) {
-      throw routeError('conflict', `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
+      throw routeError('conflict', `${path} and its note differ. Sync it from the computer that linked it, or unlink it and link it again here.`);
     }
     await changeLink(note, (now) => now ?? { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}), path });
     // A link from before 0191 names no one: it is this person's now, and says so.
@@ -747,9 +747,9 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (already) return { path: already.path, already: true };
       const folder = folderOf(body.folder ?? '');
       const found = await readNote(libs, id, null, who);
-      if (!found) throw routeError('not-found', 'None of your libraries switched on has that note.');
+      if (!found) throw routeError('not-found', 'The note was not found in your libraries.');
       const { l, read, keys } = found;
-      if (read.why?.length) throw routeError('conflict', `This note cannot be kept in step with a document: ${read.why.join('; ')}. Copy it into the workspace instead.`);
+      if (read.why?.length) throw routeError('conflict', `This note can’t sync with a document: ${read.why.join('; ')}. Copy it instead.`);
       const named = docOfNote(read.markdown);
       const name = named.title ?? read.note.title ?? 'Note';
       const path = pathForTitle(name, '.md', folder, await ctx.list());
@@ -779,17 +779,17 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const { refs, libs } = await personal();
       const uri = query.id;
       const found = await readForEditing(libs, uri);
-      if (!found) throw routeError('not-found', 'None of your libraries switched on has that note.');
+      if (!found) throw routeError('not-found', 'The note was not found in your libraries.');
       const { l, read } = found;
       const why = [
-        ...(l.info.write ? [] : [`Your ${l.source.label} key may not change ${l.info.name}.`]),
+        ...(l.info.write ? [] : [`Your ${l.source.label} key can’t change ${l.info.name}.`]),
         ...(l.info.write && !(await refs.editsOn(l)) ? [editsOff(l.source.label, l.info.name)] : []),
         ...(read.why ?? []).map((w) => `It holds ${w}, which the editor cannot keep the same.`),
       ];
       // What it lost on the way that is no reason not to edit it (0234: a note from an older editor of Zotero's): its
       // form, which saving writes as the library writes notes now. Said where it may be edited.
       const rewritten = why.length ? [] : read.lost.filter((w) => !(read.why ?? []).includes(w))
-        .map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}: saving writes it as ${l.source.label} writes notes now, as ${l.source.label} does once it is edited there, so its own layout may not all stay.`);
+        .map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}: saving may change its layout, as editing it in ${l.source.label} does.`);
       const parent = read.note.parent ? await findItem(libs, read.note.parent) : null;
       return {
         note: read.note, markdown: read.markdown, why, ...(rewritten.length ? { rewritten } : {}), label: l.source.label, library: l.info.name,
@@ -802,12 +802,12 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const { id, version } = b;
       await keepDraft(id, { text: b.text, base: b.base, version });
       const md = noteText();
-      if (!md) throw routeError('conflict', 'No format here reads Markdown, so what was typed is kept on this computer and not sent.');
+      if (!md) throw routeError('conflict', 'Not sent: Markdown isn’t read here. Your text is kept on this computer.');
       if (md.conflicts(b.text)) return { state: 'conflict' as const, text: b.text, base: b.base, version };
       // The note as it is now: the copies brought up to date first.
       for (const l of libs) await refs.refresh(l, { now: true });
       const found = await readForEditing(libs, id);
-      if (!found) throw routeError('not-found', 'The note is not in your libraries switched on: what was typed is kept on this computer.');
+      if (!found) throw routeError('not-found', 'The note was not found in your libraries. Your text is kept on this computer.');
       const { l, read } = found;
       const theirs = ending(read.markdown);
       let text = ending(b.text);
@@ -825,7 +825,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
         await dropDraft(id);
         return { state: 'saved' as const, text, base: theirs, version: at };
       }
-      if (!l.info.write || !l.library.updateNote) return { state: 'not-sent' as const, why: [`Your ${l.source.label} key may not change ${l.info.name}.`], text, base, version: at };
+      if (!l.info.write || !l.library.updateNote) return { state: 'not-sent' as const, why: [`Your ${l.source.label} key can’t change ${l.info.name}.`], text, base, version: at };
       if (!(await refs.editsOn(l))) return { state: 'not-sent' as const, why: [editsOff(l.source.label, l.info.name)], text, base, version: at };
       const r = await l.library.updateNote(id, text, at, await noteWriting(libs, text));
       if ('cannot' in r) return { state: 'not-sent' as const, why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`), text, base, version: at };
@@ -854,9 +854,9 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const other = (await linkedDocs()).find((d) => d.note === id);
       if (other && other.path !== path) throw routeError('conflict', `The note is linked to ${other.path} already.`);
       const found = await readNote(libs, id, path, who);
-      if (!found) throw routeError('not-found', 'None of your libraries switched on has that note.');
+      if (!found) throw routeError('not-found', 'The note was not found in your libraries.');
       const { l, read } = found;
-      if (read.why?.length) throw routeError('conflict', `This note cannot be kept in step with a document: ${read.why.join('; ')}.`);
+      if (read.why?.length) throw routeError('conflict', `This note can’t sync with a document: ${read.why.join('; ')}.`);
       const { title, body: text, titled } = docOfNote(read.markdown);
       const fields = { ...linkFields(id), ...UNLINKED, ...linkerFields(ctx.me(), person) };
       const message = `Link ${path} to a note in ${l.source.label}`;
@@ -885,7 +885,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in Settings › Components › ${l.source.label}.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key can’t add notes to ${l.info.name}. Give it write access in ${l.source.label}, then add it again in Settings.`);
       const path = docPath(body.file);
       if (!/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
@@ -932,7 +932,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote || !l.library.updateNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in Settings › Components › ${l.source.label}.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key can’t add notes to ${l.info.name}. Give it write access in ${l.source.label}, then add it again in Settings.`);
       if (!(await refs.editsOn(l))) throw routeError('conflict', editsOff(l.source.label, l.info.name));
       const r = await l.library.addNote(found.item.id, '', { uriOf: () => null });
       if ('cannot' in r) throw routeError('unprocessable', `Not sent to ${l.source.label}: ${r.cannot.join('; ')}.`);
@@ -950,7 +950,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
           break;
         }
       }
-      if (!found) throw routeError('not-found', 'None of your libraries switched on has that note.');
+      if (!found) throw routeError('not-found', 'The note was not found in your libraries.');
       const { l } = found;
       const folder = folderOf(body.folder ?? '');
       // What it cites, put in the bibliography as citing does: its citations are then the workspace's own.

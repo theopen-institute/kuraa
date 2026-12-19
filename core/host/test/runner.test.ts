@@ -229,7 +229,7 @@ describe.skipIf(!PODMAN_OK)('limits', () => {
         }
         throw new Error('timed out');
       };
-      expect(await run('writeBin(raw(50e6), "/scratch/big"); Sys.sleep(20); "kept going"')).toContain('R was stopped. It wrote more than 20m of files, the most this host allows.');
+      expect(await run('writeBin(raw(50e6), "/scratch/big"); Sys.sleep(20); "kept going"')).toContain('R was stopped. It wrote more than 20m of files.');
       // A fresh session, with its scratch emptied.
       expect(await run('1 + 1')).toBe('[1] 2\n');
 

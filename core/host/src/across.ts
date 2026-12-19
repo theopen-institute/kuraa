@@ -66,7 +66,7 @@ export class Across {
 
   /** A document of one workspace imported into another of the hub's (0415): the import's path there, and the id a link names it by. */
   async importAcross(fromId: string, path: string, toId: string, by: PresenceUser | null): Promise<ImportedHere> {
-    if (fromId === toId) throw new HttpError(400, 'That is a document of this workspace: link to it as it is');
+    if (fromId === toId) throw new HttpError(400, 'That document is in this workspace. Link to it directly.');
     const a = this.here.opened(fromId);
     const b = this.here.opened(toId);
     return importDocument(a.host, path, b.host, { names: { from: a.name, to: b.name }, by, me: b.host.features.person() });
@@ -92,7 +92,7 @@ export class Across {
   /** An import in `toId` taken again from its source, as it is committed there now (0415, step 2). */
   async updateImportOf(toId: string, path: string, by: PresenceUser | null): Promise<{ commit: string; changed: boolean }> {
     const source = await this.sourceOfImport(toId, path);
-    if (!source) throw new HttpError(404, 'The workspace it was imported from is not on this device: update it from a device that holds both');
+    if (!source) throw new HttpError(404, 'The workspace it came from is not on this device. Update it from a device that has both.');
     const to = this.here.opened(toId);
     return updateImport(source.host, to.host, path, { names: { from: source.name, to: to.name }, by, me: to.host.features.person() });
   }

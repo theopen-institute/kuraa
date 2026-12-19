@@ -146,9 +146,9 @@ describe('planning a vault', async () => {
 
   it('says what it could not bring as it was', () => {
     expect(r.left).toEqual([
-      'Board.canvas: kept as a file; Kuraa does not show Obsidian’s canvases or bases',
+      'Board.canvas: kept as a file, not shown in Kuraa',
       '1 link to notes not in the vault (kept as their words)',
-      '1 embedded note (![[…]]), each made a link to it: Kuraa does not show one note inside another',
+      '1 embedded note (![[…]]), made links',
     ]);
   });
 });

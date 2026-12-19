@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "voice-kokoro",
     "label": "Kokoro",
-    "description": "Natural voices that read aloud on this computer: nothing is sent away. Downloaded when you first ask for them.",
+    "description": "Natural voices that read on this computer. Nothing is sent away.",
     "scope": "person",
     "category": "reading-aloud",
     "onByDefault": true,

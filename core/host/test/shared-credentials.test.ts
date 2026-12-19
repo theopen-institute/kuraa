@@ -223,8 +223,8 @@ describe('credentials on all your computers (0206)', () => {
 
   it('offers nothing where your settings are not kept', async () => {
     on(a);
-    expect((await sharingOf(host({ store: null }), credentialNamed(host({ store: null }), 'features.test-voices/refs'))).why).toMatch(/not kept on this computer/);
-    await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'features.test-voices/refs'), true)).rejects.toThrow(/not kept on this computer/);
+    expect((await sharingOf(host({ store: null }), credentialNamed(host({ store: null }), 'features.test-voices/refs'))).why).toMatch(/does not have your settings/);
+    await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'features.test-voices/refs'), true)).rejects.toThrow(/does not have your settings/);
   });
 
   it('carries the key with your settings’ store, as the holder hands it to a device it vouches for (0454)', () => {

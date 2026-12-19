@@ -104,8 +104,8 @@ describe('recovery as one procedure (0702, step 1)', () => {
     // Recovered once, on one device; the same printout pasted later on another, which knows nothing of it itself.
     const first = await recoverPerson(line, [], b, [], made.events);
     const fresh = join(dir(), 'person.json');
-    await expect(recoveryJudged(line, first.events, fresh)).rejects.toThrow('used before');
-    await expect(recoverPerson(line, [], fresh, [], first.events)).rejects.toThrow('used before');
+    await expect(recoveryJudged(line, first.events, fresh)).rejects.toThrow('already used');
+    await expect(recoverPerson(line, [], fresh, [], first.events)).rejects.toThrow('already used');
     // Not heard (a device with no workspace yet): the line carries no log (0761), so nothing is judged, nor rotated.
     await expect(recoveryJudged(line, [], fresh)).rejects.toThrow(RECOVERY_UNKNOWN);
   });

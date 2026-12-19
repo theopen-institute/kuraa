@@ -387,7 +387,7 @@ export function offerPairing(kind: PairKind, line: string, o: OfferOptions & { m
       if (!ended) announced = await discovery.refresh().then((ok) => ok !== false, () => false);
     }
     here = hereLines(dht);
-    if (!announced && !ended) throw new Error('This computer could not reach the network to offer the code: check that it is online, and try again');
+    if (!announced && !ended) throw new Error('This computer could not reach the network. Check that it is online, and try again.');
   })();
   ready.catch(() => void end('cancelled'));
   return { code: formatCode(code), ready, done, cancel: () => end('cancelled'), seen: () => ({ reached, here }) };
@@ -447,11 +447,11 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
       // lines of their own (the app's Details), what was seen of the network: each try and why it failed, and how this
       // computer stands on it.
       const failure = () => {
-        if (wrong) return new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words');
+        if (wrong) return new PairError('The words do not match, or the code was used or has expired. Check them, or ask for a new code.', 'words');
         const seen = (...lines: string[]) => ['', ...lines, ...triesLines(tries), ...hereLines(dht)].join('\n');
-        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there${seen()}`, 'failed');
-        if (swarm.stats.connects.client.attempted) return new PairError(`The computer offering this code was found, but could not be reached: check that the code is still shown there, that no VPN is on, and that Kuraa may use the local network on both (on a Mac: Privacy & Security › Local Network)${seen()}`, 'failed');
-        return new PairError(`No computer is offering this code: check the first two words, and that the other computer still shows the code${seen(`No offer found under the first two words in ${Math.round((Date.now() - begun) / 1000)} s of looking`)}`, 'nobody');
+        if (tried) return new PairError(`Pairing with the other computer did not finish${broke ? ` (${broke})` : ''}. Try again, or show a new code there.${seen()}`, 'failed');
+        if (swarm.stats.connects.client.attempted) return new PairError(`The other computer was found but not reached. Check that it still shows the code, that no VPN is on, and that Kuraa can use the local network on both.${seen('On a Mac: System Settings › Privacy & Security › Local Network')}`, 'failed');
+        return new PairError(`No computer is offering this code. Check the first two words, and that the other computer still shows it.${seen(`No offer found under the first two words in ${Math.round((Date.now() - begun) / 1000)} s of looking`)}`, 'nobody');
       };
       const timer = setTimeout(() => fail(failure()), o.ms ?? REDEEM_MS);
       timer.unref?.();
@@ -474,8 +474,8 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
             conn.destroy();
             if (why) broke = why;
             // Gone while its request was shown here (0473 W4): the search is over, so said now.
-            if (shown) return fail(new PairError(asked ? 'The other device did not finish: show its words again there, and type them here' : 'The other device stopped waiting before you answered: show its words again there, and type them here', 'nobody'));
-            if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
+            if (shown) return fail(new PairError(asked ? 'The other device did not finish. Show its words again there, and type them here.' : 'The other device stopped waiting. Show its words again there, and type them here.', 'nobody'));
+            if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match. Check them, or ask for a new code.', 'words'));
             else next();
             // No other offer on the first words waiting: said soon, not when the search would end (0748: what failed,
             // wrong words or an exchange that did not finish).

@@ -98,7 +98,7 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const keys = page.getByTestId('your-keys');
-    await expect(keys.getByTestId('you-here')).toContainText(/^Your identity key, for .+, is kept on this device/);
+    await expect(keys.getByTestId('you-here')).toContainText(/^Your identity key, for .+, is on this device/);
     await expect.poll(() => existsSync(person), { timeout: 10_000 }).toBe(true);
     await keys.locator('[data-testid^="device-row:"].here button').click();
     await expect(keys.getByTestId('device-key')).toHaveText(/^[0-9a-f]{8}…$/);
@@ -116,7 +116,7 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
-    await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
+    await expect(page.getByTestId('feature-you-sync-git')).toContainText('Add backups in the desktop app');
     await expect(page.getByTestId('feature-you-sync-git').getByTestId('sync-address')).toBeHidden();
   } finally {
     process.kill(-dev.pid!, 'SIGINT');

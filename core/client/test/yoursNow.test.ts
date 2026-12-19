@@ -9,19 +9,19 @@ const hours = (n: number) => at - n * 3_600_000;
 describe('yoursSyncLine', () => {
   it('says your settings are still arriving, before anything else', () => {
     expect(yoursSyncLine({ workspaces: [], arriving: true, computers: [{ name: 'MacBook', online: true, lastSeen: at }] }, at))
-      .toBe('Your settings are still coming from your other device. Your workspaces show here once they arrive.');
+      .toBe('Your workspaces show here once your settings arrive from your other device.');
   });
 
   it('names the devices connected now, and that one just added there can take a few minutes', () => {
     expect(yoursSyncLine({ workspaces: [], arriving: false, computers: [{ name: 'MacBook', online: true, lastSeen: at }, { name: 'iPhone', online: false, lastSeen: hours(3) }] }, at))
-      .toBe('Connected to MacBook. A workspace just added there can take a few minutes to show here.');
+      .toBe('Connected to MacBook. New workspaces can take a few minutes to show.');
   });
 
   it('with none connected, names them all and when one last was', () => {
     expect(yoursSyncLine({ workspaces: [], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: hours(5) }, { name: 'iPhone', online: false, lastSeen: hours(2) }] }, at))
-      .toBe('Not connected to MacBook and iPhone (last connected 2 hours ago). A workspace added there since shows here once one of them is on.');
+      .toBe('Not connected to MacBook and iPhone (last connected 2 hours ago).');
     expect(yoursSyncLine({ workspaces: [], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: null }] }, at))
-      .toBe('Not connected to MacBook. A workspace added there since shows here once it is on.');
+      .toBe('Not connected to MacBook.');
   });
 
   it('says nothing where there is no other device', () => {
@@ -34,7 +34,7 @@ describe('asked in a browser on a server (0467)', () => {
   const macbook = { name: 'MacBook', online: true, lastSeen: at };
   it('offers to ask, then again, saying what they answered; or why it cannot', () => {
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'ask' }))
-      .toEqual({ text: 'This server can’t see which workspaces are on your other devices. Ask them.', button: 'Ask your other devices…' });
+      .toEqual({ text: 'This server can’t see your other devices’ workspaces.', button: 'Ask your other devices…' });
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'asked' }))
       .toEqual({ text: 'Your other devices have no workspace that isn’t here already.', button: 'Ask again…' });
     expect(yoursAskLine({ workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [macbook], ask: 'asked' })?.button).toBe('Ask again…');

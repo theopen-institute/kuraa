@@ -662,11 +662,11 @@ export class HostFeatures {
   async setSlot(slot: string, feature: string | null, by: Person | null): Promise<SlotChoices> {
     if (!isWorkspaceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a workspace's slots`);
     if (feature !== null && !FEATURE_ID.test(feature)) throw new HttpError(400, `"${feature}" is not a feature's id`);
-    if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} chooses what does what for this workspace`);
+    if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`You can’t choose this workspace’s components`);
     await this.port.serial(async (turn) => {
       await this.port.requireWritable();
       const raw = await readRaw(this.port);
-      if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      if (!raw) throw new HttpError(409, `${FEATURES_FILE} can’t be read. Fix it, then try again.`);
       const slots = slotChoicesOf(raw[SLOTS_KEY], isWorkspaceSlot);
       if (slots[slot] === (feature ?? undefined)) return;
       if (feature === null) delete slots[slot];
@@ -760,12 +760,12 @@ export class HostFeatures {
     // A person's or a device's (0417 §10): not switched for a workspace; a device's not given its settings either.
     if (f.scope === 'device' || (f.scope === 'person' && change.on !== undefined)) throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components, in the You tab' : 'for each device, in Settings › Host'}, not for a workspace`);
     const switched = f.scope === 'workspace';
-    if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
+    if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`You can’t turn components on or off for this workspace`);
     await this.port.serial(async (turn) => {
       await this.port.requireWritable();
       // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
       const raw = await readRaw(this.port);
-      if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      if (!raw) throw new HttpError(409, `${FEATURES_FILE} can’t be read. Fix it, then try again.`);
       // What is not a feature's entry (the slots, `$slots`) is kept as it is.
       const entries = raw as Record<string, Entry>;
       const was = isObject(entries[id]) ? entries[id] : {};
@@ -782,7 +782,7 @@ export class HostFeatures {
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];
       const recorded = await readRecorded(this.port);
-      if (!recorded) throw new HttpError(409, `${COMPANIONS_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      if (!recorded) throw new HttpError(409, `${COMPANIONS_FILE} can’t be read. Fix it, then try again.`);
       // Suffixes are only ever added: those recorded, and this feature's once it is on.
       const suffixes = [...new Set([...recorded, ...(on ? f.companions ?? [] : [])])].sort();
       const paths = [FEATURES_FILE];

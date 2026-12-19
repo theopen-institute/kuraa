@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "files",
     "label": "File tree",
-    "description": "The workspace’s folders and files, to open, drag into folders, and right-click.",
+    "description": "The workspace’s folders and files.",
     "onByDefault": true,
     "scope": "person",
     "category": "system",

@@ -59,8 +59,8 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     const r = await go(given ? { ...o, login: given } : o);
     if (r.ok || !site || !ASKS_SIGN_IN.test(r.said)) return r;
     const how = given
-      ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components › Personal backup).`
-      : `${shownSite(site)} asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › Personal backup), or on the computer of yours that has one, leave its Use on all my computers on.`;
+      ? `${shownSite(site)} refused Kuraa’s token. Add a new one in Settings › Components › Personal backup.`
+      : `${shownSite(site)} needs a token, and this computer has none. Add one in Settings › Components › Personal backup.`;
     return { ...r, said: `${r.said}\n${how}`, hint: how };
   }
   return {
@@ -98,7 +98,7 @@ const OWN_NETWORK = [
  * own firewall are what bound that.
  */
 export function serverDeviceAddressRefused(target: string): string | null {
-  const why = 'A backup kept from here is an https address on the internet (https://github.com/you/notes-backup.git), signed in to with a token you give: no SSH address, folder or address on the server’s own network.';
+  const why = 'A backup from here needs an https address (https://github.com/you/notes-backup.git) and a token. No SSH address or folder.';
   let url: URL;
   try {
     url = new URL(target.trim());

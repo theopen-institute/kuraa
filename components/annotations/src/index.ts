@@ -99,12 +99,12 @@ export const annotationsFeature = defineHost({
         // (highlights, comments and replies; codings, 0511); a document's are kept in its room, not here.
         route(SHOWN, ({ body: { path, put, remove }, person }) => inTurn(async () => {
           const me = ctx.me();
-          if (!me) throw routeError('conflict', 'You have no identity here yet, so nothing of yours can be kept');
+          if (!me) throw routeError('conflict', 'Set your name in Settings first');
           if (!path || !(await ctx.list()).includes(path)) throw routeError('not-found', `No file ${path} here`);
           if (ctx.typeOf(path)) throw routeError('bad-request', `${path} is a document: its annotations are kept as it is edited`);
           const file = ctx.companionOf(path);
           const was = await ctx.read(file);
-          if (was !== null && !isPage(was)) throw routeError('conflict', `${file} is not a page of annotations as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost`);
+          if (was !== null && !isPage(was)) throw routeError('conflict', `${file} can’t be read as annotations. Mend it first.`);
           const items = new Map(readPage(was).map((i) => [String(i.id), i]));
           if (remove !== undefined) items.delete(remove);
           else if (put) {
@@ -112,7 +112,7 @@ export const annotationsFeature = defineHost({
             const id = typeof item.id === 'string' && /^urn:uuid:[0-9a-f-]{36}$/.test(item.id) ? item.id : null;
             // Taken by the type it is of (comments: highlights, comments and replies), where one here takes it there.
             const said = ctx.contributions(HOST_KINDS).map((k) => k.value.takes?.(item)).find((t) => t !== undefined);
-            if (!id || said === undefined) throw routeError('bad-request', 'Not an annotation of a type kept on a file shown as it is');
+            if (!id || said === undefined) throw routeError('bad-request', 'This kind of annotation can’t be kept on this file');
             if (said !== null) throw routeError('bad-request', said);
             // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
             // A target that is the file's name alone (the file as a whole: 0511, a coding of the whole PDF) named again as a name.

@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "read-aloud",
     "label": "Read aloud",
-    "description": "Reads a document aloud, each word marked as it is said; a click on a word goes there: ⌥⌘R, or the document’s ⋯ menu.",
+    "description": "Reads a document aloud, marking each word (⌥⌘R).",
     "onByDefault": true,
     "scope": "person",
     "category": "reading-aloud",

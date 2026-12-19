@@ -56,7 +56,7 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
       const how = await answered;
       clearTimeout(late);
       host.person.pairings.askings.delete(id);
-      if (how === 'late') throw new HttpError(408, 'Not answered in time: show the words again on the other device, and type them here');
+      if (how === 'late') throw new HttpError(408, 'No answer in time. Show the words again on the other device, and type them here.');
       if (how === 'no') throw new HttpError(409, 'Not added: nothing was signed for it');
       return o.reply(r);
     },
@@ -109,15 +109,15 @@ export async function ownRelays(host: Pick<PersonHere, 'person'>): Promise<strin
 }
 
 /** Words typed where a device's own are shown now (0454): where they go instead. */
-export const WORDS_SHOWN_HERE = 'Words are shown here now: on the device holding your identity, type them under Settings › You › Add a device…';
+export const WORDS_SHOWN_HERE = 'Words are shown here now. Type them on the device with your identity key, under Add a device…';
 
 /** Words typed where another kind of code was wanted (the code is spent then): where to type them instead. */
 export function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('./peers/pairing.js').PairKind): string {
-  if (got === 'server') return 'Those words carried a server, to pair with you: type them under Settings › You › Your servers › Pair a server…';
-  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa server pair, and type the words it shows';
-  if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
-  if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
-  return 'Those words carried an invite link: type a code for a link in Add workspace › Join';
+  if (got === 'server') return 'Those words are a server’s. Type them under Settings › You › Your servers › Pair a server…';
+  if (wanted === 'server') return 'Those words are not a server’s. On the server, run kuraa server pair, and type its words.';
+  if (got === 'device') return 'Those words are from a device asking to be yours. Type them under Add a device…, on the device with your identity key.';
+  if (got === 'move') return 'Those words are from a device asking for your identity key. Type them under Move your identity key…, on the device that has it.';
+  return 'Those words are an invite link’s. Type them in Add workspace › Join.';
 }
 
 export const pairingRoutes: Route<PersonHere>[] = [
@@ -188,7 +188,7 @@ export const pairingRoutes: Route<PersonHere>[] = [
     const standing = await Promise.race([
       offer.ready.then(() => 'ready' as const, (e: Error) => e),
       offer.done.then(() => new Error('The code was called off')),
-      new Promise<Error>((resolve) => (late = setTimeout(() => resolve(new Error('This computer could not reach the network in time to offer a code: check that it is online, and try again')), OFFER_READY_MS))),
+      new Promise<Error>((resolve) => (late = setTimeout(() => resolve(new Error('This computer could not reach the network. Check that it is online, and try again.')), OFFER_READY_MS))),
     ]);
     clearTimeout(late);
     if (standing !== 'ready') {

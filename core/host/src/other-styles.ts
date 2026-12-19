@@ -123,7 +123,7 @@ export async function ownFilesOf(here: WorkspacesHere, id: string, feature: stri
 export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): StylesHost | null; kept(): void }): OtherWorkspacesHere {
   const keeping = () => {
     const h = yours.host();
-    if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');
+    if (!h) throw new HttpError(404, 'This host does not have your settings, so it has no styles of yours');
     return h;
   };
   return {

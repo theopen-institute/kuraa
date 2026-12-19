@@ -129,7 +129,7 @@ export const libraryFeature = defineHost({
           const path = b.path;
           if (!(await ctx.list()).includes(path)) throw routeError('not-found', `No file ${path} here`);
           const links = readSources(await ctx.read(SOURCES));
-          if (!links) throw routeError('conflict', `${SOURCES} is not a list of links as it stands (perhaps an edit by hand went wrong): put it right first`);
+          if (!links) throw routeError('conflict', `${SOURCES} can’t be read. Mend it first.`);
           if (b.key !== undefined && KEY.test(b.key)) links[path] = { key: b.key };
           else if (b.id) links[path] = { id: b.id };
           else delete links[path];

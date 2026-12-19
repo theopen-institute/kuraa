@@ -324,7 +324,7 @@ function decodeCompact(bytes: Buffer): InviteLink {
 }
 
 /** Said of a link from before 0050, which a Kuraa of now joins by no more. */
-export const TOO_OLD = 'This invite link was made by a much older Kuraa: ask for a new one';
+export const TOO_OLD = 'This invite link is from a much older Kuraa. Ask for a new one.';
 
 /** A `kuraa-invite:` code, read: written compactly (0761), or in the form before. */
 export function decodeLink(code: string): InviteLink {

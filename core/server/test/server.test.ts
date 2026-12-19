@@ -96,7 +96,7 @@ describe('a server, run from its folder (0099)', () => {
     expect((await a.host.peers!.people()).servers).toMatchObject([{ key: s.key }]);
     // A person's link is refused, and leaves nothing behind.
     const personLink = await a.host.peers!.inviteLink({ hours: 24, once: true });
-    await expect(joinServer(personLink, data)).rejects.toThrow('A server joins by an invite link for a server');
+    await expect(joinServer(personLink, data)).rejects.toThrow('A server needs an invite link for a server');
     expect((await listServer(data)).length).toBe(1);
   });
 

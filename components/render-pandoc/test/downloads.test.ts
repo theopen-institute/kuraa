@@ -32,7 +32,7 @@ describe('what pandoc and Typst need, fetched when first needed', () => {
     const r = await pandocRenderer.render(ctx(cache), { input: join(cache, 'in.md'), format: 'html' });
     expect(r.ok).toBe(false);
     expect(r.needs).toEqual({ tool: 'pandoc' });
-    expect(r.message).toMatch(/needs pandoc, which is downloaded once for this computer \(\d+ MB\)/);
+    expect(r.message).toMatch(/needs pandoc, a one-time download \(\d+ MB\)/);
   });
 
   it('says what it downloads, and that none is here', async () => {

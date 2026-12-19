@@ -18,13 +18,13 @@ import { readIfThere, writeAtomic } from './files.js';
 export const NEWER_DATA = 'KURAA_NEWER_DATA';
 
 /** What is said, in place of opening data a newer Kuraa wrote. */
-export const NEWER_DATA_SAID = 'Your workspaces were last opened by a newer Kuraa. Update this one to open them: nothing in them is lost.';
+export const NEWER_DATA_SAID = 'A newer Kuraa last opened your workspaces. Update this one to open them. Nothing is lost.';
 
 /** Data in a form a newer Kuraa wrote: nothing is wrong with it, this Kuraa is older. */
 export class NewerData extends Error {
   readonly code = NEWER_DATA;
   constructor(readonly file?: string) {
-    super(file ? `${file} was written by a newer Kuraa than this one, and is left as it is. Update Kuraa to open it: nothing is lost.` : NEWER_DATA_SAID);
+    super(file ? `A newer Kuraa wrote ${file}. Update Kuraa to open it. Nothing is lost.` : NEWER_DATA_SAID);
   }
 }
 

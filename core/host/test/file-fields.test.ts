@@ -84,6 +84,6 @@ describe('a file’s fields (0766)', () => {
     expect((await read('report.docx')).body).toEqual({ place: 'properties', where: 'in the file, as its custom properties', fields: { status: 'Draft', pages: 3 }, text: 'status: Draft\npages: 3\n' });
     const r = await write('report.docx', 'authors:\n  - Ada\n  - Grace\n');
     expect(r.status).toBe(400);
-    expect(JSON.stringify(await r.json())).toContain('“authors” holds more than one value');
+    expect(JSON.stringify(await r.json())).toContain('“authors” has more than one value');
   });
 });

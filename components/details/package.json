@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "details",
     "label": "Document details",
-    "description": "A synopsis, a label, a status and keywords for each document, kept in its header; labels coloured in the file tree.",
+    "description": "A synopsis, label, status and keywords for each document.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "organising",

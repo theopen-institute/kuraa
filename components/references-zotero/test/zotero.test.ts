@@ -32,13 +32,13 @@ describe('connecting a key', () => {
   });
 
   it('refuses what is not a key before asking Zotero', async () => {
-    await expect(connectZotero('not a key', { base: 'https://zotero.test', fetch: z.fetch })).rejects.toThrow(/letters and digits/);
+    await expect(connectZotero('not a key', { base: 'https://zotero.test', fetch: z.fetch })).rejects.toThrow(/not a Zotero API key/);
     expect(z.asked).toEqual([]);
   });
 
   it('refuses a key that reads no library', async () => {
     z.access = { library: false, notes: false, write: false };
-    await expect(connectZotero(z.key, { base: 'https://zotero.test', fetch: z.fetch })).rejects.toThrow(/reading no library/);
+    await expect(connectZotero(z.key, { base: 'https://zotero.test', fetch: z.fetch })).rejects.toThrow(/can read no library/);
   });
 
   it('sends the key in a header, never in the address', async () => {
@@ -273,7 +273,7 @@ describe('a new note (0177, step 3: it only adds)', () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
     const lib = open();
     await lib.update();
-    await expect(lib.addNote!(HALL, 'Hello.\n', w)).rejects.toThrow(/give it write access/);
+    await expect(lib.addNote!(HALL, 'Hello.\n', w)).rejects.toThrow(/Give it write access/);
   });
 });
 

@@ -24,7 +24,7 @@ export const mostOf = (kind: string): number => MOST[kind] ?? MOST_OTHERWISE;
 /** A write refused as one of too many of its kind lately. */
 export class HeldBack extends Error {
   constructor(readonly kind: string, readonly made: number) {
-    super(`Kuraa made ${made} changes of this kind (${kind}) here in the last hour, more than it ever should, so it holds off in case something is wrong; try again later`);
+    super(`Kuraa made ${made} changes of this kind (${kind}) here in the last hour, far too many, so it is holding off. Try again later.`);
     this.name = 'HeldBack';
   }
 }

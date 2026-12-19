@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "import-obsidian",
     "label": "Obsidian import",
-    "description": "Brings in an Obsidian vault, or any folder of Markdown notes, with [[links]] and embeds kept. Import… on a folder’s menu.",
+    "description": "Brings in an Obsidian vault or a folder of Markdown notes.",
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",

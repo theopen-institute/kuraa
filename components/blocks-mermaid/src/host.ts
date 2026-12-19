@@ -95,7 +95,7 @@ async function fill(progress: (m: string) => void, signal?: AbortSignal): Promis
     }
   }
   const body = Buffer.concat(chunks);
-  if (createHash('sha512').update(body).digest('base64') !== M.sha512) throw new Error('Mermaid was not what it should be (its checksum differs): nothing was kept.');
+  if (createHash('sha512').update(body).digest('base64') !== M.sha512) throw new Error('The Mermaid download was damaged. Try again.');
   progress('Unpacking Mermaid…');
   const flat = flatMermaid(untar(gunzipSync(body)));
   // Whole before it takes its name: never half of it served.
@@ -118,7 +118,7 @@ let under: Promise<void> | null = null;
 export const mermaidDownload: Download = {
   id: 'mermaid',
   label: 'Mermaid',
-  description: 'Mermaid (MIT), which draws diagrams written as text in documents: flowcharts, sequences, timelines and more. Downloaded from npm’s registry.',
+  description: 'Draws diagrams written as text (MIT). Downloaded from npm.',
   version: M.version,
   downloadBytes: M.bytes,
   async present() {

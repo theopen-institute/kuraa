@@ -372,7 +372,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const waiting = await x.a.passcode(email);
       const right = codeIn(x.mails.at(-1)!)!;
       for (let i = 0; i < 4; i++) await expect(x.a.confirm(second.id, second.wrong)).rejects.toEqual(refusal(400));
-      await expect(x.a.confirm(second.id, second.wrong)).rejects.toEqual(refusal(429, 'Too many wrong passcodes for this address today: try again tomorrow, or use your passkey'));
+      await expect(x.a.confirm(second.id, second.wrong)).rejects.toEqual(refusal(429, 'Too many wrong passcodes today. Try again tomorrow, or use your passkey'));
       await expect(x.a.confirm(waiting.id, right)).rejects.toEqual(refusal(429));
       x.clock.now += 61_000;
       await expect(x.a.passcode(email)).rejects.toEqual(refusal(429));

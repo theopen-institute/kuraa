@@ -118,7 +118,7 @@ export interface ServerStatusShown {
 }
 
 /** Why nothing of your servers is changed here now (0660): this computer waits for the key your other computers seal with. */
-export const KEY_WAITING = 'Your settings key has not reached this computer yet (your other computers seal it to this one as they sync): try again in a moment.';
+export const KEY_WAITING = 'Your settings key has not reached this computer yet. Try again in a moment.';
 
 /** The key a change to your servers is sealed with: thrown (409) while this computer waits for it (0660). */
 const sealingKey = (o: { key: Buffer | null }): Buffer => {
@@ -189,7 +189,7 @@ export interface SettingsForServers {
   revoke(link: string): Promise<void>;
 }
 
-const NOT_KEPT = 'Your settings are not kept by this host, so it keeps no servers of yours';
+const NOT_KEPT = 'This host does not have your settings, so it has no servers of yours';
 /**
  * How long the server is given to answer a claim, just paired: as long as its words were given to be found (a minute),
  * not a routine request's 20 seconds, as the server was reached a moment before and a slow start here should not
@@ -414,7 +414,7 @@ export class YourServers {
     let line: ServerLine | null;
     try {
       line = readServerLine(await this.o.redeem(typed));
-      if (!line?.claim) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
+      if (!line?.claim) throw new HttpError(400, 'Those words are from a server this app can’t read. Update the server or the app.');
       a = await this.ask(line, o.person, { t: 'claim', claim: line.claim }, CLAIM_ASK_MS);
     } finally {
       await release();
@@ -590,7 +590,7 @@ export class YourServers {
   async remove(serverKey: string): Promise<{ left: boolean }> {
     const { store, s, person } = await this.one(serverKey);
     // The server keeping your identity (0697): kept while it does, as it would be kept again.
-    if (s.account && !s.role) throw new HttpError(409, 'It keeps your identity, so it stays on your list while it does: untick New workspaces to hand it no more');
+    if (s.account && !s.role) throw new HttpError(409, 'It has your identity key, so it stays on your list. Untick New workspaces to give it no more.');
     const { askServer } = await talk();
     let left = !s.role;
     this.saidPeople.delete(s.at);
@@ -758,7 +758,7 @@ export class YourServers {
   async makeDevice(serverKey: string): Promise<{ link: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
     const { holdsIdentity } = await import('./peers/person.js');
-    if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
+    if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity key is on another device of yours. Add the server there.');
     const you = (await this.o.youSource?.()) ?? null;
     // The same two asks as a server made one by its address (serverDevice.ts), over its pairing.
     const { deviceAsked } = await import('./serverDevice.js');

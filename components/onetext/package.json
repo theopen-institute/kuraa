@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "onetext",
     "label": "One text",
-    "description": "A folder’s documents, subfolders included, as one text to write in, in the file tree’s order.",
+    "description": "A folder’s documents as one text to write in.",
     "onByDefault": true,
     "scope": "person",
     "category": "writing",

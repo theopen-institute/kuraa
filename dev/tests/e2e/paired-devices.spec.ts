@@ -303,7 +303,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(sub.getByTestId('credential-account')).toHaveText('Added: ana@example.org.');
   // Where it is kept: behind its (?) since 0657; Escape closes the tip alone.
   await sub.getByTestId('help-tip').first().click();
-  await expect(page.getByTestId('help-tip-text')).toContainText('Kept on this computer only');
+  await expect(page.getByTestId('help-tip-text')).toContainText('Only on this computer');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
@@ -619,7 +619,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   // Off until switched on: no pen, and where to switch it on said.
   await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
-  await expect(nb.getByTestId('ink-off')).toContainText('switch on Change it from Kuraa');
+  await expect(nb.getByTestId('ink-off')).toContainText('turn on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
   // Switched on in Settings › Components, in Devices' own panel: the notebook open is read again, with the pen.
@@ -829,7 +829,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(library.getByTestId('devices-entry:Books')).toBeVisible();
 
     // Off: nothing to make or move, and where to switch it on said.
-    await expect(tablet.getByTestId('devices-changes-off')).toContainText('switch on Change it from Kuraa');
+    await expect(tablet.getByTestId('devices-changes-off')).toContainText('turn on Change it from Kuraa');
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
@@ -837,7 +837,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await openComponents(page);
     await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders, add files and move things to its trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('add files and folders, and move things to the trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');
@@ -908,7 +908,7 @@ test('PDFs dropped on a tablet’s folder in the Devices view added there (0720)
 
     // Off: nothing added, and where to switch it on said.
     await dropFiles(books, [pdf]);
-    await expect(page.getByTestId('notice')).toContainText('add files');
+    await expect(page.getByTestId('notice')).toContainText('turn on Change it from Kuraa');
     expect(ADDED).toEqual([]);
 
     // On: a PDF added in Books, named without its extension, Books opened to show it; a text file not sent, said; a
@@ -918,7 +918,7 @@ test('PDFs dropped on a tablet’s folder in the Devices view added there (0720)
     await expect(books).toHaveAttribute('title', 'Drop PDFs or EPUBs here to add them to Books');
     await dropFiles(books, [pdf, { name: 'notes.txt', text: 'hello' }, { name: 'fake.pdf', text: '<html>' }]);
     const notice = page.getByTestId('notice');
-    await expect(notice).toContainText('Added it to Books. Not added, as your Tablet takes only PDFs and EPUBs: notes.txt.');
+    await expect(notice).toContainText('Added it to Books. Not added: notes.txt. Your Tablet takes only PDFs and EPUBs.');
     await expect(notice).toContainText('“fake.pdf” is not a PDF, which is what your Tablet takes.');
     await expect(tablet.getByTestId('devices-library').getByTestId('devices-entry:Reading list')).toBeVisible();
     expect(ADDED).toEqual([{ id: 'added-0', name: 'Reading list', parent: 'books', format: 'pdf', bytes: pdf.text.length }]);
@@ -1013,8 +1013,8 @@ test('a folder of the tablet linked whole from the Devices view (0465): its docu
   await books.hover();
   await books.getByTestId('devices-link-folder').click();
   const ask = page.getByTestId('ask');
-  await expect(ask).toContainText('Link the folder Books to a folder of this workspace.');
-  await expect(ask).toContainText('Everyone who reads this workspace will see them.');
+  await expect(ask).toContainText('Link the folder Books to a folder here.');
+  await expect(ask).toContainText('everyone in this workspace can read it.');
   await expect(ask.locator('input')).toHaveValue('Books');
   await ask.locator('input').fill('From my tablet');
   await ask.locator('input').press('Enter');

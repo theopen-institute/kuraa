@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "editor",
     "label": "Editor",
-    "description": "Edits text documents, live with everyone in them: the text, its title, its Source view and its past versions.",
+    "description": "Edits text documents, live with everyone in them.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "system",

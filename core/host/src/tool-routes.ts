@@ -29,8 +29,8 @@ function idOf(c: Pick<Context, 'host'>, v: unknown): string {
 /** Whether people here may download or remove this one: a download (pandoc, Typst: 0135) always, as it runs no code. */
 function allowed(c: Pick<Context, 'host'>, id: string): void {
   if (c.host.downloads.get(id)) return;
-  if (!c.host.runner.enabled) throw new HttpError(403, 'Running code is turned off on this host, and tools are used only where code runs.');
-  if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is turned off in this host’s Settings (Let documents install packages and download tools).');
+  if (!c.host.runner.enabled) throw new HttpError(403, 'Running code is off on this host, so tools can’t be used.');
+  if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is off. Turn it on in this host’s Settings.');
 }
 
 /** A tool asked for by id; for parts, their names (each under 100 characters; others passed over) and who asked. */

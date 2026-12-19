@@ -157,7 +157,7 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     expect((await json('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'online/example.invalid', secret: 'a-token' }) })).status).toBe(200);
     const listed = (await json('/api/person/credentials')).body.credentials as Record<string, unknown>[];
     expect(listed).toContainEqual({ name: NAME, account: 'ana', label: 'keyed', revoke: 'At example.org, delete the key Kuraa uses, and enter a new one.' });
-    expect(listed).toContainEqual(expect.objectContaining({ name: 'online/example.invalid', label: 'Personal backup', site: 'example.invalid', revoke: 'Revoke the token you gave Kuraa there, and give a new one.' }));
+    expect(listed).toContainEqual(expect.objectContaining({ name: 'online/example.invalid', label: 'Personal backup', site: 'example.invalid', revoke: 'Revoke the token there, and enter a new one.' }));
   });
 
   it('is reached by its parts’ fetch only where the manifest says "network"', async () => {

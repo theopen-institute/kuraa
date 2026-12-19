@@ -123,7 +123,7 @@ struct ClashView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(count == 1 ? "Two devices changed this differently. Keep one, or both:" : "Two devices changed this differently in \(count) places. The first; keep one, or both:")
+      Text(count == 1 ? "Two devices changed this differently. Keep one, or both:" : "Two devices changed this differently in \(count) places. This is the first. Keep one, or both:")
         .font(.callout.weight(.semibold))
       HStack(alignment: .top, spacing: 8) {
         ForEach(Array(clash.versions.enumerated()), id: \.offset) { i, version in

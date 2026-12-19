@@ -145,7 +145,7 @@ async function codebooksElsewhere(ctx: WorkspaceContext): Promise<{ keys: string
 /** A sentence for a move's note: codes brought, from where (0798). */
 function broughtSaid(added: Code[], names: string[]): string {
   const n = added.length;
-  return `${n === 1 ? `The code “${added[0]!.label}” was` : `${n} codes were`} added to this workspace’s codebook from ${names.join(' and ')}, for now: keep, merge or delete ${n === 1 ? 'it' : 'them'} in Codes.`;
+  return `${n === 1 ? `The code “${added[0]!.label}” was` : `${n} codes were`} added to the codebook from ${names.join(' and ')}. Keep, merge or delete ${n === 1 ? 'it' : 'them'} in Codes.`;
 }
 
 /**
@@ -222,7 +222,7 @@ export const codingFeature = defineHost({
         if (kept === null) await ctx.move(TOP_CODEBOOK, CODEBOOK);
         else {
           const merged = parseCodebook(top) && parseCodebook(kept) ? mergeCodebooks('', kept, top) : null;
-          if (merged === null) return ctx.log(`${TOP_CODEBOOK} and ${CODEBOOK} are both here, and one is not a codebook as it stands: neither changed`);
+          if (merged === null) return ctx.log(`${TOP_CODEBOOK} and ${CODEBOOK} are both here, and one can’t be read. Mend it first.`);
           await ctx.write(CODEBOOK, merged);
           await ctx.write(TOP_CODEBOOK, null);
         }
@@ -245,7 +245,7 @@ export const codingFeature = defineHost({
      */
     const bring = (ids: string[] | null, o: { from?: string; by?: Person | null } = {}) => inTurn(async () => {
       const book = await codebookToChange();
-      if (!book) throw routeError('conflict', `${await where()} is not a codebook as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost`);
+      if (!book) throw routeError('conflict', `${await where()} can’t be read as a codebook. Mend it first.`);
       const held = () => new Set(book.codes.map((c) => c.id));
       const had = held();
       let left = (ids ?? [...(await codesNamed(ctx)).keys()]).filter((id) => !had.has(id));
@@ -293,7 +293,7 @@ export const codingFeature = defineHost({
         // Change the codebook: add, change (name, definition, colour, parent), merge one code into another, delete one.
         route(CHANGE_CODEBOOK, ({ body: b, person }) => inTurn(async () => {
           const book = await codebookToChange();
-          if (!book) throw routeError('conflict', `${await where()} is not a codebook as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost`);
+          if (!book) throw routeError('conflict', `${await where()} can’t be read as a codebook. Mend it first.`);
           const now = new Date().toISOString();
           const byId = new Map(book.codes.map((c) => [c.id, c]));
           const label = b.label?.replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -303,7 +303,7 @@ export const codingFeature = defineHost({
           if (b.op === 'name') {
             // A code codings name that the codebook does not hold (0798): made, by that id, so that every coding of it,
             // everyone's, has it again: a new code by the name given, or one merged into the code chosen.
-            if (!id || byId.has(id) || !/^[^\s"<>{}]{1,300}$/.test(id)) throw routeError('bad-request', 'Only a code this codebook does not hold can be named so');
+            if (!id || byId.has(id) || !/^[^\s"<>{}]{1,300}$/.test(id)) throw routeError('bad-request', 'That code is already in the codebook');
             if (b.into) {
               const into = resolveCode(book, b.into);
               if (!into || into.deleted) throw routeError('bad-request', 'No such code to make it');
@@ -338,7 +338,7 @@ export const codingFeature = defineHost({
               }
             } else if (b.op === 'merge') {
               const into = b.into ? resolveCode(book, b.into) : null;
-              if (!into || into.id === code.id || codeAndBelow(book, code.id).has(into.id)) throw routeError('bad-request', 'Merge it into another code, not itself or one under it');
+              if (!into || into.id === code.id || codeAndBelow(book, code.id).has(into.id)) throw routeError('bad-request', 'A code can’t be merged into itself or one under it');
               // Kept, saying what replaces it: codings of it, everyone's own, count as the other's. Its children move up to it.
               code.replacedBy = into.id;
               for (const c of book.codes) if (c.broader === code.id) {
@@ -444,7 +444,7 @@ export const codingFeature = defineHost({
         // each. A document open here keeps its codings in its room as it is edited: left, and said, to be recoded there.
         route(RECODE, ({ body: { into, items }, person }) => inTurn(async () => {
           const me = ctx.me();
-          if (!me) throw routeError('conflict', 'You have no identity here yet, so nothing of yours can be changed');
+          if (!me) throw routeError('conflict', 'Set your name in Settings first');
           const book = await codebook();
           const target = resolveCode(book, into);
           if (!target || target.deleted) throw routeError('not-found', 'No such code to give them');

@@ -217,7 +217,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // Figures, tables, equations, sections and theorems numbered, and references to them made words (0501), before
   // citeproc, which would take `@fig-harbour` for a key, and before the layout, which lays an equation's number beside it.
   const crossrefs = numberCrossrefs(tree as { blocks?: [] }, { format: ext, lof: o.lof, lot: o.lot });
-  if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}, so ${crossrefs.unknown.length === 1 ? 'its reference shows' : 'their references show'} as ?@… .`);
+  if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}. ${crossrefs.unknown.length === 1 ? 'Its reference shows' : 'Their references show'} as ?@… .`);
   // Callouts, proofs and epigraphs (0498), before the looks, which colour a callout's title; the callout kinds the
   // workspace's components add among them (0906), as the host gives them, each checked as the editor checks it.
   const callouts = readCallouts(ctx.contributions?.(CALLOUT_KINDS) ?? []);
@@ -233,8 +233,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
       : /^data:[^,]*;base64,/i.test(src) ? Buffer.from(src.slice(src.indexOf(',') + 1), 'base64') : null;
     return bytes ? pixelSize(bytes) : null;
   });
-  if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped or turned, as ${uncropped === 1 ? 'its size' : 'their sizes'} could not be read, and ${uncropped === 1 ? 'is shown as it is' : 'are shown as they are'}.`);
-  if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} could not be found in the workspace, and ${missing.size === 1 ? 'its description is' : 'their descriptions are'} shown instead: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
+  if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped or turned.`);
+  if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} ${missing.size === 1 ? 'was' : 'were'} not found: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 
   const files = async (flag: string, refs: string[]) => {
@@ -242,7 +242,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     for (const ref of refs) {
       const at = await provide(ref);
       if (at) got.push(`${flag}=${at}`);
-      else notes.push(`${ref}, which the header names, could not be found in the workspace, and was left out.`);
+      else notes.push(`${ref}, named in the header, was not found and was left out.`);
     }
     return got;
   };
@@ -305,8 +305,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
 
   // 4. A PDF: Typst, on what pandoc wrote.
   if (ext === 'pdf') {
-    if (!programs.typst) return { ok: false, message: 'Making a PDF needs Typst, which is not on this computer. Render to HTML, Word or EPUB instead.', log: await log() };
-    if (o.latex) notes.push(`The header asks for ${o.latex}; PDFs are made with LaTeX only where code runs (Podman), which is not here, so this one was made with Typst: settings only LaTeX understands were left out.`);
+    if (!programs.typst) return { ok: false, message: 'PDFs need Typst, which is not on this computer. Render to HTML, Word or EPUB instead.', log: await log() };
+    if (o.latex) notes.push(`The header asks for ${o.latex}, which needs Podman. Made with Typst instead, without LaTeX-only settings.`);
     // Tables across pages: pandoc puts each table in a figure, which Typst keeps whole, so a table longer than what is
     // left of a page went to the next, leaving its heading alone, and one longer than a page ran off its bottom.
     const typ = join(out, 'document.typ');
@@ -329,19 +329,19 @@ async function styleOf(ctx: RendererContext, named: unknown, docFolder: string, 
   // `style: none`: pandoc's own look, whatever the workspace's default (0471, step 3).
   if (typeof named === 'string' && named.trim() === NO_STYLE) return null;
   const at = stylePath(named, docFolder);
-  if (named !== undefined && named !== null && !at) notes.push(`The header’s style, ${String(named)}, is neither a style’s name nor a style’s YAML file, and was left out.`);
+  if (named !== undefined && named !== null && !at) notes.push(`The header’s style, ${String(named)}, was not found and was left out.`);
   const byDefault = at ? null : defaultStyle((await ctx.read(STYLES_FILE))?.toString('utf8') ?? null);
   const where = at ?? (byDefault ? { id: byDefault, path: `${STYLES_DIR}/${byDefault}/${STYLE_FILE}` } : null);
   if (!where) return null;
   const which = where.id ?? where.path;
   const bytes = await ctx.read(where.path);
   if (!bytes) {
-    notes.push(`The style ${which}, which ${at ? 'the header names' : 'the workspace takes by default'}, could not be found, and the document was rendered without it.`);
+    notes.push(`The style ${which}, which ${at ? 'the header names' : 'the workspace takes by default'}, was not found. Rendered without it.`);
     return null;
   }
   const style = readStyle(bytes.toString('utf8'), format, where);
   if ('problem' in style) {
-    notes.push(`The style ${which} could not be read, as ${style.problem}, and the document was rendered without it.`);
+    notes.push(`The style ${which} could not be read: ${style.problem}. Rendered without it.`);
     return null;
   }
   notes.push(`Styled by ${style.name}.`);
@@ -393,7 +393,7 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
       const kind = bytes ? fontKind(bytes) : null;
       if (!bytes || !kind) {
         if (!bytes) missing.push(p);
-        else o.notes.push(`${p}, which the style names, is not a font, and was left out.`);
+        else o.notes.push(`${p}, named in the style, is not a font and was left out.`);
         continue;
       }
       if (format === 'pdf' && (kind === 'woff' || kind === 'woff2')) continue;
@@ -406,7 +406,7 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
       fonts.push({ at: name, face: format === 'pdf' ? null : await fontFace(new Uint8Array(bytes)) });
     }
   }
-  if (missing.length) o.notes.push(`Of the files the style names, ${missing.length === 1 ? 'one' : `${missing.length}`} could not be found, and ${missing.length === 1 ? 'was' : 'were'} left out: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}.`);
+  if (missing.length) o.notes.push(`Of the files the style names, ${missing.length === 1 ? 'one' : `${missing.length}`} ${missing.length === 1 ? 'was' : 'were'} not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}.`);
   const faced = fonts.filter((f): f is { at: string; face: FontFace } => !!f.face);
   if (format === 'html' && faced.length) {
     // In the page's head, after anything the header puts there.

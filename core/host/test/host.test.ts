@@ -443,10 +443,10 @@ describe('host', () => {
         const spec = ['+refs/heads/*:refs/remotes/site/*'];
         const refused = await syncGitOf(repo, async () => null).fetch('site', spec);
         expect(refused.ok).toBe(false);
-        expect(refused.said).toContain('asks for a sign-in, and this computer has no token for it: give one here');
+        expect(refused.said).toContain('needs a token, and this computer has none. Add one in Settings');
         const wrong = await syncGitOf(repo, async () => ({ username: 'kuraa', password: 'nope' })).fetch('site', spec);
         expect(wrong.ok).toBe(false);
-        expect(wrong.said).toContain('refused the token Kuraa has for it');
+        expect(wrong.said).toContain('refused Kuraa’s token');
         const signed = syncGitOf(repo, async () => ({ username: 'kuraa', password: running.token }));
         expect((await signed.fetch('site', spec)).ok).toBe(true);
         writeFileSync(join(copy, 'other.md'), '# Other, from the copy\n');
@@ -460,7 +460,7 @@ describe('host', () => {
       const program = ProgramRepository.at(copy);
       try {
         const o = { env: NON_INTERACTIVE };
-        expect((await syncGitOf(program, async () => null).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], o)).said).toContain('asks for a sign-in');
+        expect((await syncGitOf(program, async () => null).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], o)).said).toContain('needs a token');
         expect((await syncGitOf(program, async () => ({ username: 'kuraa', password: running.token })).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], o)).ok).toBe(true);
       } finally {
         program.close();

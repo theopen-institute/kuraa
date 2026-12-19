@@ -26,7 +26,7 @@ import type { Person } from './person.js';
  */
 export class IdentityKeyNeeded extends HttpError {
   readonly needIdentity = true;
-  constructor(message = 'Your identity is kept on another device of yours: do this there') {
+  constructor(message = 'Your identity key is on another device of yours. Do this there.') {
     super(428, message);
   }
 }

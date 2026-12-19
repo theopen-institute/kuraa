@@ -145,9 +145,9 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     const dialog = ada.getByTestId('permissions-dialog');
     await expect(dialog).toContainText('Permissions for the folder plans');
     await expect(dialog.getByTestId('permissions-read').getByRole('radio', { name: 'Only you', exact: true })).toBeVisible();
-    await expect(dialog.getByTestId('reads-everything')).toContainText('As the workspace’s owner, you read everything in it.');
+    await expect(dialog.getByTestId('reads-everything')).toContainText('As owner, you can read everything.');
     await dialog.getByTestId('read-chosen').check();
-    await expect(dialog.getByTestId('groups-about')).toContainText('whoever its admins put in it');
+    await expect(dialog.getByTestId('groups-about')).toContainText('admins choose who is in it');
     await dialog.getByTestId('read-group:The workspace’s admins').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();
@@ -205,7 +205,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     };
     await newPrivate();
     const ask = bo.getByTestId('ask');
-    await expect(ask).toContainText('The workspace’s owner can still open it');
+    await expect(ask).toContainText('The owner can still open it');
     await ask.getByTestId('ask-check').check();
     await ask.getByRole('button', { name: 'Create' }).click();
     await expect(bo.getByTestId('readers-line')).toContainText('Only you and the owner can read this document.', { timeout: 15_000 });

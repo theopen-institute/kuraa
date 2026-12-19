@@ -57,7 +57,7 @@ export function everAdmin(policy: Policy, entries: Map<string, PolicyEntry>, per
 export function mayRecognise(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, lost: string, next: string): string | null {
   if (!policy.founded || !me || !policy.isAdmin(me)) return mayGivePlace(policy, entries, me, lost);
   if (lost === next) return 'Choose someone else: they cannot take their own place';
-  if (!policy.role(next)) return 'Whoever takes the place must be in the workspace: invite them first';
+  if (!policy.role(next)) return 'Invite them to the workspace first.';
   return mayGivePlace(policy, entries, me, lost);
 }
 

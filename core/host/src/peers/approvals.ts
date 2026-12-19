@@ -32,31 +32,31 @@ export function readVouched(v: unknown, key: string, box?: string): Vouched | nu
 export function checkVouched(v: unknown, key: string, box?: string): { vouched: Vouched } | { why: string } {
   const x = v as Partial<Vouched> | null;
   // The device's box key, where its statement names one (0702): this device's own, where it says which it has.
-  if (x?.box !== undefined && (!isHexKey(x.box) || x.held)) return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
+  if (x?.box !== undefined && (!isHexKey(x.box) || x.held)) return { why: 'The approval can’t be read. Update whichever is older, the app or the server.' };
   if (box !== undefined && x?.box !== undefined && x.box !== box) return { why: 'The approval names another box key than this device’s: ask again' };
   // Numbered (0713): a statement, with a box key, and what the key is among its person's devices only inside it.
   if (x?.n !== undefined && (!Number.isSafeInteger(x.n) || x.n < 1 || x.box === undefined || (x.keyName !== undefined && (typeof x.keyName !== 'string' || !x.keyName.trim() || x.keyName.includes('\0')))
     || (x.server !== undefined && (x.keyName === undefined || typeof x.server !== 'string' || !isHexKey(x.server))))) {
-    return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
+    return { why: 'The approval can’t be read. Update whichever is older, the app or the server.' };
   }
   if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
     || !isIdentityKey(x.personKey) || !isSignature(x.proof)) {
-    return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
+    return { why: 'The approval can’t be read. Update whichever is older, the app or the server.' };
   }
   const events = x.events.map(readEvent);
-  if (events.some((e) => !e)) return { why: 'Your identity’s log has a change this release does not read: the app may be newer than this one (update it)' };
+  if (events.some((e) => !e)) return { why: 'Your identity key has a change this server can’t read. Update the server.' };
   const state = resolve(events as KeyEvent[]);
   if (!state) return { why: 'Your identity’s log, as the app sent it, does not hold together' };
-  if (state.disputed) return { why: 'Your identity is in dispute (two different changes were made to it): recover it with your recovery key' };
+  if (state.disputed) return { why: 'Your identity key is in dispute. Recover it with your recovery key.' };
   if (state.id !== x.id) return { why: 'The approval names an identity its log is not' };
-  if (state.current !== x.personKey) return { why: 'The approval was signed with a key your identity no longer uses: approve again from a computer that has it as it is now' };
+  if (state.current !== x.personKey) return { why: 'The approval used an old key. Approve again from a computer with your identity key as it is now.' };
   const held = x.held === true;
   const stated = x.n !== undefined ? { n: x.n, ...(x.keyName !== undefined ? { keyName: x.keyName } : {}), ...(x.server !== undefined ? { server: x.server } : {}) } : {};
   const signed = (h: boolean) => verifyHex(x.personKey!, vouchProofMessage(key, { person: x.id!, name: x.name!, held: h, ...(x.box !== undefined ? { box: x.box } : {}), ...stated }), x.proof!);
   if (!signed(held)) {
     // Signed, but as held (0174) where this release reads it as not, or the other way: two releases apart.
-    if (signed(!held)) return { why: 'The approval is signed as for a key held by a server, which this release reads differently: the app and this one are releases apart (update the older)' };
-    return { why: 'The approval is not signed for this server device’s key: start again in the browser, for a new code' };
+    if (signed(!held)) return { why: 'The approval can’t be read. Update whichever is older, the app or the server.' };
+    return { why: 'The approval is for another sign-in. Start again in the browser for a new code.' };
   }
   return { vouched: { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}), ...(x.box !== undefined ? { box: x.box } : {}), ...stated } };
 }

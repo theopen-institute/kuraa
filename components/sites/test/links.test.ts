@@ -107,7 +107,7 @@ describe('a site linked to a place (0873)', () => {
     expect(JSON.parse(t.host.files.get(LINK_FILE)!)).toMatchObject({ kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME, left: [] });
 
     const { links } = await t.keep();
-    expect(links).toEqual([expect.objectContaining({ path: '', state: 'in-step', documents: 4, waiting: 0, why: [expect.stringMatching(/^offers\.json not read/), expect.stringMatching(/An image not kept here/)] })]);
+    expect(links).toEqual([expect.objectContaining({ path: '', state: 'in-step', documents: 4, waiting: 0, why: [expect.stringMatching(/^offers\.json not read/), expect.stringMatching(/An image not copied here/)] })]);
     const files = [...t.host.files.keys()].sort();
     expect(files).toEqual([
       '.kuraa-link', 'Notes/idea.md',
@@ -185,12 +185,12 @@ describe('a site linked to a place (0873)', () => {
       await expect(callRoute(s.part.routes, LINK, { body: { kind: 'ghost', path } })).rejects.toThrow(re);
     };
     // A folder it would claim holding files already.
-    await refused('', /Posts\/ holds files already/, { files: { 'Posts/mine.md': 'Mine.' } });
+    await refused('', /Posts\/ already has files/, { files: { 'Posts/mine.md': 'Mine.' } });
     // Inside a tablet's folder link (0465), or claiming one.
     await refused('Notebooks/Blog', /is inside Notebooks\/, which is linked already/, { files: { 'Notebooks/.kuraa-link': '{"device":"remarkable","folder":""}' } });
-    await refused('', /Posts\/ would hold the site’s documents, but it is part of Posts\//, { files: { 'Posts/.kuraa-link': '{"device":"remarkable","folder":""}' } });
+    await refused('', /Posts\/ is part of Posts\//, { files: { 'Posts/.kuraa-link': '{"device":"remarkable","folder":""}' } });
     // An app's folder; no key given here.
-    await refused('.kuraa', /not a folder to link a site to/);
+    await refused('.kuraa', /can’t be linked/);
     await refused('', /Enter your Ghost site’s address and key first/, { account: false });
     // The site linked twice.
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
@@ -208,7 +208,7 @@ describe('a site linked to a place (0873)', () => {
   it('says why where the key here is missing or for another site', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     t.setAccount(false);
-    expect((await t.keep()).links[0]).toMatchObject({ state: 'problem', why: [expect.stringMatching(/Enter your Ghost site’s address and key on this computer/)] });
+    expect((await t.keep()).links[0]).toMatchObject({ state: 'problem', why: [expect.stringMatching(/Enter your Ghost site’s address and key/)] });
   });
 
   it('unlinked, leaves its documents as the workspace’s own, their link’s fields taken out', async () => {

@@ -51,7 +51,7 @@ async function call<T>(path: string, body?: unknown, method = body === undefined
  */
 function passkeyProblem(e: unknown): string {
   const name = (e as { name?: string }).name;
-  if (name === 'NotAllowedError' || name === 'AbortError') return 'The passkey was cancelled, or took too long. Try again.';
+  if (name === 'NotAllowedError' || name === 'AbortError') return 'The passkey was cancelled or timed out. Try again.';
   if (name === 'InvalidStateError') return 'This device already has a passkey for you here.';
   const said = (e as Error).message || 'Something went wrong with the passkey.';
   const cause = (e as { cause?: { name?: string; message?: string } }).cause;
@@ -123,20 +123,22 @@ function start(): void {
     const used = await usePasskey(options);
     const r = await call<{ unsealed?: boolean; waiting?: Waiting[] }>('/signin/finish', { ask, ...used, shared });
     // A place here from before 0709, its keys not yet sealed by a passkey (this one gives no PRF): asked to add one.
-    if (r.unsealed && !shared) return account('Your keys on this server are not protected by a passkey yet: add a passkey (kept by a recent browser, your phone or a password manager) to protect them.');
+    if (r.unsealed && !shared) return account('Add a passkey to protect your keys on this server.');
     toldOfWaiting(r.waiting, () => stopWaiting(r.waiting!), intoApp);
   });
   const sharedBox = el('input', { type: 'checkbox', id: 'shared', checked: shared, dataset: { testid: 'auth-shared' } });
+  // What a shared computer changes, said once it is ticked (0930).
+  const sharedAbout = el('p', { className: 'muted', hidden: !shared, textContent: 'You’re signed out after 30 minutes unused. Use a passkey on your phone or a security key.' });
   sharedBox.onchange = () => {
     shared = sharedBox.checked;
+    sharedAbout.hidden = !shared;
   };
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
-    el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
     // What signing in trusts it with (0870): it holds your keys while you use it, and signs as you, as a computer of yours.
-    el('p', { className: 'muted', dataset: { testid: 'auth-trust' }, textContent: `While you use it, ${server.name} holds your keys and acts as you, as a computer of yours would. Sign in only to a server you trust that far.` }),
+    el('p', { className: 'muted', dataset: { testid: 'auth-trust' }, textContent: `${server.name} holds your keys and acts as you while you use it. Sign in only if you trust it.` }),
     el('label', { className: 'check' }, sharedBox, 'This is a shared or public computer'),
-    el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key.' }),
+    sharedAbout,
     el('div', { className: 'stack' }, signIn, err),
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
@@ -146,7 +148,7 @@ function start(): void {
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
     ),
     el('hr'),
-    el('p', { className: 'muted', textContent: 'Lost your passkey? Make a new link in the Kuraa app, or with your account’s email address.' }),
+    el('p', { className: 'muted', textContent: 'Lost your passkey? Make a new link in the Kuraa app, or use your account’s email address.' }),
   );
 }
 
@@ -199,8 +201,8 @@ function notYet(r: AccountMore): boolean {
   show(
     el('h1', { textContent: 'Passkey added' }),
     el('p', { className: 'muted', dataset: { testid: 'auth-passkey-waits' }, textContent: r.waits
-      ? `It opens your identity key on ${server.name} on ${when(r.waits)}, and nothing before: added by a passcode mailed to you, it waits, so that a passkey or a device of yours can stop it if it was not you. Have a passkey you had before? Use it instead now.`
-      : 'It cannot unlock your identity key here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }),
+      ? `Added by mail, it can’t open your identity key until ${when(r.waits)}. To go on now, use an older passkey.`
+      : 'Added by mail, it can’t open your identity key here. Use an older passkey, or add one from a device of yours.' }),
     button('Back', start, { link: true }),
   );
   return true;
@@ -213,19 +215,19 @@ function notYet(r: AccountMore): boolean {
 function toldOfWaiting(waiting: Waiting[] | undefined, stop: () => Promise<void>, then: () => void): void {
   if (!waiting?.length) return then();
   const err = errorLine();
-  const stopIt = button(waiting.length === 1 ? 'It was not me: stop it' : 'They were not me: stop them', () => undefined, { primary: true, testid: 'auth-waiting-stop' });
+  const stopIt = button(waiting.length === 1 ? 'It wasn’t me: stop it' : 'They weren’t me: stop them', () => undefined, { primary: true, testid: 'auth-waiting-stop' });
   stopIt.onclick = busy(stopIt, err, async () => {
     await stop();
     show(
       el('h1', { textContent: 'Stopped' }),
-      el('p', { textContent: 'It opens nothing, and is gone from your account. Someone may be able to read your mail: change your email password.' }),
+      el('p', { textContent: 'It’s removed from your account. Someone may be reading your mail, so change your email password.' }),
       button('Go on', then, { primary: true, testid: 'auth-waiting-on' }),
     );
   });
   show(
-    el('h1', { textContent: 'A passkey waits to open your identity key' }),
-    el('ul', { className: 'list' }, ...waiting.map((w) => el('li', { dataset: { testid: 'auth-waiting' } }, `${w.label}, added ${when(w.created)} by a passcode mailed to you: it opens your identity key on ${when(w.waits)}.`))),
-    el('p', { className: 'muted', textContent: 'If you added it yourself (a passkey lost, a new device), go on. If not, stop it: whoever added it can read your mail.' }),
+    el('h1', { textContent: 'A passkey was added by mail' }),
+    el('ul', { className: 'list' }, ...waiting.map((w) => el('li', { dataset: { testid: 'auth-waiting' } }, `${w.label}, added ${when(w.created)}. It opens your identity key on ${when(w.waits)}.`))),
+    el('p', { className: 'muted', textContent: 'If you didn’t add it, stop it. Whoever did can read your mail.' }),
     el('div', { className: 'stack' }, stopIt, err),
     button('It was me: go on', then, { link: true, testid: 'auth-waiting-mine' }),
   );
@@ -292,7 +294,7 @@ function passcodeTyped(id: string, email: string, o: Parameters<typeof byEmail>[
   };
   show(
     el('h1', { textContent: 'Look for your passcode' }),
-    el('p', { className: 'muted', textContent: `It was mailed to ${email}, and works for ten minutes. No one from Kuraa will ever ask you for it.` }),
+    el('p', { className: 'muted', textContent: `Mailed to ${email}. It works for ten minutes. Never give it to anyone.` }),
     form,
     button('Use another address', () => byEmail(o), { link: true }),
   );
@@ -303,11 +305,11 @@ function nameFor(o: { heading: string; about: string; name?: string; label: stri
   const err = errorLine();
   const name = el('input', { autocomplete: 'name', required: true, value: o.name ?? '', dataset: { testid: 'auth-name' } });
   const go = el('button', { type: 'submit', className: 'primary', textContent: o.label, dataset: { testid: 'auth-make-account' } });
-  const form = el('form', { className: 'stack' }, el('label', {}, 'Your name, as others will see it', name), go, err);
+  const form = el('form', { className: 'stack' }, el('label', {}, 'Your name, as others see it', name), go, err);
   form.onsubmit = (e) => {
     e.preventDefault();
     busy(go, err, async () => {
-      if (!name.value.trim()) throw new Error('Your name, please.');
+      if (!name.value.trim()) throw new Error('Enter your name.');
       await o.then(name.value.trim());
     })();
   };
@@ -317,11 +319,11 @@ function nameFor(o: { heading: string; about: string; name?: string; label: stri
 // --- Approving the Kuraa app ---------------------------------------------------
 
 const ASKED_FOR: Record<AskShown['for'], string> = {
-  'sign-in': 'sign in to your account here',
-  act: 'make a change with your identity key, which this server keeps',
-  'move-in': 'move its identity key here, to an account of its own',
-  'move-out': 'take your identity key off this server, into the app',
-  email: 'give your account a new email address',
+  'sign-in': 'sign in to your account',
+  act: 'make a change with your identity key',
+  'move-in': 'move its identity key to an account',
+  'move-out': 'move your identity key to the app, off this account',
+  email: 'change your account’s email address',
 };
 
 /** The act a server signs for your identity (0702), as its page names it: nothing else is signed by your passkey here. */
@@ -329,7 +331,7 @@ function actSaid(act: NonNullable<AskShown['act']>): string {
   if (act.kind === 'revoke') return `remove ${act.name ? `“${act.name}”` : 'a device'} from your devices${act.lost ? ', as lost or stolen' : ''}`;
   if (act.kind === 'vouch') return `add “${act.name}” to your devices`;
   if (act.kind === 'passkey-remove') return `remove the passkey “${act.label}” from your account`;
-  if (act.kind === 'email-passkeys') return act.on ? 'let a passcode mailed to your address add a passkey to your account: whoever reads that mail could then act as you' : 'stop passcodes mailed to your address adding passkeys to your account';
+  if (act.kind === 'email-passkeys') return act.on ? 'let a passcode mailed to you add a passkey: whoever reads that mail could then act as you' : 'stop mailed passcodes adding passkeys to your account';
   return `call you “${act.name}” in your workspaces`;
 }
 
@@ -344,14 +346,14 @@ function passkeyByLink(proof: string): void {
     const r = await accountPasskeyMade<{ name: string; email: string; locked?: boolean }>(proof, null, {});
     show(
       el('h1', { textContent: 'Passkey added' }),
-      el('p', { className: 'muted', textContent: `It signs in to your account on ${server.name} (${r.email}) from now on. You can close this page.` }),
+      el('p', { className: 'muted', textContent: `It signs in to ${r.email} on ${server.name}. You can close this page.` }),
       // Added by mail on a server that keeps no copy to open your identity by (0709): it signs in, and opens nothing.
-      r.locked ? el('p', { className: 'muted', textContent: 'It cannot unlock your identity key here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }) : null,
+      r.locked ? el('p', { className: 'muted', textContent: 'Added by mail, it can’t open your identity key here. Use an older passkey, or add one from a device of yours.' }) : null,
     );
   });
   show(
     el('h1', { textContent: 'Add a passkey' }),
-    el('p', { className: 'muted', textContent: `A device of yours asked to add a passkey to your account on ${server.name}. Make one only if you asked for it, on a device of your own.` }),
+    el('p', { className: 'muted', textContent: `For your account on ${server.name}. Only if you asked for this, on a device of your own.` }),
     el('div', { className: 'stack' }, make, err),
   );
 }
@@ -374,7 +376,7 @@ function deviceLink(): void {
   });
   show(
     el('h1', { textContent: `${server.name} is one of your devices` }),
-    el('p', { className: 'muted', textContent: 'The Kuraa app made it one, and gave this link. Make a passkey for it on this device: it signs you in here with your fingerprint, face or screen lock from now on. Only if you asked for this link yourself.' }),
+    el('p', { className: 'muted', textContent: 'Make a passkey to sign in here from this device. Only if you asked for this link yourself.' }),
     el('div', { className: 'stack' }, make, err),
   );
 }
@@ -396,7 +398,7 @@ async function approveApp(): Promise<void> {
     show(
       el('h1', { textContent: 'Approve Kuraa' }),
       el('p', { className: 'error', role: 'alert', textContent: (e as Error).message }),
-      el('p', { className: 'muted', textContent: 'Asks are approved within ten minutes, once: start again in Kuraa.' }),
+      el('p', { className: 'muted', textContent: 'Start again in Kuraa.' }),
     );
     return;
   }
@@ -406,17 +408,17 @@ async function approveApp(): Promise<void> {
     el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${asked.act ? actSaid(asked.act) : ASKED_FOR[asked.for]} on ${server.name}.`),
     // Where and when (0709): an ask someone else sent you, for you to approve as if it were yours, comes from their network.
     asked.from ? el('p', { className: 'muted', dataset: { testid: 'auth-app-from' }, textContent: `Asked ${asked.made ? `at ${new Date(asked.made).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ` : ''}from ${asked.from}${asked.sameNetwork ? ', the network this browser is on.' : '.'}` }) : null,
-    asked.from && !asked.sameNetwork ? el('p', { className: 'error', role: 'alert', dataset: { testid: 'auth-app-elsewhere' }, textContent: 'This was asked from another network than the one this browser is on. If you did not just ask for it yourself, in Kuraa, on a device you have with you, do not approve it: someone may be trying to act as you.' }) : null,
-    el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device. Never give the code it shows to anyone: whoever asks you for it is not Kuraa.' }),
+    asked.from && !asked.sameNetwork ? el('p', { className: 'error', role: 'alert', dataset: { testid: 'auth-app-elsewhere' }, textContent: 'This was asked from another network. Unless you just asked for it yourself in Kuraa, don’t approve it. Someone may be trying to act as you.' }) : null,
+    el('p', { className: 'muted', textContent: 'Approve only if you just asked for this in Kuraa. Never give the code to anyone.' }),
   ];
   // A move here is approved by the address the account will have: proved by a passcode, then its passkey made.
   if (asked.for === 'move-in') {
     const go = button('Continue with my email address', () => byEmail({
       heading: 'Your account’s address',
-      about: `The address your account on ${server.name} will have. A passcode is mailed to it.`,
+      about: 'A passcode is mailed to it.',
       back: again,
       then: async (p) => {
-        if (p.account) throw new Error('This address has an account here already: use another, or sign in to that account instead.');
+        if (p.account) throw new Error('This address already has an account here. Use another, or sign in to that account.');
         handBack(ask, await accountPasskeyMade<Approved>(p.proof, null, { app: ask }));
       },
     }), { primary: true, testid: 'auth-app-email' });
@@ -424,11 +426,11 @@ async function approveApp(): Promise<void> {
     return;
   }
   const use = button('Approve with my passkey', () => undefined, { primary: true, testid: 'auth-app-passkey' });
-  const byAddress = button(asked.for === 'sign-in' ? 'No passkey here yet, or no account? Use your email address' : 'Lost your passkey? Use your email address', () => byEmail({
+  const byAddress = button(asked.for === 'sign-in' ? 'No passkey or account yet? Use your email address' : 'Lost your passkey? Use your email address', () => byEmail({
     heading: asked.for === 'sign-in' ? `Your account on ${server.name}` : 'A new passkey',
     about: asked.for === 'sign-in'
-      ? `A passcode is mailed to your address. With an account, you make a passkey for it on this device; without one, you make your account${server.accounts?.byInvitation ? ', if its owner invited you' : ''}.`
-      : 'A passcode is mailed to your account’s address, and you make a new passkey for it on this device.',
+      ? 'A passcode is mailed to you.'
+      : 'A passcode is mailed to your account’s address.',
     back: again,
     then: async (p) => {
       if (p.account) {
@@ -436,10 +438,10 @@ async function approveApp(): Promise<void> {
         if (!notYet(r)) toldOfWaiting(r.waiting, () => accountPasskeyUsed({ stop: 'all' }), () => handBack(ask, r));
         return;
       }
-      if (asked.for !== 'sign-in') throw new Error('There is no account at this address here.');
+      if (asked.for !== 'sign-in') throw new Error('No account here has this address.');
       nameFor({
         heading: 'Make your account',
-        about: `On ${server.name}, for ${p.email}, with a passkey on this device to sign in by.`,
+        about: `On ${server.name}, for ${p.email}.`,
         label: 'Make my account',
         back: again,
         then: (name) => accountMade<Approved>(p.proof, name, { app: ask }, (r) => handBack(ask, r)),
@@ -462,10 +464,10 @@ function handBack(ask: string, r: Approved): void {
   const href = link.toString();
   show(
     el('h1', { textContent: 'Approved' }),
-    el('p', { textContent: 'Kuraa goes on now. If it does not, go back to it and type this code there:' }),
+    el('p', { textContent: 'Go back to Kuraa. If it asks, type this code:' }),
     el('div', { className: 'code', textContent: shownCode(r.code), dataset: { testid: 'auth-app-code' } }),
     el('p', {}, el('a', { href, textContent: 'Open Kuraa again', dataset: { testid: 'auth-app-open' } })),
-    el('p', { className: 'muted', textContent: 'You can close this page. The code works once, for ten minutes, and only in the Kuraa that asked.' }),
+    el('p', { className: 'muted', textContent: 'You can close this page. The code works once, for ten minutes.' }),
   );
   location.href = href;
 }
@@ -493,7 +495,7 @@ function invitation(): void {
   });
   const ask = () => nameFor({
     heading: `Your invitation to ${server.name}`,
-    about: `For ${email}. Your account is made with a passkey on this device, which signs you in to it: in Kuraa, and here.`,
+    about: `For ${email}.`,
     name: said.get('name') ?? '',
     label: 'Make my account',
     back: start,
@@ -522,18 +524,18 @@ function makeAccount(): void {
     show(
       el('h1', { textContent: heading }),
       el('p', { dataset: { testid: 'auth-new-account-not-here' }, textContent: server.accounts?.byInvitation
-        ? `Accounts on ${server.name} are made by invitation. Ask whoever runs it to invite you, and use the link in the invitation’s mail.`
-        : 'Make your account on a computer or phone of your own: its passkey stays on the device it is made on.' }),
+        ? `Accounts on ${server.name} are by invitation. Ask whoever runs it to invite you.`
+        : 'Make your account on a computer or phone of your own.' }),
       button('Back', start, { link: true }),
     );
     return;
   }
   byEmail({
     heading,
-    about: `A passcode is mailed to your address${domains?.length ? ` (at ${domains.join(' or ')})` : ''}, and you make a passkey on this device that signs you in.`,
+    about: domains?.length ? `Use an address at ${domains.join(' or ')}. A passcode is mailed to it.` : 'A passcode is mailed to your address.',
     back: start,
     then: async (p) => {
-      if (p.account) throw new Error(`This address has an account on ${server.name} already: go back, and choose “I have an account here”.`);
+      if (p.account) throw new Error(`This address already has an account on ${server.name}. Go back and choose “I have an account here”.`);
       nameFor({
         heading,
         about: `For ${p.email}.`,
@@ -554,13 +556,15 @@ function invited(name: string, byLink = true): void {
   const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', className: 'button', textContent: 'Get Kuraa', target: '_blank', rel: 'noopener', dataset: { testid: 'auth-get-kuraa' } });
   show(
     el('h1', { textContent: name ? `Welcome, ${name}` : 'Your account is made' }),
-    el('p', {}, `Your account on ${server.name} is made. Two steps are left:`),
     el('ol', {},
-      el('li', {}, 'No Kuraa on this computer yet? Get it, install it and open it once. ', get),
-      el('li', {}, 'Open Kuraa from here. It asks for this server’s address, filled in for you, and signs you in with your passkey. ', open)),
-    el('p', {}, 'Or in Kuraa, under ', el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ', with this server’s address:'),
-    el('p', { className: 'key', textContent: location.origin }),
-    el('p', { className: 'muted' }, `${byLink ? 'This link keeps working: open it again on any computer to come back here. ' : ''}Once a workspace here has you in, you can also sign in to this server in your browser with “I have an account here”.`),
+      el('li', {}, 'Get Kuraa, if this computer doesn’t have it yet. ', get),
+      el('li', {}, 'Open Kuraa and sign in with your passkey. ', open)),
+    // For Kuraa on another computer (0930): asked for, not said to everyone.
+    el('details', {},
+      el('summary', { textContent: 'Kuraa is on another computer' }),
+      el('p', {}, 'There, open ', el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ' and give it this address:'),
+      el('p', { className: 'key', textContent: location.origin }),
+      byLink ? el('p', { className: 'muted', textContent: 'This link keeps working on any computer.' }) : null),
   );
 }
 
@@ -575,10 +579,13 @@ const appLink = (): string => `kuraa://settings?section=you&open=add-browser&ser
 function fromApp(): void {
   show(
     el('h1', { textContent: `Use ${server.name} from this browser` }),
-    el('p', {}, 'In the Kuraa app, on the device keeping your identity key, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ' and give it this server’s address:'),
-    el('p', { className: 'key', textContent: location.origin }),
-    el('p', {}, el('a', { href: appLink(), textContent: 'Open it in the Kuraa app', dataset: { testid: 'auth-open-app' } }), ' (on this computer).'),
-    el('p', { className: 'muted', textContent: 'It makes this server one of your devices, and gives you a link: open it in this browser to make a passkey here. If you run the server, or are one of its admins, it is under Settings › You › Your servers there.' }),
+    el('p', {}, el('a', { href: appLink(), className: 'button primary', textContent: 'Open the Kuraa app', dataset: { testid: 'auth-open-app' } })),
+    el('p', { className: 'muted', textContent: 'It gives you a link. Open that link in this browser.' }),
+    // For the app on another device (0930): asked for, not said to everyone.
+    el('details', {},
+      el('summary', { textContent: 'Kuraa is on another device' }),
+      el('p', {}, 'On the device with your identity key, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ' and give it this address:'),
+      el('p', { className: 'key', textContent: location.origin })),
     button('Back', start, { link: true }),
   );
 }
@@ -596,16 +603,15 @@ function byAccount(): void {
   use.onclick = busy(use, err, () => signedInByAccount(() => accountPasskeyUsed<AccountSignedIn & AccountMore>({ browser: true, shared })));
   const byAddress = button('No passkey on this device? Use your email address', () => byEmail({
     heading: 'A passkey for your account',
-    about: `A passcode is mailed to your account’s address, and you make a passkey for it on this device.`,
+    about: 'A passcode is mailed to your account’s address.',
     back: byAccount,
     then: async (p) => {
-      if (!p.account) throw new Error(`There is no account at this address on ${server.name}. Make one in the Kuraa app, or with the link in your invitation.`);
+      if (!p.account) throw new Error(`No account on ${server.name} has this address.`);
       await signedInByAccount(() => accountPasskeyMade<AccountSignedIn & AccountMore>(p.proof, null, { browser: true }));
     },
   }), { link: true, testid: 'auth-account-email' });
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
-    el('p', { className: 'muted', textContent: `With the passkey of your account on ${server.name}, which keeps your identity key.` }),
     el('div', { className: 'stack' }, use, err),
     // A passkey made on a shared computer would stay there for the next person.
     shared ? el('p', { className: 'muted', textContent: 'On a shared computer, use a passkey on your phone or a security key.' }) : byAddress,
@@ -650,10 +656,10 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
   });
   show(
     el('h1', { textContent: `${heading}, ${name}` }),
-    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your account, it gets your identity key back, in the Kuraa app. It is shown only now: this server never had it.'),
+    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' It gets your identity key back if you lose your account. It is shown only now.'),
     el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
     el('div', { className: 'row' }, copy, download),
-    el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity key.' }),
+    el('p', { className: 'muted', textContent: 'Anyone who has it can take over your identity key.' }),
     el('label', { className: 'check' }, saved, 'I’ve saved it somewhere safe'),
     el('div', { className: 'stack' }, open, err),
   );
@@ -701,16 +707,16 @@ async function account(note = ''): Promise<void> {
     el('h2', { textContent: 'Passkeys' }),
     el('ul', { className: 'list' }, ...me.passkeys.map((p) => el('li', {},
       el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: p.waits
-        ? `Added ${day(p.created)} by a passcode mailed to you: it opens your identity key on ${when(p.waits)}, unless you stop it`
-        : `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It cannot open your keys here: sign in with another' : ''}` })),
+        ? `Added by mail ${day(p.created)}. It opens your identity key on ${when(p.waits)}, unless you stop it`
+        : `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It can’t open your keys here' : ''}` })),
       // One that waits (0805): stopped by any session, as stopping it adds nothing.
       p.waits ? button('Stop it', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account()).catch((e: Error) => { err.textContent = e.message; }), { testid: 'auth-passkey-stop' })
         : open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),
     // Not on a shared computer, where the next person at it could add theirs: the server refuses it there too.
-    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys from a computer or phone of your own.' })
+    me.shared ? el('p', { className: 'muted', textContent: 'On a shared computer, passkeys can’t be added or removed.' })
       : open ? add
-        : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, confirm it’s you with your passkey.' }), confirm),
+        : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, confirm it’s you.' }), confirm),
     err,
     el('hr'),
     el('div', { className: 'row' }, out, others),

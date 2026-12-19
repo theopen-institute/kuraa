@@ -36,10 +36,10 @@ async function said(res: Response): Promise<{ message: string; errors: string[] 
   return { message: typeof body?.message === 'string' ? body.message : '', errors };
 }
 
-const NO_TOKEN = 'GitHub did not take the token kept for github.com: give a new one in Settings › Components › Personal backup.';
-const MAY_NOT = 'The token kept for github.com may not make repositories. A classic token needs the “repo” scope; a fine-grained one needs access to all repositories, with Administration and Contents: read and write.';
+const NO_TOKEN = 'GitHub refused your token. Enter a new one in Settings › Components › Personal backup.';
+const MAY_NOT = 'Your GitHub token can’t make repositories. A classic token needs the “repo” scope. A fine-grained one needs all repositories, with Administration and Contents: read and write.';
 
-const MAY_NOT_DELETE = 'The token kept for github.com may not delete repositories. A classic token needs the “delete_repo” scope as well as “repo”; a fine-grained one, Administration: read and write. Or delete it on GitHub (Settings, at the foot of the repository’s page).';
+const MAY_NOT_DELETE = 'Your GitHub token can’t delete repositories. A classic token needs the “delete_repo” scope. A fine-grained one needs Administration: read and write. Or delete it on GitHub.';
 
 /** Whose the token is, by GitHub's login. */
 async function whose(token: string, fetch: BackupMakeContext['fetch']): Promise<string> {
@@ -70,11 +70,11 @@ async function othersIn(res: Response, owner: string, of: 'login' | 'invitee'): 
 
 /** Delete a repository made for a backup: by the id GitHub gave it, only where it is the token's own, private, and unshared. */
 async function deleteMadeRepository({ id, token }: BackupDeleteRequest, { fetch, log }: BackupMakeContext): Promise<void> {
-  if (!/^\d+$/.test(id)) throw new Error('That is not the id of a repository on GitHub: nothing was deleted.');
+  if (!/^\d+$/.test(id)) throw new Error('That is not a GitHub repository. Nothing was deleted.');
   const login = await whose(token, fetch);
   const found = await fetch(`${API}/repositories/${id}`, { headers: headers(token) });
   if (found.status === 401) throw new Error(NO_TOKEN);
-  if (found.status === 404) throw new Error('GitHub does not show the token this repository: it may be deleted already (then remove the backup without deleting it), or the token may not reach it. Nothing was deleted.');
+  if (found.status === 404) throw new Error('GitHub did not find this repository. It may be deleted already, or your token can’t reach it. Nothing was deleted.');
   if (!found.ok) {
     const { message } = await said(found);
     throw new Error(`GitHub did not say which repository it is (${found.status}${message ? `: ${message}` : ''}). Nothing was deleted.`);
@@ -83,7 +83,7 @@ async function deleteMadeRepository({ id, token }: BackupDeleteRequest, { fetch,
   const fullName = typeof repo.full_name === 'string' ? repo.full_name : '';
   const owner = typeof repo.owner?.login === 'string' ? repo.owner.login : '';
   if (String(repo.id) !== id || !fullName || !owner) throw new Error('GitHub did not say which repository it is. Nothing was deleted.');
-  const not = (why: string) => new Error(`${fullName} ${why}, so Kuraa leaves it: delete it on GitHub if you mean to. Nothing was deleted.`);
+  const not = (why: string) => new Error(`${fullName} ${why}. Nothing was deleted. Delete it on GitHub if you mean to.`);
   if (owner.toLowerCase() !== login.toLowerCase()) throw not(`is no longer yours (${owner}’s)`);
   if (repo.private !== true) throw not('is public now');
   if (typeof repo.forks_count === 'number' && repo.forks_count > 0) throw not('has forks, which deleting it would delete too');
@@ -132,7 +132,7 @@ export const githubMaker: BackupMaker = {
       if (res.status === 403 || res.status === 404) throw new Error(MAY_NOT);
       throw new Error(`GitHub did not make the repository (${res.status}${why.message ? `: ${why.message}` : ''}).`);
     }
-    throw new Error(`Every name from ${base} to ${base}-${TRIES} is taken on your GitHub account: make one there and paste its address.`);
+    throw new Error(`Every name from ${base} to ${base}-${TRIES} is taken on your GitHub account. Make a repository there and paste its address.`);
   },
   delete: deleteMadeRepository,
 };

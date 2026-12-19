@@ -116,7 +116,7 @@ export class ForPeople {
     // Those being handed over now count too, so several handed at once do not all pass.
     const handing = this.handing.get(person)?.size ?? 0;
     if (k.limits.workspaces !== null && now.count + handing >= k.limits.workspaces) return `this server keeps at most ${k.limits.workspaces} workspace${k.limits.workspaces === 1 ? '' : 's'} for each person`;
-    if (k.limits.bytes !== null && now.bytes >= k.limits.bytes) return 'the workspaces this server keeps for you take all the room it gives each person';
+    if (k.limits.bytes !== null && now.bytes >= k.limits.bytes) return 'your workspaces here have used all the room this server gives each person';
     return null;
   }
 

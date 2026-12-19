@@ -400,7 +400,7 @@ test('a code the codebook does not hold: said so, and named from its tag, every 
   const tag = page.getByTestId('feature-tag');
   await expect(tag).toHaveText('A code not in this codebook');
   await tag.click();
-  await expect(page.getByTestId('code-menu')).toContainText('No codebook on this device holds it');
+  await expect(page.getByTestId('code-menu')).toContainText('Not in a codebook here');
   await page.getByTestId('code-name').click();
   const box = page.getByTestId('codebox');
   await expect(box).toBeVisible();

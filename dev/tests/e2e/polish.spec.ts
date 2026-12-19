@@ -270,14 +270,14 @@ test('offline: a banner says what is kept and not yet sent, and Try again reconn
   sockets.clear();
   const banner = page.getByTestId('offline-banner');
   await expect(banner).toBeVisible({ timeout: 10_000 });
-  await expect(banner).toContainText('Your changes are kept and will be sent when the connection returns.');
+  await expect(banner).toContainText('Your changes are kept.');
   await expect(page.getByTestId('status')).toHaveText('Offline');
 
   // What is typed meanwhile is counted as not yet sent.
   await page.getByTestId('editor').locator('p', { hasText: 'Before the outage.' }).click();
   await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Typed while offline.');
-  await expect(page.getByTestId('offline-unsent')).toContainText(/not yet sent/);
+  await expect(page.getByTestId('offline-unsent')).toContainText(/to send/);
 
   // The app tries again by itself, every second or few: an attempt made as the connection is back, before Try again
   // is clicked, reconnects, and the banner goes with Try again in it (as it should). So the page's timers are held
@@ -316,7 +316,7 @@ test('offline: what was typed is sent when the page is loaded again, though the 
   await page.getByTestId('editor').locator('p', { hasText: 'Before the outage.' }).click();
   await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Typed while offline.');
-  await expect(page.getByTestId('offline-unsent')).toContainText(/not yet sent/);
+  await expect(page.getByTestId('offline-unsent')).toContainText(/to send/);
   // Nobody in it, the host lets go of the room (the tests' host after a second): the next is another, from the file.
   // (Not asked meanwhile: asking for a room keeps it.)
   await page.waitForTimeout(3000);

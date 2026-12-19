@@ -123,7 +123,7 @@ export function imageTag(recipe: ImageRecipe): string {
  */
 function mountablePath(rel: string): string {
   if (/[,"\x00-\x1f\x7f]/.test(rel)) {
-    throw new Error(`Code cannot run here while "${rel}" is in the workspace: its name has a comma, a quote or a control character, so it could not be kept out of the container. Rename it to run code.`);
+    throw new Error(`Rename "${rel}" to run code. Its name has a comma, a quote or a control character.`);
   }
   return rel;
 }
@@ -131,7 +131,7 @@ function mountablePath(rel: string): string {
 /** A folder of this computer's, as it can go in a --mount option (see mountablePath), or the run is refused. */
 function mountableSource(path: string): string {
   if (/[,"\x00-\x1f\x7f]/.test(path)) {
-    throw new Error(`Code cannot run here while the workspace is in "${path}": a comma, a quote or a control character in that name keeps a folder holding a hidden file from being shown apart. Move or rename it to run code.`);
+    throw new Error(`Move or rename "${path}" to run code. Its name has a comma, a quote or a control character.`);
   }
   return path;
 }
@@ -313,7 +313,7 @@ function ensureImage(podman: string, recipe: ImageRecipe, req: StartRequest, tim
   // No longer wanted by anyone who waits for it (their sessions stopped, their hosts closing): the build is ended.
   const waited = entry;
   const unwanted = () => {
-    if (waited.waiting.every((r) => r.signal?.aborted)) waited.stop?.('Building the environment was stopped: what it was for is no longer wanted.');
+    if (waited.waiting.every((r) => r.signal?.aborted)) waited.stop?.('Building the environment was stopped.');
   };
   req.signal?.addEventListener('abort', unwanted, { once: true });
   void waited.done.catch(() => undefined).then(() => req.signal?.removeEventListener('abort', unwanted));
@@ -360,10 +360,10 @@ async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, 
         });
       }
       const minutes = Math.max(1, Math.round(timeoutMs / 60_000));
-      const timer = setTimeout(() => stop(`Building the environment took longer than ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, the most this host allows, and was stopped.`), timeoutMs);
+      const timer = setTimeout(() => stop(`Building the environment took longer than ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} and was stopped.`), timeoutMs);
       entry.stop = stop;
       // Wanted by nobody already (stopped while the image was looked for).
-      if (entry.waiting.every((r) => r.signal?.aborted)) stop('Building the environment was stopped: what it was for is no longer wanted.');
+      if (entry.waiting.every((r) => r.signal?.aborted)) stop('Building the environment was stopped.');
       const keep = (d: Buffer) => {
         const text = d.toString();
         tail = (tail + text).slice(-4000);
@@ -412,7 +412,7 @@ export const podmanEnvironment: Environment = {
     if (using > 0 && working) return working;
     try {
       const { stdout } = await run(podman, ['info', '--format', '{{.Host.Arch}}'], { timeout: 15_000 });
-      working = { available: true, message: 'Code runs in a container with no network and only this workspace visible, read-only.', ...archOf(stdout) };
+      working = { available: true, message: 'Code runs in a container, with no network and only this workspace, read-only.', ...archOf(stdout) };
       return working;
     } catch (e) {
       const why = String((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0];
@@ -424,7 +424,7 @@ export const podmanEnvironment: Environment = {
   async start(req, options) {
     const podman = findPodman(options);
     if (!podman) throw new Error('Podman is not installed.');
-    if (!req.image) throw new Error('This engine has no container recipe, so it cannot run in Podman.');
+    if (!req.image) throw new Error('This engine can’t run in Podman.');
     const limitMs = (options as Options | undefined)?.buildTimeoutMs;
     const tag = await ensureImage(podman, req.image, req, typeof limitMs === 'number' && limitMs > 0 ? limitMs : BUILD_MS);
     // No longer wanted, though the image is there (others waited for it too): nothing is started.
@@ -498,8 +498,8 @@ export const podmanEnvironment: Environment = {
         measuring = false;
         if (reason || (bytes <= limit && entries <= MAX_FILES)) return;
         reason = bytes > limit
-          ? `It wrote more than ${req.policy.disk} of files, the most this host allows.`
-          : `It made more than ${MAX_FILES} files, the most this host allows.`;
+          ? `It wrote more than ${req.policy.disk} of files.`
+          : `It made more than ${MAX_FILES} files.`;
         req.log(`podman: ${name}: ${reason}`);
         kill();
       });

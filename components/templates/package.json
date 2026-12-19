@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "templates",
     "label": "Templates",
-    "description": "Start new documents from templates. Make any folder a templates folder from its menu, or save a document as a template.",
+    "description": "Start new documents from templates.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "writing",

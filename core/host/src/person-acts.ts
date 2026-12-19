@@ -23,7 +23,7 @@ export type PersonGate = 'person';
  * host does not manage its person (one open to the network, a server device), 404.
  */
 export function personGate(_gate: PersonGate, { host }: { host: Pick<PersonHere, 'options'> }): void {
-  if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
+  if (!host.options.managePerson) throw new HttpError(404, 'Your identity key can be managed only on the computer running this host');
 }
 export const hostPerson = async (host: PersonHere) => {
   personGate('person', { host });

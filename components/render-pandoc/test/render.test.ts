@@ -145,7 +145,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     // No header naming one: the workspace's alone, and nothing said of a file missing.
     const alone = await go('As shown [@hall].\n');
     expect(alone.page).toMatch(/Hall[\s\S]*2017/);
-    expect(alone.message).not.toMatch(/could not be found/);
+    expect(alone.message).not.toMatch(/not found/);
     // With the header's: both read, a key both hold the header's file's.
     const both = (await go('---\nbibliography: refs.bib\n---\n\nAs shown [@hall] and [@doe].\n')).page;
     expect(both).toMatch(/Hall[\s\S]*2017/);
@@ -521,12 +521,12 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(byPath.message).toBe('Rendered to HTML. Styled by mine.');
     expect(readFileSync(byPath.file!, 'utf8')).toContain('line-height: 2;');
     const gone = await render(doc('---\nstyle: nowhere\n---\n\nThe boat.\n'), 'html');
-    expect(gone).toMatchObject({ ok: true, message: 'Rendered to HTML. The style nowhere, which the header names, could not be found, and the document was rendered without it.' });
+    expect(gone).toMatchObject({ ok: true, message: 'Rendered to HTML. The style nowhere, which the header names, was not found. Rendered without it.' });
     const none = await render(doc('---\nstyle: none\n---\n\nThe boat.\n'), 'html');
     expect(none.message).toBe('Rendered to HTML.');
     expect(readFileSync(none.file!, 'utf8')).not.toContain('KaTeX_Fraktur');
     const outside = await render(doc('---\nstyle: ../../elsewhere.yml\n---\n\nThe boat.\n'), 'html');
-    expect(outside.message).toMatch(/is neither a style’s name nor a style’s YAML file/);
+    expect(outside.message).toMatch(/was not found and was left out/);
   });
 
   it('gives an EPUB the style as a stylesheet after pandoc’s own, its fonts embedded', async () => {
@@ -607,7 +607,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     const input = doc(`Words.\n\n![Outside](../../outside.png)\n\n![Hosts](/etc/hosts)\n\n![Git](../.git/config)\n\n![Web](https://example.org/x.png)\n\n<img src="../.git/config">\n`);
     const r = await render(input, 'html');
     expect(r.ok).toBe(true);
-    expect(r.message).toMatch(/4 images could not be found in the workspace/);
+    expect(r.message).toMatch(/4 images were not found/);
     const page = readFileSync(r.file!, 'utf8');
     expect(page).not.toContain('SECRET-GIT');
     expect(page).not.toContain(Buffer.from('SECRET-GIT').toString('base64'));

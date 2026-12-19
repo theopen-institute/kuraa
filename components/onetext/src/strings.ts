@@ -5,9 +5,9 @@ export const S = {
   /** Files and folders chosen together in the file tree (0150). */
   chosen: (n: number) => `${n.toLocaleString()} chosen`,
   crumbs: 'Folders above',
-  empty: 'No documents in this folder to write in.',
+  empty: 'No documents in this folder.',
   summary: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`,
   open: (title: string) => `Open ${title} on its own`,
   opening: 'Opening…',
-  cannot: 'This version of Kuraa cannot show documents to write in here.',
+  cannot: 'Update Kuraa to write here.',
 };

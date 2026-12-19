@@ -7,7 +7,7 @@ replaces: [0701]
 # 0876 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0923](0923-health-said-plainly.md) and [0924](0924-every-health-line-said-plainly.md).
+> Changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md) and [0930](0930-fewer-words-everywhere.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), of the invite dialog with a link made: *"This is waaaay too verbose. The explanatory

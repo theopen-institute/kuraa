@@ -111,7 +111,7 @@ describe('the Components folder', () => {
     // Its next version, added from a folder: refused until the app starts again, as its Remove said.
     const next = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: fixture('acme-cloud') }) });
     expect(next.status).toBe(409);
-    expect(((await next.json()) as { error: string }).error).toMatch(/was removed, and is in use until the app starts again: start the app again/);
+    expect(((await next.json()) as { error: string }).error).toMatch(/was removed but is still in use\. Restart Kuraa/);
     // Another, bringing its feature's id: refused, saying which, nothing kept.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-clash-'));
     temps.push(base);

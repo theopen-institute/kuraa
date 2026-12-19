@@ -104,7 +104,7 @@ describe('Ghost’s Admin API (0873)', () => {
     const { fetch } = site({ settings: 'forbidden' });
     const { files, unread } = await ghostSite(ADMIN, KEY, fetch).files();
     expect(files.map((f) => f.name)).toEqual(['site.json', 'tags.json', 'staff.json', 'newsletters.json', 'tiers.json', 'offers.json']);
-    expect(unread).toEqual([{ name: 'settings.json', why: expect.stringMatching(/may not read settings on admin\.example\.org/) }]);
+    expect(unread).toEqual([{ name: 'settings.json', why: expect.stringMatching(/can’t read settings on admin\.example\.org/) }]);
     expect(files.find((f) => f.name === 'staff.json')!.text).not.toMatch(/ana@example\.org/);
   });
 

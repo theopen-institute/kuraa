@@ -192,10 +192,10 @@ export class ZoteroApi {
 /** What a failed answer means, for people. */
 async function problem(r: Response, method = 'GET'): Promise<string> {
   const said = (await r.text().catch(() => '')).trim().slice(0, 200);
-  if (r.status === 403 && method !== 'GET') return 'Zotero did not let this API key change this library: give it write access in Zotero’s settings.';
-  if (r.status === 403) return 'Zotero did not accept this API key, or it does not allow reading this library.';
+  if (r.status === 403 && method !== 'GET') return 'This API key can’t change this library. Give it write access in Zotero’s settings.';
+  if (r.status === 403) return 'Zotero did not accept this API key for this library.';
   if (r.status === 412) return 'The note changed in Zotero meanwhile.';
-  if (r.status === 404) return 'Zotero has no such library, or this API key cannot reach it.';
-  if (r.status === 429 || r.status === 503) return 'Zotero asked Kuraa to wait: try again in a few minutes.';
+  if (r.status === 404) return 'Library not found, or this API key can’t reach it.';
+  if (r.status === 429 || r.status === 503) return 'Zotero is busy. Try again in a few minutes.';
   return `Zotero answered ${r.status}${said ? `: ${said}` : ''}.`;
 }

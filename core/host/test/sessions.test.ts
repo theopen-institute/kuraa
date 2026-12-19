@@ -43,7 +43,7 @@ afterAll(async () => {
 afterEach(async () => {
   // Everything taken off the lists before anything is waited for: a close that outlasts the hook's limit goes on while
   // vitest tries the test again, and took the next try's folders off `dirs` then and removed them under it (seed 77 on
-  // CI: "The recovery key could not be kept beside the identity"). The hosts closed together, so one that hangs holds
+  // CI: "No identity key was made, as its recovery key could not be saved"). The hosts closed together, so one that hangs holds
   // up none of the others.
   const cs = clients.splice(0);
   const hs = hosts.splice(0);

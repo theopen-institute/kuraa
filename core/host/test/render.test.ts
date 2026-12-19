@@ -166,7 +166,7 @@ describe('rendering documents', () => {
 
   it('stops a render that takes too long', async () => {
     await host({ ...PAPER_ON, renderTimeoutMs: 100 });
-    expect((await render('slow.md')).state).toMatchObject({ state: 'failed', message: 'The render took longer than 100 ms, the most this host allows, and was stopped.' });
+    expect((await render('slow.md')).state).toMatchObject({ state: 'failed', message: 'The render took longer than 100 ms and was stopped.' });
   });
 
   it('refuses an output that is a link (to anywhere on this computer)', async () => {
@@ -183,7 +183,7 @@ describe('rendering documents', () => {
     await running!.close();
     rmSync(dir, { recursive: true, force: true });
     await host(undefined);
-    expect((await render('notes.md')).state.message).toContain('Rendering is turned off on this host');
+    expect((await render('notes.md')).state.message).toContain('Rendering is off on this host');
     expect(existsSync(join(dir, 'notes.html'))).toBe(false);
     expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe('# Notes\n\nThe tide was out.\n');
   });
@@ -389,7 +389,7 @@ describe('renders at once', () => {
       return new Promise<RenderResult>(() => undefined);
     }, { timeLimitMs: 20, graceMs: 20 });
     const hung = await renders.render('a.md', 'html', null);
-    expect(await hung.done).toMatchObject({ state: 'failed', message: 'The render did not finish in time (20 ms, the most this host allows), and was given up.' });
+    expect(await hung.done).toMatchObject({ state: 'failed', message: 'The render took longer than this host allows (20 ms) and was stopped.' });
     expect(stopped).toBe(true);
     expect((await (await renders.render('a.md', 'html', null)).done).state).toBe('done');
   });

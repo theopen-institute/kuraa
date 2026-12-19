@@ -31,7 +31,7 @@ describe('tokens for online copies', () => {
     const declared = gitBackup.contribution.credential!;
     expect(declared.perSite).toBe(true);
     const ctx = { cacheDir: dir, log: () => {} };
-    await expect(declared.check({ secret: 'two words', site: 'github.com' }, ctx)).rejects.toThrow(/one word/);
+    await expect(declared.check({ secret: 'two words', site: 'github.com' }, ctx)).rejects.toThrow(/no spaces/);
     const keeper = plainKeeper(join(dir, 'online'));
     expect(await keeper.read(siteOf('https://github.com/ada/notes.git')!)).toBeNull();
     await keeper.keep('github.com', await declared.check({ secret: ' tok ', site: 'github.com' }, ctx));

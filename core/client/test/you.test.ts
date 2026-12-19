@@ -14,7 +14,7 @@ function fakeHub(kept: YouSettings | null, readOnly = false) {
   const hub = {
     you: async () => state.kept,
     changeYou: async (change: YouSettings, fill = false) => {
-      if (!state.kept) throw new ApiError(404, 'Your settings are not kept by this host');
+      if (!state.kept) throw new ApiError(404, 'This host does not have your settings');
       if (readOnly && !fill) throw new ApiError(409, 'pnpm dev only reads your settings');
       calls.push({ change, fill });
       if (!readOnly) for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;

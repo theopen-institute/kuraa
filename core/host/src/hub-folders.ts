@@ -374,7 +374,7 @@ export class HubFolders {
     if (path && !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
     let entries;
     try {
-      if ((await lstat(dir)).isSymbolicLink()) throw new HttpError(400, `${dir} is a link to somewhere else: the app does not follow links`);
+      if ((await lstat(dir)).isSymbolicLink()) throw new HttpError(400, `${dir} is a link to somewhere else. Kuraa does not follow links.`);
       entries = await readdir(dir, { withFileTypes: true });
     } catch (e) {
       if (e instanceof HttpError) throw e;
@@ -405,10 +405,10 @@ export class HubFolders {
       if (!e) throw new HttpError(404, `No workspace ${id}`);
       const from = e.dir;
       const service = await cloudService(from);
-      if (!service) throw new HttpError(400, `${e.name} is not in a folder a cloud storage service keeps: it stays where it is`);
+      if (!service) throw new HttpError(400, `${e.name} is not in a cloud storage folder, so it stays where it is`);
       const into = this.p.root();
       const intoService = await cloudService(into);
-      if (intoService) throw new HttpError(409, `New workspaces go in ${into}, which ${intoService} keeps too. Choose another folder for them in Settings, then move ${e.name}.`);
+      if (intoService) throw new HttpError(409, `New workspaces go in ${into}, which ${intoService} syncs too. Choose another folder in Settings, then move ${e.name}.`);
       await mkdir(into, { recursive: true });
       const to = freeFolder(into, basename(from));
       const reopened = this.p.reopening([id]);

@@ -201,7 +201,7 @@ new one and is recognised as its successor ([0738](../decisions/0738-a-lost-iden
 member: on the lost identity's view, an admin sure it is them chooses **Lost their identity key?** › **Invite back in their
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
-in the workspace already, the same section gives it the place there and then (*Already here with their new identity key?*,
+in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
 **Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
@@ -298,7 +298,7 @@ What a browser is called, and which server it signs in through, your identity si
 yours lists it the same; a browser approved before that is named so by the device holding your identity when it next
 opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
 store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
-once your identity signs it: **Confirm…** beside *Your workspaces still show your old name*, or the next thing you do
+once your identity signs it: **Confirm…** beside *Confirm it is you, and your workspaces show* the new name, or the next thing you do
 with your identity. Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
@@ -314,8 +314,8 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change. Under **Your identity key**, its first line says whose it is and where it is kept: on
-this device (in its key store, a file, or only until Kuraa closes), on another device of yours, or by a server, for your
+stable ID whose key can change. Under **Your identity key**, its first line says whose it is and where it is: on
+this device (in a file, or only until Kuraa closes, where that is so), on another device of yours, or on a server, under your
 account's address ([0772](../decisions/0772-your-identity-says-where-it-is-kept.md)); its key's first digits are in the
 (?) beside that line ([0767](../decisions/0767-your-devices-each-a-view.md)). You says under Your
 identity, as a warning, that its **recovery key** is on this device only
@@ -357,13 +357,13 @@ never made (someone with its key moving it to a key of theirs), it does not foll
 with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
-recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
+recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in says its removal there, which carries that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity key is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*I lost my identity key and my recovery key*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
-([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity key*,
+([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *has your identity key*,
 and the others say where it is. **Move your identity key…**, under Your identity, is the one way it moves ([0767](../decisions/0767-your-devices-each-a-view.md)): there,
 choosing *Another computer or phone of yours*, it takes the four words that **Keep your identity on this
 device…** (the same link, on a device not keeping it) shows on another of yours, says what that device is called, and once you say so moves it to a key made

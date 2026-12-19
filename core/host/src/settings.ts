@@ -175,7 +175,7 @@ const flag = (d: boolean) => z.boolean().catch(d);
 /** Text that must pass `check`, refused in the words `said` gives it. */
 const valid = (check: (v: string) => boolean, said: (v: string) => string) => z.string().refine(check, { error: (iss) => said(String(iss.input)) });
 const size = (what: string, e: string) => valid(isSize, (v) => `The ${what} limit should be a size such as ${e}, not “${v}”.`);
-const whole = (what: string) => valid(isAbsolute, (v) => `${what} should be a whole path, starting from the top of the computer's folders, not “${v}”.`);
+const whole = (what: string) => valid(isAbsolute, (v) => `${what} should be a full path, not “${v}”.`);
 const between = (what: string, min: number) => `${what} should be between ${min} and 3600 seconds.`;
 
 /** The settings, strictly (a field that is wrong refused) or leniently (its default; a list's wrong items passed over). */
@@ -288,7 +288,7 @@ export async function checkDataDir(dir: string, defaultDir: string): Promise<voi
       throw new HttpError(400, `${folder} cannot be used for packages and tools: ${(e as Error).message}`);
     }
     if (!entries.includes(DATA_MARKER) && !entries.every((e) => DATA_ENTRIES.has(e))) {
-      throw new HttpError(400, `${folder} already has other things in it. Choose an empty folder, or one the app already keeps packages and tools in.`);
+      throw new HttpError(400, `${folder} is not empty. Choose an empty folder, or one Kuraa already uses for packages and tools.`);
     }
   }
   try {

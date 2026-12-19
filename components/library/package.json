@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "library",
     "label": "Library",
-    "description": "Your reference libraries (Zotero, a CSL JSON file), browsed in the sidebar, to cite from; and quoting a PDF with its citation.",
+    "description": "Browse your reference libraries, cite from them, and quote PDFs.",
     "onByDefault": true,
     "scope": "person",
     "category": "research",

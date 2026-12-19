@@ -283,7 +283,7 @@ class OfficeSession implements FormatServiceSession {
   private viewerOf(id: string | null): { d: OpenDocument; v: Viewer } {
     const d = id ? this.viewers.get(id) : undefined;
     const v = d && id ? d.viewers.get(id) : undefined;
-    if (!d || !v) throw Object.assign(new Error('That document is not open here any more: open it again.'), { status: 410 });
+    if (!d || !v) throw Object.assign(new Error('That document is no longer open. Open it again.'), { status: 410 });
     v.seen = Date.now();
     return { d, v };
   }
@@ -378,7 +378,7 @@ class OfficeSession implements FormatServiceSession {
           const copy = await copyPath(d.path, today(), async (p) => this.ctx.isOfType(p) && !this.docs.has(p) && !(await this.ctx.read(p).then(() => true, () => false)));
           await this.ctx.write(copy, bytes, { message: `Keep the edits to ${name} made while it changed elsewhere`, by: d.by });
           this.sayAll(d, SAID.SAVED, { path: d.path, copy });
-          this.ctx.log(`${d.path} changed elsewhere while open: what was typed is saved as ${copy}`);
+          this.ctx.log(`${d.path} changed elsewhere. Your edits are saved as ${copy}`);
           return;
         }
         await this.ctx.write(d.path, bytes, { message: `Edit ${name}`, by: d.by });
@@ -490,7 +490,7 @@ export async function copyPath(path: string, date: string, free: (p: string) => 
     const p = `${stem} (edited ${date}${n > 1 ? ` ${n}` : ''})${ext}`;
     if (await free(p)) return p;
   }
-  throw new Error(`There is no free name beside ${path} to keep the edits under.`);
+  throw new Error(`The edits to ${path} could not be saved as a copy.`);
 }
 
 /** The office format's service: LibreOffice in the host for `office` documents. */

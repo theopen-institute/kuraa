@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-337 not decided and 440 left for later, in 366 records.
+338 not decided and 443 left for later, in 367 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 155
+- [The window](#the-window): 159
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 111
@@ -1232,6 +1232,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
 - any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call.
 - The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
+
+### [0930](0930-fewer-words-everywhere.md) Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
+
+*Not decided* ([Not decided](0930-fewer-words-everywhere.md#not-decided)):
+
+- Whether a (?) on a phone, where nothing is pointed at, should open as a sheet.
+
+*Later* ([Later](0930-fewer-words-everywhere.md#later)):
+
+- The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
+- The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
+- The wiki's running text still says kept in step where it describes syncing in its own words.
 
 ## Rendering, export and publishing
 

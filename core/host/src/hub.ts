@@ -133,12 +133,12 @@ export async function shared(dir: string): Promise<boolean> {
 }
 
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
-export const OWNER_OFF = 'This host is open to other computers on the network, so Preferences, opening folders and your identity are not available from the app. Start it without --host (listening only on this computer) to use them.';
+export const OWNER_OFF = 'Settings, folders and your identity key are not available while this host is open to the network. Start it without --host to use them.';
 
 /** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
 /** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
-export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server: its settings and folders are for whoever runs it, and your identity is managed on your own computer.';
+export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its settings and folders are for whoever runs it.';
 
 export { slugOf } from './hub-folders.js';
 
@@ -1230,9 +1230,9 @@ export class Hub implements HubServed, HubParts {
 
   private createNow(name: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
-    if (this.profile.isServer) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
+    if (this.profile.isServer) return Promise.reject(new HttpError(403, 'A server can’t make workspaces. It keeps those shared with it.'));
     // A server device (0170): a workspace made here would be on the server alone, held by no device of its own.
-    if (!this.profile.mayCreate) return Promise.reject(new HttpError(403, 'New workspaces are made in the Kuraa app on your own computer: a server holds the workspaces shared with it'));
+    if (!this.profile.mayCreate) return Promise.reject(new HttpError(403, 'Make new workspaces in Kuraa on your own computer.'));
     return this.serial(async () => {
       this.mayAdd();
       let label: string;
@@ -1400,7 +1400,7 @@ export class Hub implements HubServed, HubParts {
     await this.table.waitFor(id);
     const why = await this.whyNotDelete(id);
     if (why) return why;
-    return this.hosts.get(id)?.host.peers && !this.yours ? 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).' : null;
+    return this.hosts.get(id)?.host.peers && !this.yours ? 'Your other computers could not be told. Remove it on each of them instead.' : null;
   }
 
   /**
@@ -1418,7 +1418,7 @@ export class Hub implements HubServed, HubParts {
       // Said first: a computer of yours that hears of it later puts its copy away then.
       if (node) {
         // Only read here (0582: pnpm dev) is as not kept: the list is the keeper's to change.
-        if (!this.yours || this.you?.readOnly) throw new HttpError(409, 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).');
+        if (!this.yours || this.you?.readOnly) throw new HttpError(409, 'Your other computers could not be told. Remove it on each of them instead.');
         await this.yours.deleted(node.ws.id);
       }
       const went = await this.removeNow(id, { putAway: true });

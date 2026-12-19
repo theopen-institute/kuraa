@@ -25,7 +25,7 @@ export const speechify = defineProvider({
   id: 'speechify',
   label: 'Speechify',
   description: 'Speechify’s voices, with your own key. The text read is sent to Speechify.',
-  privacy: 'Speechify does not say whether it keeps or trains on the text it is sent. The text may be processed in the United States.',
+  privacy: 'Speechify does not say whether it keeps or trains on the text.',
   key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at platform.speechify.ai: API Keys.' },
   // Spoken characters a request: 2,000 (its markup not counted).
   maxChars: 2000,

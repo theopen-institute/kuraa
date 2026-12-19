@@ -95,7 +95,7 @@ const FOUND_MS = 30 * 60_000;
 const HELD_MS = 30 * 60_000;
 /** How often, meanwhile, your sealed spaces are opened again with them, as your workspaces arrive. */
 const REOPEN_MS = 30_000;
-const NOT_FOUND = 'None of your servers answered for this recovery key. Give one’s address, or ask someone in one of your workspaces for a link to it';
+const NOT_FOUND = 'None of your servers knew this recovery key. Enter a server’s address, or a link to one of your workspaces.';
 
 export class HubPerson {
   constructor(private readonly p: HubPersonPort) {}
@@ -497,9 +497,9 @@ export class HubPerson {
         if (!met.length) throw new HttpError(404, `No device of that workspace answered for you: ask ${link.issuer.name || 'whoever gave you the link'} to open Kuraa, and see that you are still in it`);
       } else if (given) {
         const at = await meetKeyAt(given);
-        if (!at) throw new HttpError(404, `${given} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
+        if (!at) throw new HttpError(404, `${given} did not answer as a Kuraa server. Check the address, and that it is up to date.`);
         const one = await askMeetingAt(at, who.id, who.key, o);
-        if (!one) throw new HttpError(404, `${given} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
+        if (!one) throw new HttpError(404, `${given} has nothing of yours. Check that it is one of your servers.`);
         met.push({ at, met: one });
       } else {
         met.push(...(await askMeetingPoint(who.id, who.key, o)));

@@ -93,7 +93,7 @@ export function checkRefs(refs: string[]): string | null {
   if (!refs.length) return 'Name at least one package.';
   const bad = refs.filter((r) => !isRef(r));
   return bad.length
-    ? `Not a package name this host installs: ${bad.join(', ')}. Use a CRAN name (dplyr, dplyr@1.1.4), bioc::name, or owner/repo for GitHub.`
+    ? `Can’t install ${bad.join(', ')}. Use a CRAN name (dplyr, dplyr@1.1.4), bioc::name, or owner/repo.`
     : null;
 }
 

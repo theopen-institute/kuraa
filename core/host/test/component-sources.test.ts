@@ -120,7 +120,7 @@ describe('a component from a git repository (0925)', () => {
     const none = await post(h, '/hub/api/components', { git: { url: r.url } });
     expect(((await none.json()) as { error: string }).error).toMatch(/no component at its top/);
     expect(((await (await post(h, '/hub/api/components', { git: { url: r.url, branch: 'stable' } })).json()) as { error: string }).error).toMatch(/has no branch stable: it has main/);
-    expect(((await (await post(h, '/hub/api/components', { git: { url: 'not an address' } })).json()) as { error: string }).error).toMatch(/is not the address of a git repository/);
+    expect(((await (await post(h, '/hub/api/components', { git: { url: 'not an address' } })).json()) as { error: string }).error).toMatch(/is not a git repository’s address/);
     expect(((await (await post(h, '/hub/api/components', { git: { url: r.url, folder: '../x' } })).json()) as { error: string }).error).toMatch(/a path inside it/);
     const added = await post(h, '/hub/api/components', { git: { url: r.url, folder: 'packages/sepia' } });
     expect(added.status).toBe(200);

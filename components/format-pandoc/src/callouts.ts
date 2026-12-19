@@ -162,15 +162,15 @@ export function readCallouts(contributed: readonly { from: string; value: unknow
       const given = (typeof k === 'object' && k !== null ? k : {}) as Partial<Record<keyof CalloutKind, unknown>>;
       const name = typeof given.name === 'string' ? given.name : null;
       const problem = (says: string) => problems.push({ from, name, says });
-      if (name === null || !CALLOUT_NAME.test(name)) problem('Its name is not lowercase letters, digits and hyphens, beginning and ending with a letter or digit, of at most 40.');
-      else if (name in CALLOUTS) problem(`It is named as one of Quarto’s own callouts (${name}), which cannot be changed.`);
-      else if (WORDS_TAKEN.includes(name)) problem(`It is named as a word that makes something else already (::: ${name}).`);
+      if (name === null || !CALLOUT_NAME.test(name)) problem('Its name must be lowercase letters, digits and hyphens, 40 at most.');
+      else if (name in CALLOUTS) problem(`${name} is one of Quarto’s own callouts, which can’t be changed.`);
+      else if (WORDS_TAKEN.includes(name)) problem(`${name} is already used for something else.`);
       else if (kinds.some((x) => x.name === name)) problem(`Another component adds a kind of this name (${kinds.find((x) => x.name === name)!.from}).`);
       else if (typeof given.label !== 'string' || !given.label.trim() || given.label.trim().length > 60) problem('Its label is not words of at most 60 characters.');
-      else if (!isCalloutColour(given.colour)) problem(`Its colour is neither one of the theme’s (${CALLOUT_THEME_COLOURS.join(', ')}) nor a hex colour (#c15f3c).`);
+      else if (!isCalloutColour(given.colour)) problem(`Its colour must be one of ${CALLOUT_THEME_COLOURS.join(', ')}, or a hex colour (#c15f3c).`);
       else {
         const icon = given.icon === undefined ? null : readIcon(given.icon);
-        if (given.icon !== undefined && !icon) problem('Its icon is not shapes and their geometry alone, as Lucide’s are: the default is drawn.');
+        if (given.icon !== undefined && !icon) problem('Its icon can’t be drawn, so the default is used.');
         kinds.push({ name, label: given.label.trim(), colour: given.colour, ...(icon ? { icon } : {}), from });
       }
     }

@@ -426,7 +426,7 @@ const fileRoutes: Route[] = [
       fh = await host.openPath(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
-      if (code === 'ELOOP') throw new HttpError(403, `${path} is a link to somewhere else: the app does not open or follow links`);
+      if (code === 'ELOOP') throw new HttpError(403, `${path} is a link to somewhere else. Kuraa does not follow links.`);
       if (code === 'ENOENT' || code === 'ENOTDIR') return none();
       throw e;
     }
@@ -610,7 +610,7 @@ const historyRoutes: Route[] = [
 ];
 
 const backupsOf = (host: ServedHost) => {
-  if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
+  if (!host.backups) throw new HttpError(403, 'Personal backups are set up on your own computer, or by your device on a server');
   return host.backups;
 };
 const backupsInfo = async (host: ServedHost): Promise<Backups> => {
@@ -626,7 +626,7 @@ const backupRoutes: Route[] = [
     const backups = backupsOf(host);
     const { kind, target } = await read(body({ target: given('target'), kind: z.string().optional() }));
     const k = kind ?? (await backups.kinds())[0]?.key;
-    if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › Personal backup)');
+    if (!k) throw new HttpError(409, 'No personal backup component is on. Turn one on in Settings › Components.');
     try {
       await backups.add(k, target);
     } catch (e) {
@@ -798,7 +798,7 @@ const peerRoutes: Route[] = [
     // A workspace the server keeping your identity gives you to keep (0698): not left from here while it keeps it.
     if ((await peers.node.me())?.id === params.id) {
       const by = await host.person.keptBy?.(peers.node.ws.id);
-      if (by) throw new HttpError(409, `${by} gives you this workspace to keep while it keeps your identity: ask whoever runs it to take you out`);
+      if (by) throw new HttpError(409, `${by} gave you this workspace and has your identity key. Ask whoever runs it to take you out.`);
     }
     await allowed(() => peers.removePerson(params.id, { closeLinks: closeLinks === true }));
     return peers.people();

@@ -66,14 +66,14 @@ const OTHERS: VoiceInfo[] = [
   ['hm_psi', 'Psi'],
 ].map(([id, name]) => voice([id!, name!, LANGUAGES[id![0]!]!.language, id === 'ff_siwis' ? 'enhanced' : 'default']));
 
-const cannotRun = (why: string) => `Kokoro cannot run on this computer: ONNX Runtime, which runs it, is not here for ${process.platform} on ${process.arch} (${why}).`;
+const cannotRun = (why: string) => `Kokoro can’t run on this computer (${process.platform}, ${process.arch}): ${why}.`;
 
 /** Whether ONNX Runtime in the host can run it here, else why not. */
 async function unusable(): Promise<string | null> {
-  if (RUN_BY_THE_APP) return 'Kokoro cannot run on this device: its app does not run models. Update the app.';
+  if (RUN_BY_THE_APP) return 'Update the app to use Kokoro on this device.';
   if (runtimeFetched() && !runtimeDir()) {
     // Fetched with the model where there is one for this platform: usable once downloaded.
-    return runtimeDownloads().length ? null : cannotRun('there is no build of it for this platform');
+    return runtimeDownloads().length ? null : cannotRun('no build for this platform');
   }
   try {
     await onnxRuntime();
@@ -92,14 +92,14 @@ function englishVoices(runner: Runner, usable: () => Promise<string | null>, mod
   return {
     id: 'kokoro',
     label: 'Kokoro',
-    description: 'Natural voices that read aloud on this computer: nothing is sent away.',
+    description: 'Natural voices that read on this computer. Nothing is sent away.',
     version: KOKORO_VERSION,
     unusable: usable,
     voices: () => ENGLISH,
     say: (voice, text, o) =>
       saying(() => {
         const dir = kokoroDir();
-        if (!dir) return Promise.reject(new Error('Kokoro is not on this computer yet: download it first.'));
+        if (!dir) return Promise.reject(new Error('Download Kokoro first.'));
         if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
         return speak(dir, voice, text, o?.signal, languagesDir(), runner, model() ?? undefined);
       }),
@@ -114,7 +114,7 @@ function languagesVoices(model: ModelPath = defaultModel): VoiceSource {
   return {
     id: 'kokoro-languages',
     label: 'Kokoro',
-    description: 'Kokoro’s French, Spanish, Italian, Brazilian Portuguese and Hindi voices, on this computer, with espeak-ng (GPL-3.0) for pronunciation.',
+    description: 'French, Spanish, Italian, Brazilian Portuguese and Hindi voices.',
     version: LANGUAGES_VERSION,
     unusable,
     voices: () => OTHERS,
@@ -122,7 +122,7 @@ function languagesVoices(model: ModelPath = defaultModel): VoiceSource {
       saying(() => {
         const dir = kokoroDir();
         const langs = languagesDir();
-        if (!dir || !langs) return Promise.reject(new Error('Kokoro’s other languages are not on this computer yet: download them first.'));
+        if (!dir || !langs) return Promise.reject(new Error('Download Kokoro’s other languages first.'));
         if (!OTHERS.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
         return speak(dir, voice, text, o?.signal, langs, hostRunner, model() ?? undefined);
       }),
@@ -140,7 +140,7 @@ const DOWNLOADS = [...runtimeDownloads(), kokoroDownload, ...(RUN_BY_THE_APP ? [
 type ModelId = '8-bit' | '16-bit';
 const MODELS: SourceChoice['options'] = [
   { id: '8-bit', label: '8-bit', about: 'Smaller and faster.' },
-  { id: '16-bit', label: '16-bit', about: 'Fuller sound; 163 MB more, and twice as long to render.' },
+  { id: '16-bit', label: '16-bit', about: 'Fuller sound, 163 MB more, twice as slow.' },
 ];
 
 /** The model chosen for this device, kept by the part beside the person's keys (`kept('model')`), read as it starts. */
@@ -176,7 +176,7 @@ export function kokoroPart(ctx: PersonContext): PersonPart {
   if (RUN_BY_THE_APP) {
     const onnx = ctx.service(ONNX);
     const source = onnx ? englishVoices(deviceRunner(onnx), () => Promise.resolve(null)) : kokoroVoices;
-    return { contributes: [contribute(VOICES, { ...source, description: 'Natural voices that read aloud on this device: nothing is sent away.', downloads: given(kokoroDownload.id) })] };
+    return { contributes: [contribute(VOICES, { ...source, description: 'Natural voices that read on this device. Nothing is sent away.', downloads: given(kokoroDownload.id) })] };
   }
   // A computer: the model chosen for it (0881), both sources reading with it. Their downloads and version are read each
   // time read aloud asks (getters: the choice may have changed), never spread.
@@ -185,7 +185,7 @@ export function kokoroPart(ctx: PersonContext): PersonPart {
   const modelPath: ModelPath = () => {
     if (!sixteen()) return null;
     const d = kokoro16Dir();
-    if (!d) throw new Error('Kokoro’s 16-bit model is not on this computer yet: download it first.');
+    if (!d) throw new Error('Download Kokoro’s 16-bit model first.');
     return join(d, MODEL_16);
   };
   const withModel = (source: VoiceSource, version: () => string, ...own: string[]): VoiceSource =>

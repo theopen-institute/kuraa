@@ -48,7 +48,7 @@ function showGraph(e: MouseEvent) {
   <div class="khaani-view" data-testid="khaani-dashboard">
     <header class="khaani-head">
       <h2>{{ p.name }}</h2>
-      <button v-if="data?.project" type="button" class="khaani-graph" data-testid="khaani-graph" :title="S.graphHelp" @click="showGraph">{{ S.graph }}</button>
+      <button v-if="data?.project" type="button" class="khaani-graph" data-testid="khaani-graph" @click="showGraph">{{ S.graph }}</button>
       <div v-if="views.length > 1" class="khaani-views" role="group">
         <button v-for="v in views" :key="v.key" type="button" :aria-pressed="v.key === tab.viewKey()" @click="v.key !== tab.viewKey() && nav.showFolder(folder, v.key)">{{ v.label }}</button>
       </div>

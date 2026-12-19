@@ -164,7 +164,7 @@ function alignIcon(align: ImageAlign): SVGElement {
 
 const ALIGN_LABEL: Record<ImageAlign, string> = { left: 'Left', center: 'Centre', right: 'Right' };
 /** Said by its places while it is as wide as the line (0679). */
-const FILLS_LINE = 'It is as wide as the line: drag an edge in to make it narrower, then place it left, centre or right';
+const FILLS_LINE = 'Make it narrower first, by dragging an edge in';
 
 /** The width of what an element's percentages are of: its content box. */
 function contentWidth(el: HTMLElement): number {
@@ -279,7 +279,7 @@ class ImageView implements NodeView {
     if (!this.view.editable) return;
     const parts = parseAttrs(String(this.node.attrs.attrs ?? ''));
     const stem = String(this.node.attrs.src).split(/[\\/]/).pop()!.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-    void this.ctx.ui.askText('Its label, to number it as a figure and refer to it as @fig-… (nothing: not numbered)', parts.id || `fig-${stem || 'figure'}`, 'Save').then((value) => {
+    void this.ctx.ui.askText('Its label, to number it and refer to it as @fig-…', parts.id || `fig-${stem || 'figure'}`, 'Save').then((value) => {
       if (value === null || this.view.isDestroyed) return;
       const clean = value.trim().replace(/^[@#]/, '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
       const id = !clean ? '' : clean.startsWith('fig-') ? clean : `fig-${clean}`;
@@ -380,14 +380,14 @@ class ImageView implements NodeView {
     }
     // Cropped as the file says, the picture itself kept whole; only once it has loaded, as its size is needed.
     if (this.img.naturalWidth > 0 && !this.dom.classList.contains('format-pandoc-image-missing')) {
-      button('Crop', 'Crop it: drag its edges to choose what shows (the picture itself is kept whole)', 'image-crop', () => this.startCrop());
+      button('Crop', 'Crop', 'image-crop', () => this.startCrop());
     }
-    button('Rotate', 'Turn it a quarter clockwise (the picture itself is kept as it is)', 'image-rotate', () => this.rotate());
-    button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
+    button('Rotate', 'Turn clockwise', 'image-rotate', () => this.rotate());
+    button('Describe…', 'Describe the image (alt text and caption)', 'image-describe', () => this.describe());
     // Its label, to number it and refer to it (0501): `{#fig-harbour}`, `@fig-harbour`.
     button('Label…', 'Number it as a figure, to refer to it as @fig-…', 'image-label', () => this.label());
     // Its file, seen whole and zoomed (0209), where it is one of the workspace's.
-    if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());
+    if (this.workspaceFile()) button('Open', 'Open in a tab (⌘-click)', 'image-open', () => this.openFile());
   }
 
   /** Its file's path in the workspace, where the app can open it there. */
@@ -933,7 +933,7 @@ async function pasteCopied(view: EditorView, ctx: EditorContext, image: CopiedIm
   const stem = file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || 'image';
   const given = files[0] ?? (picture ? pictureFile(picture, `${stem}.png`) : null);
   if (!given) {
-    ctx.ui.notify?.(`${file} is not in this workspace, and its picture did not come with it.`, 'warn');
+    ctx.ui.notify?.(`${file} is not in this workspace.`, 'warn');
     return;
   }
   const named = new File([given], `${stem}.${IMAGE_TYPES[given.type] ?? 'png'}`, { type: given.type });

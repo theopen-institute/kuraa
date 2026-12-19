@@ -160,7 +160,7 @@ describe('a server’s owner and admins (0451)', () => {
     const line = await claimed(s, ada, 'owner', { owner: true });
     const ask = await asker(line.at);
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
-    await expect(ask({ t: 'claim', claim: line.claim! }, bob)).rejects.toThrow(/claim has ended, or was used/);
+    await expect(ask({ t: 'claim', claim: line.claim! }, bob)).rejects.toThrow(/have expired or were used/);
     expect(await ask({ t: 'people' }, ada)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', name: line.name });
     // No role, no answer.
     await expect(ask({ t: 'people' }, bob)).rejects.toThrow(/not this server’s owner/);

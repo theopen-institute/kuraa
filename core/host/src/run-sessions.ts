@@ -295,8 +295,8 @@ export class RunSessions {
       const idle = [...this.sessions.values()]
         .filter((s) => s.path !== path && !this.active.has(s.path) && !this.queues.get(s.path)?.length)
         .sort((a, b) => a.usedAt - b.usedAt)[0];
-      if (!idle) throw new Error(`This host runs code for ${most} documents at once, and all are busy now. Run this again when one of them has finished.`);
-      this.forget(idle, 'stopped', `Stopped to make room: this host runs code for ${most} documents at once, and another needed it. The next run starts afresh.`);
+      if (!idle) throw new Error(`This host is running code for ${most} documents, its limit. Try again when one finishes.`);
+      this.forget(idle, 'stopped', `Stopped to make room for another document. The next run starts afresh.`);
       void this.stopSession(idle).then(() => this.o.log(`stopped the ${idle.engine.id} session for ${idle.path} to make room for ${path}`));
     }
   }

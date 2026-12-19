@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "sections",
     "label": "Sections",
-    "description": "Group folders under headings in the file tree. Make any folder a section from its menu, or add one with New section….",
+    "description": "Group folders under headings in the file tree.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "organising",

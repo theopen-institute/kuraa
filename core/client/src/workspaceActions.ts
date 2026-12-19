@@ -235,7 +235,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     // Trash (a phone), that Kuraa keeps the folder thirty days instead.
     const only = await hubApi.value.onlyHere(id).catch(() => false);
     const trash = ctx.hasTrash.value;
-    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.shownAt ?? w.path, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
+    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
     if (!asked.yes) return;
     await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));
   }
@@ -317,7 +317,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     const into = workspacesFolder.value;
     if (!w?.cloud || !into) return;
     if (!(await askConfirm(S.app.moveAsk(w.name, w.cloud, w.path, into), S.app.move))) return;
-    notice.value = { kind: 'info', text: S.app.moving(w.name, w.cloud) };
+    notice.value = { kind: 'info', text: S.app.moving(w.name) };
     // Its host closes while it moves: the open workspace is left, and opened again where it now is.
     const wasOpen = chosen.value === id;
     if (wasOpen) {

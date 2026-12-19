@@ -54,7 +54,7 @@ async function markJoining(isServer: boolean, root: string, id: string): Promise
 export class FoundedAgainHere extends HttpError {
   /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
   constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null) {
-    super(409, `This link is for a claim of ownership of ${foundedAgain}: your copy here can join it`);
+    super(409, `This link is for a claim of ownership of ${foundedAgain}. Your copy here can join it.`);
   }
 }
 
@@ -178,16 +178,16 @@ export class HubJoins {
           throw new HttpError(400, (e as Error).message);
         }
         // A server joins by a link for a server, as no person (0099).
-        if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
+        if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server needs an invite link for a server. Ask the workspace’s owner for one.');
         const workspace = link.workspace.id;
-        if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
+        if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is already being joined. Wait for that to finish.');
         // Joined again from its own People (0730): by a link for it, and nothing else.
         let old: Entry | null = null;
         if (replaces !== undefined && !this.p.profile.isServer) {
           const e = this.p.table.get(replaces);
           if (!e) throw new HttpError(404, `No workspace ${replaces}`);
           await this.p.opened();
-          if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
+          if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace. Ask for a link to ${e.name}.`);
           // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
           const node = this.p.table.hostOf(e.id)?.host.peers?.node;
           if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
@@ -209,7 +209,7 @@ export class HubJoins {
           // second copy, as before, whose join counted for nothing (no device let in one in already: hearing.ts).
           // Syncing off there, nothing lets it in: said, rather than a second copy made.
           if (here && !out) {
-            if (!peers) throw new HttpError(409, `${here.name} is here already: turn its syncing on, and the link lets this copy in there`);
+            if (!peers) throw new HttpError(409, `${here.name} is here already. Turn its syncing on to join.`);
             this.joiningWorkspaces.add(workspace);
             return { inPlace: here, workspace };
           }
@@ -317,7 +317,7 @@ export class HubJoins {
    * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
    */
   async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
-    if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
+    if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server can’t add a workspace from a repository. Do that in Kuraa on your own computer.');
     this.p.mayAdd();
     let url: string;
     try {

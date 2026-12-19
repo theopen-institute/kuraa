@@ -327,7 +327,7 @@ describe('sessions at once', () => {
     expect((await t.finished(t.run('1', { path: 'c.Rmd' }))).state).toBe('done');
     expect(t.opened.map((s) => s.stopped)).toEqual([false, true, false]);
     expect(t.messages.filter((m) => m.type === 'run-session' && m.session.state === 'stopped').map((m) => (m as { session: RunSessionInfo }).session)).toEqual([
-      expect.objectContaining({ path: 'b.Rmd', message: 'Stopped to make room: this host runs code for 2 documents at once, and another needed it. The next run starts afresh.', steps: [] }),
+      expect.objectContaining({ path: 'b.Rmd', message: 'Stopped to make room for another document. The next run starts afresh.', steps: [] }),
     ]);
     expect(t.runner.session('b.Rmd').state).toBe('none');
     expect(t.runner.session('a.Rmd').state).toBe('ready');
@@ -336,7 +336,7 @@ describe('sessions at once', () => {
     const c = t.run('hold', { path: 'c.Rmd' });
     await sleep(30);
     const refused = await t.finished(t.run('1', { path: 'd.Rmd' }));
-    expect(refused).toMatchObject({ state: 'failed', outputs: [{ type: 'error', text: 'This host runs code for 2 documents at once, and all are busy now. Run this again when one of them has finished.' }] });
+    expect(refused).toMatchObject({ state: 'failed', outputs: [{ type: 'error', text: 'This host is running code for 2 documents, its limit. Try again when one finishes.' }] });
     expect(t.opened).toHaveLength(3);
     // It ran nothing: it is not kept as the chunk's output.
     await sleep(30);

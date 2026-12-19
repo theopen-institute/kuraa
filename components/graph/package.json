@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "graph",
     "label": "Graph",
-    "description": "The workspace as a graph: its documents and the links between them, or its codes and the documents coded with them; and beside each document, in the inspector, its local graph. Drag, zoom, and click one to open it.",
+    "description": "The workspace as a graph of documents, links and codes.",
     "onByDefault": true,
     "scope": "person",
     "category": "organising",

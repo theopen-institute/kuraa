@@ -415,7 +415,7 @@ on, with their mail server, from the app: **Accounts**, under Settings in the se
 
 **Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): under **People with accounts**, in
 the server's own view, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
-with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
+with a link that works for fourteen days (**Send again** for a new one, **Cancel it** to take it back). With **Only
 people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
 address not invited is mailed that accounts are by invitation.
 
@@ -429,14 +429,14 @@ asked for it.
 **Their workspaces kept there too** ([0697](../decisions/0697-a-server-keeps-its-accounts-workspaces.md)): with **Keep
 the workspaces of people with accounts** set in Accounts (or `--accounts-keep-workspaces`), each person with an account
 there has every workspace they own kept on the server, as its owner's are, without being its owner or an admin. Their
-app lists the server under Your servers as *keeps your identity key* and hands it each workspace they own that syncs, once:
+app lists the server under Your servers as *has your identity key* and hands it each workspace they own that syncs, once:
 a workspace they take it out of is not handed again (Add a server… adds it back by hand), and unticking *New workspaces*
 there hands it no more. The server takes only workspaces the person owns, by a link one of their devices made.
 
 **Workspaces given** ([0698](../decisions/0698-workspaces-a-server-gives.md)): under **Workspaces given**, below People
 with accounts, the server's owner or an admin who is also an admin of a workspace on their computer chooses **Give a
 workspace…**: the workspace, the domains whose addresses are given it (`example.org`), addresses besides, and whether
-**They may not leave it**. Left without domains or addresses, it is given only to people invited with it: **Add a
+**They cannot leave it**. Left without domains or addresses, it is given only to people invited with it: **Add a
 person…** then ticks the workspaces given that they are given. Each person's Kuraa joins it as a member as they first
 sign in to the server, and, once signed in, within seconds of its being given while Kuraa is open (it keeps a question
 open to the server, except while the computer saves its battery or data; otherwise hourly); one they leave, or an admin

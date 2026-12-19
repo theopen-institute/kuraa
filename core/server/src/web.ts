@@ -447,7 +447,7 @@ export class Web {
     const r = response as AuthenticationResponseJSON | undefined;
     if (!asked?.account || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') throw new Refused(400, 'This took too long: start again');
     const found = await accounts.byCredential(r.id);
-    if (!found) throw new Refused(403, 'This passkey does not sign in to an account here (removed, or made for another server): use your email address');
+    if (!found) throw new Refused(403, 'This passkey doesn’t sign in to an account here. Use your email address');
     const v = await verifyAuthenticationResponse({
       response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
       credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
@@ -595,7 +595,7 @@ export class Web {
       answer: (req, res, url) => {
         if (this.tooOften(req, this.pageTries)) {
           res.setHeader('retry-after', '60');
-          return notice(res, 429, 'Too many pages asked for', 'Too many pages were asked for from here this minute: wait a minute, and try again.', req.method ?? 'GET');
+          return notice(res, 429, 'Too many pages asked for', 'Too many requests from here. Wait a minute, and try again.', req.method ?? 'GET');
         }
         return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
       },
@@ -687,7 +687,7 @@ export class Web {
     }
     res.setHeader('x-robots-tag', 'noindex, nofollow');
     res.setHeader('cache-control', 'no-cache');
-    if (!page) return notice(res, 404, 'This page is not published', 'There is no page at this link: it may have been unpublished.', method);
+    if (!page) return notice(res, 404, 'This page is not published', 'There is no page at this link. It may have been unpublished.', method);
     if ('waiting' in page) {
       res.setHeader('retry-after', '60');
       return notice(res, 503, 'This page is not here yet', page.waiting, method);
@@ -756,7 +756,7 @@ export class Web {
     const asked = this.asked.get(id);
     this.asked.delete(id);
     // Each question answered once (0473 L10): a passkey step refused, or tried again, starts again.
-    if (!asked || asked.confirm || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This passkey step was tried already, or took too long: start again');
+    if (!asked || asked.confirm || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This passkey step has expired. Start again');
     const v = await verifyRegistrationResponse({ response: response as RegistrationResponseJSON, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false }).catch((e: Error) => {
       throw new Refused(400, `The passkey was not accepted: ${e.message}`);
     });
@@ -764,7 +764,7 @@ export class Web {
     const c = v.registrationInfo.credential;
     // One credential, one person (0453, L3): a passkey whose id another's store has (a server device's, an account's: 0713)
     // would take its sign-ins (findPasskey finds the first), so it is refused here, before anything it was made for is done.
-    if ((await this.o.serverDevices.findPasskey(c.id)) || (await this.o.accounts?.byCredential(c.id))) throw new Refused(400, 'This passkey is already used to sign in here: make a new one');
+    if ((await this.o.serverDevices.findPasskey(c.id)) || (await this.o.accounts?.byCredential(c.id))) throw new Refused(400, 'This passkey already signs in here. Make a new one');
     return {
       asked,
       passkey: { id: c.id, publicKey: Buffer.from(c.publicKey).toString('base64url'), counter: c.counter, ...(c.transports ? { transports: c.transports } : {}), created: Date.now(), lastUsed: Date.now(), label: labelOf(req) },
@@ -795,7 +795,7 @@ export class Web {
     call('POST', '/device', async ({ req, res }) => {
       const { token } = await readJson(req);
       const serverDevice = this.deviceLinkOf(token);
-      if (!serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+      if (!serverDevice) return send(res, 404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' });
       const r = await this.registration(serverDevice.name, serverDevice);
       Object.assign(this.asked.get(r.id)!, { device: token as string });
       send(res, 200, { ask: r.id, options: r.options, name: serverDevice.name });
@@ -808,7 +808,7 @@ export class Web {
       if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
       const { asked, passkey } = await this.registered(ask, response, req);
       const serverDevice = this.deviceLinkOf(asked.device);
-      if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+      if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' });
       // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
       const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf });
       this.deviceLinks.delete(asked.device!);
@@ -835,8 +835,8 @@ export class Web {
       const found = await this.o.serverDevices.findPasskey(r.id);
       // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
       // identity's word for that device's key needs the passkey with user verification.
-      if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
-      if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
+      if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey. Sign in under “I have an account here”', account: true });
+      if (!found) return send(res, 403, { error: 'This passkey doesn’t sign in to this server' });
       const v = await verifyAuthenticationResponse({
         response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
         credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
@@ -987,7 +987,7 @@ export class Web {
    * that neither a page left open nor a cookie taken leaves a way in that outlasts it.
    */
   private mayChange(session: Session): void {
-    if (session.shared) throw new Refused(403, 'Signed in as on a shared computer: do this from a computer or phone of your own');
+    if (session.shared) throw new Refused(403, 'Not on a shared computer. Do this from a device of your own');
     if (!fresh(session)) throw new Refused(403, 'Confirm it is you with your passkey first', { confirm: true });
   }
 
@@ -1010,7 +1010,7 @@ export class Web {
   private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, shared: boolean, more: Record<string, unknown> = {}): Promise<void> {
     try {
       const person = account.person;
-      if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
+      if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `No workspace on ${this.o.name} has you in yet. Sign in here once one does, or in the Kuraa app now`);
       // A passkey of another server device's refused before anything is vouched or approved (0702, low): nothing left half done.
       const elsewhere = await this.o.serverDevices.findPasskey(passkey.id);
       if (elsewhere && elsewhere.serverDevice.id !== this.o.serverDevices.byPerson(person)?.id) return send(res, 409, { error: 'This passkey signs in to another place here' });

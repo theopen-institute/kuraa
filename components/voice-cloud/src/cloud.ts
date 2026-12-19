@@ -64,8 +64,8 @@ export function cloudCredential(provider: CloudProvider, o: { fetchImpl?: typeof
     ...provider.key,
     // Named with its service: one feature asks for a key for each ('API key for ElevenLabs').
     label: `${provider.key.label} for ${provider.label}`,
-    reach: `Reading with ${provider.label} sends the passages read to ${provider.label}, from a workspace only once you say yes there. ${provider.privacy}`,
-    revoke: `In your ${provider.label} account, delete the API key Kuraa uses, and enter a new one.`,
+    reach: `The text read is sent to ${provider.label}, once you allow it in a workspace. ${provider.privacy}`,
+    revoke: `In your ${provider.label} account, delete the API key and enter a new one.`,
     ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
     hosts: provider.hosts,
     check: async ({ secret }, c) => {
@@ -84,7 +84,7 @@ export function cloudVoices(provider: CloudProvider, o: { key: () => Promise<Clo
   const net = o.fetchImpl ? { fetchImpl: o.fetchImpl } : {};
   const need = async (): Promise<string> => {
     const key = (await o.key())?.secret.trim();
-    if (!key) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}: add it in Settings › Components › Cloud voices.`, 409);
+    if (!key) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}. Add it in Settings › Components › Cloud voices.`, 409);
     return key;
   };
   return {

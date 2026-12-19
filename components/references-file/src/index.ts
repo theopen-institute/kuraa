@@ -24,14 +24,14 @@ const MOST = 32 * 1024 * 1024;
 
 /** The entries of a CSL JSON file; throws, in words, for one that is not. */
 async function entriesOf(path: string): Promise<CslItem[]> {
-  if (!isAbsolute(path)) throw new Error('Give the file’s whole path on this computer (from the top: /Users/… or C:\\…).');
+  if (!isAbsolute(path)) throw new Error('Give the file’s full path, from /Users/… or C:\\….');
   let text: string;
   try {
     const bytes = await readFile(path);
     if (bytes.length > MOST) throw new Error('too large');
     text = bytes.toString('utf8');
   } catch (e) {
-    throw new Error(`${basename(path)} could not be read: ${(e as Error).message === 'too large' ? 'it is larger than 32 MB' : 'is it there, and yours to read?'}`, { cause: e });
+    throw new Error(`${basename(path)} could not be read. ${(e as Error).message === 'too large' ? 'It is larger than 32 MB.' : 'Check it is there and you can read it.'}`, { cause: e });
   }
   let v: unknown;
   try {
@@ -108,7 +108,7 @@ export function fileSource(ctx: PersonContext): ReferenceSource {
   return {
     id: 'csl-file',
     label: 'CSL JSON file',
-    description: 'Cite from a CSL JSON file exported by a reference manager (Zotero with Better BibTeX, EndNote, Mendeley).',
+    description: 'Cite from a CSL JSON file exported by a reference manager.',
     account: async () => {
       const p = await path();
       if (!p) return null;
@@ -130,7 +130,7 @@ export const fileFeature = defineHost({
       name: 'file',
       label: 'File',
       placeholder: '/Users/you/Documents/library.json',
-      help: 'The full path of the file on this computer. Changes to it are picked up; Kuraa never writes to it.',
+      help: 'Its full path on this computer. Kuraa never writes to it.',
       async check({ secret }) {
         const p = secret.trim();
         await entriesOf(p);

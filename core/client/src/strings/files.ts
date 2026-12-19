@@ -13,10 +13,10 @@ export const filesStrings = {
   editor: messages('core', {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
-    noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
-    outsideMerged: 'A change made outside the app was combined with this document.',
-    outsideApplied: 'A change made outside the app is now in this document.',
-    outsideConflict: (name: string) => `This file was changed outside the app while being edited here. That version was kept beside it, as ${name}.`,
+    noLinkTarget: (href: string) => `${href} is not a file in this workspace.`,
+    outsideMerged: 'A change made outside Kuraa was merged into this document.',
+    outsideApplied: 'This document was changed outside Kuraa.',
+    outsideConflict: (name: string) => `This file was also changed outside Kuraa. That version is beside it, as ${name}.`,
     joinedOther: 'Joined the people editing this on another device.',
     /** Who made each side of edits carried into a joined room, should they clash: these edits, and the room's. */
     yourEdits: 'Your edits',
@@ -26,13 +26,13 @@ export const filesStrings = {
 
   versions: messages('core', {
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
-    restoreAsk: (date: string) => `Make the document read as it did on ${date}? You can undo it${undoKeys()}.`,
+    restoreAsk: (date: string) => `Restore the version of ${date}? You can undo it${undoKeys()}.`,
     restore: 'Restore',
-    cannotRestore: 'The document cannot be changed here now, so the version was not restored.',
+    cannotRestore: 'The document cannot be changed now, so nothing was restored.',
     restored: (date: string) => `Restored the version of ${date}.`,
-    useOutsideAsk: (name: string) => `Make the document read as ${name}? You can undo it${undoKeys()}.`,
+    useOutsideAsk: (name: string) => `Use ${name} as the document? You can undo it${undoKeys()}.`,
     useOutside: 'Use this version',
-    usedOutside: 'The document now reads as the outside edit.',
+    usedOutside: 'The document is now the outside version.',
     date: dateTime,
   }, 'versions'),
 
@@ -41,10 +41,10 @@ export const filesStrings = {
     /** New file or New folder where you may not make one (0508). */
     mayNotMake: 'You can read this workspace, but not add to it.',
     /** A copy still waiting for its history (0846): nothing made in it until that has come. */
-    notYetMade: 'This workspace is still being copied. You can add to it once its history has come.',
+    notYetMade: 'This workspace is still being copied. You can add to it once that is done.',
     mayNotMakeIn: (folder: string) => `You can’t add files to ${folder}.`,
     newFile: 'New file',
-    referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
+    referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} still ${paths.length === 1 ? 'links' : 'link'} to the old place.`,
     newFileMenu: (where: string) => `New file${where}…`,
     /** A document read by its maker alone (0687), made at once. */
     newPrivateMenu: (where: string) => `New private file${where}`,
@@ -66,9 +66,9 @@ export const filesStrings = {
     renameFolderTo: 'Rename folder to',
     newFolder: 'New folder',
     deleteFolderAsk: (name: string, files: number) =>
-      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it${undoKeys()}.`,
+      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It is deleted for everyone. You can undo it${undoKeys()}.`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
-    untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
+    untitled: (path: string) => `${path}: no title yet`,
   }, 'tree'),
 
   /** File actions undone and redone (0397): what each was, as the note after ⌘Z says it. */
@@ -106,59 +106,58 @@ export const filesStrings = {
     type: 'File type',
     titleLabel: 'Title',
     filename: 'Filename',
-    stays: 'The filename stays as it is when the title changes.',
+    stays: 'The filename stays as it is.',
     match: 'Match the title',
     needsTitle: 'A document needs a title.',
-    noSlash: 'A filename cannot contain “/”. Drag the file onto a folder to put it there.',
-    needsName: 'The file needs a name.',
+    noSlash: 'A filename cannot contain “/”.',
+    needsName: 'A file needs a name.',
     exists: (p: string) => `${p} already exists.`,
   }, 'rename'),
 
   /** A file of a kind Kuraa does not open, in its pane (0301): one button. */
   openElsewhere: messages('core', {
     open: 'Open',
-    openTip: (name: string) => `Open ${name} in the app your computer uses for its kind`,
+    openTip: (name: string) => `Open ${name} in its default app`,
     showIn: (where: string | null) => (where ? `Show in ${where}` : 'Show in its folder'),
-    runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is.`,
+    runsTip: (name: string) => `${name} is a program, so Kuraa only shows where it is.`,
     download: 'Download',
-    downloadTip: (name: string) => `Download ${name}: Kuraa does not show this kind of file`,
+    downloadTip: (name: string) => `Download ${name}`,
     /** Offered to this device's other apps (0369: an iPhone's Open In…). */
     openIn: 'Open In…',
-    openInTip: (name: string) => `Open ${name} in another app on this device: Kuraa does not show this kind of file`,
+    openInTip: (name: string) => `Open ${name} in another app`,
   }, 'openElsewhere'),
 
   /** Open in… (0527): the file open in front of you handed to another app, as it is. */
   openIn: messages('core', {
     menu: 'Open in…',
-    menuTip: 'Open this file in another app',
     title: (name: string) => `Open “${name}” in`,
-    finding: 'Finding the apps that open it…',
+    finding: 'Finding apps…',
     apps: 'Apps',
     /** Beside the app the computer opens this kind in. */
     default: 'Default',
     inDefault: 'Open in its default app',
     /** Windows' own Open with dialog. */
     chooser: 'Choose another app…',
-    failed: (why: string) => `It could not be opened in another app: ${why}`,
+    failed: (why: string) => `Could not open it in another app: ${why}`,
   }, 'openIn'),
 
   addFiles: messages('core', {
     /** Files dropped, added or pasted where you may not make one (0508). */
-    mayNot: (folder: string) => (folder ? `Nothing was added: you can’t add files to ${folder}.` : 'Nothing was added: you can read this workspace, but not add to it.'),
+    mayNot: (folder: string) => (folder ? `You can’t add files to ${folder}.` : 'You can read this workspace, but not add to it.'),
     tooLarge: 'it is larger than 50 MB.',
-    tooMany: (most: number) => `Nothing was added: more than ${most.toLocaleString()} files at once. Copy a folder that large into the workspace’s folder instead.`,
+    tooMany: (most: number) => `More than ${most.toLocaleString()} files at once. Copy the folder into the workspace’s folder instead.`,
     title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
     add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
     more: (n: number) => `and ${n.toLocaleString()} more`,
-    unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
+    unreadable: 'it could not be read. Use Import… for a folder.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
     /** Many files being added (0853): how far it has come, and then that it is done. */
     adding: (done: number, of: number) => (done ? `Adding files: ${done.toLocaleString()} of ${of.toLocaleString()}…` : `Adding ${of.toLocaleString()} files…`),
     added: (n: number) => (n === 1 ? 'Added 1 file.' : `Added ${n.toLocaleString()} files.`),
     /** The very file added was there already (0678): kept once, and shown in the file list. */
     already: (paths: string[]) => (paths.length === 1
-      ? `${paths[0]} is in the workspace already, the same file: it was not added again.`
-      : `${paths.length.toLocaleString()} of these are in the workspace already, the same files: they were not added again.`),
+      ? `${paths[0]} is already in the workspace.`
+      : `${paths.length.toLocaleString()} of these are already in the workspace.`),
   }, 'addFiles'),
 
   images: messages('core', {
@@ -171,31 +170,31 @@ export const filesStrings = {
     alt: 'Description (alt text)',
     working: 'Getting it ready…',
     removed: (details: string[]) => `Removed from the file: ${listOf(details)}.`,
-    nothingHidden: 'Nothing else is stored in the file: only the picture.',
+    nothingHidden: 'Nothing else is stored in the file.',
     detail: {
       location: 'where it was taken',
       camera: 'the camera and its settings',
       date: 'when it was taken',
       author: 'who made it',
       description: 'descriptions and comments',
-      thumbnail: 'a small copy of the original (which can show what was cropped out)',
+      thumbnail: 'a small copy of the original',
       appended: 'more pictures or video stored after it',
       software: 'the software that made it',
       other: 'other hidden details',
     } as Record<string, string>,
-    resaved: 'Its file could not be read as it is, so it is saved again from its picture.',
-    keptAsIs: 'Kept at its own size: GIFs and SVGs are not made smaller.',
-    notImage: 'Not an image that can be added: PNG, JPEG, GIF, WebP or SVG.',
-    noCleaner: 'Images cannot be added here: none of its formats can remove their details.',
-    unreadable: 'This image could not be read: its file may be damaged.',
-    tooLarge: 'Larger than 20 MB, the most an image may be.',
-    sourceTooLarge: (max: string) => `Larger than ${max}: too large to add, or to make smaller here.`,
+    resaved: 'Its file could not be read as it is, so it was saved again.',
+    keptAsIs: 'GIFs and SVGs keep their size.',
+    notImage: 'Not an image Kuraa can add. Use PNG, JPEG, GIF, WebP or SVG.',
+    noCleaner: 'Images cannot be added here.',
+    unreadable: 'This image could not be read.',
+    tooLarge: 'Larger than 20 MB.',
+    sourceTooLarge: (max: string) => `Larger than ${max}.`,
     adds: (bytes: string) => `Adds ${bytes} to the workspace.`,
     history: (bytes: string) => `Its history is ${bytes} on this computer now.`,
-    forGood: 'Everyone in the workspace downloads it, and it stays in the history even if taken out later.',
-    large: 'That is large for a document: a smaller size is usually plenty.',
-    largeFile: 'That is large: a smaller size is usually plenty.',
-    forGoodFiles: 'Everyone in the workspace downloads it, and it stays in the history even if deleted later.',
+    forGood: 'Everyone downloads it, and it stays in the history for good.',
+    large: 'That is large. A smaller size is usually plenty.',
+    largeFile: 'That is large. A smaller size is usually plenty.',
+    forGoodFiles: 'Everyone downloads it, and it stays in the history for good.',
     sizes: (before: string, after: string) => `${before} → ${after}`,
     /** A number of bytes, as people read them. */
     bytes: (n: number): string => {
@@ -224,9 +223,9 @@ export const filesStrings = {
     titleSeveral: (n: number) => `Move ${count(n, 'item', 'items')} to`,
     movedSeveral: (n: number, workspace: string) => `Moved ${count(n, 'item', 'items')} to ${workspace}.`,
     /** Two chosen together have one name, or the name is taken where they would go: none is moved. */
-    nameTaken: (name: string) => `Nothing was moved: ${quote(name)} is there already, or two chosen are called that.`,
-    linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
-    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here.`,
+    nameTaken: (name: string) => `Nothing was moved. ${quote(name)} is already there, or two of these have that name.`,
+    linksLeft: (paths: string[]) => ` Links to it in ${listOf(paths)} are now broken.`,
+    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} for it stayed here.`,
   }, 'moveTo'),
 
   folderPicker: messages('core', {
@@ -251,7 +250,7 @@ export const filesStrings = {
   blocks: messages('core', {
     needs: message('{renderer} draws this once {what} is downloaded.', 'renderer', 'what'),
     noHost: 'Nothing can be downloaded here now.',
-    unknownDownload: message('{renderer} needs {id}, which nothing here offers to download.', 'renderer', 'id'),
+    unknownDownload: message('{renderer} needs {id}, which cannot be downloaded here.', 'renderer', 'id'),
   }, 'blocks'),
 
   // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
@@ -263,16 +262,8 @@ export const filesStrings = {
       const which = about || `Linked to ${source}`;
       // Imported from another workspace (0415): a copy as it was then, read only here; your comments on it go back
       // there (step 3) from a device that holds both workspaces.
-      if (pinned) {
-        const comments = from
-          ? `Your comments on it also go to the document in ${from}; codings stay here.`
-          : 'Your comments on it also go to the document it came from; codings stay here.';
-        return `${which}. Read only here. ${comments}`;
-      }
-      const way = both
-        ? `Kept in step both ways with ${source}.`
-        : `It comes from your ${source}: read only here. Unlink it to edit it here.`;
-      return `${which}. ${way}`;
+      if (pinned) return `${which}. Read only. Your comments also go to ${from ? `the document in ${from}` : 'the document it came from'}.`;
+      return `${which}. ${both ? `Kept in sync with ${source}.` : `From your ${source}. Read only. Unlink it to edit it here.`}`;
     },
     readOnly: 'Read only',
     by: (name: string) => `Linked by ${name}`,
@@ -280,23 +271,23 @@ export const filesStrings = {
     inStep: (at: string) => {
       const d = new Date(at);
       const today = d.toDateString() === new Date().toDateString();
-      return `In step ${today ? d.toLocaleTimeString([], { timeStyle: 'short' }) : d.toLocaleDateString([], { dateStyle: 'medium' })}`;
+      return `Synced ${today ? d.toLocaleTimeString([], { timeStyle: 'short' }) : d.toLocaleDateString([], { dateStyle: 'medium' })}`;
     },
-    inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
-    waiting: 'Not in step yet',
+    inStepTitle: (at: string) => `Last synced: ${dateTime(at)}`,
+    waiting: 'Not synced yet',
     /** A copy as its source was at a time (0415: imported from another workspace). */
     asOf: (at: string) => `As of ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}`,
-    asOfTitle: (at: string) => `Taken as it was at ${dateTime(at)}`,
+    asOfTitle: (at: string) => `As it was at ${dateTime(at)}`,
     importedBy: (name: string) => `Imported by ${name}`,
     /** An import changed in its workspace since (0415, step 2). */
     newer: (workspace: string, at: string | null) => (at ? `Changed in ${workspace} ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}` : `Changed in ${workspace} since`),
     newerTitle: (workspace: string, path: string, may: boolean) =>
-      `${path} in ${workspace} has changed since this copy was taken.${may ? '' : ' Someone who may change this copy can update it.'}`,
+      `${path} in ${workspace} has changed since.${may ? '' : ' Someone who can change this copy can update it.'}`,
     update: 'Update',
     updating: 'Updating…',
-    takeOver: 'Keep in step here',
+    takeOver: 'Keep in sync here',
     unlink: 'Unlink…',
-    unlinkSure: (source: string) => `Unlink it? Both the document and ${source} stay; neither changes the other again.`,
+    unlinkSure: (source: string) => `Unlink it from ${source}? Both stay, and no longer change each other.`,
     unlinkYes: 'Unlink',
     cancel: 'Cancel',
   }, 'outsideLink'),

@@ -66,9 +66,9 @@ describe('an Office file’s custom properties (0766)', () => {
   });
 
   it('refuses a list or fields within a field, in words, and what is not an Office file', () => {
-    expect(() => writeProperties(docx(), { authors: ['Ada', 'Grace'] })).toThrow(/“authors” holds more than one value/);
+    expect(() => writeProperties(docx(), { authors: ['Ada', 'Grace'] })).toThrow(/“authors” has more than one value/);
     expect(() => writeProperties(odt(), { place: { city: 'Kathmandu' } })).toThrow(/“place”/);
-    expect(() => writeProperties(strToU8('not a zip'), { a: 'b' })).toThrow(/not an Office file/);
+    expect(() => writeProperties(strToU8('not a zip'), { a: 'b' })).toThrow(/properties can’t be changed/);
   });
 
   it('carries the disk’s properties into what LibreOffice saved, which tells apart only in them', () => {

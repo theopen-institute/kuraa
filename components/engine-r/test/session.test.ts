@@ -142,7 +142,7 @@ describe('the R session', () => {
   it('starts nothing for a workspace that asks for installs where they are off, saying why (0136)', async () => {
     const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }));
     const session = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] } }));
-    await expect(session.ready).rejects.toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs, and installing packages is turned off');
+    await expect(session.ready).rejects.toThrow('.kuraa/run.json asks for packages (r.packages) to be installed, but installing packages is off');
     expect(stand.started()).toBe(false);
     // Where they are on, it starts.
     const allowed = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] }, allowInstalls: true }));

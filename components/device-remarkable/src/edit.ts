@@ -193,7 +193,7 @@ export function editedText(items: readonly TextItem[], styles: readonly rm.TextS
     if (ins.after !== null) {
       const after = resolve(ins.after);
       const at = find(after);
-      if (!at) throw new Error('The text changed so that this cannot be placed: read it again.');
+      if (!at) throw new Error('The text changed. Read it again.');
       split(at[0], at[1] + 1);
       pos = at[0] + 1;
       left = idOf(after);

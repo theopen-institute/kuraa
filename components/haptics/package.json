@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "haptics",
     "label": "Haptics",
-    "description": "A tap felt when a menu opens, something is dropped in place, or something is refused, where the device can.",
+    "description": "A tap felt when a menu opens or something is dropped.",
     "scope": "device",
     "category": "system",
     "onByDefault": true,

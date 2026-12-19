@@ -199,7 +199,7 @@ defineExpose({ commit, escape });
       </dl>
       <p v-else class="muted">{{ S.common.loading }}</p>
       <p v-if="access?.ownerReads" class="pref-note">{{ access.ownerReads }}</p>
-      <div v-if="access?.change" class="pref-row"><button type="button" :title="S.permissions.documentChangeTitle" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.documentChange }}</button></div>
+      <div v-if="access?.change" class="pref-row"><button type="button" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.documentChange }}</button></div>
     </section>
   </div>
 </template>

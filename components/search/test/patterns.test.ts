@@ -76,7 +76,7 @@ describe('a pattern found', () => {
 
   it('says what is wrong with one that is not a regular expression RE2 reads', () => {
     expect(() => compile('sea(s', false)).toThrow(PatternError);
-    expect(() => compile('sea(s', false)).toThrow('/sea(s/ is not a regular expression this search reads: missing closing )');
+    expect(() => compile('sea(s', false)).toThrow('/sea(s/ is not a valid regular expression: missing closing )');
     // What only backtracking can do: look-arounds, back-references.
     expect(() => compile('(?<=a)b', false)).toThrow(PatternError);
     expect(() => compile('(a)\\1', false)).toThrow(PatternError);

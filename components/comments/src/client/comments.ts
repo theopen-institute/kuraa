@@ -738,7 +738,7 @@ function editor(base: Store): KindEditor {
       // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
       for (const p of hidden ? [] : placedMarks(store, doc)) {
         const ink = p.mark.kind === 'ink';
-        decos.push(Decoration.inline(p.from, p.to, { class: 'comments-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}: keep it from the Comments panel` }));
+        decos.push(Decoration.inline(p.from, p.to, { class: 'comments-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}` }));
       }
       // Inline comments: each thread after its passage's block, in the order of the text; its passage shown while it is pointed at.
       if (base.view) {
@@ -1083,12 +1083,12 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     body.append(el('div', { cls: 'annotations-bar' }, state ? button('Comment on the document', () => {
       beginDocumentComment(s, view);
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
-    if (!state) body.append(el('p', { cls: 'annotations-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
+    if (!state) body.append(el('p', { cls: 'annotations-note', text: 'Comments can’t be saved here.' }));
 
     // The document as Word, with the comments shown here as Word's own (0216).
     if (all.some((a) => threaded(a.kind))) {
       const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
-      b.title = 'Render the document as a Word document with the comments shown here as Word’s own, each on its words, and save it';
+      b.title = 'Save as a Word document with these comments';
       body.append(el('div', { cls: 'annotations-bar comments-send' }, b));
       if (exporting) body.append(el('p', { cls: 'annotations-note', text: exporting, testid: 'annotations-export-status' }));
     }
@@ -1098,7 +1098,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       const row = el('div', { cls: 'annotations-bar comments-send', testid: 'annotations-send' });
       for (const d of sendable) {
         const b = button(`Send to ${d.label} with comments`, () => void sendWithComments(d), `annotations-send-to-${d.id}`);
-        b.title = `Render the document as a PDF and send it to your ${d.label}, with the comments shown here drawn in: highlights on their passages, the comments beside them`;
+        b.title = `Send to your ${d.label} as a PDF with these comments`;
         row.append(b);
       }
       body.append(row);
@@ -1112,7 +1112,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       const labels = [...new Set(fromDevice.map((m) => m.device.label))];
       const box = el('div', { cls: 'comments-device-marks', testid: 'annotations-device-marks' });
       box.append(el('h4', { text: `From your ${labels.join(' and ') || 'devices'}` }));
-      box.append(el('p', { cls: 'annotations-note', text: 'Only you see these, until you keep them: kept, each is a highlight of yours, which everyone who reads the document sees.' }));
+      box.append(el('p', { cls: 'annotations-note', text: 'Only you see these until you keep them.' }));
       const placed = new Map(placedMarks(s, doc).map((p) => [p.mark.id, p]));
       // A highlight can be kept where it is found; ink always (on the document, where it has no passage).
       const keepable = fromDevice.filter((m) => placed.has(m.id) || m.kind === 'ink');
@@ -1228,7 +1228,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       list.append(thread);
       if (c.id === s.focus) queueMicrotask(() => thread.scrollIntoView({ block: 'nearest' }));
     }
-    if (!comments.length && !s.onDocument) list.append(el('p', { cls: 'annotations-note', text: 'No comments yet. Select some text, then Comment (or press ⌥⌘M), and write it there.' }));
+    if (!comments.length && !s.onDocument) list.append(el('p', { cls: 'annotations-note', text: 'No comments yet. Select some text, then Comment (⌥⌘M).' }));
     body.append(list);
 
     // No longer found: comments whose passages are gone, and replies whose comments are gone. Kept, never dropped.
@@ -1345,7 +1345,7 @@ export const commentsPage = definePage('comments', (ctx) => {
         group: 'Comments',
         commands: [
           { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
-          { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text or the caret’s paragraph, shown in the text after it (↵ saves)' },
+          { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text' },
         ],
         // The comments' surface, under Show (0192). An inline comment is made at the selection (its actions, its keys);
         // a comment on the document as a whole, under its title (shown while it is pointed at).
@@ -1353,8 +1353,8 @@ export const commentsPage = definePage('comments', (ctx) => {
           { command: COMMENTS, testid: 'menu-comments' },
           // Hidden or shown (0680), for every document: the item says what it does.
           hidden
-            ? { label: 'Show comments', title: 'Show comments in the text and the margin again, in every document', run: () => setHidden(false), testid: 'menu-comments-show' }
-            : { label: 'Hide comments', title: 'Hide comments in every document, for you: each says how many it has, under its title', run: () => setHidden(true), testid: 'menu-comments-hide' },
+            ? { label: 'Show comments', title: 'Show comments in every document', run: () => setHidden(false), testid: 'menu-comments-show' }
+            : { label: 'Hide comments', title: 'Hide comments in every document, for you', run: () => setHidden(true), testid: 'menu-comments-hide' },
         ],
       }),
       // Beside the document, and beside a PDF too (0214), listing its comments and highlights.

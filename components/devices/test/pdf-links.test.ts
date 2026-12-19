@@ -280,7 +280,7 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
 
   it('links a PDF already on the device only where it is the same file as the library’s', async () => {
     tablet.put('mine', new TextEncoder().encode('%PDF-1.4 another file'), []);
-    await expect(links.link({ ...target, document: 'mine' })).rejects.toThrow(/not the same file/);
+    await expect(links.link({ ...target, document: 'mine' })).rejects.toThrow(/is not the library’s file/);
     tablet.put('same', PDF, fieldNote());
     const link = await links.link({ ...target, document: 'same' });
     expect(link.document).toBe('same');

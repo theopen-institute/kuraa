@@ -30,11 +30,11 @@ describe('errors in plain words', () => {
 
   it('shows a message that already reads as a sentence as it is', () => {
     expect(explain(new ApiError(403, 'Making invitations from the app is turned off on this host'))).toEqual({ text: 'Making invitations from the app is turned off on this host', details: null });
-    expect(explain('Give the workspace a name.')).toEqual({ text: 'Give the workspace a name.', details: null });
+    expect(explain('Name the workspace.')).toEqual({ text: 'Name the workspace.', details: null });
   });
 
   it('shows the host’s own sentence where it leads, git’s words after it under Details', () => {
-    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › Personal backup).';
+    const hint = 'github.com needs a token, and this computer has none. Add one in Settings › Components › Personal backup.';
     const git = "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
     expect(explain(new ApiError(500, `${hint}\n${git}`, { kind: 'remote-auth' }))).toEqual({ text: hint, details: git });
     // A program's output on its first line is not a lead.
@@ -56,7 +56,7 @@ describe('counts', () => {
     expect(count(2, 'match', 'matches')).toBe('2 matches');
     expect(count(1200, 'change', 'changes')).toBe('1,200 changes');
     expect(plural(1, 'part differs', 'parts differ')).toBe('part differs');
-    expect(S.offline.unsent(4)).toBe('4 changes not yet sent.');
+    expect(S.offline.unsent(4)).toBe('4 changes to send.');
   });
 });
 

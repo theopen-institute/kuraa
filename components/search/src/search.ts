@@ -159,7 +159,7 @@ export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_
 
 /** Whether a query can be searched for: what is wrong with it, or null. */
 export function badQuery(query: string): string | null {
-  return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for words or a phrase of up to 500 characters, on one line' : null;
+  return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for up to 500 characters, on one line' : null;
 }
 
 /** Tables of data (0154): figures, not words to find, and often large. */

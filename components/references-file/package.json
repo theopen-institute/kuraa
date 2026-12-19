@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "references-file",
     "label": "CSL JSON file",
-    "description": "A CSL JSON file on this computer, exported by any reference manager (Zotero with Better BibTeX, EndNote, Mendeley), to cite from and browse: read only, read again when the library is brought up to date.",
+    "description": "Cite from a CSL JSON file exported by any reference manager. Read only.",
     "scope": "person",
     "category": "research",
     "onByDefault": true,

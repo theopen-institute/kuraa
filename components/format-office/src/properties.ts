@@ -107,7 +107,7 @@ export function propertiesFrom(fields: Record<string, unknown>): Properties {
     if (v instanceof Date) out[key] = v.toISOString().slice(0, 10);
     else if (typeof v === 'string' || typeof v === 'boolean') out[key] = v;
     else if (typeof v === 'number' && Number.isFinite(v)) out[key] = v;
-    else throw new Error(`“${key}” holds more than one value. An Office file keeps one value for each of its properties: text, a number, or yes or no.`);
+    else throw new Error(`“${key}” has more than one value. An Office file’s property takes one.`);
   }
   return out;
 }
@@ -178,7 +178,7 @@ function zipParts(parts: Parts, kind: Kind): Uint8Array {
  */
 export function writeProperties(bytes: Uint8Array, fields: Record<string, unknown>): Uint8Array {
   const found = partsOf(bytes);
-  if (!found) throw new Error('This is not an Office file whose properties can be written: it is not a zip of parts, as a .docx or an .odt is.');
+  if (!found) throw new Error('This file’s properties can’t be changed.');
   const props = propertiesFrom(fields);
   if (found.kind === 'odf') writeOdf(found.parts, props);
   else writeOoxml(found.parts, props);

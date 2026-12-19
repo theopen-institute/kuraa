@@ -45,7 +45,7 @@ describe('podman run arguments', () => {
   it('refuse to run rather than hide a path whose name would break the mount option', () => {
     // A comma ends Podman's option: `destination=/work/a,source=/` would be read as more options.
     for (const name of ['a,source=/', 'say "hi"', 'line\nbreak']) {
-      expect(() => runArgs({ ...base, policy: { ...DEFAULT_POLICY, hide: ['.git', name] } })).toThrow('could not be kept out of the container');
+      expect(() => runArgs({ ...base, policy: { ...DEFAULT_POLICY, hide: ['.git', name] } })).toThrow('Its name has a comma, a quote or a control character');
     }
     // Other names, with = and : too, are passed as they are.
     expect(runArgs({ ...base, policy: { ...DEFAULT_POLICY, hide: ['a=b:c d'] } })).toContain('--mount=type=tmpfs,destination=/work/a=b:c d,tmpfs-size=4k,tmpfs-mode=0,notmpcopyup');
@@ -176,7 +176,7 @@ describe('building an image (0136)', () => {
     const { bin, calls } = fakePodman(true, SLOW_BUILD);
     const started = Date.now();
     await expect(podmanEnvironment.start(request('FROM slow-one\n'), { podman: bin, buildTimeoutMs: 300 }))
-      .rejects.toThrow('Building the environment took longer than 1 minute, the most this host allows, and was stopped.');
+      .rejects.toThrow('Building the environment took longer than 1 minute and was stopped.');
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(calls().find((c) => c.startsWith('build '))).toContain(' --memory=1g --cpu-period=100000 --cpu-quota=50000 ');
     expect(calls()).toContain('build stopped');
@@ -197,7 +197,7 @@ describe('building an image (0136)', () => {
     expect(calls()).not.toContain('build stopped');
     // The host closing: nobody does.
     two.abort();
-    const stopped = 'Building the environment was stopped: what it was for is no longer wanted.';
+    const stopped = 'Building the environment was stopped.';
     expect(await Promise.all([first, second])).toEqual([stopped, stopped]);
     expect(calls()).toContain('build stopped');
     expect(calls().some((c) => c.startsWith('run '))).toBe(false);
@@ -242,7 +242,7 @@ describe('limits and leftovers', () => {
     const proc = await podmanEnvironment.start(request(ws, '1m'), { podman: bin });
     writeFileSync(join(ws, 'scratch', 'big'), Buffer.alloc(2 * 1024 * 1024));
     const exit = await proc.exited;
-    expect(exit.reason).toBe('It wrote more than 1m of files, the most this host allows.');
+    expect(exit.reason).toBe('It wrote more than 1m of files.');
   });
 
   it('removes containers whose host process is gone, on this computer only', async () => {

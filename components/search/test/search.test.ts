@@ -12,10 +12,10 @@ const terms = (text: string, lang: string | null = null, query = false) => analy
 describe('search, as a component (0089)', () => {
   it('says its counts with the plural rules', () => {
     expect(S.summary(1, 1, false)).toBe('1 match in 1 file.');
-    expect(S.summary(3, 2, true)).toBe('3 matches in 2 files (only the first are shown).');
+    expect(S.summary(3, 2, true)).toBe('3 matches in 2 files (first shown).');
     expect(S.found(1, false)).toBe('Found in 1 file.');
-    expect(S.found(2, false)).toBe('Found in 2 files, the best first.');
-    expect(S.found(30, true)).toBe('Found in more than 30 files, the best first.');
+    expect(S.found(2, false)).toBe('Found in 2 files.');
+    expect(S.found(30, true)).toBe('Found in more than 30 files.');
   });
 
   it('is on by default', () => {

@@ -23,19 +23,19 @@ export const shellStrings = {
     onlinePending: (n: number) => `Personal backup: ${count(n, 'save', 'saves')} not there yet`,
     onlineUpToDate: 'Personal backup: up to date',
     /** A link naming a host this browser does not know (M4, 0613): asked before the page connects to it. */
-    askOther: (host: string) => `Connect to ${host}? The link you opened names this host, which this browser has not used before. Connect only if you trust it.`,
+    askOther: (host: string) => `Connect to ${host}? This browser has not used it before. Connect only if you trust it.`,
     connect: 'Connect',
   }, 'connection'),
 
   /** The banners at the top of the page while the connection is lost. */
   offline: messages('core', {
     title: 'Connection lost.',
-    kept: 'Your changes are kept and will be sent when the connection returns.',
-    unsent: (n: number) => (n ? `${count(n, 'change', 'changes')} not yet sent.` : 'Nothing is waiting to be sent.'),
+    kept: 'Your changes are kept.',
+    unsent: (n: number) => (n ? `${count(n, 'change', 'changes')} to send.` : 'Nothing to send.'),
     retry: 'Try again now',
-    rejectedManaged: 'The app lost its connection to your workspaces.',
+    rejectedManaged: 'Kuraa lost its connection to your workspaces.',
     reconnect: 'Reconnect',
-    rejected: 'The host did not accept your access code.',
+    rejected: 'Your access code was not accepted.',
     changeCode: 'Change the access code…',
   }, 'offline'),
 
@@ -67,7 +67,7 @@ export const shellStrings = {
     showNavigation: 'Show navigation',
     hideNavigation: 'Hide navigation',
     source: 'Show the source',
-    text: 'Show the text, not its source',
+    text: 'Show the text',
     /** The formatting bar over the text, on a computer (0396). */
     showFormatBar: 'Show the formatting bar',
     hideFormatBar: 'Hide the formatting bar',
@@ -82,8 +82,8 @@ export const shellStrings = {
 
   /** The main area's panes and their tabs (0178). */
   panes: messages('core', {
-    divider: 'Share between the panes',
-    dividerTip: 'Drag to share the room between the panes; double-click for equal shares',
+    divider: 'Resize the panes',
+    dividerTip: 'Drag to resize. Double-click to make them equal.',
     tabs: 'Open in this pane',
     close: (name: string) => `Close ${name}`,
     closeTab: 'Close',
@@ -97,25 +97,23 @@ export const shellStrings = {
     moveToEdge: (edge: 'left' | 'right' | 'up' | 'down') => `Move to the ${{ left: 'left', right: 'right', up: 'top', down: 'bottom' }[edge]} of the window`,
     /** A pane's grip (0489), beside its × while there are several: dragged, the pane moved; pressed, its menu. */
     grip: 'Move this pane',
-    gripTip: 'Drag to move this pane; click for its menu',
+    gripTip: 'Drag to move. Click for its menu.',
     /** A pane's ×, while there are several (0192). */
     closePane: 'Close this pane',
     /** A split asked for where a pane would be too small to use (0489). */
-    noRoom: 'There is no room for another pane there. Make the window larger, or close a pane.',
+    noRoom: 'No room for another pane. Make the window larger, or close a pane.',
     /** Where one pane is seen at a time (0343): the tabs' ＋, a file's menu; the other pane shown. */
     newTab: 'Open in a new tab',
     /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
     newDocumentTab: 'New document in a new tab',
-    newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
-    /** The button at the right of the tabs, while there is one pane (0192, 0489). */
-    beside: 'Split right: what this pane shows, again to its right (⌥: below it)',
+    newDocumentTabTitle: 'New document. Hold or right-click to open one.',
     /** A file's menu, and ⌥-click (0192). */
     openToSide: 'Open beside',
     /** A new tab: ⌘-click (0192), said where it is not plain. */
     back: 'Back',
     forward: 'Forward',
     history: 'Back and forward in this tab',
-    empty: 'Nothing open here. Open a file from the file tree, or drag one here.',
+    empty: 'Nothing open. Drag a file here.',
     /** A file's tab before the file list has come (0853), what it is not known yet: said, not left blank. */
     opening: 'Opening…',
     chosen: (n: number) => `${n.toLocaleString()} chosen`,
@@ -142,37 +140,37 @@ export const shellStrings = {
     make: 'Make it',
     add: 'Add it',
     run: 'Run it',
-    askNew: (title: string, ws: string) => `A link from another app asks to make a new document, “${title}”, in ${ws || 'this workspace'}.`,
-    askAdd: (text: string, doc: string, ws: string) => `A link from another app asks to add this to “${doc}” in ${ws || 'this workspace'}:\n\n${text}`,
-    askCommand: (label: string, ws: string) => `A link from another app asks to run “${label}” in ${ws || 'this workspace'}.`,
-    dontAsk: 'Don’t ask again on this device (Settings › This computer)',
+    askNew: (title: string, ws: string) => `Another app wants to make a new document, “${title}”, in ${ws || 'this workspace'}.`,
+    askAdd: (text: string, doc: string, ws: string) => `Another app wants to add this to “${doc}” in ${ws || 'this workspace'}:\n\n${text}`,
+    askCommand: (label: string, ws: string) => `Another app wants to run “${label}” in ${ws || 'this workspace'}.`,
+    dontAsk: 'Don’t ask again on this device',
     added: (doc: string) => `Added to “${doc}”.`,
-    notUnderstood: 'A link from another app was not understood.',
-    noAsk: 'A server’s page sent you back, but nothing here is waiting for it now: start again in Kuraa.',
-    noWorkspace: (name: string) => `A link from another app names a workspace that is not here: ${name}.`,
-    theirs: (name: string | null) => `That is ${name ? `${name}’s` : 'someone else’s'}, who is signed in on this device too: it is not opened in yours.`,
-    noneOpen: 'A link from another app names no workspace, and none is open.',
-    noDocument: (path: string) => `A link from another app names a document that is not here: ${path}.`,
-    noCommand: (id: string) => `A link from another app names a command there is not here: ${id}.`,
-    failed: (why: string) => `A link from another app could not be followed: ${why}`,
-    allowed: 'Links from other apps may make and add to documents without asking',
-    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document or Settings is never asked about; running a command always is.',
+    notUnderstood: 'That link could not be read.',
+    noAsk: 'Nothing here is waiting for that page. Start again in Kuraa.',
+    noWorkspace: (name: string) => `That link’s workspace is not here: ${name}.`,
+    theirs: (name: string | null) => `That is ${name ? `${name}’s` : 'someone else’s'}, who is signed in here too. It was not opened.`,
+    noneOpen: 'That link names no workspace, and none is open.',
+    noDocument: (path: string) => `That link’s document is not here: ${path}.`,
+    noCommand: (id: string) => `That link’s command is not here: ${id}.`,
+    failed: (why: string) => `That link could not be opened: ${why}`,
+    allowed: 'Links from other apps can make and add to documents without asking',
+    allowedHint: 'Any web page can open these links. Running a command is always asked about.',
     /** The open document's link copied (0502). */
-    copied: (doc: string) => `A link to “${doc}” is on the clipboard: other apps open it in Kuraa.`,
-    notCopied: 'The link could not be put on the clipboard.',
+    copied: (doc: string) => `Link to “${doc}” copied.`,
+    notCopied: 'The link could not be copied.',
   }, 'links'),
 
   app: messages('core', {
     title: 'Kuraa',
     /** Above a document in a set (0167) or in another document (0574): the folders and documents it is in, to go back to. */
     documentCrumbs: 'Where it is',
-    updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
+    updateReady: (version: string) => `Kuraa ${version} is ready. It installs when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
     /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
     updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
       const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
       const many = servers.length > 1;
-      return `Kuraa ${version} is out, but it would no longer sync with ${named} until ${many ? 'those servers are' : 'that server is'} updated. After a week it updates as usual.`;
+      return `Kuraa ${version} would stop syncing with ${named} until ${many ? 'those servers are' : 'that server is'} updated. It updates anyway after a week.`;
     },
     updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
@@ -186,11 +184,11 @@ export const shellStrings = {
     releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
-    workspaceIs: 'A folder of documents, with every version kept. Make one, or join one with an invite link.',
-    noneOpen: 'None of this host’s workspaces can be opened now.',
+    workspaceIs: 'Make a workspace, or join one with an invite link.',
+    noneOpen: 'No workspace here can be opened now.',
     /** Every workspace here was last opened by a newer Kuraa (0644): what is said in place of an empty list. */
     newerTitle: 'Update Kuraa to open your workspaces',
-    newerSaid: 'Your workspaces were last opened by a newer Kuraa. Update this one to open them: nothing in them is lost.',
+    newerSaid: 'A newer Kuraa last opened your workspaces. Update this one to open them. Nothing is lost.',
     /** Workspaces here that cannot be opened, none of them for a newer Kuraa: each with why. */
     cannotOpenTitle: 'Your workspaces cannot be opened',
     cannotOpenOne: (name: string, why: string) => `${name}: ${why}`,
@@ -202,60 +200,59 @@ export const shellStrings = {
     hideNavigation: 'Hide navigation',
     /** In the window's row (0514), while an update waits: pressed, what it is is said again. */
     updateReadySign: 'Update ready',
-    updateReadySignTip: (version: string) => `Kuraa ${version} is ready: restart to put it in place`,
+    updateReadySignTip: (version: string) => `Kuraa ${version} is ready. Restart to install it.`,
     updateHeldSign: 'Update waiting',
-    updateHeldSignTip: (version: string) => `Kuraa ${version} is out, held for your servers`,
+    updateHeldSignTip: (version: string) => `Kuraa ${version} is waiting for your servers to update`,
     /** Who else has the open document open, in the window's row (0514). */
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
     /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
-    whoseWindow: (name: string) => `${name}’s window: Settings › You`,
+    whoseWindow: (name: string) => `${name}’s window: Settings`,
     /** The same, in place of the document's ⋯ (0568), its menu. */
-    whoseWindowMenu: (name: string) => `${name}’s window: this document’s views, versions and settings`,
+    whoseWindowMenu: (name: string) => `${name}’s window: document menu`,
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',
     /** The edge of navigation's column (0186), dragged to make it wider or narrower. */
     navigationWidth: 'Width of navigation',
-    navigationWidthTip: 'Drag to make navigation wider or narrower; double-click for its first width',
-    cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
-    versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
+    navigationWidthTip: 'Drag to resize. Double-click to reset.',
+    cannotOpenFolder: 'Folders cannot be opened here.',
+    versionMismatch: (label: string) => `This app and the host are on different versions, and read ${label} documents differently. Update the older one before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
     /** A document's tab with no surface in use that opens it (0423 §2, step 4): the editor turned off, say. */
     noEditor: (label: string) => `No editor in use opens ${label} documents here.`,
     noEditorVersion: 'No editor in use shows past versions of this document here.',
     noEditorSettings: 'Choose an editor in Settings',
-    noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
-    removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
+    removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from the list?`,
     /** A workspace whose folder is gone (0700 step 3): where it was, if this person may know. */
     whereGone: (name: string, path?: string, trash = true) =>
-      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history ${trash ? 'goes to the Trash' : 'is kept 30 days, then deleted'}.`,
+      `The folder of ${quote(name)} is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it. If not, take it off the list, and its history ${trash ? 'goes to the Trash' : 'is deleted after 30 days'}.`,
     findIt: 'Find it…',
     removeGone: 'Take it off the list',
     /** `onlyHere` (0545): this device holds work no other has, said before its folder may go; `trash`: it has a Trash for it. */
-    removeWorkspace: (name: string, path?: string, onlyHere = false, trash = true) =>
-      `Remove this device from ${quote(name)}? This device stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? (trash ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ' No other device has all of its work yet: if its folder goes, the only copy is deleted after 30 days.') : ''}`,
+    removeWorkspace: (name: string, onlyHere = false, trash = true) =>
+      `Remove this device from ${quote(name)}? It stops syncing here. You stay in the workspace.${onlyHere ? (trash ? ' No other device has all of its work yet. If its folder goes too, the Trash has the only copy.' : ' No other device has all of its work yet. If its folder goes too, the only copy is deleted after 30 days.') : ''}`,
     stopUsing: 'Remove this device',
     /** The box under Remove this device… (0545), on a device with a Trash. */
     removeFolderToo: 'Also move its folder to the Trash',
     /** The same box on a device with none (a phone): Kuraa keeps the folder thirty days itself. */
-    removeFolderKept: 'Also remove its folder (kept 30 days, then deleted)',
+    removeFolderKept: 'Also remove its folder (deleted after 30 days)',
     /** Delete this workspace… (0545), asked once it may be. */
     deleteWorkspace: (name: string) =>
-      `Delete ${quote(name)}? It is taken off all your computers, and each moves its folder to the Trash as it hears (where a device has no Trash, Kuraa keeps it 30 days). Your personal backups of it are kept. No one else is in it.`,
+      `Delete ${quote(name)}? It is deleted on all your devices, and its folders go to the Trash. Your personal backups of it stay.`,
     delete: 'Delete',
     /** Where a workspace's folder went (0545). */
     folderInTrash: (name: string) => `The folder of ${quote(name)} is in the Trash.`,
     /** No Trash took it (none on a phone, say): kept by Kuraa, where the app keeps its own files, not a path to show. */
-    folderKept: (name: string) => `The folder of ${quote(name)} is kept for 30 days, then deleted: it could not go to a Trash on this device.`,
+    folderKept: (name: string) => `The folder of ${quote(name)} is kept for 30 days, then deleted.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
-    inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
+    inCloud: (name: string, service: string) => `${quote(name)} is in a ${service} folder, which can damage its history. Move it out.`,
     /** A copy that holds none of the workspace's history yet (0846). */
-    awaitingHistory: (name: string) => `${quote(name)} is still being copied from its other devices. You can write in it once its history has come, as soon as one of them is online.`,
+    awaitingHistory: (name: string) => `${quote(name)} is still being copied. You can write in it once another of its devices is online.`,
     moveOutOfCloud: 'Move it…',
-    moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)}${from ? ` from ${from}` : ''} into ${into}? R packages its code uses are reinstalled on its next run.`,
+    moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)}${from ? ` from ${from}` : ''} into ${into}?`,
     move: 'Move',
-    moving: (name: string, service: string) => `Moving ${quote(name)}… This can take a few minutes while ${service} lets go of it.`,
+    moving: (name: string) => `Moving ${quote(name)}… This can take a few minutes.`,
     moved: (name: string, path?: string) => (path ? `Moved ${quote(name)} to ${path}.` : `Moved ${quote(name)}.`),
     joined: (name: string) => `Joined ${quote(name)}.`,
     made: (name: string) => `Made ${quote(name)}.`,
@@ -276,7 +273,7 @@ export const shellStrings = {
   /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
   heldDeletions: messages('core', {
     title: (n: number) => `${count(n, 'file', 'files')} deleted outside Kuraa.`,
-    body: 'They are not deleted for anyone else yet, in case it was a mistake (a folder emptied by another program, say).',
+    body: 'Others still have them, in case it was a mistake.',
     delete: 'Delete for everyone',
     restore: 'Put them back',
     which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
@@ -284,18 +281,18 @@ export const shellStrings = {
 
   /** This device's copy of the history damaged, and not mended (0826). */
   historyDamaged: messages('core', {
-    title: 'This computer’s copy of the workspace’s history is damaged.',
-    body: 'Kuraa could not mend it from your other devices. Your files are as they were, and your other devices and online copies keep the history whole; keep one of them reachable, and Kuraa tries again each day.',
+    title: 'This device’s copy of the history is damaged.',
+    body: 'Your files are fine, and your other devices have the whole history. Kuraa tries to mend it each day.',
   }, 'historyDamaged'),
 
   /** Many files deleted on another device, put away on this one (0822). */
   deletedElsewhere: messages('core', {
     title: (n: number, by: string[]) => (by.length ? `${list(by)} deleted ${count(n, 'file', 'files')}.` : `${count(n, 'file was', 'files were')} deleted on another device.`),
-    trash: 'They are in the Trash on this computer, if you need them back.',
-    kept: (days: number) => `Kuraa keeps them on this computer for ${days} days, if you need them back.`,
+    trash: 'They are in the Trash on this computer.',
+    kept: (days: number) => `Kuraa keeps them here for ${days} days.`,
     ok: 'OK',
     putBack: 'Put them back for everyone',
-    putBackTitle: 'Bring them back as they were before they were deleted, on every device: those you may change',
+    putBackTitle: 'Restore those you can change, on every device',
   }, 'deletedElsewhere'),
 
   menu: messages('core', {
@@ -318,33 +315,29 @@ export const shellStrings = {
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
-    renameWorkspaceTitle: 'Rename this workspace for everyone in it',
+    renameWorkspaceTitle: 'Renames it for everyone',
     removeWorkspace: 'Remove this device from this workspace…',
-    removeWorkspaceTitle: 'Stop syncing it on this device; the folder stays unless you choose to move it to the Trash',
-    removeWorkspaceAbout: 'This device only: it stops syncing. The folder stays, or goes to the Trash if you tick so. You stay in the workspace.',
+    removeWorkspaceAbout: 'This device stops syncing it. Its folder stays unless you tick otherwise. You stay in the workspace.',
     /** For a workspace you are alone in (0545). */
     deleteWorkspace: 'Delete this workspace…',
-    deleteWorkspaceTitle: 'Delete it on all your computers; their folders go to the Trash',
-    deleteWorkspaceAbout: 'For a workspace no one else is in: taken off all your computers, each folder moved to the Trash. Your personal backups of it are kept.',
+    deleteWorkspaceAbout: 'Only for a workspace no one else is in. Its folders go to the Trash on all your devices. Your personal backups stay.',
     /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
-    leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
+    leaveAlone: (name: string) => `No one else is in ${quote(name)}. Use Delete this workspace… instead.`,
     /** Founding the workspace again in the place of an owner who lost their identity (0688). */
     /** 0753: beside Claim ownership…, what it is. */
-    claimAbout: 'For when the owner lost their identity key, or the workspace needs a new owner. Claiming ownership starts a new beginning of this workspace with you its owner: your copy goes its own way, with its files and history. Everyone else stays where they are unless they choose to move their copy over to yours, by an invite link from you; their places are offered back as they join. The dialog takes you through it step by step.',
+    claimAbout: 'For when the owner lost their identity key. Your copy starts again with you as its owner. Everyone else moves over by an invite link from you.',
     leaveWorkspace: 'Leave this workspace…',
-    leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
-    leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
+    leaveAbout: 'You are taken out on all your devices, and everyone is told. You keep your copy.',
     /** Leave this workspace… chosen by its owner, who may not leave (0230): why, and what to do (0484). */
-    leaveOwner: (name: string) => `You are the owner of ${quote(name)}, so you can’t leave it yet. First make someone else the owner: choose them in the list above, then Transfer ownership. Then you can leave.`,
+    leaveOwner: (name: string) => `You own ${quote(name)}. Transfer ownership to someone else first, then leave.`,
     leave: 'Leave',
-    leaveAsk: (name: string) => `Leave ${quote(name)}? Your computers stop syncing it, and everyone is told. You keep your copy, and someone can invite you back.`,
+    leaveAsk: (name: string) => `Leave ${quote(name)}? Everyone in it is told. You keep your copy.`,
     help: 'Markdown and shortcuts',
-    helpTitle: (key: string) => `Everything you can type, and the keys (${key})`,
   }, 'menu'),
 
   help: messages('core', {
     title: 'Markdown and shortcuts',
-    about: 'Type markdown and it is formatted as you go; Backspace straight after turns it back.',
+    about: 'Markdown is formatted as you type. Backspace undoes it.',
     filter: 'Filter',
     filterLabel: 'Filter the list',
     none: (q: string) => `Nothing here for “${q}”.`,
@@ -358,15 +351,15 @@ export const shellStrings = {
     navigation: 'Hide or show navigation',
     beside: 'Split the pane right',
     splitDown: 'Split the pane down',
-    back: 'Back, to what this tab showed before',
-    forward: 'Forward again',
+    back: 'Back',
+    forward: 'Forward',
     /** One of the first nine workspaces, by its key (0532). */
     openWorkspace: (name: string) => `Open ${name}`,
     /** Its key is its place in the workspaces' order (0532), arranged in Settings › You, not here. */
     workspaceNote: 'by its place in the workspaces menu',
     menu: 'Settings',
     /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
-    preferences: 'Settings, another key for it',
+    preferences: 'Settings (another key)',
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
@@ -378,22 +371,22 @@ export const shellStrings = {
     /** Your shortcuts (0526). */
     change: 'Change shortcuts',
     doneChanging: 'Done',
-    changeAbout: 'Click a shortcut and press the keys you want for it. Backspace leaves it with none; Esc keeps it as it was. Your shortcuts follow you to your other devices.',
+    changeAbout: 'Click a shortcut, then press its new keys. Backspace clears it.',
     pressKeys: 'Press keys…',
     noKeys: 'None',
     changeKeys: (does: string, keys: string) => `Change the shortcut for ${does}, now ${keys}`,
     giveKeys: (does: string) => `Give ${does} a shortcut`,
-    fixed: 'This one stays as it is',
+    fixed: 'Cannot be changed',
     backTo: (keys: string) => `Back to ${keys}`,
     backToNone: 'Back to none',
     resetAll: 'Put every shortcut back',
-    resetAllSure: 'Put them all back? Click again',
-    notAShortcut: (keys: string, mod: string) => `${keys} can’t be a shortcut: hold ${mod} with it.`,
-    browserKeeps: (keys: string) => `The browser keeps ${keys} for itself, so it never reaches Kuraa. The desktop app has it.`,
-    appKeeps: (keys: string) => `${keys} is kept for editing or for the app’s menus.`,
-    workspaceKeeps: (keys: string) => `${keys} is kept for a workspace’s key (Settings › You).`,
-    fixedOwner: (keys: string, does: string) => `${keys} is already for “${does}”, which stays as it is.`,
-    taken: (keys: string, theirs: string, ours: string) => `${keys} is already for “${theirs}”. Use it for “${ours}” instead?`,
+    resetAllSure: 'Click again to put them all back',
+    notAShortcut: (keys: string, mod: string) => `Hold ${mod} with ${keys}.`,
+    browserKeeps: (keys: string) => `The browser uses ${keys} itself. It works in the desktop app.`,
+    appKeeps: (keys: string) => `${keys} is used for editing or the menus.`,
+    workspaceKeeps: (keys: string) => `${keys} opens a workspace.`,
+    fixedOwner: (keys: string, does: string) => `${keys} is “${does}”, which cannot be changed.`,
+    taken: (keys: string, theirs: string, ours: string) => `${keys} is “${theirs}”. Use it for “${ours}” instead?`,
     takeIt: 'Use it here',
     keepIt: 'Keep it there',
   }, 'help'),
@@ -401,7 +394,7 @@ export const shellStrings = {
   /** The document's ⋯ menu (decision 0065). */
   docMenu: messages('core', {
     label: 'Document',
-    title: 'This document’s views, versions and settings',
+    title: 'Document menu',
   }, 'docMenu'),
 
   /** The core's own menu at the upper left, while no layout gives navigation (0087). */
@@ -417,25 +410,25 @@ export const shellStrings = {
   }, 'fallback'),
 
   errors: messages('core', {
-    unreachable: 'Cannot reach the host. Check your connection; nothing you typed is lost.',
-    accessCode: 'The host did not accept your access code. Check it in Settings.',
-    gitBusy: 'Another program is using this folder’s history just now. Try again in a moment.',
-    versionNotSaved: 'The version was not saved: the document could not be committed just now. Your edits are kept; try again in a moment.',
-    gitOperation: 'Saving is paused while a git operation outside the app (a merge or rebase) is under way in this folder. Finish it there, then try again.',
-    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › Personal backup); over SSH, check your key.',
+    unreachable: 'Cannot reach the host. Nothing you typed is lost.',
+    accessCode: 'Your access code was not accepted. Check it in Settings.',
+    gitBusy: 'Another program is using this folder. Try again in a moment.',
+    versionNotSaved: 'The version was not saved. Your edits are kept. Try again in a moment.',
+    gitOperation: 'Saving is paused while a merge or rebase is under way in this folder. Finish it, then try again.',
+    remoteAuth: 'The backup refused Kuraa. Check its token, or your SSH key.',
     remoteUnreachable: 'Cannot reach the backup. Check its address and your connection.',
-    remoteMissing: 'There is no repository at the backup’s address. Check the address, and that the repository exists.',
-    remoteAhead: 'The backup has work this computer does not have yet. Sync again to bring it in first.',
-    permission: 'This computer did not allow the file to be written. Check the folder’s permissions.',
-    diskFull: 'The disk is full. Free some space; your edits are kept meanwhile.',
-    notFound: 'That file or folder is not there any more: it may have been moved or deleted elsewhere.',
-    exists: 'Something with that name is already there. Choose another name.',
-    encoding: 'This file is not saved as UTF-8 text, so the app cannot edit it without changing its characters. Save it as UTF-8 in another program to edit it here.',
-    link: 'This is a link to somewhere else. The app does not open or follow links.',
-    timeout: 'That took too long and was stopped. Try again.',
-    notConfirmed: 'Nothing was done, as you did not confirm it was you. Try again, and confirm when your device asks (Touch ID or your password, say).',
+    remoteMissing: 'No repository at the backup’s address. Check the address.',
+    remoteAhead: 'The backup has newer work. Sync again first.',
+    permission: 'The file could not be written. Check the folder’s permissions.',
+    diskFull: 'The disk is full. Free some space. Your edits are kept.',
+    notFound: 'That file or folder is gone. It may have been moved or deleted.',
+    exists: 'That name is taken. Choose another.',
+    encoding: 'This file is not UTF-8 text. Save it as UTF-8 in another program to edit it here.',
+    link: 'This is a link to somewhere else. Kuraa does not follow links.',
+    timeout: 'That took too long. Try again.',
+    notConfirmed: 'Nothing was done, as you did not confirm it was you. Try again.',
     /** Data a newer Kuraa wrote (0644): nothing is damaged, this Kuraa is older. */
-    newerData: 'This was last opened by a newer Kuraa. Update this one to open it: nothing is lost.',
+    newerData: 'A newer Kuraa last opened this. Update this one to open it. Nothing is lost.',
     generic: 'Something went wrong.',
   }, 'errors'),
 };

@@ -42,7 +42,7 @@ new computer) tries your computers that hold it first; where none answers within
 has been seen in the last minute: [0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)), or none
 holds it any longer (a lost laptop), it is copied from a server that holds the workspace, where one answers and it
 is not sealed to it ([0789](../decisions/0789-one-of-your-workspaces-from-its-server.md)), else from its backup, and the menu and the notice
-say so (*looking for Mateo's Mac, else from your backup at github.com/you/notes-backup*). What makes it that workspace (its id,
+say so (*looking for Mateo's Mac, else your backup at github.com/you/notes-backup*). What makes it that workspace (its id,
 secret and who is in it) comes from your settings, and its history from the backup; files only some
 people may read (spaces) are not in a backup, and arrive once a device of the workspace is met. A workspace that does not sync yet starts to as you add a
 backup, so your computers know it as the same one. Your backups are kept only where your settings

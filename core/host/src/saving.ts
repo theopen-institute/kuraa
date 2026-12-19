@@ -360,7 +360,7 @@ export class Saving {
         : /EACCES|EPERM|EBUSY|EROFS|ENOSPC/.test(msg) ? 'the file could not be written'
           : 'something went wrong';
     const file = rec.path.slice(rec.path.lastIndexOf('/') + 1);
-    this.port.broadcast(rec, { type: 'save-status', at: new Date().toISOString(), state: 'failing', message: `Could not save ${file} just now (${why}). Your edits are kept, and saving is tried again.` });
+    this.port.broadcast(rec, { type: 'save-status', at: new Date().toISOString(), state: 'failing', message: `Could not save ${file} just now (${why}). Your edits are kept, and Kuraa will try again.` });
   }
 
   private saveRecovered(rec: RoomRecord): void {

@@ -63,7 +63,7 @@ const GONE_SETTLE_MS = 2000;
 const GONE_WINDOW_MS = 10 * 60 * 1000;
 
 /** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
-const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on another branch. Rename it to sync it';
+const KEPT_ELSEWHERE = 'Not synced: fewer people can read a file with this name on another branch. Rename it to sync it.';
 
 /**
  * What committing outside changes asks of the host it commits for: Kuraa's (host.ts), and the notes app's
@@ -399,12 +399,12 @@ export class OutsideFiles {
 
   /** Why a file is not committed, in words for the file list; null where it is. */
   private async whyNot(f: Found, st: Stats | null): Promise<string | null> {
-    if (st && st.size > MAX_FILE_BYTES) return 'Larger than 50 MB, the most a file in a workspace may be: it stays on this computer, not synced';
+    if (st && st.size > MAX_FILE_BYTES) return 'Larger than 50 MB, so it stays on this computer and is not synced';
     if (f.kind === 'new') {
       const why = unportablePath(f.path);
       if (why) return `Not synced: ${why}. Rename it to sync it`;
     }
-    if (this.host.peers && !(await this.host.peers.access(f.path)).canWrite) return 'You may not change this file: what was changed here stays on this computer, not synced';
+    if (this.host.peers && !(await this.host.peers.access(f.path)).canWrite) return 'You can’t change this file. Your changes stay on this computer, not synced.';
     return null;
   }
 

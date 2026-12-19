@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "sites",
     "label": "Sites",
-    "description": "Link a site of yours (a Ghost blog) to a workspace or a folder of it: its posts and pages, their images and its settings kept there, in step with the site.",
+    "description": "Link your Ghost site to a workspace or folder, and sync its posts and pages.",
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",

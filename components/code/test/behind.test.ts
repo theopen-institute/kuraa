@@ -91,7 +91,7 @@ describe('what is said beside a chunk', () => {
     expect(adviseChunk(state({ session: [step(a), step(b)] }))).toBeNull();
     expect(adviseChunk(state({ above: [a, edited], session: [step(a), step(b)] }))?.runFirst).toEqual({
       label: 'Rebuild above',
-      title: 'Chunk 2 has changed since it ran in this session: run it again, so this chunk sees the code above as it now reads.',
+      title: 'Chunk 2 has changed since it ran. Run it again.',
       chunks: [1],
     });
     // The session not known here (another engine's): nothing offered.
@@ -123,12 +123,12 @@ describe('a chunk with keys (0842)', () => {
     // The session went on to chunk 3 and the data changed: from the state kept after the libraries.
     expect(adviseChunk(state({ from: 'k2b', above: [a, { ...b, key: 'k2b' }], state: { at: 'k3', kept: ['k1'], keeps: true } }))?.runFirst).toEqual({
       label: 'Rebuild above',
-      title: 'Run the chunk above again, from the state kept after chunk “libs”, so this chunk sees the code above as it now reads.',
+      title: 'Run the chunk above again, from after chunk “libs”.',
       chunks: [1],
     });
     // The state above it is kept: Run starts from it, nothing to run first.
     expect(adviseChunk(state({ state: { at: 'k3', kept: ['k1', 'k2'], keeps: true } }))).toBeNull();
-    expect(startsFrom(state({ state: { at: 'k3', kept: ['k1', 'k2'], keeps: true } }))).toBe('Runs from the state kept after chunk 2: what ran after it is not kept.');
+    expect(startsFrom(state({ state: { at: 'k3', kept: ['k1', 'k2'], keeps: true } }))).toBe('Runs from after chunk 2.');
     // Keeping nothing, and holding what no reading makes: as the steps say (0024).
     expect(adviseChunk(state({ above: [a, { ...b, codeHash: 'h:other', key: 'k2b' }], from: 'k2b', state: { at: null, kept: [], keeps: false } }))?.runFirst?.chunks).toEqual([1]);
   });

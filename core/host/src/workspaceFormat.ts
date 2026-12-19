@@ -128,11 +128,11 @@ export function formatText(names: Iterable<string>, was = ''): string {
  */
 export function formatPause(required: string[] | null, known: (name: string) => boolean): string | null {
   if (required === null) {
-    return `Saving is paused: ${FORMAT_FILE}, which says what a Kuraa must know to change this workspace, cannot be read. Your edits are kept, and saved once it is mended.`;
+    return `Saving is paused: ${FORMAT_FILE} can’t be read. Your edits are kept, and saved once it is fixed.`;
   }
   const unknown = required.filter((n) => !known(n));
   if (!unknown.length) return null;
-  return `Saving is paused: this workspace has been changed by a newer Kuraa, in ways this one does not know (${unknown.join(', ')}). Your edits are kept, and saved once Kuraa is updated.`;
+  return `Saving is paused: a newer Kuraa changed this workspace (${unknown.join(', ')}). Your edits are kept, and saved once Kuraa is updated.`;
 }
 
 /**

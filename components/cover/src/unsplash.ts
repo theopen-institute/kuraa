@@ -52,7 +52,7 @@ async function ask(key: string, url: string, f: Fetch): Promise<unknown> {
   if (res.status === 401) throw new UnsplashError('Unsplash does not accept this access key.', true);
   if (res.status === 403 || res.status === 429) {
     const text = await res.text().catch(() => '');
-    if (/rate limit/i.test(text) || res.status === 429) throw new UnsplashError('This access key has made as many searches as Unsplash allows for the hour. Try again later.');
+    if (/rate limit/i.test(text) || res.status === 429) throw new UnsplashError('Unsplash’s hourly search limit is reached. Try again later.');
     throw new UnsplashError('Unsplash refused this access key.', true);
   }
   if (!res.ok) throw new UnsplashError(`Unsplash answered ${res.status}.`);

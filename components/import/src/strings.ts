@@ -13,7 +13,7 @@ export const S = {
   /** Last in the list (0571): what is none of those kinds. */
   anyOther: { name: 'Any other file', hint: 'A PDF, a picture, a recording: added as it is' },
   /** One line for every kind: what an import makes, and what is added as it is (0571). */
-  makes: 'Each of these becomes a new folder of documents. Any other file, or several files at once, is added to the folder as it is.',
+  makes: 'Each becomes a new folder of documents.',
   drop: 'Drop files or a folder here',
   or: 'or',
   chooseFile: 'Choose files…',
@@ -45,7 +45,7 @@ export const S = {
     r.others ? `${r.others.toLocaleString()} other ${r.others === 1 ? 'file' : 'files'}` : null,
     r.comments ? `${r.comments.toLocaleString()} ${r.comments === 1 ? 'comment' : 'comments'}` : null,
   ].filter(Boolean).join(', ') + '.',
-  commentsShown: 'Its comments show where Annotations is on (Settings › Components).',
+  commentsShown: 'Turn on Annotations to see its comments.',
   left: 'Not brought:',
   big: 'This is larger than 1 GB, the most one import may send.',
 };

@@ -45,9 +45,9 @@ async function tier(h: Http, key: string): Promise<string | null> {
 export const elevenlabs = defineProvider({
   id: 'elevenlabs',
   label: 'ElevenLabs',
-  description: 'ElevenLabs’ voices in 29 languages, with your own key. The text read is sent to ElevenLabs.',
-  privacy: 'ElevenLabs keeps what it reads in your account’s history, and may train its models on it unless you turn that off in its settings. Only enterprise accounts can have it keep nothing.',
-  key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at elevenlabs.io: Developers › API Keys, with Text to Speech, Voices and, to show what your plan has left, User.' },
+  description: 'ElevenLabs’ voices, with your own key. The text read is sent to ElevenLabs.',
+  privacy: 'ElevenLabs keeps what it reads, and may train on it unless you turn that off in its settings.',
+  key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at elevenlabs.io, Developers › API Keys, with Text to Speech, Voices and User.' },
   maxChars: 5000,
   travels: true,
   hosts: ['api.elevenlabs.io'],

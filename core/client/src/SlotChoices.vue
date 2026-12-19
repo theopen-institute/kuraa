@@ -4,6 +4,7 @@
 // candidate, or none, offers no choice and is not shown; none shown, the section is not either.
 import { computed, ref } from 'vue';
 import { offeredSlots, type SlotOffer } from './featureHost.js';
+import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 
 const props = defineProps<{
@@ -33,8 +34,8 @@ async function choose(o: SlotOffer, id: string) {
 
 <template>
   <section v-if="shown.length" class="settings-part slot-choices" :data-testid="`slots-${scope}`">
-    <h4>{{ scope === 'workspace' ? S.components.slots.workspace : S.components.slots.device }}</h4>
-    <p class="pref-note">{{ scope === 'workspace' ? S.components.slots.workspaceAbout : S.components.slots.deviceAbout }}</p>
+    <!-- What it chooses, behind its (?) (0930). -->
+    <h4>{{ scope === 'workspace' ? S.components.slots.workspace : S.components.slots.device }}<HelpTip :text="scope === 'workspace' ? S.components.slots.workspaceAbout : S.components.slots.deviceAbout" :about="scope === 'workspace' ? S.components.slots.workspace : S.components.slots.device" /></h4>
     <div v-for="o in shown" :key="o.slot" class="pref-row slot-row">
       <label :for="`slot-${o.slot}`">{{ S.components.slots.names[o.slot] ?? o.slot }}</label>
       <select

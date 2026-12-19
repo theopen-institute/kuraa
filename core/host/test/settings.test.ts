@@ -90,8 +90,8 @@ describe('settings', () => {
     expect(() => settingsFrom({ bootstrap: ['https://node.example.org'] }, true)).toThrow(/host:port/);
     expect(() => settingsFrom({ relays: ['not-a-key'] }, true)).toThrow(/relay's key/);
     expect(() => settingsFrom({ versionSeconds: 0 }, true)).toThrow(/Saving a version/);
-    expect(() => settingsFrom({ workspaces: 'Documents/kuraa' }, true)).toThrow(/whole path/);
-    expect(() => settingsFrom({ dataDir: 'data' }, true)).toThrow(/whole path/);
+    expect(() => settingsFrom({ workspaces: 'Documents/kuraa' }, true)).toThrow(/full path/);
+    expect(() => settingsFrom({ dataDir: 'data' }, true)).toThrow(/full path/);
   });
 
   // Each field's schema (0162): strictly, what is wrong said in its own words; leniently, the default.
@@ -101,8 +101,8 @@ describe('settings', () => {
     [{ cpus: '0.05' }, 'The number of CPUs should be at least 0.1.', { cpus: null }],
     [{ saveSeconds: 0.1 }, 'Writing edits to the file should be between 0.2 and 3600 seconds.', { saveSeconds: null }],
     [{ versionSeconds: 3601 }, 'Saving a version should be between 1 and 3600 seconds.', { versionSeconds: null }],
-    [{ dataDir: 'here' }, "The folder for packages and tools should be a whole path, starting from the top of the computer's folders, not “here”.", { dataDir: null }],
-    [{ workspaces: './w' }, "The folder for new workspaces should be a whole path, starting from the top of the computer's folders, not “./w”.", { workspaces: null }],
+    [{ dataDir: 'here' }, "The folder for packages and tools should be a full path, not “here”.", { dataDir: null }],
+    [{ workspaces: './w' }, "The folder for new workspaces should be a full path, not “./w”.", { workspaces: null }],
     [{ bootstrap: ['a.b:1', 'a.b:99999'] }, '“a.b:99999” is not an address; write it as host:port, such as node.example.org:49737.', { bootstrap: ['a.b:1'] }],
     [{ relays: ['f'.repeat(63)] }, `“${'f'.repeat(63)}” is not a relay's key: it is 64 letters and digits, as kuraa relay prints it.`, { relays: [] }],
   ];
@@ -207,7 +207,7 @@ describe('settings', () => {
     // Not a folder with other things in it.
     mkdirSync(join(base, 'papers'));
     writeFileSync(join(base, 'papers', 'thesis.md'), '# Thesis\n');
-    await expect(checkDataDir(join(base, 'papers'), app)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('already has other things in it') });
+    await expect(checkDataDir(join(base, 'papers'), app)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('is not empty') });
     expect(existsSync(join(base, 'papers', DATA_MARKER))).toBe(false);
     // Saving: checked only when it changes.
     const store = new SettingsStore(join(base, 'settings.json'), {}, app);

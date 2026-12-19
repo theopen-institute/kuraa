@@ -172,15 +172,15 @@ async function claimed() {
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
-            <button type="button" class="danger" :disabled="leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
+            <button type="button" class="danger" :disabled="leaving" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
           </span>
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
-          <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
+          <span><button type="button" class="danger" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
         </div>
         <!-- Deleted everywhere (0545): only where no one else is in it, and the host lets it be taken off the list. -->
         <div v-if="canRemove && hub && alone" class="pref-row leave-row">
-          <span><button type="button" class="danger" :title="S.menu.deleteWorkspaceTitle" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button><HelpTip :text="S.menu.deleteWorkspaceAbout" :about="S.menu.deleteWorkspace" /></span>
+          <span><button type="button" class="danger" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button><HelpTip :text="S.menu.deleteWorkspaceAbout" :about="S.menu.deleteWorkspace" /></span>
         </div>
         <ErrorBanner v-if="leaveError" :error="leaveError" inline />
       </section>

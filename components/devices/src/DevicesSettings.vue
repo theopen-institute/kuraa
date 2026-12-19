@@ -68,7 +68,7 @@ async function writes(id: string, on: boolean) {
   <section v-for="d in shown" :key="d.id" class="devices-settings" :data-testid="`devices:${d.id}`">
     <h3>{{ d.label }}</h3>
     <p v-if="!d.account" class="devices-settings-note">
-      {{ S.pairFirst(d.label) }}
+      {{ S.pairFirst }}
       <button type="button" class="devices-settings-pair" data-testid="devices-pair" @click="pair(d)">{{ S.pairIt(d.label) }}</button>
     </p>
     <template v-else>

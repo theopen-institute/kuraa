@@ -54,7 +54,7 @@ pub mod updates {
     }
     pub const READY_BODY: &str = "Restart Kuraa to update.";
     pub fn not_installed(why: &str) -> String {
-        format!("The new version was not installed (the password was not given, or the package could not be installed): {why}")
+        format!("The update was not installed: {why}")
     }
 }
 
@@ -71,7 +71,7 @@ pub mod folder {
             1 => ", starting with the item already there".into(),
             n => format!(", starting with the {n} items already there"),
         };
-        format!("Kuraa keeps every version of the files in it{already}. Other programs can go on using the folder.")
+        format!("Kuraa keeps every version of the files in it{already}.")
     }
     pub const USE: &str = "Use this folder";
     pub const CANCEL: &str = "Cancel";
@@ -82,6 +82,6 @@ pub mod errors {
     pub const WORKSPACES: &str = "Could not open your workspaces";
     pub const NOT_ALLOWED: &str = "Not allowed.";
     pub const HOST_STOPPED: &str = "Kuraa stopped unexpectedly";
-    pub const HOST_STOPPED_DETAIL: &str = "The part of Kuraa that keeps your workspaces stopped. What was written before it stopped is saved. Help › Show Log File says why; open Kuraa again to go on.";
+    pub const HOST_STOPPED_DETAIL: &str = "Your work is saved. Open Kuraa again. Help › Show Log File says why.";
     pub const SAVE: &str = "Could not save the file";
 }

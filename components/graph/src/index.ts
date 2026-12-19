@@ -64,7 +64,7 @@ export const graphFeature = defineHost({
       routes: [
         route(GRAPH, async () => {
           const index = ctx.service(WORKSPACE_INDEX_SERVICE);
-          if (!index) throw routeError('conflict', 'This Kuraa has no index of the workspace to draw a graph from');
+          if (!index) throw routeError('conflict', 'The graph is not available here');
           const files = (await ctx.list()).filter((p) => ctx.belongsTo(p) === null);
           return graphOf(await index.documents(), files);
         }),

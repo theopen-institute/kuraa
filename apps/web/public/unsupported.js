@@ -24,13 +24,10 @@
   var elsewhere = app && typeof window.kuraaOpenInBrowser === 'function' ? window.kuraaOpenInBrowser : null;
   var title = app ? 'Kuraa needs a newer version of this system' : 'This browser is too old for Kuraa';
   var lines = app
-    ? [
-        'Kuraa shows its pages with the system’s own web engine, and this one is too old for them: it needs the engine of Safari 16.4 or later.',
-        'On a Mac, install the latest macOS update in Software Update (Safari is updated with it), then open Kuraa again. Your files are safe.',
-      ]
+    ? ['On a Mac, update macOS in Software Update, then open Kuraa again. Your files are safe.']
     : [
         'Kuraa needs Safari 16.4 or later, or a recent Chrome, Edge or Firefox.',
-        'Update this browser (on a Mac or an iPhone, Safari is updated with the system), or open this page in another.',
+        'Update this browser, or open this page in another.',
       ];
 
   var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -54,7 +51,7 @@
   if (elsewhere) {
     var or = document.createElement('p');
     or.style.cssText = 'margin:18px 0 10px;' + (dark ? 'color:#a5a198;' : 'color:#635f58;');
-    or.appendChild(document.createTextNode('Or use Kuraa in another browser on this computer, such as Chrome or Firefox, while this app stays open:'));
+    or.appendChild(document.createTextNode('Or use Kuraa in Chrome or Firefox, with this app left open:'));
     main.appendChild(or);
     var button = document.createElement('button');
     button.type = 'button';
@@ -74,12 +71,12 @@
       elsewhere().then(
         function () {
           button.disabled = false;
-          say('Kuraa is open in your browser. Keep this app open while you use it there: it looks after your workspaces.');
+          say('Kuraa is open in your browser. Keep this app open while you use it.');
         },
         function (e) {
           button.disabled = false;
           say(String(e) === 'no-other-browser'
-            ? 'There is no browser here but Safari, whose engine is this one. Install Chrome or Firefox, then try again.'
+            ? 'No other browser was found. Install Chrome or Firefox, then try again.'
             : 'Kuraa could not be opened in a browser: ' + String(e && e.message ? e.message : e));
         }
       );

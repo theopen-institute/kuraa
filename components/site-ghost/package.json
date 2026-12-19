@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "site-ghost",
     "label": "Ghost",
-    "description": "Your Ghost site, through its Admin API, for Sites to link to a workspace: its posts, pages, images and settings.",
+    "description": "Your Ghost site, for Sites to link to a workspace.",
     "scope": "person",
     "category": "in-and-out",
     "onByDefault": true,

@@ -1,5 +1,5 @@
-// The policy from records in one order (0504, step 1): who is who as far as the order has come. A key revoked cuts
-// only what comes after it, and nothing later changes how one before it was judged.
+// The policy from records in one order (0504, step 1; 0918): an operation is its statement's person's, wherever the
+// statement falls; a key revoked cuts only what comes after it, and nothing later changes how one before it was judged.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
@@ -31,7 +31,7 @@ function vouch(key: Key, p: Person, name: string, held = false, box?: string) {
 const device = (key: Key, p: Person, name: string) => vouch(key, p, name, false, 'cd'.repeat(32));
 const revoke = (key: Key, p: Person) =>
   signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity') }, relay);
-const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, relay);
+const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(e.person !== undefined ? { person: e.person, n: e.n } : {}) }, relay);
 
 const ada = person();
 const bo = person();
@@ -51,7 +51,7 @@ function history(...made: [PolicyOp, Key][]) {
 
 const member = (who: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: who.id, role: 'member' });
 
-describe('the policy in one order, who is who as far as it has come (0504)', () => {
+describe('the policy in one order (0504, 0918)', () => {
   it('counts what a key signed before its revocation, and nothing after it', () => {
     const h = history([member(bo), phone], [member(cy), phone]);
     const [genesis, first, second] = h.records as [MemberRecord, MemberRecord, MemberRecord];
@@ -65,16 +65,35 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
     expect(q.groups.get(WORKSPACE)!.has(bo.id)).toBe(false);
   });
 
-  it('counts nothing by a key before it is a person’s, and what it signs once it is', () => {
+  it('counts an operation by the statement for its key, wherever the statement falls, and nothing by a key no one stated (0918)', () => {
     const h = history([member(cy), boKey]);
     const withBo = history([member(bo), laptop], [{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, laptop], [member(cy), boKey]);
     const [g, toBo, admin, byBo] = withBo.records as MemberRecord[];
     const unknown = known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey)));
-    // Bo's key stated only after its operation: not Bo's then.
-    expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!, device(boKey, bo, 'Bo')], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+    // Bo's key stated: his operation counts, the statement before or after it in the order; not stated: it counts for nothing.
+    expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!, device(boKey, bo, 'Bo')], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
     expect(policyInOrder([...unknown, g!, toBo!, admin!, device(boKey, bo, 'Bo'), byBo!], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
+    expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
     // Bo never let in: refused wherever it falls.
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+  });
+
+  it('an operation naming its maker’s statement (0918) counts by it, and not by a statement not on record, nor one of another person’s', () => {
+    const statement = (p: Person, key: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
+    const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
+    const op = makeOp(WS, member(cy), [admin.id], boKey, { person: bo.id, n: 7 });
+    expect(op.person).toBe(bo.id);
+    const base = [...known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey))), record(genesis), record(admin)];
+    const has = (rs: MemberRecord[]) => policyInOrder([...base, ...rs, record(op)], WS, genesis.id).groups.get(WORKSPACE)!.has(cy.id);
+    expect(has([statement(bo, boKey, 7)])).toBe(true);
+    // A later statement of the key by its person, which replaced the one named in the store (0713): still by it.
+    expect(has([statement(bo, boKey, 9)])).toBe(true);
+    // The statement it names not on record (one before it alone, or none): not yet.
+    expect(has([statement(bo, boKey, 6)])).toBe(false);
+    expect(has([])).toBe(false);
+    // A statement of that number by another identity for the key: no one's.
+    expect(has([statement(ada, boKey, 7)])).toBe(false);
   });
 
   it('counts a key only by a statement for it as a device (0702)', () => {
@@ -89,7 +108,7 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
     expect(policyInOrder([...known, genesis!, toBo!, toCy!], WS, h.pin).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
   });
 
-  it('never changes how one before was judged, identity records falling anywhere (settled stays settled)', () => {
+  it('never changes how one before was judged, a revocation falling anywhere (settled stays settled)', () => {
     const h = history(
       [member(bo), phone],
       [{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, laptop],
@@ -99,16 +118,17 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
       [{ t: 'perm', path: 'chapters/', write: [bo.id] }, boKey],
       [{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'member' }, phone],
     );
-    const loose = [...known, revoke(phone, ada)];
+    const loose = [revoke(phone, ada)];
     let s = 7;
     const next = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0), s);
     for (let run = 0; run < 40; run++) {
-      // The operations in their order, the records of who is who anywhere among them.
-      const order: MemberRecord[] = [...h.records];
-      for (const r of loose) order.splice(next() % (order.length + 1), 0, r);
-      for (const first of [h.records[1]!, h.records[0]!]) order.unshift(...order.splice(order.indexOf(first), 1));
+      // The operations in their order, the revocation anywhere among them; who is who first, as recordOrder has it.
+      const among: MemberRecord[] = [...h.records];
+      for (const r of loose) among.splice(next() % (among.length + 1), 0, r);
+      for (const first of [h.records[1]!, h.records[0]!]) among.unshift(...among.splice(among.indexOf(first), 1));
+      const order = [...known, ...among];
       const whole = policyInOrder(order, WS, h.pin);
-      for (let k = 2; k < order.length; k++) {
+      for (let k = known.length + 2; k < order.length; k++) {
         const part = policyInOrder(order.slice(0, k), WS, h.pin);
         const had = new Set(order.slice(0, k).filter((r) => r.kind === 'policy').map((r) => r.subject));
         expect([...part.counted].sort()).toEqual([...whole.counted].filter((id) => had.has(id)).sort());

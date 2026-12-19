@@ -74,7 +74,7 @@ export interface MemberRecord {
   heads?: string[];
   /** revoke-key: the policy operations its maker's device had: those the key signed among them still count (0072). ack: the policy operations its maker's device holds (all they descend from too). */
   policyHeads?: string[];
-  /** policy: the operation (policy.ts), the operations its maker had seen, and the signing key that signed it (`proof`). */
+  /** policy: the operation (policy.ts), the operations its maker had seen, the signing key that signed it (`proof`), and its maker's statement (0918: `person`, `n`). */
   /** The operation, as its signer made it (SignedOp: a form from before too, read as today's by policyEntry). */
   op?: SignedOp;
   parents?: string[];
@@ -262,7 +262,7 @@ export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
 export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
 
 /** A policy record's operation as it was signed (its hash and signature checked on it). */
-export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
+export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof!, ...(r.person !== undefined ? { person: r.person, n: r.n } : {}) });
 /** A policy record's operation, as policy.ts takes it (readEntry: a form from before read as today's, 0915). */
 export const policyEntry = (r: MemberRecord): PolicyEntry => readEntry(signedEntry(r));
 
@@ -348,7 +348,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
   anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
-  anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
+  // Its maker's statement (0918): the person and the statement's number, both or neither (entrySigned checks them against the operation's signature).
+  anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => (r.person === undefined) === (r.n === undefined)),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
 

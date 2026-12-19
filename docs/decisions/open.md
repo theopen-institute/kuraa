@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-332 not decided and 422 left for later, in 359 records.
+333 not decided and 423 left for later, in 360 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 109
-- [Identity, keys and permissions](#identity-keys-and-permissions): 80
+- [Identity, keys and permissions](#identity-keys-and-permissions): 82
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2077,6 +2077,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0916-the-removal-carries-the-secret.md#later)):
 
 - The transition (the `secret` and `rekey` kinds read, the old marks placed) goes at 0.36.
+
+### [0918](0918-an-operation-names-its-person.md) An operation names its person
+
+*Not decided* ([Not decided](0918-an-operation-names-its-person.md#not-decided)):
+
+- Whether an operation by a key stated with no number should refuse to be made until the statement is numbered (every device since 0713 numbers its statement as it syncs its person; none unnumbered is known).
+
+*Later* ([Later](0918-an-operation-names-its-person.md#later)):
+
+- 0899's R8: the reactions in one place.
 
 ## Hosts, hubs and servers
 

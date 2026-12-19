@@ -5,7 +5,7 @@ area: people
 # 0899 · What the policy audit of 18 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md) and [0916](0916-the-removal-carries-the-secret.md).
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md) and [0918](0918-an-operation-names-its-person.md).
 <!-- /made -->
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
@@ -217,6 +217,8 @@ carry; the last two follow.
   statement by which the signing key is theirs (0713); `personOf` then checks the statement, not who is who as of a
   prefix. `policyInOrder`'s contexts per identity record (`contextAt`, `WHO_KINDS`) go; the cuts stay the order's, in
   one pass (B6's larger half). With R4's bump.
+  - *Built, 2026-12-19, in [0918](0918-an-operation-names-its-person.md): `person` and `n` on each operation, signed;
+    one naming none is its key's person's as the whole order says; one pass over the order for the cuts.*
 - **R8. The reactions in one place.** What `Members` runs after the fact at every refresh (`givePlacesByLinks`,
   `giveBackPlaces`, `carryOverSpaces`, `unlinkStale`, `lostHere`, and what R5 leaves) becomes one module with one
   entry: the policy changed from one state to the next, each reaction a function of that difference, run once per

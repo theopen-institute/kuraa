@@ -136,7 +136,11 @@ names the signing key it is said with and carries that key's signature
   followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
   so a former owner's chain from before it, however long, is no chain there. The cost: a handover made on a stolen
   device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
-  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final.
+  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
+  devices place a handover whose key its own person has revoked only together with that revocation, and wait where
+  they cannot yet ([0944](../decisions/0944-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
+  chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
+  link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

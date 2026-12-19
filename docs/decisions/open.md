@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-349 not decided and 452 left for later, in 377 records.
+345 not decided and 452 left for later, in 377 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 105
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
@@ -2163,18 +2163,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What a device keeps (the third limit): known, and left as it is for now (the owner, 2026-12-19).
 
-### [0942](0942-a-handover-is-final.md) A handover is final
+### [0944](0944-a-handover-placed-with-its-keys-revocation.md) A handover placed with its key's revocation, and a lost one said
 
-*Not decided* ([Not decided](0942-a-handover-is-final.md#not-decided)):
+*Later* ([Later](0944-a-handover-placed-with-its-keys-revocation.md#later)):
 
-- A device that never followed the handover: reads by the rules as they were: of two chains, first the one with no checkpoint by a key since revoked, then the longer.
-- A copy of a workspace made from your settings or a backup (0376, 0445) is not handed the handover followed: it takes it from the records your own device gives it, as it reads them first.
-- A handover followed in error (the first chain a device read was the wrong one) is kept: joining again by a link from the right one is the way out.
-- The protocol is 32, and nothing older is synced with (`PROTOCOL`, `MIN_PROTOCOL`): the one bump the owner settled for the plan's steps (0931), made here with the last of them decided.
-
-*Later* ([Later](0942-a-handover-is-final.md#later)):
-
-- More than 500 records between a stolen device's handover and the revocation in one tail would put them in two checkpoints, and make it final: the owner's device should place a key's revocation with what it cuts.
+- The handover first in the tail, and its revocation more than 500 records after it: placed without it still, as waiting would never mend it.
 
 ## Hosts, hubs and servers
 

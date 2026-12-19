@@ -846,7 +846,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * A page's own workspace, its file list asked for: given its turn to open now if it is still waiting for it (0916),
+   * A page's own workspace, its file list asked for: given its turn to open now if it is still waiting for it (0917),
    * and kept, to be opened first the next time (openShownFirst).
    */
   private noteShown(id: string): void {
@@ -862,7 +862,7 @@ export class Hub implements HubServed, HubParts {
   /**
    * Every workspace on the list opened as the hub starts: the one a page showed last first, the others once it has
    * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long), and one a page asks to show meanwhile at once
-   * (noteShown, 0916). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
+   * (noteShown, 0917). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
    * the page waits for its own. Each is opening from now (openingWait).
    */
   private openShownFirst(shown: string | null): void {

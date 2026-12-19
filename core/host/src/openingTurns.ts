@@ -1,6 +1,6 @@
-// The hub's workspaces as it starts (0741, 0916): the one shown last first, the others together once it has opened, and
+// The hub's workspaces as it starts (0741, 0917): the one shown last first, the others together once it has opened, and
 // one a page asks to show at once, whatever it waited for. Opened one at a time, the others were each ready later, not
-// sooner (0916's measure: the host's one thread is as busy in the first seconds whatever their order).
+// sooner (0917's measure: the host's one thread is as busy in the first seconds whatever their order).
 
 /** The turns of the workspaces opening as the hub starts: each waits for its own before it opens. */
 export interface OpeningTurns {

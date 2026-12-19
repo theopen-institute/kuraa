@@ -230,7 +230,7 @@ export class WorkspaceTable {
 
   /**
    * Once workspace `id`'s host answers early, or it has opened, or could not, or is off the list: whichever first
-   * (0916: a request waiting for one that had not begun to open is answered as soon as it can be).
+   * (0917: a request waiting for one that had not begun to open is answered as soon as it can be).
    */
   whenEarly(id: string): Promise<void> {
     if (this.early.has(id)) return Promise.resolve();

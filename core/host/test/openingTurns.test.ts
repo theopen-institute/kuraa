@@ -10,7 +10,7 @@ function opening() {
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-describe('the workspaces opened as the hub starts, the one shown first (0741, 0916)', () => {
+describe('the workspaces opened as the hub starts, the one shown first (0741, 0917)', () => {
   /** Turns for a (shown), b and c, which have begun said in `began`. */
   function three(capMs = 60_000) {
     const a = opening();

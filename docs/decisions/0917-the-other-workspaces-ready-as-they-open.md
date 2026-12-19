@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0741, 0562]
 ---
-# 0916 · The other workspaces shown ready as they open
+# 0917 · The other workspaces shown ready as they open
 
 > Changes [0741](0741-the-workspace-shown-opened-first.md), whose hub kept a workspace chosen before the one shown had
 > opened waiting for it, and [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), whose workspaces' menu

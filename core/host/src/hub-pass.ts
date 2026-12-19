@@ -103,7 +103,7 @@ export class HubPass {
         req.once('end', () => done(Buffer.concat(parts)));
         req.once('close', () => done(Buffer.concat(parts)));
       });
-      // What it answers early (EARLY) handed on as soon as it does (0916: one asked for before it had begun to open).
+      // What it answers early (EARLY) handed on as soon as it does (0917: one asked for before it had begun to open).
       const ready = req.method === 'GET' && asked && EARLY.has(asked.pathname) ? Promise.race([opening, this.p.whenEarly(id)]) : opening;
       return void Promise.all([ready, body]).then(([, b]) => {
         if (!over && !res.destroyed) this.pass(heldRequest(req, b), res, id, path);

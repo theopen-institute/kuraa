@@ -51,7 +51,7 @@ describe('the workspaces menu', () => {
     expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects: 7% (3.2 MiB)' })).toBe('Downloading 7%, 3.2 MiB…');
     expect(copying({ step: 'copying', slowNetwork: false, copied: 'Resolving deltas:  80% (8/10)' })).toBe('Downloading resolving deltas 80%…');
     expect(copying({ step: 'opening', slowNetwork: false })).toBe('Opening…');
-    // Open, or merely opening as the host starts (0916): neither greyed nor marked.
+    // Open, or merely opening as the host starts (0917): neither greyed nor marked.
     for (const opening of [false, true]) {
       expect(item(undefined, opening)).not.toHaveProperty('pending');
       expect(item(undefined, opening)).not.toHaveProperty('status');

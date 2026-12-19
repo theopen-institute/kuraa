@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 140 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 158 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 159 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 56 records, 4 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 58 records
@@ -831,7 +831,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0939](0939-a-keys-first-claim-stands.md) | A key's first claim stands | done |
 | [0940](0940-a-checkpoint-is-its-signing-keys.md) | A checkpoint is its signing key's | done |
 | [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) | Junk kept out of the heads and of the members' share | done |
-| [0942](0942-a-handover-is-final.md) | A handover is final | done |
+| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md) |
+| [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done |
 
 ## Hosts, hubs and servers
 

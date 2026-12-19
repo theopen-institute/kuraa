@@ -141,6 +141,7 @@ export const peopleStrings = {
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s devices.`,
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
+    unsettledHandover: (since: string) => `Since ${since}, this device has not been shown the handover of this workspace it followed. If it stays so, join again with a new invite link.`,
     unsettledHelp: 'The owner’s devices put these changes in one order for everyone. Until they do, a late change from a device that was offline could come first.',
     /** 0745: something Kuraa writes by itself, made too often lately, held back. */
     writesHeld: (made: number, what: string) => `Kuraa wrote ${what} ${made} times in the last hour, so it is pausing. Your work is not affected.`,

@@ -181,7 +181,48 @@ describe('a handover is final (0942)', () => {
     const read = recordOrder(w.records, WS, w.genesis.id, undefined, other);
     expect(read.chain).toEqual([]);
     expect(read.waitingFor).toBe(`p:${other}`);
+    expect(read.lacksHandover).toBe(true);
     expect(nextCheckpoint(read)).toBeNull();
+    expect(w.read().lacksHandover).toBe(false);
+  });
+
+  // 0945: a handover placed by one checkpoint is final, so the owner's other device never places a stolen device's
+  // without the revocation of its key, where it holds one: placed with it, the handover counts for nothing.
+  it('a handover is not placed while its key’s revocation, naming a change not held yet, cannot be placed with it', () => {
+    const w = workspace();
+    const phone = device();
+    const mal = person();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
+    w.settle(w.laptop);
+    w.op(member(mal), w.laptop);
+    const handover = w.op({ t: 'owner', who: mal.id }, w.laptop);
+    // Ada's phone had seen a change this device has not got yet: its revocation waits, last in the tail.
+    const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing);
+    w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
+    w.settle(phone);
+    expect(w.read().placed.some((r) => r.subject === handover.id)).toBe(false);
+    expect(w.read().final).toEqual([]);
+    expect(nextCheckpoint(w.read())).toBeNull();
+    // The change comes: the revocation is placed where its maker stood, before the handover, which never counts.
+    w.records.push(record(unseen, w.laptop));
+    w.settle(phone);
+    expect(w.read().placed.some((r) => r.subject === handover.id)).toBe(true);
+    expect(w.read().final).toEqual([]);
+    expect(w.policy().owner).toBe(w.ada.id);
+  });
+
+  it('someone else’s revocation of the key holds no handover back', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.settle(w.laptop);
+    w.op(member(bo), w.laptop);
+    const handover = w.op({ t: 'owner', who: bo.id }, w.laptop);
+    w.records.push(signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.laptop.signing), person: bo.id, personKey: hex(bo.key), proof: sign(revokeKeyMessage(hex(w.laptop.signing)), bo.key, 'identity'), policyHeads: ['ee'.repeat(32)], at: at() }, bos.device));
+    w.settle(w.laptop);
+    expect(w.read().final).toEqual([handover.id]);
+    expect(w.policy().owner).toBe(bo.id);
   });
 });
 

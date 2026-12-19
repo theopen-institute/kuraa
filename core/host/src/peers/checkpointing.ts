@@ -27,6 +27,8 @@ export interface Settling {
   unmovedSince: number | null;
   /** A checkpoint places a record not held here (its key): the chain waits for it. */
   waitingFor: string | null;
+  /** What it waits for is the handover this device followed, which no chain held here includes (0945): joining again by a link mends it. */
+  lacksHandover?: boolean;
 }
 
 export interface CheckpointingContext {
@@ -183,7 +185,7 @@ export class Checkpointing {
   private note(read: SettledRecords): { read: SettledRecords; settling: Settling } {
     if (read.tail.length) this.tailSince ??= Date.now();
     else this.tailSince = null;
-    return { read, settling: { settled: read.placed.length + read.claims.length, of: read.placed.length + read.claims.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor } };
+    return { read, settling: { settled: read.placed.length + read.claims.length, of: read.placed.length + read.claims.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.lacksHandover ? { lacksHandover: true } : {}) } };
   }
 
   close(): void {

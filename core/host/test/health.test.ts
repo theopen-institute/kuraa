@@ -55,7 +55,7 @@ describe('records', () => {
     const more = [1, 2, 3, 4].map((h) => record('checkpoint', NOW - h * HOUR, { previous: 'b' }));
     const chain = [first, ...more].map((r) => ({ id: r.subject, previous: r.previous ?? null, placed: [], signers: [r.by] }));
     // Two operations placed, one waiting in the tail.
-    const settled = { order: [signs, ...ops], chain, owner: null, placed: ops.slice(0, 2), tail: ops.slice(2), settles: 1, tailWaitsFor: null, waitingFor: null };
+    const settled = { order: [signs, ...ops], chain, owner: null, placed: ops.slice(0, 2), claims: [], tail: ops.slice(2), settles: 1, tailWaitsFor: null, waitingFor: null };
     const h = recordsHealth([signs, ...ops, first, ...more], settled, 'w1', NOW);
     expect(h.order).toEqual({ records: 3, settled: 2 });
     expect(h.kinds.find((k) => k.kind === 'policy')).toMatchObject({ held: 3, inOrder: 2 });

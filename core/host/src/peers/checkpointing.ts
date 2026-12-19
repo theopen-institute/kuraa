@@ -16,7 +16,7 @@ export const WRITE_WAIT_MS: readonly [number, number] = [1000, 2500];
 
 /** How far the policy's order has settled here (0903): what Settings › This workspace and Health say of it. */
 export interface Settling {
-  /** Of the records the order places (operations, key revocations, secrets' marks), how many the chain places, of how many held. */
+  /** Of what the order places (operations, key revocations, secrets' marks, and whose each signing key is: 0933), how much the chain places, of how much held. */
   settled: number;
   of: number;
   /** Since when (ms) something has waited to be placed; null: nothing waits. */
@@ -143,7 +143,7 @@ export class Checkpointing {
   private note(read: SettledRecords): { read: SettledRecords; settling: Settling } {
     if (read.tail.length) this.tailSince ??= Date.now();
     else this.tailSince = null;
-    return { read, settling: { settled: read.placed.length, of: read.placed.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor } };
+    return { read, settling: { settled: read.placed.length + read.claims.length, of: read.placed.length + read.claims.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor } };
   }
 
   close(): void {

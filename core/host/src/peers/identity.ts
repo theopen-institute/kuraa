@@ -31,7 +31,7 @@ import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import { recordOrder, type SettledRecords } from './policyOrder.js';
@@ -314,15 +314,17 @@ export class Identity {
     // Worked out once for the same records (the policy is worked out from them): asked for at every hello.
     const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
-    const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
+    const policy = await this.policy(records);
+    const value = this.devicesBy(records, policy, ws?.id ?? '', this.orderOf(records, ws?.id ?? '', await this.pin()).claims);
     this.devicesMemo = { key, value };
     return value;
   }
 
   private devicesMemo: { key: string; value: DevicesInOut } | null = null;
 
-  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string): DevicesInOut {
-    return devicesFrom(this.whoUnder(records.filter((r) => r.workspace === workspace)), policy);
+  /** `claims`: those the order of these records places (orderOf), as the policy was worked out by. */
+  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, claims: readonly string[]): DevicesInOut {
+    return devicesFrom(this.whoUnder(records.filter((r) => r.workspace === workspace), claims), policy);
   }
 
   /**
@@ -334,10 +336,11 @@ export class Identity {
     const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
     // Under the genesis the link names (a workspace from before has none: it is founded again first, 0078).
     const pin = await this.pin();
-    const policy = policyInOrder(this.orderOf(records, workspace, pin).order, workspace, pin);
+    const read = this.orderOf(records, workspace, pin);
+    const policy = policyInOrder(read.order, workspace, pin);
     if (!policy.founded) return new Set();
     // `people`: people's devices only, not servers' (0099: a device joining takes its first copy from a person's).
-    return new Set([...this.devicesBy(records, policy, workspace).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
+    return new Set([...this.devicesBy(records, policy, workspace, read.claims).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
   }
 
   /**
@@ -370,8 +373,9 @@ export class Identity {
     const all = [...have, ...mine];
     // As policy() works it out: in the one order (recordOrder).
     const pin = await this.pin();
-    const policy = policyInOrder(this.orderOf(all, ws.id, pin).order, ws.id, pin);
-    if (!this.devicesBy(all, policy, ws.id).in.has(device)) return [];
+    const read = this.orderOf(all, ws.id, pin);
+    const policy = policyInOrder(read.order, ws.id, pin);
+    if (!this.devicesBy(all, policy, ws.id, read.claims).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
   }
@@ -434,8 +438,8 @@ export class Identity {
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
     const pin = await this.pin();
-    const policy = policyInOrder(this.orderOf(records, workspace, pin).order, workspace, pin);
-    return new Set(this.devicesBy(records, policy, workspace).in.keys());
+    const read = this.orderOf(records, workspace, pin);
+    return new Set(this.devicesBy(records, policyInOrder(read.order, workspace, pin), workspace, read.claims).in.keys());
   }
 
   /** Let go of the remotes of devices that are not in (0112): a server's (remotes.ts). */
@@ -525,20 +529,25 @@ export class Identity {
 
   /** Who is who, from the records (who.ts, whoOf): a key a person's by their statement for it as a device (0702). */
   private async who(list: MemberRecord[]): Promise<Who> {
-    return this.whoUnder(list);
+    const ws = await this.workspace();
+    return this.whoUnder(list, this.orderOf(list, ws?.id ?? '', await this.pin()).claims);
   }
 
-  /** Who is who, from the records (who.ts, whoOf); `devices` false: by every vouch, as before 0702 (keysOf). */
-  private whoUnder(list: MemberRecord[], devices = true): Who {
+  /**
+   * Who is who, from the records (who.ts, whoOf), a key several identities claim the one's whose claim the chain
+   * places first (`claims`, the order's: 0933; who.ts, standing); `devices` false: by every vouch, as before 0702 (keysOf).
+   */
+  private whoUnder(list: MemberRecord[], claims: readonly string[], devices = true): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
     const key = `${devices ? 'devices:' : ''}${this.listKey(list)}`;
-    if (this.whoMemo?.key === key) return this.whoMemo.value;
-    const value = whoOf(list, this.identities(list), devices);
-    this.whoMemo = { key, value };
+    if (this.whoMemo?.key === key && this.whoMemo.claims === claims) return this.whoMemo.value;
+    const value = whoOf(standing(list, claims), this.identities(list), devices);
+    this.whoMemo = { key, claims, value };
     return value;
   }
 
-  private whoMemo: { key: string; value: Who } | null = null;
+  /** By the records and the claims it was worked out from (the order's own list, the same while the records are). */
+  private whoMemo: { key: string; claims: readonly string[]; value: Who } | null = null;
 
   /** The signing key a device's commits are signed with, as it says (with that key's signature); null if it has not said. */
   async signingKeyOf(device: string): Promise<string | null> {
@@ -594,7 +603,7 @@ export class Identity {
     // device names it (0708), never as the device says.
     // Those vouched for the old way too, not stated: counting for nothing since a fresh start (0712) until their person
     // confirms them, so listed for that.
-    const before = this.whoUnder(list, false);
+    const before = this.whoUnder(list, (await this.settled()).claims, false);
     for (const who of [w, before]) for (const [key, p] of who.personOf) {
       if (p.key !== person || keys.has(key)) continue;
       const stated = w.personOf.get(key)?.key === person;

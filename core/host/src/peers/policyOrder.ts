@@ -1,10 +1,11 @@
 // The policy's records in one order (0504, 0903): which records the order holds, and the order every device reads them
 // in: who is who first, then what the chain of checkpoints places (checkpoints.ts), then what is held and not placed
 // yet. Pure: the same records give every device the same order, and the same policy from it (who.ts, policyInOrder).
-import { identitiesOf, personOfKey, policyInOrder, revocationsCounting, whoOf, type Who } from './who.js';
+import { claimants, identitiesOf, personOfKey, policyInOrder, revocationsCounting, standing, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
+import type { IdentityState } from './kel.js';
 import { linearOrder } from './judging.js';
-import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { latestEach } from './recordIndex.js';
 
@@ -38,7 +39,15 @@ export interface SettledRecords {
   chain: Checkpoint[];
   /** The records the chain places, in its order: settled. */
   placed: MemberRecord[];
-  /** The records of the placed kinds held and not placed, in the order the next checkpoint would place them. */
+  /**
+   * The claims on signing keys the chain places (0933; records.ts, claimKey), in its order: of several identities'
+   * on one key, the first stands, and the others' statements for it are not in `order` (who.ts, standing).
+   */
+  claims: string[];
+  /**
+   * What is held and not placed, in the order the next checkpoint would place it: a statement for each claim on a
+   * signing key not placed, as they came here, then the records of the placed kinds.
+   */
   tail: MemberRecord[];
   /**
    * How many of the tail a checkpoint may place now: those before the first that names a record not held here (an
@@ -71,12 +80,16 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), signingKeyOf(mine)) : { chain: [], owner: null, placed: [], waitingFor: null };
-  return { ...arrange(mine, read.placed), chain: read.chain, owner: read.owner, placed: read.placed, waitingFor: read.waitingFor };
+  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), signingKeyOf(mine)) : { chain: [], owner: null, placed: [], claims: [], waitingFor: null };
+  return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, waitingFor: read.waitingFor };
 }
 
-/** The records in the one order, `placed` settled in its order (recordOrder, after reading the chain), and the tail. */
-function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledRecords, 'order' | 'tail' | 'settles' | 'tailWaitsFor'> {
+/**
+ * The records in the one order, `placed` settled in its order (recordOrder, after reading the chain), and the tail.
+ * Of several identities' claims on one signing key, only the first of `claims` is in the order (who.ts, standing).
+ */
+function arrange(all: MemberRecord[], placed: MemberRecord[], claims: readonly string[]): Pick<SettledRecords, 'order' | 'tail' | 'settles' | 'tailWaitsFor'> {
+  const mine = standing(all, claims);
   const placedKeys = new Set(placed.map(recordKey));
   const rest = mine.filter((r) => !placedKeys.has(recordKey(r)));
   const placedOps = placed.filter((r) => r.kind === 'policy');
@@ -124,9 +137,19 @@ function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledReco
     const at = Math.max(-1, ...r.policyHeads.map((h) => place.get(h)! - placedOps.length));
     afterOp.set(at, [...(afterOp.get(at) ?? []), r]);
   }
-  const tail = [...marksFirst, ...(afterOp.get(-1) ?? [])];
-  linear.forEach((r, i) => tail.push(r, ...(afterOp.get(i) ?? [])));
-  tail.push(...saidNone, ...waiting);
+  const records = [...marksFirst, ...(afterOp.get(-1) ?? [])];
+  linear.forEach((r, i) => records.push(r, ...(afterOp.get(i) ?? [])));
+  records.push(...saidNone, ...waiting);
+  // The claims on signing keys not placed (0933), each by a statement that makes it, as they came here: first, so the
+  // owner's device places whose a key is before what the key signed.
+  const claimed = new Set(claims);
+  const unclaimed: MemberRecord[] = [];
+  for (const r of rest) {
+    if (r.kind !== 'vouch' || claimed.has(claimKey(r))) continue;
+    claimed.add(claimKey(r));
+    unclaimed.push(r);
+  }
+  const tail = [...unclaimed, ...records];
   const first = tail.findIndex((r) => waits.has(r));
   const settles = first < 0 ? tail.length : first;
   // An identity's changes that leave keys behind: after the last operation its own revocations of those keys had seen.
@@ -146,7 +169,7 @@ function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledReco
   }
   const moved = new Set([...leaving.values()].flatMap((l) => l.changes));
   const out = [...rest.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key' && r.kind !== 'rekey' && !moved.has(r)), ...(after.get(-1) ?? [])];
-  for (const r of [...placed, ...tail]) {
+  for (const r of [...placed, ...records]) {
     out.push(r);
     if (r.kind === 'policy') out.push(...(after.get(place.get(r.subject)!) ?? []));
   }
@@ -160,16 +183,33 @@ function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledReco
  * key is, as `records` say; whether they say it is cut; whether a revocation is its key's own person's.
  */
 function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
+  let ids: Map<string, IdentityState> | undefined;
   let who: Who | undefined;
   let counting: Set<MemberRecord> | undefined;
-  const w = () => (who ??= whoOf(mine, identitiesOf(mine)));
+  let claimed: Map<string, Set<string>> | undefined;
+  const identities = () => (ids ??= identitiesOf(mine));
+  const by = (key: string) => (claimed ??= claimants(mine)).get(key);
+  // Who is who by one identity's claim on a key alone (0933): whose device writes a checkpoint is its own identity's to
+  // say, so a second identity's claim on the owner's key (whoever holds it can make one) ends no checkpoint it wrote,
+  // and reading the chain waits on no order of claims, which the chain itself gives. A key one identity claims: as the
+  // records say.
+  const views = new Map<string, Who>();
+  const view = (key: string, person: string): Who => {
+    if ((by(key)?.size ?? 0) < 2) return (who ??= whoOf(mine, identities()));
+    const k = `${person}\0${key}`;
+    let w = views.get(k);
+    if (!w) views.set(k, (w = whoOf(mine.filter((r) => (r.kind === 'vouch' || r.kind === 'revoke-key' ? r.subject === key && r.person === person : r.kind === 'policy' && r.signer === key)), identities())));
+    return w;
+  };
+  const holds = (key: string, person: string) => personOfKey(view(key, person), key) === person;
   const unplaced = mine.filter((r) => !PLACED_KINDS.has(r.kind));
   return {
-    policy: (placed) => policyInOrder(arrange([...unplaced, ...placed], placed).order, workspace, pin),
-    personOf: (key) => personOfKey(w(), key),
-    cut: (key) => !w().personOf.has(key) && w().cut.has(key),
+    policy: (placed, claims) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin),
+    holds,
+    cut: (key) => [...(by(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
+    contested: (claim) => (by(claimOf(claim)?.key ?? '')?.size ?? 0) > 1,
     // A revocation by the person whose the key is, or was, that counts by their identity's log: no one else's (0931).
-    revokes: (r) => (counting ??= new Set(revocationsCounting(mine, identitiesOf(mine)))).has(r) && personOfKey(w(), r.subject) === r.person,
+    revokes: (r) => (counting ??= new Set(revocationsCounting(mine, identities()))).has(r) && holds(r.subject, r.person!),
   };
 }
 

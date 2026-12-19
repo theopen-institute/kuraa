@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 447 left for later, in 368 records.
+339 not decided and 446 left for later, in 369 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -2113,7 +2113,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0929-the-policy-read-checked.md#later)):
 
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
-- A key vouched for by a second identity (only whoever holds the device key could) is no one's, for the whole history: the first person's past word erased, and a revocation of it cuts nothing, since a cut needs one person.
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
 - leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later recovery keep it (0801): such a recovery's changes go last for good.
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving later is never followed.
@@ -2132,7 +2131,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
 - A checkpoint that names its signing key and is signed by it (finding 6).
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their handover count for nothing.
-- An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's Later).
+
+### [0933](0933-a-keys-first-claim-stands.md) A key's first claim stands
+
+*Not decided* ([Not decided](0933-a-keys-first-claim-stands.md#not-decided)):
+
+- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+
+*Later* ([Later](0933-a-keys-first-claim-stands.md#later)):
+
+- The owner's device writing by the chain's own word of whose its key is (`holds`), so it places its own claim where a second one came before any was placed.
 
 ## Hosts, hubs and servers
 

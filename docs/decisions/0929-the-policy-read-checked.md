@@ -87,7 +87,9 @@ gate.ts, kel.ts, the carries) found, besides:
   its own; "left behind" alone has three definitions (leavingBehind, policyInOrder's marks, droppedKeys).
 - A key vouched for by a second identity (only whoever holds the device key could) is no one's, for the whole history:
   the first person's past word erased, and a revocation of it cuts nothing, since a cut needs one person. Its first
-  person's word should stand, the second claim cutting it, placed last.
+  person's word should stand, the second claim cutting it, placed last. *Done in
+  [0933](0933-a-keys-first-claim-stands.md): the first claim the chain places stands, a later one counting for
+  nothing.*
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so
   its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the gate's rule.
 - leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later

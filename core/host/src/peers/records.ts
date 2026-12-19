@@ -286,6 +286,17 @@ export function recordKey(r: MemberRecord): string {
   return `s:${r.sig}`;
 }
 
+/**
+ * An identity's claim on a signing key (0933), as a checkpoint places it: the claim, not the statement that makes it,
+ * as a later statement of the same key by the same identity replaces the one before in the store (saidLater).
+ */
+export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject'>): string => `c:${r.person}${r.subject}`;
+
+/** The identity and the signing key a claim's key names (claimKey); null: no claim's key. */
+export function claimOf(key: string): { person: string; key: string } | null {
+  return /^c:[0-9a-f]{128}$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66) } : null;
+}
+
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
 export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
@@ -303,8 +314,11 @@ const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
 export const MOST_PLACED = 500;
-/** A record's key as a checkpoint places it (recordKey): an operation by its hash, another record by its signature. */
-const placedKey = z.string().regex(/^[ps]:[0-9a-f]{64,128}$/);
+/**
+ * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
+ * identity's claim on a signing key by the two (claimKey, 0933).
+ */
+const placedKey = z.string().regex(/^(?:[ps]:[0-9a-f]{64,128}|c:[0-9a-f]{128})$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.

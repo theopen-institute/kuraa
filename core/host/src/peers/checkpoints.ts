@@ -1,6 +1,7 @@
 // The policy's order settled by checkpoints (0903): records of kind `checkpoint`, each naming the one before it (none:
 // the first) and the records it places after it, in order: the policy's operations, key revocations and the marks that
-// a secret was made (PLACED_KINDS). The chain of checkpoints is the settled order; after it, what is held and not
+// a secret was made (PLACED_KINDS), and each identity's claim on a signing key (0933: claimKey; of several identities'
+// on one key, the first placed stands). The chain of checkpoints is the settled order; after it, what is held and not
 // placed (policyOrder.ts, recordOrder). Who may write one: a device of the owner's, as the policy stands at the end of
 // the checkpoint before it (the first: as it stands over its own places, which begin with the genesis), whose key no
 // revocation placed before it has cut (one that is the key's own person's and counts: any identity can sign one naming
@@ -12,7 +13,7 @@
 // (checkpointing.ts); every device reads, and every device holding the same records reads the same order.
 import { hashing } from '../base/crypto.js';
 import type { Policy } from './policy.js';
-import { MOST_PLACED, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import { MOST_PLACED, claimKey, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 
 /** The kinds a checkpoint places (by recordKey): operations and key revocations. TRANSITION(0916, until 0.36): secrets' marks from before (0517), placed still. */
 export const PLACED_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'revoke-key', 'rekey']);
@@ -54,9 +55,17 @@ export function checkpointsOf(records: readonly MemberRecord[], workspace: strin
  * key is; and whether the records say it is cut (revoked or left behind: a branch built by it loses, compare).
  */
 export interface ChainJudge {
-  policy(placed: MemberRecord[]): Policy;
-  personOf(key: string): string | null;
+  /** The policy over the records a chain places, its keys' claims standing as it places them (`claims`, in its order). */
+  policy(placed: MemberRecord[], claims: string[]): Policy;
+  /**
+   * Whether a signing key is this person's, or was, by their own identity's statement for it, whatever other identity
+   * claims it too (0933): the owner's device writes for the owner, and only the owner's identity makes it one.
+   */
+  holds(key: string, person: string): boolean;
+  /** Whether the key was an identity's and is no longer (revoked, or left behind), by that identity's word. */
   cut(key: string): boolean;
+  /** Whether more than one identity claims the key a claim names (its key, claimKey): placed, it may change the policy. */
+  contested(claim: string): boolean;
   /**
    * Whether a revocation is its key's own person's word and counts (0931): only such a one, placed, stops the key
    * writing checkpoints. Any identity's key signs a revocation naming any key, and a member's device passes it on.
@@ -71,6 +80,8 @@ export interface Chain {
   owner: string | null;
   /** The records it places, in its order. */
   placed: MemberRecord[];
+  /** The claims on signing keys it places (claimKey), in its order: of several identities' on one key, the first stands (who.ts, standing). */
+  claims: string[];
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends before it until it comes. */
   waitingFor: string | null;
 }
@@ -89,30 +100,32 @@ const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r
  * no revocation of its own person's placed before it (judge.revokes) nor dropped in that policy, and it places
  * something, nothing placed already. The policy is judged again only after a checkpoint placing what could change the
  * owner, or drops a key. `signingKeyOf`: a device's signing key, as its latest `signs`
- * says (whose device it is: judge.personOf; whether revoked: judge.cut).
+ * says (whose device it is: judge.holds; whether revoked: judge.cut). A claim it places (0933) waits for no record.
  */
 export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge, signingKeyOf: (device: string) => string | null): Chain {
   const byPrevious = new Map<string | null, Checkpoint[]>();
   for (const c of checkpoints) byPrevious.set(c.previous, [...(byPrevious.get(c.previous) ?? []), c]);
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; cuts: MemberRecord[]; before: Step | null; depth: number; after: Policy | null }
-  const placedOf = (s: Step | null): MemberRecord[] => {
-    const parts: MemberRecord[][] = [];
-    for (let at = s; at; at = at.before) parts.push(at.records);
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; before: Step | null; depth: number; after: Policy | null }
+  const along = <T>(s: Step | null, of: (s: Step) => T[]): T[] => {
+    const parts: T[][] = [];
+    for (let at = s; at; at = at.before) parts.push(of(at));
     return parts.reverse().flat();
   };
-  const judged = (s: Step) => (s.after ??= judge.policy(placedOf(s)));
+  const placedOf = (s: Step | null) => along(s, (at) => at.records);
+  const claimsOf = (s: Step | null) => along(s, (at) => at.claims);
+  const judged = (s: Step) => (s.after ??= judge.policy(placedOf(s), claimsOf(s)));
   // What the path walked so far has placed, and the signing keys its revocations have cut (each as often as cut).
   const onPath = new Set<string>();
   const cutOnPath = new Map<string, number>();
   const mayWrite = (c: Checkpoint, policy: Policy) => !!policy.owner && c.signers.some((d) => {
     const k = signingKeyOf(d);
-    return !!k && judge.personOf(k) === policy.owner && !cutOnPath.has(k) && !policy.out.keys.has(k);
+    return !!k && judge.holds(k, policy.owner!) && !cutOnPath.has(k) && !policy.out.keys.has(k);
   });
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], cuts: [], before: null, depth: 0, after: null };
+  const root: Step = { c: null, records: [], claims: [], cuts: [], before: null, depth: 0, after: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -131,19 +144,22 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const step = top.step;
     // Nothing placed, or a record placed already on this path: no checkpoint.
     if (!c.placed.length || c.placed.some((k) => onPath.has(k))) continue;
-    const records = c.placed.map((k) => held.get(k));
-    const missing = c.placed.find((k, i) => !records[i]);
+    // A claim waits for no record (0933): it places the claim, whichever statement makes it here, now or later.
+    const claims = c.placed.filter((k) => k.startsWith('c:'));
+    const keys = c.placed.filter((k) => !k.startsWith('c:'));
+    const records = keys.map((k) => held.get(k));
+    const missing = keys.find((k, i) => !records[i]);
     if (missing !== undefined) {
       ends.push({ step, waitingFor: missing });
       top.went = true;
       continue;
     }
     const placed = records as MemberRecord[];
-    const next: Step = { c, records: placed, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), before: step, depth: step.depth + 1, after: null };
+    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), before: step, depth: step.depth + 1, after: null };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
     if (!mayWrite(c, step.c ? judged(step) : judged(next))) continue;
-    // The same policy after it as before, unless it places what could change who may write.
-    if (step.c && !next.records.some(changesWriter)) next.after = step.after;
+    // The same policy after it as before, unless it places what could change who may write, or whose a key is.
+    if (step.c && !next.records.some(changesWriter) && !claims.some((k) => judge.contested(k))) next.after = step.after;
     top.went = true;
     for (const k of c.placed) onPath.add(k);
     for (const r of next.cuts) cutOnPath.set(r.subject, (cutOnPath.get(r.subject) ?? 0) + 1);
@@ -172,7 +188,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   };
   ends.sort((a, b) => compare(a.step, b.step));
   const best = ends[0] ?? { step: root, waitingFor: null };
-  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), waitingFor: best.waitingFor };
+  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), claims: claimsOf(best.step), waitingFor: best.waitingFor };
 }
 
 function compareIds(a: string[], b: string[]): number {
@@ -197,5 +213,8 @@ export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: reado
   const settles = Math.min(read.settles ?? read.tail.length, MOST_PLACED);
   if (read.waitingFor || !settles) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  return { previous: last?.id ?? null, placed: read.tail.slice(0, settles).map(recordKey) };
+  return { previous: last?.id ?? null, placed: read.tail.slice(0, settles).map(placeKey) };
 }
+
+/** What a checkpoint places a record of the tail by: an identity's statement for a key by its claim (claimKey, 0933), another by its key. */
+export const placeKey = (r: MemberRecord): string => (r.kind === 'vouch' ? claimKey(r) : recordKey(r));

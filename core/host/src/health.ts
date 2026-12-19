@@ -145,7 +145,7 @@ export function recordsHealth(all: readonly MemberRecord[], settled: SettledReco
     lastDay,
     weekBefore,
     kinds: [...kinds.values()].sort((a, b) => b.held - a.held || a.kind.localeCompare(b.kind)),
-    order: settled?.chain.length ? { records: settled.placed.length + settled.tail.length, settled: settled.placed.length } : null,
+    order: settled?.chain.length ? { records: settled.placed.length + settled.claims.length + settled.tail.length, settled: settled.placed.length + settled.claims.length } : null,
     checkpoints: {
       first: checkpoints.length ? Math.min(...checkpoints.map((r) => r.at)) : null,
       count: checkpoints.length,

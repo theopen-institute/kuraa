@@ -61,6 +61,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    revoked by a device of its own person counts only where that device had seen what it signed
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
+   The chain places whose each signing key is too ([0933](../decisions/0933-a-keys-first-claim-stands.md)): of
+   several identities' claims on one key (only whoever holds it can make a second), the first placed stands, and
+   the key is that identity's, or was, whatever is stated for it later; where none is placed yet, it is no one's.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
    who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
    revocation right after the last operation its maker had seen (`policyHeads`). The workspace's secret rides in

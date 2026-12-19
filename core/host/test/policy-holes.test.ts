@@ -4,7 +4,7 @@
 // where an admin of the workspace made it, for its own group where an admin of that group did.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
@@ -108,22 +108,6 @@ describe('holes still open (0931, Later)', () => {
     expect(w.read().chain).toHaveLength(2);
   });
 
-  it.fails('someone taken out, stating their old key under a second identity, takes out no one they let in', () => {
-    const w = workspace();
-    const bo = person();
-    const bos = device();
-    w.records.push(...who(bo, bos));
-    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
-    const cy = person();
-    w.op(member(cy), bos);
-    w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
-    w.settle(w.laptop);
-    expect(w.policy().role(cy.id)).toBe('member');
-    const second = person();
-    w.records.push(...events(second, bos), statement(bos, second));
-    expect(w.policy().role(cy.id)).toBe('member');
-  });
-
   it.fails('keys that are no one’s do not use up the share the members have together', () => {
     const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
     const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
@@ -144,6 +128,96 @@ describe('holes still open (0931, Later)', () => {
     const space = makeOp(WS, newSpace(WS, bo.id, [bo.id]), tips, bo.key);
     const p = evaluate([genesis, ...junk, space], { workspace: WS, pin: genesis.id, personOf });
     expect(p.counted.has(space.id)).toBe(true);
+  });
+});
+
+describe('a key’s first claim stands (0933)', () => {
+  it('someone taken out, stating their old key under a second identity, takes out no one they let in', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    const cy = person();
+    w.op(member(cy), bos);
+    w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
+    // The owner's device places whose each key is, with the rest.
+    expect(w.settle(w.laptop)!.placed).toContain(claimKey({ person: bo.id, subject: hex(bos.signing) }));
+    expect(w.read().tail).toEqual([]);
+    expect(w.policy().role(cy.id)).toBe('member');
+    const second = person();
+    const claim = statement(bos, second);
+    w.records.push(...events(second, bos), claim);
+    expect(w.policy().role(cy.id)).toBe('member');
+    // Its statement is not in the order, and nothing of it waits to be placed.
+    expect(w.read().order).not.toContain(claim);
+    expect(w.read().tail).toEqual([]);
+  });
+
+  it('a second identity’s claim on the owner’s key ends no checkpoint it wrote, and nothing it signed', () => {
+    const w = workspace();
+    const cy = person();
+    w.op(member(cy), w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    const second = person();
+    w.records.push(...events(second, w.laptop), statement(w.laptop, second));
+    expect(w.read().chain).toHaveLength(2);
+    expect(w.policy().owner).toBe(w.ada.id);
+    expect(w.policy().role(cy.id)).toBe('member');
+    // And the owner's device goes on settling.
+    w.op(member(person()), w.laptop);
+    expect(w.settle(w.laptop)).not.toBeNull();
+    expect(w.read().chain).toHaveLength(3);
+  });
+
+  it('a claim placed stands though its statement is replaced by a later one of the same identity', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    const cy = person();
+    w.op(member(cy), bos);
+    w.settle(w.laptop);
+    // As the store keeps it: the later statement in the earlier one's place.
+    const at = w.records.findIndex((r) => r.kind === 'vouch' && r.person === bo.id);
+    w.records[at] = statement(bos, bo);
+    const second = person();
+    w.records.push(...events(second, bos), statement(bos, second));
+    expect(w.read().chain).toHaveLength(1);
+    expect(w.read().tail).toEqual([]);
+    expect(w.policy().role(cy.id)).toBe('member');
+  });
+
+  it('where the chain places neither claim, the key is no one’s, until the owner’s device places them as they came', () => {
+    const w = workspace();
+    w.settle(w.laptop);
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    const cy = person();
+    w.op(member(cy), bos);
+    const second = person();
+    w.records.push(...events(second, bos), statement(bos, second));
+    expect(w.policy().role(cy.id)).toBeNull();
+    w.settle(w.laptop);
+    expect(w.policy().role(cy.id)).toBe('member');
+  });
+
+  it('a checkpoint placing a claim counts on a device that holds no statement for it yet', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op(member(bo), w.laptop);
+    w.settle(w.laptop);
+    const without = w.records.filter((r) => !(r.kind === 'vouch' && r.person === bo.id));
+    const read = recordOrder(without, WS, w.genesis.id);
+    expect(read.chain).toHaveLength(1);
+    expect(read.waitingFor).toBeNull();
   });
 });
 

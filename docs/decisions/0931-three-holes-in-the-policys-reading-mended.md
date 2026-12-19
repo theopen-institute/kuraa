@@ -75,4 +75,6 @@ On this Mac's workspaces, read with this and with main: no difference.
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their
   handover count for nothing. The owner's to settle.
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's
-  *Later*). The owner's to settle, for the operations from before 0.34 that name no one.
+  *Later*). The owner's to settle, for the operations from before 0.34 that name no one. *Done in
+  [0933](0933-a-keys-first-claim-stands.md): the owner chose the checkpoints placing each claim, the first standing,
+  which covers those operations too.*

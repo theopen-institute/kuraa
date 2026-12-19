@@ -64,7 +64,12 @@ whose own floors (27, 30) are under it now.
    claim's genesis foreseen from the state it will have (`genesisOf`), which `Founding` carries.
 3. *Built.* **The carry** (`carries/genesis-from-start.ts`): where the pin kept names a genesis of the old form and a
    start from it is on record that its devices followed, by 0712's rule, the pin moved to that start; needed no more
-   where none is followed, which the log says, with why.
+   where none is followed, which the log says, with why. *Built after 0.34.0:* the same in your settings' store
+   (`carries/settings-genesis-from-start.ts`, scope settings, listed before `settings-sealed`). The store is a workspace
+   judged as any (0830) and 0.34.0 carried workspaces alone: a computer of yours read its settings from the old genesis,
+   its owner alone, turned away the servers it had handed them to ("the link was used, or revoked", every 30 s on
+   kuraa.theopen.institute), and `settings-sealed`, reading them as never sealed, sealed them again (a `sealed` from the
+   old genesis, which the moved pin passes over).
 4. *Built.* **People and Health say nothing of waiting**: the four waiting states, Begin again…, Health's line and the route's
    `waiting` gone; a claim's dialog says there is no owner where there is no policy.
 5. *Built.* **The protocol floor** at 31, held in sealed workspaces too, with the wiki's Policy, Policy in full and Working together pages said anew.

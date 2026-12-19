@@ -7,10 +7,9 @@
 // maker had seen (its parents), so they form a graph that every device holds
 // alike. Each is signed by the signing key of a person (the identity that
 // vouched for that key is who made it), and checked against the policy as the
-// operations before it in one order left it: the workspace's base's (0504), and
-// after it what has come that is not in it yet, or where there is no base all of
-// them, parents first, then by hash (linearOrder). So every device holding the
-// same order reaches the same policy, whatever order the operations arrived in.
+// operations before it in one order left it: what the chain of the owner's checkpoints places (0903), and after it
+// what has come that is not placed yet, parents first, then by hash (policyOrder.ts). So every device holding the
+// same records reaches the same policy, whatever order they arrived in.
 //
 // - genesis: the first, carrying the policy as its founder signs it (0915: its owner, groups, permissions, spaces,
 //   servers, keys dropped, publications, sealed or not), from which every device judges what follows by one set of
@@ -25,8 +24,9 @@
 //   workspace let in by the link (`admit`, in the join's past): that device
 //   checked, by its clock, that the link had not expired, so the policy needs
 //   none.
-// - unlink: an invite link lets no one in any more: no join by it counts but
-//   those in the unlink's past. An admin of the link's group's to make.
+// - unlink: an invite link lets no one in any more: no join by it counts after it in the order. An admin of the
+//   workspace's shuts it for every group, whatever group the unlink names; an admin of one group's, for that group
+//   (0931).
 //
 // - rule: who may change what (0066, step 3): a path (the whole workspace `''`,
 //   a folder `dir/`, or a file) and who may write there: people, groups
@@ -254,6 +254,8 @@ export interface PolicyParts {
   passedOver?: Map<string, PassedOver>;
   /** Invite links unlinked: they let no one in. */
   unlinked?: Set<string>;
+  /** Invite links unlinked for one group by an admin of it alone, as `<link> <group>` (0931). */
+  unlinkedIn?: Set<string>;
   /** The workspace it is of: what private paths are hashed with. */
   workspace?: string;
   /** Servers in the workspace (0099): their signing keys. */
@@ -286,7 +288,12 @@ export class Policy {
   readonly judged: string[];
   readonly counted: Set<string>;
   readonly passedOver: Map<string, PassedOver>;
+  /**
+   * Invite links an admin of the workspace unlinked: they let no one in, into any group (0931). One unlinked by an
+   * admin of a group alone lets no one into that group: `unlinks`.
+   */
   readonly unlinked: Set<string>;
+  private readonly unlinkedIn: Set<string>;
   readonly workspace: string;
   readonly servers: Set<string>;
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
@@ -319,6 +326,7 @@ export class Policy {
     this.passedOver = p.passedOver ?? new Map();
     this.counted = p.counted ?? new Set(p.applied);
     this.unlinked = p.unlinked ?? new Set();
+    this.unlinkedIn = p.unlinkedIn ?? new Set();
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
     this.sealed = p.sealed === true;
@@ -343,6 +351,14 @@ export class Policy {
       case 'merge': case 'relay': case 'exposed': return server;
       case 'wholeCopy': return server && !this.sealed;
     }
+  }
+
+  /**
+   * Whether an invite link lets no one into a group any more (0931): unlinked by an admin of the workspace, whatever
+   * group the unlink named, or by an admin of that group for it. What judging refuses a join by.
+   */
+  unlinks(link: string, group: string): boolean {
+    return this.unlinked.has(link) || this.unlinkedIn.has(`${link} ${group}`);
   }
 
   /** Whether a key is a server's in the workspace (0099): in as itself, no person's. */

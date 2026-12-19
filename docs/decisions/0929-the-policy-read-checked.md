@@ -5,6 +5,10 @@ changes: [0744, 0801, 0903, 0918]
 ---
 # 0929 · The policy's reading checked
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0931](0931-three-holes-in-the-policys-reading-mended.md).
+<!-- /made -->
+
 > Changes [0744](0744-a-workspaces-health-in-settings-workspace.md), whose Health says a reading changed by an update;
 > [0801](0801-the-identity-played-on-several-devices.md), whose kept key now has its word back from the recovery keeping it;
 > [0903](0903-the-policy-settled-by-checkpoints.md), whose chain is read by the order's own judge and whose

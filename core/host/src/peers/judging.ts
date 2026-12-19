@@ -135,7 +135,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
-    unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
+    unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
   });
 }
@@ -198,7 +198,7 @@ interface State {
   applied: string[];
   /** Signing keys dropped (0072), each its cut (cuts.ts): the commits it signed that still count. */
   dropped: Map<string, Cut>;
-  /** Invite links unlinked, as `<link> <group>`. */
+  /** Invite links unlinked: as `<link> <group>` by an admin of that group, as `<link>` alone by an admin of the workspace, for every group (0931). */
   unlinked: Set<string>;
   /** Whom a device in the workspace let in by a link, as `<link> <signing key>`. */
   admitted: Set<string>;
@@ -341,7 +341,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
     }
     case 'join': {
       // Not by a link unlinked before it.
-      if (s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
+      if (s.unlinked.has(op.link) || s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
       if (!grantOf(e, env)) return 'badLink';
       // Granted by a key dropped before it (0072; 0702, M12): no link of its admits anyone now.
       if (s.dropped.has(op.granter)) return 'droppedKey';
@@ -559,7 +559,9 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       s.servers.delete(op.key);
       return true;
     case 'unlink':
-      s.unlinked.add(`${op.link} ${op.group}`);
+      // An admin of the workspace's shuts the link whatever group it names (0931): the group says only who may, and a
+      // device unlinking a link it did not make can only guess it.
+      s.unlinked.add(ws.get(by) === 'admin' ? op.link : `${op.link} ${op.group}`);
       return true;
     case 'admit': {
       const at = `${op.link} ${op.key}`;

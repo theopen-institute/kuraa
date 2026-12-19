@@ -3,7 +3,9 @@
 // a secret was made (PLACED_KINDS). The chain of checkpoints is the settled order; after it, what is held and not
 // placed (policyOrder.ts, recordOrder). Who may write one: a device of the owner's, as the policy stands at the end of
 // the checkpoint before it (the first: as it stands over its own places, which begin with the genesis), whose key no
-// revocation placed before it has cut; one placing a record placed already, or none, counts for nothing. At a fork,
+// revocation placed before it has cut (one that is the key's own person's and counts: any identity can sign one naming
+// any key, 0931) and no operation placed before it has dropped; one placing a record placed already, or none, counts
+// for nothing. At a fork,
 // first the branch with no checkpoint by a key since revoked (a stolen device of the owner's, revoked, cannot build a
 // chain of its own beside the one that places its revocation), then the longer chain, then the least ID. A checkpoint
 // placing a record this device does not hold ends the chain here until it comes. Only the owner's devices write
@@ -55,6 +57,11 @@ export interface ChainJudge {
   policy(placed: MemberRecord[]): Policy;
   personOf(key: string): string | null;
   cut(key: string): boolean;
+  /**
+   * Whether a revocation is its key's own person's word and counts (0931): only such a one, placed, stops the key
+   * writing checkpoints. Any identity's key signs a revocation naming any key, and a member's device passes it on.
+   */
+  revokes(r: MemberRecord): boolean;
 }
 
 export interface Chain {
@@ -68,23 +75,27 @@ export interface Chain {
   waitingFor: string | null;
 }
 
-/** Whether an operation placed could change who owns the workspace (the policy judged again after it: readChain). */
-const changesOwner = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner');
+/**
+ * Whether an operation placed could change who may write the next checkpoint (the policy judged again after it:
+ * readChain): who owns the workspace, or a key dropped (0931).
+ */
+const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner' || r.op?.t === 'drop');
 
 /**
  * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): the longest valid chain from
  * the start, of two as long the one whose first differing checkpoint has the least ID, a branch built by a device
  * since revoked losing to one that is not (compare). A checkpoint counts only where one of its makers was the owner's
  * device as the policy stood at the end of the one before it (the first: over its own places), its signing key cut by
- * no revocation placed before it, and it places something, nothing placed already. The policy is judged again only
- * after a checkpoint placing what could change the owner. `signingKeyOf`: a device's signing key, as its latest `signs`
+ * no revocation of its own person's placed before it (judge.revokes) nor dropped in that policy, and it places
+ * something, nothing placed already. The policy is judged again only after a checkpoint placing what could change the
+ * owner, or drops a key. `signingKeyOf`: a device's signing key, as its latest `signs`
  * says (whose device it is: judge.personOf; whether revoked: judge.cut).
  */
 export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge, signingKeyOf: (device: string) => string | null): Chain {
   const byPrevious = new Map<string | null, Checkpoint[]>();
   for (const c of checkpoints) byPrevious.set(c.previous, [...(byPrevious.get(c.previous) ?? []), c]);
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; before: Step | null; depth: number; after: Policy | null }
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; cuts: MemberRecord[]; before: Step | null; depth: number; after: Policy | null }
   const placedOf = (s: Step | null): MemberRecord[] => {
     const parts: MemberRecord[][] = [];
     for (let at = s; at; at = at.before) parts.push(at.records);
@@ -96,12 +107,12 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const cutOnPath = new Map<string, number>();
   const mayWrite = (c: Checkpoint, policy: Policy) => !!policy.owner && c.signers.some((d) => {
     const k = signingKeyOf(d);
-    return !!k && judge.personOf(k) === policy.owner && !cutOnPath.has(k);
+    return !!k && judge.personOf(k) === policy.owner && !cutOnPath.has(k) && !policy.out.keys.has(k);
   });
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], before: null, depth: 0, after: null };
+  const root: Step = { c: null, records: [], cuts: [], before: null, depth: 0, after: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -109,8 +120,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       if (!top.went) ends.push({ step: top.step, waitingFor: null });
       frames.pop();
       for (const k of top.step.c?.placed ?? []) onPath.delete(k);
-      for (const r of top.step.records) {
-        if (r.kind !== 'revoke-key') continue;
+      for (const r of top.step.cuts) {
         const n = (cutOnPath.get(r.subject) ?? 1) - 1;
         if (n) cutOnPath.set(r.subject, n);
         else cutOnPath.delete(r.subject);
@@ -128,14 +138,15 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       top.went = true;
       continue;
     }
-    const next: Step = { c, records: records as MemberRecord[], before: step, depth: step.depth + 1, after: null };
+    const placed = records as MemberRecord[];
+    const next: Step = { c, records: placed, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), before: step, depth: step.depth + 1, after: null };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
     if (!mayWrite(c, step.c ? judged(step) : judged(next))) continue;
-    // The same policy after it as before, unless it places what could change the owner.
-    if (step.c && !next.records.some(changesOwner)) next.after = step.after;
+    // The same policy after it as before, unless it places what could change who may write.
+    if (step.c && !next.records.some(changesWriter)) next.after = step.after;
     top.went = true;
     for (const k of c.placed) onPath.add(k);
-    for (const r of next.records) if (r.kind === 'revoke-key') cutOnPath.set(r.subject, (cutOnPath.get(r.subject) ?? 0) + 1);
+    for (const r of next.cuts) cutOnPath.set(r.subject, (cutOnPath.get(r.subject) ?? 0) + 1);
     frames.push({ step: next, children: byPrevious.get(c.id) ?? [], i: 0, went: false });
   }
   const stepsOf = (s: Step) => {

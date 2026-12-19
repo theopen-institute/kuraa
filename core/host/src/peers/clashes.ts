@@ -73,7 +73,7 @@ function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
     case 'join': return !!by && (op.role === 'server' ? policy.isServer(by) : has(by, op.group, op.role) || (isChangers(op.group) && op.role === 'member' && policy.isAdmin(by)));
     case 'grant': return has(op.who, op.group, op.role);
     case 'revoke': return policy.role(op.who, op.group) === null;
-    case 'unlink': return !!policy.unlinked?.has(op.link);
+    case 'unlink': return policy.unlinks(op.link, op.group);
     case 'drop': return policy.out.keys.has(op.key);
     default: return false;
   }

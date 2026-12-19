@@ -1,7 +1,7 @@
 // The policy's records in one order (0504, 0903): which records the order holds, and the order every device reads them
 // in: who is who first, then what the chain of checkpoints places (checkpoints.ts), then what is held and not placed
 // yet. Pure: the same records give every device the same order, and the same policy from it (who.ts, policyInOrder).
-import { identitiesOf, personOfKey, policyInOrder, whoOf, type Who } from './who.js';
+import { identitiesOf, personOfKey, policyInOrder, revocationsCounting, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
 import { linearOrder } from './judging.js';
 import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
@@ -157,16 +157,19 @@ function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledReco
 /**
  * What the chain is read by (readChain): the policy over what a chain places as the order would have it with nothing
  * more (who is who first, then those places: arrange), judged as the whole order is (policyInOrder); whose a signing
- * key is, as `records` say; whether they say it is cut.
+ * key is, as `records` say; whether they say it is cut; whether a revocation is its key's own person's.
  */
 function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
   let who: Who | undefined;
+  let counting: Set<MemberRecord> | undefined;
   const w = () => (who ??= whoOf(mine, identitiesOf(mine)));
   const unplaced = mine.filter((r) => !PLACED_KINDS.has(r.kind));
   return {
     policy: (placed) => policyInOrder(arrange([...unplaced, ...placed], placed).order, workspace, pin),
     personOf: (key) => personOfKey(w(), key),
     cut: (key) => !w().personOf.has(key) && w().cut.has(key),
+    // A revocation by the person whose the key is, or was, that counts by their identity's log: no one else's (0931).
+    revokes: (r) => (counting ??= new Set(revocationsCounting(mine, identitiesOf(mine)))).has(r) && personOfKey(w(), r.subject) === r.person,
   };
 }
 

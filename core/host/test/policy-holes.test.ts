@@ -1,0 +1,174 @@
+// Three holes the audit of 19 December found in how the policy is read, mended (0931): a revocation of the owner's
+// signing key by someone else's identity, placed, no longer stops the owner's checkpoints; a device of the owner's
+// dropped in the policy writes no checkpoint that counts; and an unlink shuts a link as judging has it, for every group
+// where an admin of the workspace made it, for its own group where an admin of that group did.
+import { describe, expect, it } from 'vitest';
+import crypto from 'hypercore-crypto';
+import { judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { WORKSPACE, type Role } from '../src/peers/policy.js';
+import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { policyInOrder } from '../src/peers/who.js';
+import { recordOrder } from '../src/peers/policyOrder.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
+import { evaluate, joinOp } from './policyOf.js';
+
+type Key = ReturnType<typeof crypto.keyPair>;
+interface Person { id: string; key: Key; events: KeyEvent[] }
+/** A device: its own key and the key it signs operations with. */
+interface Device { device: Key; signing: Key }
+
+const WS = 'ab'.repeat(16);
+const hex = (k: Key) => k.publicKey.toString('hex');
+let clock = 1000;
+const at = () => ++clock;
+
+function person(): Person {
+  const key = crypto.keyPair();
+  const icp = incept(key, crypto.keyPair());
+  return { id: identityId(icp), key, events: [icp] };
+}
+const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
+const events = (p: Person, d: Device) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: at() }, d.device));
+/** A person's statement for a device's signing key (0702). */
+function statement(d: Device, p: Person) {
+  const m = vouchMessage(hex(d.signing), p.id, 'X', false, 'cd'.repeat(32));
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: 'cd'.repeat(32), at: at() }, d.device);
+}
+const signs = (d: Device) => signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device);
+const who = (p: Person, d: Device) => [...events(p, d), statement(d, p), signs(d)];
+const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, at: at() }, d.device);
+const member = (p: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: p.id, role: 'member' });
+
+/** A workspace of Ada's as its records, read as every device reads them (recordOrder, its own judge of the chain). */
+function workspace() {
+  const ada = person();
+  const laptop = device();
+  const records: MemberRecord[] = [...who(ada, laptop)];
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+  records.push(record(genesis, laptop));
+  let tip = genesis.id;
+  const op = (o: PolicyOp, d: Device) => {
+    const e = makeOp(WS, o, [tip], d.signing);
+    tip = e.id;
+    records.push(record(e, d));
+    return e;
+  };
+  const read = () => recordOrder(records, WS, genesis.id);
+  const policy = () => policyInOrder(read().order, WS, genesis.id);
+  /** The next checkpoint as the order reads it, written by `d`. */
+  const settle = (d: Device) => {
+    const said = nextCheckpoint(read());
+    if (!said) return null;
+    const c = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(said.previous, said.placed), placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), at: at() }, d.device);
+    records.push(c);
+    return c;
+  };
+  return { ada, laptop, records, op, read, policy, settle, tip: () => tip };
+}
+
+describe('who may write the next checkpoint (0931)', () => {
+  it('a revocation of the owner’s signing key by someone else’s identity, placed, stops nothing', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op(member(bo), w.laptop);
+    w.settle(w.laptop);
+    // Bo's identity "revokes" Ada's laptop's key: signed as any revocation is, and taken from a device of Bo's.
+    const bogus = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.laptop.signing), person: bo.id, personKey: hex(bo.key), proof: sign(revokeKeyMessage(hex(w.laptop.signing)), bo.key, 'identity'), policyHeads: [w.tip()], at: at() }, bos.device);
+    expect(readRecord(JSON.parse(JSON.stringify(bogus)))).not.toBeNull();
+    expect(verdictOn(bogus, { workspace: WS, self: 'ee'.repeat(32), members: new Set([hex(bos.device)]), removed: new Set(), managers: new Set(), persons: new Map([[hex(bos.device), bo.id]]) })).toBe('take');
+    w.records.push(bogus);
+    const cy = person();
+    w.op(member(cy), w.laptop);
+    // Ada's device places it with the rest, and goes on settling after it.
+    expect(w.settle(w.laptop)!.placed).toContain(recordKey(bogus));
+    w.op(member(person()), w.laptop);
+    expect(w.settle(w.laptop)).not.toBeNull();
+    const read = w.read();
+    expect(read.chain).toHaveLength(3);
+    expect(read.tail).toEqual([]);
+    expect(w.policy().role(cy.id)).toBe('member');
+  });
+
+  it('the owner’s own revocation of a device’s key, placed, still ends that device’s checkpoints', () => {
+    const w = workspace();
+    const phone = device();
+    w.records.push(statement(phone, w.ada), signs(phone));
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    w.records.push(signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), w.ada.key, 'identity'), policyHeads: [w.tip()], at: at() }, w.laptop.device));
+    w.settle(w.laptop);
+    expect(w.read().chain).toHaveLength(2);
+    w.op(member(person()), w.laptop);
+    w.settle(phone);
+    expect(w.read().chain).toHaveLength(2);
+    w.settle(w.laptop);
+    expect(w.read().chain).toHaveLength(3);
+  });
+
+  it('a device of the owner’s dropped in the policy writes no checkpoint that counts after the drop is placed', () => {
+    const w = workspace();
+    const phone = device();
+    w.records.push(statement(phone, w.ada), signs(phone));
+    // Before the drop, its checkpoint counts as any of the owner's.
+    w.op(member(person()), w.laptop);
+    w.settle(phone);
+    expect(w.read().chain).toHaveLength(1);
+    w.op({ t: 'drop', key: hex(phone.signing) }, w.laptop);
+    w.settle(w.laptop);
+    expect(w.read().chain).toHaveLength(2);
+    expect(w.policy().out.keys.has(hex(phone.signing))).toBe(true);
+    w.op(member(person()), w.laptop);
+    w.settle(phone);
+    expect(w.read().chain).toHaveLength(2);
+    expect(w.read().tail).toHaveLength(1);
+    // What it wrote before stays, and the laptop goes on.
+    w.settle(w.laptop);
+    expect(w.read().chain).toHaveLength(3);
+    expect(w.read().tail).toEqual([]);
+  });
+});
+
+describe('a link unlinked (0931)', () => {
+  const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
+  const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
+  const cy = { key: crypto.keyPair(), id: 'c0'.repeat(32) };
+  const personOf = (k: string) => [ada, bo, cy].find((p) => hex(p.key) === k)?.id ?? null;
+  // Ada the owner; Bo a member, and an admin of the group `g` alone.
+  const groups: [string, [string, Role][]][] = [['g', [[bo.id, 'admin']]], [WORKSPACE, [[ada.id, 'admin'], [bo.id, 'member']]]];
+  const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups } }, [], ada.key);
+  const ctx = { workspace: WS, pin: genesis.id, personOf };
+  const link = '12'.repeat(8);
+  /** Cy let in by Ada's device and joining by a link of Ada's into `group`, after `unlink`. */
+  const joinAfter = (unlink: PolicyEntry, group: string) => {
+    const admit = makeOp(WS, { t: 'admit', link, key: hex(cy.key) }, [unlink.id], ada.key);
+    const join = makeOp(WS, joinOp(WS, genesis.id, { signer: hex(cy.key), granter: ada.key, link, group, role: 'member', once: false, issuer: hex(ada.key) }), [admit.id], cy.key);
+    return evaluate([genesis, unlink, admit, join], ctx);
+  };
+
+  it('by an admin of one group alone, naming that group: shut for that group, and no other', () => {
+    const unlink = makeOp(WS, { t: 'unlink', link, group: 'g' }, [genesis.id], bo.key);
+    // A link to the workspace: the join by it counts, and no device is told it is shut.
+    const open = joinAfter(unlink, WORKSPACE);
+    expect(open.role(cy.id)).toBe('member');
+    expect(open.unlinked.has(link)).toBe(false);
+    expect(open.unlinks(link, WORKSPACE)).toBe(false);
+    expect(open.unlinks(link, 'g')).toBe(true);
+    // A link to the group: shut.
+    const shut = joinAfter(unlink, 'g');
+    expect(shut.role(cy.id)).toBeNull();
+    expect(shut.clashes.map((c) => c.refused)).toEqual(['unlinked']);
+  });
+
+  it('by an admin of the workspace: shut for every group, whatever group the unlink names', () => {
+    // Ada's device, unlinking a link it did not make, can only guess its group.
+    const unlink = makeOp(WS, { t: 'unlink', link, group: WORKSPACE }, [genesis.id], ada.key);
+    const p = joinAfter(unlink, 'g');
+    expect(p.unlinked.has(link)).toBe(true);
+    expect(p.unlinks(link, 'g')).toBe(true);
+    expect(p.role(cy.id, 'g')).toBeNull();
+    expect(p.clashes.map((c) => c.refused)).toEqual(['unlinked']);
+  });
+});

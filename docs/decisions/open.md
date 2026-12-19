@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 443 left for later, in 367 records.
+339 not decided and 448 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 111
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2124,6 +2124,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
 
 - Whether a reread should ask the owner to confirm before it takes effect, rather than be said afterwards.
+
+### [0931](0931-three-holes-in-the-policys-reading-mended.md) Three holes in the policy's reading mended
+
+*Not decided* ([Not decided](0931-three-holes-in-the-policys-reading-mended.md#not-decided)):
+
+- Whether steps 1–3 need a protocol number of their own.
+
+*Later* ([Later](0931-three-holes-in-the-policys-reading-mended.md#later)):
+
+- A space made only with a nonce (finding 4).
+- Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
+- A checkpoint that names its signing key and is signed by it (finding 6).
+- A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their handover count for nothing.
+- An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's Later).
 
 ## Hosts, hubs and servers
 

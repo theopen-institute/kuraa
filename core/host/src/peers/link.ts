@@ -137,9 +137,15 @@ export const CONTROL = 'kuraa/control/1';
  * settled by checkpoints in the records, the base gone: an older device would judge by its base's order, write to a
  * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
  * the order: MIN_PROTOCOL), and 0915 (the genesis carries its state, no start after it: an older device would drop a
- * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL).
+ * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL); 32: the plan after the audit
+ * of 19 December, one bump for its steps (0931): 0939 (checkpoints place each identity's claim on a signing key: an
+ * older device refuses such a checkpoint, and reads a shorter chain), 0940 (a checkpoint is its signing key's: an
+ * older device counts it by its device's latest word), 0941 (the heads and the allowance of keys that are no one's:
+ * an older device judges junk into the members' share) and 0942 (a handover made final: an older device lets a later
+ * revocation undo it, and reads a former owner's chain): each would read another policy from the same records:
+ * MIN_PROTOCOL.
  */
-export const PROTOCOL = 31;
+export const PROTOCOL = 32;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -159,9 +165,11 @@ export const PROTOCOL = 31;
  * before can't read a numbered statement or binding, and would count the device
  * by an older one. 31 since 0903 and 0915: a device from before judges the
  * policy's order by its base, not the checkpoints, and can't read a genesis
- * that carries its state.
+ * that carries its state. 32 since the plan after the audit of 19 December
+ * (0931, 0939 to 0942): a device from before reads another policy from the
+ * same records, a handover undone among it.
  */
-export const MIN_PROTOCOL = 31;
+export const MIN_PROTOCOL = 32;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by

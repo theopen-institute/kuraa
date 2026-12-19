@@ -5,7 +5,7 @@ area: servers
 # 0121 · Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md) and [0919](0919-the-reactions-in-one-place.md).
+> Changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md), [0919](0919-the-reactions-in-one-place.md) and [0932](0932-a-space-made-only-with-a-nonce.md).
 <!-- /made -->
 
 **Status: built.** `PROTOCOL` 13, and a version of the policy's rules (13) that each workspace's owner

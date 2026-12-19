@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp } from './policyOf.js';
+import { evaluate, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -129,14 +129,9 @@ describe('servers in the policy (0099)', () => {
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
     const s = server();
     h.join(s, ada);
-    const named = 'a1'.repeat(16);
-    const unnamed = 'b2'.repeat(16);
-    const admins = 'c3'.repeat(16);
-    const bos = 'd4'.repeat(16);
-    h.add({ t: 'space', id: named, audience: [ada.id, s.id].sort() }, ada);
-    h.add({ t: 'space', id: unnamed, audience: [ada.id] }, ada);
-    h.add({ t: 'space', id: admins, audience: ['admins'] }, ada);
-    h.add({ t: 'space', id: bos, audience: [bo.id] }, bo);
+    const making = [newSpace(WS, ada.id, [ada.id, s.id].sort(), 'a1'.repeat(16)), newSpace(WS, ada.id, [ada.id], 'b2'.repeat(16)), newSpace(WS, ada.id, ['admins'], 'c3'.repeat(16)), newSpace(WS, bo.id, [bo.id], 'd4'.repeat(16))];
+    const [named, unnamed, admins, bos] = making.map((op) => op.id) as [string, string, string, string];
+    making.forEach((op, i) => h.add(op, i < 3 ? ada : bo));
     let p = h.now();
     expect(p.mayRead(s.id, null)).toBe(true);
     for (const sp of [named, unnamed, admins, bos]) expect(p.mayRead(s.id, sp)).toBe(true);
@@ -340,8 +335,9 @@ describe('the owner, in control of the workspace (0110)', () => {
     const h = history();
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
-    const cys = 'a1'.repeat(16);
-    h.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
+    const made = newSpace(WS, cy.id, [cy.id]);
+    const cys = made.id;
+    h.add(made, cy);
     let p = h.now();
     expect(p.mayRead(ada.id, cys)).toBe(true);
     // An admin who is not the owner: only what names them.
@@ -353,13 +349,14 @@ describe('the owner, in control of the workspace (0110)', () => {
     expect(p.mayRead(ada.id, cys)).toBe(false);
   });
 
-  it('gives a space made again at the same time to whoever made it first in the order: the other is refused (0616)', () => {
+  it('keeps a space its maker’s where another makes it again at the same time, whichever falls first in the order (0932)', () => {
     const h = history();
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
     const before = h.now().heads;
-    const cys = 'a1'.repeat(16);
-    const cys1 = h.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
+    const made = newSpace(WS, cy.id, [cy.id]);
+    const cys = made.id;
+    const cys1 = h.add(made, cy);
     // Bo, an admin, "makes" Cy's space too, as if at the same time (his operation not after hers), naming the admins.
     const bos = h.add({ t: 'space', id: cys, audience: ['admins'] }, bo, before);
     // As a base puts them, his after hers (he made it later): refused, not his to change.
@@ -370,19 +367,25 @@ describe('the owner, in control of the workspace (0110)', () => {
     expect(p.mayChangeSpace(bo.id, cys)).toBe(false);
     expect(p.mayChangeSpace(cy.id, cys)).toBe(true);
     expect(p.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'notTheirs' }]);
-    // Put first (with no base, his ID lower), it is his, and Cy's is refused: what a space made with a nonce (0121)
-    // prevents, its ID its maker's.
+    // Put first (not placed yet, his ID ground lower): no space is made without a nonce, which makes its ID its
+    // maker's, so his makes none and hers stands. Before 0932 it was his, and hers refused.
     const q = h.inOrder([bos, cys1]);
-    expect(q.mayChangeSpace(bo.id, cys)).toBe(true);
-    expect(q.clashes).toEqual([{ lost: cys1.id, won: null, why: 'refused', refused: 'notTheirs' }]);
+    expect(q.mayChangeSpace(bo.id, cys)).toBe(false);
+    expect(q.mayChangeSpace(cy.id, cys)).toBe(true);
+    expect(q.mayRead(bo.id, cys)).toBe(false);
+    expect(q.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'other' }]);
+    // Nor with a nonce of his own: the ID is not his.
+    const forged = h.add({ t: 'space', id: cys, audience: [bo.id], nonce: 'ab'.repeat(16) }, bo, before);
+    expect(h.inOrder([forged, cys1]).mayChangeSpace(bo.id, cys)).toBe(false);
   });
 
   it('lets only whoever made a space, or the owner, change who reads it: not another admin', () => {
     const h = history();
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
-    const cys = 'a1'.repeat(16);
-    h.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
+    const made = newSpace(WS, cy.id, [cy.id]);
+    const cys = made.id;
+    h.add(made, cy);
     // Bo, an admin, adding himself: does not count.
     h.add({ t: 'space', id: cys, audience: [bo.id, cy.id].sort() }, bo);
     let p = h.now();

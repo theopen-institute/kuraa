@@ -9,7 +9,7 @@ import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { recordKey } from '../src/peers/records.js';
+import { claimKey, recordKey } from '../src/peers/records.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -118,13 +118,16 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const h = history([member(bo.id), phone]);
     const r = revoke(phone, ada, [h.ops[1]!.id]);
     const before = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r], WS, h.ops[0]!.id);
-    expect(before.tail.map(recordKey)).toEqual([recordKey(h.records[0]!), recordKey(r)]);
-    expect(before.settles).toBe(1);
+    // Whose each key is comes first in the tail (0939): Ada's claims on her laptop's key and her phone's.
+    const records = (read: { tail: MemberRecord[] }) => read.tail.filter((x) => x.kind !== 'vouch');
+    expect(before.tail.slice(0, 2).map((x) => x.kind)).toEqual(['vouch', 'vouch']);
+    expect(records(before).map(recordKey)).toEqual([recordKey(h.records[0]!), recordKey(r)]);
+    expect(before.settles).toBe(3);
     expect(before.tailWaitsFor).toBe(h.ops[1]!.id);
-    expect(nextCheckpoint(before)!.placed).toEqual([recordKey(h.records[0]!)]);
+    expect(nextCheckpoint(before)!.placed).toEqual([...before.tail.slice(0, 2).map(claimKey), recordKey(h.records[0]!)]);
     const after = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r, h.records[1]!], WS, h.ops[0]!.id);
-    expect(after.tail.map(recordKey)).toEqual([...h.records, r].map(recordKey));
-    expect(after.settles).toBe(3);
+    expect(records(after).map(recordKey)).toEqual([...h.records, r].map(recordKey));
+    expect(after.settles).toBe(5);
     expect(policyOf(after.order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
   });
 

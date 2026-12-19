@@ -7,7 +7,7 @@ index 4369c0fd0108ccbaddad64133f8da514f91227ee..7f89c6f588af5dbbb9bc8a30403c7084
      const chunk = this.read(this._readableState.length);
  
 -    websocket._receiver.write(chunk);
-+    // Kuraa (0933): Bare's sockets (streamx) keep no `length`, so this is tried with nothing buffered, and read() is null.
++    // Kuraa (0934): Bare's sockets (streamx) keep no `length`, so this is tried with nothing buffered, and read() is null.
 +    if (chunk !== null) websocket._receiver.write(chunk);
    }
  

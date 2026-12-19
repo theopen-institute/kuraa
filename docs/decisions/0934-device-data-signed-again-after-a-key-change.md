@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0319]
 ---
-# 0933 · Device data signed again after a key change; the page's WebSocket closed on the phone
+# 0934 · Device data signed again after a key change; the page's WebSocket closed on the phone
 
 > Found in the sealed refs trial ([0868](0868-sealed-packs-on-refs-of-their-own.md)), 19 December 2026, in the phone's log.
 

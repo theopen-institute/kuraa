@@ -1,4 +1,4 @@
-// A device's own data signed again once its key changes (0933): the others take a device's data only as signed by the
+// A device's own data signed again once its key changes (0934): the others take a device's data only as signed by the
 // key it signs with now, and a component whose files do not change publishes nothing again, so data published before a
 // device's key changed was refused everywhere for good (Field Notes' code data, the trial, 2026-12-19). Real git, no
 // network.
@@ -55,7 +55,7 @@ async function take(to: Device, from: Device): Promise<string | null> {
   }
 }
 
-describe('a device’s own data, once its key changes (0933)', () => {
+describe('a device’s own data, once its key changes (0934)', () => {
   it('is signed again as syncing starts, its files as they were, so the others take it', async () => {
     const [a, b] = [device('a'), device('b')];
     const all = [a, b];

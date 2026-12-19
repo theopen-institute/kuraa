@@ -79,11 +79,15 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   // Each one's share (0702, H6): past it, what they sign is passed over, and the others' together past
   // OPERATIONS_MOST, so no one can make the policy too large to change; the owner's and admins' always judged, so
   // whoever floods it can still be removed.
+  // A key that is no person's and no server's here (anyone makes as many as they like) has an allowance apart (0935),
+  // STRANGER_MOST each and OPERATIONS_MOST together: theirs never use up what the members have together.
   const shares = new Map<string, number>();
   let others = 0;
+  let strangers = 0;
   for (const e of ops) {
     const op = e.op;
-    const who = ctx.personOf(e.signer, e) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+    const person = ctx.personOf(e.signer, e);
+    const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) {
       passedOver.set(e.id, 'maker');
       continue;
@@ -92,7 +96,15 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
       passedOver.set(e.id, 'cut');
       continue;
     }
-    if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
+    if (!person && !s.servers.has(who)) {
+      const n = (shares.get(who) ?? 0) + 1;
+      if (n > STRANGER_MOST || strangers >= OPERATIONS_MOST) {
+        passedOver.set(e.id, 'share');
+        continue;
+      }
+      shares.set(who, n);
+      strangers++;
+    } else if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
       const n = (shares.get(who) ?? 0) + 1;
       if (n > SHARE_MOST || others >= OPERATIONS_MOST) {
         passedOver.set(e.id, 'share');
@@ -116,8 +128,11 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
-  const parents = new Set(ops.flatMap((e) => e.parents));
-  const heads = [genesis, ...ops].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
+  // The heads, what a new operation names: of the operations judged alone (0935). One passed over (a key no one's, a
+  // key cut, a share spent) was a head too, so anyone's junk was named by every operation made after it, as many
+  // parents as there were tips of it.
+  const parents = new Set(judged.flatMap((e) => e.parents));
+  const heads = [genesis, ...judged].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
   // Those out of the workspace now (0712, 4.2: cuts.ts): what each removal of theirs said still counts, together; taken
   // out by someone else, or gone by themselves, as the last of them has it.
   const people = new Map<string, Cut>();
@@ -250,8 +265,13 @@ class Past {
  * than people make. Past it, theirs are passed over; the owner's and admins' still judged.
  */
 export const OPERATIONS_MOST = 10_000;
-/** The most operations judged of any one person, or key no one's (0702, H6), but the owner's and admins'. */
+/** The most operations judged of any one person, or server (0702, H6), but the owner's and admins'. */
 export const SHARE_MOST = 1_000;
+/**
+ * The most operations judged of one key that is no person's and no server's where they fall (0935): such a key says
+ * its join as a server, and its own drop; an admit by one counts for nothing.
+ */
+export const STRANGER_MOST = 16;
 /** The most operations a workspace's history is worked out from at all (0136): what judging them takes is bounded. */
 export const OPERATIONS_KEPT_MOST = 20_000;
 /** A workspace's permission history is more than is worked out (0136): OPERATIONS_KEPT_MOST. */

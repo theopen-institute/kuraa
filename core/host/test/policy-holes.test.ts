@@ -11,7 +11,7 @@ import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peer
 import { policyInOrder } from '../src/peers/who.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { OPERATIONS_MOST, SHARE_MOST } from '../src/peers/judging.js';
+import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { evaluate, joinOp, newSpace } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -104,7 +104,10 @@ describe('holes still open (0931, Later)', () => {
     expect(w.policy().owner).toBe(bo.id);
   });
 
-  it.fails('keys that are no one’s do not use up the share the members have together', () => {
+});
+
+describe('junk and the limits (0935)', () => {
+  it('keys that are no one’s do not use up the share the members have together, and their operations are no heads', () => {
     const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
     const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
     const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
@@ -122,8 +125,14 @@ describe('holes still open (0931, Later)', () => {
       tips.push(tip);
     }
     const space = makeOp(WS, newSpace(WS, bo.id, [bo.id]), tips, bo.key);
+    // Before Bo's: no tip of theirs past each key's allowance is a head a new operation would name.
+    const before = evaluate([genesis, ...junk], { workspace: WS, pin: genesis.id, personOf });
+    expect(before.heads.filter((h) => tips.includes(h))).toEqual([]);
+    expect(before.heads.length).toBeLessThanOrEqual(1 + tips.length);
+    expect(before.judged.length).toBe(tips.length * STRANGER_MOST);
     const p = evaluate([genesis, ...junk, space], { workspace: WS, pin: genesis.id, personOf });
     expect(p.counted.has(space.id)).toBe(true);
+    expect(p.heads).toContain(space.id);
   });
 });
 

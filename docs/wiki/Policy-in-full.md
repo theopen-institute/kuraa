@@ -86,7 +86,8 @@ handovers, rules narrowed together). Each device now judges by the one order ins
 
 The result: groups and roles, the owner, the servers, permissions, spaces and their audiences, the links for one
 person used, the operations allowed (`judged`), that counted (`counted`) and that changed something
-(`applied`), the clashes, the heads (what a new operation names), and each person out of the
+(`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
+passed over, [0935](../decisions/0935-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other).
 

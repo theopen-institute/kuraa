@@ -74,7 +74,8 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.getByTestId('editor').locator('h1.editor-title').click();
     await page.keyboard.type('Day one');
     await expect(page.locator('[data-testid^="file:untitled-"]')).toContainText('Day one');
-    expect(readdirSync(join(root, 'field-notes')).some((f) => /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}\.md$/.test(f))).toBe(true);
+    // Read until it is there: the file list can name it before the host has written it (Firefox on CI, 0.34.0).
+    await expect.poll(() => readdirSync(join(root, 'field-notes')).some((f) => /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}\.md$/.test(f))).toBe(true);
 
     // Another, joined from Bo's link.
     await page.getByTestId('workspace-switcher').click();

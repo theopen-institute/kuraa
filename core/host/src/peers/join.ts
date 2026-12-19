@@ -31,6 +31,7 @@ import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
+import { unreached } from './pair-diagnosis.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
 export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -193,11 +194,17 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     let onlyOthers = false;
     // Reached only the workspace's servers, which let no one in by a link for anyone (0112): said so at the end.
     let onlyServers = false;
+    // No device reached: why, as far as this computer can tell (0920), not a guess that the link was used; under it, for
+    // Details, each try and why it failed, and how this computer stands on the network.
+    const unreachedError = () => {
+      const seen = node.joinSeen();
+      return new Error([unreached(seen.tries, node.network().kind, !!(l.hints?.tcp?.length || relays.length)), ...(seen.lines.length ? ['', ...seen.lines] : [])].join('\n'));
+    };
     const timer = setTimeout(() => reject(onlyOthers
       ? new LinkRefused('Could not join: none of the devices of someone who may invite people was online to let you in. Try again when the person who sent you the link has Kuraa open.')
       : onlyServers
       ? new LinkRefused('Could not join: the workspace’s server lets people in only by a link for one person, and none of the devices of its people was online to let you in. Ask for a link for you alone, or try again when the person who sent you the link has Kuraa open.')
-      : new Error('Could not reach a device of the workspace: is one running, with syncing on? If one is, the link may have been used or revoked: ask for a new one.')), o.timeoutMs ?? 120_000);
+      : unreachedError()), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
     // let this one in, so wait a little for one before saying why.

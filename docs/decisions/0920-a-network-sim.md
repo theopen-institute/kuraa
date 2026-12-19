@@ -1,14 +1,16 @@
 ---
 status: in progress
 area: process
-changes: [0238]
+changes: [0238, 0836]
 ---
 # 0920 · A network sim: devices on networks of their own, joining
 
 > Changes [0238](0238-tests-for-real-questions.md): a kind of test of its own, heavier than the integration project,
 > run for a question about the peer layer and not with the suite.
+> And [0836](0836-pairing-failures-say-what-was-seen.md): what a pairing that failed saw of the network is said for a
+> join that reached no device too.
 
-**Status: asked for by the owner (2026-12-19); steps 1 and 2 built.**
+**Status: asked for by the owner (2026-12-19); steps 1, 2 and 5 built, and the first finding's message.**
 
 ## Why
 
@@ -54,9 +56,11 @@ runs in a container (privileged, as it makes networks): on a Mac in Podman's mac
 - **How the two met is read from the host's log**: a device's *connected* line says the address it is reached at and
   the way, UDP or TCP. The sim knows who has each address: the joiner's own (the local network), its outermost router's
   (directly, through the routers), or another's (that one's relay). The line says the same in the field.
-- **When it runs**: as the tests do, for a question (0238): a change to the peer layer's finding, connecting, relays or
-  joining, or a report from the field to reproduce. Through the machine's test gate. Not with `pnpm test` and not on
-  CI yet (Later).
+- **When it runs**: here, as the tests do, for a question (0238): a change to the peer layer's finding, connecting,
+  relays or joining, or a report from the field to reproduce, through the machine's test gate; not with `pnpm test`.
+  On GitHub, a workflow of its own (*CI: Network sim*): every scenario on each release candidate, nightly on `main`
+  where it has moved since it last passed, and by hand for chosen scenarios. No release waits for it: what it finds is
+  a question for the peer layer, not a reason to hold one.
 
 ## How
 
@@ -77,12 +81,30 @@ public DHT, a router of another kind, a phone's app sent to the background, a wo
   the app says *"Could not reach a device of the workspace: is one running, with syncing on? If one is, the link may
   have been used or revoked: ask for a new one."* The owner's device was running and the link was good; the joining
   device knew its network changes its port for each connection (it said so in its log). Asked for a new link, the same
-  happens. To be said as it is, with what helps: a server in the workspace, or another network (Later).
+  happens. *Mended, below.*
 - **Joining through the server alone takes 6.4 s every time**, on a network without UDP and with the owner's computer
   off: steady to a tenth of a second, so a wait in the join before it turns to the server, not the network.
 - **A large workspace comes from the owner's computer, not the server**, when the server holds it sealed: 30 MB through
   the relay on a 2 Mbit/s line took 280 s, against 120 s on the wire. The first copy is as fast as the owner's upload
   and the relay, however good the server's line.
+
+## A join that reaches no device says why
+
+A join that gives up having reached no device now says why, as far as the computer can tell, as pairing does (0748,
+0836): a joining device keeps each try to reach a device with HyperDHT's reason it failed (`watchedConnects`, as
+pairing's), and its message is chosen from those and from what its network is (`unreached`, pair-diagnosis.ts):
+
+- a device found, the two networks letting no direct connection through (both changing their port for each
+  connection): *try from another network, such as a home Wi-Fi*, and, where the link names no server, *or ask them to
+  add a server to the workspace*;
+- a device found but not reached otherwise: a firewall or a VPN, on either computer;
+- no device found (none answered where it was looked for): *no device of the workspace was online to let you in*, and
+  only then that the link may have been used or revoked;
+- the DHT not reached at all: this network lets Kuraa reach no one (some offices, campuses and public Wi-Fi).
+
+Each is a sentence the app shows as it is; under it, behind Details, each try and why it failed, and how this computer
+stands on the network. The sim's scenarios that promise no join name what the person is told (`says`), so the sim
+holds the message to it: two hotspots, and the owner's computer off with no server (*owner-offline*).
 
 ## Steps
 
@@ -96,16 +118,13 @@ public DHT, a router of another kind, a phone's app sent to the background, a wo
    another router).
 4. Syncing after the join: a change made on one reaching the other on each kind of network, and after a router has
    forgotten a quiet connection.
+5. On GitHub: a workflow of its own (`netsim.yml`), with Docker on an Ubuntu runner, its report the run's summary. *Built.*
 
 ## Later
 
-- A join that cannot connect, on a network that changes its port for each connection, says so and what helps (a
-  server in the workspace, another network), not that the link may be used or revoked: found in the sim's two-hotspots.
 - Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some
   carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
-- On CI: a workflow of its own (Docker on GitHub's Ubuntu runners can make namespaces), nightly or before a release,
-  not on each push.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a *join report*), so a failure in the
   field says which scenario to add.

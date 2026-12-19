@@ -1,5 +1,5 @@
-// What a pairing that failed saw of the network (0836): said under its plain sentence, as the lines after its first,
-// which the app shows behind Details and the log keeps whole. Two computers on one network that could not reach each
+// What a pairing or a join that failed saw of the network (0836, 0920): said under its plain sentence, as the lines after
+// its first, which the app shows behind Details and the log keeps whole. Two computers on one network that could not reach each
 // other otherwise leave nothing to go on: whether the offer was found, what each try to reach it ran into, and how
 // this computer stands on the network (its public address, its router, its addresses on the local network).
 import { networkInterfaces } from 'node:os';
@@ -25,15 +25,17 @@ const SAID: Record<string, string> = {
   NODE_DESTROYED: 'this computer stopped looking',
 };
 
-/** One try to reach an offer: the offer's key (short), and why it failed, if it did. */
-interface Try { key: string; why: string | null; opened: boolean }
+/** One try to reach an offer or a device: its key (short), and why it failed, if it did. */
+export interface Try { key: string; why: string | null; opened: boolean }
+
+/** Tries kept at the most: a join dials for minutes, and only what they ran into matters. */
+const MAX_TRIES = 64;
 
 /**
  * `dht`, its connections watched: each try to reach an offer kept with why it failed, which Hyperswarm keeps to itself
  * (it only counts them). The same node, its every other use passed through.
  */
-export function watchedConnects(dht: HyperDHT): { dht: HyperDHT; tries: Try[] } {
-  const tries: Try[] = [];
+export function watchedConnects(dht: HyperDHT, tries: Try[] = []): { dht: HyperDHT; tries: Try[] } {
   const watched = new Proxy(dht, {
     get(t, prop) {
       if (prop !== 'connect') return Reflect.get(t, prop) as unknown;
@@ -41,6 +43,7 @@ export function watchedConnects(dht: HyperDHT): { dht: HyperDHT; tries: Try[] } 
         const socket = t.connect(publicKey, opts);
         const at: Try = { key: Buffer.isBuffer(publicKey) ? publicKey.toString('hex').slice(0, 8) : String(publicKey).slice(0, 8), why: null, opened: false };
         tries.push(at);
+        if (tries.length > MAX_TRIES) tries.splice(0, tries.length - MAX_TRIES);
         socket.on('open', () => (at.opened = true));
         socket.on('error', (e: Error & { code?: unknown }) => {
           at.why ??= typeof e.code === 'string' ? e.code : e.message || 'an error';
@@ -55,15 +58,15 @@ export function watchedConnects(dht: HyperDHT): { dht: HyperDHT; tries: Try[] } 
 /** A failed try's reason as said: in plain words where known, with HyperDHT's own code. */
 const whyOf = (why: string | null) => (why === null ? 'it closed without saying why' : SAID[why] ? `${SAID[why]} (${why})` : why);
 
-/** The tries to reach an offer, each with why it failed: by offer, as the same offer may have been tried more than once. */
-export function triesLines(tries: Try[]): string[] {
+/** The tries to reach an offer (or, `what`, a device), each with why it failed: by key, as one may be tried more than once. */
+export function triesLines(tries: Try[], what = 'The offer from'): string[] {
   const byKey = new Map<string, Try[]>();
   for (const t of tries) byKey.set(t.key, [...(byKey.get(t.key) ?? []), t]);
   const lines: string[] = [];
   for (const [key, all] of byKey) {
     const failed = all.filter((t) => !t.opened);
     const reasons = [...new Set(failed.map((t) => whyOf(t.why)))];
-    lines.push(`The offer from ${key}…: tried ${all.length === 1 ? 'once' : `${all.length} times`}${failed.length < all.length ? `, reached ${all.length - failed.length === 1 ? 'once' : `${all.length - failed.length} times`}` : ''}${reasons.length ? `; ${reasons.join('; ')}` : ''}`);
+    lines.push(`${what} ${key}…: tried ${all.length === 1 ? 'once' : `${all.length} times`}${failed.length < all.length ? `, reached ${all.length - failed.length === 1 ? 'once' : `${all.length - failed.length} times`}` : ''}${reasons.length ? `; ${reasons.join('; ')}` : ''}`);
   }
   return lines;
 }
@@ -88,4 +91,27 @@ export function hereLines(dht: HyperDHT): string[] {
   const lan = localAddresses();
   lines.push(lan.length ? `This computer on its local network: ${lan.join(', ')}` : 'This computer: on no local network');
   return lines;
+}
+
+/** HyperDHT's reasons that mean the other computer was found, but no connection got through to it. */
+const FOUND_NOT_REACHED = new Set(['PEER_CONNECTION_FAILED', 'HOLEPUNCH_PROBE_TIMEOUT', 'HOLEPUNCH_ABORTED', 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS', 'CANNOT_HOLEPUNCH', 'REMOTE_NOT_HOLEPUNCHABLE', 'REMOTE_NOT_HOLEPUNCHING', 'RELAY_ABORTED']);
+
+/**
+ * Why a join reached no device of the workspace, in a sentence for the person (0920): the network the sim found said
+ * as the cause where it is one, not the link. `network` is this computer's (network.ts: hard, a router that changes its
+ * port for each connection; unreachable, the DHT not reached at all); `throughServer`, whether the link names a server
+ * or a relay to go through.
+ */
+export function unreached(tries: readonly Try[], network: string, throughServer: boolean): string {
+  if (network === 'unreachable') {
+    return `Could not join: this network lets Kuraa reach no one (some offices, campuses and public Wi-Fi block it)${throughServer ? ', and the workspace’s server did not answer' : ''}. Try from another network, such as a home Wi-Fi or a phone’s.`;
+  }
+  const failed = tries.filter((t) => !t.opened && t.why && FOUND_NOT_REACHED.has(t.why));
+  if (failed.length) {
+    if (failed.some((t) => t.why === 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS') || network === 'hard') {
+      return `Could not join: a device of the workspace was found, but this network and theirs (phone hotspots, say) let no direct connection through. Try from another network, such as a home Wi-Fi${throughServer ? '' : ', or ask them to add a server to the workspace'}.`;
+    }
+    return 'Could not join: a device of the workspace was found, but could not be reached: a firewall or a VPN may be in the way, on either computer. Try with any VPN off, or from another network.';
+  }
+  return 'Could not join: no device of the workspace was online to let you in. Try again when the person who sent you the link has Kuraa open; if they have, the link may have been used or revoked: ask for a new one.';
 }

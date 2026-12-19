@@ -165,7 +165,9 @@ node dev/netsim/netsim.mjs same-lan --keep             # left running, to look a
 The checkout goes in as it is, uncommitted changes too; the first run installs the Linux dependencies (kept in the
 `kuraa-netsim-work` volume after). The report and each scenario's logs (each device's, the server's, the DHT's) are in
 `test-results/netsim/`. Run it for a question about finding, connecting, relays or joining, or to reproduce a report
-from the field as a scenario of its own (`dev/netsim/scenarios.ts`), as tests are run.
+from the field as a scenario of its own (`dev/netsim/scenarios.ts`), as tests are run. On GitHub, the *CI: Network sim* workflow
+runs every scenario on each release candidate, nightly on `main` where it has moved, and by hand (**Run workflow**, with
+the scenarios and how many times); its report is the run's summary, its logs the run's artifact. No release waits for it.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).

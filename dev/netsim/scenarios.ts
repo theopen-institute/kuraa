@@ -26,8 +26,8 @@ export interface Scenario {
   joinAfterS?: number;
   /** The workspace's size: files of random bytes (git cannot compress them) making it about this many MB. */
   workspaceMB?: number;
-  /** What the design promises: a join within `withinS`, or none (and why not). */
-  expect: { joins: true; withinS: number } | { joins: false; why: string };
+  /** What the design promises: a join within `withinS`, or none (and why not), the person told what `says` matches. */
+  expect: { joins: true; withinS: number } | { joins: false; why: string; says?: RegExp };
 }
 
 /** Routers' WAN addresses on the sim's internet, and their LANs, numbered as they are made. */
@@ -78,7 +78,16 @@ export const scenarios: Scenario[] = [
     build(net) {
       return { owner: net.behind('owner', home(net, 'r-a', 'random')), joiner: net.behind('joiner', home(net, 'r-b', 'random')) };
     },
-    expect: { joins: false, why: 'two randomizing networks need a relay, and a joining device has none but a server\'s (0050, 0850)' },
+    expect: { joins: false, why: 'two randomizing networks need a relay, and a joining device has none but a server\'s (0050, 0850)', says: /a device of the workspace was found, but this network and theirs/ },
+  },
+  {
+    name: 'owner-offline',
+    about: 'The owner\'s computer off once the link is sent, and no server: no one to let the joiner in',
+    build(net) {
+      return { owner: net.behind('owner', home(net, 'r-a', 'home')), joiner: net.behind('joiner', home(net, 'r-b', 'home')) };
+    },
+    ownerOffline: true,
+    expect: { joins: false, why: 'only a device of the workspace, or its server, lets someone in (0112)', says: /no device of the workspace was online/ },
   },
   {
     name: 'carrier-nat',

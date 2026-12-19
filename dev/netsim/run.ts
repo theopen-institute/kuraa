@@ -89,7 +89,11 @@ async function joinByApp(joiner: Machine, hub: Run, link: string, limitS: number
     const said = hub.lines.slice(before).filter((l) => /joined:|copied:/.test(l)).at(-1) ?? 'joined';
     return { joined: true, said: said.replace(/^\[kuraa\] /, ''), lines: hub.lines.slice(before) };
   } catch (e) {
-    return { joined: false, said: (e as Error).message, lines: hub.lines.slice(before) };
+    // What the app shows: the error's first line (its Details, the rest, kept in the lines).
+    const message = (e as Error).message;
+    const error = /"error":"((?:[^"\\]|\\.)*)"/.exec(message);
+    const text = error ? (JSON.parse(`"${error[1]}"`) as string) : message;
+    return { joined: false, said: text.split('\n')[0]!, lines: [...hub.lines.slice(before), ...text.split('\n').slice(1).filter(Boolean)] };
   }
 }
 
@@ -188,6 +192,12 @@ async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attemp
   }
 }
 
+/** Whether an attempt did what the scenario promises: joined in time; or not, telling the person what it promises. */
+function asPromisedBy(s: Scenario, a: Attempt): boolean {
+  if (s.expect.joins) return a.joined && a.seconds <= s.expect.withinS;
+  return !a.joined && (!s.expect.says || s.expect.says.test(a.said));
+}
+
 interface Result {
   scenario: string;
   about: string;
@@ -209,19 +219,19 @@ mkdirSync(OUT, { recursive: true });
 const results: Result[] = [];
 for (const [i, s] of chosen.entries()) {
   console.log(`\n▶ ${s.name}: ${s.about}`);
-  const promised = s.expect.joins ? `joins within ${s.expect.withinS} s` : `no join: ${s.expect.why}`;
+  const promised = s.expect.joins ? `joins within ${s.expect.withinS} s` : `no join: ${s.expect.why}${s.expect.says ? `, telling them so (${s.expect.says.source})` : ''}`;
   const attempts: Attempt[] = [];
   for (let t = 0; t < TIMES; t++) {
     const a = await attempt(s, join(OUT, s.name, TIMES > 1 ? String(t + 1) : ''), values.keep! && i === chosen.length - 1 && t === TIMES - 1);
     attempts.push(a);
-    const ok = s.expect.joins ? a.joined && a.seconds <= s.expect.withinS : !a.joined;
+    const ok = asPromisedBy(s, a);
     console.log(`  ${ok ? '✓' : '✗'} ${TIMES > 1 ? `${t + 1}. ` : ''}${a.joined ? `joined in ${a.seconds} s` : 'did not join'}${a.path ? `, met: ${a.path}` : ''}`);
     if (!a.joined || TIMES === 1) {
       console.log(`    last said: ${a.said}`);
       for (const h of a.how) console.log(`    · ${h}`);
     }
   }
-  const asPromised = attempts.every((a) => (s.expect.joins ? a.joined && a.seconds <= s.expect.withinS : !a.joined));
+  const asPromised = attempts.every((a) => asPromisedBy(s, a));
   results.push({ scenario: s.name, about: s.about, promised, attempts, asPromised });
 }
 

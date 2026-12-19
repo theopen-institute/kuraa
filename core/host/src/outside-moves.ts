@@ -59,7 +59,7 @@ export function similarity(a: string, b: string): number {
 
 /** Moves made in the file browser, found and done. */
 export class OutsideMoves {
-  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'textAt' | 'workspaceFiles'>) {}
+  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'textAt' | 'workspaceFiles'>) {}
 
   /** A file kept beside a document (a companion's, or one of its own files): never matched alone, it goes with its document. */
   private beside(path: string): boolean {

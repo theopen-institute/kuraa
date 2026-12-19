@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-353 not decided and 465 left for later, in 378 records.
+353 not decided and 467 left for later, in 378 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 105
+- [Identity, keys and permissions](#identity-keys-and-permissions): 107
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
@@ -2140,6 +2140,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Files for some people only, or for one person too: Whether private means every audience narrower than everyone, or only files for their maker alone.
 - The owner's reading, (5): on by default in an unsealed workspace, as proposed, or off, so that private means private from the owner as well.
 - Sealed workspaces after this: Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or becomes this setting with the base sealed too.
+
+*Later* ([Later](0938-private-files-sealed-in-an-unsealed-workspace.md#later)):
+
+- A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
+- Commit messages on the workspace's own branch naming a path in a space: a rename's references rewritten in base documents (Rename … to …), a narrowing (Move … to a narrower audience).
 
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
 

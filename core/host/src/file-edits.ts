@@ -22,7 +22,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<HostPorts, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex' | 'log'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'spaceForNewFile' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex' | 'log'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not
@@ -143,7 +143,7 @@ export class FileEdits {
     const text = change(null);
     if (text === null) return false;
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
-    const space = this.host.peers ? await this.host.peers.spaceForNew(rel) : null;
+    const space = await this.host.spaceForNewFile(rel);
     await this.host.serial(async (turn) => {
       await this.host.requireWritable();
       if (await exists(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);

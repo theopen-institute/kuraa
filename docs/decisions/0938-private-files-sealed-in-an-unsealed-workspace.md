@@ -95,7 +95,18 @@ could, for example, be a general setting: base workspace unsealed, but private d
    - **1b. Made beside a file, into its space.** One way for what is made for a file to go where the file is
      (`spaceOf(doc) ?? spaceForNew(path)`, as pasted pictures already do), used by `create`, `write`, `placeNew` and
      a document's own files; a folder's order, where the folder is everyone's, leaving out the names of files in a space;
-     commit messages on the base naming no path in a space. *Not built.*
+     commit messages on the base naming no path in a space. *Built (2026-12-19), but the messages*, as:
+     - **A document's own files** (`<doc>.files/…`) new in no history are in their document's space, where it is in one
+       (`Spaces.historyOf`): whatever commits them, a notebook's drawings among them. And what is made new asks
+       `Host.spaceForNewFile`, the document's space first, then its folder's: files made (`createFiles`, an edit that
+       makes a file, a file left uncommitted at a restart) and a component's `write` of a new file that is no
+       document's companion, which went onto the workspace's own branch whoever read its folder.
+     - **A folder's order** names no file in a space other than the order's own (`writeOrders`), and is not written
+       where that leaves it as it was: a private file made in an arranged folder everyone reads changes nothing there,
+       and shows at its top, as what an order does not name does (0306). Arranged by its maker, it stays there: its
+       place among the others is not kept (*Later*).
+     - **Commit messages on the base** that name a path in a space (a rename's references rewritten in base documents)
+       are not yet mended: *Later*.
 2. **Sealing per space in the rules**: a space's mark, the base a space, `Policy.sealed` and `Policy.unsealed` read for
    a space; judging the servers and the owner per space; the protocol. *Built*, as:
    - **`private-sealed`** (`on`), the owner's operation, in a workspace not sealed (`ownersOnly`, `other` in a sealed
@@ -158,3 +169,10 @@ What lands on the base, which a server reads in a workspace not sealed, though t
   private from the owner as well.
 - **Sealed workspaces after this.** Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or
   becomes this setting with the base sealed too.
+
+## Later
+
+- **A private file's place in an arranged folder everyone reads**, kept where only its readers read it (1b: it shows
+  at the folder's top).
+- **Commit messages on the workspace's own branch naming a path in a space**: a rename's references rewritten in base
+  documents (*Rename … to …*), a narrowing (*Move … to a narrower audience*).

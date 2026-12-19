@@ -128,6 +128,8 @@ export interface OrderHost {
   requireWritable(): Promise<void>;
   commitPaths(turn: Turn, paths: string[], message: string): Promise<string | null>;
   commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
+  /** The space a file is in (null: the workspace's own, or none). */
+  spaceOf(path: string): string | null;
   readonly peers: { spaceForNew(path: string): Promise<string | null>; access(path: string): Promise<{ canWrite: boolean }> } | null;
 }
 
@@ -150,13 +152,28 @@ export async function readOrders(files: Pick<WorkspaceFiles, 'read'>, paths: rea
  */
 export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, readonly string[]>, message: string, o: { check?: boolean } = {}): Promise<string | null> {
   if (!orders.size) return null;
-  const files = [...orders].map(([folder, names]) => ({ folder, path: orderFileOf(folder), text: formatOrder(names) }));
+  const asked = [...orders].map(([folder, names]) => ({ folder, path: orderFileOf(folder), names }));
   if (o.check && host.peers) {
-    for (const f of files) if (!(await host.peers.access(f.path)).canWrite) throw new NotAllowed(`You may not change the order of ${f.folder ? `${f.folder}/` : 'the top level'}`);
+    for (const f of asked) if (!(await host.peers.access(f.path)).canWrite) throw new NotAllowed(`You may not change the order of ${f.folder ? `${f.folder}/` : 'the top level'}`);
   }
   // Made in a folder fewer read: into their space (0069), as a new file is.
   const spaces = new Map<string, string | null>();
-  for (const f of files) spaces.set(f.path, (await exists(host.resolvePath(f.path))) || !host.peers ? null : await host.peers.spaceForNew(f.path));
+  const files: { folder: string; path: string; text: string | null }[] = [];
+  for (const f of asked) {
+    const there = await exists(host.resolvePath(f.path));
+    const space = there ? host.spaceOf(f.path) : host.peers ? await host.peers.spaceForNew(f.path) : null;
+    spaces.set(f.path, there ? null : space);
+    // Naming no file read by other people than the order is (0938, step 1b): a private file's name is never in a
+    // folder's order everyone reads. What it does not name comes first, as the views sort it.
+    const names = f.names.filter((n) => {
+      const of = host.spaceOf(f.folder ? `${f.folder}/${n}` : n);
+      return of === null || of === space;
+    });
+    const text = formatOrder(names);
+    if (there && text === (await host.workspaceFiles.read(f.path).then((b) => b.toString('utf8'), () => null))) continue;
+    files.push({ folder: f.folder, path: f.path, text });
+  }
+  if (!files.length) return null;
   return host.serial(async (turn) => {
     await host.requireWritable();
     let commit: string | null = null;

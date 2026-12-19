@@ -528,3 +528,37 @@ describe('a private file (0687)', () => {
     expect(rules.notListed?.[0]?.readers).toMatch(/^\S+ and you$/);
   });
 });
+
+describe('what is made for a private file (0938, step 1b)', () => {
+  it('its name is not in an order everyone reads, and the order is not written for it', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'a.md', '# A\n');
+    await make(h, 'b.md', '# B\n');
+    expect((await api(h, '/api/order', { method: 'POST', body: JSON.stringify({ names: ['b.md', 'a.md', 'notes.md'] }) })).status).toBe(200);
+    const before = git(dir, 'rev-parse', 'HEAD');
+    expect((await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n', private: true }) })).status).toBe(201);
+    const ref = git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/').split('\n').find((r) => files(dir, r).includes('diary.md'))!;
+    expect(ref).toBeTruthy();
+    // Placed at the top of the arranged folder (0306): an order naming it would be the workspace's, so none is written.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(git(dir, 'show', 'HEAD:.kuraa-order')).not.toContain('diary.md');
+    expect(git(dir, 'log', '--format=%B', `${before}..HEAD`)).not.toContain('diary.md');
+    // Arranged by its maker, it is left out of the order everyone reads, the others as they were put.
+    expect((await api(h, '/api/order', { method: 'POST', body: JSON.stringify({ names: ['diary.md', 'a.md', 'b.md', 'notes.md'] }) })).status).toBe(200);
+    expect(git(dir, 'show', 'HEAD:.kuraa-order').split('\n').filter((l) => l && !l.startsWith('#'))).toEqual(['a.md', 'b.md', 'notes.md']);
+  });
+
+  it('its own files, made beside it, go into its space', async () => {
+    const { h, dir } = await workspace();
+    expect((await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n', private: true }) })).status).toBe(201);
+    const ref = git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/').split('\n').find((r) => files(dir, r).includes('diary.md'))!;
+    await make(h, 'diary.md.files/notes.md', 'Only mine.\n');
+    expect(files(dir, ref)).toContain('diary.md.files/notes.md');
+    expect(git(dir, 'log', '--format=%H', 'HEAD', '--', 'diary.md.files/')).toBe('');
+    // Which history a new one of its own files is in: the document's, for whatever commits it (a notebook's drawings).
+    const space = ref.split('/')[2];
+    expect((await h.host.spaces.historyOf('diary.md.files/drawing.svg', 'main')).space).toBe(space);
+    // A file of the workspace's own document's stays the workspace's.
+    expect((await h.host.spaces.historyOf('notes.md.files/drawing.svg', 'main')).space).toBeNull();
+  });
+});

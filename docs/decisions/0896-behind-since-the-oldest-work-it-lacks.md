@@ -37,3 +37,7 @@ and the tester asked which was true.
   records differ for a moment (likely its servers, as its records catch up) each find the other's wrong. It settles
   once their records agree; a computer could write it again only once its records have what the other's entry names.
   Unconfirmed: which part differed was not read, as that needs the settings key from the system's key store.
+  *Done in [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md)*: read with the key on 2026-12-19, each
+  rewrite of an entry was a computer's own view changing as a workspace started (its pin carried to its start, 0915;
+  its policy read again), none a lasting disagreement; most writes were each computer's holders, said again each at its
+  own hour, which now fall due together; and a rewrite says in the log which fields differ.

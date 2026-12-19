@@ -463,3 +463,14 @@ function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: str
     view(shared).fill(0);
   }
 }
+
+/** What a report is sealed for (0936): a reports inbox's key, which is never a device's or a person's. */
+export const REPORT_PURPOSE = 'kuraa-report';
+
+/**
+ * A report opened with its inbox's seed (0936), or null where it does not open. Not the signer's: the inbox's key is no
+ * device's or person's, kept by whoever reads the reports (`kuraa server reports`), and opens nothing else.
+ */
+export function openReport(seed: Buffer, sealed: Buffer): Buffer | null {
+  return xwingOpen(seed, xwingPublicOf(seed), sealed, REPORT_PURPOSE);
+}

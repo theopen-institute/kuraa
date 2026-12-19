@@ -43,6 +43,13 @@ export interface YouSettings {
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
+   * Where reports of what went wrong are sent (0936): a server's address that takes them (`kuraa server reports on`).
+   * Absent or empty: none sent, and Send a report… saves it to a file.
+   */
+  reportsTo?: string;
+  /** A report sent there each day, and after Kuraa stopped unexpectedly (0936): yes (absent: no). */
+  reportsDaily?: boolean;
+  /**
    * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
    * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
    */
@@ -257,6 +264,8 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   shortcuts,
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
+  reportsTo: (v) => text(v, 300),
+  reportsDaily: (v) => (typeof v === 'boolean' ? v : undefined),
   theme: themeSetting,
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];

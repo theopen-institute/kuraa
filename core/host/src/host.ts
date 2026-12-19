@@ -1722,12 +1722,12 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean } = {}): Promise<string | null> {
     return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. */
-  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState; always?: boolean } = {}): Promise<string | null> {
     return this.commits.commitIntoSpace(turn, id, paths, message, coAuthors, extra, o);
   }
 

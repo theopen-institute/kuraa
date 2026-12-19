@@ -615,6 +615,7 @@
       "errors.remoteUnreachable": "Cannot reach the backup. Check its address and your connection.",
       "errors.timeout": "That took too long and was stopped. Try again.",
       "errors.unreachable": "Cannot reach the host. Check your connection; nothing you typed is lost.",
+      "errors.versionNotSaved": "The version was not saved: the document could not be committed just now. Your edits are kept; try again in a moment.",
       "fallback.files": "Files",
       "fallback.filesEllipsis": "Files…",
       "fallback.filter": "Filter by name",

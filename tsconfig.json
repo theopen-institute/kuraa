@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["core/*/src", "core/*/src/**/*.vue", "core/*/test", "contracts/*/src", "contracts/*/src/**/*.vue", "contracts/*/test", "components/*/src", "components/*/src/**/*.vue", "components/*/test", "dev/tools/*/src", "dev/tools/*/src/**/*.vue", "dev/tools/*/test", "dev/tests/fixtures/*/src", "dev/tests/fixtures/*/test", "apps/*/src", "dev/tests", "dev/scripts", "*.config.ts"]
+  "include": ["core/*/src", "core/*/src/**/*.vue", "core/*/test", "contracts/*/src", "contracts/*/src/**/*.vue", "contracts/*/test", "components/*/src", "components/*/src/**/*.vue", "components/*/test", "dev/tools/*/src", "dev/tools/*/src/**/*.vue", "dev/tools/*/test", "dev/tests/fixtures/*/src", "dev/tests/fixtures/*/test", "apps/*/src", "dev/tests", "dev/scripts", "dev/netsim", "*.config.ts"]
 }

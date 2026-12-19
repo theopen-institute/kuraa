@@ -420,6 +420,7 @@ export const shellStrings = {
     unreachable: 'Cannot reach the host. Check your connection; nothing you typed is lost.',
     accessCode: 'The host did not accept your access code. Check it in Settings.',
     gitBusy: 'Another program is using this folder’s history just now. Try again in a moment.',
+    versionNotSaved: 'The version was not saved: the document could not be committed just now. Your edits are kept; try again in a moment.',
     gitOperation: 'Saving is paused while a git operation outside the app (a merge or rebase) is under way in this folder. Finish it there, then try again.',
     remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › Personal backup); over SSH, check your key.',
     remoteUnreachable: 'Cannot reach the backup. Check its address and your connection.',

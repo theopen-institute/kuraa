@@ -171,7 +171,7 @@ export const HUB_WORKSPACES = {
     method: 'POST',
     path: '/hub/api/workspaces',
     body: wire<
-      | { kind: 'new'; name: string; servers?: string[]; backups?: string[]; progress?: string; sealed?: boolean; sealedRefs?: boolean }
+      | { kind: 'new'; name: string; servers?: string[]; backups?: string[]; progress?: string; sealed?: boolean }
       | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; replaces?: string }
     >(),
     reply: wire<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>(),

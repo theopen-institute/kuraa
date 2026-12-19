@@ -872,7 +872,7 @@ const peerRoutes: Route[] = [
   served(ACCESS.seal, async ({ host }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
-    await allowed(() => peers.seal());
+    await allowed(() => peers.sealOnRefs());
     return { sealed: true as const };
   }),
   // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.

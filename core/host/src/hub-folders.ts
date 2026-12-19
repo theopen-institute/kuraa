@@ -222,7 +222,7 @@ export class HubFolders {
 
   /**
    * A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`, called
-   * `name` (default: the folder's name). `sealed` (0914): founded sealed, once it is shared; unsealed otherwise.
+   * `name` (default: the folder's name). `sealed` (0914): founded sealed, on sealed refs (0868), once it is shared; unsealed otherwise.
    */
   async addFolder(folder: string, init = false, name?: string, sealed = false): Promise<HubWorkspace> {
     // Listed in the list's turn, opened after it (0831 R10d): the same folder added twice is one workspace, opened once.
@@ -251,7 +251,7 @@ export class HubFolders {
       }
       const label = name?.trim() || basename(dir);
       const id = this.p.freeId(label);
-      await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(sealed ? { sealed: true as const } : {}) });
+      await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(sealed ? { sealedRefs: true as const } : {}) });
       return id;
     }));
   }

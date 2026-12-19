@@ -206,8 +206,6 @@
       "addWorkspace.repositoryPlaceholder": "https://github.com/you/notes",
       "addWorkspace.sealed": "Sealed (experimental)",
       "addWorkspace.sealedAbout": "Each file is read only by the people chosen for it, and servers can’t read it. Can’t be undone. Without it, the owner and the servers can read everything.",
-      "addWorkspace.sealedRefs": "Sealed refs (experimental)",
-      "addWorkspace.sealedRefsAbout": "Can’t be changed later. Only devices on Kuraa 0.33 or later can sync it.",
       "addWorkspace.serversFailed": "The workspace is made, but not every server took it:",
       "addWorkspace.serversRetry": "Try again later with Add a server… in Workspace settings.",
       "addWorkspace.slowNetwork": "This network is slow to connect. It can take a minute or two.",

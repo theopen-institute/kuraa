@@ -96,9 +96,6 @@ export const workspacesStrings = {
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
     backupsRetry: 'Add one later in Settings › Components › Personal backup.',
-    /** Its sealed work on refs of its own (0868): chosen as it is made, and only then; experimental, on at first. */
-    sealedRefs: 'Sealed refs (experimental)',
-    sealedRefsAbout: 'Can’t be changed later. Only devices on Kuraa 0.33 or later can sync it.',
     /** Made sealed (0914): its owner's choice as it is made, off at first, experimental; unsealed otherwise. */
     sealed: 'Sealed (experimental)',
     sealedAbout: 'Each file is read only by the people chosen for it, and servers can’t read it. Can’t be undone. Without it, the owner and the servers can read everything.',

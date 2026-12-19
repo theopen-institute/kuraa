@@ -48,10 +48,9 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
-// Made sealed (0914): its owner's choice as it is made, off at first, said experimental; unsealed otherwise.
+// Made sealed (0914): its owner's choice as it is made, off at first, said experimental; unsealed otherwise. A sealed
+// one's work is on refs of its own (0868): pack logs are not offered for a new workspace.
 const sealed = ref(false);
-// A sealed one's work on refs of its own (0868, *Tried first*): on at first (2026-12-19), unticked for pack logs.
-const sealedRefs = ref(true);
 onMounted(async () => {
   void props.hub.backupOffers().catch(() => []).then((o) => {
     offers.value = o;
@@ -181,7 +180,7 @@ async function submit() {
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
         id,
-        sealed.value ? { sealed: true, ...(sealedRefs.value ? {} : { sealedRefs: false }) } : {},
+        sealed.value ? { sealed: true } : {},
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -310,14 +309,6 @@ async function submit() {
           {{ S.addWorkspace.sealed }}
         </label>
         <p class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
-        <!-- Sealed refs (0868), a sealed workspace's: on at first. -->
-        <template v-if="sealed">
-          <label class="check">
-            <input v-model="sealedRefs" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-refs-box">
-            {{ S.addWorkspace.sealedRefs }}
-          </label>
-          <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
-        </template>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

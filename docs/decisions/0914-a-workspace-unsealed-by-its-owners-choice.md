@@ -133,15 +133,15 @@ privacy, where sealing status and owner read-all status are indicated. When it's
 we'll do it there."* So step 1's choice is turned round, which changes 0073's *Universal, not an option* and 0778
 further: sealing is a choice, and not the usual one, while its ways are tried. Built.
 
-- **A workspace founded on a person's device is unsealed unless made sealed.** The hub's entry says `sealed: true`
-  where the person chose it (and `sealedRefs`, 0868, on at first for a sealed one); with neither, the hub passes
-  `unsealed` as its peers are started, and the start says `sealed: false`. So with a new workspace, a folder opened,
+- **A workspace founded on a person's device is unsealed unless made sealed.** The hub's entry says `sealedRefs`
+  where the person chose sealed: a workspace made sealed is on sealed refs (0868), and pack logs are not offered for a
+  new one. Without it, the hub passes `unsealed` as its peers are started, and the start says `sealed: false`. So with a new workspace, a folder opened,
   a copy and a duplicate. The routes take `sealed` (`POST /hub/api/workspaces`, `…/open`, `…/:id/duplicate`). A host
   started by itself (`startHost`, the tests') founds sealed as before, unless `unsealed`; your settings' store stays
   sealed (0830).
 - **The words**, with no *not recommended*. Under New workspace…: *Sealed (experimental)*, off, and beneath it *Each
   file is read only by the people chosen for it, and servers can't read it. Can't be undone. Without it, the owner and
-  the servers can read everything.* Ticked, the *Sealed refs (experimental)* box shows under it, ticked. Under Make a
+  the servers can read everything.* Under Make a
   copy… and Duplicate…, one line: *Sealed (experimental): servers can't read it. Without it, the owner and the servers
   can read everything.*
 - **No workspace is sealed by its owner's device by itself any more** on a hub: the carry of 0778 (`workspace-sealed`)
@@ -149,7 +149,7 @@ further: sealing is a choice, and not the usual one, while its ways are tried. B
   from before 0778 never sealed stays as it is, its owner's to seal.
 - **Privacy**, a part of Workspace settings after Permissions (`PrivacySection`), for everyone, changed by the owner:
   - *Unsealed. The servers can read everything.* and *The owner can read everything.* (*As owner, you can…*), with
-    **Seal (experimental)…** for the owner, for good; or
+    **Seal (experimental)…** for the owner, for good, onto sealed refs at once (`Peers.sealOnRefs`); or
   - *Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.*,
     with the owner's box *Owner can read everything* (0073, step 5; moved from Permissions, 0876), and for everyone
     else whether the owner does.

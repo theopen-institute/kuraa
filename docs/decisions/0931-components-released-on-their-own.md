@@ -323,6 +323,25 @@ instead, carried.
 
 ## Later
 
+The steps not built yet, and what steps 3 and 4 left, in the order to take them (owner, 2026-12-19: *"Post the rest as
+open tasks to continue"*):
+
+- The first real release: Khaani's version raised and merged, `main` pushed and passed, `pnpm component-release
+  khaani`; then a desktop seen to fetch it, say so in Settings › Components, and run it after Restart. Until then steps
+  1 to 4 are tried only by tests.
+- The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under
+  way, or the window in the background; at most once a day; said once, quietly (*Updated Khaani to 1.4*).
+- Downloads paced by the device's budget ([0389](0389-saving-battery-and-data.md)): none on a metered connection or low
+  battery.
+- A feature a newer version no longer gives: its page part built into the page still drawn; taken out with the rest of
+  the component's.
+- Servers (§5): a Components folder of their own, the catalogue's versions fetched and chosen as the desktop's are, and
+  the host started again at the hour the operator sets (04:00 by default), or now from the server's page.
+- Step 5: a component not carried, fetched when it is first turned on, what it does and may do shown first.
+- Step 6: workspaces kept together by names (`alike`, `writes`, the fetch on an unknown name).
+- Step 8: listed components of others, by hash, then by their own key off the iPhone.
+- Step 7: the iPhone under 4.7, then TestFlight's external review.
+- A ruleset for the app's own `v*` tags, as `component/*` has (*Component releases*): none is there yet.
 - A component replaced inside a running host, without starting it again: the host keeping what each component brought
   (its routes, services, points' providers, rounds, formats), and taking it out. Not worth it while starting the host
   again takes a second.

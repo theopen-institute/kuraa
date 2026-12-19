@@ -69,7 +69,7 @@ describe('a workspace’s health', () => {
   it('weighs the records: a day busier than the week before', () => {
     // A new workspace people joined today: busier than the week before, but under the floor.
     expect(healthLines(facts({ counted: counted({ lastDay: FAST_FLOOR - 1, weekBefore: 0 }) }), NOW)).toEqual([]);
-    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20) }]);
+    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20), where: 'people' }]);
     expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 400 }) }), NOW)).toEqual([]);
   });
 
@@ -121,6 +121,8 @@ describe('a workspace’s health', () => {
   it('says a workspace kept by your own devices alone, with no one else, no server and no personal backup (0862)', () => {
     const alone = { founded: true, admin: true, people: [{ id: 'a', role: 'owner' as const, name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] };
     expect(healthLines(facts({ peers: peers({ people: alone }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone }]);
+    // With Add a server… where this person adds servers (0924).
+    expect(healthLines(facts({ peers: peers({ people: { ...alone, managesServers: true } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone, where: 'server' }]);
     // A server among its devices, a server of the workspace, or a personal backup keeps a copy elsewhere.
     expect(healthLines(facts({ peers: peers({ people: alone, devices: [device({ name: 'srv', server: true })] }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ people: { ...alone, servers: [{ key: 's', name: 'srv', devices: [], you: false }] } }) }), NOW)).toEqual([]);
@@ -155,8 +157,8 @@ describe('a workspace’s health', () => {
     ];
     const lines = healthLines(facts({ counted: { ...counted(), sealedRefused } }), NOW);
     expect(lines.filter((l) => l.level === 'failing').map((l) => l.text)).toEqual([
-      expect.stringContaining('Bo’s full copy of the history'),
-      expect.stringContaining('This device’s full copy of the history'),
+      expect.stringContaining('Bo’s device sent its history with a part missing'),
+      expect.stringContaining('This device could not send its history'),
     ]);
     expect(lines[0]!.text).toContain('the tree 1234 is not here');
   });

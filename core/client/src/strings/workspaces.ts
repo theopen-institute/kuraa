@@ -190,22 +190,23 @@ export const workspacesStrings = {
 
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
   syncTrouble: messages('core', {
-    online: (error: string) => `Personal backup: the last sync did not go through. ${error}${/[.!?…]$/.test(error) ? '' : '.'} It is tried again by itself.`,
+    /** Where to look said once (0924): not where the error says it already. */
+    online: (error: string) => `Your personal backup did not sync: ${error}${/[.!?…]$/.test(error) ? '' : '.'} Kuraa tries again by itself${error.includes('Settings ›') ? '.' : '; if this lasts, check it in Settings › Components › Personal backup.'}`,
     /** A failure that may pass, being tried again (0782): nothing to do yet. */
-    onlineRetrying: (error: string) => `Personal backup: a sync did not go through, and is being tried again. ${error}${/[.!?…]$/.test(error) ? '' : '.'}`,
-    removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
+    onlineRetrying: (error: string) => `Your personal backup did not sync this time, and Kuraa is trying again: ${error}${/[.!?…]$/.test(error) ? '' : '.'}`,
+    removed: 'This device was removed from the workspace, so it no longer syncs. To come back, ask an admin for a new invite link.',
     newer: (device: string) => `${device} runs a newer version of Kuraa, so this device can’t sync with it until you update Kuraa here.`,
     older: (device: string) => `${device} runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there.`,
     /** A server (0923): said as one, and whose it is to update. */
     serverOlder: (server: string) => `The server ${server} runs an older version of Kuraa, so this device can’t sync with it until whoever runs the server updates it.`,
     /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
     /** The server, not a person's device on it (0920): said as what keeps the workspace. */
-    serverBehind: (server: string, since: string) => `The server ${server}, which keeps the workspace, has been missing some of your work since ${since}.`,
-    serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
+    serverBehind: (server: string, since: string) => `The server ${server}, which keeps the workspace, has been missing some of your work since ${since}. Kuraa keeps sending it while this device is online.`,
+    serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full. Whoever runs it needs to free up space.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
-    keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',
+    keyAwaited: 'Some work shared with you cannot open on this device yet: it needs a key from the device of someone else it is shared with. It opens once one of them is online.',
     /** Work held back for part of the workspace's policy no device online holds (0899, R2); `branch` null: work in a space. */
-    policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ' in a space'} has waited since ${since} for a change to the workspace's policy that no device online holds. It comes in once one holding it is online, or is judged without it after an hour.`,
+    policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ''} has been waiting since ${since} for a change to who may do what that has not reached this device. It comes in once a device that has it is online, or after an hour without it.`,
     /** The light's words for what clicking it does. */
     more: 'Click to try again and see more.',
     /** A workspace not open: clicking its warning opens it. */

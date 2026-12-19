@@ -89,6 +89,8 @@ export interface FeaturePort {
   commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
   commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
   spaceOf(path: string): string | null;
+  /** The space a new file is made into: its document's for a document's own files, else its folder's (0938, 1b). */
+  spaceForNewFile(path: string): Promise<string | null>;
   /** Whether this host's person may change a path (0066); true where no policy says. */
   canWrite(path: string): Promise<boolean>;
   /** The workspace's files this device holds. */

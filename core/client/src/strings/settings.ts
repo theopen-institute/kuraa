@@ -652,6 +652,14 @@ export const settingsStrings = {
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     /** A feature's block renderers, said in its row (0585). */
     draws: (languages: string[]) => `Draws ${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks.`,
+    /** A newer version of it in Kuraa's catalogue (0944), on its page. */
+    out: (version: string) => `Version ${version} is out.`,
+    outForNewer: (version: string) => `Version ${version} is out, for a newer Kuraa.`,
+    /** Kuraa's own, run in a version from the catalogue (0944 §4), and how that stands. */
+    updated: (version: string) => `Version ${version}, updated since this Kuraa came out.`,
+    ready: (version: string) => `Version ${version} is downloaded, in use when Kuraa next starts.`,
+    notFetched: (version: string) => `Version ${version} couldn’t be downloaded. Kuraa tries again tomorrow.`,
+    failedHere: (version: string) => `Version ${version} didn’t work on this device, so the one before is in use.`,
     toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
@@ -748,6 +756,7 @@ export const settingsStrings = {
     notInUse: (why: string) => `Not in use: ${why}`,
     removed: 'Removed. Still in use until Kuraa restarts.',
     restart: 'Restart Kuraa',
+    restarting: 'Restarting…',
     added: (label: string) => `${label} added. The page reloads to use it.`,
   }, 'elsewhere'),
 

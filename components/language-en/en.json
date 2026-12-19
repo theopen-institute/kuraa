@@ -602,6 +602,7 @@
       "elsewhere.remove": "Remove",
       "elsewhere.removed": "Removed. Still in use until Kuraa restarts.",
       "elsewhere.restart": "Restart Kuraa",
+      "elsewhere.restarting": "Restarting…",
       "elsewhere.runtimes.bare": "phones",
       "elsewhere.runtimes.node": "computers",
       "elsewhere.title": "Your components",

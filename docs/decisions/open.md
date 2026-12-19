@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 345 not decided and 452 left for later, in 377 records.
+353 not decided and 467 left for later, in 378 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -18,8 +19,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Identity, keys and permissions](#identity-keys-and-permissions): 107
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
-- [Components and the core](#components-and-the-core): 61
+- [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2141,6 +2143,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The owner's reading, (5): on by default in an unsealed workspace, as proposed, or off, so that private means private from the owner as well.
 - Sealed workspaces after this: Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or becomes this setting with the base sealed too.
 
+*Later* ([Later](0938-private-files-sealed-in-an-unsealed-workspace.md#later)):
+
+- A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
+- Commit messages on the workspace's own branch naming a path in a space: a rename's references rewritten in base documents (Rename … to …), a narrowing (Move … to a narrower audience).
+
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
 
 *Not decided* ([Not decided](0939-a-keys-first-claim-stands.md#not-decided)):
@@ -2544,6 +2551,31 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The packed kits attached to each GitHub release, so that an author needs no clone: the same files, made by the release.
 - Publishing to npm, as 0196 step 3 has it, when the owner says.
+
+### [0944](0944-components-released-on-their-own.md) Components released on their own, from a signed catalogue
+
+*Not decided* ([Not decided](0944-components-released-on-their-own.md#not-decided)):
+
+- Whether a workspace should, beyond names (§7), also be able to hold its devices on one version of a component (an owner's choice for a course, say), and how a device that cannot reach that version is told.
+- How a version of another's is looked at before Kuraa lists it, by whom, and how long it may take.
+- What the phone does for a component whose host half it may not run: its page half against the person's server's or desktop's host half, or nothing.
+- Whether a server's operator may keep a catalogue of their own for their members' desktops (never for an iPhone).
+
+*Later* ([Later](0944-components-released-on-their-own.md#later)):
+
+- The first real release: Khaani's version raised and merged, `main` pushed and passed, `pnpm component-release khaani`; then a desktop seen to fetch it, say so in Settings › Components, and run it after Restart.
+- The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under way, or the window in the background; at most once a day; said once, quietly (Updated Khaani to 1.4).
+- Downloads paced by the device's budget (0389): none on a metered connection or low battery.
+- A feature a newer version no longer gives: its page part built into the page still drawn; taken out with the rest of the component's.
+- Servers (§5): a Components folder of their own, the catalogue's versions fetched and chosen as the desktop's are, and the host started again at the hour the operator sets (04:00 by default), or now from the server's…
+- Step 5: a component not carried, fetched when it is first turned on, what it does and may do shown first.
+- Step 6: workspaces kept together by names (`alike`, `writes`, the fetch on an unknown name).
+- Step 8: listed components of others, by hash, then by their own key off the iPhone.
+- Step 7: the iPhone under 4.7, then TestFlight's external review.
+- A ruleset for the app's own `v` tags, as `component/` has (Component releases): none is there yet.
+- A component replaced inside a running host, without starting it again: the host keeping what each component brought (its routes, services, points' providers, rounds, formats), and taking it out.
+- A server starting its host again without its members noticing: a new process taking the listening socket from the old before it stops.
+- Downloads of a component's changed files only, not its whole archive.
 
 ## The desktop and phone apps
 

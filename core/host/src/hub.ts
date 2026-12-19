@@ -29,6 +29,7 @@
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
 import { applyUpdates } from './component-sources.js';
+import { TRIAL_MS, trialPassed, withCatalogueComponents } from './catalogue-start.js';
 import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -297,7 +298,7 @@ export class Hub implements HubServed, HubParts {
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
     });
     this.preferences = new HubSettings({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list), catalogue: () => this.components.catalogueStanding(),
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
@@ -1639,7 +1640,11 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   const from = { folder: options.componentsDir, without: options.withoutComponents };
   // The updates waiting (0925 §6) put in their components' places first, before the folder is loaded.
   if (options.componentsDir && !options.withoutComponents) await applyUpdates(options.componentsDir, (m) => options.log?.(m));
-  let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;
+  // Kuraa's own components in the versions fetched from its catalogue (0944 §4), where newer than those carried, before
+  // the folder's are loaded against them; those newly run on trial for a minute, or until the hub is closed as it should be.
+  const catalogue = options.componentsDir && !options.withoutComponents && options.hosts ? await withCatalogueComponents(options.hosts, options.componentsDir, (m) => options.log?.(m)) : null;
+  const given = catalogue?.hosts ?? options.hosts;
+  let hosts = given || options.componentsDir ? await withComponents(given ?? {}, from) : given;
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
@@ -1647,7 +1652,20 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     dev.set(resolve(dir), loaded);
     hosts = withLoaded(hosts ?? {}, loaded);
   }
-  const hub = new Hub(hosts ? { ...options, hosts } : options);
+  // Only an app's hub has a Components folder, so only its options are given what the catalogue replaced.
+  const hub = new Hub({ ...options, ...(hosts ? { hosts } : {}), ...(catalogue?.replaced.size ? { fromCatalogue: catalogue.replaced } : {}) } as HubOptions);
   hub.components.watchComponents(dev);
-  return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
+  const url = localUrl(await hub.start());
+  let pass: (() => Promise<void>) | null = null;
+  if (catalogue && options.componentsDir && Object.keys(catalogue.trial).length) {
+    const dir = options.componentsDir;
+    const trial = catalogue.trial;
+    let passing: Promise<void> | null = null;
+    pass = () => (passing ??= trialPassed(dir, trial).catch((e) => options.log?.(`could not end the components' trial: ${(e as Error).message}`)));
+    setTimeout(() => void pass?.(), TRIAL_MS).unref();
+  }
+  return { hub, url, token: hub.token, close: async (o) => {
+    await pass?.();
+    await hub.close(o);
+  } };
 }

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-346 not decided and 445 left for later, in 372 records.
+344 not decided and 446 left for later, in 372 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 111
-- [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Identity, keys and permissions](#identity-keys-and-permissions): 100
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2148,10 +2148,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0935](0935-junk-kept-out-of-the-heads-and-the-members-share.md) Junk kept out of the heads and of the members' share
 
-*Not decided* ([Not decided](0935-junk-kept-out-of-the-heads-and-the-members-share.md#not-decided)):
+*Later* ([Later](0935-junk-kept-out-of-the-heads-and-the-members-share.md#later)):
 
-- What a device keeps (the third limit): Letting go of operations passed over, the plan's first thought, does not hold as it is: the owner's device places everything it holds in a checkpoint, junk too, and a checkpoint…
-- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+- What a device keeps (the third limit): known, and left as it is for now (the owner, 2026-12-19).
 
 ### [0936](0936-a-handover-is-final.md) A handover is final
 

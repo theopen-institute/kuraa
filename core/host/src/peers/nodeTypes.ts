@@ -48,6 +48,8 @@ export interface NodeOptions extends DeviceFor {
   joinAs?: { id: string; forkedFrom: string | null; topic: string; dial: string[]; /** `key@host:port`: servers taking TCP connections (the link's hints). */ tcp?: string[] };
   /** How this device merges, told to the others (merging.ts, mergeSignature). */
   merges?: string;
+  /** A copy still waiting for its history (0846): what its fetches bring counted meanwhile (copyProgress.ts, 0927). */
+  awaitingHistory?(): boolean;
   /**
    * Whether it edits live with others (Peers given rooms): false, its hello says room protocol 0, so that no device
    * sends it a room's changes (the notes host's, 0601). Not said: it does.
@@ -126,7 +128,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions' | 'awaitingHistory'> & DeviceFor;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

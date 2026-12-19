@@ -2,7 +2,7 @@
 // server, as no person; holds the members' work, every space too (0110), and passes it on while they
 // are never online at once;
 // changes nothing (what it signs is kept out everywhere); and is taken out by the owner.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../src/peers/identity.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
 import { decodeLink, withoutSecret } from '../src/peers/invite.js';
 import { carriable, lockboxFor, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
 import { xwingPublicOf } from '../src/signerCore.js';
+import { CopyProgress, type CopyCount } from '../src/peers/copyProgress.js';
 import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
@@ -868,12 +869,37 @@ describe('a server in a workspace (0099)', () => {
     const dirB = join(tmp('bee'), 'notes');
     await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee') });
     expect(read(dirB, 'notes.md')).toBeNull();
+    // How far his copy has come (0927), each time more of it came: only his device counts, as only his copy waits.
+    const counts: CopyCount[] = [];
+    const original = CopyProgress.prototype.got;
+    const got = vi.spyOn(CopyProgress.prototype, 'got').mockImplementation(function (this: CopyProgress, id: string, bytes: number) {
+      const was = this.count();
+      original.call(this, id, bytes);
+      const now = this.count();
+      if (now && now.came !== was?.came) counts.push(now);
+    });
     const onBo: string[] = [];
     const shown = log('bee');
-    hosts.push(await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true }, log: (m) => { onBo.push(m); shown?.(m); } }));
+    const boHost = await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true }, log: (m) => { onBo.push(m); shown?.(m); } });
+    hosts.push(boHost);
+    // Said while it waits, as the hub's list asks: how far, with why.
+    const said: (CopyCount | undefined)[] = [];
+    const asking = setInterval(() => void (boHost.host.awaitingHistory && said.push(boHost.host.historyWait?.came)), 5);
     await until(() => read(dirB, 'notes.md') === NOTES && read(dirB, 'later.md') !== null, 45_000, 'the workspace’s history on Bo’s device, by the chains and the key in the link').catch((e: Error) => {
       throw new Error(`${e.message}; Bo's device said:\n${onBo.filter((m) => /key|lockbox|sealed|history|space|chain/i.test(m)).slice(-40).join('\n')}`);
+    }).finally(() => {
+      clearInterval(asking);
+      got.mockRestore();
     });
+    // From some of it to all of it, never back, of the same whole; and said so while it waited.
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts[0]!.came).toBeLessThan(counts[0]!.of);
+    expect(counts.at(-1)!.came).toBe(counts.at(-1)!.of);
+    for (const [i, c] of counts.entries()) if (i) expect(c.came).toBeGreaterThanOrEqual(counts[i - 1]!.came);
+    expect(said.some((c) => c && c.of === counts.at(-1)!.of)).toBe(true);
+    // Its history come: nothing said to be counted.
+    await until(() => !boHost.host.awaitingHistory, 10_000, 'Bo’s copy no longer waiting');
+    expect(boHost.host.historyWait?.came).toBeUndefined();
   }, 180_000);
 
   it('is not joined through where the copy it offers holds a change no one who may made', async () => {

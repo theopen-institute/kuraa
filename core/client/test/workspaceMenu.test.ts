@@ -81,6 +81,37 @@ describe('the workspaces menu', () => {
     expect(connectionInfo(null, false, link)).not.toHaveProperty('waiting');
   });
 
+  it('shows how far a first copy has come, a bar with its words, and says when nothing has come for a while (0927)', () => {
+    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
+    const MB = 1024 ** 2;
+    const row = (waits: HubWorkspace['waits']) => workspaceMenuItems({
+      workspaces: [{ id: 'at', name: 'App Testing', peers: true, awaiting: true, waits }],
+      current: 'at', name: 'App Testing', canAdd: true, trouble: {},
+    }, act)[0]!;
+    // Coming in: the bar and its words, under the name and in the band, and what it waits for.
+    const coming = { why: 'arriving' as const, came: { came: 120 * MB, of: 480 * MB, quiet: 2_000 } };
+    expect(waitingWords(coming)).toEqual({ heading: 'Still being copied', line: 'Its history is coming in from its other devices.', bar: { part: 0.25, words: '120 of 480 MB' } });
+    expect(row(coming).progress).toEqual({ part: 0.25, words: '120 of 480 MB', testid: 'workspace-progress:at' });
+    expect(row(coming).status!.label).toBe('Still being copied. 120 of 480 MB. Its history is coming in from its other devices.');
+    // Nothing come for a while, connected: said, the bar kept.
+    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 29_000 } }).line).toMatch(/coming in/);
+    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 30_000 } }).line).toBe('Nothing has come for half a minute. It carries on by itself when the connection allows.');
+    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 5 * 60_000 } }).line).toMatch(/^Nothing has come for 5 minutes\./);
+    // No device online: that said, not a stall; how far it came kept.
+    const off = waitingWords({ why: 'devices', came: { ...coming.came, quiet: 10 * 60_000 } });
+    expect(off.line).toMatch(/one of its other devices to be online/);
+    expect(off.bar?.words).toBe('120 of 480 MB');
+    // Almost all: not said to be all until it is; then, that it is being opened.
+    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB - 1, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { words: '479 of 480 MB' }, line: expect.stringMatching(/^Nothing has come/) });
+    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { part: 1, words: '480 of 480 MB' }, line: 'All of it is here. Opening it…' });
+    // In the whole's unit, tenths under ten of it.
+    expect(waitingWords({ why: 'arriving', came: { came: 0.45 * 1024 ** 3, of: 1.5 * 1024 ** 3, quiet: 0 } }).bar?.words).toBe('0.4 of 1.5 GB');
+    expect(waitingWords({ why: 'arriving', came: { came: 0, of: 600 * 1024, quiet: 0 } }).bar?.words).toBe('0 of 600 KB');
+    // Nothing counted yet (a host from before, or none of its fetches has said what there is): no bar.
+    expect(waitingWords({ why: 'arriving' })).not.toHaveProperty('bar');
+    expect(row({ why: 'arriving' })).not.toHaveProperty('progress');
+  });
+
   it('marks the row of each workspace kept from syncing, red or yellow as its light (0662), and no other (0377)', () => {
     const items = menu();
     expect(items[0]!.icons?.map((i) => [i.icon, i.testid])).toEqual([['sync-failing', 'workspace-trouble']]);

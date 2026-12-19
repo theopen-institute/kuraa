@@ -38,7 +38,17 @@ export interface ConnectionInfo {
    * shows it plainly, where the workspace's name is, until it has come.
    * @since shell.surfaces 2.7
    */
-  waiting?: { heading: string; line: string };
+  waiting?: {
+    heading: string;
+    line: string;
+    /**
+     * How far it has come (0927), where that is known: the part of it here, 0 to 1, and in words ("120 of 480 MB"),
+     * drawn as a bar with its words under the heading. The line then says what it waits for, or that nothing has come
+     * for a while.
+     * @since shell.surfaces 2.8
+     */
+    bar?: { part: number; words: string };
+  };
   /** Who has the open document open, by name, you marked as you. */
   peers: string[];
 }

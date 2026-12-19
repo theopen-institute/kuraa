@@ -790,6 +790,13 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu .context-status { display: inline-flex; margin-left: var(--sp-6); color: var(--muted); vertical-align: -2px; }
 /* Not ready yet (0562: a workspace opening or copied here): greyed as a disabled item is, its sync icon turning. */
 .context-menu button.pending { opacity: 0.45; }
+/* A first copy's progress (0927): its words muted rather than the row faded, so that its bar reads; the bar under them,
+   from the words' left, as wide as the row lets it be. */
+.context-menu button.pending.progressing { opacity: 1; color: var(--muted); }
+.context-menu .context-progress { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0 var(--sp-2); padding-left: calc(1em + 4px); color: var(--muted); }
+.context-menu .context-progress-bar { flex: 1 1 auto; min-width: 72px; height: 4px; border-radius: var(--r-2); background: var(--border); overflow: hidden; }
+.context-menu .context-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s ease-out; }
+.context-menu .context-progress-words { flex: none; white-space: nowrap; font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
 .context-menu .context-status.spinning svg { animation: spin 1.2s linear infinite; }
 .context-menu .context-swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--sp-6); border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px var(--border); }
 
@@ -1381,7 +1388,7 @@ button.device-tag:disabled { cursor: progress; }
 .document-menu .menu-footer-action { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-4); color: inherit; cursor: pointer; font: inherit; font-size: var(--fs-12); }
 .document-menu .menu-footer-action:hover, .document-menu .menu-footer-action:focus-visible, .document-menu .menu-footer-action[data-highlighted] { color: var(--text); background: var(--selected); outline: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg, .context-menu .context-status.spinning svg { animation: none; opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg, .context-menu .context-status.spinning svg { animation: none; opacity: 0.5; } .context-menu .context-progress-fill { transition: none; } }
 .settings-done .pending { flex: 1; margin: 0; color: var(--text); }
 /* The theme's last changes not kept (0557): said by Done, in the warning's colour. */
 .settings-done .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-335 not decided and 431 left for later, in 364 records.
+336 not decided and 432 left for later, in 365 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 155
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 109
+- [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 82
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 61
@@ -1745,6 +1745,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0917-the-other-workspaces-ready-as-they-open.md#later)):
 
 - The shown workspace's first page requests take 5–7.5 s on the phone (`/api/features/links/ids`, `/api/features/details/documents`, `/api/features/shapes/shapes`, `/api/outside-links`), on a thread shared with the…
+
+### [0927](0927-a-first-copy-shows-how-far-it-has-come.md) A first copy shows how far it has come
+
+*Not decided* ([Not decided](0927-a-first-copy-shows-how-far-it-has-come.md#not-decided)):
+
+- How fast: A rate and the time left could be said from the same count; left out until a copy shows whether the bytes come evenly enough for a time left to be true.
+
+*Later* ([Later](0927-a-first-copy-shows-how-far-it-has-come.md#later)):
+
+- The sealed pack logs: A workspace sealed before sealed refs (0073) has its history replicated as pack logs, whose blocks are not counted: its copy shows the band as before, without a bar.
 
 ## Identity, keys and permissions
 

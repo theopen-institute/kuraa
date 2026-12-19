@@ -19,6 +19,7 @@
 import type { HubWorkspace } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
 import { S } from './strings.js';
+import { waitingWords } from './navigation.js';
 
 export interface WorkspaceMenuState {
   workspaces: HubWorkspace[];
@@ -66,8 +67,10 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       // Being copied here, not ready yet (0562): greyed, its step said by a turning sync icon when pointed at. A copy
       // waiting for its history (0846) the same, saying what it waits for. Not one merely opening, as the host starts
       // (0917): it is here, its name kept, and chosen before it has opened it says so in its place ("Opening…").
+      // How far it has come, where its host counted it (0927): a bar under its name, with its words.
+      const waiting = !w.error && !w.copy && w.awaiting ? waitingWords(w.waits) : null;
       const pending = !w.error && w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied))
-        : !w.error && w.awaiting ? `${S.workspaceSwitcher.waiting}. ${S.workspaceSwitcher.waitingFor(w.waits?.why ?? 'devices', w.waits?.from)}`
+        : waiting ? [waiting.heading, waiting.bar?.words, waiting.line].filter(Boolean).join('. ')
         : null;
       return {
         label: `${label(w)}${w.newer ? S.workspaceSwitcher.needsNewer : w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
@@ -77,6 +80,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(icons.length ? { icons } : {}),
         ...(keys ? { keys } : {}),
         ...(pending ? { pending: true, status: { icon: 'syncing' as const, label: pending, testid: `workspace-pending:${w.id}` } } : {}),
+        ...(waiting?.bar ? { progress: { ...waiting.bar, testid: `workspace-progress:${w.id}` } } : {}),
       };
     }),
     // Add a workspace… right below them, in the same group (0500: no divider).

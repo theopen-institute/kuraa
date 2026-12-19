@@ -47,6 +47,7 @@ import { NodeHistory } from './nodeHistory.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
 import type { SealedRefs } from './sealedRefs.js';
+import type { CopyCount } from './copyProgress.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 import type { WholeCopies } from './letGo.js';
 import type { Try } from './pair-diagnosis.js';
@@ -129,6 +130,11 @@ export class PeerNode {
   /** The disk all but full at the last fetch: nothing is fetched until it has room again (transfer.ts). */
   get roomShort(): boolean {
     return this.history.transfer.roomShort;
+  }
+
+  /** How far a copy waiting for its history has come (0927: copyProgress.ts); null where nothing is counted. */
+  copyCount(): CopyCount | null {
+    return this.history.copyCount();
   }
 
   /** Whether some device is connected and let in now (a member's, or a server). */

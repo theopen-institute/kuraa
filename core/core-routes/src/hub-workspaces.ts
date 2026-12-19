@@ -30,6 +30,11 @@ export interface HistoryWait {
   why: 'room' | 'policy' | 'arriving' | 'devices';
   /** For `policy`: the devices whose being online would bring it, by name. */
   from?: string[];
+  /**
+   * How far it has come (0927), where its fetches have said what there is: bytes come of bytes there are (the sealed
+   * chains' parts and large files, or a branch's pack), and for how long nothing has come, in ms.
+   */
+  came?: { came: number; of: number; quiet: number };
 }
 
 export interface HubWorkspace {

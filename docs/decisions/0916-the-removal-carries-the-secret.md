@@ -110,6 +110,12 @@ they go with the kinds.
    routes that called them.
 6. *Built.* **Said anew**: the wiki's Policy, Policy in full, Keys and codes and Working together pages.
 
+## What came after
+
+- A device taking the removal handed the new secret to every device connected that its membership did not yet hold
+  out, the removed device among them for a moment: fixed in [0919](0919-the-reactions-in-one-place.md) (`handSecret`
+  reads who is out from the records as it hands).
+
 ## Not decided
 
 - Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device

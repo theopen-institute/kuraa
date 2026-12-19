@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 423 left for later, in 360 records.
+334 not decided and 422 left for later, in 361 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -2084,9 +2084,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether an operation by a key stated with no number should refuse to be made until the statement is numbered (every device since 0713 numbers its statement as it syncs its person; none unnumbered is known).
 
-*Later* ([Later](0918-an-operation-names-its-person.md#later)):
+### [0919](0919-the-reactions-in-one-place.md) The reactions in one place
 
-- 0899's R8: the reactions in one place.
+*Not decided* ([Not decided](0919-the-reactions-in-one-place.md#not-decided)):
+
+- Whether the transport's reactions (`refresh`, `secretChanged`, the checkpoint) should join the module, one order for all: left in the node for now; they are read-only or the transport's, and run first.
 
 ## Hosts, hubs and servers
 

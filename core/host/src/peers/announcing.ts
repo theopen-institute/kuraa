@@ -7,7 +7,6 @@ import type { Discovery } from 'hyperswarm';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import { TOPIC_WEEK, lanKeyFor, topicsFor, weekOf } from './topics.js';
-import type { SigningKey } from '../signer.js';
 
 /** The swarm, as announcing uses it. */
 interface Announcer {
@@ -25,7 +24,6 @@ export interface AnnouncingContext {
   joinTopic(): string | undefined;
   joining(): boolean;
   readonly identity: Identity;
-  signingKeyNow(): Promise<SigningKey>;
   log(m: string): void;
   logUnlessClosing(e: Error): void;
   membersChanged(): Promise<void>;
@@ -79,8 +77,6 @@ export class Announcing {
       if (origin) for (const t of topicsFor(origin)) want.set(t.toString('hex'), { server: true, client: true });
       // A server too (0099): it lets people in by their links while every member is away, so it announces them.
       if (!this.ctx.joining()) {
-        // A link from before that has expired since (its grant counts without anyone letting its holder in): unlinked.
-        await this.ctx.identity.unlinkStale(await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not unlink old invite links: ${e.message}`));
         const links = await this.ctx.identity.linkTopics();
         for (const t of links.topics) if (!want.has(t)) want.set(t, { server: true, client: false });
         if (links.next && links.next < next) next = links.next;

@@ -76,4 +76,4 @@ the name and refuse it: the floor is 31 already.
 
 ## Later
 
-- 0899's R8: the reactions in one place.
+- 0899's R8: the reactions in one place. *Done in [0919](0919-the-reactions-in-one-place.md).*

@@ -1626,7 +1626,7 @@ export class Host implements HostPorts, HostServed {
       again = await this.startPeers(this.peerOptions);
     }
     // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
-    if (said && f.roles.length) await again.giveBackPlaces().catch((e: Error) => this.log(`giving back places: ${e.message}`));
+    if (said && f.roles.length) await again.react().catch((e: Error) => this.log(`giving back places: ${e.message}`));
     this.log(`claimed ownership (0753): this copy goes on as a workspace of its own, with you its owner${f.owner ? (f.reclaims ? ', reclaimed' : ', contesting the owner') : ''}`);
   }
 

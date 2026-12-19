@@ -131,6 +131,16 @@ export class PeerNode {
   }
 
   /** Whether some device is connected and let in now (a member's, or a server). */
+  /** Whether this node is closing or closed: nothing more is reacted to (reacting.ts). */
+  get isClosing(): boolean {
+    return this.closing;
+  }
+
+  /** Whether this node is joining by a link, not in the workspace yet. */
+  get joining(): boolean {
+    return !!this.o.joining;
+  }
+
   get anyConnected(): boolean {
     for (const link of this.links.values()) if (link.accepted) return true;
     return false;
@@ -428,7 +438,7 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       ticket: () => this.o.ticket,
       isOut: (device) => this.isOut(device),
-      handSecret: (link) => this.handSecret(link),
+      handSecret: (link) => void this.handSecret(link).catch((e: Error) => this.logUnlessClosing(e)),
       mayComeBack: (device) => this.membership.mayComeBack(device),
       can: (device, cap) => this.can(device, cap),
       isServerDevice: (device) => this.isServerDevice(device),
@@ -518,8 +528,6 @@ export class PeerNode {
     // The policy written down, if there is none: a workspace made now has its own genesis. A device joining writes
     // none: it takes the workspace's.
     if (!ws && found && !joinAs) await this.membership.self.ensureGenesis(true);
-    // Links this device revoked, or made and expired, unlinked in the policy, where their grants could still let someone in.
-    if (ws && !this.o.joining) await this.identity.unlinkStale(await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not unlink old invite links: ${e.message}`));
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     steps.begin('reading the workspace’s policy: applying its records');
     await this.identity.reconcile();
@@ -605,19 +613,23 @@ export class PeerNode {
     this.ws = ws;
     this.o.log('peers: the workspace\'s secret was made anew; finding the devices by the new one');
     await this.retopic();
-    this.handSecret();
+    await this.handSecret();
   }
 
   /**
    * The workspace's secret said to the devices in connected here, or to `link` alone (0916): over their links, each
    * the device's own (link.ts). One the removal sealed nothing to (it had named no X-Wing key when the removal was
-   * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret).
+   * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret). Never
+   * to a device the records now say is out (Identity.removed, read now): the secret changes as the removal is taken,
+   * before the membership's view of who is out is refreshed (gossip.ts, takeRecords, then membersChanged), and that view
+   * alone handed the removed device the new secret (0919).
    */
-  handSecret(link?: PeerLink): void {
+  async handSecret(link?: PeerLink): Promise<void> {
     const secret = this.ws.secret;
     if (!secret || this.o.joining) return;
+    const out = new Set(await this.identity.removed());
     for (const l of link ? [link] : this.links.values()) {
-      if (l.accepted && !l.closed && l.hello?.workspace === this.ws.id && !this.isOut(l.key)) l.send({ type: 'secret', secret });
+      if (l.accepted && !l.closed && l.hello?.workspace === this.ws.id && !this.isOut(l.key) && !out.has(l.key)) l.send({ type: 'secret', secret });
     }
   }
 

@@ -5,7 +5,7 @@ area: people
 # 0899 · What the policy audit of 18 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md) and [0918](0918-an-operation-names-its-person.md).
+> Changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md) and [0919](0919-the-reactions-in-one-place.md).
 <!-- /made -->
 
 > An audit of the policy as one system, from the code on `main` at cfd12e62b, nothing run: how a workspace's rules are
@@ -222,7 +222,9 @@ carry; the last two follow.
 - **R8. The reactions in one place.** What `Members` runs after the fact at every refresh (`givePlacesByLinks`,
   `giveBackPlaces`, `carryOverSpaces`, `unlinkStale`, `lostHere`, and what R5 leaves) becomes one module with one
   entry: the policy changed from one state to the next, each reaction a function of that difference, run once per
-  change. `members.ts` (1,074 lines) keeps the people's view and the admin's operations.
+  change. `members.ts` (1,074 lines) keeps the people's view and the admin's operations. *Built, 2026-12-19, in
+  [0919](0919-the-reactions-in-one-place.md): `reacting.ts`, one run per change of the records, a link's grace its
+  clock; the audit's work plan is done.*
 
 ## Not decided
 

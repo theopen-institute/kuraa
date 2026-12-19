@@ -165,11 +165,13 @@ export interface CheckpointSaid {
 }
 
 /**
- * What a settling device would write next: the first of the tail (at most MOST_PLACED records), after the last
- * checkpoint of the chain; null where nothing waits to be placed, or the chain waits for a record not held.
+ * What a settling device would write next: the first of the tail (at most MOST_PLACED records, and none from the first
+ * naming a record not held: `settles`), after the last checkpoint of the chain; null where nothing may be placed, or the
+ * chain waits for a record not held.
  */
-export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; waitingFor: string | null }): CheckpointSaid | null {
-  if (read.waitingFor || !read.tail.length) return null;
+export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; settles?: number; waitingFor: string | null }): CheckpointSaid | null {
+  const settles = Math.min(read.settles ?? read.tail.length, MOST_PLACED);
+  if (read.waitingFor || !settles) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  return { previous: last?.id ?? null, placed: read.tail.slice(0, MOST_PLACED).map(recordKey) };
+  return { previous: last?.id ?? null, placed: read.tail.slice(0, settles).map(recordKey) };
 }

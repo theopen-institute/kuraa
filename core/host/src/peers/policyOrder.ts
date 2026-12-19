@@ -39,6 +39,14 @@ export interface SettledRecords {
   placed: MemberRecord[];
   /** The records of the placed kinds held and not placed, in the order the next checkpoint would place them. */
   tail: MemberRecord[];
+  /**
+   * How many of the tail a checkpoint may place now: those before the first that names a record not held here (an
+   * operation's parent, what a revocation's maker had seen). Placed meanwhile, it would stay where it fell only for
+   * lacking that record: a revocation before what its maker had seen, cutting it for good.
+   */
+  settles: number;
+  /** The record not held that the first of the tail not settling names, if any (Health: settling waits for it). */
+  tailWaitsFor: string | null;
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends there until it comes. */
   waitingFor: string | null;
 }
@@ -78,25 +86,41 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     }
   }
   const place = new Map([...placedOps, ...linear].map((r, i) => [r.subject, i]));
+  // What waits on a record not held, by what it waits on: an operation whose parent is not held, or waits (after the
+  // others already, above); a revocation or a mark naming as seen an operation not held.
+  const waits = new Map<MemberRecord, string>();
+  for (const r of linear) {
+    const missing = (r.parents ?? []).map((p) => (place.has(p) ? waits.get(byId.get(p)!) : p)).find((m) => m !== undefined);
+    if (missing !== undefined) waits.set(r, missing);
+  }
   // The key revocations and the secrets' marks not placed: each after the last operation its maker had seen, in the
-  // tail (one whose heads are all placed, or unknown, first), those after the same operation as the records came here,
-  // so a mark made after a revocation stays after it (0517); a revocation that said none last, a mark that said none
-  // (from before 0903) first.
+  // tail (one whose heads are all placed first), those after the same operation as the records came here, so a mark
+  // made after a revocation stays after it (0517); a revocation that said none last, a mark that said none (from before
+  // 0903) first; one naming an operation not held after them all, cutting nothing by its place until it comes.
   const afterOp = new Map<number, MemberRecord[]>();
   const saidNone: MemberRecord[] = [];
   const marksFirst: MemberRecord[] = [];
+  const waiting: MemberRecord[] = [];
   for (const r of rest) {
     if (r.kind !== 'revoke-key' && r.kind !== 'rekey') continue;
     if (r.policyHeads === undefined) {
       (r.kind === 'rekey' ? marksFirst : saidNone).push(r);
       continue;
     }
-    const at = Math.max(-1, ...r.policyHeads.map((h) => (place.get(h) ?? -1) - placedOps.length));
+    const missing = r.policyHeads.find((h) => !place.has(h));
+    if (missing !== undefined) {
+      waiting.push(r);
+      waits.set(r, missing);
+      continue;
+    }
+    const at = Math.max(-1, ...r.policyHeads.map((h) => place.get(h)! - placedOps.length));
     afterOp.set(at, [...(afterOp.get(at) ?? []), r]);
   }
   const tail = [...marksFirst, ...(afterOp.get(-1) ?? [])];
   linear.forEach((r, i) => tail.push(r, ...(afterOp.get(i) ?? [])));
-  tail.push(...saidNone);
+  tail.push(...saidNone, ...waiting);
+  const first = tail.findIndex((r) => waits.has(r));
+  const settles = first < 0 ? tail.length : first;
   // An identity's changes that leave keys behind: after the last operation its own revocations of those keys had seen.
   const cuts = mine.filter((r) => r.kind === 'revoke-key');
   const after = new Map<number, MemberRecord[]>();
@@ -104,11 +128,12 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const leaving = leavingBehind(mine);
   for (const [person, { changes, keys }] of leaving) {
     const own = cuts.filter((r) => r.person === person && keys.has(r.subject) && r.policyHeads !== undefined);
-    if (!own.length || [...keys].some((k) => !own.some((r) => r.subject === k))) {
+    // Where one of them names an operation not held, last too until it comes: first, it would cut all those keys did.
+    if (!own.length || [...keys].some((k) => !own.some((r) => r.subject === k)) || own.some((r) => r.policyHeads!.some((h) => !place.has(h)))) {
       last.push(...changes);
       continue;
     }
-    const at = Math.max(-1, ...own.flatMap((r) => r.policyHeads!.map((h) => place.get(h) ?? -1)));
+    const at = Math.max(-1, ...own.flatMap((r) => r.policyHeads!.map((h) => place.get(h)!)));
     after.set(at, [...(after.get(at) ?? []), ...changes]);
   }
   const moved = new Set([...leaving.values()].flatMap((l) => l.changes));
@@ -118,7 +143,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     if (r.kind === 'policy') out.push(...(after.get(place.get(r.subject)!) ?? []));
   }
   out.push(...last);
-  return { order: out, chain: read.chain, placed: read.placed, tail, waitingFor: read.waitingFor };
+  return { order: out, chain: read.chain, placed: read.placed, tail, settles, tailWaitsFor: first < 0 ? null : waits.get(tail[first]!)!, waitingFor: read.waitingFor };
 }
 
 /** Whose a signing key is, and whether it is revoked, as `records` say, for the chain's makers (readChain). */

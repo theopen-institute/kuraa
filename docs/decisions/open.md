@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-339 not decided and 448 left for later, in 370 records.
+338 not decided and 448 left for later, in 370 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 92
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 41
@@ -2063,7 +2063,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
 
-- Readers who never answer: Whether the owner may unseal over the readers of a space who never agree (a reader gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of…
 - The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
 - A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
 

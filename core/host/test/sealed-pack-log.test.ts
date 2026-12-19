@@ -84,7 +84,10 @@ const cy = person();
 const NONCE = '5e'.repeat(16);
 const SPACE = spaceIdFor(WS, ada.id, NONCE);
 
-/** The policy: Ada the owner, Bo and Cy members, and the space read by `readers`; `sealed`, the workspace sealed (0757). */
+/**
+ * The policy: Ada the owner, Bo and Cy members, and the space read by `readers`; `sealed`, the workspace sealed (0757).
+ * Not, the space is sealed on its own (0938): carriers keep what is sealed alone.
+ */
 function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Policy {
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => [ada, bo, cy].find((p) => hex(p.key) === k)?.id ?? null;
@@ -93,6 +96,7 @@ function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Poli
   add({ t: 'genesis', state: firstState(ada.id) });
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' });
+  if (!o.sealed) add({ t: 'private-sealed', on: true });
   add({ t: 'space', id: SPACE, audience: readers.map((p) => p.id), nonce: NONCE });
   if (o.sealed) add({ t: 'sealed' });
   return evaluate(entries, ctx());
@@ -228,6 +232,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     box: async () => d.box,
     xwing: async () => d.xwing,
     sealed: () => false,
+    sealedSpace: () => false,
     carries: () => false,
     changed: () => d.packs.retry(),
     log: () => undefined,

@@ -79,6 +79,8 @@ export interface TransferContext {
   readsNoSpace(): boolean;
   /** Every space held here let go of, as a server of a sealed workspace does (peers.ts, dropSpaces). */
   letGoOfSpaces(): void;
+  /** The spaces sealed on their own it fetched, let go of (0938): a server of a workspace not sealed. */
+  letGoOfSealedSpaces?(): void;
 }
 
 /** What past versions need of the sealed pack logs (0756, step 8; sealedPacks.ts). */
@@ -477,6 +479,8 @@ export class GitTransfer {
     if (!r.ok) counted?.drop(id);
     // A fetch asked before the workspace was sealed, or under way as it was: what it brought of spaces let go of too.
     if (refspecs.some((s) => s.includes(PEER_SPACES)) && this.ctx.readsNoSpace()) this.ctx.letGoOfSpaces();
+    // What a fetch under way as a space was sealed brought of it (0938), let go of once it lands.
+    else if (refspecs.some((s) => s.includes(PEER_SPACES))) this.ctx.letGoOfSealedSpaces?.();
     if (r.ok) {
       this.lastFetch = Date.now();
       // A server says so at once (0459), not at its next five-minute word: members show when it last took in work.

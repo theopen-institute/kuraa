@@ -103,12 +103,12 @@ first) and the records it places after it, in order. Placed are the policy's ope
 keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
 removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
 secret made before someone was taken out never counts over one made after, and no clock decides. Placed too is
-each identity's claim on a signing key ([0933](../decisions/0933-a-keys-first-claim-stands.md)): of several
+each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
 identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
 who are not placed: who is who is read first, however it came. A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
-([0934](../decisions/0934-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
+([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 
 - **The chain is the settled order.** Every device reads, from the records it holds, the longest valid chain of
   checkpoints from the first; of two as long, the one whose first differing checkpoint has the least ID. What
@@ -118,7 +118,7 @@ names the signing key it is said with and carries that key's signature
 - **Only the owner's devices write.** A checkpoint counts where the signing key it names was the owner's as the
   policy stood at the end of the checkpoint before it (the first: over its own places), cut by no revocation of
   the owner's own placed before it, nor dropped. Whatever its device says later of the key it signs with changes
-  nothing of it (0934); one from before, naming no key, is read by its device's latest word until the owner's
+  nothing of it (0940); one from before, naming no key, is read by its device's latest word until the owner's
   device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
   nothing, counts for nothing; a device not the owner's does not take one from a stranger at all. Servers and
@@ -130,7 +130,7 @@ names the signing key it is said with and carries that key's signature
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
   beside the one that places its revocation: a branch with a checkpoint by a key since revoked loses to one
   without, whatever its length, and whoever else's key says the same checkpoints beside it.
-- **A handover is final** ([0936](../decisions/0936-a-handover-is-final.md)). A handover that counts as the policy
+- **A handover is final** ([0942](../decisions/0942-a-handover-is-final.md)). A handover that counts as the policy
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
   followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,

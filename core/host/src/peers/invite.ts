@@ -95,7 +95,7 @@ export interface InviteLink {
    */
   historyKey?: string;
   /**
-   * The latest handover of the workspace its maker had followed (0936), an `owner` operation's ID, signed with the
+   * The latest handover of the workspace its maker had followed (0942), an `owner` operation's ID, signed with the
    * rest: the device joining keeps it as it keeps the genesis, and reads only a chain of checkpoints that makes it
    * final, so a former owner's chain from before it is no chain to it either. None: never handed over, as its maker knew.
    */
@@ -208,7 +208,7 @@ export const linkMessage = (workspace: string, id: string, expires: number, once
   Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList([]), topic, ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
     // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
     ...(forkedFrom ? [`fork:${forkedFrom}`] : []),
-    // The latest handover its maker had followed (0936).
+    // The latest handover its maker had followed (0942).
     ...(handover ? [`handover:${handover}`] : [])));
 
 // A link written compactly (0761): its fields as bytes, not as hex in text, by compact-encoding (Holepunch's, as the

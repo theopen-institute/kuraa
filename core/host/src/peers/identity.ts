@@ -562,7 +562,7 @@ export class Identity {
 
   /**
    * Who is who, from the records (who.ts, whoOf), a key several identities claim the one's whose claim the chain
-   * places first (`claims`, the order's: 0933; who.ts, standing); `devices` false: by every vouch, as before 0702 (keysOf).
+   * places first (`claims`, the order's: 0939; who.ts, standing); `devices` false: by every vouch, as before 0702 (keysOf).
    */
   private whoUnder(list: MemberRecord[], claims: readonly string[], devices = true): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
@@ -818,7 +818,7 @@ export class Identity {
 
   /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
   async pin(): Promise<string | null> {
-    // With it, the latest handover this device followed (0936), which the order is read by (orderOf): every reader of
+    // With it, the latest handover this device followed (0942), which the order is read by (orderOf): every reader of
     // the order asks the pin first, so both are of the same moment.
     const [pin, handover] = await Promise.all([this.settings.pin(), this.settings.handover()]);
     this.followed = pin ? handover : null;
@@ -826,7 +826,7 @@ export class Identity {
   }
 
   /**
-   * The latest handover of the workspace this device followed (0936): named by the link it joined by, or made final
+   * The latest handover of the workspace this device followed (0942): named by the link it joined by, or made final
    * by the chain it read. Only a chain that makes it final is read here (readChain), as only a policy from the genesis
    * pinned counts. As last read from the settings (pin).
    */
@@ -843,7 +843,7 @@ export class Identity {
     this.followed = handover;
   }
 
-  /** The chain read makes a later handover final than the one kept: followed from here on (0936). */
+  /** The chain read makes a later handover final than the one kept: followed from here on (0942). */
   private async follow(read: SettledRecords): Promise<void> {
     const last = read.final.at(-1);
     if (!last || last === this.followed) return;

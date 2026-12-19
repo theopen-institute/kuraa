@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0903]
 ---
-# 0934 · A checkpoint is its signing key's
+# 0940 · A checkpoint is its signing key's
 
 **Status: step 6 of the plan after the audit of 19 December ([0931](0931-three-holes-in-the-policys-reading-mended.md),
 finding 6), asked for by the owner; built 2026-12-19. Not to be released before the plan's protocol bump: a device

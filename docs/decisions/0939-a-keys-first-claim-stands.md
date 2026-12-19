@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0035, 0903, 0918]
 ---
-# 0933 · A key's first claim stands
+# 0939 · A key's first claim stands
 
 **Status: step 8 of the plan after the audit of 19 December ([0931](0931-three-holes-in-the-policys-reading-mended.md),
 finding 8), settled by the owner (2026-12-19: the checkpoints place the claims, as the more robust of the two ways);

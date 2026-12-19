@@ -40,12 +40,12 @@ export interface SettledRecords {
   /** The records the chain places, in its order: settled. */
   placed: MemberRecord[];
   /**
-   * The claims on signing keys the chain places (0933; records.ts, claimKey), in its order: of several identities'
+   * The claims on signing keys the chain places (0939; records.ts, claimKey), in its order: of several identities'
    * on one key, the first stands, and the others' statements for it are not in `order` (who.ts, standing).
    */
   claims: string[];
   /**
-   * The handovers the chain makes final (0936; readChain), in its order: what the policy is worked out with
+   * The handovers the chain makes final (0942; readChain), in its order: what the policy is worked out with
    * (policyInOrder's `final`), and the last of them what this device keeps as followed (Identity).
    */
   final: string[];
@@ -80,7 +80,7 @@ export interface SettledRecords {
  * those keys has one, else last (0806): first, it would cut what those keys ever did, a recovered identity's founding
  * and every server and person its old devices let in among it. Each record once. No checkpoint counts without a `pin`.
  * `judge`: what reads the chain, for a test whose records say no one's (else the records', judgeFor). `handover`: the
- * latest handover this device followed (0936): only a chain that makes it final is read.
+ * latest handover this device followed (0942): only a chain that makes it final is read.
  */
 export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge, handover: string | null = null): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
@@ -90,7 +90,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, final: read.final, waitingFor: read.waitingFor };
 }
 
-/** The policy as an order read makes it (who.ts, policyInOrder), its chain's handovers final (0936). */
+/** The policy as an order read makes it (who.ts, policyInOrder), its chain's handovers final (0942). */
 export const policyRead = (read: Pick<SettledRecords, 'order' | 'final'>, workspace: string, pin: string | null): Policy => policyInOrder(read.order, workspace, pin, read.final);
 
 /**
@@ -149,7 +149,7 @@ function arrange(all: MemberRecord[], placed: MemberRecord[], claims: readonly s
   const records = [...marksFirst, ...(afterOp.get(-1) ?? [])];
   linear.forEach((r, i) => records.push(r, ...(afterOp.get(i) ?? [])));
   records.push(...saidNone, ...waiting);
-  // The claims on signing keys not placed (0933), each by a statement that makes it, as they came here: first, so the
+  // The claims on signing keys not placed (0939), each by a statement that makes it, as they came here: first, so the
   // owner's device places whose a key is before what the key signed.
   const claimed = new Set(claims);
   const unclaimed: MemberRecord[] = [];
@@ -198,7 +198,7 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
   let claimed: Map<string, Set<string>> | undefined;
   const identities = () => (ids ??= identitiesOf(mine));
   const by = (key: string) => (claimed ??= claimants(mine)).get(key);
-  // Who is who by one identity's claim on a key alone (0933): whose device writes a checkpoint is its own identity's to
+  // Who is who by one identity's claim on a key alone (0939): whose device writes a checkpoint is its own identity's to
   // say, so a second identity's claim on the owner's key (whoever holds it can make one) ends no checkpoint it wrote,
   // and reading the chain waits on no order of claims, which the chain itself gives. A key one identity claims: as the
   // records say.
@@ -222,7 +222,7 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
   };
 }
 
-/** TRANSITION(0934, until 0.37): each device's signing key, as its latest `signs` among `records` says, for a checkpoint from before that names none (checkpointsOf; whoOf's, latestEach). */
+/** TRANSITION(0940, until 0.37): each device's signing key, as its latest `signs` among `records` says, for a checkpoint from before that names none (checkpointsOf; whoOf's, latestEach). */
 function signingKeyOf(records: readonly MemberRecord[]): (device: string) => string | null {
   const latest = latestEach('signs', records);
   return (device) => latest.get(device)?.subject ?? null;

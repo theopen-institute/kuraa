@@ -5,7 +5,7 @@ area: people
 # 0070 · An owner, above the admins
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0936](0936-a-handover-is-final.md).
+> Changed by [0942](0942-a-handover-is-final.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* a workspace from before has as its owner whoever founds it again (its legacy owner, the sealer; with none, an admin); no seal counts. Trustees are gone: losing the owner's identity is what its recovery key is for.

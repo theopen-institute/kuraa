@@ -55,7 +55,7 @@ function workspace() {
     records.push(record(e, d));
     return e;
   };
-  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0936).
+  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0942).
   let followed: string | null = null;
   const read = () => {
     const r = recordOrder(records, WS, genesis.id, undefined, followed);
@@ -63,7 +63,7 @@ function workspace() {
     return r;
   };
   const policy = () => policyRead(read(), WS, genesis.id);
-  /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0934, naming no signing key. */
+  /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0940, naming no signing key. */
   const settle = (d: Device, before = false) => {
     const said = nextCheckpoint(read());
     if (!said) return null;
@@ -74,7 +74,7 @@ function workspace() {
   return { ada, laptop, records, genesis, op, read, policy, settle, tip: () => tip };
 }
 
-/** A checkpoint by `d`, named and signed by the key it signs with (0934); `before`: naming none, as before. */
+/** A checkpoint by `d`, named and signed by the key it signs with (0940); `before`: naming none, as before. */
 function checkpoint(said: { previous: string | null; placed: string[] }, d: Device, before = false, signing = d.signing): MemberRecord {
   const id = checkpointId(said.previous, said.placed);
   const signed = before ? {} : { signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device') };
@@ -86,8 +86,8 @@ const revocation = (w: ReturnType<typeof workspace>, key: Key, by: Device, heads
   signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(key)), w.ada.key, 'identity'), policyHeads: heads, at: at() }, by.device);
 
 // A handover that counted when a checkpoint placed it counts for good, and a device that followed it reads no chain
-// without it (0936): what the audit found of handovers, in 0931's *Later*.
-describe('a handover is final (0936)', () => {
+// without it (0942): what the audit found of handovers, in 0931's *Later*.
+describe('a handover is final (0942)', () => {
   it('a former owner’s longer chain from the genesis, never placing it, does not make them owner again', () => {
     const w = workspace();
     const bo = person();
@@ -185,7 +185,7 @@ describe('a handover is final (0936)', () => {
   });
 });
 
-describe('junk and the limits (0935)', () => {
+describe('junk and the limits (0941)', () => {
   it('keys that are no one’s do not use up the share the members have together, and their operations are no heads', () => {
     const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
     const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
@@ -215,7 +215,7 @@ describe('junk and the limits (0935)', () => {
   });
 });
 
-describe('a key’s first claim stands (0933)', () => {
+describe('a key’s first claim stands (0939)', () => {
   it('someone taken out, stating their old key under a second identity, takes out no one they let in', () => {
     const w = workspace();
     const bo = person();
@@ -305,7 +305,7 @@ describe('a key’s first claim stands (0933)', () => {
   });
 });
 
-describe('a checkpoint is its signing key’s (0934)', () => {
+describe('a checkpoint is its signing key’s (0940)', () => {
   /** The device says it signs with another key, one no one stated. */
   const signsAnother = (d: Device) => {
     const other = crypto.keyPair();

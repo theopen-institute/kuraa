@@ -52,7 +52,7 @@ export interface InvitingContext {
   deviceKey(): Promise<SecretPair>;
   deviceName(): Promise<string>;
   pin(): Promise<string | null>;
-  /** The latest handover this device followed (0936), which a link names; null: none. */
+  /** The latest handover this device followed (0942), which a link names; null: none. */
   handover(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   records(): Promise<MemberRecord[]>;
@@ -149,7 +149,7 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    // The latest handover this device followed (0936), where the workspace has a policy: the device joining keeps it.
+    // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
     const handover = (granted ? await this.ctx.handover() : null) ?? undefined;
     const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, handover));
     await makeFolderIn(this.ctx.stateDir);

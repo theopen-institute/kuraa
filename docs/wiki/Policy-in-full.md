@@ -61,7 +61,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    revoked by a device of its own person counts only where that device had seen what it signed
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
-   The chain places whose each signing key is too ([0933](../decisions/0933-a-keys-first-claim-stands.md)): of
+   The chain places whose each signing key is too ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of
    several identities' claims on one key (only whoever holds it can make a second), the first placed stands, and
    the key is that identity's, or was, whatever is stated for it later; where none is placed yet, it is no one's.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
@@ -75,7 +75,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
    genesis names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
    owner, or from that person themselves. One exception, a handover made final
-   ([0936](../decisions/0936-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
+   ([0942](../decisions/0942-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
    the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
    so no revocation that comes after, saying its maker had not seen it, undoes it.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
@@ -90,7 +90,7 @@ handovers, rules narrowed together). Each device now judges by the one order ins
 The result: groups and roles, the owner, the servers, permissions, spaces and their audiences, the links for one
 person used, the operations allowed (`judged`), that counted (`counted`) and that changed something
 (`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
-passed over, [0935](../decisions/0935-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
+passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other).
 

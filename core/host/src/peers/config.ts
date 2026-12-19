@@ -246,7 +246,7 @@ export class WorkspaceConfig {
   }
 
   /**
-   * The latest handover of the workspace this device followed (0936), an `owner` operation's ID: kept as the genesis
+   * The latest handover of the workspace this device followed (0942), an `owner` operation's ID: kept as the genesis
    * is, named by the link it joined by or made final by the chain it read; null: none yet.
    */
   async handover(): Promise<string | null> {

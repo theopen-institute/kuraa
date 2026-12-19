@@ -20,7 +20,7 @@ export const SIGN_AGAIN_MOST = 30;
 
 /** How far the policy's order has settled here (0903): what Settings › This workspace and Health say of it. */
 export interface Settling {
-  /** Of what the order places (operations, key revocations, secrets' marks, and whose each signing key is: 0933), how much the chain places, of how much held. */
+  /** Of what the order places (operations, key revocations, secrets' marks, and whose each signing key is: 0939), how much the chain places, of how much held. */
   settled: number;
   of: number;
   /** Since when (ms) something has waited to be placed; null: nothing waits. */
@@ -35,7 +35,7 @@ export interface CheckpointingContext {
   stateDir: string;
   /** This device's key, hex. */
   self: () => string;
-  /** The key this device signs with for its person (node.ts, signingKey): a checkpoint names it and is signed by it (0934). */
+  /** The key this device signs with for its person (node.ts, signingKey): a checkpoint names it and is signed by it (0940). */
   signing: () => Promise<SigningKey>;
   /** Whether this device may write now: not closing, joining or copying, and holding what the devices it came from hold (nodeMembership.ts). */
   mayWrite: () => boolean;
@@ -122,7 +122,7 @@ export class Checkpointing {
   }
 
   /**
-   * TRANSITION(0934, until 0.37): the chain's checkpoints said again by the owner's device, each as it is, with the
+   * TRANSITION(0940, until 0.37): the chain's checkpoints said again by the owner's device, each as it is, with the
    * signing key it names and is signed by, where none of the owner's keys that count has said it so yet: one from
    * before names no key, and was its device's by whatever key the device last said it signs with, so a later `signs`
    * (a stolen device's, revoked) took every checkpoint the device wrote out of the chain. How many were said again.
@@ -147,7 +147,7 @@ export class Checkpointing {
     return read.chain.filter((c) => !signed.has(c.id));
   }
 
-  /** A checkpoint said by this device: named and signed by the key it signs with (0934), and by the device as any record. */
+  /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
     const id = checkpointId(said.previous, said.placed);
     const key = await this.ctx.signing();

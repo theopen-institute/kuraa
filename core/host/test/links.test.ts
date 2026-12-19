@@ -51,7 +51,7 @@ function asText(l: InviteLink, through = ''): string {
 const ok = { workspace: ws.id, members: [issuer.publicKey.toString('hex')], revoked: [] };
 
 describe('invite links', () => {
-  it('name the latest handover their maker followed, signed with the rest (0936)', () => {
+  it('name the latest handover their maker followed, signed with the rest (0942)', () => {
     const base = full();
     const handover = 'de'.repeat(32);
     const signature = crypto.sign(linkMessage(ws.id, base.id, base.expires, true, base.issuer.key, base.topic, base.tip, base.grant!.linkKey, base.secretHash, base.workspace.forkedFrom, handover), issuer.secretKey).toString('hex');

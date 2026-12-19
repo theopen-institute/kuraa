@@ -138,10 +138,10 @@ export const CONTROL = 'kuraa/control/1';
  * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
  * the order: MIN_PROTOCOL), and 0915 (the genesis carries its state, no start after it: an older device would drop a
  * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL); 32: the plan after the audit
- * of 19 December, one bump for its steps (0931): 0933 (checkpoints place each identity's claim on a signing key: an
- * older device refuses such a checkpoint, and reads a shorter chain), 0934 (a checkpoint is its signing key's: an
- * older device counts it by its device's latest word), 0935 (the heads and the allowance of keys that are no one's:
- * an older device judges junk into the members' share) and 0936 (a handover made final: an older device lets a later
+ * of 19 December, one bump for its steps (0931): 0939 (checkpoints place each identity's claim on a signing key: an
+ * older device refuses such a checkpoint, and reads a shorter chain), 0940 (a checkpoint is its signing key's: an
+ * older device counts it by its device's latest word), 0941 (the heads and the allowance of keys that are no one's:
+ * an older device judges junk into the members' share) and 0942 (a handover made final: an older device lets a later
  * revocation undo it, and reads a former owner's chain): each would read another policy from the same records:
  * MIN_PROTOCOL.
  */
@@ -166,7 +166,7 @@ export const PROTOCOL = 32;
  * by an older one. 31 since 0903 and 0915: a device from before judges the
  * policy's order by its base, not the checkpoints, and can't read a genesis
  * that carries its state. 32 since the plan after the audit of 19 December
- * (0931, 0933 to 0936): a device from before reads another policy from the
+ * (0931, 0939 to 0942): a device from before reads another policy from the
  * same records, a handover undone among it.
  */
 export const MIN_PROTOCOL = 32;

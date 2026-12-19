@@ -27,7 +27,7 @@ export interface PolicyContext {
    */
   cutKey?: (signingKey: string, e?: PolicyEntry) => Cut | undefined;
   /**
-   * The handovers that are final (0936): each counted as the policy stood at the end of the checkpoint that placed it
+   * The handovers that are final (0942): each counted as the policy stood at the end of the checkpoint that placed it
    * (checkpoints.ts, readChain), so it counts here whatever came to be said since of the key that signed it or of what
    * it was judged by. One not in the order's own chain is not among them.
    */
@@ -85,14 +85,14 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   // Each one's share (0702, H6): past it, what they sign is passed over, and the others' together past
   // OPERATIONS_MOST, so no one can make the policy too large to change; the owner's and admins' always judged, so
   // whoever floods it can still be removed.
-  // A key that is no person's and no server's here (anyone makes as many as they like) has an allowance apart (0935),
+  // A key that is no person's and no server's here (anyone makes as many as they like) has an allowance apart (0941),
   // STRANGER_MOST each and OPERATIONS_MOST together: theirs never use up what the members have together.
   const shares = new Map<string, number>();
   let others = 0;
   let strangers = 0;
   for (const e of ops) {
     const op = e.op;
-    // A handover made final (0936): it counts as it did when its checkpoint placed it, asked nothing again. A
+    // A handover made final (0942): it counts as it did when its checkpoint placed it, asked nothing again. A
     // revocation of the key that signed it, saying its maker had not seen it (0708), came after: the giver's way back,
     // which the records cannot tell from an owner's undoing what a stolen device of theirs did.
     if (op.t === 'owner' && ctx.final?.has(e.id)) {
@@ -144,7 +144,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
-  // The heads, what a new operation names: of the operations judged alone (0935). One passed over (a key no one's, a
+  // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
   // key cut, a share spent) was a head too, so anyone's junk was named by every operation made after it, as many
   // parents as there were tips of it.
   const parents = new Set(judged.flatMap((e) => e.parents));
@@ -286,7 +286,7 @@ export const OPERATIONS_MOST = 10_000;
 /** The most operations judged of any one person, or server (0702, H6), but the owner's and admins'. */
 export const SHARE_MOST = 1_000;
 /**
- * The most operations judged of one key that is no person's and no server's where they fall (0935): such a key says
+ * The most operations judged of one key that is no person's and no server's where they fall (0941): such a key says
  * its join as a server, and its own drop; an admit by one counts for nothing.
  */
 export const STRANGER_MOST = 16;

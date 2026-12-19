@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0070, 0708, 0903]
 ---
-# 0936 · A handover is final
+# 0942 · A handover is final
 
 **Status: step 7 of the plan after the audit of 19 December
 ([0931](0931-three-holes-in-the-policys-reading-mended.md), finding 7). The owner settled it 2026-12-19: "a handover is
@@ -69,7 +69,7 @@ So which a handover is had to be chosen: final, or the giver's to take back. The
 
 4. **The protocol is 32, and nothing older is synced with** (`PROTOCOL`, `MIN_PROTOCOL`): the one bump the owner
    settled for the plan's steps (0931), made here with the last of them decided. A device from before reads another
-   policy from the same records (0933 to 0935, and a handover undone), and no link naming a handover, as its
+   policy from the same records (0939 to 0941, and a handover undone), and no link naming a handover, as its
    signature covers it. So the release that carries these is a minor one, and servers move with it. *Built.*
 
 ## Later

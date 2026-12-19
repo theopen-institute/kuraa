@@ -340,7 +340,7 @@ describe('each carry in the list', () => {
     checkpointing.close();
   });
 
-  it('checkpoints-signed: the chain’s checkpoints from before said again by the owner’s device, signed by its signing key; twice, nothing done; a later `signs` then ends none (0934)', async () => {
+  it('checkpoints-signed: the chain’s checkpoints from before said again by the owner’s device, signed by its signing key; twice, nothing done; a later `signs` then ends none (0940)', async () => {
     const dir = folder();
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
     const state = join(dir, '.git', 'kuraa');
@@ -355,7 +355,7 @@ describe('each carry in the list', () => {
     const { lines, log } = logged();
     const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
     const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
-    // As before 0934 wrote them: two checkpoints naming no signing key.
+    // As before 0940 wrote them: two checkpoints naming no signing key.
     for (const who of ['Bo', 'Cy']) {
       if (who === 'Cy') await id.adminOp({ t: 'grant', group: 'workspace', who: person(who).id, role: 'member' }, adaKey);
       const said = nextCheckpoint(await id.settled())!;

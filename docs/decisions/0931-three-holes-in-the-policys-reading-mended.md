@@ -65,16 +65,16 @@ On this Mac's workspaces, read with this and with main: no difference.
   (step 3), and counts a join this refuses (step 2, where an admin of the workspace named another group). None is on
   record in any workspace at hand. The plan's later steps change more; recommended: one bump for them all.
   *Settled by the owner (2026-12-19): one bump for every step of the plan, made with the last of them: 32, with
-  [0936](0936-a-handover-is-final.md), the oldest still synced with too.*
+  [0942](0942-a-handover-is-final.md), the oldest still synced with too.*
 
 ## Later
 
 - A space made only with a nonce (finding 4). *Done in [0932](0932-a-space-made-only-with-a-nonce.md).*
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an
   allowance apart for keys that are no one's. *The heads and the allowance done in
-  [0935](0935-junk-kept-out-of-the-heads-and-the-members-share.md); what a device keeps is known and left for now, by the owner (its Later).*
+  [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md); what a device keeps is known and left for now, by the owner (its Later).*
 - A checkpoint that names its signing key and is signed by it (finding 6). *Done in
-  [0934](0934-a-checkpoint-is-its-signing-keys.md).*
+  [0940](0940-a-checkpoint-is-its-signing-keys.md).*
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their
   handover count for nothing. The owner's to settle. *Found since (2026-12-19): that rule does not hold (the giver's
   chain places a handover of its own, to an identity they made, and the two branches are alike). Each device
@@ -84,8 +84,8 @@ On this Mac's workspaces, read with this and with main: no difference.
   wherever it was placed. That is what takes back a stolen device's handover, and the records do not tell the two
   apart. Which a handover is was the owner's to settle: final, a stolen owner's device then mended only by
   claiming the workspace again (0753); or the giver's to take back.* *Done in
-  [0936](0936-a-handover-is-final.md): the owner chose final.*
+  [0942](0942-a-handover-is-final.md): the owner chose final.*
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's
   *Later*). The owner's to settle, for the operations from before 0.34 that name no one. *Done in
-  [0933](0933-a-keys-first-claim-stands.md): the owner chose the checkpoints placing each claim, the first standing,
+  [0939](0939-a-keys-first-claim-stands.md): the owner chose the checkpoints placing each claim, the first standing,
   which covers those operations too.*

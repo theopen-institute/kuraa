@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0136, 0702]
 ---
-# 0935 · Junk kept out of the heads and of the members' share
+# 0941 · Junk kept out of the heads and of the members' share
 
 **Status: part of step 5 of the plan after the audit of 19 December
 ([0931](0931-three-holes-in-the-policys-reading-mended.md), finding 5), asked for by the owner; the two parts that are
@@ -47,4 +47,4 @@ On this Mac's workspaces, read with this and with main: the same members, owner 
   of; and the owner's device placing nothing past a key's share. It bounds what one key can make be kept, not how
   many keys anyone makes: those are bounded only by who may hand a device records at all.
 
-Its protocol number is 0931's, one bump for the plan's steps, made in [0936](0936-a-handover-is-final.md): 32.
+Its protocol number is 0931's, one bump for the plan's steps, made in [0942](0942-a-handover-is-final.md): 32.

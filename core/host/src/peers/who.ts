@@ -110,7 +110,7 @@ export function claimants(list: readonly MemberRecord[]): Map<string, Set<string
 
 /**
  * The records with, for each signing key more than one identity claims (a vouch each), only the claim that stands
- * (0933): the first of them the chain of checkpoints places (`claims`, in its order: policyOrder.ts), the others'
+ * (0939): the first of them the chain of checkpoints places (`claims`, in its order: policyOrder.ts), the others'
  * vouches for the key left out, so the key is that identity's, or was, whatever anyone states for it later. Only
  * whoever holds a key can state it under a second identity, and by doing so made it no one's, from the start: all it
  * ever signed counted for nothing, the founding and everyone it let in among it. Where the chain places none of them,
@@ -136,7 +136,7 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
  * vouched for it (with a key that counts for it, by its log), with the key's
  * own signature too. A key more than one identity vouched for (only whoever
  * holds it could make that so) is no one's (among the records the readers give it, where the chain places one of
- * those claims, only that one is: standing, 0933), as is one its person revoked; a
+ * those claims, only that one is: standing, 0939), as is one its person revoked; a
  * key that signed a server's join, no person's at all (0112).
  *
  * A key is a person's only by their statement for it as a device (0702: a vouch naming its box key). A key vouched for
@@ -420,7 +420,7 @@ export function statementsOn(list: readonly MemberRecord[], ids: Map<string, Ide
  * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
  * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
  * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
- * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0936;
+ * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0942;
  * recordOrder's `final`), which count whatever is said since of the keys that signed them.
  */
 export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = []): Policy {

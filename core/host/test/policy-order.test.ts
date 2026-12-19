@@ -118,7 +118,7 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const h = history([member(bo.id), phone]);
     const r = revoke(phone, ada, [h.ops[1]!.id]);
     const before = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r], WS, h.ops[0]!.id);
-    // Whose each key is comes first in the tail (0933): Ada's claims on her laptop's key and her phone's.
+    // Whose each key is comes first in the tail (0939): Ada's claims on her laptop's key and her phone's.
     const records = (read: { tail: MemberRecord[] }) => read.tail.filter((x) => x.kind !== 'vouch');
     expect(before.tail.slice(0, 2).map((x) => x.kind)).toEqual(['vouch', 'vouch']);
     expect(records(before).map(recordKey)).toEqual([recordKey(h.records[0]!), recordKey(r)]);

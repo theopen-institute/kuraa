@@ -24,7 +24,7 @@ if (at >= 0 && !against) throw new Error('usage: policy-replay [--against <git r
 interface Reader {
   readRecord(v: unknown): unknown;
   recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final?: string[] };
-  /** `final`: the handovers the chain made final (0936); a version from before takes none. */
+  /** `final`: the handovers the chain made final (0942); a version from before takes none. */
   policyInOrder(order: unknown[], workspace: string, pin: string | null, final?: string[]): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
 }
 

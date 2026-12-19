@@ -1,6 +1,6 @@
-// TRANSITION(0934, until 0.37): the checkpoints from before, which name no signing key, said again by the owner's device with its key.
+// TRANSITION(0940, until 0.37): the checkpoints from before, which name no signing key, said again by the owner's device with its key.
 //
-// Until 0934 a checkpoint was its device's word, read as the word of whatever signing key the device last said it
+// Until 0940 a checkpoint was its device's word, read as the word of whatever signing key the device last said it
 // signs with (`signs`): a later `signs` of the device naming another key (a stolen device's, its key revoked, can
 // still say one) took every checkpoint the device ever wrote out of the chain. A checkpoint now names the signing key
 // it is said with and carries that key's signature. On the owner's device, each checkpoint of the chain that no
@@ -20,7 +20,7 @@ export const checkpointsSigned = {
 
 export default carry({
   id: 'checkpoints-signed',
-  record: '0934',
+  record: '0940',
   version: '0.35.0',
   until: '0.37',
   scope: 'workspace',

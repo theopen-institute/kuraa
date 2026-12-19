@@ -122,9 +122,11 @@ of each still offered:
   ([0051](0051-the-app-updates-itself.md)), not the updater's key itself: the catalogue can name another's code, and a
   key that can do that should not also be the one that replaces the app. Every build carries the public half, and the
   one that will follow it, so the key can be changed without a release that cannot read the next catalogue. The owner
-  makes it once (`pnpm component-release --new-key`, its secret half in `~/.kuraa/keys/catalogue.key`); until its
-  public half is in `CATALOGUE_KEYS`, no catalogue is trusted. The host only checks: signing is the release script's,
-  as a host signs nothing itself (0743). *Reading built (`core/host/src/catalogue.ts`).*
+  makes it once (`pnpm component-release --new-key`): its secret half kept beside the release's other keys
+  (`~/.tauri/kuraa-catalogue.key`, not the app's own data in `~/.kuraa`), and given to the release workflow as a secret
+  of its `release` environment (`CATALOGUE_SIGNING_KEY`), as the server's signing key is; the catalogue is signed there,
+  not on a computer. Until its public half is in `CATALOGUE_KEYS`, no catalogue is trusted. The host only checks:
+  signing is the release's, as a host signs nothing itself (0743). *Reading built (`core/host/src/catalogue.ts`).*
 - **Each version's whole manifest is in it**, as built, so a host knows whether it may run a version (its points, its
   runtimes) by reading it as it reads any component's (`manifestProblem`), before fetching anything.
 - **The archive is not trusted by where it is.** It is a zip file, as 0925's are, whose size and hash are in the signed
@@ -140,12 +142,15 @@ of each still offered:
 ### 3. A component's own release
 
 - **A component's version is real.** It follows semver against what it does for people and what it writes; its
-  `requires` says the points it needs, as now. Every component is at `0.1.0`, and stays there until its first release
-  on its own sets it.
-- **Released by one command, `pnpm component-release <id> <version>`**: the component built alone (as the template
-  builds an outside one, its shared modules left out, then checked as `kuraa-component check` checks one), its zip
-  made, a tag
-  `component/<id>@<version>`, the archive attached to that tag's GitHub release, a new catalogue made and published.
+  `requires` says the points it needs, as now. Its version is set in its `package.json` with the change that needs it,
+  on its branch, and merged as any change is: `main` always says the version of each component it holds. Every
+  component is at `0.1.0` until its first release on its own.
+- **Released by one command, `pnpm component-release <id>`**, on `main`, which takes the version `main` says: it
+  refuses a version listed already and a commit on which CI has not passed (as `pnpm release` does), and pushes a tag
+  `component/<id>@<version>`. The tag starts the workflow *Component* on GitHub, which builds the component alone (as the
+  template builds an outside one, its shared modules left out, then checked as `kuraa-component check` checks one),
+  attaches its zip to the tag's GitHub release, reads the catalogue published, makes the next (`nextCatalogue`), signs
+  it with `CATALOGUE_SIGNING_KEY` and publishes it on GitHub Pages.
 - **Tested against the apps it will run in.** Its tests run against `main` and against the oldest app release still
   in use that serves its `requires` (the catalogue's floor, §4); a version whose tests fail on either is not listed.
   0808's comparison already keeps the points' promise from the other side.
@@ -285,7 +290,8 @@ instead, carried.
 ## Not decided
 
 - Where the catalogue and the index's pages live: a domain of Kuraa's own (needed for universal links) or GitHub
-  Pages under one.
+  Pages under one. *Settled: GitHub Pages (the owner, 2026-12-19); a domain of Kuraa's own in front of it once the
+  iPhone needs universal links (step 7).*
 - Whether a workspace should, beyond names (§7), also be able to hold its devices on one version of a component (an
   owner's choice for a course, say), and how a device that cannot reach that version is told.
 - How a version of another's is looked at before Kuraa lists it, by whom, and how long it may take.

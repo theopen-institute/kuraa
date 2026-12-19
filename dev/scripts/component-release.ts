@@ -6,7 +6,7 @@
 //
 //   pnpm component-release <id> --dry [--out <folder>]   the zip built and checked, and its catalogue entry said
 //   pnpm component-release --new-key                      a catalogue key made (the owner's, once): its secret half
-//                                                          written to ~/.kuraa/keys/catalogue.key, its public half said
+//                                                          written to ~/.tauri/kuraa-catalogue.key, its public half said
 //
 // Releasing for real (the version set, tagged, published, a new catalogue signed) is a later step of 0931.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -180,15 +180,17 @@ export function writeCatalogue(c: Catalogue, dir: string, secretKey: Uint8Array)
   writeFileSync(join(dir, 'catalogue.json.sig'), signCatalogue(bytes, secretKey) + '\n');
 }
 
-/** Where the owner's catalogue key is kept, beside the computer's other keys of Kuraa's making, never in the repository. */
-export const KEY_FILE = join(homedir(), '.kuraa', 'keys', 'catalogue.key');
+/** Where the owner keeps the catalogue key: beside the release's other keys (the updater's, ~/.tauri), never in the
+ * repository nor in the app's own data (~/.kuraa); the release workflow signs with its copy, a secret of the `release`
+ * environment. */
+export const KEY_FILE = join(homedir(), '.tauri', 'kuraa-catalogue.key');
 
 function newKey(): void {
   if (existsSync(KEY_FILE)) throw new Error(`${KEY_FILE} is there already: a second key would not replace it`);
   const secret = ed25519.utils.randomSecretKey();
   mkdirSync(join(KEY_FILE, '..'), { recursive: true, mode: 0o700 });
   writeFileSync(KEY_FILE, Buffer.from(secret).toString('base64') + '\n', { mode: 0o600 });
-  console.log(`The catalogue key is in ${KEY_FILE} (keep a copy where the updater's key is kept).`);
+  console.log(`The catalogue key is in ${KEY_FILE}. Give the release workflow its copy:\n  gh secret set CATALOGUE_SIGNING_KEY --env release < ${KEY_FILE}`);
   console.log(`Its public half, for CATALOGUE_KEYS in core/host/src/catalogue.ts:\n${publicKeyOf(secret)}`);
 }
 

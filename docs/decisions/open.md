@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-343 not decided and 446 left for later, in 368 records.
+342 not decided and 446 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 69
+- [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2498,7 +2498,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0931-components-released-on-their-own.md#not-decided)):
 
-- Where the catalogue and the index's pages live: a domain of Kuraa's own (needed for universal links) or GitHub Pages under one.
 - Whether a workspace should, beyond names (§7), also be able to hold its devices on one version of a component (an owner's choice for a course, say), and how a device that cannot reach that version is told.
 - How a version of another's is looked at before Kuraa lists it, by whom, and how long it may take.
 - What the phone does for a component whose host half it may not run: its page half against the person's server's or desktop's host half, or nothing.

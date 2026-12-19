@@ -1,4 +1,4 @@
-// Your components from a git repository or a zip file (docs/decisions/0923-your-components-from-a-git-repository-or-a-zip.md):
+// Your components from a git repository or a zip file (docs/decisions/0925-your-components-from-a-git-repository-or-a-zip.md):
 // added from a repository's branch, its source kept by the host; a newer commit found and offered, an older version or
 // another id said and not offered; an update put beside the one in use and taking its place as the hub starts again;
 // added from a zip file, in its one top folder or at its top; a zip file reaching outside its folder refused whole.
@@ -75,7 +75,7 @@ async function ownHub(o: { base?: string } = {}): Promise<{ h: RunningHub; base:
 const view = async (h: RunningHub) => (await (await call(h, '/hub/api/settings')).json()) as View;
 const sepia = (v: View) => v.components.find((c) => c.id === 'acme.sepia');
 
-describe('a component from a git repository (0923)', () => {
+describe('a component from a git repository (0925)', () => {
   it('is added from its branch, its source kept; a newer version offered, put beside it, and in use as the hub starts again', async () => {
     const { h, base, folder } = await ownHub();
     const r = sepiaRepository(base);
@@ -136,7 +136,7 @@ function sepiaZip(prefix: string, version = '1.0.0', more: Record<string, Uint8A
   return Buffer.from(zipSync(files)).toString('base64');
 }
 
-describe('a component from a zip file (0923)', () => {
+describe('a component from a zip file (0925)', () => {
   it('is added from its one top folder, kept as a zip file’s; updated by another of the same id, in use as the hub starts again', async () => {
     const { h, base } = await ownHub();
     const added = await post(h, '/hub/api/components', { zip: { name: 'sepia-main.zip', data: sepiaZip('sepia-main/', '1.0.0', { 'sepia-main/node_modules/x/index.js': strToU8('x') }) } });

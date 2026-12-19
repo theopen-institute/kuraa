@@ -292,7 +292,7 @@ export class Hub implements HubServed, HubParts {
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
-      // A private repository's sign-in (0923 §4): the one Kuraa keeps for its site, as a personal backup's.
+      // A private repository's sign-in (0925 §4): the one Kuraa keeps for its site, as a personal backup's.
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
     });
     this.preferences = new HubSettings({
@@ -1616,7 +1616,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   startLibgitThread();
   // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
   const from = { folder: options.componentsDir, without: options.withoutComponents };
-  // The updates waiting (0923 §6) put in their components' places first, before the folder is loaded.
+  // The updates waiting (0925 §6) put in their components' places first, before the folder is loaded.
   if (options.componentsDir && !options.withoutComponents) await applyUpdates(options.componentsDir, (m) => options.log?.(m));
   let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.

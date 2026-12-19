@@ -1,4 +1,4 @@
-// Your components in Settings › Components, under its Device tab (decision 0196, step 8; 0614; 0923): the
+// Your components in Settings › Components, under its Device tab (decision 0196, step 8; 0614; 0925): the
 // Components folder's, one that failed listed with why (the app started without it); one added from a folder by the
 // owner, and in use once the page has loaded again; one added from a git repository, its newer commit offered and taken
 // to be in use as the app starts again.

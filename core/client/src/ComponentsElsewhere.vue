@@ -5,7 +5,7 @@
 // started without it. Add from a folder… copies a component into the folder, loads it and opens every workspace again
 // with it, then the page loads again to use its part in the page; Remove takes it out of the folder, in use until the
 // app starts again (a module once loaded cannot be unloaded): Restart Kuraa, where the app restarts itself (0900).
-// Your components (0923): added from a git repository (its branch followed, an update offered as it gets a newer commit),
+// Your components (0925): added from a git repository (its branch followed, an update offered as it gets a newer commit),
 // a zip file (updated from another) or a folder, each saying where it came from; an update in use when the app starts
 // again, as a removal is.
 import { computed, onMounted, ref, shallowRef } from 'vue';
@@ -30,7 +30,7 @@ const busy = ref(false);
 const error = ref('');
 const notice = ref('');
 const picking = shallowRef(false);
-/** The git form, open (0923 §1). */
+/** The git form, open (0925 §1). */
 const git = ref<{ url: string; branch: string; folder: string } | null>(null);
 /** What a row is doing: checking, updating. */
 const doing = ref<{ id: string; what: 'check' | 'update' } | null>(null);
@@ -109,7 +109,7 @@ function base64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-/** Its repository asked for a newer commit (0923 §5): `force` past the ten minutes a check is kept. */
+/** Its repository asked for a newer commit (0925 §5): `force` past the ten minutes a check is kept. */
 async function check(force: boolean, id?: string) {
   error.value = '';
   if (id) doing.value = { id, what: 'check' };
@@ -185,7 +185,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
           {{ line(points(c.requires).length ? S.elsewhere.requiresList(points(c.requires)) : null, points(c.uses).length ? S.elsewhere.usesList(points(c.uses)) : null, points(c.provides).length ? S.elsewhere.providesList(points(c.provides)) : null) }}
         </details>
         <p v-if="c.problem" class="elsewhere-problem" data-testid="component-problem">{{ S.elsewhere.notInUse(c.problem) }}</p>
-        <!-- Where it came from, and how it stands against it (0923 §7). -->
+        <!-- Where it came from, and how it stands against it (0925 §7). -->
         <p v-if="c.source" class="menu-facts elsewhere-source" data-testid="component-source">{{ from(c.source) }}</p>
         <p v-if="c.update && 'problem' in c.update" class="elsewhere-problem" data-testid="component-update-problem">{{ S.elsewhere.notOffered(c.update.problem) }}</p>
         <p v-else-if="c.source?.kind === 'git' && !c.update && c.checked && !c.updated" class="menu-facts" data-testid="component-up-to-date">{{ S.elsewhere.upToDate(ago(c.checked)) }}</p>
@@ -216,7 +216,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
     <p v-else class="menu-facts" data-testid="components-none">{{ S.elsewhere.none }}</p>
     <p v-if="error" class="elsewhere-problem" role="alert" data-testid="component-add-error">{{ error }}</p>
     <p v-if="notice" class="menu-facts" role="status" data-testid="component-added">{{ notice }}</p>
-    <!-- Three ways in (0923 §1): a git repository first, a zip file, a folder. -->
+    <!-- Three ways in (0925 §1): a git repository first, a zip file, a folder. -->
     <form v-if="canAdd && git" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
       <label>{{ S.elsewhere.gitUrl }} <input v-model="git.url" type="url" required :placeholder="S.elsewhere.gitUrlPlaceholder" data-testid="component-git-url" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitBranch }} <input v-model="git.branch" type="text" :placeholder="S.elsewhere.gitBranchPlaceholder" data-testid="component-git-branch" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>

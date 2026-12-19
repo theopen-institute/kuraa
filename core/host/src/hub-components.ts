@@ -18,9 +18,9 @@ import type { ComponentUpdate } from '@kuraa-writer/core-routes';
 import { fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource } from './component-sources.js';
 import type { Login } from './repository.js';
 
-/** How long a repository looked at is not looked at again unless asked (0923 §5). */
+/** How long a repository looked at is not looked at again unless asked (0925 §5). */
 const CHECKED_FOR_MS = 10 * 60_000;
-/** The most a zip file sent from the page may be (0923 §3), as base64 within the body's 64 MB. */
+/** The most a zip file sent from the page may be (0925 §3), as base64 within the body's 64 MB. */
 const ZIP_MOST_SENT = 48 * 1024 * 1024;
 
 /** What a hub's components are given of it. */
@@ -38,11 +38,11 @@ export interface HubComponentsPort {
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
   settingsView(): Promise<SettingsView>;
   log(m: string): void;
-  /** The sign-in Kuraa keeps for a repository's site (0923 §4), else none. */
+  /** The sign-in Kuraa keeps for a repository's site (0925 §4), else none. */
   signIn?(url: string): Promise<Login | null>;
 }
 
-/** What a component is added from (0923), as it was asked for, checked. */
+/** What a component is added from (0925), as it was asked for, checked. */
 type From =
   | { kind: 'folder'; path: string }
   | { kind: 'git'; url: unknown; branch?: string; folder: string[] }
@@ -128,7 +128,7 @@ export class HubComponents {
   }
 
   /**
-   * Add a component (0196, step 8; 0923), its owner's alone: from a folder of this computer, a git repository's branch
+   * Add a component (0196, step 8; 0925), its owner's alone: from a folder of this computer, a git repository's branch
    * (the host's copy of it fetched, the tip's files written out; never built) or a zip file. Staged in the Components
    * folder's staging folder, checked by its manifest, moved in, loaded, and every workspace opened again with it; its
    * source kept by the host. One that cannot be loaded is not added, saying why. A zip file that `replace`s a component
@@ -218,11 +218,11 @@ export class HubComponents {
     return this.p.settingsView();
   }
 
-  /** Each repository looked at (0923 §5): when, and what it had. */
+  /** Each repository looked at (0925 §5): when, and what it had. */
   private checks = new Map<string, { at: number; update: ComponentUpdate | null }>();
 
   /**
-   * The components from repositories looked at for a newer commit on their branch (0923 §5): `force`, each now; else
+   * The components from repositories looked at for a newer commit on their branch (0925 §5): `force`, each now; else
    * those not looked at for ten minutes. A newer commit is offered where its manifest is sound, its id the same and its
    * version not lower; else why not is said.
    */
@@ -263,7 +263,7 @@ export class HubComponents {
   }
 
   /**
-   * A component from a repository updated to its branch's newest commit (0923 §5, §6), as checked again now: written
+   * A component from a repository updated to its branch's newest commit (0925 §5, §6), as checked again now: written
    * out, checked, and put beside the one in use, to take its place when the app starts again.
    */
   async updateComponent(id: string): Promise<SettingsView> {
@@ -293,7 +293,7 @@ export class HubComponents {
     }
   }
 
-  /** The components as Settings shows them (0923 §7): each one's source, the update found, one waiting for a restart. */
+  /** The components as Settings shows them (0925 §7): each one's source, the update found, one waiting for a restart. */
   async shown(list: readonly ComponentInfo[]): Promise<ComponentInfo[]> {
     const dir = this.p.o.componentsDir;
     if (!dir) return [...list];
@@ -322,7 +322,7 @@ export class HubComponents {
       const at = resolve(c.path);
       if (dirname(at) !== resolve(this.p.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
       await rm(at, { recursive: true, force: true });
-      // What the host kept of where it came from, and an update waiting for it, gone with it (0923).
+      // What the host kept of where it came from, and an update waiting for it, gone with it (0925).
       await forgetSource(this.p.o.componentsDir, id);
       await rm(join(this.p.o.componentsDir, UPDATES, encodeURIComponent(id)), { recursive: true, force: true });
       await rm(join(this.p.o.componentsDir, UPDATES, `${encodeURIComponent(id)}.json`), { force: true });

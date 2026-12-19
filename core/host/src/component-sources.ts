@@ -1,4 +1,4 @@
-// Where the Components folder's components come from (0923): a git repository, a zip file or a folder, each put in a
+// Where the Components folder's components come from (0925): a git repository, a zip file or a folder, each put in a
 // staging folder first and checked there (hub-components.ts) before it is moved in; the source of each kept by the
 // host beside the folder (`.sources/<id>.json`), never read from the component, so that a component cannot point its
 // own updates elsewhere; a newer commit on a repository's branch found, and an update put beside the running version
@@ -25,7 +25,7 @@ export const SOURCES = '.sources';
 export const UPDATES = '.updates';
 export const STAGING = '.staging';
 
-/** The most a zip file may unpack to, and the most files it may hold (0923 §3). */
+/** The most a zip file may unpack to, and the most files it may hold (0925 §3). */
 export const ZIP_MOST_BYTES = 512 * 1024 * 1024;
 export const ZIP_MOST_FILES = 20_000;
 
@@ -68,7 +68,7 @@ async function componentIn(dir: string): Promise<string | null> {
 }
 
 /**
- * A zip file unpacked into `into` (0923 §3): its paths read as names only, one that would leave the folder refusing the
+ * A zip file unpacked into `into` (0925 §3): its paths read as names only, one that would leave the folder refusing the
  * whole file; at most ZIP_MOST_BYTES and ZIP_MOST_FILES; `node_modules` and `.git` left out. Where the component is in
  * it, or why it is none.
  */
@@ -143,7 +143,7 @@ export function repositoryFolder(raw: unknown): string[] {
 }
 
 /**
- * The component at a commit written into `into` (0923 §2): the files under `folder` as they are there, a link neither
+ * The component at a commit written into `into` (0925 §2): the files under `folder` as they are there, a link neither
  * followed nor copied, a submodule left out, `node_modules` and `.git` too. Where the component is, or why it is none.
  */
 export async function writeCommit(repo: Repository, commit: string, folder: string[], into: string): Promise<string> {
@@ -184,7 +184,7 @@ const sourceFile = (componentsDir: string, id: string) => join(componentsDir, SO
 const pendingFile = (componentsDir: string, id: string) => join(componentsDir, UPDATES, `${encodeURIComponent(id)}.json`);
 const updateDir = (componentsDir: string, id: string) => join(componentsDir, UPDATES, encodeURIComponent(id));
 
-/** Where a component came from, as the host kept it; null where it kept nothing (one added before 0923: a folder's). */
+/** Where a component came from, as the host kept it; null where it kept nothing (one added before 0925: a folder's). */
 export async function readSource(componentsDir: string, id: string): Promise<ComponentSource | null> {
   try {
     return JSON.parse(await readFile(sourceFile(componentsDir, id), 'utf8')) as ComponentSource;
@@ -201,7 +201,7 @@ export async function writeSource(componentsDir: string, id: string, s: Componen
 
 export const forgetSource = (componentsDir: string, id: string) => rm(sourceFile(componentsDir, id), { force: true });
 
-/** An update put beside the running version (0923 §6), with its source, to take its place as the host next starts. */
+/** An update put beside the running version (0925 §6), with its source, to take its place as the host next starts. */
 export async function putUpdate(componentsDir: string, id: string, staged: string, s: ComponentSource): Promise<void> {
   const to = updateDir(componentsDir, id);
   await rm(to, { recursive: true, force: true });
@@ -230,7 +230,7 @@ async function foldersById(componentsDir: string): Promise<Map<string, string>> 
 }
 
 /**
- * The updates waiting, each put in its component's place (0923 §6), as the host starts and before it loads the folder:
+ * The updates waiting, each put in its component's place (0925 §6), as the host starts and before it loads the folder:
  * the running version moved aside, the update moved in, its source kept, what was aside taken away. Staging left by a
  * host that stopped midway taken away too.
  */

@@ -2439,9 +2439,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument` covers those that don't.
 
-### [0923](0923-your-components-from-a-git-repository-or-a-zip.md) Your components, from a git repository or a zip file
+### [0925](0925-your-components-from-a-git-repository-or-a-zip.md) Your components, from a git repository or a zip file
 
-*Later* ([Later](0923-your-components-from-a-git-repository-or-a-zip.md#later)):
+*Later* ([Later](0925-your-components-from-a-git-repository-or-a-zip.md#later)):
 
 - Updated without a restart: Taking out what one component brought, and putting in its new version's, while the host runs (as a component an author is making is loaded again, 0196 step 11) needs the host to keep, for…
 - A tag followed instead of a branch, and a version chosen from the repository's tags.

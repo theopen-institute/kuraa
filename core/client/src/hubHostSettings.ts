@@ -19,15 +19,15 @@ export class HubHostSettings {
   saveSettings(s: HubSettings) { return this.hub.call(HUB_SETTINGS.save, { body: s }); }
 
   /**
-   * Add a component (0196, step 8; 0923): from a folder of the host's computer (its path), a git repository or a zip
+   * Add a component (0196, step 8; 0925): from a folder of the host's computer (its path), a git repository or a zip
    * file; answers once every workspace has reopened with it. A zip file that `replace`s one is its update.
    */
   addComponent(from: string | ComponentFrom) { return this.hub.call(HUB_SETTINGS.addComponent, { body: typeof from === 'string' ? { path: from } : from }); }
 
-  /** The components from repositories looked at for a newer version (0923): `force`, now. */
+  /** The components from repositories looked at for a newer version (0925): `force`, now. */
   checkComponents(force = false) { return this.hub.call(HUB_SETTINGS.checkComponents, { body: { force } }); }
 
-  /** A component from a repository updated to the newer version found (0923): in use when the app starts again. */
+  /** A component from a repository updated to the newer version found (0925): in use when the app starts again. */
   updateComponent(id: string) { return this.hub.call(HUB_SETTINGS.updateComponent, { params: { id } }); }
 
   /** Take a component out of the Components folder: in use until the app starts again. */

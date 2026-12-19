@@ -137,7 +137,7 @@ open in a room. `startTestHost` does.
 
 ## Adding it to Kuraa
 
-Settings › Components › Your components (on the Device tab) adds one three ways ([0923](../../../docs/decisions/0923-your-components-from-a-git-repository-or-a-zip.md)):
+Settings › Components › Your components (on the Device tab) adds one three ways ([0925](../../../docs/decisions/0925-your-components-from-a-git-repository-or-a-zip.md)):
 
 - **Add from a git repository…**: its address, a branch (`main`, else `master`) and the folder in it, where it is not at
   the top. The branch holds the component **built**, `dist/` included, as you release it: Kuraa copies its files as

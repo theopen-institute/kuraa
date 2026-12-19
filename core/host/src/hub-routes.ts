@@ -453,7 +453,7 @@ const ownerRoutes: HubRoute[] = [
   }),
   served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
-  // From a git repository or a zip file too (0923): a zip file's bytes in the body, as base64.
+  // From a git repository or a zip file too (0925): a zip file's bytes in the body, as base64.
   served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, req }) => parts.components.addComponent(await readBody(req))),
   served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, req }) => parts.components.checkUpdates(((await readBody(req)) as { force?: unknown }).force === true)),
   served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => {

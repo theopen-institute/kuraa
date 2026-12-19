@@ -3,7 +3,7 @@ status: done
 area: components
 changes: [0196, 0905]
 ---
-# 0923 · Your components, from a git repository or a zip file
+# 0925 · Your components, from a git repository or a zip file
 
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a
 primary path for custom components, alongside simple zip uploads. Create a screen for managing one's custom

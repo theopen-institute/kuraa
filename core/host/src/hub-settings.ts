@@ -23,7 +23,7 @@ export interface HubSettingsPort {
   run(): HostOptions['run'];
   /** The components loaded, so that a setting naming an environment no longer there is passed over (hub-components.ts). */
   loadComponents: HubComponents['loadComponents'];
-  /** The components as Settings shows them: where each came from, and its update (0923). */
+  /** The components as Settings shows them: where each came from, and its update (0925). */
   shownComponents?: HubComponents['shown'];
   /** Where new workspaces go by default. */
   defaultRoot(): string;

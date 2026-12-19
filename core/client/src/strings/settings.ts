@@ -647,7 +647,7 @@ export const settingsStrings = {
 
   /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */
   elsewhere: messages('core', {
-    /** Your components (0923): those not part of Kuraa, added from a git repository, a zip file or a folder, managed here. */
+    /** Your components (0925): those not part of Kuraa, added from a git repository, a zip file or a folder, managed here. */
     title: 'Your components',
     about: 'Components not part of Kuraa, added from a git repository, a zip file or a folder. Each can read every document and act as you: add only what you trust.',
     folder: (path: string) => `The Components folder: ${path}`,
@@ -658,7 +658,7 @@ export const settingsStrings = {
     addGit: 'Add from a git repository…',
     addZip: 'Add from a zip file…',
     adding: 'Adding…',
-    /** Adding from a git repository (0923): its address, the branch followed, the folder in it. */
+    /** Adding from a git repository (0925): its address, the branch followed, the folder in it. */
     gitUrl: 'Address',
     gitUrlPlaceholder: 'https://github.com/you/component',
     gitBranch: 'Branch',
@@ -668,11 +668,11 @@ export const settingsStrings = {
     gitAbout: 'The branch holds the built component, as its author releases it: Kuraa installs its files as they are, and never runs anything from the repository to build it. A private repository is fetched with the token Kuraa keeps for its site (Personal backup).',
     gitAdd: 'Add',
     cancel: 'Cancel',
-    /** Where it came from (0923 §7). */
+    /** Where it came from (0925 §7). */
     fromGit: (url: string, branch: string, commit: string) => `From ${url.replace(/^https?:\/\//, '').replace(/\.git$/, '')}, branch ${branch}, at ${commit.slice(0, 7)}`,
     fromZip: (name: string) => `From a zip file, ${name}`,
     fromFolder: 'From a folder',
-    /** How it stands against its repository (0923 §5). */
+    /** How it stands against its repository (0925 §5). */
     upToDate: (when: string) => `Up to date, checked ${when}.`,
     check: 'Check for updates',
     checking: 'Checking…',

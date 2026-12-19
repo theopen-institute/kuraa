@@ -74,7 +74,7 @@ export interface ComponentInfo {
   problem: string | null;
   /** Taken out of the Components folder: in use until the app starts again. */
   removed?: boolean;
-  /** Where it came from, the update found for it, when that was looked for, and one waiting for a restart (0923). */
+  /** Where it came from, the update found for it, when that was looked for, and one waiting for a restart (0925). */
   source?: ComponentSource;
   update?: ComponentUpdate | null;
   checked?: number;

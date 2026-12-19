@@ -285,7 +285,7 @@ group is a card of its own, its name and how many as its heading, folded and unf
 - **Device**: the device's (Code and rendering, The system), then the downloads no component gives and, for whoever
   runs the host, **Your components**: those not part of Kuraa, added from a git repository (its branch followed, a
   newer commit offered as an update), a zip file or a folder, each saying where it came from; an update or a removal
-  in use when Kuraa starts again ([0923](../decisions/0923-your-components-from-a-git-repository-or-a-zip.md)).
+  in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)).
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under

@@ -37,9 +37,11 @@ const fromServers = computed(() => (props.facts ? fromServersLines(props.facts) 
 /** Something to warn of: a line, or a change made from a server. */
 const shown = computed(() => lines.value.length > 0 || fromServers.value.length > 0);
 
-/** The part a line is told in full in, brought into view. */
+/** What a line's button does (0924): People brought into view, or Add a server… opened, as People's own button opens it. */
 function show(line: HealthLine) {
-  if (line.where === 'people') document.querySelector('[data-testid="devices"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const add = line.where === 'server' ? document.querySelector<HTMLButtonElement>('[data-testid="add-server"]') : null;
+  if (add) add.click();
+  else document.querySelector('[data-testid="devices"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 </script>
 
@@ -49,7 +51,7 @@ function show(line: HealthLine) {
     <ul v-if="lines.length" class="health-lines" data-testid="health-lines">
       <li v-for="l in lines" :key="l.text" :class="['health-line', l.level]" :data-testid="`health-${l.level}`">
         <span>{{ l.text }}</span>
-        <button v-if="l.where" type="button" class="link" @click="show(l)">{{ S.health.see }}</button>
+        <button v-if="l.where" type="button" class="link" :data-testid="`health-${l.where}`" @click="show(l)">{{ l.where === 'server' ? S.servers.add : S.health.see }}</button>
         <button v-if="l.redo" type="button" :disabled="busy" :title="l.redoWords ? undefined : S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ l.redoWords ?? S.rules.redo }}</button>
       </li>
     </ul>

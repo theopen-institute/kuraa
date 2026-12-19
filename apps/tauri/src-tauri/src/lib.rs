@@ -70,7 +70,7 @@ mod window_buttons;
 #[cfg(desktop)]
 pub use desktop::run;
 #[cfg(desktop)]
-pub(crate) use desktop::{failed_to_start, plain};
+pub(crate) use desktop::{failed_to_start, plain, start_host};
 
 // Android, when it is built (0221's step 11), has an entry of its own.
 #[cfg(target_os = "ios")]

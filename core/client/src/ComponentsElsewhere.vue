@@ -35,6 +35,23 @@ const git = ref<{ url: string; branch: string; folder: string } | null>(null);
 /** What a row is doing: checking, updating. */
 const doing = ref<{ id: string; what: 'check' | 'update' } | null>(null);
 const zipInput = ref<HTMLInputElement | null>(null);
+const restarting = ref(false);
+
+/**
+ * Restart Kuraa: where the app can, its host alone, the window kept (0931 §5), and this page loaded again once the host
+ * is back, for the components' page halves; else the whole app (0900).
+ */
+async function restart() {
+  if (!props.shell.restartHost) return props.shell.restartApp?.();
+  restarting.value = true;
+  try {
+    await props.shell.restartHost();
+    location.reload();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    restarting.value = false;
+  }
+}
 /** The component a zip file chosen updates, or null to add one. */
 const zipFor = ref<string | null>(null);
 /** As the host takes one (hub-components' ZIP_MOST_SENT). */
@@ -191,13 +208,13 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
         <p v-else-if="c.source?.kind === 'git' && !c.update && c.checked && !c.updated" class="menu-facts" data-testid="component-up-to-date">{{ S.elsewhere.upToDate(ago(c.checked)) }}</p>
         <div v-if="c.updated" class="elsewhere-removed">
           <span class="menu-facts" data-testid="component-updated">{{ S.elsewhere.updated(c.updated) }}</span>
-          <button v-if="shell.restartApp" type="button" data-testid="component-restart" @click="shell.restartApp()">{{ S.elsewhere.restart }}</button>
+          <button v-if="shell.restartHost || shell.restartApp" type="button" data-testid="component-restart" :disabled="restarting" @click="restart()">{{ restarting ? S.elsewhere.restarting : S.elsewhere.restart }}</button>
         </div>
         <!-- Removed, but in use until the app starts again: said in a line, and Restart Kuraa where the app restarts
              itself (the desktop app's; 0900). -->
         <div v-if="c.removed" class="elsewhere-removed">
           <span class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</span>
-          <button v-if="shell.restartApp" type="button" data-testid="component-restart" @click="shell.restartApp()">{{ S.elsewhere.restart }}</button>
+          <button v-if="shell.restartHost || shell.restartApp" type="button" data-testid="component-restart" :disabled="restarting" @click="restart()">{{ restarting ? S.elsewhere.restarting : S.elsewhere.restart }}</button>
         </div>
         <div v-if="mine(c) && c.id" class="menu-actions">
           <template v-if="c.source?.kind === 'git' && !c.updated">

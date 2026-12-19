@@ -275,7 +275,10 @@ They are put in place as §5 says. They are not on the iPhone.
    once a day into the Components folder's `.catalogue/`, and a component's page saying *Version 0.2.0 is out* (or *is
    out, for a newer Kuraa*). Inert until the key's public half is in `CATALOGUE_KEYS`.*
 3. **The host started again on request** (desktop, iPhone, server), at the moments §5 names, with 0925's updates
-   the first to use it.
+   the first to use it. *Built on the desktop, on request: the shell quits its host and starts it again behind the
+   window (`restart_host`), the page loading again from it, and Your components' *Restart* uses it, the whole app
+   restarted only where a shell cannot. Not yet: at a quiet moment by itself, the iPhone, servers. Untried in a built
+   app.*
 4. **Kuraa's carried components updated from the catalogue** on desktops and servers: fetched, staged, put in place by
    step 3, a trial on each, withdrawn versions left. The first ones released on their own: those whose pace is set by
    another's service (`import-notion`, `site-ghost`, `references-zotero`, `device-remarkable`), and `khaani`.

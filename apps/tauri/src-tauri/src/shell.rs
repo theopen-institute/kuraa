@@ -47,6 +47,8 @@ pub struct Shell {
     pub restarts: Mutex<Vec<std::time::Instant>>,
     /// Quitting (or restarting to update): the closing page shows while the host stops (0131).
     pub quitting: AtomicBool,
+    /// The host being started again, as asked (0931 §5): one at a time.
+    restarting_host: AtomicBool,
     /// Every workspace saved, as the app quits: Quit Now may cut what is left short.
     pub saved: AtomicBool,
     /// Quit Now: the app stops waiting for the host.
@@ -210,6 +212,7 @@ impl Shell {
             stopped: AtomicBool::new(false),
             restarts: Mutex::new(Vec::new()),
             quitting: AtomicBool::new(false),
+            restarting_host: AtomicBool::new(false),
             saved: AtomicBool::new(false),
             cut: AtomicBool::new(false),
             gone: AtomicBool::new(false),
@@ -539,6 +542,39 @@ impl Shell {
             shell.close_for_restart(&app);
             crate::relaunch::restart(&app);
         });
+    }
+
+    /// The host started again, the app and its window kept (0931 §5): every workspace saved and the host stopped, as
+    /// quitting stops it (a host stopped so is not one that stopped of itself, 0827: not counted, nothing said), then
+    /// started again on the same port and access code, the components waiting in the Components folder put in place
+    /// as it starts. Answers once its hub has started again; the page that asked loads itself again for their page
+    /// halves. The code the app runs stays the one chosen as it started (0145): an update of the app's code still waits
+    /// for the app to start again. None while the app quits, or while another restart of the host is under way.
+    pub async fn restart_host(self: &Arc<Self>, app: &AppHandle) -> Result<(), String> {
+        if self.quitting.load(Ordering::SeqCst) {
+            return Err(S::errors::QUITTING.into());
+        }
+        if self.restarting_host.swap(true, Ordering::SeqCst) {
+            return Err(S::errors::RESTARTING_HOST.into());
+        }
+        let result = async {
+            let host = self.host()?;
+            tauri::async_runtime::spawn_blocking(move || host.quit(std::time::Duration::from_secs(60), &AtomicBool::new(false)))
+                .await
+                .map_err(|e| e.to_string())?;
+            // What stopping it told the closing page is not the app quitting.
+            self.saved.store(false, Ordering::SeqCst);
+            self.closing.lock().unwrap().clear();
+            crate::start_host(app, true)?;
+            self.start_hub(app).await.map(|_| ())
+        }
+        .await;
+        self.restarting_host.store(false, Ordering::SeqCst);
+        match &result {
+            Ok(()) => log(app, "[tauri] the host started again, as asked (0931)"),
+            Err(e) => log(app, format!("[tauri] the host could not be started again, as asked: {e}")),
+        }
+        result
     }
 
     /// Before a restart: the window's state kept for the next start, the closing page shown, and the host stopped

@@ -65,6 +65,11 @@ export interface Shell {
   restartToUpdate?(): void;
   /** Save everything, quit and start again (the desktop app): a component removed is in use until then (0900). */
   restartApp?(): void;
+  /**
+   * The host alone started again, the window kept (0931 §5): every workspace saved, the components waiting put in place
+   * as it starts. Resolves once its hub has started again; the page then loads itself again for their page halves.
+   */
+  restartHost?(): Promise<void>;
   /** Be told when the shell (the desktop app) holds an update, not downloaded, as it would leave servers behind (0293). */
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293): the update held, downloaded now. */
@@ -264,6 +269,8 @@ export interface ShellBridge {
   restartToUpdate?(): void;
   /** Save everything, quit and start again (0900). */
   restartApp?(): void;
+  /** The host alone started again, the window kept (0931 §5). */
+  restartHost?(): Promise<void>;
   /** Called when the desktop app holds an update, as it would leave servers behind (0293). */
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */

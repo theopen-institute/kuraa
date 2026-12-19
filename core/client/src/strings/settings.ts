@@ -727,6 +727,7 @@ export const settingsStrings = {
     notInUse: (why: string) => `Not in use: ${why}`,
     removed: 'Removed. Still in use until Kuraa restarts.',
     restart: 'Restart Kuraa',
+    restarting: 'Restarting…',
     added: (label: string) => `${label} added. The page reloads to use it.`,
   }, 'elsewhere'),
 

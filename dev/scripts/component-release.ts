@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { zipSync, type Zippable } from 'fflate';
 import { checkComponent } from '../tools/component-test/src/index.js';
+import { catalogueSchema, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../../core/host/src/catalogue.js';
 import table from '../../core/host/shared-modules.json' with { type: 'json' };
 import { packageDir, workspacePackages } from './package-folders.mjs';
 
@@ -142,6 +143,42 @@ export function signCatalogue(bytes: Uint8Array, secretKey: Uint8Array): string 
 
 /** A catalogue key's public half from its secret half, base64: what the host's CATALOGUE_KEYS holds. */
 export const publicKeyOf = (secretKey: Uint8Array): string => Buffer.from(ed25519.getPublicKey(secretKey)).toString('base64');
+
+/** How long a catalogue is good for after it is made (0931 §2): past it, hosts fetch nothing new by it. */
+export const CATALOGUE_DAYS = 30;
+
+/**
+ * The next catalogue (0931 §2): the last one (none, the first time) with one version of one component added, its serial
+ * one higher, made now and good for CATALOGUE_DAYS. A version listed already is refused: a version, once listed, names
+ * one archive for good.
+ */
+export function nextCatalogue(last: Catalogue | null, component: Omit<CatalogueComponent, 'versions'>, version: CatalogueVersion, now = new Date()): Catalogue {
+  const components = (last?.components ?? []).map((c) => ({ ...c, versions: [...c.versions] }));
+  let entry = components.find((c) => c.id === component.id);
+  if (!entry) components.push((entry = { ...component, versions: [] }));
+  else Object.assign(entry, component, { versions: entry.versions });
+  if (entry.versions.some((v) => v.version === version.version)) throw new Error(`${component.id} ${version.version} is listed already: release it as another version`);
+  entry.versions.push(version);
+  components.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return catalogueSchema.parse({
+    catalogue: 1,
+    serial: (last?.serial ?? 0) + 1,
+    issued: now.toISOString(),
+    expires: new Date(now.getTime() + CATALOGUE_DAYS * 86_400_000).toISOString(),
+    components,
+  });
+}
+
+/** A catalogue's bytes, as published and signed: its JSON, two spaces, a line at its end. */
+export const catalogueBytes = (c: Catalogue): Uint8Array => new TextEncoder().encode(JSON.stringify(c, null, 2) + '\n');
+
+/** A catalogue written into `dir`, signed: catalogue.json and catalogue.json.sig, as a host fetches them. */
+export function writeCatalogue(c: Catalogue, dir: string, secretKey: Uint8Array): void {
+  const bytes = catalogueBytes(c);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'catalogue.json'), bytes);
+  writeFileSync(join(dir, 'catalogue.json.sig'), signCatalogue(bytes, secretKey) + '\n');
+}
 
 /** Where the owner's catalogue key is kept, beside the computer's other keys of Kuraa's making, never in the repository. */
 export const KEY_FILE = join(homedir(), '.kuraa', 'keys', 'catalogue.key');

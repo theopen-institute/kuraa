@@ -71,7 +71,7 @@ test('Create document set… on ＋’s menu: a new folder by name, a set, shown
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toBe('');
   // Never a folder that is there already (0571): it stays as it was, the name asked again in the dialog.
   await create(`taken-${folder}`);
-  await expect(page.getByTestId('ask')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask')).toContainText(`A folder called taken-${folder} exists`);
   await expect(page.getByTestId('ask').locator('input')).toHaveValue(`taken-${folder}`);
   expect(readIn(`taken-${folder}/.kuraa-set.yml`)).toBe('');
   await page.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();

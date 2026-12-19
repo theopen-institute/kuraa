@@ -73,7 +73,7 @@ describe('reMarkable, as a device (0181)', () => {
   it('pairs with a one-time code, saying whose account it is, and refuses a code in words', async () => {
     const d = device();
     await expect(d.credential.check({ secret: 'abc' }, ctx)).rejects.toThrow(/eight letters/);
-    await expect(d.credential.check({ secret: 'zzzzzzzz' }, ctx)).rejects.toThrow(/did not accept this code.*works once/);
+    await expect(d.credential.check({ secret: 'zzzzzzzz' }, ctx)).rejects.toThrow(/did not accept this code\. Get a new one/);
     const { credential, account } = await d.credential.check({ secret: 'ABCDEFGH' }, ctx);
     expect(credential.split('.')).toHaveLength(3);
     expect(account).toEqual({ name: 'ana@example.org' });
@@ -82,7 +82,7 @@ describe('reMarkable, as a device (0181)', () => {
     // An account not on Connect is told what that may mean.
     cloud.account.level = 'free';
     cloud.codes.add('ijklmnop');
-    expect((await d.credential.check({ secret: 'ijklmnop' }, ctx)).account.limits).toMatch(/not on Connect/);
+    expect((await d.credential.check({ secret: 'ijklmnop' }, ctx)).account.limits).toMatch(/Without Connect/);
   });
 
   it('accepts a pairing made with rmapi-js 14: a device token is a device token', async () => {
@@ -737,7 +737,7 @@ describe('reMarkable, as a device (0181)', () => {
 
     // A character gone meanwhile is let be; a place gone is said, in words.
     await c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [], deletes: [idAt('Another')], styles: [] }]);
-    await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
+    await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/The text changed/);
   });
 
   it('types on a page with no typed text yet (0392): the text block the tablet makes, where it puts it, read back as the library reads it', async () => {

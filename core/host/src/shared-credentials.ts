@@ -82,11 +82,11 @@ export function credentialNamed(host: SharingHost, name: string): Named {
 export async function sharingOf(host: SharingHost, n: Named): Promise<Sharing> {
   const travels = travelsOf(n);
   const held = host.options.managePerson ? await storeOf(host)?.sealed() : null;
-  if (!held) return { travels, allowed: false, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
+  if (!held) return { travels, allowed: false, shared: false, why: 'This computer does not have your settings, so nothing can be shared from it.' };
   // The key your store says (0660), where this computer has it: none while it waits for it.
   const key = await sealKeyFor(host);
   const elsewhere = Object.keys(held.sealed).length > 0;
-  const why = !key && elsewhere ? 'Your settings key has not reached this computer yet: your other computers seal it to this one as they sync. Try again in a moment.' : null;
+  const why = !key && elsewhere ? 'Your settings key has not reached this computer yet. Try again in a moment.' : null;
   return { travels, allowed: onAllOf(n, held), shared: n.name in held.sealed, why };
 }
 
@@ -101,7 +101,7 @@ const sealedOf = (key: Buffer, n: Named, local: { credential: string; account: {
 export async function setShared(host: SharingHost, n: Named, on: boolean): Promise<void> {
   const s = await sharingOf(host, n);
   const store = storeOf(host);
-  if (!store || s.why) throw new HttpError(409, s.why ?? 'Your settings are not kept on this computer.');
+  if (!store || s.why) throw new HttpError(409, s.why ?? 'This computer does not have your settings.');
   if (!on) return store.changeSealed({ travel: { [n.name]: false }, sealed: { [n.name]: null } });
   if (s.travels === false) throw new HttpError(409, 'This one stays on the computer it was given to.');
   const local = await keptOf(n);
@@ -111,7 +111,7 @@ export async function setShared(host: SharingHost, n: Named, on: boolean): Promi
 
 /** Whether you allow a credential to travel, where its component asks you first (`'if-allowed'`): its one switch (setShared). */
 export async function setAllowed(host: SharingHost, n: Named, on: boolean): Promise<void> {
-  if (!host.options.managePerson || !storeOf(host)) throw new HttpError(409, 'Your settings are not kept on this computer.');
+  if (!host.options.managePerson || !storeOf(host)) throw new HttpError(409, 'This computer does not have your settings.');
   if (travelsOf(n) !== 'if-allowed') throw new HttpError(400, 'This one asks nothing to be allowed.');
   await setShared(host, n, on);
 }

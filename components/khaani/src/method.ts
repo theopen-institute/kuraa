@@ -39,11 +39,11 @@ export const isKind = (v: unknown): v is Kind => typeof v === 'string' && (KINDS
 
 /** Each kind: what it is called, where its documents go unless the project says, what it is written from, and what the method says it is. */
 export const KIND: Record<Kind, { one: string; many: string; folder: string; from: Kind | null; about: string }> = {
-  observation: { one: 'Observation', many: 'Observations', folder: 'Observations', from: null, about: 'Written from an observational engagement of your own: free-form prose, or R Markdown.' },
-  'field-memo': { one: 'Field memo', many: 'Field memos', folder: 'Field memos', from: 'observation', about: 'A second draft of observations, rewritten to curate a story; otherwise much like them.' },
-  'reading-response': { one: 'Reading response', many: 'Reading responses', folder: 'Reading responses', from: null, about: 'Notes taken while reading, matched to what was read (a PDF, a Zotero item), its links kept.' },
+  observation: { one: 'Observation', many: 'Observations', folder: 'Observations', from: null, about: 'What you observed, as prose or R Markdown.' },
+  'field-memo': { one: 'Field memo', many: 'Field memos', folder: 'Field memos', from: 'observation', about: 'A second draft of observations, telling a story.' },
+  'reading-response': { one: 'Reading response', many: 'Reading responses', folder: 'Reading responses', from: null, about: 'Notes taken while reading, linked to what was read.' },
   'literature-memo': { one: 'Literature memo', many: 'Literature memos', folder: 'Literature memos', from: 'reading-response', about: 'Free-form writing in engagement with reading responses, discussing what was read.' },
-  'concept-map': { one: 'Concept map', many: 'Concept maps', folder: 'Concept maps', from: null, about: 'The explanation of a code, in three sections: Observations (its locations, in categories), Arguments (claims) and Next steps (plans for further research).' },
+  'concept-map': { one: 'Concept map', many: 'Concept maps', folder: 'Concept maps', from: null, about: 'Explains a code: its observations, arguments and next steps.' },
   'theory-memo': { one: 'Theory memo', many: 'Theory memos', folder: 'Theory memos', from: 'concept-map', about: 'Free-form writing that takes up an argument of a concept map.' },
 };
 
@@ -64,7 +64,7 @@ export const KIND_COLOUR: Record<Kind, string> = {
 export const LINES: { id: 'field' | 'reading' | 'concepts'; label: string; kinds: [Kind, Kind]; about: string }[] = [
   { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'], about: 'Observations, and the field memos written from them.' },
   { id: 'reading', label: 'Reading', kinds: ['reading-response', 'literature-memo'], about: 'Reading responses, and the literature memos that discuss them.' },
-  { id: 'concepts', label: 'Concepts', kinds: ['concept-map', 'theory-memo'], about: 'The project’s codes, the concept maps that explain them, and the theory memos that take up their arguments.' },
+  { id: 'concepts', label: 'Concepts', kinds: ['concept-map', 'theory-memo'], about: 'Codes, their concept maps, and theory memos.' },
 ];
 export type Line = (typeof LINES)[number];
 export type LineId = Line['id'];
@@ -142,7 +142,7 @@ export function readProject(folder: string, text: string): Project {
 /** A project's file with where kinds are copied from set, all else it says kept as written. */
 export function withKindsFrom(text: string, from: KindsFrom): string {
   const doc = parseDocument(text);
-  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (doc.errors.length) throw new Error('The project’s file can’t be read. Mend it first.');
   doc.set('kindsFrom', doc.createNode({ field: from.field, values: from.values }));
   return doc.toString();
 }
@@ -150,7 +150,7 @@ export function withKindsFrom(text: string, from: KindsFrom): string {
 /** A project's file with its code set (null: taken away), all else it says kept as written. */
 export function withProjectCode(text: string, code: string | null): string {
   const doc = parseDocument(text);
-  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (doc.errors.length) throw new Error('The project’s file can’t be read. Mend it first.');
   if (code) doc.set('code', code);
   else doc.delete('code');
   return doc.toString();
@@ -159,7 +159,7 @@ export function withProjectCode(text: string, code: string | null): string {
 /** A project's file with its reference library set (null: taken away, every library of the writer's), all else it says kept as written. */
 export function withProjectLibrary(text: string, library: ProjectLibrary | null): string {
   const doc = parseDocument(text);
-  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (doc.errors.length) throw new Error('The project’s file can’t be read. Mend it first.');
   if (library) doc.set('library', doc.createNode({ source: library.source, id: library.id, name: library.name }));
   else doc.delete('library');
   return doc.toString();
@@ -168,7 +168,7 @@ export function withProjectLibrary(text: string, library: ProjectLibrary | null)
 /** A project's file with the folder a kind's documents are kept in set (0599: one renamed), all else it says kept as written. */
 export function withKindFolder(text: string, kind: Kind, folder: string): string {
   const doc = parseDocument(text);
-  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (doc.errors.length) throw new Error('The project’s file can’t be read. Mend it first.');
   doc.setIn(['folders', kind], folder);
   return doc.toString();
 }

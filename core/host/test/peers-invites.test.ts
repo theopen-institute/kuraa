@@ -74,7 +74,7 @@ describe('invite links', () => {
     await mallory.addRemote(l.issuer.key, l.issuer.name);
     await start(dirM);
     // The device joining hears from her, but does not join through her.
-    await expect(joinBy(link, 'late', 6000)).rejects.toThrow('no device of the workspace was online to let you in');
+    await expect(joinBy(link, 'late', 6000)).rejects.toThrow('No device was online to let you in');
   });
 
   it('for one person: let one device in, then no one else, wherever they try', async () => {

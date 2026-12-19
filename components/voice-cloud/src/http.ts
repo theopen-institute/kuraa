@@ -80,8 +80,8 @@ export function http(label: string, o: { signal?: AbortSignal; timeoutMs?: numbe
       const why = said ? ` (${said})` : '';
       if (res.status === 401) throw new VoiceServiceError(`${label} did not accept your key${why}.`, 401);
       if (res.status === 403) throw new VoiceServiceError(`${label} refused this with your key${why}.`, 403);
-      if (res.status === 402) throw new VoiceServiceError(`${label} says your account cannot pay for this${why}.`, 402);
-      if (res.status === 429) throw new VoiceServiceError(`${label} is busy, or your account has used what it may for now${why}.`, 429);
+      if (res.status === 402) throw new VoiceServiceError(`Your ${label} account can’t pay for this${why}.`, 402);
+      if (res.status === 429) throw new VoiceServiceError(`${label} is busy, or your account is at its limit${why}.`, 429);
       throw new VoiceServiceError(`${label} could not do this (${res.status})${why}.`, res.status);
     }
   }

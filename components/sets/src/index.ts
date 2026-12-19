@@ -250,12 +250,12 @@ export const setsFeature = defineHost({
           step('listed');
           const path = pathForTitle(title, extensionFor(itemPaths(ctx, folder, files)), folder ? `${folder}/` : '', files);
           const type = ctx.typeOf(path);
-          if (!type?.header) throw routeError('bad-request', `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
+          if (!type?.header) throw routeError('bad-request', `This kind of document can’t be made here (${path.slice(path.lastIndexOf('.'))})`);
           const set = readSet(folder, text);
           const fields = fieldsFor(set.list.filters, set.properties, title);
           // A picture pasted (0679): kept beside it as one pasted into its text is, and shown in its text (Markdown's).
           const picture = body.picture ? { path: `${filesFolderOf(path)}/pasted-${new Date().toISOString().slice(0, 10)}.${PICTURE_TYPES[body.picture.type]}`, bytes: fromBase64(body.picture.data) } : null;
-          if (picture && !/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A picture can be put only in a Markdown document');
+          if (picture && !/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'Pictures go only in Markdown documents');
           const src = picture ? relativeTarget(path, picture.path) : '';
           const start = picture ? `![](${/[\s()<>]/.test(src) ? `<${src}>` : src})\n` : '';
           const made = await ctx.create([{ path, text: type.header.write(start, { title, ...fields }) }, ...(picture ? [picture] : [])], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });

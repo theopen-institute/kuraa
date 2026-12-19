@@ -331,7 +331,7 @@ describe('records a device makes about itself', () => {
     expect((await readPerson(file))!.events).toEqual(made.events);
     // Used in a recovery since: the log commits to another, and the old key names nothing.
     await recoverPerson(line, [], file, [], made.events);
-    await expect(nameBackupXwingWith(line, file)).rejects.toThrow('not the one your identity commits to now');
+    await expect(nameBackupXwingWith(line, file)).rejects.toThrow('no longer the current one');
   });
 
   it('an identity renamed (0292): its file keeps its keys, and every key of theirs goes by the latest name said for any', async () => {
@@ -624,7 +624,7 @@ describe('recovering an identity', () => {
     expect(await recoveryState(second)).toBe('here');
     expect(readRecoveryLine((await recoveryLine(second))!).id).toBe(made.id);
     // The old recovery key was used: it recovers nothing again.
-    await expect(recoverPerson(line, [], second)).rejects.toThrow('used before');
+    await expect(recoverPerson(line, [], second)).rejects.toThrow('already used');
     // The first computer, found again, sees the recovery: it follows it, and lets go of the key it held.
     const back = await adoptLog(p.events, first);
     expect(back?.publicKey.equals(p.publicKey)).toBe(true);

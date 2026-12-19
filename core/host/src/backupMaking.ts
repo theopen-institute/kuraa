@@ -75,9 +75,9 @@ export async function makeBackup(o: {
   log: (message: string) => void;
 }): Promise<{ kind: string; url: string; label: string; made?: { site: string; id: string } }> {
   const m = o.makers.find((x) => x.key === o.key);
-  if (!m) throw new Error(`No repository can be made here by ${o.key}: is its component on for you?`);
+  if (!m) throw new Error(`${o.key} can’t make a repository here. Is its component on?`);
   const login = await o.signIn(m.site);
-  if (!login) throw new Error(`No token is kept for ${m.site}: give one in Settings › Components › Personal backup.`);
+  if (!login) throw new Error(`No token for ${m.site}. Add one in Settings › Components › Personal backup.`);
   const fetch = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
   const { url, id } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error(`${m.label}: no https address came back for the repository.`);
@@ -107,9 +107,9 @@ export async function deleteMade(o: {
   log: (message: string) => void;
 }): Promise<void> {
   const maker = o.kind.make;
-  if (!deletableOn(o.kind, o.made) || !maker?.delete) throw new Error(`${o.kind.label} can’t delete repositories on ${o.made.site}: is its component up to date?`);
+  if (!deletableOn(o.kind, o.made) || !maker?.delete) throw new Error(`${o.kind.label} can’t delete repositories on ${o.made.site}. Is its component up to date?`);
   const login = await o.signIn(o.made.site);
-  if (!login) throw new Error(`No token is kept for ${o.made.site}: give one in Settings › Components › Personal backup.`);
+  if (!login) throw new Error(`No token for ${o.made.site}. Add one in Settings › Components › Personal backup.`);
   const fetch = checkedFetch({ id: o.feature, may: () => true, hosts: () => maker.hosts });
   await maker.delete({ id: o.made.id, url: o.url, site: o.made.site, token: login.password, user: login.username }, { fetch, log: o.log });
 }

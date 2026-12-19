@@ -52,7 +52,7 @@ const T = {
   removeYoursOf: (label: string) => `Remove your coding “${label}”`,
   everything: (label: string) => `Everything coded “${label}”`,
   codebook: 'The codebook…',
-  noIdentity: 'You have no identity in this workspace yet, so nothing of yours can be kept',
+  noIdentity: 'Set your name in Settings first',
   failed: (why: string) => `Not kept: ${why}`,
   you: 'you',
 };

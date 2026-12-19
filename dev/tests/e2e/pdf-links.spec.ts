@@ -226,7 +226,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   sent!.item = { ...sent!.item, version: 'v2' };
   await row.getByTestId('item-pdf-keep:tablet').click();
   await expect(row).toContainText('8 marks in Refs');
-  await expect(row).toContainText(/in step/);
+  await expect(row).toContainText(/synced/);
   expect(ANNOTATIONS.size).toBe(8);
   const sequence = [...ANNOTATIONS.values()].find((x) => x.a.mark.kind === 'highlight' && x.a.mark.text === 'described the same sequence:')!;
   expect(sequence.a.page).toBe(0);

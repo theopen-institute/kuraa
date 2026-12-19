@@ -6,7 +6,7 @@ changes: [0064, 0095]
 # 0152 · Settings say less, with more behind a (?)
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md) and [0772](0772-your-identity-says-where-it-is-kept.md).
+> Changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md), [0772](0772-your-identity-says-where-it-is-kept.md) and [0930](0930-fewer-words-everywhere.md).
 <!-- /made -->
 
 > Revises [0064](0064-four-kinds-of-settings.md) (each section says first who it applies to) and

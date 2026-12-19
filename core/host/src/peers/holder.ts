@@ -256,9 +256,9 @@ export async function stopMove(keep: string[], file = personFile()): Promise<Per
  */
 export async function moveHere(file = personFile()): Promise<{ key: SecretPair; person: Person; file: string }> {
   const person = await readPerson(file);
-  if (!person) throw new Error('You are not signed in on this device: sign in first, then move your identity here');
+  if (!person) throw new Error('Sign in on this device first, then move your identity key here.');
   if (holdsIdentity(person)) throw new Error('Your identity is kept on this device already');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is');
+  if (identityHome(file) === 'memory') throw new Error('This device has no key store for your identity key. Keep it where it is.');
   return { key: crypto.keyPair(), person, file };
 }
 
@@ -325,9 +325,9 @@ export interface ServerMoveOffer {
  */
 export async function takeFromServer(offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }, file = personFile()): Promise<{ person: Person; events: KeyEvent[]; recoveryMade: boolean }> {
   const now = await readPerson(file);
-  if (!now) throw new Error('Sign in with your account first, then keep your identity on this device');
+  if (!now) throw new Error('Sign in with your account first.');
   if (holdsIdentity(now)) throw new Error('Your identity is kept on this device already');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is');
+  if (identityHome(file) === 'memory') throw new Error('This device has no key store for your identity key. Keep it where it is.');
   const events = Array.isArray(offer.events) ? offer.events.map(readEvent) : [];
   const state = events.length && !events.some((e) => !e) ? resolve(events as KeyEvent[]) : null;
   if (!state || state.disputed || state.id !== now.id || !logGoesOn(state.events, now.events)) throw new Error('That is not your identity as this device knows it');

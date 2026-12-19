@@ -21,9 +21,9 @@ struct OpenDocumentIntent: AppIntent {
   static let description = IntentDescription("Opens a workspace, and a document in it.")
   static let openAppWhenRun = true
 
-  @Parameter(title: "Workspace", description: "Its name; none: the one open.")
+  @Parameter(title: "Workspace", description: "Leave empty for the open workspace.")
   var workspace: String?
-  @Parameter(title: "Document", description: "Its path in the workspace: Book/Chapter 1.md.")
+  @Parameter(title: "Document", description: "Its path, such as Book/Chapter 1.md.")
   var path: String?
 
   @MainActor
@@ -41,9 +41,9 @@ struct NewDocumentIntent: AppIntent {
   var title: String?
   @Parameter(title: "Text")
   var text: String?
-  @Parameter(title: "Folder", description: "Its path in the workspace; none: at the top.")
+  @Parameter(title: "Folder", description: "Its path. Leave empty for the top.")
   var folder: String?
-  @Parameter(title: "Workspace", description: "Its name; none: the one open.")
+  @Parameter(title: "Workspace", description: "Leave empty for the open workspace.")
   var workspace: String?
 
   @MainActor
@@ -54,14 +54,14 @@ struct NewDocumentIntent: AppIntent {
 
 struct AddToDocumentIntent: AppIntent {
   static let title: LocalizedStringResource = "Add to Kuraa Document"
-  static let description = IntentDescription("Adds text at a document's end, a paragraph of its own; makes the document where it is not there.")
+  static let description = IntentDescription("Adds text to the end of a document, making the document if needed.")
   static let openAppWhenRun = true
 
   @Parameter(title: "Text")
   var text: String
-  @Parameter(title: "Document", description: "Its path in the workspace: Inbox.md.")
+  @Parameter(title: "Document", description: "Its path, such as Inbox.md.")
   var path: String
-  @Parameter(title: "Workspace", description: "Its name; none: the one open.")
+  @Parameter(title: "Workspace", description: "Leave empty for the open workspace.")
   var workspace: String?
 
   static var parameterSummary: some ParameterSummary {
@@ -76,14 +76,14 @@ struct AddToDocumentIntent: AppIntent {
 
 struct RunCommandIntent: AppIntent {
   static let title: LocalizedStringResource = "Run a Kuraa Command"
-  static let description = IntentDescription("Runs one of Kuraa's commands, by its name, with a document open first if one is given.")
+  static let description = IntentDescription("Runs a Kuraa command by name.")
   static let openAppWhenRun = true
 
-  @Parameter(title: "Command", description: "Its name, as the commands list shows it, or its id.")
+  @Parameter(title: "Command", description: "Its name, as the command list shows it.")
   var command: String
-  @Parameter(title: "Document", description: "Its path in the workspace, to open first.")
+  @Parameter(title: "Document", description: "A document to open first.")
   var path: String?
-  @Parameter(title: "Workspace", description: "Its name; none: the one open.")
+  @Parameter(title: "Workspace", description: "Leave empty for the open workspace.")
   var workspace: String?
 
   @MainActor

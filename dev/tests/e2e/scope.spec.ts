@@ -292,7 +292,7 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
     await expect(place).toHaveValue('yours');
     await place.selectOption({ label: 'In “Notes”' });
     await page.getByTestId('smart-punctuation').uncheck();
-    await expect(place.locator('option:checked')).toHaveText('In “Notes” (set otherwise)');
+    await expect(place.locator('option:checked')).toHaveText('In “Notes” (set differently)');
     await place.selectOption('yours');
     await expect(page.getByTestId('smart-punctuation')).toBeChecked();
     await page.keyboard.press('Escape');
@@ -301,7 +301,7 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
 
     // Given up in Notes: your default there again, smart punctuation with it.
     await editorPage();
-    await place.selectOption({ label: 'In “Notes” (set otherwise)' });
+    await place.selectOption({ label: 'In “Notes” (set differently)' });
     await expect(page.getByTestId('smart-punctuation')).not.toBeChecked();
     await page.getByTestId('panel-place-reset-editor').click();
     await expect(page.getByTestId('smart-punctuation')).toBeChecked();

@@ -55,7 +55,7 @@ const install = INSTALL_SH
 export const tinytex: Tool = {
   id: 'tinytex',
   label: 'PDF with LaTeX',
-  description: 'TinyTeX, for documents whose header asks for LaTeX to make their PDF (xelatex, pdflatex or lualatex). LaTeX packages are added as documents need them.',
+  description: 'TinyTeX, for documents whose header asks for LaTeX. Packages are added as needed.',
   version: TINYTEX_VERSION,
   downloadBytes: Math.max(...Object.values(BUNDLES).map((b) => b.bytes)),
   architectures: Object.keys(BUNDLES),

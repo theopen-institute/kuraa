@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "notifications",
     "label": "System notifications",
-    "description": "Tells you what happened while Kuraa was not in front, in the system’s notifications: comments on your documents, long renders done, sync trouble that lasts, an update ready.",
+    "description": "System notifications for comments, finished renders, sync trouble and updates.",
     "scope": "device",
     "category": "system",
     "onByDefault": true,

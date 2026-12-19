@@ -198,7 +198,7 @@ describe('read aloud, the broker of voices (0427 §4)', () => {
     const unlisted = { ...f.s, id: 'unlisted', voices: async () => undefined } as unknown as VoiceSource;
     const { speech } = start({ contributions: { 'read-aloud.voices': from(busy, broken, unlisted) } });
     await expect(speech.say('ws', 'busy', 'one', 'Hi there.')).rejects.toMatchObject({ status: 429, message: 'Busy: try again in a minute.' });
-    await expect(speech.say('ws', 'broken', 'one', 'Hi there.')).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/could not say this passage/) });
+    await expect(speech.say('ws', 'broken', 'one', 'Hi there.')).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/could not read this passage/) });
     expect((await speech.sources('ws')).find((s) => s.id === 'unlisted')).toMatchObject({ languages: [] });
     await expect(speech.say('ws', 'unlisted', 'one', 'Hi there.')).rejects.toMatchObject({ status: 404 });
   });

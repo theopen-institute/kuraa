@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "coding",
     "label": "Coding",
-    "description": "Code passages and documents with the workspace’s codebook: select text, or put the caret anywhere, and type #. Each person’s codings are their own.",
+    "description": "Code passages and documents with a shared codebook. Select text and type #.",
     "scope": "workspace",
     "category": "research",
     "host": "./src/index.ts",

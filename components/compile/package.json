@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "compile",
     "label": "Export",
-    "description": "A folder exported as one book (Word, PDF, HTML or EPUB) in the file tree’s order, leaving out any documents you choose.",
+    "description": "Export a folder as one book: Word, PDF, HTML or EPUB.",
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",

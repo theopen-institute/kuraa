@@ -52,7 +52,7 @@ const Grant = z.object({ ask: z.string().min(1).max(100), code: z.string().min(1
 async function notHeldHere(host: PersonHere) {
   const keys = await personKeys(host);
   const p = await keys.readPerson();
-  if (p && keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device: move it to the server instead (Move to a server account…)');
+  if (p && keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity key is on this device. Move it to the server instead.');
   return keys;
 }
 
@@ -105,7 +105,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
     // Or signed in before the server named its X-Wing key (0871): signing in again names it.
-    if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
+    if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
     const asked = await keys.requestKey();
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
     const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) } });
@@ -206,7 +206,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
       }
     }
     // The log gathered first (principle 4): a device behind its identity's log follows it before it moves it.
-    if (keys.behindLog(p, await host.person.identityLog(p.id))) throw new HttpError(409, 'Your identity changed on another device: wait for this one to catch up, then move it');
+    if (keys.behindLog(p, await host.person.identityLog(p.id))) throw new HttpError(409, 'Your identity key changed on another device. Wait for this one to catch up, then try again.');
     const start = await callAccount<{ id: string; key: string; email: string }>(origin, '/move-in/start', { grant });
     if (typeof start.id !== 'string' || !isHexKey(start.key) || typeof start.email !== 'string') throw new HttpError(502, `${origin} did not make a key to move your identity to`);
     const offer = await keys.identityAct(`move your identity to ${new URL(origin).hostname}`, async () => keys.moveOffer(await keys.unlocked(p), start.key, await keysKept(host, p.id)), { t: 'move', name: new URL(origin).hostname, key: start.key });
@@ -220,7 +220,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
         await keys.keepMoveInPending(null);
         throw e;
       }
-      throw new HttpError(502, `${new URL(origin).hostname} did not answer: try again, to finish moving your identity there`);
+      throw new HttpError(502, `${new URL(origin).hostname} did not answer. Try again to finish the move.`);
     }
   }),
   // The bridge back, from the server's control to yours, by a grant: the server gives this device the keys it kept, and
@@ -231,7 +231,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const { grant } = await read(body({ grant: Grant }));
     const file = host.keys.file;
     const account = await readAccount(file);
-    if (!account) throw new HttpError(404, 'No server keeps your identity: it is in your own control already');
+    if (!account) throw new HttpError(404, 'No server has your identity key.');
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'You are not signed in on this device');

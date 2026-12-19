@@ -82,7 +82,7 @@ export const searchFeature = defineHost({
     /** The saved searches, or why they cannot be read (the file is left as it is). */
     const saved = async (): Promise<{ searches: SavedSearch[]; problem?: string }> => {
       const list = readSaved(await ctx.read(SEARCHES_FILE));
-      return list ? { searches: list } : { searches: [], problem: `${SEARCHES_FILE} is not saved searches as it stands: put it right, or take it away, to save searches again` };
+      return list ? { searches: list } : { searches: [], problem: `${SEARCHES_FILE} can’t be read. Mend or delete it to save searches again.` };
     };
     const timer = setTimeout(() => void index.build().catch((e: unknown) => ctx.log(`could not index the workspace: ${(e as Error).message}`)), BUILD_AFTER_MS);
     timer.unref?.();

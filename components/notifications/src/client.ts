@@ -39,7 +39,8 @@ function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
     const hint = document.createElement('span');
     hint.className = 'pref-hint';
     hint.textContent = about;
-    row.append(box, ` ${label}`, hint);
+    row.append(box, ` ${label}`);
+    if (about) row.append(hint);
     el.append(row);
     return [kind, box] as const;
   });

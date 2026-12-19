@@ -32,7 +32,7 @@ import { appsFor, openWith } from './open-with.js';
 import { runProgram } from './programs.js';
 import { workspaceFile } from './writing.js';
 
-const NOT_HERE = 'Files are opened in their own apps only on the computer running this host, while it is not open to the network.';
+const NOT_HERE = 'Files open in their own apps only on the computer running this host.';
 
 /**
  * The kinds a computer runs, installs or follows somewhere else when one is opened, by extension (macOS, Windows,

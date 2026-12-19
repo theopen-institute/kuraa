@@ -125,7 +125,7 @@ const NETWORK_MS = 10 * 60_000;
 /** How many times a push refused because the backup moved is tried again (after fetching and merging). */
 const TRIES = 3;
 /** Said where this host keeps no settings of the person's. */
-const NOT_HERE = 'Your backups are kept in your settings, which this computer does not keep.';
+const NOT_HERE = 'Backups need your settings, which this computer does not have.';
 
 /** One backup of this workspace, as the settings keep it and the remote it is copied through here. */
 interface Target {
@@ -297,22 +297,22 @@ export class Backups {
     const store = this.o.store();
     if (!store) throw new Error(NOT_HERE);
     const offered = (await this.o.kinds()).find((k) => k.key === kind);
-    if (!offered) throw new Error(`There is no kind of backup "${kind}" here: is its component on for you?`);
+    if (!offered) throw new Error(`No backup of the kind "${kind}" here. Is its component on?`);
     const t = target.trim();
     if (!t) throw new Error('Give the address of a git repository (or the name of a remote)');
-    const device = 'That is a device of this workspace: devices sync with each other already';
+    const device = 'That is a device of this workspace. Devices sync with each other already.';
     if (t.startsWith('kuraa://')) throw new Error(device);
     const remotes = await this.remotes();
     const url = remotes.get(t) ?? t;
     if (url.startsWith('kuraa://')) throw new Error(device);
-    if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address: it is kept in your settings, which are not secret. Give the site’s token in Settings › Components instead.');
+    if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address. Add the site’s token in Settings › Components instead.');
     // A server device's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
     if (this.o.serverDevice) {
       const refused = serverDeviceAddressRefused(t);
       if (refused) throw new Error(refused);
     }
     const id = await this.idToKeepBy();
-    if (!id) throw new Error('This workspace has no id to keep a backup by: it could not start to sync.');
+    if (!id) throw new Error('This workspace could not start syncing, so it can’t be backed up yet.');
     const kept = (await store.backups()) ?? [];
     const same = kept.find((b) => b.workspace === id && b.url === shownUrl(url));
     if (same) return same.name;
@@ -341,7 +341,7 @@ export class Backups {
     if (options.repository) {
       const made = t.backup.made;
       const siteToken = this.o.siteToken;
-      if (!made || !siteToken || !deletableOn(t.kind.kind, made)) throw new RepositoryNotDeleted(`Kuraa did not make the repository at ${t.backup.url}, or can’t delete it from here: nothing was deleted or removed.`);
+      if (!made || !siteToken || !deletableOn(t.kind.kind, made)) throw new RepositoryNotDeleted(`Nothing was deleted. Kuraa did not make the repository at ${t.backup.url}, or can’t delete it from here.`);
       try {
         await deleteMade({ feature: t.kind.feature, kind: t.kind.kind, made, url: t.backup.url, signIn: siteToken, log: (m) => this.o.log(`backup ${name}: ${m}`) });
       } catch (e) {

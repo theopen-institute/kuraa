@@ -12,7 +12,7 @@ import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
-export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
+export const BLOCKED_HERE = 'This computer is blocked in this workspace, so nothing it does counts here';
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
@@ -89,7 +89,7 @@ export class PolicyMaking {
     // The owner's (0070): giving the role; making, unmaking or taking out admins; the owner is never made a member or taken out.
     if (op.t === 'owner' && !policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
     if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
-      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error('The owner stays an admin and in the workspace: they give the owner’s role to someone else first');
+      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error('The owner must first give the owner’s role to someone else');
       const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
       if (((op.t === 'grant' && (op.role === 'admin' || admin)) || (op.t === 'revoke' && admin && op.who !== me)) && !policy.mayAssignAdmins(me)) {
         throw new Error('Only the workspace’s owner makes, unmakes or takes out admins');
@@ -98,9 +98,9 @@ export class PolicyMaking {
     if (op.t === 'owner') {
       // Checked above.
     } else if (op.t === 'rule' || op.t === 'perm') {
-      if (!policy.isAdmin(me)) throw new Error('Only an admin of this workspace can say who may change what');
+      if (!policy.isAdmin(me)) throw new Error('Only an admin can change who can change what');
     } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
-      throw new Error(op.group === WORKSPACE ? 'Only an admin of this workspace can change who is in it' : `Only an admin of ${op.group} can change who is in it`);
+      throw new Error(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
     const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
@@ -265,6 +265,6 @@ export class PolicyMaking {
   async dropKey(target: string, cutoff: string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }), key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
+    if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
   }
 }

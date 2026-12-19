@@ -27,7 +27,7 @@ let ortLoading: Promise<Ort> | null = null;
 export function onnxRuntime(): Promise<Ort> {
   if (!ortLoading && runtimeFetched()) {
     const dir = runtimeDir();
-    if (!dir) return Promise.reject(new Error('ONNX Runtime is not on this computer yet: download Kokoro first.'));
+    if (!dir) return Promise.reject(new Error('Download Kokoro first.'));
     (globalThis as Record<symbol, unknown>)[RUNTIME_DIR] = dir;
   }
   ortLoading ??= import('onnxruntime-node').then((m) => ((m as { default?: Ort }).default?.InferenceSession ? (m as { default: Ort }).default : m));
@@ -179,7 +179,7 @@ class Loaded {
 
   /** espeak, for a voice of another language: where its download is. */
   espeak(): Espeak {
-    if (!this.languagesDir) throw new Error('Kokoro’s other languages are not on this computer yet: download them first.');
+    if (!this.languagesDir) throw new Error('Download Kokoro’s other languages first.');
     this.espeakRunning ??= new Espeak(this.languagesDir);
     return this.espeakRunning;
   }
@@ -227,7 +227,7 @@ class Loaded {
       // An English voice's in Kokoro's folder; another language's in that download's.
       const english = voice.startsWith('a') || voice.startsWith('b');
       const from = english ? this.dir : this.languagesDir;
-      if (!from) return Promise.reject(new Error('Kokoro’s other languages are not on this computer yet: download them first.'));
+      if (!from) return Promise.reject(new Error('Download Kokoro’s other languages first.'));
       s = readFile(join(from, 'voices', `${voice}.bin`)).then((b) => {
         const f = new Float32Array(b.byteLength / 4);
         new Uint8Array(f.buffer).set(b);

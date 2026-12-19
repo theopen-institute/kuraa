@@ -53,7 +53,7 @@ describe('server settings (0638)', () => {
     await expect(s.change({ colour: 'red' }, ada)).rejects.toThrow(/Not a change/);
     await expect(s.change({ mailFrom: 'not an address' }, ada)).rejects.toThrow(/Not an address/);
     // Accounts without mail would keep it from sending passcodes.
-    await expect(s.change({ accounts: true }, ada)).rejects.toThrow(/set a mail server/);
+    await expect(s.change({ accounts: true }, ada)).rejects.toThrow(/Set a mail server/);
     expect(readServerSettings(data)).toEqual({ v: 1, settings: {}, changes: [] });
 
     // Named, with mail and accounts: kept, with who changed which, and pending until it starts again.

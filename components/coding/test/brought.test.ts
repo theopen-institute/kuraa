@@ -77,7 +77,7 @@ describe('a move into the workspace', () => {
   it('brings the codes its codings name from the workspace it came from, and says so', async () => {
     const { movedIn, book, host } = setUp();
     const said = await movedIn.arrived({ paths: ['a.md', mine('a.md')], from: { workspace: 'root-abc', name: 'Fieldwork' } });
-    expect(said).toBe('3 codes were added to this workspace’s codebook from Fieldwork, for now: keep, merge or delete them in Codes.');
+    expect(said).toBe('3 codes were added to the codebook from Fieldwork. Keep, merge or delete them in Codes.');
     expect(book().codes.filter((c) => c.from).map((c) => c.id).sort()).toEqual(['urn:distrust', 'urn:doubt', 'urn:trust']);
     expect(host.told).toContainEqual({ message: { codebook: true }, path: null });
   });
@@ -119,7 +119,7 @@ describe('codes the codebook does not hold', () => {
     expect(book().codes.find((c) => c.id === 'urn:nowhere')).toMatchObject({ label: 'Found again' });
     await callRoute(part.routes, CHANGE_CODEBOOK, { body: { op: 'name', id: 'urn:trust', into: 'urn:care' } });
     expect(book().codes.find((c) => c.id === 'urn:trust')).toMatchObject({ label: 'Care', replacedBy: 'urn:care' });
-    await expect(callRoute(part.routes, CHANGE_CODEBOOK, { body: { op: 'name', id: 'urn:care', label: 'Again' } })).rejects.toThrow('Only a code this codebook does not hold');
+    await expect(callRoute(part.routes, CHANGE_CODEBOOK, { body: { op: 'name', id: 'urn:care', label: 'Again' } })).rejects.toThrow('That code is already in the codebook');
   });
 
   it('brought, are kept: the mark taken off', async () => {

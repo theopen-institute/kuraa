@@ -421,14 +421,14 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   // nothing to sync by hand, and no one else's to say.
   const banner = page.getByTestId('outside-link');
   await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to Refs');
-  await expect(banner.getByTestId('outside-link-to')).toHaveAttribute('title', /^A note in Refs \(My Library\)\. Kept in step both ways/);
+  await expect(banner.getByTestId('outside-link-to')).toHaveAttribute('title', /^A note in Refs \(My Library\)\. Kept in sync with/);
   await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
   await expect(banner.getByTestId('outside-link-sync')).toHaveCount(0);
   await banner.getByTestId('outside-link-shown-at').click();
   await expect(itemPage).toBeVisible();
   await expect(note.getByRole('button')).toHaveText(['Edit', 'Open', 'Sync', 'Unlink']);
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
-  await expect(note.getByTestId('library-link-state')).toHaveText('in step');
+  await expect(note.getByTestId('library-link-state')).toHaveText('synced');
 
   // Changed in Zotero: in the document once kept in step.
   ZOTERO_NOTE.html = ZOTERO_NOTE.html.replace('</div>', '<p>Added in Zotero.</p></div>');
@@ -449,7 +449,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
     return ZOTERO_NOTE.html;
   }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
   await openNote();
-  await expect(note.getByTestId('library-link-state')).toHaveText('in step');
+  await expect(note.getByTestId('library-link-state')).toHaveText('synced');
 });
 
 test('a note edited in place, in a window over the page: what is typed reaches Zotero, nothing in the workspace (step 3)', async ({ page }) => {
@@ -712,7 +712,7 @@ test('the Library without a key, or with every library off, links to where that 
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
-  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Library to browse your library here.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Library.');
 
   // The link: Settings at Components, You, the Library's page, References' panel on it under Library sources (0667),
   // which leads on to Refs' key.
@@ -736,7 +736,7 @@ test('the Library without a key, or with every library off, links to where that 
   await expect(page.getByTestId('components-you')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
-  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Library.');
+  await expect(library.getByTestId('library-empty')).toHaveText('All your libraries are off in Settings › Components › Library.');
   await library.getByTestId('library-open-settings').click();
   await panel.getByTestId('references-on:lib/1').check();
   await panel.getByTestId('references-on:lib/2').check();
@@ -769,7 +769,7 @@ test('a note from an older editor of Zotero’s, edited in place: saying its for
     const { win, editor } = await editInPlace(page);
     await expect(editor).toContainText('blank page');
     await expect(win.getByTestId('note-why')).toHaveCount(0);
-    await expect(win.getByTestId('note-rewritten')).toHaveText('A note written by an older editor of Zotero’s: saving writes it as Refs writes notes now, as Refs does once it is edited there, so its own layout may not all stay.');
+    await expect(win.getByTestId('note-rewritten')).toHaveText('A note written by an older editor of Zotero’s: saving may change its layout, as editing it in Refs does.');
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await editor.getByText('blank page').click();
     await page.keyboard.press(KEYS.lineEnd);

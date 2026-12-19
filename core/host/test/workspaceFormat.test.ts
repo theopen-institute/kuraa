@@ -43,7 +43,7 @@ describe('the file', () => {
     expect(formatPause([], known)).toBeNull();
     expect(formatPause(['kuraa-fields'], known)).toBeNull();
     expect(formatPause(['kuraa-fields', 'kuraa-later'], known)).toMatch(/newer Kuraa.*\(kuraa-later\).*saved once Kuraa is updated/);
-    expect(formatPause(null, known)).toMatch(/cannot be read/);
+    expect(formatPause(null, known)).toMatch(/can’t be read/);
   });
 
   it('is merged as every name either side requires', () => {
@@ -112,7 +112,7 @@ describe('on a host', () => {
     running = await startHost({ dir, timings: FAST });
     const refused = await make('a.md');
     expect(refused.status).toBe(409);
-    expect(((await refused.json()) as { error: string }).error).toMatch(/cannot be read/);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/can’t be read/);
     expect(format()).toContain('<<<<<<< HEAD');
   });
 });

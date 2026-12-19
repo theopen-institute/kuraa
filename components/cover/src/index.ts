@@ -34,7 +34,7 @@ async function asking<T>(p: Promise<T>): Promise<T> {
 /** The person's key, or the refusal that asks for one. */
 async function needKey(ctx: PersonContext): Promise<string> {
   const key = (await ctx.credential(UNSPLASH_KEY))?.secret;
-  if (!key) throw routeError('conflict', 'Searching Unsplash needs your access key: enter it in Settings › Components › Header art.');
+  if (!key) throw routeError('conflict', 'Searching Unsplash needs your access key. Enter it in Header art’s settings.');
   return key;
 }
 
@@ -51,7 +51,7 @@ export const coverFeature = defineHost({
       hosts: ['api.unsplash.com'],
       async check(entered, c) {
         const key = entered.secret.trim();
-        if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) throw new Error('That is not an Unsplash access key: it is the long line of letters and digits under Keys, in your app on Unsplash.');
+        if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) throw new Error('That is not an Unsplash access key. It is under Keys, in your app on Unsplash.');
         if (!c.fetch) throw new Error('Unsplash cannot be reached from here.');
         await check(key, c.fetch);
         return { credential: key, account: { name: 'Unsplash' } };

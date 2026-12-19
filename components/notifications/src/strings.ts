@@ -7,14 +7,14 @@ type NoticeKind = (typeof NOTICE_KINDS)[number];
 export const S = {
   label: 'System notifications',
   kinds: {
-    comments: ['Comments and replies', 'On your documents, and replies to your comments'],
-    done: ['Renders and runs done', 'Those you asked for that took a while, done or failed'],
-    sync: ['Sync trouble that lasts', 'When a workspace has not synced for an hour'],
-    update: ['An update ready', 'When a new version of Kuraa is ready to install'],
+    comments: ['Comments and replies', ''],
+    done: ['Renders and runs done', 'Long ones only'],
+    sync: ['Sync trouble that lasts', 'No sync for an hour'],
+    update: ['An update ready', ''],
   } satisfies Record<NoticeKind, [string, string]>,
   allow: 'Allow notifications…',
   allowed: 'Notifications are allowed.',
-  notAllowed: 'Notifications are not allowed: turn them on for Kuraa in the system’s settings.',
+  notAllowed: 'Turn notifications on for Kuraa in the system’s settings.',
   none: 'This device shows no notifications.',
   // What the host half says (0628), of a render or a run that ended, and of sync trouble that lasted.
   rendered: (name: string, format: string) => `${name} (${format}) is ready`,

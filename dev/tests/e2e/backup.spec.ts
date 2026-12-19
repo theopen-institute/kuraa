@@ -38,7 +38,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
     const panel = page.getByTestId('feature-you-sync-git');
-    await expect(panel).toContainText('Each of your computers copies to them');
+    await expect(panel).toContainText('Backups of the open workspace');
     const kind = panel.getByTestId('sync:sync-git.git');
     await kind.getByTestId('sync-address').fill(bare);
     await kind.getByTestId('sync-add').click();
@@ -53,13 +53,13 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await expect(kind.getByTestId('sync-address')).toBeVisible();
     expect(readBackups(yours.text())).toEqual([]);
     expect(git(bare, 'log', '--format=%s', 'main')).toContain('Initial');
-    // One at an https address whose site asks for a sign-in (this host's own /git, which asks for its access code),
+    // One at an https address whose site needs a sign-in (this host's own /git, which asks for its access code),
     // with no token kept for it: said in plain words, git's own under Details, and the row to give a token under it
     // (once hidden everywhere, a backup's kind and its token's feature compared).
     await kind.getByTestId('sync-address').fill(`${host.url}/git`);
     await kind.getByTestId('sync-add').click();
     const said = kind.getByTestId('error');
-    await expect(said).toContainText('asks for a sign-in, and this computer has no token for it', { timeout: 15_000 });
+    await expect(said).toContainText('needs a token, and this computer has none', { timeout: 15_000 });
     await expect(said).not.toContainText('Something went wrong');
     await expect(said.locator('details')).toBeAttached();
     await expect(kind.getByTestId('credential-secret')).toBeVisible();

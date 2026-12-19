@@ -79,7 +79,7 @@ export const readAloudFeature = defineHost({
         }),
         served(CONSENT, async (v, { body }) => {
           const here = await workspace();
-          if (!here) throw routeError('conflict', 'Nothing is committed in this workspace yet: say yes once it has a first commit.');
+          if (!here) throw routeError('conflict', 'Nothing is saved in this workspace yet. Try again once something is.');
           await v.consent(here, body.source, body.yes);
           return { ok: true as const };
         }),

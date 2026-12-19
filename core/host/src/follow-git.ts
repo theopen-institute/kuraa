@@ -382,8 +382,8 @@ export class FollowGit {
       } catch {
         // Not on the new branch (or not openable there): the room stays, its edits on its own branch.
       }
-      if (next) this.port.relay().broadcast(rec.room, { type: 'reseeded', at, room: next.room, why: `This folder was switched to the branch ${to}: showing its version of the file. Edits made on ${from} are saved there.` });
-      else this.port.broadcast(rec, { type: 'save-status', at, state: 'paused', message: `This folder was switched to the branch ${to}, which does not have this file. Your edits are saved on ${from}.` });
+      if (next) this.port.relay().broadcast(rec.room, { type: 'reseeded', at, room: next.room, why: `This folder is now on the branch ${to}. Your edits on ${from} are saved there.` });
+      else this.port.broadcast(rec, { type: 'save-status', at, state: 'paused', message: `This folder is now on the branch ${to}, which lacks this file. Your edits are saved on ${from}.` });
     }
     this.host.filesChanged(null, { rooms: true });
   }

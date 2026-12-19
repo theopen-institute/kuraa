@@ -56,14 +56,14 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.getByTestId('components-tab:you').click();
     await page.getByTestId('open-component-composition').click();
     await expect(page.getByTestId('feature-needs-composition')).toHaveText('Needs editor.');
-    await expect(page.getByTestId('component-settings-later')).toHaveText('Any settings it has show here once a workspace is open and it is on there.');
+    await expect(page.getByTestId('component-settings-later')).toHaveText('Its settings show here once it’s on in an open workspace.');
     await page.getByTestId('settings-close').click();
 
     // A new one.
     await page.getByTestId('add-workspace-button').click();
     const dialog = page.getByTestId('add-workspace');
     await dialog.getByTestId('add-workspace-submit').click();
-    await expect(dialog.getByRole('alert')).toContainText('Give the workspace a name');
+    await expect(dialog.getByRole('alert')).toContainText('Name the workspace');
     await dialog.getByTestId('add-workspace-name').fill('Field notes');
     await dialog.getByTestId('add-workspace-submit').click();
     await expect(dialog).toHaveCount(0);
@@ -102,7 +102,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await expect(page.getByTestId('ask').locator('input')).toHaveValue('Bo’s survey');
     await page.getByTestId('ask').locator('input').fill('Dune survey');
     await page.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
-    await expect(page.getByTestId('notice')).toContainText('Renamed the workspace “Dune survey”, for everyone in it.');
+    await expect(page.getByTestId('notice')).toContainText('Renamed to “Dune survey” for everyone.');
     // Settings says the new name too, and stays open until closed.
     await expect(page.getByTestId('settings-workspace-name')).toHaveText('Dune survey');
     await page.getByTestId('settings-close').click();
@@ -161,7 +161,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     if (route.request().method() !== 'POST') return route.fallback();
     progress = (route.request().postDataJSON() as { progress: string }).progress;
     await released;
-    return route.fulfill({ status: 400, json: { error: 'Could not join: no device of the workspace was online to let you in. Try again when the person who sent you the link has Kuraa open.' } });
+    return route.fulfill({ status: 400, json: { error: 'Could not join. No device was online to let you in. Try again when the sender has Kuraa open, or ask for a new link.' } });
   });
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
@@ -171,7 +171,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     await dialog.getByTestId('add-workspace-invitation').fill('kuraa-invite:test');
     await dialog.getByTestId('add-workspace-submit').click();
     const shown = dialog.getByTestId('add-workspace-progress');
-    await expect(shown).toContainText('Looking for a computer the workspace is on…');
+    await expect(shown).toContainText('Looking for a computer with the workspace…');
     status = { step: 'looking', slowNetwork: true };
     await expect(dialog.getByTestId('add-workspace-slow')).toContainText('take a few tries');
     status = { step: 'copying', slowNetwork: false, from: 'bo' };
@@ -181,7 +181,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
     expect(progress).toMatch(/^[0-9a-f]{24}$/);
     expect([...asked]).toEqual([progress]);
     release();
-    await expect(dialog.getByRole('alert')).toContainText('no device of the workspace was online');
+    await expect(dialog.getByRole('alert')).toContainText('No device was online to let you in');
     await expect(shown).toHaveCount(0);
   } finally {
     release();
@@ -218,7 +218,7 @@ test('your workspaces on your other devices are offered in Settings › You alon
     await yours.getByTestId('settings-yours:f00dfeedf00dfeed').click();
     await expect(page.getByTestId('settings-window')).toHaveCount(0);
     const ask = page.getByTestId('ask');
-    await expect(ask).toContainText('“Grant” is not on this device yet. It will be downloaded from MacBook, or from the workspace’s server if it is not on.');
+    await expect(ask).toContainText('Download “Grant” from MacBook, or from the workspace’s server if it is not on?');
     await ask.getByRole('button', { name: 'Cancel' }).click();
     await expect(ask).toHaveCount(0);
   } finally {
@@ -249,14 +249,14 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await expect(page.getByTestId('devices')).toContainText('Only on this computer');
     await page.getByTestId('invite-button').click();
     const dialog = page.getByTestId('invite');
-    await expect(dialog).toContainText('Making one turns on syncing');
+    await expect(dialog).toContainText('This turns on syncing');
     // As a member, unless the link says admin (0066).
-    await expect(dialog).toContainText('can read and change everything in this workspace');
+    await expect(dialog).toContainText('can read and change everything here');
     await expect(dialog).toContainText('Invite as an Administrator');
     await dialog.getByTestId('invite-admin').check();
     // Its (?) says what an admin may do, and leaves the box as it was.
     await dialog.getByTestId('help-tip').click();
-    await expect(page.getByTestId('help-tip-text')).toContainText('remove people and their computers');
+    await expect(page.getByTestId('help-tip-text')).toContainText('invite and remove people');
     await expect(dialog.getByTestId('invite-admin')).toBeChecked();
     // A link for anyone makes no admins (0112): the choice goes, and the link is for members.
     await dialog.getByTestId('invite-anyone').click();
@@ -360,7 +360,7 @@ test('a workspace whose folder is gone is listed as such, asked after, and taken
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId('workspace:gone').click();
     // Where did it go? Find it…, or taken off the list (deleted).
-    await expect(page.getByTestId('ask')).toContainText('Where did “Gone” go?');
+    await expect(page.getByTestId('ask')).toContainText('The folder of “Gone” is no longer');
     await expect(page.getByRole('button', { name: 'Find it…' })).toBeVisible();
     await page.getByTestId('ask-other').click();
     await page.getByTestId('workspace-switcher').click();
@@ -475,7 +475,7 @@ test('a workspace taken off with its folder, and one deleted: each folder kept w
     await openSettings(page);
     await page.getByTestId('menu-remove-workspace').click();
     const ask = page.getByTestId('ask');
-    await expect(ask).toContainText('unless you tick below');
+    await expect(ask).toContainText('You stay in the workspace');
     await ask.getByTestId('ask-check').check();
     await ask.getByRole('button', { name: 'Remove this device' }).click();
     await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
@@ -486,7 +486,7 @@ test('a workspace taken off with its folder, and one deleted: each folder kept w
     // Delete this workspace…: no one else is in one that does not sync. Cancelled, nothing happens; then deleted.
     await openSettings(page);
     await page.getByTestId('menu-delete-workspace').click();
-    await expect(ask).toContainText('taken off all your computers');
+    await expect(ask).toContainText('deleted on all your devices');
     await ask.getByRole('button', { name: 'Cancel' }).click();
     expect(existsSync(join(root, 'fieldwork'))).toBe(true);
     await openSettings(page);
@@ -582,7 +582,7 @@ test('a first copy waiting for its history shows how far it has come, from none 
     const words = page.getByTestId('workspace-progress-words');
     const line = page.getByTestId('workspace-waiting-line');
     await expect(band).toContainText('Still being copied');
-    await expect(line).toHaveText('Its history is coming in from its other devices.');
+    await expect(line).toHaveText('Its history is coming in.');
     await expect(page.getByTestId('workspace-progress')).toHaveCount(0);
     // What there is said: a bar from none, filling as it comes, in the band and on the row in the menu.
     waits = { why: 'arriving', came: { came: 0, of: 480 * MB, quiet: 0 } };
@@ -606,12 +606,12 @@ test('a first copy waiting for its history shows how far it has come, from none 
     await page.keyboard.press('Escape');
     // Nothing come for a while, connected: said, the bar kept.
     waits = { why: 'arriving', came: { came: 120 * MB, of: 480 * MB, quiet: 45_000 } };
-    await expect(line).toHaveText('Nothing has come for half a minute. It carries on by itself when the connection allows.', { timeout: 10_000 });
+    await expect(line).toHaveText('Nothing has arrived for half a minute. It carries on by itself.', { timeout: 10_000 });
     await expect(words).toHaveText('120 of 480 MB');
     // All of it here: being opened. Then come: the band gone.
     waits = { why: 'arriving', came: { came: 480 * MB, of: 480 * MB, quiet: 0 } };
     await expect(words).toHaveText('480 of 480 MB', { timeout: 10_000 });
-    await expect(line).toHaveText('All of it is here. Opening it…');
+    await expect(line).toHaveText('All here. Opening…');
     waits = null;
     await expect(band).toHaveCount(0, { timeout: 10_000 });
   } finally {

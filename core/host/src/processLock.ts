@@ -154,7 +154,7 @@ export async function holdShared(file: string, refused: (heldBy: number) => Erro
 export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
   await mkdir(join(gitDir, 'kuraa'), { recursive: true });
-  return holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace's folder is open in another Kuraa on this computer (process ${pid}): one at a time works in a folder. Close it there, then open it here.`));
+  return holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));
 }
 
 /**

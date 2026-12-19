@@ -107,7 +107,7 @@ export const declared = (l: { device: string; folder: string; name: string; left
  * is opened (0668: by the link in the banner above it).
  */
 const stubBody = (format: 'pdf' | 'epub', label: string) =>
-  `*${format === 'pdf' ? 'A PDF' : 'An EPUB'} on your ${label}, kept there rather than copied here: ${format === 'pdf' ? 'Open the PDF' : 'Open the EPUB'}, in the bar above, shows it from there.*\n`;
+  `*${format === 'pdf' ? 'A PDF' : 'An EPUB'} on your ${label}, not copied here. ${format === 'pdf' ? 'Open the PDF' : 'Open the EPUB'}, above, shows it.*\n`;
 
 /** The folder links of one workspace: kept in step in the notebooks' rounds (`round`), made and undone from the Devices view. */
 export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, notebooks: FolderNotebooks) {
@@ -182,7 +182,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   const formatsOf = async (c: DeviceConnection, entries: LibraryEntry[]) => {
     const ask = entries.filter((e) => formats.get(e.id)?.version !== e.version || e.version === undefined);
     if (ask.length) {
-      if (!c.library?.formats) throw new Error('This device cannot say what its documents are, so its folders cannot be linked whole.');
+      if (!c.library?.formats) throw new Error('This device’s folders can’t be linked.');
       const got = await c.library.formats(ask.map((e) => e.id));
       for (const e of ask) {
         const f = got[e.id];
@@ -265,7 +265,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
 
     // Step 2: what was changed here sent to the device, where the person lets Kuraa change it.
     const writes = !!(lib.move && lib.rename && lib.makeFolder && lib.trash);
-    const notSent = `switch on Change it from Kuraa for your ${label} (Settings › Components › Devices) to have it changed there too`;
+    const notSent = `turn on Change it from Kuraa for your ${label} to change it there too`;
     /** The device's folder for a folder here in the link (with its slash): made, with those above it, where none is. */
     const folderFor = async (dir: string): Promise<string> => {
       for (const [id, d] of dirOf) if (d === dir) return id;
@@ -303,11 +303,11 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         }
         if (!together || to === null || to === `${root}${s.dir}` || rel(to) === null || rel(to) === '') continue;
         if (e.parent !== s.parent || e.name !== s.name) {
-          why.push(`The folder ${s.dir.slice(0, -1)} was changed here and on your ${label}: it is as it is there.`);
+          why.push(`The folder ${s.dir.slice(0, -1)} changed here and on your ${label}. Your ${label}’s was kept.`);
           continue;
         }
         if (!writes) {
-          why.push(`The folder ${to.slice(root.length, -1)} is put back as it is on your ${label}: ${notSent}.`);
+          why.push(`The folder ${to.slice(root.length, -1)} was put back as on your ${label}: ${notSent}.`);
           continue;
         }
         const up = to.slice(0, to.slice(0, -1).lastIndexOf('/') + 1);
@@ -338,7 +338,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
           continue;
         }
         if (w.e.parent !== s.parent || w.e.name !== s.name) {
-          why.push(`${stemOfPath(at)} was moved or renamed here and on your ${label}: it is as it is there.`);
+          why.push(`${stemOfPath(at)} was moved here and on your ${label}. Your ${label}’s was kept.`);
           continue;
         }
         if (!writes) {
@@ -383,7 +383,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         const s = seen.docs[id];
         if (!s || anywhere.has(id) || exists(`${root}${s.path}`)) continue;
         if (w.e.parent !== s.parent || w.e.name !== s.name || (s.version !== undefined && w.e.version !== undefined && w.e.version !== s.version)) {
-          why.push(`${nameable(w.e.name)} was taken away here but changed on your ${label}: it is brought back.`);
+          why.push(`${nameable(w.e.name)} was removed here but changed on your ${label}, so it is back.`);
           continue;
         }
         if (!writes) {
@@ -584,7 +584,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       try {
         const there = await listing(l.device);
         if (!there) {
-          said(l.path, { state: 'problem', why: [`Pair your ${labelOf(l.device)} on this computer (Settings › Components › Devices) to keep it in step here.`] });
+          said(l.path, { state: 'problem', why: [`Pair your ${labelOf(l.device)} on this computer to sync it here.`] });
           continue;
         }
         const next = await keep(l, there.c, there.entries, there.docs, files, deadline, seen[keyOf(l)], moves);
@@ -612,7 +612,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const svc = devices();
     const label = labelOf(device);
     const c = svc && (await svc.paired(device)) ? await svc.connection(device) : null;
-    if (!c?.library) throw new Error(`Pair your ${label} first, in Settings › Components › Devices.`);
+    if (!c?.library) throw new Error(`Pair your ${label} first.`);
     if (!c.library.formats) throw new Error(`A ${label}’s folders cannot be linked whole.`);
     const entries = (await c.library.list()).entries;
     const byId = new Map(entries.map((e) => [e.id, e]));

@@ -383,7 +383,7 @@ function onEscape() {
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
-              <button v-if="section === 'you' && people" type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+              <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
             </div>
           </header>
           <SignOutDialog v-if="signingOut && people" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />

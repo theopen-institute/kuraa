@@ -47,7 +47,7 @@ async function fill(progress: (m: string) => void, signal?: AbortSignal): Promis
   if (!res.ok) throw new Error(`DAGitty could not be downloaded (its repository answered ${res.status}).`);
   const body = Buffer.from(await res.arrayBuffer());
   const sum = createHash('sha256').update(body).digest('hex');
-  if (sum !== PINNED.sha256) throw new Error(`DAGitty was not what it should be (its checksum is ${sum}): nothing was kept.`);
+  if (sum !== PINNED.sha256) throw new Error(`The DAGitty download was damaged (checksum ${sum}). Try again.`);
   const to = folder();
   await mkdir(to, { recursive: true });
   // Whole before it takes its name: never half a file served.
@@ -64,7 +64,7 @@ async function fill(progress: (m: string) => void, signal?: AbortSignal): Promis
 export const dagittyDownload: Download = {
   id: 'dagitty',
   label: 'DAGitty',
-  description: 'DAGitty’s library (GPL), which draws causal diagrams in documents and lets you change them there. Downloaded from DAGitty’s own repository.',
+  description: 'Draws causal diagrams in documents (GPL). Downloaded from DAGitty’s repository.',
   version: DAGITTY_VERSION,
   downloadBytes: PINNED.bytes,
   async present() {

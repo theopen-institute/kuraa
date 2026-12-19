@@ -42,14 +42,14 @@ export const ghost = defineHost({
       label: 'Admin API key',
       placeholder: '6489…:a1b2…',
       user: { label: 'Site address', placeholder: 'https://example.com', address: true },
-      help: 'In Ghost Admin, open Settings › Integrations, add a custom integration (call it Kuraa), and copy its Admin API key. The address is the one Ghost Admin opens at, without /ghost.',
-      reach: 'An Admin API key reads and changes your site’s posts, pages, tags and settings: Ghost offers nothing narrower. Kuraa only reads them, and changes nothing on the site. Nothing goes into a workspace unless you link the site to it.',
-      revoke: 'In Ghost Admin, Settings › Integrations, open the integration Kuraa uses and regenerate its Admin API key, then enter the new one here.',
+      help: 'In Ghost Admin, Settings › Integrations, add a custom integration and copy its Admin API key. The address is your site’s, without /ghost.',
+      reach: 'The key can read and change your whole site. Kuraa only reads it.',
+      revoke: 'In Ghost Admin, Settings › Integrations, regenerate the integration’s Admin API key, then enter the new one here.',
       // The site's key, the same on every computer of yours.
       travels: true,
       check: async ({ secret, user }, c) => {
-        if (!user) throw new Error('Enter the site’s address too: the one Ghost Admin opens at.');
-        if (!c.fetch) throw new Error('This Kuraa cannot reach the network to check the key.');
+        if (!user) throw new Error('Enter the site’s address too.');
+        if (!c.fetch) throw new Error('Kuraa can’t reach the network here to check the key.');
         const { name } = await checkKey(user, secret, c.fetch);
         return { credential: secret, account: { name } };
       },

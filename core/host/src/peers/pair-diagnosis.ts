@@ -104,14 +104,14 @@ const FOUND_NOT_REACHED = new Set(['PEER_CONNECTION_FAILED', 'HOLEPUNCH_PROBE_TI
  */
 export function unreached(tries: readonly Try[], network: string, throughServer: boolean): string {
   if (network === 'unreachable') {
-    return `Could not join: this network lets Kuraa reach no one (some offices, campuses and public Wi-Fi block it)${throughServer ? ', and the workspace’s server did not answer' : ''}. Try from another network, such as a home Wi-Fi or a phone’s.`;
+    return `Could not join. This network blocks Kuraa${throughServer ? ', and the workspace’s server did not answer' : ''}. Try another network, such as a home Wi-Fi or a phone’s.`;
   }
   const failed = tries.filter((t) => !t.opened && t.why && FOUND_NOT_REACHED.has(t.why));
   if (failed.length) {
     if (failed.some((t) => t.why === 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS') || network === 'hard') {
-      return `Could not join: a device of the workspace was found, but this network and theirs (phone hotspots, say) let no direct connection through. Try from another network, such as a home Wi-Fi${throughServer ? '' : ', or ask them to add a server to the workspace'}.`;
+      return `Could not join. This network and theirs allow no direct connection. Try another network${throughServer ? '' : ', or ask them to add a server to the workspace'}.`;
     }
-    return 'Could not join: a device of the workspace was found, but could not be reached: a firewall or a VPN may be in the way, on either computer. Try with any VPN off, or from another network.';
+    return 'Could not join. A firewall or a VPN may be in the way. Turn any VPN off, or try another network.';
   }
-  return 'Could not join: no device of the workspace was online to let you in. Try again when the person who sent you the link has Kuraa open; if they have, the link may have been used or revoked: ask for a new one.';
+  return 'Could not join. No device was online to let you in. Try again when the sender has Kuraa open, or ask for a new link.';
 }

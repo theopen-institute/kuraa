@@ -37,8 +37,8 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
 
   it('says where there is no token, no such maker, or no https address', async () => {
     const makers = backupMakers([feature('backup', { make: async () => ({ url: 'git@example.org:ada/x.git' }) })], [manifest('backup')]);
-    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow(/No token is kept for example\.org/);
-    await expect(makeBackup({ makers, key: 'backup.git@nowhere', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/No repository can be made/);
+    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow(/No token for example\.org/);
+    await expect(makeBackup({ makers, key: 'backup.git@nowhere', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/can’t make a repository here/);
     await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/no https address/);
   });
 });
@@ -63,6 +63,6 @@ describe('a repository Kuraa made, deleted with its backup (0544)', () => {
     await expect(deleteMade(o)).rejects.toThrow(/reaches elsewhere\.example/);
     expect(given).toEqual({ id: '7', url: 'https://example.org/ada/n.git', site: 'example.org', token: 't0k', user: 'oauth2' });
     await expect(deleteMade({ ...o, made: { site: 'other.org', id: '7' } })).rejects.toThrow(/can’t delete repositories on other\.org/);
-    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow(/No token is kept/);
+    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow(/No token for example\.org/);
   });
 });

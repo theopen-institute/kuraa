@@ -59,7 +59,7 @@ async function draw(text: string, o: BlockRenderOptions): Promise<BlockDrawing> 
   try {
     mermaid = await load(base);
   } catch {
-    return { error: 'Mermaid could not be loaded from this computer. Try downloading it again in Settings › Components.' };
+    return { error: 'Mermaid could not be loaded. Download it again in Settings.' };
   }
   const dark = o.scheme === 'dark';
   mermaid.initialize({

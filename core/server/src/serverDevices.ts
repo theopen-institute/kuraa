@@ -368,7 +368,7 @@ export class ServerDevices {
     await this.stop(id);
     const { vault, ended } = await this.inTurn(id, async () => {
       const dir = this.dir(id);
-      if (await readServerDeviceVault(dir)) throw new ServerDeviceLocked('Your keys on this server were sealed just now, by another sign-in: sign in again');
+      if (await readServerDeviceVault(dir)) throw new ServerDeviceLocked('Your keys here were just sealed by another sign-in. Sign in again');
       const made = newServerDeviceVault(id);
       // Its file first: a key moved into the store is never in a store nothing tells the key of.
       await writeServerDeviceVault(dir, made.file);
@@ -596,7 +596,7 @@ export class ServerDevices {
       // Only where none is kept is there nothing to go on from (0832): one that cannot be read refuses the approval.
       const text = e ? await readIfThere(join(this.dir(e.id), 'vouch.json')) : null;
       const kept = text === null ? null : (JSON.parse(text) as Vouched).events;
-      if (kept && !logGoesOn(checked.vouched.events, kept)) throw new Error('Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now');
+      if (kept && !logGoesOn(checked.vouched.events, kept)) throw new Error('Your identity key has changed since this was approved. Approve again from a device that has it');
       if (!e) {
         e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
         await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
@@ -682,7 +682,7 @@ export class ServerDevices {
     const checked = checkVouched(given, key, box);
     if ('why' in checked) throw new Error(checked.why);
     // As a device, naming its box key (0702), never held.
-    if (checked.vouched.held || checked.vouched.box !== box || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: update Kuraa on the device that holds your identity, and start again');
+    if (checked.vouched.held || checked.vouched.box !== box || checked.vouched.id !== person) throw new Error('Update Kuraa on the device with your identity key, and start again');
     return this.approve(checked.vouched, forServerDevice(you), xwing);
   }
 
@@ -800,11 +800,11 @@ export class ServerDevices {
     const ended = await this.inTurn(id, async () => {
       const store = await this.storeOf(id);
       const list = await this.passkeys(id);
-      if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+      if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here. Add another first');
       // Nor the last that opens the server device's keys (0709), where no account's key does: nothing would start it again.
       const file = await readServerDeviceVault(this.dir(id)).catch(() => null);
       if (file && !file.account && list.some((p) => p.id === credential && p.vault) && !list.some((p) => p.id !== credential && p.vault)) {
-        throw new Error('This is your only passkey that opens your keys here: add another first');
+        throw new Error('This is your only passkey that opens your keys here. Add another first');
       }
       if (store) await store.remove(credential);
       else await this.writeList(id, 'passkeys.json', list.filter((p) => p.id !== credential));
@@ -998,9 +998,9 @@ export class ServerDevices {
    */
   async openFor(person: string, vault: Buffer): Promise<{ until: number }> {
     const e = this.byPerson(person);
-    if (!e) throw new Error('You have no server device here: make this server one of your devices first');
+    if (!e) throw new Error('Make this server one of your devices first');
     const sealed = await readServerDeviceVault(this.dir(e.id));
-    if (!sealed || !isServerDeviceVault(e.id, sealed, vault)) throw new ServerDeviceLocked('That key does not open your server device here: sign in once in a browser, so it is sealed for your devices again');
+    if (!sealed || !isServerDeviceVault(e.id, sealed, vault)) throw new ServerDeviceLocked('That key doesn’t open your keys here. Sign in once in a browser, then try again');
     await this.open(e.id, async () => vault);
     this.touch(e.id);
     this.log(`${e.name}'s server device opened for an ask from a device of theirs`);
@@ -1024,7 +1024,7 @@ export class ServerDevices {
     if (!e) throw new Error('No such server device');
     const dir = this.dir(id);
     const sealed = await readServerDeviceVault(dir);
-    if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Your keys on this server are sealed by your passkeys: sign in again with one');
+    if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Sign in again with a passkey to open your keys here');
     const proc = await ServerDeviceProcess.start({
       id, dir, person: e.person, name: e.name, server: this.o.name,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),

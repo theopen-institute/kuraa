@@ -137,8 +137,8 @@ export class ServerPeople {
   async seen(who: CheckedIdentity, known: (who: CheckedIdentity, log: unknown[] | undefined) => CheckedIdentity | null): Promise<CheckedIdentity> {
     const k = this.kept(who.id);
     const now = known(who, k?.events);
-    if (!now && who.device) throw new Error('your identity no longer keeps this device’s approval, as this server last heard: approve it again, or ask from a device still yours');
-    if (!now) throw new Error('your identity’s key has been replaced since this computer last heard (a recovery): use a computer of yours that has it as it is now');
+    if (!now && who.device) throw new Error('this device is no longer one of yours here: add it again, or use one that is');
+    if (!now) throw new Error('your identity key was replaced: use a device that has the new one');
     if (k && (k.events.length !== now.events.length || k.name !== now.name)) {
       Object.assign(k, { events: now.events, name: now.name });
       // Its log kept as it now is where it can be; not written, it is still checked against the one it was.
@@ -166,7 +166,7 @@ export class ServerPeople {
     const got = Buffer.from(hashOf(token), 'hex');
     const now = Date.now();
     const c = this.claims.find((x) => x.until > now && sameSecret(Buffer.from(x.hash, 'hex'), got));
-    if (!c) throw new Error('those words’ claim has ended, or was used: ask for new words');
+    if (!c) throw new Error('those words have expired or were used: ask for new words');
     const k: Kept = { id: who.id, name: who.name, events: who.events, since: now };
     await this.changed(() => {
       this.claims = this.claims.filter((x) => x !== c);

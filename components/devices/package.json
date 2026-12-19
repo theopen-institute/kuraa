@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "devices",
     "label": "Devices",
-    "description": "Your paired devices (a reMarkable) in the sidebar: what you sent and the marks on it, notebooks to bring in, and its library.",
+    "description": "Your paired devices in the sidebar: their library, notebooks and marks.",
     "onByDefault": true,
     "scope": "person",
     "category": "devices",

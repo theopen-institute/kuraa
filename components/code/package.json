@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "code",
     "label": "Running code",
-    "description": "The document’s code session in its menu (Run all, Interrupt, Restart), the workspace’s packages, and runs shared with your other devices.",
+    "description": "Run a document’s code, and manage the workspace’s packages.",
     "onByDefault": true,
     "scope": "person",
     "category": "code",

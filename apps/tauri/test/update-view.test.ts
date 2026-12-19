@@ -5,7 +5,7 @@ import { bytes, updateView } from '../src/update-view.js';
 
 describe('the updates window', () => {
   it('shows a bar that goes while it looks, and while a download has not said its size', () => {
-    expect(updateView({ kind: 'checking' }, '0.1.6')).toMatchObject({ message: 'Looking for a newer version of Kuraa…', progress: null, buttons: [{ choice: 'hide' }] });
+    expect(updateView({ kind: 'checking' }, '0.1.6')).toMatchObject({ message: 'Checking for updates…', progress: null, buttons: [{ choice: 'hide' }] });
     expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null }, '0.1.6')).toMatchObject({ message: 'Downloading Kuraa 0.1.7…', detail: 'Starting the download…', progress: null });
   });
 
@@ -29,16 +29,16 @@ describe('the updates window', () => {
   it('warns of a release that would leave servers behind, Later first, Update Anyway beside it, its notes too (0293)', () => {
     const one = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }], notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
     expect(one).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'warning', notes: 'Release Notes', buttons: [{ choice: 'later', label: 'Later' }, { choice: 'anyway', label: 'Update Anyway' }] });
-    expect(one.detail).toBe('It would no longer sync with hub (Notes, 0.19.2) until that server is updated. Update anyway, or wait for it: after a week it updates as usual.');
+    expect(one.detail).toBe('It won’t sync with hub (Notes, 0.19.2) until it is updated. It installs in a week anyway.');
     expect(one.progress).toBeUndefined();
     const two = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }, { server: 'box', workspace: 'Book', release: null }] }, '0.22.0');
-    expect(two.detail).toBe('It would no longer sync with hub (Notes, 0.19.2), box (Book) until those servers are updated. Update anyway, or wait for them: after a week it updates as usual.');
+    expect(two.detail).toBe('It won’t sync with hub (Notes, 0.19.2), box (Book) until they are updated. It installs in a week anyway.');
   });
 
   it('says a release not downloaded while the device saves data, Download Now first, its notes too (0389)', () => {
     const view = updateView({ kind: 'waiting', version: '0.23.0', notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
     expect(view).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'info', notes: 'Release Notes', buttons: [{ choice: 'download', label: 'Download Now' }, { choice: 'later', label: 'Later' }] });
-    expect(view.detail).toContain('this device is saving data');
+    expect(view.detail).toContain('to save data');
     expect(view.progress).toBeUndefined();
   });
 

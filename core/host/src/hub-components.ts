@@ -122,8 +122,8 @@ export class HubComponents {
   /** The Components folder, where one can be added; else why not. */
   private folder(): string {
     const dir = this.p.o.componentsDir;
-    if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
-    if (this.p.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
+    if (!dir) throw new HttpError(404, 'This host has no Components folder, so none can be added here');
+    if (this.p.o.withoutComponents) throw new HttpError(409, 'Kuraa was started without added components. Start it as usual to add one.');
     return dir;
   }
 
@@ -198,9 +198,9 @@ export class HubComponents {
     // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
     // two of its ids at once, which no workspace opens with.
     const removed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
-    if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
+    if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed but is still in use. Restart Kuraa, then add this version.`);
     const to = join(dir, id);
-    if (isThereFollowing(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
+    if (isThereFollowing(to)) throw new HttpError(409, `${to} is there already. Remove it and restart Kuraa to add another version.`);
     await mkdir(dir, { recursive: true });
     await rename(at, to);
     // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
@@ -272,7 +272,7 @@ export class HubComponents {
     const c = (this.p.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
     if (!c) throw new HttpError(404, `No component ${id} in the Components folder`);
     const s = await readSource(dir, id);
-    if (s?.kind !== 'git') throw new HttpError(409, `${c.label} did not come from a git repository: update it from a zip file or a folder`);
+    if (s?.kind !== 'git') throw new HttpError(409, `${c.label} did not come from a git repository. Update it from a zip file or a folder.`);
     const staging = await stagingFolder(dir);
     try {
       let at: string;

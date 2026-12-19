@@ -38,7 +38,7 @@ const SERVERS_REACH_MS = 20_000;
 /** How old a server device's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
 const SERVER_DEVICE_ASK_MS = 5 * 60_000;
 /** A server device no computer of its person's is connected to now (0467). */
-const SERVER_DEVICE_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
+const SERVER_DEVICE_NONE_CONNECTED = 'None of your computers is connected. Open Kuraa on one, then try again.';
 
 /** What your workspaces here are given of the hub. */
 export interface HubYoursPort {
@@ -257,7 +257,7 @@ export class HubYours {
    */
   private async askYourComputers(op: YoursAsk['op'], workspace: string | null): Promise<unknown[]> {
     const peers = this.p.you()?.peers();
-    if (!peers) throw new HttpError(409, 'Your settings have not reached this server yet, so your other devices cannot be asked. Open Kuraa on one of them, then try again.');
+    if (!peers) throw new HttpError(409, 'Your settings have not reached this server yet. Open Kuraa on another device, then try again.');
     const links = [...peers.node.links.values()].filter((l) => l.accepted);
     if (!links.length) throw new HttpError(409, SERVER_DEVICE_NONE_CONNECTED);
     const held = [...(await this.heldWorkspaceIds())];
@@ -282,11 +282,11 @@ export class HubYours {
     this.p.mayAdd();
     await this.p.opened();
     const offer = (await this.serverDeviceOffers()).find((w) => w.id === workspace);
-    if (!offer) throw new HttpError(404, 'That workspace is not among those your other devices answered with, or is here already: ask them again');
+    if (!offer) throw new HttpError(404, 'That workspace was not offered, or is here already. Ask again.');
     // Your computers asked for it, as you confirm.
     const answers = await this.askYourComputers('entry', workspace);
     const entry = answers.map((a) => readServerDeviceEntry(a, workspace)).find((e): e is ServerDeviceEntry => !!e);
-    if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
+    if (!entry) throw new HttpError(409, 'No device said how to copy that workspace. Ask again.');
     return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: (await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell)).node }));
   }
 
@@ -347,7 +347,7 @@ export class HubYours {
     const found = await this.p.yours()?.source(workspace);
     const met = found ? null : this.found.get(workspace);
     if (met) return this.copyFound(met);
-    if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours or in a backup of yours, or is here already');
+    if (!found) throw new HttpError(404, 'That workspace is not on another computer or backup of yours, or is here already');
     const { entry, devices, backups } = found;
     return this.p.copyHere(entry.workspace, entry.name, async (dir, id, tell) => {
       const missed: string[] = [];

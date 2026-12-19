@@ -78,7 +78,7 @@ export const scenarios: Scenario[] = [
     build(net) {
       return { owner: net.behind('owner', home(net, 'r-a', 'random')), joiner: net.behind('joiner', home(net, 'r-b', 'random')) };
     },
-    expect: { joins: false, why: 'two randomizing networks need a relay, and a joining device has none but a server\'s (0050, 0850)', says: /a device of the workspace was found, but this network and theirs/ },
+    expect: { joins: false, why: 'two randomizing networks need a relay, and a joining device has none but a server\'s (0050, 0850)', says: /This network and theirs allow no direct connection/ },
   },
   {
     name: 'owner-offline',
@@ -87,7 +87,7 @@ export const scenarios: Scenario[] = [
       return { owner: net.behind('owner', home(net, 'r-a', 'home')), joiner: net.behind('joiner', home(net, 'r-b', 'home')) };
     },
     ownerOffline: true,
-    expect: { joins: false, why: 'only a device of the workspace, or its server, lets someone in (0112)', says: /no device of the workspace was online/ },
+    expect: { joins: false, why: 'only a device of the workspace, or its server, lets someone in (0112)', says: /No device was online to let you in/ },
   },
   {
     name: 'carrier-nat',

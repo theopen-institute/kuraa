@@ -17,7 +17,7 @@ const S = {
   loading: 'Loading…',
   bar: 'Image',
   failed: (why: string) => `The image could not be had from the host: ${why}`,
-  undrawable: 'This image could not be shown: its file may be damaged, or this kind of image is not drawn here.',
+  undrawable: 'This image could not be shown.',
   again: 'Try again',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',

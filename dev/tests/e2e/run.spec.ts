@@ -195,7 +195,7 @@ test('the Packages panel installs and removes packages for the workspace', async
   await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Packages…' }).click();
   await dialog.getByLabel('Packages to install').fill('https://example.org/evil.tar.gz');
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(dialog.locator('.code-packages-result.warn')).toContainText('Not a package name this host installs');
+  await expect(dialog.locator('.code-packages-result.warn')).toContainText('Can’t install');
 
   await dialog.locator('tr', { hasText: 'hellno' }).getByRole('button', { name: 'Remove' }).click();
   await expect(dialog.locator('.code-packages-result')).toContainText('Removed hellno');

@@ -44,7 +44,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     await openYourSettings(page);
     await page.getByTestId('device-sign-out').click();
     const dialog = page.getByTestId('sign-out-dialog');
-    await expect(dialog).toContainText('anyone using this computer can open their folders');
+    await expect(dialog).toContainText('anyone using it can open them');
     await dialog.getByTestId('sign-out-confirm').click();
 
     // Signed out: the welcome for whoever uses the device next, with no name taken from the link, and Ada to choose.
@@ -112,7 +112,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     await dialog.getByTestId('sign-out-delete-keys').check();
     const warning = dialog.getByTestId('sign-out-keys-warning');
     await expect(warning).toContainText('another device of yours, or your recovery key');
-    await expect(warning).toContainText('This is the only device with your identity key');
+    await expect(warning).toContainText('Only this device has your identity key');
     await warning.getByTestId('sign-out-show-recovery').click();
     await expect(warning.getByTestId('sign-out-recovery-line')).toHaveValue(/^kuraa-recovery:/);
     const recovery = await warning.getByTestId('sign-out-recovery-line').inputValue();

@@ -80,7 +80,7 @@ test('Create section… on ＋’s menu: a new folder by name, a section at once
   await expect.poll(() => readIn(`${folder}/.kuraa-section.yml`)).toContain('section: true');
   // A name taken asked again in the dialog, the name kept (a tester: the warning stayed after the dialog had gone).
   await create(`taken-${folder}`);
-  await expect(page.getByTestId('ask')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask')).toContainText(`A folder called taken-${folder} exists`);
   await expect(page.getByTestId('ask').locator('input')).toHaveValue(`taken-${folder}`);
   await expect(page.getByTestId('notice')).toHaveCount(0);
   expect(readIn(`taken-${folder}/.kuraa-section.yml`)).toBe('');

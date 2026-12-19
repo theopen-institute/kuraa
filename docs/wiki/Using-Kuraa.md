@@ -26,7 +26,7 @@ access code. **This computer’s host**, wherever the host listens only on this 
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each
-document's code (memory, CPUs, disk), what a workspace may ask for (writing to its own folder, the
+document's code (memory, CPUs, disk), what a workspace can ask for (writing to its own folder, the
 network), base images R may use, where packages and tools are kept, and how soon edits are written
 and versions saved. A value that is wrong is refused, saying what. Saving reopens every workspace
 with them, committing pending edits first, at the same address and access code, and the page reloads.
@@ -179,7 +179,7 @@ pages in *Pages*, each a document whose header carries the post's status, tags (
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
 among them; and the site's details, settings, tags, staff (without their addresses), newsletters, tiers and offers in
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
-when you press **Keep in step now**, and what you change in those folders is put back; the place's other folders are
+when you press **Sync now**, and what you change in those folders is put back; the place's other folders are
 left alone, so a workspace linked whole holds other writing too. Only your Kuraa keeps it in step; **Unlink** leaves the
 documents as the workspace's own ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
 
@@ -322,7 +322,7 @@ its page under Document formats ([0662](../decisions/0662-formatting-as-you-type
 
 A component's own settings for you can be set otherwise too, where the component allows it (the text editor's smart
 punctuation and the formatting bar's fading, for two): over its settings on its page, **For** chooses *Everywhere* (your
-default), *On this device*, or *In* a workspace, those set otherwise marked, and the settings below are then that
+default), *On this device*, or *In* a workspace, those set differently marked, and the settings below are then that
 place's ([0669](../decisions/0669-your-component-settings-set-otherwise.md)). Only what you change there differs from
 everywhere else: change your default later and the rest still follows it. This device's settings come first, then the
 open workspace's, then your default. **Use your default here** gives a place's up.
@@ -345,8 +345,8 @@ credentials step).
 ### When two offer the same thing
 
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
-**Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
-here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
+**Which one is used** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which one is
+used here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
 

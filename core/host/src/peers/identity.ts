@@ -52,7 +52,7 @@ import type { SigningKey } from '../signer.js';
 export const MAX_PROOF = 200;
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138; peers.ts, cli.ts). */
-export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
+export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer. Removing it would block this computer too. Take it off the list instead.';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };

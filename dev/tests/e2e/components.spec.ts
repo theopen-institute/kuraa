@@ -111,7 +111,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(yours).toHaveCount(0);
     // Whose each tab's switches are, behind the (?) at the list's head (0657).
     await page.getByTestId('components').locator('.components-count').getByTestId('help-tip').hover();
-    await expect(page.getByTestId('components-about-workspace')).toHaveText(/^Workspace: on for everyone in “.+”/);
+    await expect(page.getByTestId('components-about-workspace')).toHaveText(/^Workspace: on or off for everyone in “.+”/);
     await page.keyboard.press('Escape');
     // Comments and Coding straight after Annotations, which they serve (0585, step 1).
     await expect(organised.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
@@ -134,7 +134,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     expect(deviceCards.at(-1)).toBe('component-group:lacking');
     await expect(device.getByTestId('group-toggle:lacking')).toHaveAttribute('aria-expanded', 'false');
     await device.getByTestId('group-toggle:lacking').click();
-    await expect(device.getByTestId('component-group:lacking').locator('[data-testid^="feature-lacks-"]').first()).toContainText('which this device does not offer');
+    await expect(device.getByTestId('component-group:lacking').locator('[data-testid^="feature-lacks-"]').first()).toContainText('which this device doesn’t have');
     await expect(device.locator('[data-testid^="component-group:"]:not([data-testid="component-group:lacking"]) [data-testid^="feature-lacks-"]')).toHaveCount(0);
     // What each gives to running code, and its downloads, on its page (0585, step 3), not in the list: R is given
     // (engine-r's), but not on, as the host's flags name no language.
@@ -163,7 +163,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await componentsTab(page, 'you');
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
-    await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
+    await expect(page.getByTestId('feature-you-sync-git')).toContainText('Add backups in the desktop app');
     await expect(page.getByTestId('sync-address')).toHaveCount(0);
   } finally {
     await host.close();

@@ -1443,7 +1443,7 @@ export class Host implements HostPorts, HostServed {
       return { record: this.askedHere(run.path, record) };
     }
     // None ever said it would: who could (one that runs it for others only), or that none does.
-    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} chunks for this one. A server or a computer with Podman can, once whoever runs it turns that on.` };
+    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer with Podman can.` };
   }
 
   /**
@@ -1476,7 +1476,7 @@ export class Host implements HostPorts, HostServed {
       if (header !== null || Date.now() > end) break;
       await new Promise((r) => setTimeout(r, 500));
     }
-    if (header === null) return { ok: false, why: `This device’s copy of ${run.path} does not have that code yet. Try again once it has synced.` };
+    if (header === null) return { ok: false, why: `${run.path} has not synced that code to this device yet. Try again soon.` };
     const record = this.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, ...(run.id ? { id: run.id } : {}) });
     return { ok: true, record: { ...record } };
   }
@@ -1507,7 +1507,7 @@ export class Host implements HostPorts, HostServed {
       // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
       const text = await readFile(abs).catch(() => null);
       if (text && hashing('sha256').update(text).digest('hex') === ask.hash) break;
-      if (Date.now() > end) return { refused: `This device’s copy of ${ask.path} is not yet the one you have. Try again once it has synced.` };
+      if (Date.now() > end) return { refused: `${ask.path} has not finished syncing to this device. Try again soon.` };
       await new Promise((r) => setTimeout(r, 500));
     }
     // Made for a device already, from this very version, within the hour (0368, step 5: an asker that went away asks
@@ -1636,7 +1636,7 @@ export class Host implements HostPorts, HostServed {
    */
   async goOnIn(invitation: string): Promise<void> {
     const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to move your copy over to a claim of ownership');
+    if (!peers) throw new HttpError(409, 'Turn syncing on first.');
     const { decodeLink } = await import('./peers/invite.js');
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;

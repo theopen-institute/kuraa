@@ -793,7 +793,7 @@ export const HUB_ROUTES: readonly HubRoute[] = [...workspaceRoutes, ...peopleRou
 export const SERVER_ROUTES: readonly HubRoute[] = [
   served(HUB_WORKSPACES.add, 'add', async ({ parts, body: read }) => {
     const b = await read(body({ kind: opaque }).loose());
-    if (b.kind !== 'join') throw new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own');
+    if (b.kind !== 'join') throw new HttpError(403, 'A server can’t make workspaces. It keeps those shared with it.');
     const { invitation, progress } = checked(joinIn('Give an invite link for a server'), b);
     return withStatus(201, { workspace: await parts.joining.join(invitation, progress) });
   }),

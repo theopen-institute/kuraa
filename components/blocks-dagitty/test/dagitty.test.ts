@@ -40,7 +40,7 @@ describe('DAGitty’s library, a download', () => {
 
   it('keeps nothing that is not what it should be', async () => {
     answering('not DAGitty');
-    await expect(dagittyDownload.fetch({ progress: () => {} })).rejects.toThrow(/not what it should be/);
+    await expect(dagittyDownload.fetch({ progress: () => {} })).rejects.toThrow(/download was damaged/);
     expect(await dagittyDownload.present()).toBeNull();
     expect(dagittyFile()).toBeNull();
     // Nor half a file.

@@ -39,12 +39,12 @@ export { renderPagePrograms, renderPageTool } from './page-tools.js';
 export { headerOf, headerOptions } from './header.js';
 
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
-const NEEDS_PANDOC = `Rendering this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}).`;
-const NEEDS_TYPST = `Making a PDF needs Typst and its fonts, downloaded once for this computer (${mb(sources.typst.bytes + sources.fonts.bytes)}).`;
-const NO_PANDOC_HERE = 'Rendering this needs pandoc, which this device does not have.';
-const NO_TYPST_HERE = 'Making a PDF needs Typst, which this device does not have. Render to HTML, Word or EPUB instead.';
+const NEEDS_PANDOC = `Rendering needs pandoc, a one-time download (${mb(sources.pandoc.bytes)}).`;
+const NEEDS_TYPST = `PDFs need Typst and its fonts, a one-time download (${mb(sources.typst.bytes + sources.fonts.bytes)}).`;
+const NO_PANDOC_HERE = 'Rendering needs pandoc, which this device does not have.';
+const NO_TYPST_HERE = 'PDFs need Typst, which this device does not have. Render to HTML, Word or EPUB instead.';
 const NO_PANDOC_TO_IMPORT = 'Importing this needs pandoc, which this device does not have.';
-const IMPORT_NEEDS_PANDOC = `Importing this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}): Settings › Components › Tools, or render a document to download it there.`;
+const IMPORT_NEEDS_PANDOC = `Importing this needs pandoc, a one-time download (${mb(sources.pandoc.bytes)}). Get it in Settings › Components › Tools.`;
 
 /** Size and time of what is here, as the cache has it; or, for a copy something carries (the Electron app, a bundle), its being here. */
 async function presence(folders: string[], here: boolean): Promise<{ size: number; at: string } | null> {
@@ -59,7 +59,7 @@ export const pandocDownloads: Download[] = [
   {
     id: 'pandoc',
     label: 'pandoc',
-    description: 'Exports Markdown to HTML, Word and EPUB, and imports Word, OpenDocument, RTF, EPUB and HTML documents, on this computer.',
+    description: 'Exports to HTML, Word and EPUB, and imports Word, OpenDocument, RTF, EPUB and HTML.',
     version: sources.pandoc.version,
     downloadBytes: sources.pandoc.bytes,
     present: () => presence([FOLDERS.pandoc], !!pandocWasm()),

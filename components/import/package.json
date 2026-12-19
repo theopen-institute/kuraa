@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "import",
     "label": "Import",
-    "description": "A Word document or a Scrivener project made into a folder of documents, and any other file added as it is: Import… on a folder’s menu.",
+    "description": "Brings in a Word document or a Scrivener project, from Import… on a folder’s menu.",
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",

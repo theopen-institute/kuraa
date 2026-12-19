@@ -101,7 +101,7 @@ describe('your settings’ workspace (0205)', () => {
     const file = join(k.host!.host.dir, YOU_FILE);
     // Not JSON (cut short, or edited by hand): read as nothing, and refused, not written from nothing.
     writeFileSync(file, '{ "color": ');
-    await expect(k.change({ name: 'Ada Lovelace' })).rejects.toThrow(/cannot be read/);
+    await expect(k.change({ name: 'Ada Lovelace' })).rejects.toThrow(/can’t be read/);
     expect(readFileSync(file, 'utf8')).toBe('{ "color": ');
     // Not readable now (as a disk's error, or too many files open): refused too.
     writeFileSync(file, '{}');

@@ -32,7 +32,7 @@ test('search finds words in every file and opens the file where they are', async
   await expect(panel.getByTestId('search-narrow')).toBeVisible();
   await expect(panel.getByTestId('search-results')).toHaveCount(0);
   await page.keyboard.type(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   // The document by its title, the script by its name.
   await expect(panel.getByTestId(`search-file:${doc}`)).toContainText(`Kelp survey ${id}`);
   await expect(panel.getByTestId(`search-file:${script}`)).toContainText(`search-${id}.R`);
@@ -45,7 +45,7 @@ test('search finds words in every file and opens the file where they are', async
 
   // Opening a result: the file, with what was found selected (and scrolled to); ↓ from the field goes to the results.
   await input.fill(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   await input.press('ArrowDown');
   await expect(panel.getByTestId('search-file-open').first()).toBeFocused();
   await panel.getByTestId(`search-file:${doc}`).getByTestId('search-match').click();
@@ -69,7 +69,7 @@ test('search finds words in every file and opens the file where they are', async
   await expect(panel.getByTestId('search-results')).toHaveCount(0);
   // × clears it too.
   await input.fill(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   await page.getByTestId('search-clear').click();
   await expect(panel.getByTestId('search-results')).toHaveCount(0);
   await expect(input).toBeFocused();
@@ -77,14 +77,14 @@ test('search finds words in every file and opens the file where they are', async
   // The files again by ‹ (0190), as they were; Search again by the magnifier above them, what was typed kept, and what
   // it finds.
   await input.fill(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   await page.getByTestId('sidebar-back').click();
   await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
   await expect(input).toHaveCount(0);
   await page.getByTestId('sidebar-search').click();
   await expect(input).toHaveValue(word);
   await expect(input).toBeFocused();
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   // Escape twice: what was typed cleared, then back to the files.
   await input.press('Escape');
   await input.press('Escape');
@@ -109,14 +109,14 @@ test('search finds a regular expression between slashes, and keeps what it finds
   await expect(panel.getByTestId(`search-file:${doc}`).locator('mark')).toHaveText(`Reef-12-${id}`);
   // One that is not a regular expression: said, nothing listed.
   await input.fill(`/reef-(${id}`);
-  await expect(panel.getByTestId('search-problem')).toContainText('is not a regular expression this search reads');
+  await expect(panel.getByTestId('search-problem')).toContainText('is not a valid regular expression');
   await expect(panel.locator('li.search-file')).toHaveCount(0);
   await input.fill(`/reef-\\d+-${id}/`);
   await expect(summary).toHaveText('Found in 1 file.');
 
   // A file added: found with nothing typed in the field.
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: other, content: `Reef-7-${id} too.\n` }) })).status).toBe(201);
-  await expect(summary).toHaveText('Found in 2 files, the best first.', { timeout: 15_000 });
+  await expect(summary).toHaveText('Found in 2 files.', { timeout: 15_000 });
 
   // Typed in the open document: found as the room writes it, the field untouched.
   await panel.getByTestId(`search-file:${doc}`).getByTestId('search-match').click();
@@ -196,7 +196,7 @@ test('search lists the best files first, and more of them when asked', async ({ 
   await page.keyboard.press(`${MOD}+Shift+F`);
   const panel = page.getByTestId('search-panel');
   await page.getByTestId('search-input').fill(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 32 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 32 files.');
   const files = panel.locator('[data-testid^="search-file:"]');
   await expect(files).toHaveCount(30);
   // The file with the word most often first.
@@ -223,7 +223,7 @@ test('search narrows by properties, showing the conditions as read and each file
   const panel = page.getByTestId('search-panel');
 
   await input.fill(`tag:coast${id}`);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
   await expect(panel.getByTestId('search-condition')).toHaveText([`tag: coast${id}`]);
 
   await input.fill(`seals tag:coast${id} ${key}:final words:>5`);
@@ -238,7 +238,7 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId(`search-file:${b}`)).toHaveCount(0);
   await expect(panel.getByTestId('search-condition').nth(1)).toHaveText(`not ${key}: final`);
   await input.fill(`${key}:`);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Type a value after the colon.');
 });
 
 test('search shows a set’s property by its name, found by its words, its key typed (0538)', async ({ page }) => {
@@ -326,7 +326,7 @@ test('search saves a search under a name, offers it while nothing is typed, and 
   const panel = page.getByTestId('search-panel');
   const query = `gulls${id} ${key}:calm`;
   await input.fill(query);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
 
   // Saved under a name: said so.
   await panel.getByTestId('search-save').click();
@@ -342,7 +342,7 @@ test('search saves a search under a name, offers it while nothing is typed, and 
   await expect(item).toBeVisible();
   await item.getByTestId('search-saved-run').click();
   await expect(input).toHaveValue(query);
-  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files.');
 
   // As a list: every file found, its value for the condition, sorted by a heading; a row opens its file.
   await input.fill('');

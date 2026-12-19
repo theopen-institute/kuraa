@@ -58,7 +58,7 @@ export const importFeature = defineHost({
       sweep();
       let s = staged.get(v);
       if (!s && make) staged.set(v, (s = { files: new Map(), bytes: 0, touched: Date.now() }));
-      if (!s) throw routeError('not-found', 'Nothing has been sent for this import (or it was too long ago): send it again.');
+      if (!s) throw routeError('not-found', 'The import timed out. Choose the file again.');
       s.touched = Date.now();
       return s;
     };
@@ -92,7 +92,7 @@ export const importFeature = defineHost({
           const [file, bytes] = [...s.files][0] ?? [];
           if (!file || !bytes) throw routeError('bad-request', 'Nothing was sent to import.');
           const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
-          if (!WORD_KINDS.includes(ext)) throw routeError('bad-request', `${file} is not a kind of file that can be imported (Word, OpenDocument, RTF, EPUB or HTML).`);
+          if (!WORD_KINDS.includes(ext)) throw routeError('bad-request', `${file} can’t be imported. Use Word, OpenDocument, RTF, EPUB or HTML.`);
           const r = await ctx.convert(file, bytes, { comments: true });
           if (!r.ok) throw routeError('unprocessable', r.message);
           const split: Split = body.split ?? 'chapters';
@@ -112,7 +112,7 @@ export const importFeature = defineHost({
         } else {
           // Another component's kind (0194): its host half's planner, by the component's id.
           const planner = ctx.contributions(PLANS).find((c) => c.from === body.source)?.value;
-          if (!planner) throw routeError('conflict', `${body.source ?? 'That component'} is not on here, so this cannot be imported (Settings › Components).`);
+          if (!planner) throw routeError('conflict', `${body.source ?? 'That component'} is off. Turn it on to import this.`);
           const plan = await planner.plan({ files: s.files, name, convert: (n, b) => ctx.convert(n, b) });
           // A planner that throws is said to have answered nothing (0146): it is logged with its component.
           if (!plan) throw routeError('unprocessable', `${body.source} could not read what was sent.`);
@@ -125,7 +125,7 @@ export const importFeature = defineHost({
         const { skipped } = await ctx.create(written.files, { message: `Import ${name} into ${into ? `${into}/` : 'the top level'}`, by: person });
         staged.delete(body.session);
         for (const k of skipped) left.push(`${k.path}: ${k.why}`);
-        if (written.commentsLeft) left.push(`${written.commentsLeft} ${written.commentsLeft === 1 ? 'comment' : 'comments'} (this computer has no one to make them as yet; the words they were on are kept)`);
+        if (written.commentsLeft) left.push(`${written.commentsLeft} ${written.commentsLeft === 1 ? 'comment' : 'comments'} (set your name in Settings to import comments)`);
         return {
           folder: written.root,
           first: written.first,

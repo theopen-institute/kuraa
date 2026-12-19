@@ -173,7 +173,7 @@ test('a document needs a title; YAML that does not parse cannot be saved', async
     await expect(dialog.getByTestId('header-pending')).toHaveText('Fix this to keep your changes');
     // Closing now asks whether to discard the changes; staying keeps them, to fix.
     await page.getByTestId('settings-close').click();
-    await expect(page.getByTestId('ask')).toContainText('cannot be saved. Discard them?');
+    await expect(page.getByTestId('ask')).toContainText('can’t be saved. Discard them?');
     await page.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeVisible();
     await yaml.fill('lang: fr');

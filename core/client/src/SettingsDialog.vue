@@ -178,7 +178,7 @@ function onEscape() {
                 <span v-if="!p.keys" class="muted">({{ S.onDevice.keysGone }})</span>
               </button>
               <!-- Their keys deleted from this device: theirs to sign in to again, or forgotten here (0402, step 3). -->
-              <button v-if="!p.keys" type="button" class="link" :title="S.onDevice.forgetTitle(p.name)" :disabled="!!switching || !!forgetting" :data-testid="`who-is-forget:${p.name}`" @click="forgetting = { person: p, onlyHere: null }">{{ S.onDevice.forget }}</button>
+              <button v-if="!p.keys" type="button" class="link" :disabled="!!switching || !!forgetting" :data-testid="`who-is-forget:${p.name}`" @click="forgetting = { person: p, onlyHere: null }">{{ S.onDevice.forget }}</button>
             </span>
           </div>
           <div v-if="forgetting" class="who-is-forget" role="alert" data-testid="who-is-forgetting">

@@ -13,7 +13,7 @@ export interface WorkerRun<T> {
 /** Why a render's step gave no answer: the render stopped. */
 export const STOPPED = 'The render was stopped.';
 /** Why a render's step gave no answer: its time limit. */
-export const tooLong = (ms: number) => `The render took longer than ${Math.round(ms / 1000)} seconds, the most this host allows, and was stopped.`;
+export const tooLong = (ms: number) => `The render was stopped after ${Math.round(ms / 1000)} seconds, the limit here.`;
 
 export function runWorker<T>(script: string, workerData: unknown, o: { timeLimitMs: number; signal: AbortSignal; what: string }): Promise<WorkerRun<T>> {
   if (o.signal.aborted) return Promise.resolve({ answer: null, stopped: STOPPED });

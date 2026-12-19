@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "theme-editor",
     "label": "Theme editor",
-    "description": "Make or change a theme in Settings › You › Theme: colours, light and dark, fonts, and text size, line spacing and width, previewed as you go. Keep it for yourself or save it as a file to share.",
+    "description": "Make or change a theme: colours, fonts, text size and width.",
     "scope": "person",
     "category": "system",
     "onByDefault": true,

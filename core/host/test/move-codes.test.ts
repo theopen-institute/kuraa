@@ -100,7 +100,7 @@ describe('codes that come with a move (0798)', () => {
     expect(r.status, await r.clone().text()).toBe(200);
     const moved = (await r.json()) as { path: string; notes: string[] };
     expect(moved.path).toBe('Notes');
-    expect(moved.notes).toEqual(['2 codes were added to this workspace’s codebook from Fieldwork, for now: keep, merge or delete them in Codes.']);
+    expect(moved.notes).toEqual(['2 codes were added to the codebook from Fieldwork. Keep, merge or delete them in Codes.']);
 
     // There: Distrust and Feeling, which it is under, brought and marked; Unused not; Care as it was.
     const book = ((await (await call(h, `/w/${two.id}/api/features/coding/codebook`)).json()) as { book: { codes: { id: string; label: string; broader?: string; from?: string }[] } }).book;

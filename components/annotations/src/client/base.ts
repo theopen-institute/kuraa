@@ -57,13 +57,13 @@ function unshown(store: Base, doc: Node, inUse: ReadonlySet<string>): HTMLElemen
   const shown = collect(store, doc);
   const lines = off.flatMap((t) => {
     const n = shown.filter((s) => s.kind === t.kind).length;
-    return n ? [{ t, n, text: `${n} ${n === 1 ? t.one : t.many} on this document ${n === 1 ? 'is' : 'are'} not shown: ${t.label} is off in this workspace.` }] : [];
+    return n ? [{ t, n, text: `${n} ${n === 1 ? t.one : t.many} not shown. ${t.label} is off in this workspace.` }] : [];
   });
   const text = lines.map((l) => l.text).join(' ');
   if (!text) return (store.unshown = null);
   if (store.unshown?.text === text) return store.unshown.element;
   const element = el('div', { cls: 'annotations-unshown', testid: 'annotations-unshown' }, ...lines.map(({ t, text }) => {
-    const open = el('button', { cls: 'annotations-unshown-open', text: `${t.label} settings…`, testid: `annotations-unshown-open:${t.component}`, title: `${t.label}'s page in Settings, where it is switched on, by whoever may change the workspace's settings` });
+    const open = el('button', { cls: 'annotations-unshown-open', text: `${t.label} settings…`, testid: `annotations-unshown-open:${t.component}` });
     open.type = 'button';
     open.onclick = () => store.ctx.window.openSettings({ section: 'components', kind: 'features', id: t.component });
     return el('p', { testid: `annotations-unshown:${t.component}` }, el('span', { text }), ' ', open);

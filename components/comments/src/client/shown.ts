@@ -40,7 +40,7 @@ const T = {
   reply: 'Reply…',
   remove: 'Remove',
   highlighted: (who: string, when: string) => `Highlighted by ${who}${when ? `, ${when}` : ''}`,
-  noIdentity: 'You have no identity in this workspace yet, so nothing of yours can be kept',
+  noIdentity: 'Set your name in Settings first',
   failed: (why: string) => `Not kept: ${why}`,
   you: 'You',
   thread: 'A comment on the PDF',
@@ -52,7 +52,7 @@ const T = {
   replies: (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`,
   showIt: 'Show it in the PDF',
   notFound: 'No longer found in the PDF',
-  none: 'No comments or highlights on this PDF yet. Select text in it to highlight it or comment on it.',
+  none: 'No comments or highlights yet. Select text to add one.',
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/i;

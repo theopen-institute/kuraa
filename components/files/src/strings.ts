@@ -16,9 +16,9 @@ export const S = {
   /** The workspace's files asked for and not come yet (0911). */
   coming: 'Loading files…',
   conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
-  conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
-  noType: (path: string) => `${path}: Kuraa does not show this kind of file; opening it uses your computer’s own app.`,
-  untitled: (path: string) => `${path}: no title yet (a double-click, Rename… or Document settings… gives it one)`,
+  conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere. Click to choose between them.`,
+  noType: (path: string) => `${path}: opens in your computer’s own app`,
+  untitled: (path: string) => `${path}: no title yet`,
   /** The field a row's name is typed in (0310): a document's title, another file's name. */
   titleOf: (name: string) => `Title of ${name}`,
   nameOf: (name: string) => `Name of ${name}`,

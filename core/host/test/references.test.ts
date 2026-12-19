@@ -726,7 +726,7 @@ describe('reference libraries on a host', () => {
       git(dir, 'commit', '-q', '-am', 'From Bo');
       Object.assign(NOTE_NOW, { text: '# Reading notes\n\nAs argued [@okafor2020].\n\nIn Zotero.\n', version: 10 });
       await post('/api/outside-links/sync', {});
-      expect(await link()).toMatchObject({ by: { name: 'Bo Chen', you: false }, keptHere: false, state: 'elsewhere', why: [expect.stringMatching(/Kept in step by Bo Chen’s Kuraa/)] });
+      expect(await link()).toMatchObject({ by: { name: 'Bo Chen', you: false }, keptHere: false, state: 'elsewhere', why: [expect.stringMatching(/Synced by Bo Chen’s Kuraa/)] });
       expect(doc()).not.toContain('In Zotero.');
       expect(NOTE_NOW.sent).toEqual([]);
       const taken = await post('/api/references/links/take-over', { path: 'reading-notes.md', by: ANA });

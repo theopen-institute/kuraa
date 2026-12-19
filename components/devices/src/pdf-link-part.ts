@@ -25,9 +25,9 @@ import { served } from './served.js';
 const GLYPHS_MS = 60_000;
 
 /** Where the person's libraries are switched (References' panel), as what is said names it. */
-const PLACE = 'Settings › Components › Library';
+const PLACE = 'the Library’s settings';
 /** What is said where References is not there (off, or not started yet). */
-const NO_LIBRARIES = `No reference library can be reached here: switch on the Library in Settings › Components, in the You tab.`;
+const NO_LIBRARIES = `Turn on the Library component first.`;
 
 /** What the keeper reaches: the person's devices, through Devices' own broker; their libraries, through References'; and the PDF format. */
 export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {
@@ -40,14 +40,14 @@ export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow:
       if (!refs) return NO_LIBRARIES;
       const label = sourceLabel(source);
       const l = await refs.library(source, library);
-      if (!l) return `Your ${label} key does not reach that library: add one that does, in ${PLACE}.`;
-      if (!l.info.write) return `Your ${label} key may not write to ${l.info.name}: give it write access in ${label}’s settings.`;
-      if (!(await refs.marksOn(l))) return `Writing your devices’ marks to ${l.info.name} is off: switch it on in ${PLACE}.`;
+      if (!l) return `Your ${label} key can’t reach that library. Add one that can, in ${PLACE}.`;
+      if (!l.info.write) return `Your ${label} key can’t write to ${l.info.name}. Give it write access in ${label}’s settings.`;
+      if (!(await refs.marksOn(l))) return `Writing marks to ${l.info.name} is off. Turn it on in ${PLACE}.`;
       return null;
     },
     glyphs: async (pdf) => {
       const type = ctx.shownType('linked.pdf');
-      if (!type?.glyphs) throw new Error('No format here reads PDFs: the PDF format is off, or not here.');
+      if (!type?.glyphs) throw new Error('Turn on the PDF format to read PDFs.');
       return type.glyphs(pdf, { signal: AbortSignal.timeout(GLYPHS_MS) });
     },
     label: (kind, id) => (kind === 'device' ? devices.devices().find((d) => d.id === id)?.label ?? id : sourceLabel(id)),
@@ -95,7 +95,7 @@ export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): Pe
         const refs = need();
         const world = worldOf(ctx, devices, refsNow);
         const c = await world.device(device);
-        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › Devices.`);
+        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first.`);
         const doc = await c.send.find(document);
         if (!doc) throw new Error(`That document is no longer on your ${world.label('device', device)}.`);
         const md5 = createHash('md5').update(await c.send.file(doc)).digest('hex');

@@ -2,7 +2,7 @@
 
 export const S = {
   label: 'Inspector',
-  help: 'Show the inspector beside the document: its synopsis, details, fields, notes and more',
+  help: 'Show the inspector beside the document',
   menu: 'Inspector',
   notes: 'Notes',
   projectNotes: 'Project notes',

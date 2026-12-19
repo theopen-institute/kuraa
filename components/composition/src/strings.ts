@@ -8,7 +8,7 @@ export const S = {
     ? `${words.toLocaleString()} of ${target.toLocaleString()} words · ${Math.min(999, Math.round((words / target) * 100))}%`
     : `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`),
   typewriter: 'Typewriter scrolling',
-  typewriterAbout: 'The line you are writing stays at one height on the screen.',
+  typewriterAbout: 'Keeps the line you are writing at one height.',
   showCount: 'Word count and target',
   showCountAbout: 'At the foot of the page.',
   fade: 'Fade the other paragraphs',

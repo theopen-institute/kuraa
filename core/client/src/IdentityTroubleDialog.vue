@@ -51,9 +51,9 @@ const titles: Record<Step, string> = {
   lost: S.trouble.lostTitle,
 };
 const choices = [
-  { id: 'device', label: S.trouble.device, about: S.trouble.deviceAbout },
-  { id: 'recover', label: S.trouble.key, about: S.trouble.keyAbout },
-  { id: 'lost', label: S.trouble.lost, about: S.trouble.lostAbout },
+  { id: 'device', label: S.trouble.device },
+  { id: 'recover', label: S.trouble.key },
+  { id: 'lost', label: S.trouble.lost },
 ] as const;
 
 function next() {
@@ -70,12 +70,11 @@ function next() {
         <p>{{ S.trouble.whatAsk }}</p>
         <label v-for="c in choices" :key="c.id" class="check">
           <input v-model="picked" type="radio" name="trouble-what" :value="c.id" :data-testid="`trouble-${c.id}`">
-          <span>{{ c.label }}<span class="menu-facts trouble-about">{{ c.about }}</span></span>
+          <span>{{ c.label }}</span>
         </label>
       </form>
 
       <section v-else-if="step === 'device'" data-testid="trouble-step-device">
-        <p>{{ S.trouble.deviceWhat }}</p>
         <ul v-if="devices.length" class="trouble-devices">
           <li v-for="d in devices" :key="d.key" :data-testid="`trouble-device:${d.name}`">
             <span class="trouble-device-name">{{ d.name }}</span>
@@ -113,7 +112,6 @@ function next() {
 .trouble section, .trouble form { display: grid; gap: var(--sp-8); }
 .trouble section > *, .trouble form > * { margin: 0; }
 .trouble .check { display: flex; gap: var(--sp-8); align-items: baseline; }
-.trouble-about { display: block; margin-top: 2px; }
 .trouble-devices { list-style: none; margin: 0; padding: 0; }
 .trouble-devices li { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; padding: var(--sp-6) 0; border-bottom: 1px solid var(--border); }
 .trouble-devices li:last-child { border-bottom: none; }

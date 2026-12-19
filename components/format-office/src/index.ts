@@ -39,7 +39,7 @@ export const officeFile: ShownType = {
   id: 'office',
   version: 1,
   label: 'Office documents',
-  description: 'Word, Excel, PowerPoint and OpenDocument files, edited with LibreOffice and saved in their own format',
+  description: 'Word, Excel, PowerPoint and OpenDocument files, edited with LibreOffice',
   match: (path) => officeFormatOf(path) !== null,
   mediaType: 'application/octet-stream',
   icon: (path) => officeIconOf(path),

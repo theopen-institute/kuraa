@@ -10,11 +10,11 @@ export const S = {
   createAsk: 'Name of the new section',
   createOk: 'Create',
   /** A name taken by a folder there already (a tester: the warning stayed, the dialog gone): asked again, the name kept. */
-  createTaken: (name: string) => `There is a folder called ${name} already: another name for the new section`,
+  createTaken: (name: string) => `A folder called ${name} exists. Choose another name.`,
   /** The mark, said on pointing at the heading and to screen readers. */
   mark: 'Section',
   /** Refusals. */
-  topLevel: 'The top level is no section: make one of a folder.',
-  taken: (folder: string) => `There is a folder called ${folder} already`,
+  topLevel: 'Only a folder can be a section.',
+  taken: (folder: string) => `A folder called ${folder} exists`,
   notSection: (folder: string) => `${q(folder)} is not a section.`,
 };

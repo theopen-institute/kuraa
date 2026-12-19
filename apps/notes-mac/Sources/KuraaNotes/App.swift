@@ -162,7 +162,7 @@ struct SettingsView: View {
       if let error {
         Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
       }
-      Text("From any app. Pressed again with your notes in front, it puts them away.")
+      Text("From any app. Press again to put them away.")
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -282,7 +282,7 @@ struct NotesView: View {
       ListAndNote {
         List(store.shown, selection: $store.selected) { note in
           HStack {
-            if note.clashes { Text("⚠︎").help("Two devices changed this note in ways that clash: open it to choose") }
+            if note.clashes { Text("⚠︎").help("Two devices changed this note differently. Open it to choose.") }
             Text(note.title).lineLimit(1)
             Text(note.body.prefix(120).replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
@@ -356,7 +356,7 @@ struct NotesView: View {
       }
       Button("Cancel", role: .cancel) { renaming = nil }
     } message: {
-      Text("Its new title is its file’s name, on every device.")
+      Text("The file is renamed too, on every device.")
     }
     .alert("Not renamed", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
       Button("OK") { renameError = nil }

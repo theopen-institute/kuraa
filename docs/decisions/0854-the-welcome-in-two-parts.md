@@ -5,6 +5,10 @@ changes: [0672, 0640]
 ---
 # 0854 · The welcome in two parts: someone new, and someone who already uses Kuraa
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0930](0930-fewer-words-everywhere.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-16); built.** It changes [0672](0672-a-quieter-welcome.md)'s links and
 their words, and [0640](0640-the-welcome-says-what-kuraa-is.md)'s welcome, which showed the ways in beside the
 questions.

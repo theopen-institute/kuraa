@@ -490,7 +490,7 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   const kept = await createPairOnly(recoveryFile(file), recovery, RECOVERY).catch(() => false);
   if (!kept) {
     await forget(file);
-    throw new Error('The recovery key could not be kept beside the identity, so no identity was made: try again');
+    throw new Error('No identity key was made, as its recovery key could not be saved. Try again.');
   }
   // Its backup key's X-Wing half named while the recovery key is in hand (0806, step 4).
   await keepBackupXwing(nameBackupXwing(p.id, recovery), file);
@@ -691,7 +691,7 @@ export async function nameBackupXwingWith(line: string, file = personFile()): Pr
   const { id, key } = readRecoveryKey(line);
   if (id !== p.id) throw new Error('This recovery key is for another identity');
   const s = await backupXwingFrom(p, key, file);
-  if (!s) throw new Error('This recovery key is not the one your identity commits to now: it was used, or replaced by a later one');
+  if (!s) throw new Error('This recovery key is no longer the current one. It was used or replaced.');
   return s;
 }
 
@@ -765,7 +765,7 @@ export function backupsOfLine(line: string): BackupKeys[] {
 }
 
 /** Said where nothing on this device knows the identity a recovery key is for (0761): its log is not in the key. */
-export const RECOVERY_UNKNOWN = 'This device knows nothing of this identity yet: recover on a device that has your identity, or one of your workspaces';
+export const RECOVERY_UNKNOWN = 'This device does not know this identity key yet. Recover on a device that has it, or one of your workspaces.';
 
 /**
  * A recovery key's identity and log, judged with every event of it `heard` (the workspaces', 0702 principle 4) and this
@@ -779,7 +779,7 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
   const now = await readPerson(file);
   const all = [...events, ...heard, ...(now?.id === id ? now.events : [])];
   const pub = key.publicKey.toString('hex');
-  if (all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was used before, and your identity was recovered with it then: use the recovery key you saved after that');
+  if (all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was already used. Use the one you saved after that.');
   const state = resolve(all, id);
   if (!state) throw new Error(RECOVERY_UNKNOWN);
   const made = keysWhenMade(state.events, pub);
@@ -1096,7 +1096,7 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
 export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
   if (!isHexKey(key)) throw new Error('Not a key');
   const p = await readPerson(file);
-  if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
+  if (!p) throw new Error('Only your identity key can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));

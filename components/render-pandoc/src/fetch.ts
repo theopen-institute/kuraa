@@ -48,11 +48,11 @@ async function download(url: string, check: { sha256?: string; sha512?: string }
   const bytes = Buffer.concat(chunks);
   if (check.sha256) {
     const sum = createHash('sha256').update(bytes).digest('hex');
-    if (sum !== check.sha256) throw new Error(`${label} was not what it should be (its checksum is ${sum}): nothing was kept.`);
+    if (sum !== check.sha256) throw new Error(`${label} did not download correctly (checksum ${sum}). Try again.`);
   }
   if (check.sha512) {
     const sum = createHash('sha512').update(bytes).digest('base64');
-    if (sum !== check.sha512) throw new Error(`${label} was not what it should be (its checksum differs): nothing was kept.`);
+    if (sum !== check.sha512) throw new Error(`${label} did not download correctly. Try again.`);
   }
   return bytes;
 }

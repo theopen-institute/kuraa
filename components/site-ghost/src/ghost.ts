@@ -34,7 +34,7 @@ export const isAdminKey = (key: string) => KEY.test(key.trim());
 /** A token for one request (Ghost's Admin API: HS256, five minutes, audience `/admin/`), signed with the key's secret. */
 export function adminToken(key: string, now = Date.now()): string {
   const m = KEY.exec(key.trim());
-  if (!m) throw new Error('That is not an Admin API key: it is two parts joined by a colon, as Ghost shows it.');
+  if (!m) throw new Error('That is not an Admin API key. Copy it from Ghost Admin.');
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const iat = Math.floor(now / 1000);
   const head = `${b64({ alg: 'HS256', typ: 'JWT', kid: m[1] })}.${b64({ iat, exp: iat + 5 * 60, aud: '/admin/' })}`;
@@ -77,16 +77,16 @@ export function ghostApi(address: string, key: string, fetch: Fetch, now: () => 
     } catch (e) {
       const m = (e as Error).message;
       if ((e as Error).name === 'NotAllowed') throw new GhostError(m);
-      if ((e as Error).name === 'TimeoutError') throw new GhostError(`${site} did not answer. Try again in a while.`);
-      throw new GhostError(`${site} could not be reached (${m}). Check the connection to the internet, and the site’s address.`);
+      if ((e as Error).name === 'TimeoutError') throw new GhostError(`${site} did not answer. Try again later.`);
+      throw new GhostError(`${site} could not be reached (${m}). Check your connection and the site’s address.`);
     }
     if (!res.ok) {
       const says = await ghostSays(res);
       const why = says ? ` (${says})` : '';
-      if (res.status === 401) throw new GhostError(`${site} refused the Admin API key${why}. Enter the key of a custom integration again, from Settings › Integrations in Ghost Admin.`, 401);
-      if (res.status === 403) throw new GhostError(`An integration’s key may not read ${path.replace(/\/$/, '')} on ${site}${why}.`, 403);
-      if (res.status === 404) throw new GhostError(`No Ghost Admin API at ${url.origin}${url.pathname}: check the site’s address (the one Ghost Admin opens at).`, 404);
-      throw new GhostError(`${site} answered ${res.status}${why}. Try again in a while.`, res.status);
+      if (res.status === 401) throw new GhostError(`${site} refused the Admin API key${why}. Copy it again from Settings › Integrations in Ghost Admin.`, 401);
+      if (res.status === 403) throw new GhostError(`This key can’t read ${path.replace(/\/$/, '')} on ${site}${why}.`, 403);
+      if (res.status === 404) throw new GhostError(`No Ghost Admin API at ${url.origin}${url.pathname}. Check the site’s address.`, 404);
+      throw new GhostError(`${site} answered ${res.status}${why}. Try again later.`, res.status);
     }
     const type = res.headers.get('content-type') ?? '';
     if (!type.includes('json')) throw new GhostError(`${base} is not Ghost’s Admin API (it answered with ${type || 'something else'}): check the site’s address.`);
@@ -235,7 +235,7 @@ export function ghostSite(address: string, key: string, fetch: Fetch, now: () =>
 
 /** A key checked against its site: whose site it is (its title), or why not. */
 export async function checkKey(address: string, key: string, fetch: Fetch): Promise<{ name: string }> {
-  if (!isAdminKey(key)) throw new Error('That is not an Admin API key: it is two parts joined by a colon, as Ghost Admin shows it under Settings › Integrations.');
+  if (!isAdminKey(key)) throw new Error('That is not an Admin API key. Copy it from Settings › Integrations in Ghost Admin.');
   const api = ghostApi(address, key, fetch);
   // Read with the key, which the site's own details are not.
   await api.get('posts/', { limit: '1', fields: 'id' });

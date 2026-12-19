@@ -104,7 +104,7 @@ export async function importDocument(
   if (stat.isSymbolicLink()) throw new HttpError(400, `${rel} is a link: a link cannot be imported`);
   if (stat.isDirectory()) throw new HttpError(400, `${rel} is a folder: import the documents in it one at a time`);
   const header = from.typeFor(rel)?.header;
-  if (!header || from.belongsTo(rel) !== null) throw new HttpError(400, `${rel} is not a document that can be imported: only documents with a header can be, for now`);
+  if (!header || from.belongsTo(rel) !== null) throw new HttpError(400, `${rel} can’t be imported. Only documents with a header can, for now.`);
   // Who may read it holds it (a space's files are only on the devices of those who read them, 0066): it is here.
   const key = await workspaceKey(from);
   if (!key) throw new HttpError(409, `${o.names.from} has nothing committed yet`);
@@ -117,10 +117,10 @@ export async function importDocument(
   // A document with no id yet is given one there, as a link within its workspace gives one (0182), where this person
   // may change it.
   if (!id) {
-    if (from.peers && !(await from.peers.access(rel)).canWrite) throw new HttpError(403, `${rel} has no id yet, and you may not give it one in ${o.names.from}: ask someone who may change it to link to it once there`);
+    if (from.peers && !(await from.peers.access(rel)).canWrite) throw new HttpError(403, `${rel} has no id yet, and you can’t give it one in ${o.names.from}. Ask someone who can change it to link to it.`);
     // The id the links component gives a new document: a core without it gives none.
     const fields = from.features.newDocumentFields(rel, now.text);
-    if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet, and ${o.names.from} gives documents none: turn Links on there`);
+    if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet. Turn Links on in ${o.names.from}.`);
     await from.serial(async (turn) => {
       await from.requireWritable();
       if (await from.setHeader(turn, rel, fields)) await from.commitPaths(turn, [rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
@@ -289,7 +289,7 @@ export async function updateImport(from: ImportsHost, to: ImportsHost, path: str
   if (!here) throw new HttpError(404, `${path} is not a document imported from another workspace`);
   if (!(await isSourceOf(from, here.imported))) throw new HttpError(400, `${here.rel} was not imported from ${o.names.from}`);
   const rel = await sourcePathOf(from, here.imported, here.id);
-  if (!rel) throw new HttpError(404, `The document is no longer in ${o.names.from}, or you cannot read it there`);
+  if (!rel) throw new HttpError(404, `The document is no longer in ${o.names.from}, or you can’t read it there`);
   const header = to.typeFor(here.rel)?.header;
   if (!header) throw new HttpError(400, `${here.rel} is not a document with a header`);
   const now = await committed(from, rel);

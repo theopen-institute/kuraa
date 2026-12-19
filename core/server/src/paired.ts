@@ -107,12 +107,12 @@ const ANNOUNCE_MS = 60_000;
  */
 const CLAIM_WAIT_MS = 2 * 60_000;
 
-const IDENTITY_ONLY = 'changing who runs this server, or how, needs your identity: do it on the device keeping it';
+const IDENTITY_ONLY = 'this needs your identity key: do it on the device that has it';
 const NOT_HERE = 'this server does not do that yet: update it';
 /** How soon a restart asked for begins: its answer given time to reach the app first. */
 const RESTART_AFTER_MS = 1000;
-const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa server pair, there)';
-const NO_ONE = 'No one with a role here by that id (or a part of it naming two: give more of it)';
+const NO_ROLE = 'you are not this server’s owner or an admin: pair it again';
+const NO_ONE = 'No one with a role here has that id';
 
 /** Not listening for what is handed to it (Paired.offer). */
 class NotListening extends Error {}
@@ -273,7 +273,7 @@ export class Paired {
     const me = await this.people.seen(who, (await serverAdds()).withKnownLog);
     // A device of the person's (0473 W1): not one they removed, and for routine requests alone.
     if (me.device) {
-      if (await this.o.keyRevoked?.(me.key).catch(() => false)) return { t: 'refused', message: 'this device was removed from your devices: ask from one still yours' };
+      if (await this.o.keyRevoked?.(me.key).catch(() => false)) return { t: 'refused', message: 'this device was removed from your devices: use one that is still yours' };
       if ((await serverAdds()).identityOnly(r, me.id)) return { t: 'refused', message: IDENTITY_ONLY };
     }
     const role = this.people.roleOf(me.id);
@@ -340,8 +340,8 @@ export class Paired {
    */
   private async device(r: Extract<AddRequest, { t: 'device-key' | 'device' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
     const d = this.o.devices?.();
-    if (!d) return { t: 'refused', message: 'this server serves no browsers: it cannot be one of your devices' };
-    if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in none of the workspaces it holds' };
+    if (!d) return { t: 'refused', message: 'this server has no web pages, so it can’t be one of your devices' };
+    if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in no workspace it holds' };
     try {
       if (r.t === 'device-key') return { t: 'device-key', ...(await d.keyFor(me.id)) };
       const made = await d.make(me, r.vouched, r.you, r.xwing);
@@ -397,7 +397,7 @@ export class Paired {
     // The workspaces it gives its accounts' people (0698): its owner's and admins' alike, as who runs it sets them.
     if (r.t === 'given' || r.t === 'give' || r.t === 'give-links' || r.t === 'ungive') {
       const g = this.o.given?.();
-      if (!g) return { t: 'refused', message: this.o.given ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (!g) return { t: 'refused', message: this.o.given ? 'accounts are off here: turn them on in its settings, and restart it' : NOT_HERE };
       try {
         if (r.t === 'given') {
           const h = await g.listHeld({ since: r.since, wait: r.wait });
@@ -415,7 +415,7 @@ export class Paired {
     // What it sets for its people (0699): shown its owner and admins; changed by its owner alone.
     if (r.t === 'for-people' || r.t === 'set-for-people') {
       const f = this.o.forPeople?.();
-      if (!f) return { t: 'refused', message: this.o.forPeople ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (!f) return { t: 'refused', message: this.o.forPeople ? 'accounts are off here: turn them on in its settings, and restart it' : NOT_HERE };
       if (r.t === 'for-people') return { t: 'for-people', forPeople: await f.shown() };
       if (role !== 'owner') return { t: 'refused', message: 'only the server’s owner may do that' };
       try {
@@ -447,7 +447,7 @@ export class Paired {
     // Someone invited, an invitation sent again or called off (0642): the owner's, where accounts are on as it runs.
     if (r.t === 'invite' || r.t === 'resend-invite' || r.t === 'cancel-invite') {
       const a = this.o.accounts?.();
-      if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are off here: turn them on in its settings, and restart it' : NOT_HERE };
       if (r.t === 'cancel-invite') return (await a.cancelInvitation(r.email)).cancelled ? { t: 'done' } : { t: 'refused', message: 'no invitation to that address' };
       const by = { id: me.id, name: me.name };
       // Workspaces given here, given this address too (0698): named in the mail, and given as its account is made.
@@ -472,7 +472,7 @@ export class Paired {
       return { t: 'done' };
     }
     // Restarted: its answer first, then it stops, saving everything, for its service to start it again.
-    if (!settings.canRestart) return { t: 'refused', message: 'this server was started by hand, not as a service: start it again where it runs' };
+    if (!settings.canRestart) return { t: 'refused', message: 'this server was started by hand: restart it where it runs' };
     this.o.log?.(`settings: ${me.name}, its owner, restarted it`);
     setTimeout(() => {
       try {

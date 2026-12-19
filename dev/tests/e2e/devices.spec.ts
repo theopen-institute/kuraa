@@ -145,7 +145,7 @@ test('people on two devices edit one document; a member made owner renames their
     await expect(ada.getByTestId('member-role')).toHaveValue('admin');
     // Handing over the role asks first; said no to, nothing changes.
     await ada.getByTestId('member-role').selectOption('owner');
-    await expect(ada.getByTestId('ask')).toContainText('You give up the role');
+    await expect(ada.getByTestId('ask')).toContainText('You stay an admin');
     await ada.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
     await expect(ada.getByTestId('member-role')).toHaveValue('admin');
     await ada.getByTestId('member-role').selectOption('owner');
@@ -172,8 +172,8 @@ test('people on two devices edit one document; a member made owner renames their
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
     await expect(adas).toHaveCount(1);
     await adas.getByRole('button', { name: 'Block…' }).click();
-    await expect(bo.getByTestId('ask')).toContainText('can never rejoin, even by a new invite link');
-    await expect(bo.getByTestId('ask')).toContainText('keeps their copy');
+    await expect(bo.getByTestId('ask')).toContainText('can never rejoin this workspace');
+    await expect(bo.getByTestId('ask')).toContainText('keeps its copy');
     await bo.getByTestId('ask').getByRole('button', { name: 'Block it' }).click();
     await expect(adas).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('member-title')).toHaveText('Ada');
@@ -238,7 +238,7 @@ test('a member leaves the workspace from its settings: taken out, everyone told;
     await expect(ada.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
     // The owner may not leave: asked to, she is told to hand the role on first, and stays (0484).
     await ada.getByTestId('menu-leave-workspace').click();
-    await expect(ada.getByTestId('ask')).toContainText('First make someone else the owner');
+    await expect(ada.getByTestId('ask')).toContainText('Transfer ownership to someone else first');
     await expect(ada.getByTestId('ask').getByRole('button', { name: 'Cancel' })).toHaveCount(0);
     await ada.getByTestId('ask').getByRole('button', { name: 'OK' }).click();
     await expect(ada.getByTestId('ask')).toHaveCount(0);

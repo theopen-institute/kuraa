@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "inspector",
     "label": "Inspector",
-    "description": "A column beside the document with its synopsis, details, fields, words, notes, bookmarks and history.",
+    "description": "A column beside the document for its details, notes and history.",
     "onByDefault": true,
     "scope": "person",
     "category": "organising",

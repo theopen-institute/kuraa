@@ -31,7 +31,7 @@ export interface GitState {
 }
 
 /** What is said while a copy waits for its history (0846). */
-export const AWAITING_HISTORY = 'This workspace is still being copied from its other devices: nothing can be written in it until its history has come, which it does as soon as one of them is online.';
+export const AWAITING_HISTORY = 'This workspace is still being copied. You can write in it once one of its other devices is online.';
 
 /** An index lock older than this is one left by a git that stopped, not one writing (git itself then refuses to run). */
 const STALE_LOCK_MS = 10_000;
@@ -41,8 +41,8 @@ const OPERATIONS = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_H
 
 /** Why saving is paused, for people, or null if it is not. */
 export function pausedBecause(st: GitState): string | null {
-  if (st.operation) return 'Saving is paused while git is in the middle of an operation in this folder, outside the app. Your edits are kept, and saved when it is done.';
-  if (!st.branch) return 'Saving is paused: this folder is showing an earlier version, not a branch. Your edits are kept, and saved when it is back on a branch.';
+  if (st.operation) return 'Saving is paused while git is busy in this folder. Your edits are kept.';
+  if (!st.branch) return 'Saving is paused: this folder shows an earlier version, not a branch. Your edits are kept.';
   if (st.awaiting) return AWAITING_HISTORY;
   return st.format ?? null;
 }

@@ -134,7 +134,7 @@ describe('search', () => {
     // One that is not a regular expression is said, nothing searched for.
     const bad = await search('tide /sea(s');
     expect(bad.files).toEqual([]);
-    expect(bad.problem).toMatch(/^\/sea\(s\/ is not a regular expression this search reads: missing closing \)/);
+    expect(bad.problem).toMatch(/^\/sea\(s\/ is not a valid regular expression: missing closing \)/);
     expect((await search('/(a)\\1/', true)).problem).toMatch(/invalid escape sequence/);
   });
 

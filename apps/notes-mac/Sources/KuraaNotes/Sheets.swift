@@ -25,11 +25,11 @@ struct YoursSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Make this one of your devices").font(.headline)
-      Text("So far these notes have an identity of their own. Made one of your devices, they are yours, as on your other devices: in Kuraa, the notes this app made are yours to share and manage. Kuraa must have joined these notes first (Sync › Invite a Device…).")
+      Text("Your notes become yours in Kuraa, to share and manage. Kuraa must have joined them first, with Invite a Device….")
         .fixedSize(horizontal: false, vertical: true)
       switch host.asking {
       case .words(let words):
-        Text("In Kuraa, on the device that holds your identity: Settings › You › Add a device…, and type these words:")
+        Text("In Kuraa, under Settings › You › Add a device…, type these words:")
           .fixedSize(horizontal: false, vertical: true)
         Text(words)
           .font(.system(size: 26, weight: .medium, design: .rounded))
@@ -37,7 +37,7 @@ struct YoursSheet: View {
           .frame(maxWidth: .infinity)
           .padding(.vertical, 8)
       case .done(let name):
-        Text("This is one of \(name)’s devices now. Sync starts again with its new key.").foregroundStyle(.secondary)
+        Text("This is one of \(name)’s devices now.").foregroundStyle(.secondary)
       case .failed(let why):
         Text(why).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
       case .starting, nil:
@@ -75,7 +75,7 @@ struct InviteSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Invite a device").font(.headline)
-      Text("Give this link to the device that is to have these notes. In Kuraa: File › Add a workspace… › Join from an invite link. It lets one device in, within 24 hours.")
+      Text("In Kuraa on the other device, paste this link under Add a workspace…. It lets one device in, within 24 hours.")
         .fixedSize(horizontal: false, vertical: true)
       if let link {
         HStack {
@@ -113,7 +113,7 @@ struct JoinSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Join a workspace").font(.headline)
-      Text("Paste an invite link to a notes workspace, such as one this app made on another Mac. Your notes here are added to it and synced with it from then on; a copy of them as they are now is kept beside, in a folder “Notes before joining …”.")
+      Text("Your notes here are added to it. A copy of them as they are now is kept in “Notes before joining …”.")
         .fixedSize(horizontal: false, vertical: true)
       TextField("Invite link", text: $link).textFieldStyle(.roundedBorder).disabled(host.joining != nil)
       if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }

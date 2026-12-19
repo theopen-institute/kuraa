@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "references-zotero",
     "label": "Zotero",
-    "description": "Your Zotero library, and the group libraries you share, to cite from and browse: reached with your own API key.",
+    "description": "Cite from your Zotero and group libraries, with your own API key.",
     "scope": "person",
     "category": "research",
     "onByDefault": true,

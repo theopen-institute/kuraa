@@ -111,7 +111,7 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
           }
         }
         const sum = hash.digest('hex');
-        if (sum !== want.sha256) throw new Error(`${o.label} was not what it should be (${name}'s checksum is ${sum}): nothing was kept.`);
+        if (sum !== want.sha256) throw new Error(`${o.label} did not download correctly (${name}, checksum ${sum}). Try again.`);
       }
       await writeFile(join(tmp, DONE), 'fetched\n');
       await rm(to, { recursive: true, force: true });
@@ -203,7 +203,7 @@ export const MODEL_16 = 'model_fp16.onnx';
 const kokoro = pinnedFolder({
   id: 'kokoro',
   label: 'Kokoro',
-  description: 'Kokoro’s model and English voices, which read aloud on this computer: nothing is sent away.',
+  description: 'Kokoro’s model and English voices. Nothing is sent away.',
   version: KOKORO_VERSION,
   folder: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}-q8f16`,
   files: K.files as Pinned,
@@ -220,7 +220,7 @@ const K16 = sources.kokoro16;
 const kokoro16 = pinnedFolder({
   id: 'kokoro-16-bit',
   label: 'Kokoro, 16-bit',
-  description: 'Kokoro’s 16-bit model, fuller to the ear: read aloud fetches it when you choose it in its settings.',
+  description: 'Kokoro’s 16-bit model, with a fuller sound.',
   version: `${K.revision.slice(0, 8)}+fp16`,
   folder: `kokoro-${K.revision.slice(0, 8)}-fp16`,
   files: K16.files as Pinned,
@@ -231,7 +231,7 @@ const kokoro16 = pinnedFolder({
 const languages = pinnedFolder({
   id: 'kokoro-languages',
   label: 'Kokoro’s other languages',
-  description: 'Kokoro’s French, Spanish, Italian, Brazilian Portuguese and Hindi voices, with espeak-ng (GPL-3.0) for pronunciation.',
+  description: 'French, Spanish, Italian, Brazilian Portuguese and Hindi voices.',
   version: LANGUAGES_VERSION,
   folder: `kokoro-languages-${K.revision.slice(0, 8)}-espeak-${L.espeak}`,
   files: L.files as Pinned,

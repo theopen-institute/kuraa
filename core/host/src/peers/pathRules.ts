@@ -16,7 +16,7 @@ import { runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
 
 /** Why someone may not change who reads a space (0110). */
-const SPACE_CHANGERS = 'Only whoever chose who reads it, or the workspace’s owner, changes that';
+const SPACE_CHANGERS = 'Only whoever chose its readers, or the owner, can change that';
 
 /** Who may change a file (0066). */
 export interface FileAccess {

@@ -80,7 +80,7 @@ export function fetchProgress(): string | null {
 
 async function fill(progress: (m: string) => void, signal?: AbortSignal): Promise<void> {
   const missing = FILES.filter((f) => !pinned[`${f}.br`]);
-  if (missing.length) throw new Error(`This version of Kuraa does not know LibreOffice ${LO.version}'s checksums yet, so it cannot download it.`);
+  if (missing.length) throw new Error(`This version of Kuraa can’t download LibreOffice ${LO.version}. Update Kuraa.`);
   const dir = folder();
   const tmp = `${dir}.${process.pid}.${Date.now()}.tmp`;
   await mkdir(tmp, { recursive: true });
@@ -107,7 +107,7 @@ async function fill(progress: (m: string) => void, signal?: AbortSignal): Promis
       });
       await pipeline(Readable.fromWeb(res.body as never), count, createBrotliDecompress(), createWriteStream(join(tmp, f)), { signal });
       const sum = hash.digest('hex');
-      if (sum !== want.sha256) throw new Error(`LibreOffice was not what it should be (${name}'s checksum is ${sum}): nothing was kept.`);
+      if (sum !== want.sha256) throw new Error(`The LibreOffice download was damaged (${name}, checksum ${sum}). Try again.`);
     }
     progress('Unpacking LibreOffice…');
     await writeFile(join(tmp, DONE), 'fetched\n');

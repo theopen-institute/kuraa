@@ -95,7 +95,7 @@ type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
 const linkedTo = (device: string) => `Linked to your ${device}`;
 const notebookAbout = (device: string, name: string | null, folder?: string | null) =>
   `${name ? `The notebook ${name}` : 'A notebook'} on your ${device}${folder ? `, linked with ${folder}` : ''}`;
-const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.name}’s Kuraa: what changes in the notebook on their ${label} comes in when theirs next looks.`];
+const othersNotebook = (by: Linker, label: string) => [`Synced by ${by.name}’s Kuraa, from their ${label}.`];
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
@@ -128,7 +128,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const capturing = async (device: { id: string; label: string }) => {
     const svc = devices();
     const c = svc ? await svc.connection(device.id) : null;
-    if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
+    if (!c) throw new Error(`Pair your ${device.label} first.`);
     if (!c.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
     return c.captures;
   };
@@ -216,7 +216,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     const header = ctx.typeOf(d.path)?.header;
     const withBody = header?.withBody;
     const bodyOf = header?.body;
-    if (!header || !withBody || !bodyOf) return said(d.path, { state: 'problem', why: [`No format here keeps ${d.path}’s header apart from its body, so it is not brought in again.`] });
+    if (!header || !withBody || !bodyOf) return said(d.path, { state: 'problem', why: [`${d.path} can’t be read here, so it is not synced.`] });
     const files = `${d.path.slice(d.path.lastIndexOf('/') + 1)}.files`;
     const committed = (await ctx.history.read([{ commit: 'HEAD', path: d.path }]))[0] ?? null;
     const docBody = committed === null ? null : bodyOf.call(header, committed);
@@ -224,14 +224,14 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
 
     // Changed here: sent, as edits of the notebook's characters as they were when last in step.
     if (kept?.doc !== undefined && kept.base && docBody !== null && !sameBody(docBody, kept.doc)) {
-      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
+      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`Changes here are not sent. Turn on Change it from Kuraa for your ${d.device.label}.`], name: capture.name });
       const read = readBody(docBody, files);
-      if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
+      if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `A notebook can’t hold ${x}. Take it out to send the rest.`), name: capture.name });
       // Nothing on the notebook yet (one just made for a document made here, 0465 step 2, or one left blank): its first
       // pages typed on, as many as the document has.
       const blank = !kept.base.some((b) => b.inDoc) && read.pages.length <= kept.base.length;
       const inDoc = blank ? kept.base.slice(0, read.pages.length) : kept.base.filter((b) => b.inDoc);
-      if (read.pages.length !== inDoc.length) return said(d.path, { state: 'not-sent', why: ['Pages are not added or taken away here: only their typed text is sent.'], name: capture.name });
+      if (read.pages.length !== inDoc.length) return said(d.path, { state: 'not-sent', why: ['Only typed text is sent, not added or removed pages.'], name: capture.name });
       const edits: PageTextEdit[] = inDoc.flatMap((b, i) => {
         const e = textEdit(b, read.pages[i]!);
         return e ? [{ kind: 'text' as const, page: b.page, ...e }] : [];
@@ -259,7 +259,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         written = header.write(withBody.call(header, t, content.markdown), { title });
         return written;
       }, { message: `From ${d.device.label}: ${title}`, by: credited(kept?.by), files: content.files.map((f) => ({ name: f.name, data: f.bytes })) });
-      if (typing) return said(d.path, { state: 'waiting', why: ['Being typed in here: what changed on the notebook comes in once it is committed.'], name: capture.name });
+      if (typing) return said(d.path, { state: 'waiting', why: ['Changes from the notebook come in once you stop typing here.'], name: capture.name });
       doc = written === null ? doc : bodyOf.call(header, written);
     } else if (doc === undefined && docBody !== null) doc = docBody;
     // What is in step now: the body, and the notebook's text with its characters' ids (where its pages can be read):
@@ -311,12 +311,12 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         try {
           const there = await list(d.device.id);
           if (!there) {
-            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › Devices) to keep it in step here.`] });
+            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer to sync it here.`] });
             continue;
           }
           const capture = await captureOf(there.c, d.id, there.found);
           if (!capture) {
-            said(d.path, { state: 'gone', why: [`The notebook is ${goneFrom(there.c, d.device.label)}: nothing comes in until it is back.`] });
+            said(d.path, { state: 'gone', why: [`The notebook is ${goneFrom(there.c, d.device.label)}.`] });
             continue;
           }
           await syncOne(d, capture, there.c, links, all || fresh.has(d.path));
@@ -420,7 +420,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       // the device's news too, and what is typed here reaches it as the workspace syncs).
       const mine = keeper ? await keeper.mine().catch(() => true) : true;
       if (!mine) {
-        if (!elsewhere) ctx.log('linked notebooks and folders: kept in step by another Kuraa on this computer, so not from here while it runs.');
+        if (!elsewhere) ctx.log('linked notebooks and folders: synced by another Kuraa on this computer.');
         elsewhere = true;
         return;
       }

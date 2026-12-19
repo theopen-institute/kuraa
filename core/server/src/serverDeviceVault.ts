@@ -16,7 +16,7 @@ import { newVaultKey, openFromVault, sealInVault, unwrapVault, wrapVault } from 
 
 /** Said where a server device's keys are sealed and nothing given opens them: its person signs in with a passkey that does. */
 export class ServerDeviceLocked extends Error {
-  constructor(message = 'Your keys on this server are sealed by your passkeys, and this one does not open them: sign in with a passkey that does, or make this server one of your devices again from the Kuraa app') {
+  constructor(message = 'This passkey can’t open your keys on this server. Use another passkey, or make this server one of your devices again in the Kuraa app') {
     super(message);
   }
 }

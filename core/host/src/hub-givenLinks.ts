@@ -63,7 +63,7 @@ export class GivenLinks {
   async give(serverKey: string, workspace: { id: string; name: string }, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]> {
     const servers = this.need();
     const links = await this.p.makeLinks(workspace.id, GIVEN_LINKS);
-    if (!links) throw Object.assign(new Error('Only an admin of the workspace gives it, from a computer that holds it'), { status: 403 });
+    if (!links) throw Object.assign(new Error('Only an admin can do this, from a computer that has the workspace'), { status: 403 });
     try {
       return await servers.giveToPeople(serverKey, { name: workspace.name, ...whom, links });
     } catch (e) {
@@ -169,7 +169,7 @@ export class GivenLinks {
 
   private need(): YourServers {
     const s = this.p.servers();
-    if (!s) throw Object.assign(new Error('Your settings are not kept by this host, so it keeps no servers of yours'), { status: 404 });
+    if (!s) throw Object.assign(new Error('This host does not have your settings, so it has no servers of yours'), { status: 404 });
     return s;
   }
 }

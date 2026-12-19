@@ -48,10 +48,10 @@ export function titleOfHeader(yaml: string): string | null {
  */
 export function withTitle(yaml: string, title: string): string {
   const doc = parseDocument(yaml);
-  if (doc.errors.length) throw new Error('The header is not valid YAML, so the title cannot be set');
+  if (doc.errors.length) throw new Error('The header is not valid, so the title can’t be set');
   if (doc.contents === null) doc.contents = doc.createNode({}) as never;
   const map = doc.contents;
-  if (!isMap(map)) throw new Error('The header is not a list of fields, so the title cannot be set');
+  if (!isMap(map)) throw new Error('The header is not valid, so the title can’t be set');
   if (doc.has('title')) doc.set('title', title);
   else map.items.unshift(doc.createPair('title', title) as (typeof map.items)[number]);
   return doc.toString(YAML_OPTIONS).replace(/\n$/, '');

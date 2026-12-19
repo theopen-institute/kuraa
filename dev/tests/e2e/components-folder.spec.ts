@@ -124,7 +124,7 @@ test('your components: one added from a git repository, its newer commit offered
     git(repo, 'commit', '-q', '-am', 'Sepia 1.1.0');
     await sepia.getByTestId('component-check:acme.sepia').click();
     await sepia.getByTestId('component-update:acme.sepia').click();
-    await expect(sepia.getByTestId('component-updated')).toHaveText('Updated to 1.1.0: in use when Kuraa restarts.');
+    await expect(sepia.getByTestId('component-updated')).toHaveText('Updated to 1.1.0. Restart Kuraa to use it.');
     await expect(sepia.getByTestId('component-update:acme.sepia')).toHaveCount(0);
   } finally {
     await hub.close();

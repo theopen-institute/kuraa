@@ -220,7 +220,7 @@ export class ServerSettingsFile {
 
   /** Stop to be started again by its service; refused where nothing would start it again. */
   restart(): void {
-    if (!this.o.restart) throw new Error('This server was started by hand, not as a service: start it again where it runs');
+    if (!this.o.restart) throw new Error('This server was started by hand: restart it where it runs');
     this.o.restart();
   }
 
@@ -305,7 +305,7 @@ export class ServerSettingsFile {
     set('autoUpdate', c.autoUpdate);
     if (next.accounts) {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
-      if (!next.smtp || !next.mailFrom) throw new Error('Accounts send mail: set a mail server and an address to send from first');
+      if (!next.smtp || !next.mailFrom) throw new Error('Set a mail server and a sender address first');
     }
     const what = SETTING_KEYS.filter((k) => JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
     if (!what.length) return this.shown();
@@ -332,7 +332,7 @@ export class ServerSettingsFile {
         // Given up on meanwhile: let go of at once.
         if (over) return m.close();
         mailer = m;
-        await m.send({ to, subject: `A test from ${s.name ?? 'your Kuraa server'}`, text: 'This mail was sent from Kuraa’s server settings, to see that its mail server works. Accounts’ passcodes are sent the same way.\n' });
+        await m.send({ to, subject: `A test from ${s.name ?? 'your Kuraa server'}`, text: 'A test from Kuraa’s server settings. The mail server works.\n' });
       })()]);
       this.o.log?.(`settings: a test mail sent to ${to.replace(/^(.).*@/, '$1…@')}`);
     } finally {

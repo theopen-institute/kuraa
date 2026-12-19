@@ -36,13 +36,13 @@ describe('what keeps a workspace from syncing', () => {
 
   it('says why a backup’s last sync failed, in its first line', () => {
     const [line] = syncTrouble(null, [target({ error: 'fatal: could not read from remote repository\nPlease make sure you have access' })], NOW);
-    expect(line).toBe('Your personal backup did not sync: fatal: could not read from remote repository. Kuraa tries again by itself; if this lasts, check it in Settings › Components › Personal backup.');
+    expect(line).toBe('Your personal backup did not sync: fatal: could not read from remote repository. Kuraa will try again. If this lasts, check Settings › Components › Personal backup.');
   });
 
   it('says it in plain words where the host leads with its own, or tells its kind', () => {
-    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › Personal backup).';
+    const hint = 'github.com needs a token, and this computer has none. Add one in Settings › Components › Personal backup.';
     const [told] = syncTrouble(null, [target({ error: `${hint}\nfatal: could not read Username for 'https://github.com': terminal prompts disabled` })], NOW);
-    expect(told).toBe(`Your personal backup did not sync: ${hint} Kuraa tries again by itself.`);
+    expect(told).toBe(`Your personal backup did not sync: ${hint} Kuraa will try again.`);
     const [kind] = syncTrouble(null, [target({ error: "fatal: repository 'https://github.com/a/b/' not found", errorKind: 'remote-missing' })], NOW);
     expect(kind).toBe(S.syncTrouble.online(S.errors.remoteMissing));
   });
@@ -50,17 +50,17 @@ describe('what keeps a workspace from syncing', () => {
   it('says a device on a Kuraa it does not sync with, once', () => {
     const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'sync.example.org', server: true, kuraa: 'older' })];
     expect(syncTrouble(peers(ds), [], NOW)).toEqual([
-      expect.stringMatching(/^Ada.*phone.* runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there\.$/),
-      'desk runs a newer version of Kuraa, so this device can’t sync with it until you update Kuraa here.',
+      expect.stringMatching(/^Ada.*phone.* runs an older Kuraa\. Update Kuraa there to sync with it\.$/),
+      'desk runs a newer Kuraa. Update Kuraa here to sync with it.',
       // A server, as one (0923): whose it is to update.
-      'The server sync.example.org runs an older version of Kuraa, so this device can’t sync with it until whoever runs the server updates it.',
+      'The server sync.example.org runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.',
     ]);
   });
 
   it('says a server long behind, not one a moment behind, and one out of space', () => {
     expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 2 * MIN })]), [], NOW)).toEqual([]);
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv, which keeps the workspace, has been missing some of your work since /)]);
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), [], NOW)).toEqual(['The server srv has stopped taking in work: its disk is nearly full. Whoever runs it needs to free up space.']);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv has been missing some of your work since /)]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), [], NOW)).toEqual(['The server srv has stopped taking in work. Its disk is nearly full.']);
   });
 
   it('says nothing of devices that are all off, unless a server is among them, or this computer is offline', () => {
@@ -157,8 +157,8 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
       ],
     };
     expect(troubleOf(service.now(), NOW)).toEqual([
-      'Your personal backup did not sync: denied. Kuraa tries again by itself; if this lasts, check it in Settings › Components › Personal backup.',
-      'The server srv has stopped taking in work: its disk is nearly full. Whoever runs it needs to free up space.',
+      'Your personal backup did not sync: denied. Kuraa will try again. If this lasts, check Settings › Components › Personal backup.',
+      'The server srv has stopped taking in work. Its disk is nearly full.',
     ]);
     now = { removed: true, offline: false, noContactSince: null, standings: [] };
     expect(troubleOf(service.now(), NOW)).toEqual([S.syncTrouble.removed]);
@@ -172,7 +172,7 @@ describe('a backup failure tried again before it is said to fail (0782)', () => 
     expect(lightOf({ ...unreached, failingSince: NOW - MIN, failures: 1 })).toBe('delayed');
     expect(lightOf({ error: 'error: RPC failed; HTTP 502', failingSince: NOW - 2 * MIN, failures: 2 })).toBe('delayed');
     const [line] = syncTrouble(null, [target({ ...unreached, failingSince: NOW - MIN, failures: 1 })], NOW);
-    expect(line).toMatch(/^Your personal backup did not sync this time, and Kuraa is trying again: /);
+    expect(line).toMatch(/^Your personal backup did not sync\. Trying again: /);
   });
   it('is red once it has lasted ten minutes over two tries', () => {
     expect(lightOf({ ...unreached, failingSince: NOW - 11 * MIN, failures: 1 })).toBe('delayed');

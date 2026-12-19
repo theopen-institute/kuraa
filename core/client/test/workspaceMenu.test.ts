@@ -22,7 +22,7 @@ function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
     canAdd: o.canAdd ?? true,
     trouble: {
       a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
-      b: ['Ada’s phone runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there.'],
+      b: ['Ada’s phone runs an older Kuraa. Update Kuraa there to sync with it.'],
       d: ['never said: it cannot open'],
     },
     level: { b: 'delayed' },
@@ -68,14 +68,14 @@ describe('the workspaces menu', () => {
     expect(i.label).toBe('App Testing');
     expect(i.pending).toBe(true);
     expect(i.status).toMatchObject({ icon: 'syncing', testid: 'workspace-pending:at' });
-    expect(i.status!.label).toBe('Still being copied. Waiting for Ada’s Mac or Ada’s phone to be online with Kuraa open.');
+    expect(i.status!.label).toBe('Still being copied. Waiting for Ada’s Mac or Ada’s phone to have Kuraa open.');
     expect(row({ why: 'room' }).status!.label).toMatch(/almost out of space/);
     expect(row({ why: 'arriving' }).status!.label).toMatch(/coming in/);
     // Not said why (a host from before): waiting for a device.
-    expect(row().status!.label).toMatch(/one of its other devices to be online/);
+    expect(row().status!.label).toMatch(/another of its devices to have Kuraa open/);
     // Under its name: a heading and a line, while it waits, and nothing once it has come.
     const waiting = waitingWords({ why: 'devices' });
-    expect(waiting).toEqual({ heading: 'Still being copied', line: 'Waiting for one of its other devices to be online with Kuraa open.' });
+    expect(waiting).toEqual({ heading: 'Still being copied', line: 'Waiting for another of its devices to have Kuraa open.' });
     const link = { reachable: true, devices: { online: 0, total: 2 }, online: null, trouble: [] };
     expect(connectionInfo(null, false, link, waiting).waiting).toEqual(waiting);
     expect(connectionInfo(null, false, link)).not.toHaveProperty('waiting');
@@ -90,20 +90,20 @@ describe('the workspaces menu', () => {
     }, act)[0]!;
     // Coming in: the bar and its words, under the name and in the band, and what it waits for.
     const coming = { why: 'arriving' as const, came: { came: 120 * MB, of: 480 * MB, quiet: 2_000 } };
-    expect(waitingWords(coming)).toEqual({ heading: 'Still being copied', line: 'Its history is coming in from its other devices.', bar: { part: 0.25, words: '120 of 480 MB' } });
+    expect(waitingWords(coming)).toEqual({ heading: 'Still being copied', line: 'Its history is coming in.', bar: { part: 0.25, words: '120 of 480 MB' } });
     expect(row(coming).progress).toEqual({ part: 0.25, words: '120 of 480 MB', testid: 'workspace-progress:at' });
-    expect(row(coming).status!.label).toBe('Still being copied. 120 of 480 MB. Its history is coming in from its other devices.');
+    expect(row(coming).status!.label).toBe('Still being copied. 120 of 480 MB. Its history is coming in.');
     // Nothing come for a while, connected: said, the bar kept.
     expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 29_000 } }).line).toMatch(/coming in/);
-    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 30_000 } }).line).toBe('Nothing has come for half a minute. It carries on by itself when the connection allows.');
-    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 5 * 60_000 } }).line).toMatch(/^Nothing has come for 5 minutes\./);
+    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 30_000 } }).line).toBe('Nothing has arrived for half a minute. It carries on by itself.');
+    expect(waitingWords({ ...coming, came: { ...coming.came, quiet: 5 * 60_000 } }).line).toMatch(/^Nothing has arrived for 5 minutes\./);
     // No device online: that said, not a stall; how far it came kept.
     const off = waitingWords({ why: 'devices', came: { ...coming.came, quiet: 10 * 60_000 } });
-    expect(off.line).toMatch(/one of its other devices to be online/);
+    expect(off.line).toMatch(/another of its devices to have Kuraa open/);
     expect(off.bar?.words).toBe('120 of 480 MB');
     // Almost all: not said to be all until it is; then, that it is being opened.
-    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB - 1, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { words: '479 of 480 MB' }, line: expect.stringMatching(/^Nothing has come/) });
-    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { part: 1, words: '480 of 480 MB' }, line: 'All of it is here. Opening it…' });
+    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB - 1, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { words: '479 of 480 MB' }, line: expect.stringMatching(/^Nothing has arrived/) });
+    expect(waitingWords({ why: 'arriving', came: { came: 480 * MB, of: 480 * MB, quiet: 60_000 } })).toMatchObject({ bar: { part: 1, words: '480 of 480 MB' }, line: 'All here. Opening…' });
     // In the whole's unit, tenths under ten of it.
     expect(waitingWords({ why: 'arriving', came: { came: 0.45 * 1024 ** 3, of: 1.5 * 1024 ** 3, quiet: 0 } }).bar?.words).toBe('0.4 of 1.5 GB');
     expect(waitingWords({ why: 'arriving', came: { came: 0, of: 600 * 1024, quiet: 0 } }).bar?.words).toBe('0 of 600 KB');
@@ -124,7 +124,7 @@ describe('the workspaces menu', () => {
   it('says what keeps it when pointed at, and what pressing does', () => {
     const items = menu();
     expect(items[0]!.icons![0]!.label).toBe('Personal backup: the last sync did not go through (no network). It is tried again by itself.\nClick to try again and see more.');
-    expect(items[1]!.icons![0]!.label).toBe('Ada’s phone runs an older version of Kuraa, so this device can’t sync with it until Kuraa is updated there.\nClick to open it.');
+    expect(items[1]!.icons![0]!.label).toBe('Ada’s phone runs an older Kuraa. Update Kuraa there to sync with it.\nClick to open it.');
   });
 
   it('gives the pressed warning its workspace, open or not', () => {

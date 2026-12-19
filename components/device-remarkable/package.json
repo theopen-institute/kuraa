@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "device-remarkable",
     "label": "reMarkable",
-    "description": "Send documents to your reMarkable tablet to read and mark up, and see its marks, notebooks and library in Devices.",
+    "description": "Send documents to your reMarkable, and see its marks and notebooks.",
     "scope": "person",
     "category": "devices",
     "onByDefault": true,

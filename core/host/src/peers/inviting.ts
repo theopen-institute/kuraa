@@ -118,7 +118,7 @@ export class Inviting {
     let linkKeys: SecretPair | undefined;
     if (policy.founded) {
       if (!(await this.ctx.pin())) throw new Error(this.ctx.noPolicy);
-      if (!grant) throw new Error('Only a person can invite to this workspace: this computer has no identity');
+      if (!grant) throw new Error('This computer has no identity key, so it can’t invite.');
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
       if (!isGroupName(group)) throw new Error('Not a group');
@@ -127,7 +127,7 @@ export class Inviting {
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
       // who has seen a join by it, could make admins with for as long as it lasts.
-      if (role === 'admin' && !once) throw new Error('A link that makes admins lets one person in: make one for each');
+      if (role === 'admin' && !once) throw new Error('A link that makes admins is for one person. Make one for each.');
       // A server (0099): the owner's to invite, to the workspace, one by each link.
       if (role === 'server' && (!policy.isOwner(who) || group !== WORKSPACE || !once)) throw new Error('Only the workspace’s owner invites a server, one by each link');
       const genesis = await this.ctx.pin();

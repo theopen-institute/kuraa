@@ -43,8 +43,8 @@ describe('R image recipe', () => {
   });
 
   it('installs what the workspace asks for only where people may install packages (0136)', () => {
-    const off = 'installing packages is turned off in this host’s Settings';
-    expect(() => imageRecipe({ packages: ['dplyr'] }, ws())).toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs');
+    const off = 'installing packages is off';
+    expect(() => imageRecipe({ packages: ['dplyr'] }, ws())).toThrow('.kuraa/run.json asks for packages (r.packages) to be installed');
     expect(() => imageRecipe({ packages: ['dplyr'] }, ws())).toThrow(off);
     expect(() => imageRecipe({ system: ['libxml2-dev'] }, ws())).toThrow('system libraries (r.system)');
     const dir = ws();
@@ -79,13 +79,13 @@ describe('R image recipe', () => {
 
   it('refuses a lockfile that takes a package from anywhere but CRAN, Bioconductor and GitHub (0136)', () => {
     const lock = (entry: Record<string, unknown>, name = 'x') => JSON.stringify({ Packages: { [name]: { Package: name, Version: '1.0', ...entry } } });
-    const only = 'Packages are restored only from CRAN, Bioconductor and GitHub.';
-    expect(() => checkedLock(lock({ Source: 'URL', RemoteUrl: 'https://evil.example/x.tar.gz' }))).toThrow(`renv.lock cannot be restored on this host: x comes from “URL”. ${only}`);
+    const only = 'Only CRAN, Bioconductor and GitHub packages are.';
+    expect(() => checkedLock(lock({ Source: 'URL', RemoteUrl: 'https://evil.example/x.tar.gz' }))).toThrow(`renv.lock can’t be restored here: x comes from “URL”. ${only}`);
     expect(() => checkedLock(lock({ Source: 'git', RemoteUrl: 'https://evil.example/x.git' }))).toThrow('x comes from “git”.');
     expect(() => checkedLock(lock({ Source: 'GitLab', RemoteUsername: 'a', RemoteRepo: 'b' }))).toThrow('x comes from “GitLab”.');
     expect(() => checkedLock(lock({ Source: 'Local', RemoteUrl: '/work/x.tar.gz' }))).toThrow('x comes from “Local”.');
     expect(() => checkedLock(lock({}))).toThrow('x comes from no source it names.');
-    expect(() => checkedLock(lock({ Source: 'GitHub', RemoteHost: 'evil.example', RemoteUsername: 'a', RemoteRepo: 'b' }))).toThrow('not named as owner and repository on github.com');
+    expect(() => checkedLock(lock({ Source: 'GitHub', RemoteHost: 'evil.example', RemoteUsername: 'a', RemoteRepo: 'b' }))).toThrow('not named as owner/repo');
     expect(() => checkedLock(lock({ Source: 'GitHub', RemoteUsername: 'a', RemoteRepo: 'b', RemoteRef: '--upload-pack=x' }))).toThrow('x names a branch or tag that cannot be taken as one.');
     expect(() => checkedLock(lock({ Source: 'GitHub', RemoteUsername: 'a', RemoteRepo: 'b', RemoteSubdir: '../up' }))).toThrow('x names a folder that cannot be taken as one.');
     expect(() => checkedLock(lock({ Source: 'Repository', Version: '1.0; rm' }))).toThrow('x has a version that is not one.');
@@ -120,7 +120,7 @@ describe('R image recipe', () => {
 
   it('uses only base images the operator allows', () => {
     expect(() => imageRecipe({ image: 'docker.io/evil/r:latest' }, ws())).toThrow(
-      `.kuraa/run.json asks for the image docker.io/evil/r:latest, which this host does not allow. It allows ${DEFAULT_IMAGE}; whoever runs the host can allow more with --r-image.`,
+      `.kuraa/run.json asks for the image docker.io/evil/r:latest, which this host does not allow. It allows ${DEFAULT_IMAGE}.`,
     );
     expect(() => imageRecipe({ image: 'docker.io/evil/r:latest' }, ws(), { images: ['docker.io/rocker/r-ver:4.5'] })).toThrow('does not allow');
     expect(imageRecipe({ image: DEFAULT_IMAGE }, ws()).containerfile).toContain(`FROM ${DEFAULT_IMAGE}\n`);

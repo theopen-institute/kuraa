@@ -6,7 +6,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
 
 /** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
-const linkRefused = (path: string) => `${path} is a link to somewhere else: the app does not open or follow links`;
+const linkRefused = (path: string) => `${path} is a link to somewhere else. Kuraa does not follow links.`;
 
 /** The workspace's paths, as the host resolves them. */
 export class WorkspacePaths {

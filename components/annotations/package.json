@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "annotations",
     "label": "Annotations",
-    "description": "Each person’s annotations on documents, kept beside the document, never in it.",
+    "description": "Each person’s annotations on documents.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "research",

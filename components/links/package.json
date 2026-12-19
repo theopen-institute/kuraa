@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "links",
     "label": "Links",
-    "description": "Links between documents that never break: they follow a document wherever it moves and show its current title.",
+    "description": "Links between documents that follow a document when it moves.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "organising",

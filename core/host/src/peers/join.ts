@@ -147,7 +147,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const l = decodeLink(link);
   if (l.expires !== 0 && l.expires < Date.now()) throw new Error('This invite link has expired');
   // A link for a server (0099) is joined by a server, which has no person: kuraa-server join.
-  if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server: give it to kuraa-server join, on the server');
+  if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server. Use it with kuraa-server join, on the server.');
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
   let git = repositoryAt(dir);
@@ -201,9 +201,9 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       return new Error([unreached(seen.tries, node.network().kind, !!(l.hints?.tcp?.length || relays.length)), ...(seen.lines.length ? ['', ...seen.lines] : [])].join('\n'));
     };
     const timer = setTimeout(() => reject(onlyOthers
-      ? new LinkRefused('Could not join: none of the devices of someone who may invite people was online to let you in. Try again when the person who sent you the link has Kuraa open.')
+      ? new LinkRefused('Could not join. No device that can let you in was online. Try again when the person who sent the link has Kuraa open.')
       : onlyServers
-      ? new LinkRefused('Could not join: the workspace’s server lets people in only by a link for one person, and none of the devices of its people was online to let you in. Ask for a link for you alone, or try again when the person who sent you the link has Kuraa open.')
+      ? new LinkRefused('Could not join. This workspace’s server needs a link made for you alone, and no one’s device was online. Ask for one, or try again when the sender has Kuraa open.')
       : unreachedError()), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
@@ -313,7 +313,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         };
         if (!(await node.fetch(remote, { progress: copying }))) {
           stopIf(o.signal);
-          return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
+          return `Could not copy the workspace from ${from}. See the log for why.`;
         }
         if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`))) {
           // A server of a sealed workspace holds none of its history in the clear (0757), and offers none: its history
@@ -323,7 +323,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
             return `${from} (a server) carries the workspace sealed, and offers none of its history in the clear`;
           }
           // Anyone else's that brought none of it: no copy (0846), as one that stopped is not.
-          return `Could not copy the workspace from ${from}: it sent none of its history`;
+          return `Could not copy the workspace from ${from}. It sent no history.`;
         }
         // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
@@ -668,7 +668,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
     for (let tries = 1; !(await node.fetch(remote, { progress: copying })); tries++) {
       stopIf(o.signal);
-      if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${fromName}: the copy stopped (see the log for why)`);
+      if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${fromName}. See the log for why.`);
       await new Promise((r) => setTimeout(r, 1000));
     }
     stopIf(o.signal);

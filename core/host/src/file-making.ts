@@ -46,7 +46,7 @@ export class FileMaking {
       seen.add(path.toLowerCase());
       const abs = this.host.resolvePath(path);
       if (await exists(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
-      if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
+      if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You can’t add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
       // A copy of a file of the workspace (0604): said in the commit, for what counts the words written.
       let copiedFrom: string | undefined;
       if (f.copiedFrom !== undefined) {
@@ -130,7 +130,7 @@ export class FileMaking {
     }
     if (this.host.peers) {
       if (!(await this.host.peers.access(folder)).canWrite) throw new HttpError(403, `You may not change ${folder}`);
-      if ((await this.host.peers.spaceForNew(`${folder}/x`)) !== null) throw new HttpError(403, `${folder} is read by fewer people: its files are not replaced from here`);
+      if ((await this.host.peers.spaceForNew(`${folder}/x`)) !== null) throw new HttpError(403, `Fewer people can read ${folder}, so its files can’t be replaced from here`);
     }
     const by = creditFor(o.by);
     const changed = await this.host.serial(async (turn) => {

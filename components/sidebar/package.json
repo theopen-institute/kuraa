@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "sidebar",
     "label": "Sidebar",
-    "description": "Navigation down the left: the workspace, its connection, and the ways of seeing its files.",
+    "description": "The workspace and its files, down the left.",
     "onByDefault": true,
     "scope": "person",
     "category": "system",

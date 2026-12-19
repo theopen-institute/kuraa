@@ -767,7 +767,7 @@ test('a cloud voice its account refuses: the player left open, another voice cho
 
   // Refused: the player left open, stopped, saying why over its voices (no notice lying over them).
   const failed = page.getByTestId('read-aloud-failed');
-  await expect(failed).toHaveText('The voice could not read this: ElevenLabs says your account cannot pay for this. Choose another voice to read on.');
+  await expect(failed).toHaveText('Not read: ElevenLabs says your account cannot pay for this. Choose another voice.');
   await expect(player).toHaveAttribute('data-state', 'stopped');
   await expect(page.getByTestId('notice')).toHaveCount(0);
   // The voices opened of themselves, to choose another.

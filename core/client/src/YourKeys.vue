@@ -349,10 +349,9 @@ const holderName = computed(() => {
 const keptLine = computed(() => {
   const id = me.value?.identity;
   if (!id) return '';
-  const device = props.deviceName ?? null;
-  if (id.keyHere === 'store') return S.account.keptHere(id.name, device);
-  if (id.keyHere === 'file') return S.account.keptInFile(id.name, device);
-  if (id.keyHere === 'memory') return S.account.keptInMemory(id.name, device);
+  if (id.keyHere === 'store') return S.account.keptHere(id.name);
+  if (id.keyHere === 'file') return S.account.keptInFile(id.name);
+  if (id.keyHere === 'memory') return S.account.keptInMemory(id.name);
   if (account.value) return `${S.account.keptByServer(id.name, serverName(account.value.server), account.value.email)} `;
   if (keyGoneHere.value) return S.account.keptGone(id.name);
   return S.account.keptElsewhere(id.name, holderName.value);
@@ -387,7 +386,7 @@ async function answerAsking(yes: boolean) {
     if (typeof got === 'string') return void (await done(got, ''));
     if (a.kind === 'move') {
       moveWords.value = '';
-      if (!got) return void (await done(null, S.account.notMoved(a.name)));
+      if (!got) return void (await done(null, S.account.notMoved));
       if (props.hub) await props.hub.yourSettings.changeYou({ identityHolder: got.key }).catch(() => undefined);
       sub.value = null;
       return void (await done(null, S.account.moved(got.name)));
@@ -548,14 +547,6 @@ async function againAtServer() {
   againAccount.value = true;
   sub.value = 'account';
 }
-/** A server's host name, as people say it. */
-const hostName = (origin: string) => {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return origin;
-  }
-};
 
 
 // Recovering your identity with its recovery key (0066) -----------------------------
@@ -610,8 +601,7 @@ const earlierSays = (w: SucceedsInfo['workspaces'][number]) =>
 
 async function renewDeclined() {
   if (!person.value) return;
-  const alone = me.value?.identity?.ownedAlone ?? [];
-  await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
+  await done(await person.value.renewDeclined(), S.account.renewDeclined);
 }
 /** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. Its field
  *  shown only once asked for (0900), folded back by Cancel or Escape. */
@@ -787,8 +777,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     <template v-if="!sub">
       <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
       <section v-if="shell.signedIn" class="settings-part" data-testid="settings-signed-in">
-        <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
-        <p class="menu-facts">{{ S.person.signedInAbout }}</p>
+        <!-- What being signed in to a server means, in its (?) (0930). -->
+        <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}<HelpTip :text="S.person.signedInAbout" /></p>
         <p v-if="shell.signedIn.shared" class="menu-facts" data-testid="signed-in-shared">{{ S.person.signedInShared }}</p>
         <div class="menu-actions">
           <button type="button" data-testid="your-sign-in" @click="shell.signedIn.account()">{{ S.person.yourSignIn }}</button>
@@ -802,13 +792,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
              at the server keeping it (your passkey), or from the device keeping it (the words) or your recovery key. -->
         <section v-if="me.removed && account && !me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
           <p role="alert">{{ S.account.removedHere }}</p>
-          <p class="menu-facts">{{ S.account.againServerAbout(hostName(account.server)) }}</p>
           <div class="menu-actions"><button type="button" class="primary" data-testid="again-server" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
         <!-- The words here; the recovery key in the one recovery panel (0753), not a field of its own. -->
         <section v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here">
           <p role="alert">{{ S.account.removedHere }}</p>
-          <p class="menu-facts">{{ S.account.againAbout }}</p>
           <div class="menu-actions">
             <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
             <button type="button" data-testid="again-recovery-key" @click="openRecovery(null)">{{ S.account.againWithKey }}</button>
@@ -818,7 +806,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <!-- Signed in with your account before the server named this device's X-Wing key (0871): signing in again names it. -->
         <section v-else-if="me.xwingUnnamed && account" class="settings-part account-warning" data-testid="xwing-unnamed">
           <p role="alert">{{ S.account.xwingUnnamed }}</p>
-          <p class="menu-facts">{{ S.account.againServerAbout(hostName(account.server)) }}</p>
           <div class="menu-actions"><button type="button" class="primary" data-testid="xwing-unnamed-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
 
@@ -856,7 +843,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <template v-if="me.identity">{{ keptLine }}<button v-if="me.identity.keyHere === null && account" type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button><HelpTip :about="S.account.identityHead">
               <span>{{ S.person.markedHelp }}</span>
               <span data-testid="identity-key">{{ S.account.identityKey(me.identity.id.slice(0, 8)) }}</span>
-              <span v-if="me.identity.recovery === 'saved'" data-testid="recovery-fine">{{ S.account.recoverySaved }} {{ S.account.recoverySavedHelp }}</span>
+              <span v-if="me.identity.recovery === 'saved'" data-testid="recovery-fine">{{ S.account.recoverySaved }}</span>
             </HelpTip></template>
             <template v-else>{{ S.account.noIdentity }}</template>
           </p>
@@ -943,7 +930,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
              it back; a button beside Recovery options…, not a row (0772). -->
         <div class="menu-actions account-trouble">
           <button v-if="moveTo.device || moveTo.server" type="button" data-testid="open-move" @click="sub = 'move'">{{ me.identity?.keyHere ? S.account.move : S.account.keepHereInstead }}</button>
-          <button v-else-if="accountMode === 'move-out'" type="button" :title="S.serverAccount.moveOutAbout" data-testid="open-account-move-out" @click="sub = 'account'">{{ S.serverAccount.moveOut }}</button>
+          <button v-else-if="accountMode === 'move-out'" type="button" data-testid="open-account-move-out" @click="sub = 'account'">{{ S.serverAccount.moveOut }}</button>
           <button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button>
         </div>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
@@ -951,7 +938,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ S.account.signInHere }}</summary>
           <div class="pref-group subpanel-group">
-            <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
             <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" :about="S.serverAccount.openAbout" testid="open-account-sign-in" @open="sub = 'account'" />
             <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
             <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />

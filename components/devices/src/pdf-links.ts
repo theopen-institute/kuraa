@@ -203,7 +203,7 @@ export class PdfLinks {
   private async reachable(device: string): Promise<DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> }> {
     const c = await this.world.device(device);
     const label = this.world.label('device', device);
-    if (!c) throw new Error(`Pair your ${label} first, in Settings › Components › Devices.`);
+    if (!c) throw new Error(`Pair your ${label} first.`);
     if (!c.send || !c.marks || !c.send.find) throw new Error(`Marks cannot be read from a ${label} here.`);
     return c as DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> };
   }
@@ -213,7 +213,7 @@ export class PdfLinks {
     const it = await lib.item(item);
     const f = it?.files?.find((x) => x.key === file);
     if (!it || !f) throw new Error('That file is no longer in the library.');
-    if (f.kind !== 'stored') throw new Error('That file is not kept at the library, so it cannot be read from here.');
+    if (f.kind !== 'stored') throw new Error('The library doesn’t have that file.');
     if (!/pdf/i.test(f.type) && !/\.pdf$/i.test(f.name ?? '')) throw new Error('Only a PDF can be sent and its marks written back.');
     const got = await lib.file?.(item, file);
     if (!got) throw new Error('The library did not give the file.');
@@ -231,7 +231,7 @@ export class PdfLinks {
       const c = await this.reachable(o.device);
       const { bytes, title, md5 } = await this.fileOf(lib, o.item, o.file);
       const sum = md5Of(bytes);
-      if (md5 && md5.toLowerCase() !== sum) throw new Error('The file the library gave is not the one it says it has: try again in a moment.');
+      if (md5 && md5.toLowerCase() !== sum) throw new Error('The library sent the wrong file. Try again in a moment.');
       const sent = await c.send.send(bytes, 'pdf', title, sentFolder(this.world.label('source', o.source)));
       const link = await this.made(o, sent, sum);
       return this.view(link);
@@ -260,7 +260,7 @@ export class PdfLinks {
     const here = md5Of(await c.send.file(doc));
     const f = await this.fileOf(lib, o.item, o.file);
     const there = (f.md5 ?? md5Of(f.bytes)).toLowerCase();
-    if (here !== there) throw new Error(`The PDF on your ${label} is not the same file as the library’s: its marks would not lie where they should.`);
+    if (here !== there) throw new Error(`The PDF on your ${label} is not the library’s file.`);
     return { doc, md5: here };
   }
 
@@ -336,7 +336,7 @@ export class PdfLinks {
       for (const l of links) {
         // The same document kept in step with the same file by another Kuraa on this computer (0581): left to it.
         if (!this.keepers.mine(`pdf-link:${l.device}:${l.document}:${l.source}:${l.library}:${l.file}`)) {
-          if (!this.elsewhere.has(l.id)) this.world.log(`${l.name}: kept in step by another Kuraa on this computer, so not from here while it runs.`);
+          if (!this.elsewhere.has(l.id)) this.world.log(`${l.name}: synced by another Kuraa on this computer.`);
           this.elsewhere.add(l.id);
           continue;
         }
@@ -390,7 +390,7 @@ export class PdfLinks {
     if (!doc) {
       // Gone from the device: nothing more to write; what was written stays in the library.
       l.state = 'stopped';
-      l.why = [`It is no longer on your ${deviceLabel}: what was written to ${this.world.label('source', l.source)} stays there.`];
+      l.why = [`It is no longer on your ${deviceLabel}.`];
       return;
     }
     l.name = doc.name;
@@ -404,7 +404,7 @@ export class PdfLinks {
     }
     if (l.md5 && f.md5 && f.md5.toLowerCase() !== l.md5) {
       l.state = 'stopped';
-      l.why = [`Its file was replaced in ${this.world.label('source', l.source)}: the marks on your ${deviceLabel} may not lie where they should on it. Unlink it, and send the new one.`];
+      l.why = [`Its file was replaced in ${this.world.label('source', l.source)}. Unlink it and send the new one.`];
       return;
     }
     // What was deleted in the library since last asked: those annotations not written again.
@@ -431,7 +431,7 @@ export class PdfLinks {
       for (const m of p.marks) {
         const urn = markUrn(l.device, l.document, m.id);
         if (p.page === null) {
-          notWritten.push(`${m.kind === 'ink' ? 'Writing' : 'A highlight'} on a page added on your ${deviceLabel}: the PDF has no such page.`);
+          notWritten.push(`${m.kind === 'ink' ? 'Writing' : 'A highlight'} on a page added on your ${deviceLabel}, which the PDF doesn’t have.`);
           continue;
         }
         const page = glyphs[p.page];

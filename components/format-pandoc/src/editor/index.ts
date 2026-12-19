@@ -458,5 +458,5 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
 export const pandocEditor: FormatEditor = {
   ...createPandocEditor(),
   label: 'Markdown editing',
-  description: 'Formatting as you type and with keys (⌘B, ⌘I, …), footnotes, citations, pasted images, tables, and a choice between conflicting versions.',
+  description: 'Formatting as you type, footnotes, citations, images and tables.',
 };

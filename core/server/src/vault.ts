@@ -81,4 +81,4 @@ export function openFromVault(vault: Buffer, sealed: string, about: string): str
 }
 
 /** Said where a passkey gave no PRF: required (0709), as without it the keys kept here would open without the person. */
-export const NO_PRF = 'This passkey cannot protect your keys on this server (it gives no PRF). Use a passkey kept by a recent Safari, Chrome, Edge or Firefox, by your phone, or by a password manager that supports it';
+export const NO_PRF = 'This passkey can’t protect your keys here. Use one kept by a recent browser, your phone or a password manager';

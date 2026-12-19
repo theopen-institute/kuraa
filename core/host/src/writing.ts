@@ -106,7 +106,7 @@ export function safeImageName(name: string, ext: string): string {
   return unportablePath(safe) ? `image-${stem}.${ext}` : safe;
 }
 
-const TOO_LARGE_IMAGE = 'The image is larger than 20 MB, the most an image may be.';
+const TOO_LARGE_IMAGE = 'The image is larger than 20 MB, the limit.';
 
 async function readBytes(req: IncomingMessage, max: number, tooLarge = TOO_LARGE_IMAGE): Promise<Buffer> {
   const declared = Number(req.headers['content-length'] ?? 0);
@@ -139,7 +139,7 @@ export interface AddedImage {
 export async function addImage(host: WritingHost, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
   const { bytes, ext, removed } = cleaned(host, given);
   const docPath = host.relPath(doc);
-  if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You may not change ${docPath}, so you cannot add to its files.`);
+  if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You can’t change ${docPath}, so you can’t add to its files.`);
   const folder = filesFolderOf(docPath);
   const base = safeImageName(name, ext);
   const stem = base.slice(0, -(ext.length + 1));
@@ -211,7 +211,7 @@ function cleaned(host: Pick<HostPorts, 'shown'>, given: Buffer): { bytes: Buffer
   if (clean === 'none') throw new HttpError(415, NO_CLEANER);
   if (!clean) throw new HttpError(415, 'The image could not be read: its file may be damaged.');
   const bytes = Buffer.from(clean.bytes.buffer, clean.bytes.byteOffset, clean.bytes.byteLength);
-  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 20 MB, the limit.');
   return { bytes, ext: clean.type, removed: clean.removed };
 }
 
@@ -270,7 +270,7 @@ export async function addImageToFolder(host: WritingHost, folder: string, name: 
   throw new HttpError(409, `Too many images named ${base} in ${dir || 'the top of the workspace'}.`);
 }
 
-const TOO_LARGE_FILE = 'The file is larger than 50 MB, the most a file added to a folder may be.';
+const TOO_LARGE_FILE = 'The file is larger than 50 MB, the limit.';
 
 /** The kinds kept as images, cleaned (0108), when added to a folder: by name, as `createFiles` knows them. */
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp|svg)$/i;

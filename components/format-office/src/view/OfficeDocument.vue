@@ -23,7 +23,7 @@ const S = {
   copy: 'Copy',
   paste: 'Paste',
   opening: 'Opening…',
-  needs: 'Office documents are opened and edited here by LibreOffice, which is not on this computer yet.',
+  needs: 'Office documents need LibreOffice, which is not installed yet.',
   download: (mb: number) => `Download LibreOffice (about ${mb} MB)`,
   downloading: 'Downloading LibreOffice…',
   failed: (why: string) => `The document could not be opened: ${why}`,
@@ -199,7 +199,7 @@ async function followDownload() {
     if (j.here) return void open();
     if (!j.downloading) {
       phase.value = 'failed';
-      problem.value = 'LibreOffice could not be downloaded (Settings › Components › Tools says why).';
+      problem.value = 'LibreOffice could not be downloaded.';
       return;
     }
     note.value = j.downloading;

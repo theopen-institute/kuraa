@@ -18,22 +18,22 @@ export const TOKEN_USER = 'oauth2';
 export const gitBackup = contribute(BACKUPS, {
   id: 'git',
   label: 'Personal backup',
-  description: 'Your own copy of this workspace on GitHub, GitLab or any git server. Your computers stay in step through it. To share with other people, add a server instead.',
+  description: 'Your own copy of this workspace on GitHub, GitLab or any git server.',
   placeholder: 'https://github.com/you/notes-backup.git',
-  help: 'Make an empty private repository, shared with no one, and paste its https address; Kuraa then asks for a token. Anyone who can read the repository reads this workspace, and anyone who can push to it can change it as you. On a computer, an SSH address works too, with your own key.',
+  help: 'Paste the https address of an empty private repository. Anyone who can read it reads this workspace.',
   // A token for an https address's site (0285), one for each site, given to every backup there; kept by the core as
   // every credential is (0298). Over SSH, the person's SSH key is used.
   credential: {
     label: 'Token',
     placeholder: 'ghp_…',
-    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens; for Kuraa to make a repository for each new workspace, a classic token with the repo scope, or a fine-grained one for all repositories with Administration and Contents: read and write; to delete one it made as you remove its backup, the delete_repo scope too on a classic token. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
+    help: 'A personal access token. GitHub: Settings › Developer settings, a classic token with the repo scope. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
     user: { label: 'User name', placeholder: TOKEN_USER },
     travels: true,
     perSite: true,
-    revoke: 'Revoke the token you gave Kuraa there, and give a new one.',
+    revoke: 'Revoke the token there, and enter a new one.',
     async check({ secret, user }) {
       const token = secret.trim();
-      if (!token || /\s/.test(token)) throw new Error('A token is one word, as the site gave it.');
+      if (!token || /\s/.test(token)) throw new Error('A token has no spaces. Copy it again.');
       return { credential: token, account: { name: user?.trim() || TOKEN_USER } };
     },
   },

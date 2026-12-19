@@ -489,7 +489,7 @@ class DeviceSide {
     }
     const signing = await serverDeviceKey(join(dir, 'signing.json'));
     const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
-    if (!vouched) throw new Error('This server device’s word from its person cannot be read: make this server one of your devices again');
+    if (!vouched) throw new Error('Make this server one of your devices again');
     // A device of its person's, by their identity's statement for it (0702), never a key held for them.
     const who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'> = { vouched, person: null, revokedFile: join(dir, 'revoked.json') };
     const run = s.runCode;

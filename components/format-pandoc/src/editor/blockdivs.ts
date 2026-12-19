@@ -120,7 +120,7 @@ export class BlockDivView implements NodeView {
       this.head.append(lucideIcon(iconOf(kind)), el('span', 'format-pandoc-box-title', divKindLabel(k, callouts)));
       // A heading it starts with is its title, as Quarto reads one: drawn as the title line, edited as text.
       this.dom.toggleAttribute('data-headed', !k.title && this.node.firstChild?.type.name === 'heading');
-      if (!this.readOnly) this.head.title = kind.unknown ? `A box of a kind no component here adds (callout-${k.type}). Click to give it a title of its own` : 'Click to give it a title of its own';
+      if (!this.readOnly) this.head.title = kind.unknown ? `An unknown kind of box (callout-${k.type}). Click to give it a title` : 'Click to give it a title of its own';
       else if (kind.unknown) this.head.title = `A box of a kind no component here adds (callout-${k.type})`;
     } else if (k.kind === 'theorem') {
       this.dom.dataset.theorem = k.prefix;

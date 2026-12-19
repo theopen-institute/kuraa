@@ -95,7 +95,7 @@ export function compile(source: string, caseSensitive: boolean): Pattern {
     // "error parsing regexp: missing closing ): `(?m)(?i)foo(`": what is wrong, without RE2's wording around it or the
     // pattern as it quotes it (with the flags it was given in front), which the message begins with as typed.
     const why = (e as Error).message.replace(/^error parsing regexp:\s*/, '').replace(/:\s*`[^]*`$/, '');
-    throw new PatternError(`/${source}/ is not a regular expression this search reads: ${why}`);
+    throw new PatternError(`/${source}/ is not a valid regular expression: ${why}`);
   }
   const find = (text: string, max = Infinity): [number, number][] => {
     const out: [number, number][] = [];

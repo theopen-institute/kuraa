@@ -8,7 +8,7 @@
   "kuraa": {
     "id": "menu-bar",
     "label": "Commands in the menu bar",
-    "description": "What you can do in the window in front, in your computer’s menu bar: New Document, Back and Forward, your workspaces, what is done to the open document, and each component’s commands. When it’s off, the menu bar keeps only the app’s own items; the commands stay in Go to file and on their keys.",
+    "description": "Kuraa’s commands in your computer’s menu bar.",
     "scope": "device",
     "category": "system",
     "onByDefault": true,

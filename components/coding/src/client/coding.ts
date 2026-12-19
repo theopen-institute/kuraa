@@ -185,7 +185,7 @@ export async function bringMissing(given: CodebookContext, codes: Codes, ids?: s
     const r = await ctx.route(BRING, { body: ids ? { ids } : {} });
     codes.book = r.book;
     for (const fn of [...codes.listeners]) fn();
-    if (r.brought) ctx.notify(r.brought === 1 ? 'One code was added to the codebook, for now: keep, merge or delete it in Codes.' : `${r.brought} codes were added to the codebook, for now: keep, merge or delete them in Codes.`);
+    if (r.brought) ctx.notify(r.brought === 1 ? 'One code was added to the codebook. Keep, merge or delete it in Codes.' : `${r.brought} codes were added to the codebook. Keep, merge or delete them in Codes.`);
   } catch (e) {
     ctx.notify(`The codes were not added: ${(e as Error).message}`, 'warn');
   }
@@ -734,7 +734,7 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
     lines: [
       g.whole ? 'The document as a whole' : g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`,
       `Coded by ${who.join(', ')}`,
-      ...(g.shown.kind === 'elsewhere' ? [`Not in this codebook: a code of ${g.shown.found!.workspace}’s`] : g.shown.kind === 'unknown' ? ['No codebook on this device holds it: name it, and every coding of it has it again'] : []),
+      ...(g.shown.kind === 'elsewhere' ? [`Not in this codebook: a code of ${g.shown.found!.workspace}’s`] : g.shown.kind === 'unknown' ? ['Not in a codebook here. Name it to bring it back.'] : []),
     ],
     items: [
       ...missingItems(ctx, codes, g.shown, () => nameInBox(store, g, at)),
@@ -1111,7 +1111,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
     const tree = codeTree(codes.book);
     // The codebook: a tree, each with its count; add, and change each.
     const list = el('div', { cls: 'coding-codebook', testid: 'codes-tree' });
-    if (!tree.length) list.append(el('p', { cls: 'annotations-note', text: 'No codes yet: add one below, or select some text (or put the caret anywhere) and type #.' }));
+    if (!tree.length) list.append(el('p', { cls: 'annotations-note', text: 'No codes yet. Add one below, or type # in the text.' }));
     for (const { code, depth } of tree) {
       const row = el('div', { cls: 'coding-code', testid: 'codes-row' });
       row.style.paddingLeft = `${depth * 14}px`;
@@ -1120,7 +1120,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       if (code.from) {
         row.classList.add('coding-code-brought');
         head.append(
-          el('span', { cls: 'coding-code-from', testid: 'codes-from', text: `from ${code.from}`, title: `Brought from ${code.from}’s codebook with what came from there, for now: keep it, merge it into a code of this codebook, or delete it` }),
+          el('span', { cls: 'coding-code-from', testid: 'codes-from', text: `from ${code.from}`, title: `From ${code.from}’s codebook. Keep, merge or delete it.` }),
           button('Keep', () => void change({ op: 'keep', id: code.id }), 'codes-keep'),
         );
       }
@@ -1219,14 +1219,14 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
     }
     if (others.length) {
       kept(into, `into:${code.id}`, others[0]!.code.id);
-      box.append(el('div', { cls: 'annotations-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void ctx.window.confirm(`Merge “${code.label}” into the code chosen? Passages coded with it count as that code’s, everyone’s.`, 'Merge').then((ok) => {
+      box.append(el('div', { cls: 'annotations-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void ctx.window.confirm(`Merge “${code.label}” into the code chosen? Everyone’s passages coded with it become that code’s.`, 'Merge').then((ok) => {
         if (!ok) return;
         void change({ op: 'merge', id: code.id, into: into.value }).then((id) => {
           if (done(id)) void loadCounts();
         });
       }), 'codes-merge')));
     }
-    box.append(el('div', { cls: 'annotations-actions' }, button('Delete…', () => void ctx.window.confirm(`Delete the code “${code.label}”? Codes under it move up. It is kept in the codebook, marked deleted, so passages coded with it (everyone’s own) still say what they were.`, 'Delete', true).then((ok) => {
+    box.append(el('div', { cls: 'annotations-actions' }, button('Delete…', () => void ctx.window.confirm(`Delete the code “${code.label}”? Codes under it move up. Passages coded with it keep its name.`, 'Delete', true).then((ok) => {
       if (!ok) return;
       void change({ op: 'delete', id: code.id }).then((id) => {
         if (done(id)) void loadCounts();
@@ -1459,7 +1459,7 @@ export const codingPage = definePage('coding', (ctx) => {
       contribute(SHELL_MENUS_2, {
         group: 'Coding',
         commands: [
-          { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does' },
+          { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text (#)' },
         ],
         // The codes' surface, under Show (0192); a code on the document as a whole, under its title.
         documentMenu: () => [{ command: 'codes', testid: 'menu-codes' }],

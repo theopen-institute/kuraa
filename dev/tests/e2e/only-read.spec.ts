@@ -62,7 +62,7 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     const bo = await open(b, 'Bo');
 
     // Bo reads only: told so, and whom to ask.
-    await expect(bo.getByTestId('read-only')).toContainText('You can read this workspace, and comment, but not change it. Ask Ada if you should.', { timeout: 20_000 });
+    await expect(bo.getByTestId('read-only')).toContainText('You can read and comment here, but not make changes. Ask Ada to change that.', { timeout: 20_000 });
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
     // Nor offered ＋: nothing he made would be kept. Ada is.
     await expect(bo.getByTestId('new-menu')).toHaveCount(0, { timeout: 20_000 });
@@ -111,7 +111,7 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await expect(invite.getByTestId('invite-can-change')).toHaveAttribute('aria-pressed', 'true');
     await expect(invite.getByTestId('invite-admin')).toBeVisible();
     await invite.getByTestId('invite-only-read').click();
-    await expect(invite).toContainText('Whoever joins can read everything in this workspace, and comment, but change nothing.');
+    await expect(invite).toContainText('Whoever joins can read everything here, and comment.');
     await expect(invite.getByTestId('invite-admin')).toHaveCount(0);
   } finally {
     await b.close();

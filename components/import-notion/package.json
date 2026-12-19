@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "import-notion",
     "label": "Notion import",
-    "description": "Brings in a Notion export (HTML, or Markdown & CSV): pages become documents and databases document sets, with their links kept. Import… on a folder’s menu.",
+    "description": "Brings in a Notion export, from Import… on a folder’s menu.",
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",

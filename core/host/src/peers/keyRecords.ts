@@ -50,7 +50,7 @@ export interface KeyRecordsContext {
  */
 export class RecoveryKeyUsed extends Error {
   constructor() {
-    super('This recovery key was used before, and your identity was recovered with it then: recover it with the recovery key saved after that');
+    super('This recovery key was already used. Use the one you saved after that.');
     this.name = 'RecoveryKeyUsed';
   }
 }

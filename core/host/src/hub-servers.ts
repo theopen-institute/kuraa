@@ -102,7 +102,7 @@ export class HubServers {
    */
   async giveToServer(serverKey: string, workspace: string): Promise<void> {
     const servers = this.p.servers();
-    if (!servers) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    if (!servers) throw new HttpError(404, 'This host does not have your settings, so it has no servers of yours');
     await this.p.opened();
     const h = this.p.hosts.get(workspace)?.host;
     if (!h) throw new HttpError(404, 'No such workspace here');
@@ -129,7 +129,7 @@ export class HubServers {
    * yours to). One not open here, said so.
    */
   async workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
-    if (!this.p.servers()) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    if (!this.p.servers()) throw new HttpError(404, 'This host does not have your settings, so it has no servers of yours');
     await this.p.opened();
     return Promise.all(this.p.entries().map(async (e): Promise<ServerWorkspace> => {
       const at = { id: e.id, name: e.name };

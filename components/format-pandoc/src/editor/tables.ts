@@ -413,7 +413,7 @@ function captionItem(view: EditorView, ask: Ask): MenuItem {
       if (!at) return;
       const raw = String(at.table.attrs.caption ?? '');
       const lead = /^Table:/.test(raw) ? 'Table: ' : ': ';
-      void ask('The table’s caption. End it with {#tbl-name} to number it, and refer to it as @tbl-name.', raw.replace(/^(Table)?:[ \t]+/, ''), 'Save').then((value) => {
+      void ask('Caption. End it with {#tbl-name} to number it.', raw.replace(/^(Table)?:[ \t]+/, ''), 'Save').then((value) => {
         const now = view.isDestroyed ? null : view.state.doc.nodeAt(at.pos);
         if (value === null || now?.type.name !== 'table') return;
         const text = value.replace(/\s+/g, ' ').trim();

@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "render-pandoc",
     "label": "Pandoc",
-    "description": "Renders documents to HTML, Word, PDF and EPUB, and imports files, with Pandoc and Typst. No code in the document is run.",
+    "description": "Renders to HTML, Word, PDF and EPUB, and imports files. Runs no code.",
     "scope": "device",
     "category": "code",
     "onByDefault": true,

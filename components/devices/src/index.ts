@@ -55,7 +55,7 @@ import { folderLinks } from './folder-links.js';
 import { computerKeepers } from './keepers.js';
 
 /** What is said where nobody's devices can be reached here. */
-const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your device on a server that allows it, not on a host open to the network.';
+const NOT_HERE = 'Devices can’t be paired on a host open to the network.';
 /** The folder beside a document where its annotations are (the annotations feature's, 0082). */
 const ANNOTATIONS = '.annotations';
 
@@ -64,7 +64,7 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** What is said where changing a device from Kuraa is off (0252, 0390). */
-const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › Devices.`;
+const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Turn it on in Devices’ settings.`;
 
 /** A folder a request names ('' the top level), as a prefix of paths in it; null where it is no folder of the workspace. */
 function folderOf(given: string): string | null {
@@ -141,7 +141,7 @@ export const devicesFeature = defineHost({
       const device = s.devices().find((d) => d.id === id);
       if (!device) throw routeError('not-found', 'This host has no such device.');
       const c = await s.connection(id);
-      if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
+      if (!c) throw new Error(`Pair your ${device.label} first.`);
       return { device, c };
     };
     const browsable = async (s: DeviceConnections, id: string) => {
@@ -281,7 +281,7 @@ export const devicesFeature = defineHost({
         // A device's folder linked whole (0465): kept in step from a round a moment after.
         served(FOLDER_LINK, async ({ body, person }) => {
           const path = folderIn(body.path);
-          if (!path) throw routeError('bad-request', 'Choose a folder of the workspace to link it to, not its top level.');
+          if (!path) throw routeError('bad-request', 'Choose a folder, not the workspace’s top level.');
           const made = await linkedFolders.link(body.device, body.folder, path, person);
           books.nudge();
           return made;

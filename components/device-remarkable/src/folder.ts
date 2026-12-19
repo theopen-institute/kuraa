@@ -494,7 +494,7 @@ export class KuraaFolder {
         trashed += r.done.length;
         // One changed on another device meanwhile was not moved: read again, and moved as it is now.
         if (!r.changed.length) return { trashed };
-        if (attempt >= this.limits.tries) throw new Error('Something changed on your reMarkable while it was being moved to the trash. Try again.');
+        if (attempt >= this.limits.tries) throw new Error('Your reMarkable changed meanwhile. Try again.');
         asked.clear();
         for (const id of r.changed) asked.add(id);
       } catch (e) {
@@ -536,7 +536,7 @@ export class KuraaFolder {
         const r = await writer.move(moving.map((e) => ({ id: e.id, hash: e.hash })), to);
         moved += r.done.length;
         if (!r.changed.length) return { moved };
-        if (attempt >= this.limits.tries) throw new Error('Something changed on your reMarkable while it was being moved. Try again.');
+        if (attempt >= this.limits.tries) throw new Error('Your reMarkable changed meanwhile. Try again.');
         asked.clear();
         for (const id of r.changed) asked.add(id);
       } catch (e) {

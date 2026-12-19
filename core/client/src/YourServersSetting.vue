@@ -347,7 +347,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <!-- Its owner and admins (0451), asked of it as the view opened. -->
         <section class="settings-part">
           <fieldset class="pref-group your-server-people" :data-testid="`your-server-people-list:${shown.key}`">
-            <legend>{{ S.yourServers.ownerAndAdmins }}</legend>
+            <legend>{{ S.yourServers.ownerAndAdmins }}<HelpTip :text="S.yourServers.peopleAbout" :about="S.yourServers.ownerAndAdmins" /></legend>
             <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
             <p v-else-if="!people && unreached(shown.key)" class="muted" data-testid="your-server-people-unreached">{{ S.yourServers.shownOnceReached }}</p>
             <ul v-if="people">
@@ -365,7 +365,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
                 </template>
               </li>
             </ul>
-            <p v-if="people" class="muted">{{ S.yourServers.peopleAbout }}</p>
             <div v-if="people?.you === 'owner'" class="menu-actions">
               <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(shown)">{{ S.yourServers.addAdmin }}</button>
             </div>

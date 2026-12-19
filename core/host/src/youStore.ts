@@ -59,7 +59,7 @@ export { forServerDevice, type YouSource } from './you-source.js';
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
 /** Why a change is refused where your settings are only read (0582). */
-const READ_ONLY = 'Your settings are kept by another Kuraa on this computer, and only read here: change them there';
+const READ_ONLY = 'Another Kuraa on this computer has your settings. Change them there.';
 const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kuraa app';
 /** How often a file read here, as another process keeps it, is looked at for a change. */
 const READ_POLL_MS = 2_000;
@@ -155,7 +155,7 @@ export class YouKeeper {
   private async textToChange(file: string): Promise<string> {
     const text = await readIfThere(file);
     if (text === null) return '';
-    if (!youReadable(text)) throw new Error(`Your settings file (${YOU_FILE}) cannot be read as it is, so it is not written over: it is kept as it is, and in its history.`);
+    if (!youReadable(text)) throw new Error(`Your settings file (${YOU_FILE}) can’t be read, so it was not changed.`);
     return text;
   }
 

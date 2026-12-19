@@ -21,7 +21,7 @@ const emit = defineEmits<{ settings: [] }>();
   <div class="no-document-surface" data-testid="no-editor">
     <p class="muted">{{ text }}</p>
     <OpenElsewhere :api="api" :path="path" :opens-files="opensFiles" :platform="platform" />
-    <button type="button" :title="S.app.noEditorSettingsTip" data-testid="no-editor-settings" @click="emit('settings')">{{ S.app.noEditorSettings }}</button>
+    <button type="button" data-testid="no-editor-settings" @click="emit('settings')">{{ S.app.noEditorSettings }}</button>
   </div>
 </template>
 

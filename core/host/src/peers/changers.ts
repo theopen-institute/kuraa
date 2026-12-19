@@ -69,8 +69,8 @@ export interface ChangersWork {
 }
 
 /** Where the whole workspace's permission is of a shape not shown as people chosen. */
-export const CHANGERS_SET = 'Who can change this workspace is set by its Default permission, under Permissions: change it there';
-const NO_POLICY = 'Who can change what is for a workspace shared with other people, once it has a policy';
+export const CHANGERS_SET = 'Change this under Permissions, in Default permission.';
+const NO_POLICY = 'This is for a workspace shared with other people.';
 
 /**
  * The whole workspace's permission saying who may change it (null: anyone), what else it says kept. Its list sorted,
@@ -139,10 +139,10 @@ export async function changersFor(w: ChangersWork, admin: boolean, may: boolean)
   const policy = await w.policy();
   // No policy, no one reading only: refused rather than letting them change it after all.
   if (!policy.founded) {
-    if (!may) throw new NotAllowed('Letting someone only read is for a workspace shared with other people, once it has a policy');
+    if (!may) throw new NotAllowed('This is for a workspace shared with other people.');
     return undefined;
   }
-  if (!may && admin) throw new NotAllowed('An admin can always change everything: invite them as a member to let them only read');
+  if (!may && admin) throw new NotAllowed('An admin can always change everything. Invite them as a member instead.');
   const c = changersOf(policy);
   // One who may change it, among those who may, whichever way it is now (0729): so a link made while everyone may
   // still lets its holder change it once the people are chosen. The group made first where there is none yet, as a

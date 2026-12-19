@@ -65,7 +65,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     // Where a server keeps your identity (0702): the new device signs in with your passkey there, and is vouched for.
-    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices');
+    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity key is on your server. Sign in on the new device with your account there.');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'device', {
@@ -114,7 +114,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
   gated(PERSON.answer, async ({ host, body: read }) => {
     const { asking, yes } = await read(body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
     const a = host.person.pairings.askings.get(asking);
-    if (!a) throw new HttpError(404, 'Nothing is asking now (or it was answered, or waited too long): type the words again');
+    if (!a) throw new HttpError(404, 'Nothing is asking now. Type the words again.');
     host.person.pairings.askings.delete(asking);
     a.answer(yes);
     if (!yes) {
@@ -283,8 +283,8 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     const { address } = await read(body({ address: given('address') }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
-    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make it here first, or sign in from another device of yours');
-    if (!keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
+    if (!p) throw new HttpError(409, 'Your identity key is not on this computer. Make it here first, or sign in from another device.');
+    if (!keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity key is on another device of yours. Add the server there.');
     const { serverAt, makeServerDevice } = await import('./serverDevice.js');
     const line = await serverAt(address);
     // Your settings' store (0384), for the server to take from this computer: never what is sealed.

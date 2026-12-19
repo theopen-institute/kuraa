@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "env-podman",
     "label": "Podman",
-    "description": "Runs documents’ code in a locked-down Podman container: the workspace read-only, no network unless allowed, nothing else of this computer in view.",
+    "description": "Runs code in a locked-down Podman container, with no network unless allowed.",
     "scope": "device",
     "category": "code",
     "onByDefault": false,

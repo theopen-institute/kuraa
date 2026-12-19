@@ -132,9 +132,9 @@ export function provenKey(origin: string, v: { key?: unknown; at?: unknown; proo
   const key = typeof v.key === 'string' && /^[0-9a-f]{64}$/.test(v.key) ? v.key : null;
   const at = typeof v.at === 'string' ? v.at : '';
   if (!key) throw new HttpError(502, `${origin} is not a Kuraa server’s sign-in page`);
-  if (typeof v.proof !== 'string' || !/^[0-9a-f]{128}$/.test(v.proof)) throw new HttpError(409, `${origin} does not prove it holds the key it names: it is older than this app (update it), or not a Kuraa server`);
-  if (!crypto.verify(serverInfoMessage(origin, key, at), Buffer.from(v.proof, 'hex'), Buffer.from(key, 'hex'))) throw new HttpError(502, `${origin} names a key it does not hold: it is not the server it says`);
-  if (known && known !== key) throw new HttpError(409, `${origin} answers with another key than the server you know there: it may not be that server. If its owner replaced it, sign in to it again`);
+  if (typeof v.proof !== 'string' || !/^[0-9a-f]{128}$/.test(v.proof)) throw new HttpError(409, `${origin} could not prove its key. It is older than this app, or not a Kuraa server.`);
+  if (!crypto.verify(serverInfoMessage(origin, key, at), Buffer.from(v.proof, 'hex'), Buffer.from(key, 'hex'))) throw new HttpError(502, `${origin} is not the server it says it is`);
+  if (known && known !== key) throw new HttpError(409, `${origin} answers with a different key than before, so it may not be that server. If its owner replaced it, sign in to it again.`);
   return key;
 }
 
@@ -249,7 +249,7 @@ export async function passkeyLink(personFile: string, signing: SigningKey): Prom
 export class AccountActNeeded extends HttpError {
   readonly needIdentity = true;
   constructor(readonly act: AccountAct, server: string) {
-    super(428, `Your identity is kept on ${server}: approve this there with your passkey`);
+    super(428, `Your identity key is on ${server}. Approve this there with your passkey.`);
   }
 }
 

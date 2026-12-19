@@ -10,8 +10,8 @@ export const KEYS = {
 export const S = {
   title: 'Search',
   matchCase: 'Match case',
-  matchCaseHint: 'Find the text exactly as typed, its case too, even inside words; or a /regular expression/, alone in the field, in its case',
-  hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written, a regular expression between /slashes/ (/sea(s|side)\\b/). Narrow by a property: words:>2000, tag:harbour, status:draft, due:<2026-12, modified:7d, by:ada, in:chapters; -label:red for those without.',
+  matchCaseHint: 'Find the text exactly as typed, even inside words',
+  hint: 'Finds files with every word. Use "quotes" for a phrase, /slashes/ for a regular expression, and properties to narrow: words:>2000, tag:harbour, due:<2026-12, modified:7d, by:ada, in:chapters, -label:red.',
   /** The conditions a query was read to have (0203), each as a chip: `words > 2000`, `not tag: harbour`. */
   where: 'Where',
   condition: (key: string, op: string, value: string, to: string | undefined, not: boolean) =>
@@ -64,15 +64,15 @@ export const S = {
   checked: 'checked',
   unchecked: 'not checked',
   /** Conditions alone, none with its value yet. */
-  waiting: 'Type what it is to be after the colon.',
+  waiting: 'Type a value after the colon.',
   nothing: (q: string) => `Nothing found for “${q}”.`,
   /** By words: in how many files (`atLeast`: at least these, more not yet looked through). */
-  found: (files: number, atLeast: boolean) => (files === 1 && !atLeast ? 'Found in 1 file.' : `Found in ${atLeast ? 'more than ' : ''}${count(files, 'file', 'files')}, the best first.`),
+  found: (files: number, atLeast: boolean) => (files === 1 && !atLeast ? 'Found in 1 file.' : `Found in ${atLeast ? 'more than ' : ''}${count(files, 'file', 'files')}.`),
   moreFiles: 'Show more files',
   /** Exact text: how many matches. */
-  summary: (matches: number, files: number, truncated: boolean) => `${count(matches, 'match', 'matches')} in ${count(files, 'file', 'files')}${truncated ? ' (only the first are shown)' : ''}.`,
+  summary: (matches: number, files: number, truncated: boolean) => `${count(matches, 'match', 'matches')} in ${count(files, 'file', 'files')}${truncated ? ' (first shown)' : ''}.`,
   /** Files not text (0213: PDFs among them) whose text is still being read: not searched yet. */
-  reading: (n: number) => `Still reading ${count(n, 'file', 'files')} that ${n === 1 ? 'is' : 'are'} not text (PDFs): not searched yet.`,
+  reading: (n: number) => `Still reading ${count(n, 'PDF or other file', 'PDFs and other files')}.`,
   /** A line of a PDF's text: the page it is on. */
   page: (n: number) => `p. ${n}`,
   pageHint: (n: number) => `Page ${n}`,
@@ -81,16 +81,16 @@ export const S = {
   /** Saved searches (0220): the workspace's, under a name; one shown as a list. */
   saved: 'Saved searches',
   save: 'Save…',
-  saveHint: 'Keep this search under a name, for everyone in the workspace',
+  saveHint: 'Save this search for everyone in the workspace',
   saveName: 'Name',
   saveAs: 'Save',
   cancel: 'Cancel',
   savedAs: (name: string) => `Saved as “${name}”`,
-  replaces: (name: string) => `“${name}” is saved already: saving replaces it.`,
+  replaces: (name: string) => `Saving replaces “${name}”.`,
   showList: 'Show as list',
-  showListHint: 'Every file it finds, in a list, in the main area',
+  showListHint: 'Its files as a list in the main area',
   remove: 'Remove',
-  removeHint: (name: string) => `Remove “${name}” from the saved searches`,
+  removeHint: (name: string) => `Remove “${name}”`,
   savedPage: 'A saved search',
   listTitle: 'Title',
   listFolder: 'Folder',

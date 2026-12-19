@@ -133,10 +133,10 @@ const groups = computed<Item[][]>(() => {
 });
 
 const own = computed<Item[]>(() => [
-  ...(props.openIn ? [{ label: S.openIn.menu, title: S.openIn.menuTip, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
+  ...(props.openIn ? [{ label: S.openIn.menu, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
   // Every file's settings (0766): a shown file's fields and permissions too.
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
-  { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },
+  { label: S.menu.help, keys: APP_KEYS.help, testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);
 
 </script>

@@ -34,7 +34,7 @@ const SiteLink = z.object({
 /** The places of this workspace linked to a site, as they stand. */
 export const LINKS = defineRoute({ method: 'GET', path: 'links', reply: z.object({ links: z.array(SiteLink) }) });
 
-const NOT_A_PLACE = 'That is not a place to link a site to.';
+const NOT_A_PLACE = 'A site can’t be linked there.';
 /** The person's site of a kind linked to a folder of the workspace (`''`: the whole workspace), kept in step from a round a moment after. */
 export const LINK = defineRoute({
   method: 'POST',

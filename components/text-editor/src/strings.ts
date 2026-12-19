@@ -46,10 +46,10 @@ export const S = messages('editor', {
   typing: {
     label: 'Typing',
     smart: 'Smart punctuation',
-    about: 'Quotation marks as the document’s language writes them (“…”, „…“, « … »), apostrophes, -- as –, --- as — and ... as …. Undo or Backspace straight after gives back what you typed. Not in code.',
+    about: 'Curly quotes, – for --, — for --- and … for .... Undo gives back what you typed.',
     /** The formatting bar over the text faded while you type (0525). */
     barFades: 'Fade the formatting bar while you type',
-    barFadesAbout: 'It comes back when you move the pointer, select text or leave the text.',
+    barFadesAbout: 'It comes back when you move the pointer.',
   },
   /** The text's right-click menu (0791). */
   menu: {
@@ -61,7 +61,7 @@ export const S = messages('editor', {
     /** Over a word the system corrected (0891): the word as it was typed, put back. */
     changeBack: (word: string) => `Change back to “${word}”`,
     /** Where the browser does not let the page cut, copy or paste: how to do it instead. */
-    byKeys: message('This browser lets Kuraa do that only from the keyboard: {keys}.', 'keys'),
+    byKeys: message('In this browser, use the keyboard: {keys}.', 'keys'),
   },
   /** A past version, or an outside edit's copy, in the document's place (PastVersion.vue). */
   past: {
@@ -74,33 +74,33 @@ export const S = messages('editor', {
     compare: 'Compare with now',
     showVersion: 'Show this version',
     restore: 'Restore this version…',
-    restoreTitle: 'Make the document read as this version again',
+    restoreTitle: 'Bring this version back',
     useOutside: 'Use this version',
     back: 'Back to live',
-    notOpen: 'The document is not open, so there is nothing to compare with.',
-    same: 'This version reads the same as the document now.',
+    notOpen: 'Open the document to compare.',
+    same: 'The same as the document now.',
     differ: message('{n, plural, one {# part differs} other {# parts differ}}.', 'n'),
     onlyThen: 'Only in this version',
     onlyNow: 'Only now',
     folded: message('{n, plural, one {# unchanged part} other {# unchanged parts}}', 'n'),
-    notKept: 'Not applied: whoever made these changes may not change this document. They stay in its history, for someone who can to take up.',
+    notKept: 'Not applied: its author can’t change this document. It stays in the history.',
     outside: message('The outside edit, kept as {name}', 'name'),
     date: dateTime,
   },
   code: {
     copyTitle: 'Copy all of this code',
-    headerTitle: 'Click to select the whole block: Delete takes it away, typing replaces it',
-    drawingTitle: 'Click to change what it draws, or to delete it',
+    headerTitle: 'Click to select the whole block',
+    drawingTitle: 'Click to change or delete it',
     drawingUnreadable: 'What was drawn could not be shown.',
     /** A block changed from its drawing (0475): the drawing clicked opens it to be changed there. */
-    drawingEditTitle: 'Click to change the drawing itself',
+    drawingEditTitle: 'Click to change the drawing',
     showCode: 'Code',
     showCodeTitle: 'Change it as text',
     showDrawing: 'Drawing',
-    showDrawingTitle: 'Change the drawing itself',
+    showDrawingTitle: 'Change the drawing',
     /** What a block's renderer needs downloaded first (0475). */
-    needs: message('{renderer} draws this once {what} ({size}) is downloaded to this computer.', 'renderer', 'what', 'size'),
-    needsItself: message('{renderer} draws this once it is downloaded to this computer ({size}).', 'renderer', 'size'),
+    needs: message('{renderer} needs {what} ({size}) to draw this.', 'renderer', 'what', 'size'),
+    needsItself: message('{renderer} needs a download ({size}) to draw this.', 'renderer', 'size'),
     needsHere: message('{renderer} cannot draw this here: {why}', 'renderer', 'why'),
     download: 'Download',
     downloading: 'Downloading…',
@@ -110,15 +110,15 @@ export const S = messages('editor', {
     /** Math typeset (0495): its TeX shown to be changed as it is clicked; a formula in the line, double-clicked. */
     mathTitle: 'Click to change the formula',
     mathInlineTitle: message('${tex}$ (double-click to edit)', 'tex'),
-    mathCannot: message('This cannot be typeset: {why} (double-click to edit)', 'why'),
+    mathCannot: message('Can’t be typeset: {why} (double-click to edit)', 'why'),
     mathDefines: message('Defines {names}', 'names'),
     /** A plain block in a language this document runs as a chunk (0510): shown, not run, and how to make it run. */
     shownNotRun: 'Shown, not run',
-    shownNotRunTitle: message('This block shows {language} code; nothing runs it. A chunk ({fence}) runs.', 'language', 'fence'),
+    shownNotRunTitle: message('This {language} code is not run. A chunk ({fence}) is.', 'language', 'fence'),
     makeChunk: 'Make it a chunk',
     makeChunkTitle: message('Make it a chunk ({fence}), to run it', 'fence'),
     /** A language nothing knows, a letter or two from one something does (0510). */
     meant: message('Did you mean {word}?', 'word'),
-    meantTitle: message('Nothing knows “{written}”: neither drawn nor highlighted. Click to make it {word}.', 'written', 'word'),
+    meantTitle: message('“{written}” is not a known language. Click to make it {word}.', 'written', 'word'),
   },
 });

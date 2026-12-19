@@ -15,7 +15,7 @@ const ADDRESS = /^(?:file:\/\/\/\S+|https?:\/\/[^\s/]+\/\S+|ssh:\/\/\S+|git:\/\/
 export function repositoryAddress(raw: unknown): string {
   const url = typeof raw === 'string' ? raw.trim() : '';
   if (!url) throw new Error('Paste the address of a git repository: https://github.com/you/notes, for one');
-  if (!ADDRESS.test(url)) throw new Error(`${url} is not the address of a git repository: paste one such as https://github.com/you/notes`);
+  if (!ADDRESS.test(url)) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
   return url;
 }
 

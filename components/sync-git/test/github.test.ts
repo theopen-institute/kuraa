@@ -45,8 +45,8 @@ describe('a repository made on GitHub for a new workspace (0466)', () => {
   });
 
   it('says a token that may not make repositories, and one GitHub does not take', async () => {
-    await expect(githubMaker.make(request, github([me, { status: 403, body: { message: 'Resource not accessible by personal access token' } }]).ctx)).rejects.toThrow(/may not make repositories/);
-    await expect(githubMaker.make(request, github([{ status: 401, body: { message: 'Bad credentials' } }]).ctx)).rejects.toThrow(/did not take the token/);
+    await expect(githubMaker.make(request, github([me, { status: 403, body: { message: 'Resource not accessible by personal access token' } }]).ctx)).rejects.toThrow(/can’t make repositories/);
+    await expect(githubMaker.make(request, github([{ status: 401, body: { message: 'Bad credentials' } }]).ctx)).rejects.toThrow(/refused your token/);
   });
 
   it('says what GitHub said where it is something else', async () => {
@@ -92,7 +92,7 @@ describe('a repository Kuraa made, deleted with its backup (0544)', () => {
     await expect(githubMaker.delete!(del, github([me, { status: 404, body: { message: 'Not Found' } }]).ctx)).rejects.toThrow(/may be deleted already/);
     await expect(githubMaker.delete!(del, github([me, repo(), owner, none, { status: 403, body: { message: 'Must have admin rights to Repository.' } }]).ctx)).rejects.toThrow(/delete_repo/);
     const { asked, ctx } = github([]);
-    await expect(githubMaker.delete!({ ...del, id: '../ada/x' }, ctx)).rejects.toThrow(/not the id/);
+    await expect(githubMaker.delete!({ ...del, id: '../ada/x' }, ctx)).rejects.toThrow(/not a GitHub repository/);
     expect(asked).toEqual([]);
   });
 });

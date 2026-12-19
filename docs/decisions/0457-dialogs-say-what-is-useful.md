@@ -4,6 +4,10 @@ area: interface
 ---
 # 0457 · Dialogs and settings say only what is useful
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0930](0930-fewer-words-everywhere.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-07), showing the header-art picker's Upload tab, where *"A picture from your computer,
 > kept with the document's own files, as a picture dropped in it is."* sat under a tab called Upload and above a
 > *Choose a picture…* button: *"There's a lot of redundant verbose text in the dialogs … Give a full pass over the app

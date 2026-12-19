@@ -60,7 +60,7 @@ describe('renders handed as jobs (0300)', () => {
     const slow = runner(never);
     const late = await pandocRenderer.render(ctx(slow.jobs, { timeLimitMs: 50 }), { input: join(dir, 'a.md'), format: 'html' });
     expect(late.ok).toBe(false);
-    expect(late.message).toMatch(/longer than \d+ seconds/);
+    expect(late.message).toMatch(/stopped after \d+ seconds/);
     expect(slow.stopped).toEqual([true]);
 
     const stop = new AbortController();
@@ -85,7 +85,7 @@ describe('renders handed as jobs (0300)', () => {
 
   it('says what the device does not have, rather than offering a download', async () => {
     const r = runner(never, ['pandoc']);
-    expect(await pandocRenderer.render(ctx(r.jobs), { input: join(dir, 'a.md'), format: 'pdf' })).toEqual({ ok: false, message: expect.stringMatching(/needs Typst, which this device does not have/), log: '' });
+    expect(await pandocRenderer.render(ctx(r.jobs), { input: join(dir, 'a.md'), format: 'pdf' })).toEqual({ ok: false, message: expect.stringMatching(/need Typst, which this device does not have/), log: '' });
     const none = runner(never, []);
     expect(await pandocRenderer.render(ctx(none.jobs), { input: join(dir, 'a.md'), format: 'html' })).toEqual({ ok: false, message: expect.stringMatching(/needs pandoc, which this device does not have/), log: '' });
     expect(await pandocRenderer.convert!(ctx(none.jobs), { input: join(dir, 'in.docx') })).toMatchObject({ ok: false, message: expect.stringMatching(/this device does not have/) });

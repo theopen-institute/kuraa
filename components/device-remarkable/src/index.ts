@@ -97,7 +97,7 @@ function accountOf(session: string): DeviceAccount {
   const c = claimsOf(session);
   return {
     name: c.email ?? c.name ?? 'your reMarkable account',
-    ...(c.level && c.level !== 'connect' ? { limits: 'Your reMarkable account is not on Connect, so its cloud may keep what Kuraa sends only for a while.' } : {}),
+    ...(c.level && c.level !== 'connect' ? { limits: 'Without Connect, reMarkable’s cloud may keep what Kuraa sends only for a while.' } : {}),
   };
 }
 
@@ -155,10 +155,10 @@ function inWords(e: unknown, what: string, until = 0): Error {
     return new Error(`reMarkable asked Kuraa to slow down: it is asked again ${again}.`, { cause: e });
   }
   if (e instanceof UnauthorizedError || e instanceof TokenError || e instanceof OtherDeviceError || e instanceof SignedOutError || (e instanceof ResponseError && e.status === 403)) {
-    return new Error(`reMarkable no longer accepts this pairing (${what}). Remove it, and pair again with a new code.`, { cause: e });
+    return new Error(`reMarkable no longer accepts this pairing. Remove it and pair again. (${what})`, { cause: e });
   }
   if (e instanceof TimedOutError || e instanceof UnansweredError || gaveUp(e)) return new Error(`reMarkable’s cloud did not answer (${what}). Try again in a while.`, { cause: e });
-  if (e instanceof TransportError || /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(m)) return new Error(`reMarkable’s cloud could not be reached (${what}). Check the connection to the internet.`, { cause: e });
+  if (e instanceof TransportError || /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(m)) return new Error(`reMarkable’s cloud could not be reached. Check your internet connection. (${what})`, { cause: e });
   return e instanceof Error ? e : new Error(m);
 }
 
@@ -189,7 +189,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
     try {
       device = await DeviceToken.register(code, { ...options(), description: deviceDesc() });
     } catch (e) {
-      if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
+      if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code. Get a new one at ${CONNECT_AT}.`, { cause: e });
       throw words(e, 'when pairing');
     }
     let session: SessionToken;
@@ -203,7 +203,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
   return {
     id: 'remarkable',
     label: 'reMarkable',
-    description: 'Send documents to your reMarkable tablet to read and mark up, through reMarkable’s cloud.',
+    description: 'Send documents to your reMarkable to read and mark up.',
     credential: {
       name: 'pairing',
       // A tablet paired in a browser server device is kept in the server device's own folder on its server (0385).
@@ -211,12 +211,12 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       hosts: REMARKABLE_HOSTS,
       label: 'One-time code',
       placeholder: 'abcdefgh',
-      help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
+      help: `Get a code at ${CONNECT_AT}. It works once, for a few minutes.`,
       // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
       revoke: 'On my.remarkable.com, remove the device Kuraa paired, then pair it again in Devices.',
-      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable offers nothing narrower. Kuraa adds documents only to a folder named Kuraa and changes nothing else unless you switch on changing it from Kuraa; even then, nothing is deleted for good. Nothing goes into a workspace unless you bring it in or link it.',
+      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud. Kuraa only adds to a folder named Kuraa, unless you turn on changing it from Kuraa.',
       check: ({ secret }, ctx) => {
         if (!reach && ctx.fetch) reach = ctx.fetch as FetchFunction;
         return pair(secret);
@@ -643,7 +643,7 @@ export function remarkablePart(ctx: PersonContext, device: RemarkableDevice): Pe
       log: (m) => ctx.log(m),
       pdfText: async (pdf) => {
         const type = ctx.shownType('sent.pdf');
-        if (!type?.layout) throw new Error('No format here reads PDFs: the PDF format is off, or not here.');
+        if (!type?.layout) throw new Error('Turn on the PDF format to read PDFs.');
         return type.layout(pdf, { signal: AbortSignal.timeout(PDF_TEXT_MS) });
       },
     };

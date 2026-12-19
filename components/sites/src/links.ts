@@ -318,8 +318,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       const was = seen?.docs[b.x.id];
       if (was && !b.make) next.docs[b.x.id] = { version: was.version, path: b.path };
     }
-    if (notKept) why.push(`${notKept === 1 ? 'An image' : `${notKept} images`} not kept here: not on the site or where it keeps its images, or not an image Kuraa keeps. ${notKept === 1 ? 'It is' : 'They are'} shown from where ${notKept === 1 ? 'it is' : 'they are'}.`);
-    if (unconverted) why.push(`${unconverted === 1 ? 'A document is' : `${unconverted} documents are`} kept as the site’s HTML: it could not be made Markdown here.`);
+    if (notKept) why.push(`${notKept === 1 ? 'An image' : `${notKept} images`} not copied here, and shown from ${notKept === 1 ? 'its' : 'their'} own address.`);
+    if (unconverted) why.push(`${unconverted === 1 ? 'A document is' : `${unconverted} documents are`} kept as HTML.`);
     const waiting = toWrite.length - done;
     said(l.path, { state: waiting ? 'filling' : 'in-step', why, documents: Object.keys(next.docs).length, waiting });
     return { next, waiting };
@@ -340,23 +340,23 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     for (const l of links.values()) {
       const label = labelOf(l.kind);
       if (l.by && whose(me, l.by) === 'other') {
-        said(l.path, { state: 'elsewhere', why: [`Kept by ${l.by.name}’s Kuraa: what changes on the site comes in when theirs next looks.`] });
+        said(l.path, { state: 'elsewhere', why: [`Synced by ${l.by.name}’s Kuraa.`] });
         continue;
       }
       try {
         const kind = kindOf(l.kind);
         if (!kind) {
-          said(l.path, { state: 'problem', why: [`This Kuraa has no way to reach a ${l.kind} site: turn on its component in Settings › Components.`] });
+          said(l.path, { state: 'problem', why: [`Turn on the ${l.kind} component in Settings › Components.`] });
           continue;
         }
         const account = await svc.account(l.kind);
         const c = account ? await svc.connection(l.kind) : null;
         if (!account || !c) {
-          said(l.path, { state: 'problem', why: [`Enter your ${label} site’s address and key on this computer (Settings › Components › ${label}) to keep it in step here.`] });
+          said(l.path, { state: 'problem', why: [`Enter your ${label} site’s address and key in Settings › Components › ${label}.`] });
           continue;
         }
         if (account.address !== l.site) {
-          said(l.path, { state: 'problem', why: [`Your ${label} key here is for ${account.address}; this place is linked to ${l.site}.`] });
+          said(l.path, { state: 'problem', why: [`Your ${label} key is for ${account.address}, not ${l.site}.`] });
           continue;
         }
         const kept = await keep(l, kind, c, await ctx.list(), deadline, seen[keyOf(l)]);
@@ -384,13 +384,13 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
    */
   const link = (kindId: string, path: string, by: Person | null) => queue(async () => {
     const svc = sites();
-    if (!svc) throw new Error('Sites are linked from a computer of yours, where your key for the site is kept.');
+    if (!svc) throw new Error('Link sites from a computer of yours that has the site’s key.');
     const kind = svc.kinds().find((k) => k.id === kindId);
-    if (!kind) throw new Error(`This Kuraa has no way to reach a ${kindId} site.`);
+    if (!kind) throw new Error(`The ${kindId} component is not on.`);
     const account = await svc.account(kindId);
     if (!account) throw new Error(`Enter your ${kind.label} site’s address and key first, in Settings › Components › ${kind.label}.`);
     const at = path.trim().replace(/^\/+|\/+$/g, '');
-    if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ is not a folder to link a site to: choose another.`);
+    if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ can’t be linked. Choose another folder.`);
     const files = await ctx.list();
     const claims = claimsOf(at, kind);
     for (const o of await everyClaim(files)) {
@@ -398,10 +398,10 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       if (o.site === account.address) throw new Error(`${account.name} is linked already, to ${shownPlace(o.path)}.`);
       if (o.claims.some((c) => !c || at === c || at.startsWith(`${c}/`))) throw new Error(`${at}/ is inside ${shownPlace(o.path)}, which is linked already.`);
       const both = claims.find((c) => o.claims.some((x) => overlap(x, c)));
-      if (both) throw new Error(`${both}/ would hold the site’s documents, but it is part of ${shownPlace(o.path)}, which is linked already.`);
+      if (both) throw new Error(`${both}/ is part of ${shownPlace(o.path)}, which is linked already.`);
     }
     const full = claims.find((c) => files.some((f) => f.startsWith(`${c}/`)));
-    if (full) throw new Error(`${full}/ holds files already: link the site somewhere else, or move them first.`);
+    if (full) throw new Error(`${full}/ already has files. Choose another folder, or move them first.`);
     const file = at ? `${at}/${LINK_FILE}` : LINK_FILE;
     await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
     await read();
@@ -462,7 +462,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
         const s = statuses.get(l.path);
         out.push({
           path: doc.path, field: documentField(l.kind), source: label, label: `Linked to ${l.name || l.site}`,
-          about: `A document of your ${label} site ${l.name ? `${l.name} (${l.site})` : l.site}, linked with ${shownPlace(l.path)}: kept in step from the site, read only here`,
+          about: `A document of your ${label} site ${l.name ? `${l.name} (${l.site})` : l.site}, linked with ${shownPlace(l.path)}. Read only here.`,
           name: null, both: false, by: byView(me, l.by, !other), keptHere: !other,
           state: other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'problem' ? 'problem' : 'waiting',
           ...(s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),

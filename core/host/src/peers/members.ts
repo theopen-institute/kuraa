@@ -306,9 +306,9 @@ export class Members {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
     if (!(await this.node.identity.members()).some((m) => m.key === key)) throw new Error('No such device in this workspace');
     // A server's device (0099): removing it would drop the whole server's key, for good. A server is taken out as one.
-    if (await this.node.identity.isServerDevice(key)) throw new NotAllowed('This is a server’s device: remove the server from its view under People instead');
+    if (await this.node.identity.isServerDevice(key)) throw new NotAllowed('This is a server’s device. Remove the server under People instead.');
     // An admin, or the same person: one's own lost or retired computer (0068).
-    if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
+    if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
     const target = await this.node.identity.signingKeyOf(key);
     // Another copy of the workspace on this computer (0138): it signs with this computer's key, so removing it would
     // block this computer itself, for good.
@@ -838,7 +838,7 @@ export class Members {
     const ws = await this.node.identity.workspace();
     const pin = await this.node.identity.pin();
     if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
-    if (!link.genesis || link.genesis === pin) return 'That link is for this workspace as it is: you are in it already';
+    if (!link.genesis || link.genesis === pin) return 'You are already in this workspace.';
     return null;
   }
 

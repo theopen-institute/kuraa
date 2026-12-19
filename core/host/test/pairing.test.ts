@@ -160,7 +160,7 @@ describe('pairing', () => {
       const e = await redeemPairing(formatCode(code), { bootstrap: bootstrap(), ms: 8_000 }).catch((x: unknown) => x);
       expect((e as PairError).reason).toBe('failed');
       const [lead, ...details] = (e as PairError).message.split('\n');
-      expect(lead).toMatch(/^The computer offering this code was found, but could not be reached: .*VPN.*Local Network/);
+      expect(lead).toMatch(/^The other computer was found but not reached\. .*VPN.*local network/);
       expect(details.join('\n')).toContain(`The offer from ${keyPair.publicKey.toString('hex').slice(0, 8)}…: tried`);
       expect(details.join('\n')).toMatch(/This computer: /);
     } finally {

@@ -11,13 +11,16 @@
 //
 // libgit2, the host's only git (0346), is carried beside the bundle where a shipped host has it (native/<platform>-<arch>/
 // es-git.node, as core/git-native/build/carry.mjs puts it for the app and the server): this computer's, the one this
-// checkout's host uses. The kit is not published yet; once it is, it carries each platform's, as the server's build does.
+// checkout's host uses; in the kit a release carries (KURAA_KIT_RELEASE=1, pnpm kits --release: 0927), each platform's
+// from the pinned libgit2 release, fetched and checked as the server's build does, as its authors build on any of them.
 //
 // The host's own files read at run time (its font for what it draws into PDFs) are beside the bundle, as in the app.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { arch, platform } from 'node:process';
+import { arch, env, platform, stdout } from 'node:process';
+import { carryGitNative } from '../../../core/git-native/build/carry.mjs';
+import { PLATFORMS } from '../../../core/git-native/build/pins.mjs';
 import { NODE_BANNER, sharedExternal } from '../../scripts/host-shared.mjs';
 import { NATIVE } from '../../scripts/native-addons.mjs';
 
@@ -39,11 +42,14 @@ await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', ext
 // @kuraa-writer/component-fakes built in, every package it imports the author's own (the kits, ProseMirror: peers).
 await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa-writer/feature-kit', '@kuraa-writer/feature-kit/*', ...['host', 'page', 'platform', 'theme', 'language', 'format', 'prosemirror'].map((k) => `@kuraa-writer/${k}-kit`), 'prosemirror-*'] });
 cpSync(join(ROOT, 'core/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
-// libgit2: this computer's, as the host finds it in the checkout (core/git-native/src/index.ts, libgitPath).
+// libgit2: for a release, every platform's, pinned (carryGitNative refuses where none is: 0408); else this computer's,
+// as the host finds it in the checkout (core/git-native/src/index.ts, libgitPath).
 const platformArch = `${platform}-${arch}`;
 const libgitDir = join(ROOT, 'core/git-native/native');
-const libgit = existsSync(libgitDir) && readdirSync(libgitDir).find((f) => (f === `es-git.${platformArch}.node` || f.startsWith(`es-git.${platformArch}-`)) && f.endsWith('.node'));
-if (libgit) {
+const libgit = env.KURAA_KIT_RELEASE !== '1' && existsSync(libgitDir) && readdirSync(libgitDir).find((f) => (f === `es-git.${platformArch}.node` || f.startsWith(`es-git.${platformArch}-`)) && f.endsWith('.node'));
+if (env.KURAA_KIT_RELEASE === '1') {
+  await carryGitNative(join(HERE, 'dist'), PLATFORMS, (m) => stdout.write(`component-test: ${m}\n`));
+} else if (libgit) {
   mkdirSync(join(HERE, 'dist/native', platformArch), { recursive: true });
   cpSync(join(libgitDir, libgit), join(HERE, 'dist/native', platformArch, 'es-git.node'));
 }

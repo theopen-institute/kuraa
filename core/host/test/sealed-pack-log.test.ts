@@ -17,7 +17,7 @@ import sodium from 'sodium-universal';
 import fc from 'fast-check';
 import Corestore from 'corestore';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
@@ -31,7 +31,6 @@ import { evaluate } from './policyOf.js';
 import { xwingMake } from '../src/signerCore.js';
 
 const WS = 'ab'.repeat(16);
-const SPACE = 'f'.repeat(32);
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' } }).trim();
 const refOr = (dir: string, ref: string) => {
@@ -81,6 +80,9 @@ const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.to
 const ada = person();
 const bo = person();
 const cy = person();
+/** The space: Ada's, made with a nonce as every one is (0932). */
+const NONCE = '5e'.repeat(16);
+const SPACE = spaceIdFor(WS, ada.id, NONCE);
 
 /** The policy: Ada the owner, Bo and Cy members, and the space read by `readers`; `sealed`, the workspace sealed (0757). */
 function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Policy {
@@ -91,7 +93,7 @@ function policyWith(readers: (typeof ada)[], o: { sealed?: boolean } = {}): Poli
   add({ t: 'genesis', state: firstState(ada.id) });
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' });
-  add({ t: 'space', id: SPACE, audience: readers.map((p) => p.id) });
+  add({ t: 'space', id: SPACE, audience: readers.map((p) => p.id), nonce: NONCE });
   if (o.sealed) add({ t: 'sealed' });
   return evaluate(entries, ctx());
 }

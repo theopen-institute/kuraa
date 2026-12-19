@@ -66,10 +66,12 @@ export interface YourServerStatus {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say). */
   release?: string;
+  /** Where it takes reports (0936), as it last said; none where it takes none. */
+  reports?: string;
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -91,6 +93,8 @@ export interface YourServerSettings {
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
+  /** It takes reports of what went wrong from people's devices (0936), at its web side: in effect at once. */
+  reports: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
   /** It has a web side, where accounts and server devices are of use. */
@@ -120,6 +124,7 @@ export type YourServerSettingsChange = {
   deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
+  reports?: boolean;
 };
 
 /** Someone invited to make an account on a server (0642). */
@@ -150,6 +155,8 @@ export interface YourServerForPeople {
   components: Record<string, ComponentSet>;
   /** The most workspaces it keeps for each person, and the most room they take, in bytes; null for none. */
   limits: { workspaces: number | null; bytes: number | null };
+  /** Its people's reports sent to it (0936); none from a server before. */
+  reports?: boolean;
   by: ServerPerson | null;
   changed: number | null;
 }
@@ -237,7 +244,7 @@ export const HUB_SERVERS = {
   /** What it sets for its people (0699): for its owner and admins. */
   forPeople: coreRoute({ method: 'GET', path: '/hub/api/servers/:key/for-people', params: SERVER, reply: FOR_PEOPLE }),
   /** What it sets for its people changed (0699): its owner's. Components and limits, whole. */
-  setForPeople: coreRoute({ method: 'PUT', path: '/hub/api/servers/:key/for-people', params: SERVER, body: wire<Pick<YourServerForPeople, 'components' | 'limits'>>(), reply: FOR_PEOPLE }),
+  setForPeople: coreRoute({ method: 'PUT', path: '/hub/api/servers/:key/for-people', params: SERVER, body: wire<Pick<YourServerForPeople, 'components' | 'limits' | 'reports'>>(), reply: FOR_PEOPLE }),
   /** One of the hub's workspaces (its id here) given by it to people at its domains or addresses (0698, 201); as its admin. */
   giveWorkspace: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/given', params: SERVER, body: wire<{ workspace: string; domains: string[]; emails: string[]; kept: boolean }>(), reply: GIVEN }),
   /** A workspace (its own id) no longer given by it (0698). */

@@ -4,6 +4,10 @@ area: components
 ---
 # 0204 · A change feed for every page
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0943](0943-the-page-reconnects-as-it-comes-back.md).
+<!-- /made -->
+
 **Status: built.** Every page of a workspace is told when its files change, whatever it shows: a document, a
 PDF (0198), a component's page (the Library's item), a folder's view (the corkboard, the outline), or nothing at
 all. Until now a page heard of changes only through the open document's room, so with no document open the file

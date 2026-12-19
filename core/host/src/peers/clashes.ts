@@ -28,7 +28,7 @@ const SHOWN = 20;
  * lost is in the one order). `path`: a permission's path in the clear, where
  * this device knows it (null: a private one).
  */
-export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null): Promise<ClashInfo[]> {
+export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined): Promise<ClashInfo[]> {
   const at = new Map(policy.judged.map((id, i) => [id, i]));
   const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
@@ -40,9 +40,12 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const lostBy = await personOf(lost.signer);
     // What it would have done holds now anyway (0883): nothing to say, nor to make again.
     if (holdsNow(policy, lost.op, lostBy)) continue;
-    // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
-    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}, but it didn’t go through: ${refusedWhy(c.refused, lost.op, lostBy, me, name)}.`;
+    // Refused where it fell in the one order (0504): said with when, that it changed nothing, and why, as nothing else
+    // explains it (0937); and what to do first, where making it again would change nothing yet.
     const redo = mayRedo(policy, lost.op, lostBy, me, c.refused);
+    const when = madeAt(c.lost);
+    const first = redo ? null : firstDo(policy, c.refused, lost.op, me);
+    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${refusedWhy(c.refused, lost.op, lostBy, me, name)}.${first ? ` ${first}` : ''}`;
     const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
     out.push({ lost: c.lost, won: c.won, why: c.why, words, redo, ...(again ? { redoWords: again } : {}) });
   }
@@ -51,6 +54,34 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
 
 /** A sentence's first word capitalised where it is one of ours ("you", "someone"), never a person's name as they wrote it. */
 const cap = (s: string) => (s === 'you' || s.startsWith('someone') ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** A day as the lines say it: "19 Dec", with its year where it is not this one's. */
+function day(ms: number): string {
+  const d = new Date(ms);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+}
+
+/**
+ * What to do before a change that had no effect can be made (0937), where what stopped it holds still: someone put in a
+ * group, or made an admin, who is not in the workspace is invited first. Null where there is nothing to do first.
+ */
+function firstDo(policy: Policy, r: Refusal | undefined, op: PolicyOp, me: string | null): string | null {
+  if (r === 'notMember' && op.t === 'grant' && policy.role(op.who) === null) return op.who === me ? 'You need to be in the workspace first.' : 'They need to be invited to the workspace first.';
+  return null;
+}
+
+/**
+ * Why a change asked for now would have no effect, so it was not made (0937: tried before it is made): as the line for
+ * a change that did not count says it, of now rather than of then.
+ */
+export function notCountedWords(r: Refusal | undefined, op: PolicyOp, names: Map<string, string>, me: string | null): string {
+  const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
+  if (r === 'notMember' && (op.t === 'grant' || op.t === 'revoke')) {
+    return op.who === me ? 'That would have no effect: you aren’t in the workspace.' : `That would have no effect: ${name(op.who)} isn’t in the workspace. Invite them first.`;
+  }
+  const why = refusedWhy(r, op, me, me, name).replace(/ at the time$/, '');
+  return `That would have no effect: ${why}.`;
+}
 
 /** A join made again (0923): a grant of its place to whoever joined, said as what it gives them. */
 function joinAgain(group: string, who: string): string {
@@ -73,7 +104,7 @@ function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
     case 'join': return !!by && (op.role === 'server' ? policy.isServer(by) : has(by, op.group, op.role) || (isChangers(op.group) && op.role === 'member' && policy.isAdmin(by)));
     case 'grant': return has(op.who, op.group, op.role);
     case 'revoke': return policy.role(op.who, op.group) === null;
-    case 'unlink': return !!policy.unlinked?.has(op.link);
+    case 'unlink': return policy.unlinks(op.link, op.group);
     case 'drop': return policy.out.keys.has(op.key);
     default: return false;
   }
@@ -102,6 +133,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     case 'sealed': return 'sealed the workspace';
     case 'sealed-refs': return 'switched the workspace to sealed refs';
     case 'owner-reads': return op.on ? 'made the owner read everything, as the workspace’s rule' : 'let the owner read only what names them';
+    case 'private-sealed': return op.on ? 'sealed the private files' : 'stopped sealing new private files';
     case 'drop': return 'removed a computer';
     case 'unlink': return 'revoked an invite link';
     case 'admit': return 'let someone in by an invite link';
@@ -109,7 +141,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
   }
 }
 
-/** Why a change was refused where it fell in the one order (0504), after "but it didn’t go through:", in plain words (0923). */
+/** Why a change was refused where it fell in the one order (0504), after "but it had no effect:", in plain words (0923, 0937). */
 function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null, me: string | null, name: (id: string | null) => string): string {
   const maker = name(lostBy);
   const was = (n: string) => (n === 'you' ? 'were' : 'was');
@@ -126,6 +158,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
         case 'sealed': return 'only the owner can seal the workspace';
         case 'sealed-refs': return 'only the owner can switch the workspace to sealed refs';
         case 'owner-reads': return 'only the owner can say whether the owner reads everything';
+        case 'private-sealed': return 'only the owner can say whether private files are sealed';
         case 'drop': return 'only the owner can remove an admin’s device, or a server';
         case 'grant': case 'revoke': return 'only the owner can make or unmake admins, or take out a server';
         default: return 'only the owner can make that change';
@@ -133,7 +166,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
     case 'wasAdmin': return about === 'you' ? 'you have been an admin, so only the owner, or you yourself, can change that' : `${about ? 'they have' : 'whoever it was about has'} been an admin, so only the owner, or they themselves, can change that`;
     case 'theOwner': return op.t === 'grant' ? 'the owner is always an admin' : op.t === 'revoke' && op.who === lostBy ? 'the owner has to hand on the role before leaving' : 'the owner can’t be taken out';
     case 'alreadyOut': return op.t === 'revoke' && op.who === lostBy ? `${maker} had already left` : `${about ?? 'they'} ${group ? `were already not in ${group}` : 'had already left the workspace'}`;
-    case 'notMember': return `${about ?? 'they'} were not in the workspace`;
+    case 'notMember': return `${about ?? 'they'} weren’t in the workspace at that point`;
     case 'aServer': return 'a server can’t be put in a group';
     case 'unlinked': return 'the invite link had been revoked';
     case 'linkUsed': return 'the invite link was for one person, and had already been used';
@@ -156,6 +189,8 @@ function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | n
   if (refused === 'theOwner' || refused === 'aServer' || refused === 'alreadyDone' || refused === 'badLink' || refused === 'other') return false;
   if (op.t === 'revoke' && !policy.role(op.who, op.group)) return false;
   if (op.t === 'grant' && policy.role(op.who, op.group) === op.role) return false;
+  // Refused as whom it put in was not in the workspace (0937): made again, it would be refused again while they are not.
+  if (refused === 'notMember' && op.t === 'grant' && policy.role(op.who) === null) return false;
   const admin = policy.isAdmin(me);
   switch (op.t) {
     case 'owner': return policy.isOwner(me);

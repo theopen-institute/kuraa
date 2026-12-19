@@ -417,6 +417,9 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(records.filter((r) => r.kind === 'checkpoint' && r.by === aKey && chain.includes(r.subject)).every((r) => chain.indexOf(r.subject) <= chain.indexOf(placedIt[0]!.subject))).toBe(true);
     expect((await a.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
+    // The handover is final (0942): both devices keep it as followed, and a link made since names it.
+    await until(async () => (await idA.handover()) === handover.subject && (await idB.handover()) === handover.subject, 10_000, 'the handover kept as followed on both');
+    expect(decodeLink(await inviteFrom(b)).handover).toBe(handover.subject);
   });
 
   it('which secret counts is which removal counts (0916): the removal carries it, sealed to the devices still in, which open it, and a device out never has it', async () => {

@@ -102,18 +102,24 @@ owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 first) and the records it places after it, in order. Placed are the policy's operations and the revocations of
 keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
 removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
-secret made before someone was taken out never counts over one made after, and no clock decides. Invite links,
-acknowledgements and who is who are not placed: who is who is read first, however it came. A checkpoint's ID is
-the hash of what it says, and it is signed and gossiped as any record.
+secret made before someone was taken out never counts over one made after, and no clock decides. Placed too is
+each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
+identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
+key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
+who are not placed: who is who is read first, however it came. A checkpoint's ID is the hash of what it says; it
+names the signing key it is said with and carries that key's signature
+([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 
 - **The chain is the settled order.** Every device reads, from the records it holds, the longest valid chain of
   checkpoints from the first; of two as long, the one whose first differing checkpoint has the least ID. What
   the chain places is settled: no later change, however old its parents, is put before it. After it comes the
   tail, what is held and not placed yet, parents first then by ID. Holding fewer records never reads another
   order, only a shorter one.
-- **Only the owner's devices write.** A checkpoint counts where its maker's device was the owner's as the policy
-  stood at the end of the checkpoint before it (the first: over its own places), and its signing key was cut by
-  no revocation placed before it. A handover is placed by the old owner's last checkpoint; from the next, the
+- **Only the owner's devices write.** A checkpoint counts where the signing key it names was the owner's as the
+  policy stood at the end of the checkpoint before it (the first: over its own places), cut by no revocation of
+  the owner's own placed before it, nor dropped. Whatever its device says later of the key it signs with changes
+  nothing of it (0940); one from before, naming no key, is read by its device's latest word until the owner's
+  device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
   nothing, counts for nothing; a device not the owner's does not take one from a stranger at all. Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
@@ -123,7 +129,14 @@ the hash of what it says, and it is signed and gossiped as any record.
   in the tail and the next checkpoint places them, and a side continued once beats the least ID alone, so a fork
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
   beside the one that places its revocation: a branch with a checkpoint by a key since revoked loses to one
-  without, whatever its length.
+  without, whatever its length, and whoever else's key says the same checkpoints beside it.
+- **A handover is final** ([0942](../decisions/0942-a-handover-is-final.md)). A handover that counts as the policy
+  stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
+  undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
+  followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
+  so a former owner's chain from before it, however long, is no chain there. The cost: a handover made on a stolen
+  device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
+  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.
@@ -176,9 +189,13 @@ place once it is placed. Going through it, every device does the same:
    why (its maker was no longer an admin, the person it took out was already out, the link was revoked or
    used, …), and listed in Workspace settings' **Health**, for its owner and admins
    ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)), which says it in plain words
-   ([0923](../decisions/0923-health-said-plainly.md)): "You took Bo out, but it didn't go through: they had already
-   left the workspace." Whoever may can **Make it again**: the same change, made now, so it falls after both and
-   counts; a join is made again as a grant of its place, its button saying so ("Let Mateo change things"). Not said at all once what it would have done holds (someone
+   ([0923](../decisions/0923-health-said-plainly.md), [0937](../decisions/0937-a-testers-seventh-round.md)): "You took Bo
+   out on 19 Dec, but it had no effect: they had already left the workspace." Whoever may can **Make it again**: the
+   same change, made now, so it falls after both and counts; a join is made again as a grant of its place, its button
+   saying so ("Let Mateo change things"). It is offered only where it would count, and a change asked for (made again,
+   or any admin's) is judged before it is made, and not made where it would have no effect, so nothing refused is put
+   on record by trying; where something must be done first, the line says what ("They need to be invited to the
+   workspace first."). **Dismiss** takes a line away on that device; the change stays on record. Not said at all once what it would have done holds (someone
    taken out who is out now, a join or grant whose person is in the group now, a link unlinked, a key dropped):
    on record still, but nothing to say, nor to make again
    ([0883](../decisions/0883-a-device-in-already-let-in-by-a-link.md)).

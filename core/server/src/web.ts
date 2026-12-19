@@ -21,12 +21,13 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { HttpError, PUBLISHED_CSP, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, REPORT_MOST, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
+import type { ReportInbox } from './reports.js';
 import { AccountRefused, keepCounting, type Account, type Accounts } from './accounts.js';
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
@@ -69,6 +70,8 @@ export interface WebOptions {
   push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
+  /** Its reports inbox (0936): `/reports`, while whoever runs it takes them (`kuraa server reports on`). */
+  reports?: ReportInbox | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
   given?: GivenWorkspaces | null;
   /** What it sets for its accounts' people (0699), told them with the workspaces given them. */
@@ -95,6 +98,8 @@ const PENDING_MOST = 10_000;
 const MAIL_ASKED_AN_HOUR = 10;
 const MAIL_ALL_AN_HOUR = 1000;
 const HOUR_MS = 60 * 60_000;
+/** Reports (0936) taken from one address in an hour. */
+const REPORTS_AN_HOUR = 20;
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
 function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
@@ -199,6 +204,8 @@ export class Web {
   /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
   private readonly mailAsked = new Map<string, number[]>();
   private mailAskedAll: number[] = [];
+  /** When reports were sent (0936), this last hour, from each address (REPORTS_AN_HOUR). */
+  private readonly reportsSent = new Map<string, number[]>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -537,6 +544,15 @@ export class Web {
     return t.n > TRIES_A_MINUTE;
   }
 
+  /** Whether an address has sent too many reports this hour (REPORTS_AN_HOUR, counted as TRIES_A_MINUTE counts them); counted if not. */
+  private reportsTooOften(req: IncomingMessage): boolean {
+    const now = Date.now();
+    const who = Web.countedAs(this.clientOf(req));
+    const mine = (this.reportsSent.get(who) ?? []).filter((t) => now - t < HOUR_MS);
+    if (mine.length >= REPORTS_AN_HOUR) return true;
+    return !keepCounting(this.reportsSent, who, [...mine, now], (ts) => ts.every((t) => now - t >= HOUR_MS), PENDING_MOST);
+  }
+
   /** Whether passcodes have been asked for too often this hour, from this address or from all; counted if not. */
   private mailTooOften(req: IncomingMessage): boolean {
     const now = Date.now();
@@ -598,6 +614,27 @@ export class Web {
           return notice(res, 429, 'Too many pages asked for', 'Too many requests from here. Wait a minute, and try again.', req.method ?? 'GET');
         }
         return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
+      },
+    },
+    {
+      why: 'Reports of what went wrong (0936), sent by people’s devices sealed to the inbox’s key, while whoever runs the server takes them: its key, and a report kept; no cookie read, paced by a count of its own',
+      anyOrigin: true,
+      is: (path, method) => (path === '/reports/key' && method === 'GET') || (path === '/reports' && method === 'POST'),
+      answer: async (req, res, url) => {
+        const key = await this.o.reports?.key();
+        if (!key) return send(res, 404, { error: 'This server takes no reports' });
+        if (url.pathname === '/reports/key') return send(res, 200, { key });
+        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
+        let sealed: Buffer;
+        try {
+          sealed = await readBytes(req, REPORT_MOST);
+        } catch (e) {
+          return send(res, e instanceof HttpError ? e.status : 400, { error: (e as Error).message });
+        }
+        if (sealed.length < 1200) return send(res, 400, { error: 'Not a report' });
+        const id = await this.o.reports!.keep(sealed);
+        this.o.log?.(`reports: one kept (${id}, ${Math.ceil(sealed.length / 1024)} KiB)`);
+        return send(res, 201, { id });
       },
     },
     {
@@ -1207,6 +1244,19 @@ async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promis
   } finally {
     clearInterval(beat);
   }
+}
+
+/** A body's bytes, of at most `max`: refused (413) before any is read where it says it is more, else as it comes. */
+async function readBytes(req: IncomingMessage, max: number): Promise<Buffer> {
+  if (Number(req.headers['content-length'] ?? 0) > max) throw new HttpError(413, 'Too large');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > max) throw new HttpError(413, 'Too large');
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** A JSON body (the host's readJson, 0831 R4), of at most 256 KiB: `{}` for none, refused as this page refuses. */

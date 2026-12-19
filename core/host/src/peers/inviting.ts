@@ -52,6 +52,8 @@ export interface InvitingContext {
   deviceKey(): Promise<SecretPair>;
   deviceName(): Promise<string>;
   pin(): Promise<string | null>;
+  /** The latest handover this device followed (0942), which a link names; null: none. */
+  handover(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   records(): Promise<MemberRecord[]>;
   who(list: MemberRecord[]): Promise<Who>;
@@ -147,13 +149,15 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom));
+    // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
+    const handover = (granted ? await this.ctx.handover() : null) ?? undefined;
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, handover));
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
-    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}) });
+    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(handover ? { handover } : {}) });
   }
 
   /**
@@ -172,7 +176,7 @@ export class Inviting {
     const signed = (m: Buffer) => crypto.verify(m, Buffer.from(g.signature, 'hex'), Buffer.from(g.granter, 'hex'));
     if (!signed(boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : ''))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
-    if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
+    if (policy.unlinks(l.id, g.group)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
     // Made on a computer removed since (0702, H7, M12): its links close with it.
     if (policy.out.keys.has(g.granter) || policy.out.keys.has(l.issuer.key)) return 'the computer the link was made on was removed';
     const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
@@ -234,7 +238,7 @@ export class Inviting {
   /** Unlink a link in the policy (policy.ts), if this person may (an admin of its group) and it is not already. */
   private async unlink(id: string, key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
-    if (!policy.founded || !(await this.ctx.pin()) || policy.unlinked.has(id)) return;
+    if (!policy.founded || !(await this.ctx.pin())) return;
     const records = await this.ctx.records();
     const signer = key.publicKey.toString('hex');
     // This computer blocked here (0072): its unlink would count for nothing, and be made again at each turn (0138).
@@ -244,7 +248,7 @@ export class Inviting {
     const mine = (await this.links()).find((l) => l.id === id);
     const joined = records.find((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === id)?.op;
     const group = mine?.group ?? (joined?.t === 'join' ? joined.group : WORKSPACE);
-    if (!policy.isAdmin(me, group)) return;
+    if (policy.unlinks(id, group) || !policy.isAdmin(me, group)) return;
     await this.ctx.makePolicy({ t: 'unlink', link: id, group }, key);
   }
 

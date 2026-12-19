@@ -29,10 +29,13 @@ describe('the updates window', () => {
   it('warns of a release that would leave servers behind, Later first, Update Anyway beside it, its notes too (0293)', () => {
     const one = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }], notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
     expect(one).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'warning', notes: 'Release Notes', buttons: [{ choice: 'later', label: 'Later' }, { choice: 'anyway', label: 'Update Anyway' }] });
-    expect(one.detail).toBe('It won’t sync with hub (Notes, 0.19.2) until it is updated. It installs in a week anyway.');
+    expect(one.detail).toBe('It can’t sync with the server hub (Notes): it runs an older Kuraa and doesn’t update itself. Update the server first, or that workspace stops syncing with it. It installs anyway in a week.');
     expect(one.progress).toBeUndefined();
     const two = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }, { server: 'box', workspace: 'Book', release: null }] }, '0.22.0');
-    expect(two.detail).toBe('It won’t sync with hub (Notes, 0.19.2), box (Book) until they are updated. It installs in a week anyway.');
+    expect(two.detail).toBe('It can’t sync with the servers hub (Notes) and box (Book): they run an older Kuraa and don’t update themselves. Update the servers first, or those workspaces stop syncing with them. It installs anyway in a week.');
+    // One server holding several workspaces is named once, with each of them (0937).
+    const same = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }, { server: 'hub', workspace: 'Book', release: '0.19.2' }, { server: 'hub', workspace: 'Misc.', release: '0.19.2' }] }, '0.22.0');
+    expect(same.detail).toBe('It can’t sync with the server hub (Notes, Book and Misc.): it runs an older Kuraa and doesn’t update itself. Update the server first, or those workspaces stop syncing with it. It installs anyway in a week.');
   });
 
   it('says a release not downloaded while the device saves data, Download Now first, its notes too (0389)', () => {

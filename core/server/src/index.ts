@@ -37,8 +37,10 @@ import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
 export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
 export { Web } from './web.js';
+export { ReportInbox, REPORTS_KEPT_DAYS, type ReportKept } from './reports.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
+import { ReportInbox } from './reports.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
@@ -281,6 +283,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
       return keptKey(join(data, 'devices', `${workspace}.json`));
     },
+    // Let go of once its device is out of the workspace (0933): invited back, it joins as a new device, which the
+    // members' firewalls do not refuse.
+    forgetDeviceKey: async (workspace) => {
+      if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
+      await rm(join(data, 'devices', `${workspace}.json`), { force: true });
+    },
     root: join(data, 'workspaces'),
     // Its device in a workspace it joins is called as the server is (0856), from the join's first record on; a
     // workspace it holds already takes the name as it opens (peers' deviceName, above).
@@ -335,6 +343,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
+  // Its reports inbox (0936), off until turned on (`server reports on`, or its settings in the app); where it takes them,
+  // its web side's origin, once that runs: said to its owner and admins, and to its accounts' people where its owner says.
+  const reportInbox = new ReportInbox(join(data, 'reports'), o.log);
+  const reportsAt = async (): Promise<string | null> => (webAt && (await reportInbox.key()) ? webAt : null);
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
@@ -354,6 +366,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     accounts: () => accounts,
     given: () => given,
     forPeople: () => forPeople,
+    reportsAt,
     // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
     heldOf: async (ids) => {
       const want = new Set(ids);
@@ -484,10 +497,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
             .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
         });
         const told = given;
-        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
+        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed(), reportsAt });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      // Its reports inbox (0936): those kept let go of after their days, looked for each hour.
+      setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
+      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };

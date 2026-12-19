@@ -43,7 +43,7 @@ describe('what a server sets for its people (0699)', () => {
     const data = tmp('server');
     const given = new GivenWorkspaces({ file: join(data, 'given.json') });
     const f = new ForPeople({ file: join(data, 'for-people.json'), changed: () => given.changed() });
-    expect(await f.shown()).toEqual({ components: {}, limits: { workspaces: null, bytes: null }, by: null, changed: null });
+    expect(await f.shown()).toEqual({ components: {}, limits: { workspaces: null, bytes: null }, reports: false, by: null, changed: null });
     await expect(f.set({ components: { 'Not An Id': { on: true } } }, ADA)).rejects.toThrow(ForPeopleRefused);
     await expect(f.set({ components: {}, limits: { workspaces: -1 } }, ADA)).rejects.toThrow(ForPeopleRefused);
 
@@ -62,6 +62,21 @@ describe('what a server sets for its people (0699)', () => {
     const again = new ForPeople({ file: join(data, 'for-people.json') });
     expect(await again.shown()).toMatchObject({ limits: { workspaces: 2 } });
     expect(await again.forYou()).not.toHaveProperty('limits');
+  });
+
+  it('their reports sent here (0936): said to them only while it takes reports', async () => {
+    let at: string | null = null;
+    const f = new ForPeople({ file: join(tmp('server'), 'for-people.json'), reportsAt: async () => at });
+    await f.set({ components: {}, reports: true }, ADA);
+    expect((await f.shown()).reports).toBe(true);
+    expect(await f.forYou()).toEqual({ components: {} });
+    at = 'https://kuraa.example.org';
+    expect(await f.forYou()).toEqual({ components: {}, reportsTo: 'https://kuraa.example.org' });
+    // An app from before says nothing of it: left as it was.
+    await f.set({ components: {} }, ADA);
+    expect((await f.shown()).reports).toBe(true);
+    await f.set({ components: {}, reports: false }, ADA);
+    expect(await f.forYou()).toEqual({ components: {} });
   });
 
   it('refuses a workspace past the limits, counted over those kept for that person', async () => {

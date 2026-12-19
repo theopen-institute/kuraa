@@ -3,6 +3,9 @@
 // words. The rest of the app's own words (its menus, its dialogs) are the shell's:
 // src-tauri/src/strings.rs. British spelling.
 
+/** Names as words: "Ada", "Ada and Bo", "Ada, Bo and Cy". */
+const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 export const D = {
   updates: {
     title: 'Updates',
@@ -16,10 +19,15 @@ export const D = {
     readyDetail: 'Restart now, or it installs when Kuraa next starts.',
     /** A release held for servers it would leave behind (0293). */
     held: (version: string) => `Kuraa ${version} is out.`,
-    heldDetail: (servers: string, many: boolean) =>
-      `It won’t sync with ${servers} until ${many ? 'they are' : 'it is'} updated. It installs in a week anyway.`,
-    /** A server, as the warning names it: hub (Notes, 0.19.2). */
-    server: (name: string, workspace: string, release: string | null) => `${name} (${workspace}${release ? `, ${release}` : ''})`,
+    /** Each server once, by its name, with the workspaces it holds here (0937): "the server kuraa.example.org (Notes and Book)". */
+    heldDetail: (servers: readonly { server: string; workspace: string }[]) => {
+      const by = new Map<string, string[]>();
+      for (const s of servers) if (!by.get(s.server)?.includes(s.workspace)) by.set(s.server, [...(by.get(s.server) ?? []), s.workspace]);
+      const named = list([...by].map(([server, ws]) => `${server} (${list(ws)})`));
+      return by.size > 1
+        ? `It can’t sync with the servers ${named}: they run an older Kuraa and don’t update themselves. Update the servers first, or those workspaces stop syncing with them. It installs anyway in a week.`
+        : `It can’t sync with the server ${named}: it runs an older Kuraa and doesn’t update itself. Update the server first, or ${[...by.values()][0]!.length > 1 ? 'those workspaces stop' : 'that workspace stops'} syncing with it. It installs anyway in a week.`;
+    },
     anyway: 'Update Anyway',
     /** A release not downloaded on its own while the device saves data (0389). */
     waitingDetail: 'Not downloaded yet, to save data on this network.',

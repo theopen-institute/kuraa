@@ -291,6 +291,7 @@ export class PeerNode {
       relays: () => this.transport.net.named(),
       sealed: () => !!this.membership.access.policy?.sealed,
       sealedRefs: () => !!this.membership.access.policy?.sealedRefs,
+      someSealed: () => !!this.membership.access.policy?.someSealed,
       sealedSaid: () => this.history.sealedSaid(),
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),

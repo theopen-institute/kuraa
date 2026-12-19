@@ -393,7 +393,8 @@ export class ServerPart implements ServerRole {
   /**
    * A server's copies of workspaces it is out of (0112), let go of: taken out by
    * its owner, or its key blocked. It holds every space; invited back, it copies
-   * the workspace afresh (join), so keeping a copy would gain nothing.
+   * the workspace afresh (join), so keeping a copy would gain nothing; and its
+   * device key there with it (0933), as that device is out.
    */
   async sweep(now = Date.now()): Promise<void> {
     const keep = this.o.keepRemovedMs ?? 7 * 24 * 3600_000;
@@ -426,8 +427,12 @@ export class ServerPart implements ServerRole {
       }
       // Blocked: at once. Taken out: once kept long enough, and still out (looked at again just now).
       if (out === 'blocked' || (removedAt && now - Date.parse(removedAt) >= keep)) {
+        const workspace = await this.workspaceOf(e);
         await this.hub.remove(e.id);
         await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
+        // Its device key there too (0933): that device is out, refused by every member before its hello; invited back, it
+        // joins as a new one.
+        if (workspace) await this.hub.forgetDeviceKey(workspace).catch((err: Error) => this.hub.log(`[${e.id}] could not let go of its device key: ${err.message}`));
         this.hub.log(`[${e.id}] ${out === 'blocked' ? 'its key blocked in' : 'taken out of'} ${e.name} by its owner: its copy here deleted`);
         if (this.removals.delete(e.id)) changed = true;
       }

@@ -60,7 +60,7 @@ export class FoundedAgainHere extends HttpError {
 
 /** What joining and copying are given of the hub. */
 export interface HubJoinsPort {
-  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'peers'>;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'forgetDeviceKey' | 'peers'>;
   /** What kind of hub (hub-profile.ts): a server's joins by links for a server, and makes nothing of its own. */
   readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
@@ -215,7 +215,9 @@ export class HubJoins {
           }
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
-        // joined again (as the same device: deviceKeyFor).
+        // joined again: as the same device (deviceKeyFor) where that one is not out, as a join cut short; as a new one
+        // where it is (0933), as every member's firewall refuses the device out before its hello, as a removed copy's
+        // on a computer (0730).
         if (this.p.profile.isServer) {
           await this.p.opened();
           const held = await this.p.nodes.heldWorkspace(workspace);
@@ -223,10 +225,12 @@ export class HubJoins {
             const peers = this.p.table.hostOf(held.id)?.host.peers;
             const { policy, me } = peers ? await peers.node.policy() : { policy: null, me: null };
             if (policy?.isServer(me)) return { held: this.p.list().find((w) => w.id === held.id)! };
-            this.p.log(`[${held.id}] held, but no longer in: joined again`);
+            const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
+            this.p.log(`[${held.id}] held, but no longer in: joined again${out ? ', as a new device (its device here is out)' : ''}`);
             await this.p.table.closeHost(held.id).catch(() => undefined);
             await this.p.table.drop(held.id);
             await rm(held.dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+            if (out) await this.p.o.forgetDeviceKey?.(workspace);
           }
         }
         const id = this.p.freeId('Shared workspace');

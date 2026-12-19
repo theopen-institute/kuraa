@@ -77,16 +77,18 @@ export function genesisStateOf(p: Policy): GenesisState {
     owner: p.owner ?? '',
     groups: [...p.groups].map(([g, m]) => [g, [...m].sort(byFirst)] as [string, [string, 'admin' | 'member'][]]).sort(byFirst),
     perms: [...p.perms].sort(byFirst),
-    spaces: [...p.spaces].map(([id, s]) => [id, { audience: [...s.audience].sort(), by: s.by, ...(p.sealed && s.agreed ? { agreed: [...s.agreed].sort() } : {}) }] as [string, GenesisState['spaces'][number][1]]).sort(byFirst),
+    spaces: [...p.spaces].map(([id, s]) => [id, { audience: [...s.audience].sort(), by: s.by, ...(p.sealed && s.agreed ? { agreed: [...s.agreed].sort() } : {}), ...(!p.sealed && s.sealed ? { sealed: true as const } : {}) }] as [string, GenesisState['spaces'][number][1]]).sort(byFirst),
     servers: [...p.servers].sort(),
     dropped: [...p.out.keys].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
     cutoffs: [...p.out.people].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
     takenOut: [...p.out.people].filter(([, c]) => c.why === 'takenOut').map(([k]) => k).sort(),
     publications: [...p.publications.values()].map((x) => ({ ...x })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     unpublished: [...p.unpublished].sort(),
-    ...(p.sealed ? { sealed: true as const } : {}),
+    // Unsealed by its owner's choice (0914): said again, so the carry leaves it (0778).
+    ...(p.sealed ? { sealed: true as const } : p.unsealed ? { sealed: false as const } : {}),
     ...(p.sealed && p.ownerReads ? { ownerReads: true as const } : {}),
     ...(p.sealed && p.sealedRefs ? { sealedRefs: true as const } : {}),
+    ...(p.privateSealed ? { privateSealed: true as const } : {}),
   };
 }
 
@@ -108,12 +110,16 @@ export function foundedState(old: Policy, person: string, swap: string | null): 
   state.spaces = [...old.spaces].sort(byFirst).map(([id, s]) => {
     const audience = named(s.audience);
     const agreed = old.sealed ? (s.agreed ?? s.audience).filter((x) => x !== swap && !(newOwner && x === 'owner')).sort() : audience;
-    return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}) }];
+    // Sealed on its own (0938): founded again, it stays so.
+    return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}), ...(!old.sealed && s.sealed ? { sealed: true as const } : {}) }];
   });
   if (old.sealed) state.sealed = true;
+  // Unsealed by its owner's choice (0914): founded again, it stays so.
+  else if (old.unsealed) state.sealed = false;
   if (old.sealed && old.ownerReads) state.ownerReads = true;
   // Carried as it was (0868): a workspace founded again is not switched to the other way.
   if (old.sealed && old.sealedRefs) state.sealedRefs = true;
+  if (old.privateSealed) state.privateSealed = true;
   return state;
 }
 

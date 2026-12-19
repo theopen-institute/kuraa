@@ -250,6 +250,11 @@ export const accountAskMessage = (server: string, email: string, what: string, a
 export const serverInfoMessage = (origin: string, key: string, at: string) => Buffer.from(serverInfoText(origin, key, at));
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
+/**
+ * What a signing key signs to say a checkpoint (0940): the checkpoint, by its ID, which covers what it places and the
+ * one before it, in its workspace. Whose the checkpoint is: the key's person's, whatever its device says it signs with later.
+ */
+export const checkpointMessage = (workspace: string, id: string) => Buffer.from(signedText('kuraa-checkpoint', workspace, id));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key));
 
@@ -286,6 +291,17 @@ export function recordKey(r: MemberRecord): string {
   return `s:${r.sig}`;
 }
 
+/**
+ * An identity's claim on a signing key (0939), as a checkpoint places it: the claim, not the statement that makes it,
+ * as a later statement of the same key by the same identity replaces the one before in the store (saidLater).
+ */
+export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject'>): string => `c:${r.person}${r.subject}`;
+
+/** The identity and the signing key a claim's key names (claimKey); null: no claim's key. */
+export function claimOf(key: string): { person: string; key: string } | null {
+  return /^c:[0-9a-f]{128}$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66) } : null;
+}
+
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
 export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
@@ -303,8 +319,11 @@ const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
 export const MOST_PLACED = 500;
-/** A record's key as a checkpoint places it (recordKey): an operation by its hash, another record by its signature. */
-const placedKey = z.string().regex(/^[ps]:[0-9a-f]{64,128}$/);
+/**
+ * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
+ * identity's claim on a signing key by the two (claimKey, 0939).
+ */
+const placedKey = z.string().regex(/^(?:[ps]:[0-9a-f]{64,128}|c:[0-9a-f]{128})$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.
@@ -328,7 +347,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED) }),
+  // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).
@@ -385,6 +405,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
+  if (kind === 'checkpoint' && rec.signer !== undefined && !proven(checkpointMessage(rec.workspace, rec.subject), rec.signer)) return null;
   return rec;
 }
 

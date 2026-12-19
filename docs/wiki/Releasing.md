@@ -128,7 +128,8 @@ it; a scenario not as promised is a question for the peer layer, its report in t
 **The policy read again** ([0929](../decisions/0929-the-policy-read-checked.md)). Before a candidate whose changes reach
 how the policy is read (`core/host/src/peers/`: who.ts, judging.ts, policyOrder.ts, checkpoints.ts, kel.ts, records.ts),
 `pnpm exec tsx dev/scripts/policy-replay.ts --against v0.2.0` (the last release) reads every workspace on this Mac with
-both and says where they differ, exiting 1: the owner, who is in, in what role, which operations count. A difference
+both and says where they differ, exiting 1: the owner, who is in, in what role, which operations count, how many
+checkpoints the chain holds and how many records wait to be placed. A difference
 is one the release means, said in its notes, or a bug. A server's or a phone's workspace: copy its `config` and
 `kuraa/records.json` into a folder of their own, and name the folder.
 

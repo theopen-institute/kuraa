@@ -43,7 +43,7 @@ export interface SelfContext {
   branchTips(): Promise<string[]>;
   /** Whether this device holds the workspace yet: not while it joins or copies it (NodeOptions.joining, copying). */
   holdsWorkspace(): boolean;
-  /** A workspace made here founded unsealed (NodeOptions.unsealed: your settings' store, a test's). */
+  /** A workspace made here founded unsealed (NodeOptions.unsealed: its owner's choice, 0914, or a test's). */
   unsealed(): boolean;
   /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
   sealedRefs(): boolean;

@@ -13,9 +13,12 @@ import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
 import backupXwingNamed from '../src/carries/backup-xwing-named.js';
 import checkpointFromBase from '../src/carries/checkpoint-from-base.js';
+import checkpointsSigned from '../src/carries/checkpoints-signed.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import gitHelperGone from '../src/carries/git-helper-gone.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
+import { firstState, type GenesisState } from '../src/peers/policyOps.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
 import { movingOrder } from '../src/peers/policyOrder.js';
@@ -207,7 +210,7 @@ describe('each carry in the list', () => {
 
   // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
   it('workspace-sealed: a new workspace sealed from its start; an older one sealed by its owner alone; twice, nothing made', async () => {
-    const made = async (o: { unsealed?: boolean }) => {
+    const made = async (o: { unsealed?: boolean; before?: boolean }) => {
       const dir = folder();
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
@@ -216,7 +219,9 @@ describe('each carry in the list', () => {
       const adaKey = crypto.keyPair();
       await id.signsWith(adaKey);
       await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-      await id.ensureGenesis(ada.id, adaKey, true, o);
+      // `before`: a start that says nothing of sealing, as one from before 0778 carried over (0915).
+      if (o.before) await (id as unknown as { making: { found(person: string, key: typeof adaKey, state: GenesisState): Promise<string> } }).making.found(ada.id, adaKey, firstState(ada.id));
+      else await id.ensureGenesis(ada.id, adaKey, true, o);
       return { dir, id, adaKey };
     };
     // Made now: sealed in its start, with nothing for the carry to do.
@@ -224,9 +229,16 @@ describe('each carry in the list', () => {
     expect((await fresh.id.policy()).sealed).toBe(true);
     expect(await fresh.id.maySeal(fresh.adaKey)).toBe(false);
 
+    // Made unsealed by its owner's choice (0914): its start says so, and the carry leaves it; their word seals it.
+    const chosen = await made({ unsealed: true });
+    expect(await chosen.id.policy()).toMatchObject({ sealed: false, unsealed: true });
+    expect(await chosen.id.maySeal(chosen.adaKey)).toBe(false);
+    await chosen.id.seal(chosen.adaKey);
+    expect(await chosen.id.policy()).toMatchObject({ sealed: true, unsealed: false });
+
     // Made as before 0778: unsealed, the owner reading everything.
-    const { dir, id, adaKey } = await made({ unsealed: true });
-    expect((await id.policy()).sealed).toBe(false);
+    const { dir, id, adaKey } = await made({ before: true });
+    expect(await id.policy()).toMatchObject({ sealed: false, unsealed: false });
     const ctxAs = (key: ReturnType<typeof crypto.keyPair>, server = false) => ({
       id: 'w', dir, log: () => undefined, server,
       host: { peers: { maySeal: () => id.maySeal(key), seal: () => id.seal(key) } } as unknown as Host,
@@ -298,7 +310,7 @@ describe('each carry in the list', () => {
     await id.adminOp({ t: 'grant', group: 'workspace', who: person('Bo').id, role: 'member' }, adaKey);
     const self = (await id.deviceKey()).publicKey.toString('hex');
     const { lines, log } = logged();
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, mayWrite: () => true, told: async () => undefined, log });
+    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
     const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
     // As before 0903 left it: the base's store, and its order written down, all of it settled but the last operation.
     const order = movingOrder(await id.records(), ws);
@@ -325,6 +337,44 @@ describe('each carry in the list', () => {
     // And the writer goes on from it: the last record placed in the next checkpoint.
     expect(await checkpointing.writeNow()).toMatchObject({ previous: read.chain[0]!.id });
     expect((await id.settled()).tail).toEqual([]);
+    checkpointing.close();
+  });
+
+  it('checkpoints-signed: the chain’s checkpoints from before said again by the owner’s device, signed by its signing key; twice, nothing done; a later `signs` then ends none (0940)', async () => {
+    const dir = folder();
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const state = join(dir, '.git', 'kuraa');
+    const id = new Identity(repositoryAt(dir), state);
+    await id.found();
+    const ada = person('Ada');
+    const adaKey = crypto.keyPair();
+    await id.signsWith(adaKey);
+    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
+    await id.ensureGenesis(ada.id, adaKey, true);
+    const self = (await id.deviceKey()).publicKey.toString('hex');
+    const { lines, log } = logged();
+    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
+    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
+    // As before 0940 wrote them: two checkpoints naming no signing key.
+    for (const who of ['Bo', 'Cy']) {
+      if (who === 'Cy') await id.adminOp({ t: 'grant', group: 'workspace', who: person(who).id, role: 'member' }, adaKey);
+      const said = nextCheckpoint(await id.settled())!;
+      await id.decide('checkpoint', checkpointId(said.previous, said.placed), { placed: said.placed, ...(said.previous ? { previous: said.previous } : {}) });
+    }
+    const chain = (await id.settled()).chain.map((c) => c.id);
+    expect(chain).toHaveLength(2);
+    expect(await carryWorkspace(ctx, [checkpointsSigned as AnyCarry])).toMatchObject([{ id: 'checkpoints-signed', carried: true }]);
+    const signed = (await id.records()).filter((r) => r.kind === 'checkpoint' && r.signer === adaKey.publicKey.toString('hex')).map((r) => r.subject);
+    expect(signed.sort()).toEqual([...chain].sort());
+    expect((await id.settled()).chain.map((c) => c.id)).toEqual(chain);
+    expect(lines.some((l) => l.includes('said again'))).toBe(true);
+    // Again: not needed, nothing made.
+    const records = (await id.records()).length;
+    expect(await carryWorkspace(ctx, [checkpointsSigned as AnyCarry])).toEqual([]);
+    expect((await id.records()).length).toBe(records);
+    // The device says it signs with another key, one no one stated: the chain holds.
+    await id.signsWith(crypto.keyPair());
+    expect((await id.settled()).chain.map((c) => c.id)).toEqual(chain);
     checkpointing.close();
   });
 });

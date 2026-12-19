@@ -57,6 +57,7 @@ import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
+import { HubReports } from './hub-reports.js';
 import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
@@ -103,7 +104,7 @@ import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
-import { heardNewerData } from './peers/versions.js';
+import { heardNewerData, kuraaVersion } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -303,6 +304,16 @@ export class Hub implements HubServed, HubParts {
     this.device = new DeviceSettings({
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
     });
+    this.reports = new HubReports({
+      logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
+      // Your servers that take reports (0936): each asked how it stands (its owner's and admins'), a few seconds at most.
+      places: async () => {
+        const servers = (await this.servers?.list().catch(() => null)) ?? [];
+        const said = await Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => (st.reports ? { name: st.name, to: st.reports } : null), () => null)));
+        return said.filter((p): p is { name: string; to: string } => !!p);
+      },
+      deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
+    });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = this.profile.usesDeviceServices ? this.platform.get('keyStore') : null;
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m), this.platform.serves('keyStore', '1.3'));
@@ -359,6 +370,8 @@ export class Hub implements HubServed, HubParts {
 
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
   readonly device: DeviceSettings;
+  /** Reports of what went wrong (0936, hub-reports.ts): sent when asked, and each day where its person said. */
+  readonly reports: HubReports;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
   private readonly services: DeviceServices;
@@ -662,6 +675,8 @@ export class Hub implements HubServed, HubParts {
       if (!this.newerData) {
         void this.you.start().then(() => {
           this.person.nameIdentity();
+          // Reports (0936): an unexpected stop before this start noted, and the day's report looked for.
+          if (this.profile.owner) void this.reports.start();
           // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
           if (this.profile.asksYourServers) {
             setTimeout(() => {
@@ -917,13 +932,16 @@ export class Hub implements HubServed, HubParts {
       await this.o.server?.prepare(e.dir);
       steps.begin('reading whether it syncs');
       // Made with its sealed work on refs of its own (0868): its peers found it so, whenever syncing starts.
-      const peerOptions = { ...this.peerOptions(), ...(e.sealedRefs ? { sealedRefs: true } : {}) };
+      // Unsealed unless made sealed (0914: sealing is a choice, experimental): its start says so. Read only as it is
+      // founded; and no workspace here is sealed by the carry (0778) any more, its owner's Seal… alone.
+      const chosen = e.sealedRefs ? { sealedRefs: true } : { unsealed: true };
+      const peerOptions = { ...this.peerOptions(), ...chosen };
       const peers = joined ? { ...peerOptions, node: joined } : (await shared(e.dir)) ? peerOptions : undefined;
       steps.begin('starting its host');
       const hostOptions = this.hostOptions();
       const h = await startHost({
         ...hostOptions, dir: e.dir, init, label: e.name,
-        ...(e.sealedRefs && hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, sealedRefs: true } } } : {}),
+        ...(hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, ...chosen } } } : {}),
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
         notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
         // A server's (0099): nothing edits its folders.
@@ -1117,7 +1135,7 @@ export class Hub implements HubServed, HubParts {
    * A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). Handed
    * to `servers` of yours (0442), and backed up to a repository made for it by each of `backups` (0466, `backupOffers`).
    */
-  async create(name: string, servers: readonly string[] = [], backups: readonly string[] = [], progress?: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+  async create(name: string, servers: readonly string[] = [], backups: readonly string[] = [], progress?: string, o: { sealed?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     // Each step said as it begins (joinStatus), so the app can say what it is waiting on: a server, or a site.
     const tell = (step: JoinStatus['step'], from?: string) => {
       if (progress) this.joining.joins.set(progress, { step, slowNetwork: false, ...(from ? { from } : {}) });
@@ -1154,7 +1172,7 @@ export class Hub implements HubServed, HubParts {
     }
   }
 
-  private async createSaying(name: string, servers: readonly string[], backups: readonly string[], tell: (step: JoinStatus['step'], from?: string) => void, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+  private async createSaying(name: string, servers: readonly string[], backups: readonly string[], tell: (step: JoinStatus['step'], from?: string) => void, o: { sealed?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     const made = await this.createNow(name, o);
     // Where your settings are kept (0376): it syncs from the start, so that your other computers can copy it.
     const h = this.yours && this.hosts.get(made.id)?.host;
@@ -1229,7 +1247,7 @@ export class Hub implements HubServed, HubParts {
     return yours && withServerSets(yours, (await this.servers?.setForYou().catch(() => null))?.sets);
   }
 
-  private createNow(name: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace> {
+  private createNow(name: string, o: { sealed?: boolean } = {}): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
     if (this.profile.isServer) return Promise.reject(new HttpError(403, 'A server can’t make workspaces. It keeps those shared with it.'));
     // A server device (0170): a workspace made here would be on the server alone, held by no device of its own.
@@ -1247,7 +1265,8 @@ export class Hub implements HubServed, HubParts {
       await mkdir(dir, { recursive: true });
       await initWorkspace(dir, label);
       await this.places.repositoryBeside(dir);
-      await this.add({ id, name: label, dir, added: new Date().toISOString(), ...(o.sealedRefs ? { sealedRefs: true as const } : {}) });
+      // Unsealed unless asked for sealed (0914); a sealed one on sealed refs (0868), never pack logs.
+      await this.add({ id, name: label, dir, added: new Date().toISOString(), ...(o.sealed ? { sealedRefs: true as const } : {}) });
       return id;
     }).then((id) => this.whenOpen(id));
   }
@@ -1488,6 +1507,7 @@ export class Hub implements HubServed, HubParts {
     error: (id) => this.table.errorOf(id),
     add: (e) => this.table.add(e),
     remove: async (id) => void (await this.remove(id)),
+    forgetDeviceKey: async (workspace) => void (await this.o.forgetDeviceKey?.(workspace)),
     closing: () => this.closing,
     log: (m) => this.log(m),
   };
@@ -1559,6 +1579,7 @@ export class Hub implements HubServed, HubParts {
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     clearInterval(this.accountTimer);
+    await this.reports.stop();
     this.giving.accountServer.stop();
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();

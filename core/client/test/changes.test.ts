@@ -112,3 +112,84 @@ describe('following the change feed', () => {
     expect(sockets).toHaveLength(4);
   });
 });
+
+describe('the page come back to the front (0943)', () => {
+  let page: EventTarget & { hidden: boolean };
+  let win: EventTarget;
+  let follow: typeof followChanges;
+  let BACK_EVENT: string;
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    page = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal('document', page);
+    win = new EventTarget();
+    vi.stubGlobal('window', win);
+    // Each test its own page: the signal listens once, as the module is first used.
+    vi.resetModules();
+    ({ followChanges: follow } = await import('../src/changes.js'));
+    ({ BACK_EVENT } = await import('../src/cameBack.js'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const away = (ms: number) => {
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(ms);
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('comes again at once, not at the end of the wait its tries grew to; and a socket away long, never told it died, is made anew', () => {
+    const sockets: FakeSocket[] = [];
+    const stop = follow(() => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s as unknown as WebSocket;
+    }, { files: () => undefined, ready: () => undefined });
+    sockets[0]!.say({ type: 'ready' });
+
+    // Away a moment: the socket that is open kept.
+    away(3000);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closed).toBe(false);
+
+    // The host gone while the page was hidden, its tries waiting longer each time: back, it tries at once.
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    sockets[0]!.close();
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(40_000);
+      sockets.at(-1)!.close();
+    }
+    const tried = sockets.length;
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(sockets).toHaveLength(tried + 1);
+    sockets.at(-1)!.say({ type: 'ready' });
+
+    // Away long, the socket still saying it is open (a phone's app suspended): let go of, and another made at once.
+    vi.advanceTimersByTime(5000);
+    const open = sockets.at(-1)!;
+    away(20_000);
+    expect(open.closed).toBe(true);
+    expect(sockets.at(-1)).not.toBe(open);
+    expect(sockets.at(-1)!.closed).toBe(false);
+
+    // The app around the page saying its host is back (iOS): the same, once a moment has passed since the last.
+    vi.advanceTimersByTime(5000);
+    const before = sockets.at(-1)!;
+    win.dispatchEvent(new Event(BACK_EVENT));
+    expect(before.closed).toBe(true);
+    expect(sockets.at(-1)!.closed).toBe(false);
+    // Said again at once (the page seen, then the app's word): one socket made, not two.
+    const count = sockets.length;
+    win.dispatchEvent(new Event(BACK_EVENT));
+    expect(sockets).toHaveLength(count);
+
+    stop();
+    away(20_000);
+    expect(sockets).toHaveLength(count);
+  });
+});

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-349 not decided and 451 left for later, in 376 records.
+349 not decided and 452 left for later, in 377 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 105
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -2720,6 +2720,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' Health (0744) in a report: their facts, not only their names.
 - On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
 - The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.
+
+### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
+
+*Later* ([Later](0943-the-page-reconnects-as-it-comes-back.md#later)):
+
+- Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two.
 
 ## How Kuraa is made
 

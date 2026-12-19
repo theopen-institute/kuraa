@@ -10,7 +10,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isThere, readIfThere } from '../base/files.js';
 import { readRecord, type MemberRecord } from '../peers/records.js';
-import { carry } from './carry.js';
+import { carry, type WorkspaceContext } from './carry.js';
 
 const left = async (git: { gitDir(): Promise<string> }) => {
   const state = join(await git.gitDir(), 'kuraa');
@@ -30,18 +30,16 @@ async function readOrder(file: string): Promise<{ settled: number; records: Memb
   }
 }
 
-export default carry({
-  id: 'checkpoint-from-base',
-  record: '0903',
-  version: '0.34.0',
-  until: '0.36',
-  scope: 'workspace',
-  what: 'moving its record of who is in it into a checkpoint',
-  needed: async ({ host }) => {
+/**
+ * The base's order carried into the first checkpoint and the base taken away, in a workspace or in your settings' store
+ * (settings-checkpoint-from-base.ts): what both carries do.
+ */
+export const baseToCheckpoint = {
+  needed: async ({ host }: Pick<WorkspaceContext, 'host'>) => {
     const { store, order } = await left(host.git);
     return isThere(store) || isThere(order);
   },
-  carry: async ({ host, log }) => {
+  carry: async ({ host, log }: Pick<WorkspaceContext, 'host' | 'log'>) => {
     const { store, order } = await left(host.git);
     const read = await readOrder(order);
     // On the owner's device: what the base settled, placed as it was. Elsewhere, or where the base settled nothing, nothing to carry.
@@ -49,4 +47,14 @@ export default carry({
     await rm(store, { recursive: true, force: true });
     await rm(order, { force: true });
   },
+};
+
+export default carry({
+  id: 'checkpoint-from-base',
+  record: '0903',
+  version: '0.34.0',
+  until: '0.36',
+  scope: 'workspace',
+  what: 'the order of changes to who is in it carried from its base into the first checkpoint, and the base taken away',
+  ...baseToCheckpoint,
 });

@@ -337,6 +337,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
+  // Its reports inbox (0933), off until turned on (`server reports on`, or its settings in the app); where it takes them,
+  // its web side's origin, once that runs: said to its owner and admins, and to its accounts' people where its owner says.
+  const reportInbox = new ReportInbox(join(data, 'reports'), o.log);
+  const reportsAt = async (): Promise<string | null> => (webAt && (await reportInbox.key()) ? webAt : null);
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
@@ -356,6 +360,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     accounts: () => accounts,
     given: () => given,
     forPeople: () => forPeople,
+    reportsAt,
     // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
     heldOf: async (ids) => {
       const want = new Set(ids);
@@ -486,13 +491,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
             .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
         });
         const told = given;
-        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
+        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed(), reportsAt });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      // Its reports inbox (0933), off until turned on: those kept let go of after their days, looked for each hour.
-      const reports = new ReportInbox(join(data, 'reports'), o.log);
-      setInterval(() => void reports.sweep().catch(() => undefined), 60 * 60_000).unref();
-      site = new Web({ accounts, given, forPeople, push: relay, reports, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      // Its reports inbox (0933): those kept let go of after their days, looked for each hour.
+      setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
+      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };

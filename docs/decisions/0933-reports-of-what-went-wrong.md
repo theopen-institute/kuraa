@@ -37,8 +37,22 @@ page's console was kept nowhere. Bugs were found from logs (0744's 1,300 records
    makes its key in `<data>/reports/`. Its web side then answers `GET /reports/key` and takes `POST /reports` (at most
    16 MB, 20 an hour from an address), keeping each as it came for 30 days (2,000 at most). `kuraa server reports` lists
    them, `kuraa server reports <id>` writes one out to read, `remove <id>` lets one go, `off` takes no more.
-7. The hub's routes (`POST /hub/api/report`, `/hub/api/report/file`) are its owner's, as the device's logs are: a
+7. The hub's routes (`POST /hub/api/report`, `/hub/api/report/file`, `GET /hub/api/report/places`) are its owner's, as the device's logs are: a
    browser signed in to a server device has neither, nor the card.
+
+8. **Turned on from the app too** (asked by the owner the same day: *"configuring the server is good"*): its owner's
+   server settings (Settings › Servers › the server) have **Take reports**, in effect at once, not at a restart, and
+   only where it has a web side. It is the inbox's own state (its key's `takes`), never kept in `settings.json`.
+9. **Servers say where they take reports**: the answer a server gives its people's devices (`people`, 0699) carries its
+   web side's address while it takes them, so *Send to* is a choice: *Nowhere*, each of your servers that takes reports,
+   or *Other server…*, an address typed.
+10. **A server can send its account people's reports to itself** (0699's *For people*, *Send their reports here*,
+    shown where it takes reports): their apps then send there while they named no other (`reportsTo` laid under their
+    own, as 0699's sets are).
+11. **Read by the developer, and by Claude, over SSH**, not in the app (the owner: *"No need to read reports inside the
+    app. I just need Claude to access them via a clear process."*): `ssh <server> kuraa server reports` lists them,
+    `ssh <server> kuraa server reports <id>` writes one out; the steps are in the wiki's Running a server, *Reading
+    reports*.
 
 ## Why so
 
@@ -55,7 +69,6 @@ All steps built.
 
 ## Later
 
-- A server naming its own inbox, so an organization's people send to its admins without typing an address.
 - The workspaces' Health (0744) in a report: their facts, not only their names.
 - On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
 - The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.

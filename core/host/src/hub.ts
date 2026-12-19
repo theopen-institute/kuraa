@@ -304,7 +304,13 @@ export class Hub implements HubServed, HubParts {
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
     });
     this.reports = new HubReports({
-      logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.you,
+      logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
+      // Your servers that take reports (0933): each asked how it stands (its owner's and admins'), a few seconds at most.
+      places: async () => {
+        const servers = (await this.servers?.list().catch(() => null)) ?? [];
+        const said = await Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => (st.reports ? { name: st.name, to: st.reports } : null), () => null)));
+        return said.filter((p): p is { name: string; to: string } => !!p);
+      },
       deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
     });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.

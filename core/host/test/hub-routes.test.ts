@@ -57,6 +57,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['PUT', '/hub/api/device-slots', 'owner'],
   ['POST', '/hub/api/report', 'owner'],
   ['POST', '/hub/api/report/file', 'owner'],
+  ['GET', '/hub/api/report/places', 'owner'],
   ['POST', '/hub/api/workspaces/open', ['owner', 'add']],
   ['POST', '/hub/api/workspaces/repository', ['owner', 'add']],
   ['GET', '/hub/api/folders', 'owner'],

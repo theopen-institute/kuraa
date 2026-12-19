@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// Settings › You › Reports (0933): where reports of what went wrong are sent (a server that takes them), whether one is
-// sent each day and after a crash, and Send a report… Both settings are yours, on every device of yours (your settings,
-// 0205). Shown where this device runs its hub, whose logs a report holds.
-import { onMounted, ref, useId } from 'vue';
+// Settings › You › Reports (0933): where reports of what went wrong are sent, chosen among your servers that take them
+// (each said so as it was asked how it stands), or another server's address; whether one is sent each day and after a
+// crash; and Send a report… Both settings are yours, on every device of yours (your settings, 0205); where you chose
+// none, the server keeping your identity may name itself (0699). Shown where this device runs its hub, whose logs a
+// report holds.
+import { computed, onMounted, ref, useId } from 'vue';
 import type { HubApi } from './hubApi.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
@@ -11,18 +13,46 @@ import SendReportDialog from './SendReportDialog.vue';
 const props = defineProps<{ hub: HubApi }>();
 const id = useId();
 
-/** Your settings as known: null until read, or where this hub keeps none (the dialog still saves a report as a file). */
+/** Your settings as known: false until read, or where this hub keeps none (the dialog still saves a report as a file). */
 const known = ref(false);
+/** Where yours go now: your own choice, else the server keeping your identity's; '' for nowhere. */
 const to = ref('');
 const daily = ref(false);
+/** Your servers that take reports, as each said (asked of them: a few seconds). */
+const places = ref<{ name: string; to: string }[]>([]);
+/** Another server's address being typed. */
+const other = ref(false);
+const typed = ref('');
 const error = ref('');
 const sending = ref(false);
+
+const OTHER = '\u0000other';
+const hostOf = (origin: string) => origin.replace(/^https?:\/\//, '');
 
 onMounted(async () => {
   const you = await props.hub.yourSettings.you().catch(() => null);
   known.value = !!you;
   to.value = you?.reportsTo ?? '';
   daily.value = you?.reportsDaily === true;
+  const where = await props.hub.thisDevice.reportPlaces().catch(() => null);
+  if (!where) return;
+  places.value = where.places;
+  // Named by the server keeping your identity, where you named none.
+  if (!to.value && where.to) to.value = where.to;
+});
+
+/** The choices: nowhere, your servers that take reports, where yours go now if it is none of those, another address. */
+const choices = computed(() => {
+  const now = to.value.trim();
+  const listed = places.value.map((p) => ({ value: p.to, label: p.name }));
+  const same = (a: string, b: string) => hostOf(a).replace(/\/$/, '') === hostOf(b).replace(/\/$/, '');
+  const elsewhere = now && !listed.some((p) => same(p.value, now)) ? [{ value: now, label: hostOf(now) }] : [];
+  return [{ value: '', label: S.reports.nowhereChoice }, ...listed, ...elsewhere, { value: OTHER, label: S.reports.otherChoice }];
+});
+const chosen = computed(() => {
+  if (other.value) return OTHER;
+  const now = to.value.trim();
+  return choices.value.find((c) => c.value !== OTHER && hostOf(c.value).replace(/\/$/, '') === hostOf(now).replace(/\/$/, ''))?.value ?? now;
 });
 
 /** Whether a server's address looks like one (the hub says more as it sends). */
@@ -36,11 +66,22 @@ async function change(c: { reportsTo?: string; reportsDaily?: boolean }): Promis
   }
   try {
     const now = await props.hub.yourSettings.changeYou(c);
-    to.value = now.reportsTo ?? '';
+    if (now.reportsTo !== undefined) to.value = now.reportsTo;
     daily.value = now.reportsDaily === true;
+    other.value = false;
   } catch (e) {
     error.value = S.reports.failed((e as Error).message);
   }
+}
+
+function choose(value: string): void {
+  if (value === OTHER) {
+    other.value = true;
+    typed.value = '';
+    return;
+  }
+  other.value = false;
+  void change({ reportsTo: value });
 }
 </script>
 
@@ -52,16 +93,20 @@ async function change(c: { reportsTo?: string; reportsDaily?: boolean }): Promis
         <div class="field-head">
           <label :for="`${id}-to`">{{ S.reports.to }}</label>
         </div>
+        <select :id="`${id}-to`" :value="chosen" data-testid="reports-to" @change="choose(($event.target as HTMLSelectElement).value)">
+          <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
         <input
-          :id="`${id}-to`"
-          v-model="to"
+          v-if="other"
+          v-model="typed"
           autocomplete="off"
           spellcheck="false"
           maxlength="300"
+          :aria-label="S.reports.otherChoice"
           :placeholder="S.reports.toPlaceholder"
-          data-testid="reports-to"
-          @change="change({ reportsTo: to.trim() })"
-          @keydown.enter.prevent="change({ reportsTo: to.trim() })"
+          data-testid="reports-other"
+          @change="change({ reportsTo: typed.trim() })"
+          @keydown.enter.prevent="change({ reportsTo: typed.trim() })"
         >
       </div>
       <label class="check">

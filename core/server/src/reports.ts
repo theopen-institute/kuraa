@@ -7,7 +7,7 @@
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { absent, openReport, readBytesIfThere, readIfThere, writeAtomic, unpackReport, writePrivate, xwingMake, xwingPublicOf, type Report } from '@kuraa-writer/host';
+import { absent, openReport, readBytesIfThere, readIfThere, readIfThereSync, writeAtomic, unpackReport, writePrivate, xwingMake, xwingPublicOf, type Report } from '@kuraa-writer/host';
 
 /** How long a report is kept. */
 export const REPORTS_KEPT_DAYS = 30;
@@ -57,6 +57,16 @@ export class ReportInbox {
   async off(): Promise<void> {
     const had = await this.kept();
     if (had) await writePrivate(this.keyFile, `${JSON.stringify({ ...had, takes: false } satisfies KeyFile)}\n`);
+  }
+
+  /** Whether reports are taken now, read at once (its settings shown to the app). */
+  takesSync(): boolean {
+    try {
+      const v = JSON.parse(readIfThereSync(this.keyFile) ?? '{}') as Partial<KeyFile>;
+      return v.takes === true;
+    } catch {
+      return false;
+    }
   }
 
   /** The key reports are sealed to, hex, while they are taken; else null. */

@@ -78,6 +78,8 @@ export const HUB_DEVICE = {
    * sealed and sent to where your settings say: where, and the id it was kept by. 400 with why where it was not sent.
    */
   sendReport: coreRoute({ method: 'POST', path: '/hub/api/report', body: wire<ReportAsked>(), reply: wire<{ to: string; id: string }>() }),
+  /** Where reports may go (0933): your servers that take them, and where yours go now (null: nowhere). */
+  reportPlaces: coreRoute({ method: 'GET', path: '/hub/api/report/places', reply: wire<{ places: { name: string; to: string }[]; to: string | null }>() }),
   /** The same report as JSON, not sealed (0933): for its person to read, save and send as they choose. */
   reportFile: coreRoute({ method: 'POST', path: '/hub/api/report/file', body: wire<ReportAsked>(), reply: BYTES }),
 } as const;

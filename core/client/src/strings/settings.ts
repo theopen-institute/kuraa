@@ -307,6 +307,8 @@ export const settingsStrings = {
     to: 'Send to',
     toPlaceholder: 'kuraa.example.org',
     toWrong: 'Give a server’s address, such as kuraa.example.org.',
+    nowhereChoice: 'Nowhere',
+    otherChoice: 'Other server…',
     daily: 'Send one each day, and after a crash',
     open: 'Send a report…',
     title: 'Send a report',

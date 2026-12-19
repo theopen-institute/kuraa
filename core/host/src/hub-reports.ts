@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type Report, type ReportWhy } from './reports.js';
-import type { YouKeeper } from './youStore.js';
+import type { YouSettings } from './you.js';
 import type { HubWorkspace } from './hub-types.js';
 
 /** How often the hub looks whether the day's report is due, and how long after its start it looks first. */
@@ -24,8 +24,10 @@ export interface HubReportsPort {
   readonly stops: boolean;
   /** Whose hub this is (their identity's file): what the hub keeps of its reports is beside it. */
   readonly personFile: string;
-  /** Your settings' keeper, where the hub keeps one. */
-  you(): YouKeeper | null;
+  /** Your settings, with what the server keeping your identity sets for you (0699: where reports go); null where none are kept. */
+  you(): Promise<YouSettings | null>;
+  /** Your servers that take reports (0933), as each said just now: by name, and where. */
+  places(): Promise<ReportPlace[]>;
   deviceName(): Promise<string>;
   list(): HubWorkspace[];
   version(): string | null;
@@ -39,6 +41,12 @@ export interface HubReportsPort {
 interface Kept {
   running?: boolean;
   sent?: number;
+}
+
+/** A server of yours that takes reports (0933): its name, and where they go. */
+export interface ReportPlace {
+  name: string;
+  to: string;
 }
 
 /** What a report is asked with: its person's words and what their page's console said. */
@@ -99,7 +107,7 @@ export class HubReports {
 
   /** Your settings for reports: where they go (its origin, or null) and whether they are sent by themselves. */
   private async settings(): Promise<{ to: string | null; daily: boolean }> {
-    const you = await this.p.you()?.read().catch(() => null);
+    const you = await this.p.you().catch(() => null);
     return { to: reportsOrigin(you?.reportsTo ?? ''), daily: you?.reportsDaily === true };
   }
 
@@ -144,6 +152,12 @@ export class HubReports {
     const { id } = await sendReport(to, await packReport(await this.make('asked', asked)), this.p.fetch);
     this.p.log(`reports: a report sent to ${new URL(to).host} (${id})`);
     return { to: new URL(to).host, id };
+  }
+
+  /** Where reports may go (0933): your servers that take them, and where they go now (your setting, or your account server's). */
+  async whereTo(): Promise<{ places: ReportPlace[]; to: string | null }> {
+    const [places, s] = await Promise.all([this.p.places().catch(() => []), this.settings()]);
+    return { places, to: s.to };
   }
 
   /** A report as JSON, not sealed, for its person to read, save and send as they choose. */

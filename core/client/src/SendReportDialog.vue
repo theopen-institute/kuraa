@@ -25,6 +25,8 @@ const sent = ref<{ to: string; id: string } | null>(null);
 
 onMounted(async () => {
   to.value = (await props.hub.yourSettings.you().catch(() => null))?.reportsTo?.trim() ?? '';
+  // Where none is yours, the server keeping your identity may name itself (0699).
+  if (!to.value) to.value = (await props.hub.thisDevice.reportPlaces().catch(() => null))?.to ?? '';
 });
 
 const asked = () => ({ ...(what.value.trim() ? { what: what.value.trim() } : {}), console: pageConsole() });

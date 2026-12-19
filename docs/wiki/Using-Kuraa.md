@@ -23,8 +23,9 @@ Touch ID or your Mac's password, Face ID or the passcode, Windows Hello; nothing
 so copy your identity and paste it when something asks for it, as a device without the key does,
 [0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
 access code. **Reports**, where this device runs its host ([0933](../decisions/0933-reports-of-what-went-wrong.md)):
-*Send to*, a server's address that takes reports (its owner turned that on: `kuraa server reports on`), yours on every
-device of yours; *Send one each day, and after a crash*, off unless turned on; and **Send a report…**, also in the Help
+*Send to*, *Nowhere*, one of your servers that takes reports (its owner turned that on), or *Other server…*, an
+address typed; yours on every device of yours, and where you chose none, the server keeping your identity's where it
+sends its people's there; *Send one each day, and after a crash*, off unless turned on; and **Send a report…**, also in the Help
 menu: *What happened?* (optional), then **Send**, which gives a code to name in an issue, or **Save as file…**, the report
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
 the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never

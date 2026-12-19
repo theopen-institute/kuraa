@@ -106,7 +106,7 @@ export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
   readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
   /** Reports of what went wrong (0933, hub-reports.ts): one sent, or given as a file. */
-  readonly reports: Pick<HubReports, 'send' | 'asFile'>;
+  readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
@@ -417,6 +417,7 @@ const deviceRoutes: HubRoute[] = [
       throw e;
     }
   }),
+  served(HUB_DEVICE.reportPlaces, 'owner', async ({ parts }) => parts.reports.whereTo()),
   served(HUB_DEVICE.reportFile, 'owner', async ({ parts, body: read, res }) => {
     const bytes = await parts.reports.asFile(await read(REPORT_ASKED));
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
@@ -711,6 +712,7 @@ const serverRoutes: HubRoute[] = [
     const b = await c.body(body({
       components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
+      reports: z.boolean().optional(),
     }));
     return { forPeople: await servers.setForPeople(c.params.key, b) };
   }),

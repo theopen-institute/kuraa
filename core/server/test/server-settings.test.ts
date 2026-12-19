@@ -126,6 +126,20 @@ describe('server settings (0638)', () => {
     await expect(flagged.change({ deviceMemory: 1024 }, ada)).rejects.toThrow(/command line/);
   });
 
+  it('reports taken (0933): on and off at once, never pending a restart; refused without a web side', async () => {
+    const data = tmp('reports');
+    const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
+    expect(s.shown().reports).toBe(false);
+    const on = await s.change({ reports: true }, ada);
+    expect(on.reports).toBe(true);
+    expect(on.pending).not.toContain('reports');
+    expect(readServerSettings(data).settings).not.toHaveProperty('reports');
+    expect(new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true }).shown().reports).toBe(true);
+    expect((await s.change({ reports: false }, ada)).reports).toBe(false);
+    const headless = new ServerSettingsFile({ data: tmp('reports-headless'), fixed: [], applied: {}, web: false, released: true });
+    await expect(headless.change({ reports: true }, ada)).rejects.toThrow(/web side/);
+  });
+
   it('a test mail: refused without a mail server, or to no address; said why where the mail server is not reached', async () => {
     const data = tmp('mail');
     const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: false });

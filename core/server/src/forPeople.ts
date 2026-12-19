@@ -16,6 +16,8 @@ type ForPeopleShown = ServerForPeopleShown;
 /** What each person's app is told: the components alone (the limits are the server's to keep). */
 export interface SetForYou {
   components: Record<string, ComponentSet>;
+  /** Where their reports go (0933): this server's web side, where its owner said so and it takes them. */
+  reportsTo?: string;
 }
 
 interface Kept extends ForPeopleShown {
@@ -40,7 +42,7 @@ export class ForPeople {
   /** The last hand-over checked: each checked once those before it are counted. */
   private turn: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void; /** Changed: its people's apps told. */ changed?: () => void }) {}
+  constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void; /** Changed: its people's apps told. */ changed?: () => void; /** Where it takes reports (0933): its web side, while it does; else null. */ reportsAt?: () => Promise<string | null> }) {}
 
   private load(): Promise<Kept> {
     this.kept ??= (async () => {
@@ -62,20 +64,24 @@ export class ForPeople {
   /** As its owner and admins are shown it. */
   async shown(): Promise<ForPeopleShown> {
     const { keptFor: _k, ...rest } = await this.load();
-    return rest;
+    return { ...rest, reports: rest.reports === true };
   }
 
   /** As each of its people's apps is told it. */
   async forYou(): Promise<SetForYou> {
-    return { components: (await this.load()).components };
+    const k = await this.load();
+    const at = k.reports ? await this.o.reportsAt?.().catch(() => null) : null;
+    return { components: k.components, ...(at ? { reportsTo: at } : {}) };
   }
 
   /** Changed by its owner: the components and limits given replace those before, whole. */
-  async set(r: { components?: unknown; limits?: unknown }, by: ServerPerson): Promise<ForPeopleShown> {
+  async set(r: { components?: unknown; limits?: unknown; reports?: unknown }, by: ServerPerson): Promise<ForPeopleShown> {
     const components = ForPeople.components(r.components);
     const limits = ForPeople.limits(r.limits);
     const k = await this.load();
     Object.assign(k, { components, limits, by: { id: by.id, name: by.name.slice(0, 200) }, changed: this.o.now?.() ?? Date.now() });
+    // Its people's reports sent here (0933): as before where an app from before says nothing of it.
+    if (typeof r.reports === 'boolean') k.reports = r.reports;
     await this.save();
     this.o.changed?.();
     this.o.log?.(`for people: what it sets for its people changed by ${by.name} (${Object.keys(components).length} component(s)${limits.workspaces !== null ? `, ${limits.workspaces} workspace(s) each` : ''}${limits.bytes !== null ? `, ${limits.bytes} bytes each` : ''})`);

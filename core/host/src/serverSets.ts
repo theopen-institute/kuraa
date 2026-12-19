@@ -4,10 +4,13 @@
 // over them as it draws them (features.ts, chosenOn), so what it writes back of your choices is yours alone.
 import type { ComponentSet } from './peers/serverAdd.js';
 import type { YouSettings } from './you.js';
+import { reportsOrigin } from './reports.js';
 
 /** What a server sets for you, as it said it. */
 export interface SetForYou {
   components: Record<string, ComponentSet>;
+  /** Where your reports go unless you say (0933): the server's own web side. */
+  reportsTo?: string;
 }
 
 /** The most components a server's word names, as kept here. */
@@ -17,13 +20,15 @@ const MOST = 500;
 export function setsOf(v: unknown): SetForYou | null {
   const c = (v as { components?: unknown } | null)?.components;
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const said = (v as { reportsTo?: unknown }).reportsTo;
+  const reportsTo = typeof said === 'string' ? reportsOrigin(said) : null;
   const out: Record<string, ComponentSet> = {};
   for (const [id, x] of Object.entries(c as Record<string, unknown>).slice(0, MOST)) {
     const s = x as Partial<ComponentSet> | null;
     if (id.length > 100 || !s || typeof s.on !== 'boolean') continue;
     out[id] = { on: s.on, fixed: s.fixed === true };
   }
-  return { components: out };
+  return { components: out, ...(reportsTo ? { reportsTo } : {}) };
 }
 
 /**
@@ -31,6 +36,8 @@ export function setsOf(v: unknown): SetForYou | null {
  * switches and exceptions for it set aside); one it sets at first, so where you never switched it.
  */
 export function withServerSets(settings: YouSettings, sets: SetForYou | null | undefined): YouSettings {
+  // Where your reports go (0933): the server's, where you named none.
+  if (sets?.reportsTo && !settings.reportsTo?.trim()) settings = { ...settings, reportsTo: sets.reportsTo };
   const components = Object.entries(sets?.components ?? {});
   if (!components.length) return settings;
   const personFeatures = { ...settings.personFeatures };

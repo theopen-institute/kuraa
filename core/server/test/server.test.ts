@@ -483,7 +483,7 @@ describe('a server, run from its folder (0099)', () => {
     const s = await server(data);
     const res = await fetch(`${s.hub.url}/hub/api/workspaces`, { method: 'POST', headers: { authorization: `Bearer ${s.hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name: 'Mine' }) });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toMatch(/makes none of its own/);
+    expect(((await res.json()) as { error: string }).error).toMatch(/can’t make workspaces/);
   });
 
   it('is headless: no app, nothing of what it holds over HTTP but its list, no rooms; its workspaces’ hosts not reachable with its code', async () => {

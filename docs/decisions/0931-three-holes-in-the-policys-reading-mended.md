@@ -75,7 +75,15 @@ On this Mac's workspaces, read with this and with main: no difference.
 - A checkpoint that names its signing key and is signed by it (finding 6). *Done in
   [0934](0934-a-checkpoint-is-its-signing-keys.md).*
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their
-  handover count for nothing. The owner's to settle.
+  handover count for nothing. The owner's to settle. *Found since (2026-12-19): that rule does not hold (the giver's
+  chain places a handover of its own, to an identity they made, and the two branches are alike). Each device
+  remembering the handover it followed, and reading only chains that place it, would; the owner agreed to it. But
+  there is a shorter way back, which no chain is needed for: the giver's identity revokes the key that signed the
+  handover, by a device of theirs, as having seen the genesis alone (0708), and the handover counts for nothing
+  wherever it was placed. That is what takes back a stolen device's handover, and the records do not tell the two
+  apart. Not built until the owner settles which a handover is: final, a stolen owner's device then mended only by
+  claiming the workspace again (0753); or the giver's to take back, as now. Both said as tests that fail
+  (`policy-holes.test.ts`).*
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's
   *Later*). The owner's to settle, for the operations from before 0.34 that name no one. *Done in
   [0933](0933-a-keys-first-claim-stands.md): the owner chose the checkpoints placing each claim, the first standing,

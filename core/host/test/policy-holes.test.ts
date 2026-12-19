@@ -104,6 +104,25 @@ describe('holes still open (0931, Later)', () => {
     expect(w.policy().owner).toBe(bo.id);
   });
 
+  // The giver's own way back: their identity revokes the key that signed the handover, passed on by another of
+  // their devices as having seen the genesis alone, and the handover is cut as unseen (0708). The records
+  // cannot tell this from an owner undoing what a stolen device did.
+  it.fails('a handover is final: the giver revoking the key that signed it, as having seen the genesis alone, does not make them owner again', () => {
+    const w = workspace();
+    const phone = device();
+    const bo = person();
+    const bos = device();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    w.op(member(bo), w.laptop);
+    w.settle(w.laptop);
+    w.op({ t: 'owner', who: bo.id }, w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), bos);
+    w.settle(bos);
+    expect(w.policy().owner).toBe(bo.id);
+    w.records.push(signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.laptop.signing), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(w.laptop.signing)), w.ada.key, 'identity'), policyHeads: [w.genesis.id], at: at() }, phone.device));
+    expect(w.policy().owner).toBe(bo.id);
+  });
 });
 
 describe('junk and the limits (0935)', () => {

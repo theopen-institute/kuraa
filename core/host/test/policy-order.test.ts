@@ -7,7 +7,9 @@ import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Me
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { movingOrder, policyOf } from '../src/peers/policyOrder.js';
+import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
+import { recordKey } from '../src/peers/records.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -108,6 +110,40 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
       expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
       expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
     });
+  });
+
+  it('settles nothing from a revocation naming an operation not held yet, and places it after that operation once it comes (0.34.2)', () => {
+    // Ada's phone let Bo in; her laptop saw it and revoked the phone. This device has the revocation, not Bo's grant:
+    // placed first and settled there, it would cut the grant its maker had seen, for good, once the grant came.
+    const h = history([member(bo.id), phone]);
+    const r = revoke(phone, ada, [h.ops[1]!.id]);
+    const before = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r], WS, h.ops[0]!.id);
+    expect(before.tail.map(recordKey)).toEqual([recordKey(h.records[0]!), recordKey(r)]);
+    expect(before.settles).toBe(1);
+    expect(before.tailWaitsFor).toBe(h.ops[1]!.id);
+    expect(nextCheckpoint(before)!.placed).toEqual([recordKey(h.records[0]!)]);
+    const after = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r, h.records[1]!], WS, h.ops[0]!.id);
+    expect(after.tail.map(recordKey)).toEqual([...h.records, r].map(recordKey));
+    expect(after.settles).toBe(3);
+    expect(policyOf(after.order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+  });
+
+  it('reads the chain by the order’s own judge: a revoked device’s handover placed after its revocation hands nothing over (0.34.2)', () => {
+    // Ada's phone, revoked (the revocation passed on by Bo's device, so its place alone cuts), then hands the
+    // workspace to Bo. The chain's judge of its own counted that, the order's does not: the chain read Bo as the owner
+    // while the order, and the device writing the checkpoints, read Ada.
+    const boDevice = device();
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+    const toBo = makeOp(WS, member(bo.id), [genesis.id], laptop.signing);
+    const handover = makeOp(WS, { t: 'owner', who: bo.id }, [toBo.id], phone.signing);
+    const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: ada.id, personKey: hex(ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), ada.key, 'identity'), policyHeads: [toBo.id] }, boDevice.device);
+    const ops = [record(genesis, laptop.device), record(toBo, laptop.device), revoked, record(handover, phone.device)];
+    const placed = ops.map(recordKey);
+    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, laptop.device);
+    const read = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo'), ...ops, c1], WS, genesis.id);
+    expect(read.chain.map((c) => c.id)).toEqual([c1.subject]);
+    expect(read.owner).toBe(ada.id);
+    expect(policyOf(read.order, WS).owner).toBe(ada.id);
   });
 
   it('puts each record in once, who is who first, operations parents first', () => {

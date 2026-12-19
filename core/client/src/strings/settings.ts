@@ -316,6 +316,12 @@ export const settingsStrings = {
     notCarried: message('Kuraa couldn’t finish updating this workspace for this version: {what} ({why}). It tries again each time the workspace opens.', 'what', 'why'),
     /** 0868, step 6: a whole sealed copy that does not hold the whole history, another's or this device's own. */
     sealedRefused: message('{name}’s device sent its history with a part missing ({why}, at {at}), so this device stopped taking it in. Your files here are fine; {name}’s device has to repair its history before it can send it again.', 'name', 'at', 'why'),
+    /** 0.34.2: the same changes read differently since an update (reading.ts). */
+    rereadPeople: message('Since Kuraa was updated ({at}), this device reads who is in this workspace differently from the same changes: {change}. If that looks wrong, tell the owner.', 'at', 'change'),
+    rereadIn: message('{names} now in', 'names'),
+    rereadOut: message('{names} now out', 'names'),
+    rereadRole: message('{names} in another role', 'names'),
+    rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.', 'at', 'count'),
     sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Changes made through a server in the last 30 days. A server acts for the people who use Kuraa on it: if one of these was not really theirs, undo it in People and block that server.',

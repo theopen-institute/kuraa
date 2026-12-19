@@ -67,7 +67,7 @@ export function latestBy(kind: RecordKind, by: string, list: MemberRecord[]): Me
 }
 
 /** The latest record of a kind each device made about itself, by device, in the order the devices first appear. */
-export function latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, MemberRecord> {
+export function latestEach(kind: RecordKind, list: readonly MemberRecord[]): Map<string, MemberRecord> {
   const best = new Map<string, MemberRecord>();
   for (const r of list) {
     if (r.kind !== kind) continue;

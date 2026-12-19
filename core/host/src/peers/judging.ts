@@ -5,7 +5,7 @@
 // policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import { everyoneSpace, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
 import { boundGrantMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
 
@@ -48,8 +48,13 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
   const ops: PolicyEntry[] = [];
   const seen = new Set<string>();
+  const passedOver = new Map<string, PassedOver>();
   for (const e of order) {
-    if (e.op.t === 'genesis' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
+    if (e.op.t === 'genesis' || seen.has(e.id)) continue;
+    if (!e.parents.length || !e.parents.every((p) => anc.has(p))) {
+      passedOver.set(e.id, 'parents');
+      continue;
+    }
     seen.add(e.id);
     const at = ops.length + 1;
     const bits = new Uint32Array((at >>> 5) + 1);
@@ -80,11 +85,20 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   for (const e of ops) {
     const op = e.op;
     const who = ctx.personOf(e.signer, e) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
-    if (!who) continue;
-    if (!opCounts(ctx.cutKey?.(e.signer, e), e.id, (h) => anc.get(h))) continue;
+    if (!who) {
+      passedOver.set(e.id, 'maker');
+      continue;
+    }
+    if (!opCounts(ctx.cutKey?.(e.signer, e), e.id, (h) => anc.get(h))) {
+      passedOver.set(e.id, 'cut');
+      continue;
+    }
     if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
       const n = (shares.get(who) ?? 0) + 1;
-      if (n > SHARE_MOST || others >= OPERATIONS_MOST) continue;
+      if (n > SHARE_MOST || others >= OPERATIONS_MOST) {
+        passedOver.set(e.id, 'share');
+        continue;
+      }
       shares.set(who, n);
       others++;
     }
@@ -120,7 +134,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   }
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
   });

@@ -59,7 +59,7 @@ import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders }
 import { HELD_ID } from './deleted-files.js';
 import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
-import { workspaceHealth } from './health.js';
+import { rereadNamed, workspaceHealth } from './health.js';
 
 /** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
 export interface HostServed {
@@ -904,7 +904,7 @@ const peerRoutes: Route[] = [
     return workspaceHealth({
       dir: host.dir,
       repo: host.git,
-      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused() } : null,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), reread: () => rereadNamed(id) } : null,
       facts: host.device.pastVersions,
       fetched: host.pastVersions.fetched,
     });

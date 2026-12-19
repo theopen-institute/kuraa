@@ -206,6 +206,15 @@ export function permissionPaths(path: string): string[] {
   return at < 0 ? above : [...above.slice(0, at + 1), doc, ...above.slice(at + 1)];
 }
 
+/**
+ * Why an operation in the order was passed over without being judged (judging.ts, evaluateInOrder): its parents not all
+ * before it (`parents`); signed by a key that is no one's, as the statement it names says (`maker`); by a key whose word
+ * had ended where it fell (`cut`); past its maker's share (`share`, 0702, H6). Unlike a clash, nothing a person did
+ * wrong: what a reading of the rules makes of the records, so a change in it after an update is what Health asks about
+ * (0.34.0 passed over App Testing's first admits as `cut`, silently).
+ */
+export type PassedOver = 'parents' | 'maker' | 'cut' | 'share';
+
 /** What a Policy is made of. */
 export interface PolicyParts {
   /** Each group's people and groups, by role. */
@@ -241,6 +250,8 @@ export interface PolicyParts {
   judged?: string[];
   /** Operations that counted (changing something or not). */
   counted?: Set<string>;
+  /** Operations passed over before they were judged, and why (PassedOver). */
+  passedOver?: Map<string, PassedOver>;
   /** Invite links unlinked: they let no one in. */
   unlinked?: Set<string>;
   /** The workspace it is of: what private paths are hashed with. */
@@ -274,6 +285,7 @@ export class Policy {
   readonly owner: string | null;
   readonly judged: string[];
   readonly counted: Set<string>;
+  readonly passedOver: Map<string, PassedOver>;
   readonly unlinked: Set<string>;
   readonly workspace: string;
   readonly servers: Set<string>;
@@ -304,6 +316,7 @@ export class Policy {
     this.spaces = p.spaces ?? new Map();
     this.owner = p.owner ?? null;
     this.judged = p.judged ?? [];
+    this.passedOver = p.passedOver ?? new Map();
     this.counted = p.counted ?? new Set(p.applied);
     this.unlinked = p.unlinked ?? new Set();
     this.workspace = p.workspace ?? '';

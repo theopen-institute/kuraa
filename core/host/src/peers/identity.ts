@@ -35,6 +35,7 @@ import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recor
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import { recordOrder, type SettledRecords } from './policyOrder.js';
+import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
@@ -122,11 +123,14 @@ export class Identity {
   private readonly making: PolicyMaking;
   /** The records of people's keys made here (keyRecords.ts). */
   private readonly keyRecords: KeyRecords;
+  /** How the policy was last read here, and from which records (reading.ts): the same records read differently, kept. */
+  private readonly readings: Readings;
 
   /** `person`: whose device this is, by their identity's file (0479): their key store keeps its device key (0696). */
   constructor(private readonly git: Repository, private readonly stateDir: string, private readonly person?: string) {
     this.settings = new WorkspaceConfig(git, stateDir, person);
     this.store = new RecordStore(stateDir);
+    this.readings = new Readings(stateDir);
     this.inviting = new Inviting({
       git,
       stateDir,
@@ -871,6 +875,10 @@ export class Identity {
     }
     const policy = Promise.resolve().then(() => policyInOrder(this.orderOf(records, ws?.id ?? '', pin).order, ws?.id ?? '', pin));
     this.policyMemo = { key, asked, policy };
+    // Kept as read, and said where the same records read differently before (an update: reading.ts); never in its way.
+    void policy.then((p) => this.readings.note(key, p)).then((r) => {
+      if (r) this.log?.(`peers: the same records read differently since ${r.from ?? 'the last run'} (now ${r.to ?? 'not a release'}): ${r.joined.length} in, ${r.left.length} out, ${r.roles.length} in another role; ${r.counts} operations count that did not, ${r.countsNoMore} no longer`);
+    }).catch(() => undefined);
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
     });
@@ -894,6 +902,11 @@ export class Identity {
   }
 
   private orderMemo: { key: string; value: SettledRecords } | null = null;
+
+  /** The same records last read differently here, while it is said (reading.ts): for Health. */
+  async reread(): Promise<Reread | null> {
+    return this.readings.reread();
+  }
 
   /** How far the policy's order has settled here (0903): the chain read, what it places, and what waits to be placed. */
   async settled(): Promise<SettledRecords> {

@@ -162,4 +162,13 @@ describe('a workspace’s health', () => {
     ]);
     expect(lines[0]!.text).toContain('the tree 1234 is not here');
   });
+
+  it('says the same changes read differently since an update: who is in by name, else how many count otherwise (0.34.2)', () => {
+    const reread = { at: NOW, from: '0.34.1', to: '0.34.2', joined: ['Mateo', 'Sam'], left: ['Archana'], roles: [], counts: 3, countsNoMore: 1 };
+    const people = healthLines(facts({ counted: { ...counted(), reread } }), NOW).find((l) => l.text.includes('Since Kuraa was updated'))!;
+    expect(people).toMatchObject({ level: 'delayed', where: 'people' });
+    expect(people.text).toContain('Mateo and Sam now in; Archana now out');
+    const ops = healthLines(facts({ counted: { ...counted(), reread: { ...reread, joined: [], left: [] } } }), NOW).find((l) => l.text.includes('Since Kuraa was updated'))!;
+    expect(ops.text).toContain('4 changes to who may do what');
+  });
 });

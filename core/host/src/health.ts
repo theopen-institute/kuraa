@@ -4,6 +4,7 @@
 // written, how many); its history's versions (since when, lately, by whom); its
 // folder's files by kind, and the largest; what was carried in it to this version (0754). Facts alone: what is wrong among them is the page's to say, as the sync
 // light's warnings are (syncTrouble.ts). Read as asked, never kept.
+import type { Reread } from './peers/reading.js';
 import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import type { MemberRecord, RecordKind } from './peers/records.js';
@@ -81,6 +82,20 @@ export interface WorkspaceHealth {
   fromServers?: FromServer[];
   /** Whole sealed packs refused as not holding the whole history (0868, step 6); none where it has no sealed refs. */
   sealedRefused?: SealedRefused[];
+  /** The same records last read differently here (reading.ts), by an update: who is in, what counts; the people by name. */
+  reread?: RereadHealth | null;
+}
+
+/** A reread as Health says it: the people by name (their identities' where no name is known). */
+export interface RereadHealth { at: number; from: string | null; to: string | null; joined: string[]; left: string[]; roles: string[]; counts: number; countsNoMore: number }
+
+/** The last reread (Identity.reread), its people by name as the records have them now. */
+export async function rereadNamed(id: { reread(): Promise<Reread | null>; people(): Promise<{ key: string; name: string }[]> }): Promise<RereadHealth | null> {
+  const r = await id.reread();
+  if (!r) return null;
+  const names = new Map((await id.people()).map((p) => [p.key, p.name]));
+  const named = (ids: string[]) => ids.map((w) => names.get(w) || `${w.slice(0, 8)}…`);
+  return { ...r, joined: named(r.joined), left: named(r.left), roles: named(r.roles) };
 }
 
 /** A whole sealed pack refused (0868, step 6): whose (this device's own: not written), why, when. */
@@ -231,7 +246,7 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and their order, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]>; reread?: () => Promise<RereadHealth | null> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -240,7 +255,7 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused, reread] = await Promise.all([
     p ? Promise.all([p.records(), p.settled()]).then(([all, settled]) => recordsHealth(all, settled, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
@@ -248,6 +263,7 @@ export async function workspaceHealth(o: {
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
     p?.fromServers ? p.fromServers(now - FROM_SERVERS_DAYS * DAY_MS).catch(() => []) : [],
     p?.sealedRefused ? p.sealedRefused().catch(() => []) : [],
+    p?.reread ? p.reread().catch(() => null) : null,
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, reread };
 }

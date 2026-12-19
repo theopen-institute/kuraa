@@ -4,6 +4,10 @@ area: editor
 ---
 # 0436 · Others in a document, quietly: a monogram in the margin, a caret only while they type
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0920](0920-a-testers-sixth-round.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-06): *"I'd like less intrusive collaboration indicators. Right now, the constant display
 > of a cursor with a name flag is distracting. In Notion, when another user is in the room, their cursor position is
 > indicated by a subtle monograph/avatar icon in the left margin, on the line they occupy. Their cursor only appears

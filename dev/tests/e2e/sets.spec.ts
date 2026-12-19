@@ -55,7 +55,7 @@ const fromMenu = async (page: Page, target: Locator, testid: string) => {
 const rowsIn = (page: Page) => async () =>
   (await page.locator('[data-testid^="set-row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 
-test('Create document set… on ＋’s menu: a new folder by name, a set, shown as its list; a name taken refused', async ({ page }) => {
+test('Create document set… on ＋’s menu: a new folder by name, a set, shown as its list; a name taken asked again', async ({ page }) => {
   const folder = `reading-${Date.now().toString(36)}`;
   expect((await doc(`taken-${folder}/a.md`, '# A\n')).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
@@ -69,10 +69,13 @@ test('Create document set… on ＋’s menu: a new folder by name, a set, shown
   await expect(page.getByTestId('set-title')).toHaveText(folder);
   await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toBe('');
-  // Never a folder that is there already (0571): it stays as it was.
+  // Never a folder that is there already (0571): it stays as it was, the name asked again in the dialog.
   await create(`taken-${folder}`);
-  await expect(page.getByTestId('notice')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask').locator('input')).toHaveValue(`taken-${folder}`);
   expect(readIn(`taken-${folder}/.kuraa-set.yml`)).toBe('');
+  await page.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('ask')).toHaveCount(0);
 });
 
 test('a folder as a document set: columns chosen, boxes checked, documents added, a filter and a sort', async ({ page }) => {

@@ -5,6 +5,10 @@ changes: [0008, 0396, 0653]
 ---
 # 0891 · A tester's fifth round: what is typed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0920](0920-a-testers-sixth-round.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18), from a tester's fifth round (0890 has its quick ones); built.** The
 round's reports of the editor changing or losing what was typed, and two cues that did not do what a writer expects.
 

@@ -64,7 +64,7 @@ test('a folder made a section: a heading, what is in it at its indent, folded by
   expect(readIn(`${soc}/9699/one.md`)).toContain('First.');
 });
 
-test('Create section… on ＋’s menu: a new folder by name, a section at once; a name taken refused', async ({ page }) => {
+test('Create section… on ＋’s menu: a new folder by name, a section at once; a name taken asked again', async ({ page }) => {
   const folder = `geo-${Date.now().toString(36)}`;
   expect((await doc(`taken-${folder}/a.md`, '# A\n')).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
@@ -78,9 +78,15 @@ test('Create section… on ＋’s menu: a new folder by name, a section at once
   await create(folder);
   await expect(page.getByTestId(`mark:section:${folder}`)).toBeVisible();
   await expect.poll(() => readIn(`${folder}/.kuraa-section.yml`)).toContain('section: true');
+  // A name taken asked again in the dialog, the name kept (a tester: the warning stayed after the dialog had gone).
   await create(`taken-${folder}`);
-  await expect(page.getByTestId('notice')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask')).toContainText(`There is a folder called taken-${folder} already`);
+  await expect(page.getByTestId('ask').locator('input')).toHaveValue(`taken-${folder}`);
+  await expect(page.getByTestId('notice')).toHaveCount(0);
   expect(readIn(`taken-${folder}/.kuraa-section.yml`)).toBe('');
+  await page.getByTestId('ask').locator('input').fill(`${folder}-2`);
+  await page.getByTestId('ask').getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByTestId(`mark:section:${folder}-2`)).toBeVisible();
 });
 
 test('a section renamed keeps its place among those beside it', async ({ page }) => {

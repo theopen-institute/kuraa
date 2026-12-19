@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 336 not decided and 430 left for later, in 364 records.
+335 not decided and 431 left for later, in 364 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -19,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 82
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 59
+- [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2457,6 +2458,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A tag followed instead of a branch, and a version chosen from the repository's tags.
 - Told without opening Settings: an update offered said where the person will see it, and checked for in the background.
 - The `kuraa` command: adding, checking and updating components, for a server with no page open on it.
+
+### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
+
+*Later* ([Later](0926-the-kits-from-kuraas-source.md#later)):
+
+- The packed kits attached to each GitHub release, so that an author needs no clone: the same files, made by the release.
+- Publishing to npm, as 0196 step 3 has it, when the owner says.
 
 ## The desktop and phone apps
 

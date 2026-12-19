@@ -56,7 +56,9 @@ The kits' packages (`@kuraa-writer/feature-kit`, `format-kit`, `run-kit`) are ve
 release takes its next minor, and its next major where a point's major went up or a point went. `node
 dev/scripts/kit-versions.mjs` says what each would be released at. A major is refused until the repository's peer
 ranges of the kit take it: set them, and the kit's version, on the candidate. text-type, feature-ui and
-component-test carry no point and are versioned by hand. Nothing is published to npm yet.
+component-test carry no point and are versioned by hand. Nothing is published to npm yet: until it is, an author
+packs them from a clone at a release's tag with `pnpm kits --out <folder>` and installs the files
+([0926](../decisions/0926-the-kits-from-kuraas-source.md)), at the versions a release sets.
 
 The kits are held to the last release's ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7):
 before it makes the release commit, `pnpm release` compares the commit's `contracts/compat/declarations/` with the last

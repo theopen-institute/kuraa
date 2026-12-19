@@ -239,7 +239,8 @@ made and checked ([0886](../decisions/0886-how-kuraa-is-made-under-dev.md)):
   component from elsewhere, `feature-example`: [0884](../decisions/0884-the-fixtures-among-the-tests.md)).
 - **`dev/tools/`**: what a component's author starts from, builds and tests with, never in Kuraa itself: the template
   for a new component (`component-template`), `component-test` (published, with its command `kuraa-component`) and its
-  fakes (`component-fakes`, published inside it).
+  fakes (`component-fakes`, published inside it). `pnpm kits [--out <folder>]` builds and packs every package an
+  author installs, as npm would serve them, into `dist/kits/` ([0926](../decisions/0926-the-kits-from-kuraas-source.md)).
 - **`dev/patches/`**: pnpm's patches to dependencies (`pnpm patch-commit` writes there).
 
 Package names do not change with their folders (`@kuraa-writer/host` is in `core/host`).

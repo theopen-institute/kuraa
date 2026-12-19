@@ -22,6 +22,7 @@
     "english": "tsx dev/scripts/english-pack.ts",
     "schemas": "tsx dev/scripts/json-schemas.ts",
     "compat": "tsx dev/scripts/compat.ts",
+    "kits": "node dev/scripts/kits.mjs",
     "try": "tsx dev/scripts/try.ts",
     "edge": "node dev/scripts/edge.mjs",
     "edge:ios": "node dev/scripts/edge-ios.mjs",

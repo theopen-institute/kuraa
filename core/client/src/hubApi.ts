@@ -52,9 +52,9 @@ export class HubApi extends HostApi {
    * backed up to a repository made by each of `backups` (0466), each said made or why not.
    */
   /** `progress`: an id to ask how it is going by (joinStatus), step by step, until it is made. */
-  /** `sealedRefs` (0868): its sealed work carried on refs of its own, experimental. */
-  async create(name: string, servers: string[] = [], backups: string[] = [], progress?: string, o: { sealedRefs?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
-    const r = await this.call(HUB_WORKSPACES.add, { body: { kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}), ...(o.sealedRefs ? { sealedRefs: true } : {}) } });
+  /** `sealed` (0914): made sealed (experimental), on sealed refs (0868); unsealed otherwise. */
+  async create(name: string, servers: string[] = [], backups: string[] = [], progress?: string, o: { sealed?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+    const r = await this.call(HUB_WORKSPACES.add, { body: { kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}), ...(o.sealed ? { sealed: true } : {}) } });
     return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
   }
 
@@ -88,17 +88,23 @@ export class HubApi extends HostApi {
   /**
    * Open a folder of the host's computer as a workspace. One that is not yet a
    * repository is made one only with `init`; without, the answer is what to ask first. A copy of another device's
-   * workspace (0696) is opened only `as` the person chose; without, the answer says what it is.
+   * workspace (0696) is opened only `as` the person chose; without, the answer says what it is. `sealed` (0914): a
+   * copy of your own made sealed; unsealed otherwise.
    */
-  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
+  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim', sealed = false): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
-      return await this.call(HUB_WORKSPACES.openFolder, { body: { path, init, ...(as ? { as } : {}) } });
+      return await this.call(HUB_WORKSPACES.openFolder, { body: { path, init, ...(as ? { as } : {}), ...(sealed ? { sealed } : {}) } });
     } catch (e) {
       const body = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository; copied?: CopiedFolder } | undefined) : undefined;
       if (body?.notRepository) return { notRepository: body.notRepository };
       if (body?.copied) return { copied: body.copied };
       throw e;
     }
+  }
+
+  /** Duplicate… (0914): a workspace's folder copied beside it, the copy a workspace of your own; `sealed`: made sealed. */
+  async duplicate(id: string, sealed = false): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.duplicate, { params: { id }, body: { ...(sealed ? { sealed } : {}) } })).workspace;
   }
 
   /** The folders in a folder of the host's computer (from home, if none is given). */

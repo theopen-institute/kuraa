@@ -283,6 +283,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
       return keptKey(join(data, 'devices', `${workspace}.json`));
     },
+    // Let go of once its device is out of the workspace (0933): invited back, it joins as a new device, which the
+    // members' firewalls do not refuse.
+    forgetDeviceKey: async (workspace) => {
+      if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
+      await rm(join(data, 'devices', `${workspace}.json`), { force: true });
+    },
     root: join(data, 'workspaces'),
     // Its device in a workspace it joins is called as the server is (0856), from the join's first record on; a
     // workspace it holds already takes the name as it opens (peers' deviceName, above).

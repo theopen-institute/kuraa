@@ -868,6 +868,13 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.ownerReads(on));
     return { ownerReads: on };
   }),
+  // Seal… (0914): a workspace founded unsealed by its owner's choice, sealed by their word, for good.
+  served(ACCESS.seal, async ({ host }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+    await allowed(() => peers.sealOnRefs());
+    return { sealed: true as const };
+  }),
   // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
   served(ACCESS.sealedRefs, async ({ host }) => {
     const peers = host.peers;

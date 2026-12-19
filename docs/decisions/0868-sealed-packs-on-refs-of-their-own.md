@@ -225,6 +225,14 @@ tests do not, while the pack logs are still there to fall back on.
    become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
    pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
    `transitions.mjs --due` names it.
+   - **The one way a workspace is made sealed, from 2026-12-19** (the owner, after Stage 3 passed and the workspaces
+     switched had run clean on 0.34: *"we can make sealed refs the default for new workspaces"*; then, with sealing
+     itself made a choice, 0914: *"I don't think we should even offer to make new sealed workspaces with log packs.
+     Sealed refs only option if sealed is picked."*). The box is gone from New workspace…: a workspace made sealed
+     there, a copy or duplicate made sealed, and an unsealed one sealed by Seal… (the `sealed` operation, then the
+     owner's switch, 6) all carry their sealed work on refs of their own. Every release that syncs at all knows the way
+     (0.34's least protocol is past 30). Pack logs stay for the workspaces sealed on them before, until their owner
+     switches them (6) or step 7.
 6. **An existing workspace switched, by its owner.** Asked by the owner (2026-12-17), told that otherwise only new
    workspaces would be tried and the carrying over first run on every workspace at once: *"yes, add the switch to 0868
    and keep going"*. Why: it is step 7's carrying over, for one workspace, while every other one keeps its pack logs to

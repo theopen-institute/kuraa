@@ -1,0 +1,14 @@
+diff --git a/lib/websocket.js b/lib/websocket.js
+index 4369c0fd0108ccbaddad64133f8da514f91227ee..7f89c6f588af5dbbb9bc8a30403c70843106d241 100644
+--- a/lib/websocket.js
++++ b/lib/websocket.js
+@@ -1408,7 +1408,8 @@ function socketOnClose() {
+   ) {
+     const chunk = this.read(this._readableState.length);
+ 
+-    websocket._receiver.write(chunk);
++    // Kuraa (0934): Bare's sockets (streamx) keep no `length`, so this is tried with nothing buffered, and read() is null.
++    if (chunk !== null) websocket._receiver.write(chunk);
+   }
+ 
+   websocket._receiver.end();

@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 339 not decided and 446 left for later, in 368 records.
+338 not decided and 444 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -16,9 +17,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 159
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 111
+- [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 41
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -1742,10 +1743,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
 
-*Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
-
-- A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
-
 ### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
 
 *Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
@@ -2063,7 +2060,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
-### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
 *Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
 
@@ -2302,6 +2299,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
 
 - A name in the invite link itself, so that a joined workspace is named as it is from the start.
+
+### [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) A server taken out joins again as a new device
+
+*Later* ([Later](0933-a-server-taken-out-joins-again-as-a-new-device.md#later)):
+
+- A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same way.
+- A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
 
 ## Components and the core
 

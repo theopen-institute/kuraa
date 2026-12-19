@@ -256,6 +256,9 @@ export const shellStrings = {
     moved: (name: string, path?: string) => (path ? `Moved ${quote(name)} to ${path}.` : `Moved ${quote(name)}.`),
     joined: (name: string) => `Joined ${quote(name)}.`,
     made: (name: string) => `Made ${quote(name)}.`,
+    /** Duplicate… (0914): the copy made and opened. */
+    duplicated: (name: string) => `Made ${quote(name)}. It syncs with no one yet.`,
+    duplicating: (name: string) => `Copying ${quote(name)}…`,
     workspace: 'Workspace',
     workspaces: 'Workspaces',
     files: 'Files',
@@ -316,6 +319,11 @@ export const shellStrings = {
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Renames it for everyone',
+    /** Duplicate… (0914): its folder copied beside it, the copy a workspace of your own. */
+    duplicateWorkspace: 'Duplicate…',
+    duplicateAbout: 'Copies its folder and history into a new workspace of your own. The copy syncs with no one until you invite people.',
+    duplicateAsk: (name: string) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history. It doesn’t sync with this one.`,
+    duplicateButton: 'Duplicate',
     removeWorkspace: 'Remove this device from this workspace…',
     removeWorkspaceAbout: 'This device stops syncing it. Its folder stays unless you tick otherwise. You stay in the workspace.',
     /** For a workspace you are alone in (0545). */

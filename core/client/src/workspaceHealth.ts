@@ -97,6 +97,18 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
   // not written, till the history it was made from is mended.
   for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
+  // The same changes read differently since an update (0.34.2): who is in, or what counts, by how the rules are read now.
+  const reread = f.counted?.reread;
+  if (reread) {
+    const change = [
+      ...(reread.joined.length ? [S.health.rereadIn(listOf(reread.joined))] : []),
+      ...(reread.left.length ? [S.health.rereadOut(listOf(reread.left))] : []),
+      ...(reread.roles.length ? [S.health.rereadRole(listOf(reread.roles))] : []),
+    ];
+    out.push(change.length
+      ? { level: 'delayed', text: S.health.rereadPeople(at(reread.at), change.join('; ')), where: 'people' }
+      : { level: 'delayed', text: S.health.rereadOps(at(reread.at), reread.counts + reread.countsNoMore) });
+  }
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).

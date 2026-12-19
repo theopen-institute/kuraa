@@ -3,9 +3,10 @@
 // yet. Pure: the same records give every device the same order, and the same policy from it (who.ts, policyInOrder).
 import { identitiesOf, personOfKey, policyInOrder, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
-import { linearOrder, type PolicyContext } from './judging.js';
+import { linearOrder } from './judging.js';
 import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
-import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint } from './checkpoints.js';
+import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
+import { latestEach } from './recordIndex.js';
 
 /**
  * The records the order holds: the policy's operations, and who is who as it reads them. TRANSITION(0916, until 0.36):
@@ -49,6 +50,8 @@ export interface SettledRecords {
   tailWaitsFor: string | null;
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends there until it comes. */
   waitingFor: string | null;
+  /** Who owns the workspace at the chain's end (readChain): whose device may write the next checkpoint; none with no chain. */
+  owner: string | null;
 }
 
 /**
@@ -61,17 +64,22 @@ export interface SettledRecords {
  * change that leaves keys behind (a recovery, 0702), and
  * its changes after it, go after the last operation its person's own revocations of those keys had seen, where each of
  * those keys has one, else last (0806): first, it would cut what those keys ever did, a recovered identity's founding
- * and every server and person its old devices let in among it. Each record once. `personOf`: whose a signing key is,
- * for the checkpoints' makers (else worked out from the records); none counts without a `pin`.
+ * and every server and person its old devices let in among it. Each record once. No checkpoint counts without a `pin`.
+ * `judge`: what reads the chain, for a test whose records say no one's (else the records', judgeFor).
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, personOf?: (key: string) => string | null): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = checkpoints.length ? readChain(held, checkpoints, contextFor(mine, workspace, pin, personOf), signingKeysOf(mine)) : { chain: [], placed: [], waitingFor: null };
-  const placedKeys = new Set(read.placed.map(recordKey));
+  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), signingKeyOf(mine)) : { chain: [], owner: null, placed: [], waitingFor: null };
+  return { ...arrange(mine, read.placed), chain: read.chain, owner: read.owner, placed: read.placed, waitingFor: read.waitingFor };
+}
+
+/** The records in the one order, `placed` settled in its order (recordOrder, after reading the chain), and the tail. */
+function arrange(mine: MemberRecord[], placed: MemberRecord[]): Pick<SettledRecords, 'order' | 'tail' | 'settles' | 'tailWaitsFor'> {
+  const placedKeys = new Set(placed.map(recordKey));
   const rest = mine.filter((r) => !placedKeys.has(recordKey(r)));
-  const placedOps = read.placed.filter((r) => r.kind === 'policy');
+  const placedOps = placed.filter((r) => r.kind === 'policy');
   const ops = rest.filter((r) => r.kind === 'policy');
   const byId = new Map(ops.map((r) => [r.subject, r]));
   // The operations not placed, parents first (those placed counting as before them), then by ID.
@@ -138,25 +146,33 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   }
   const moved = new Set([...leaving.values()].flatMap((l) => l.changes));
   const out = [...rest.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key' && r.kind !== 'rekey' && !moved.has(r)), ...(after.get(-1) ?? [])];
-  for (const r of [...read.placed, ...tail]) {
+  for (const r of [...placed, ...tail]) {
     out.push(r);
     if (r.kind === 'policy') out.push(...(after.get(place.get(r.subject)!) ?? []));
   }
   out.push(...last);
-  return { order: out, chain: read.chain, placed: read.placed, tail, settles, tailWaitsFor: first < 0 ? null : waits.get(tail[first]!)!, waitingFor: read.waitingFor };
+  return { order: out, tail, settles, tailWaitsFor: first < 0 ? null : waits.get(tail[first]!)! };
 }
 
-/** Whose a signing key is, and whether it is revoked, as `records` say, for the chain's makers (readChain). */
-function contextFor(records: MemberRecord[], workspace: string, pin: string | null, personOf?: (key: string) => string | null): PolicyContext {
+/**
+ * What the chain is read by (readChain): the policy over what a chain places as the order would have it with nothing
+ * more (who is who first, then those places: arrange), judged as the whole order is (policyInOrder); whose a signing
+ * key is, as `records` say; whether they say it is cut.
+ */
+function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
   let who: Who | undefined;
-  const w = () => (who ??= whoOf(records, identitiesOf(records)));
-  return { workspace, pin, personOf: personOf ?? ((key) => personOfKey(w(), key)), cutKey: (key) => w().cut.get(key) };
+  const w = () => (who ??= whoOf(mine, identitiesOf(mine)));
+  const unplaced = mine.filter((r) => !PLACED_KINDS.has(r.kind));
+  return {
+    policy: (placed) => policyInOrder(arrange([...unplaced, ...placed], placed).order, workspace, pin),
+    personOf: (key) => personOfKey(w(), key),
+    cut: (key) => !w().personOf.has(key) && w().cut.has(key),
+  };
 }
 
-/** Each device's signing key, as its latest `signs` among `records` says (readChain). */
-function signingKeysOf(records: readonly MemberRecord[]): (device: string) => string | null {
-  const latest = new Map<string, MemberRecord>();
-  for (const r of records) if (r.kind === 'signs' && (latest.get(r.by)?.at ?? -1) < r.at) latest.set(r.by, r);
+/** Each device's signing key, as its latest `signs` among `records` says (readChain; whoOf's, latestEach). */
+function signingKeyOf(records: readonly MemberRecord[]): (device: string) => string | null {
+  const latest = latestEach('signs', records);
   return (device) => latest.get(device)?.subject ?? null;
 }
 

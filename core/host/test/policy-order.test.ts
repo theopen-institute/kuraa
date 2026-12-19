@@ -8,7 +8,7 @@ import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
-import { nextCheckpoint } from '../src/peers/checkpoints.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { recordKey } from '../src/peers/records.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -126,6 +126,24 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     expect(after.tail.map(recordKey)).toEqual([...h.records, r].map(recordKey));
     expect(after.settles).toBe(3);
     expect(policyOf(after.order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+  });
+
+  it('reads the chain by the order’s own judge: a revoked device’s handover placed after its revocation hands nothing over (0.34.2)', () => {
+    // Ada's phone, revoked (the revocation passed on by Bo's device, so its place alone cuts), then hands the
+    // workspace to Bo. The chain's judge of its own counted that, the order's does not: the chain read Bo as the owner
+    // while the order, and the device writing the checkpoints, read Ada.
+    const boDevice = device();
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+    const toBo = makeOp(WS, member(bo.id), [genesis.id], laptop.signing);
+    const handover = makeOp(WS, { t: 'owner', who: bo.id }, [toBo.id], phone.signing);
+    const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: ada.id, personKey: hex(ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), ada.key, 'identity'), policyHeads: [toBo.id] }, boDevice.device);
+    const ops = [record(genesis, laptop.device), record(toBo, laptop.device), revoked, record(handover, phone.device)];
+    const placed = ops.map(recordKey);
+    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, laptop.device);
+    const read = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo'), ...ops, c1], WS, genesis.id);
+    expect(read.chain.map((c) => c.id)).toEqual([c1.subject]);
+    expect(read.owner).toBe(ada.id);
+    expect(policyOf(read.order, WS).owner).toBe(ada.id);
   });
 
   it('puts each record in once, who is who first, operations parents first', () => {

@@ -221,7 +221,7 @@ pub fn restart_app(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
-/// The host started again, the window kept (0931 §5): components updated or removed put in place. Answers once its hub
+/// The host started again, the window kept (0944 §5): components updated or removed put in place. Answers once its hub
 /// has started again.
 #[tauri::command]
 pub async fn restart_host(app: AppHandle, webview: Webview) -> Result<(), String> {

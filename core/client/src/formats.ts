@@ -28,7 +28,7 @@ export interface FormatsContext {
   contributions?: <T>(point: ContributionPoint<T>) => Contributed<T>[];
 }
 
-/** Formats' page halves of a newer version of the app's own (0931 §4: the host runs it from the catalogue), marked as loaded. */
+/** Formats' page halves of a newer version of the app's own (0944 §4: the host runs it from the catalogue), marked as loaded. */
 const replacing = new WeakSet<object>();
 /** A format's page half marked as the newer version of one the app has: it is used in place of the app's. */
 export const markReplacing = (f: object): void => void replacing.add(f);

@@ -651,10 +651,10 @@ export const settingsStrings = {
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     /** A feature's block renderers, said in its row (0585). */
     draws: (languages: string[]) => `Draws ${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks.`,
-    /** A newer version of it in Kuraa's catalogue (0931), on its page. */
+    /** A newer version of it in Kuraa's catalogue (0944), on its page. */
     out: (version: string) => `Version ${version} is out.`,
     outForNewer: (version: string) => `Version ${version} is out, for a newer Kuraa.`,
-    /** Kuraa's own, run in a version from the catalogue (0931 §4), and how that stands. */
+    /** Kuraa's own, run in a version from the catalogue (0944 §4), and how that stands. */
     updated: (version: string) => `Version ${version}, updated since this Kuraa came out.`,
     ready: (version: string) => `Version ${version} is downloaded, in use when Kuraa next starts.`,
     notFetched: (version: string) => `Version ${version} couldn’t be downloaded. Kuraa tries again tomorrow.`,

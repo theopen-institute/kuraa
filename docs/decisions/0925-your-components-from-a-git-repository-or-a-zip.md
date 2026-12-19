@@ -6,7 +6,7 @@ changes: [0196, 0905]
 # 0925 · Your components, from a git repository or a zip file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0931](0931-components-released-on-their-own.md).
+> Changed by [0944](0944-components-released-on-their-own.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a

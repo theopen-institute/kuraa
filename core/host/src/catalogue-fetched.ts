@@ -1,4 +1,4 @@
-// Kuraa's own components fetched from its catalogue (0931 §4, step 4): each version fetched once, checked against what
+// Kuraa's own components fetched from its catalogue (0944 §4, step 4): each version fetched once, checked against what
 // the catalogue says of it (its size, its hash, its package's name, version and manifest), and kept whole in the
 // Components folder's `.catalogue/components/<id>/<version>/`, never changed after; which of them runs is chosen as the
 // host starts (chosenFetched), the carried copy the floor. A version that fails its trial is marked bad here and not

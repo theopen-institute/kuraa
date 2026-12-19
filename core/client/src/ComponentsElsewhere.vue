@@ -38,7 +38,7 @@ const zipInput = ref<HTMLInputElement | null>(null);
 const restarting = ref(false);
 
 /**
- * Restart Kuraa: where the app can, its host alone, the window kept (0931 §5), and this page loaded again once the host
+ * Restart Kuraa: where the app can, its host alone, the window kept (0944 §5), and this page loaded again once the host
  * is back, for the components' page halves; else the whole app (0900).
  */
 async function restart() {

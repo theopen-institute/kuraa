@@ -1,4 +1,4 @@
-// The catalogue (0931 §2, §4): read only where signed by a key the host carries, of a form it knows, no older than the
+// The catalogue (0944 §2, §4): read only where signed by a key the host carries, of a form it knows, no older than the
 // last read; and the version a host runs chosen from it, the carried copy its floor.
 import { describe, expect, it } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -44,7 +44,7 @@ const catalogue = (o: Partial<Catalogue> = {}): Catalogue => ({
 
 const NOW = new Date('2026-12-20T00:00:00Z');
 
-describe('a catalogue read (0931 §2)', () => {
+describe('a catalogue read (0944 §2)', () => {
   it('carries Kuraa’s keys, each an Ed25519 public key; without one, it trusts no catalogue', () => {
     expect(CATALOGUE_KEYS.length).toBeGreaterThan(0);
     for (const k of CATALOGUE_KEYS) expect(Buffer.from(k, 'base64')).toHaveLength(32);
@@ -98,7 +98,7 @@ describe('a catalogue read (0931 §2)', () => {
   });
 });
 
-describe('the version a host runs (0931 §4)', () => {
+describe('the version a host runs (0944 §4)', () => {
   it('is the newest it may run', () => {
     expect(chooseVersion(component([version('1.0.0'), version('1.2.0'), version('1.1.0')]), 'node')?.version).toBe('1.2.0');
   });

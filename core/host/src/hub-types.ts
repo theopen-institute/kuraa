@@ -122,7 +122,7 @@ export interface AppHubOptions extends HubCommonOptions {
    */
   componentsDev?: string[];
   /**
-   * Kuraa's own components run in a version fetched from the catalogue (0931 §4), each with the version carried; set
+   * Kuraa's own components run in a version fetched from the catalogue (0944 §4), each with the version carried; set
    * by startHub as it chooses them, not by a program starting the hub.
    */
   fromCatalogue?: ReadonlyMap<string, { version: string; carried: string }>;

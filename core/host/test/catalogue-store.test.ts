@@ -1,4 +1,4 @@
-// The catalogue as a host keeps it (0931 §2, §4): fetched, checked, and kept in the Components folder in place of the
+// The catalogue as a host keeps it (0944 §2, §4): fetched, checked, and kept in the Components folder in place of the
 // one before; one older than that kept, or not signed by a key the host carries, refused, the one kept staying.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-describe('the catalogue kept (0931 §4)', () => {
+describe('the catalogue kept (0944 §4)', () => {
   it('is none before the first fetch; fetched, it is kept, and read back checked', async () => {
     expect(await storedCatalogue(dir, { keys: [KEY], now: NOW })).toBeNull();
     const r = await fetchCatalogue(dir, { keys: [KEY], url: URL, now: NOW, fetch: published(3) });

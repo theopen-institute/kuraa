@@ -1,4 +1,4 @@
-// Kuraa's own components from the catalogue (0931 §4, step 4): a version fetched only as the catalogue lists it (its
+// Kuraa's own components from the catalogue (0944 §4, step 4): a version fetched only as the catalogue lists it (its
 // size, hash, package and manifest), run in the carried copy's place as the host starts, where newer and not withdrawn;
 // one that cannot be loaded, or whose host stopped within its first minute, marked bad here and the carried copy kept.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-describe('a version fetched (0931 §2, §4)', () => {
+describe('a version fetched (0944 §2, §4)', () => {
   it('is kept only as the catalogue lists it: its hash, its package, its manifest', async () => {
     const good = zipOf('1.1.0');
     const c = catalogueOf({ '1.1.0': good });
@@ -95,7 +95,7 @@ describe('a version fetched (0931 §2, §4)', () => {
   });
 });
 
-describe('the host started with the catalogue’s versions (0931 §4)', () => {
+describe('the host started with the catalogue’s versions (0944 §4)', () => {
   async function fetched(zips: { [version: string]: Uint8Array }, withdrawn: string[] = []): Promise<void> {
     const c = catalogueOf(zips, withdrawn);
     keep(dir, c);

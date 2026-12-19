@@ -168,7 +168,7 @@ watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
 }, { immediate: true });
 const title = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 /**
- * A component and Kuraa's catalogue (0931), on its page: the version in use where it is one from the catalogue; a newer
+ * A component and Kuraa's catalogue (0944), on its page: the version in use where it is one from the catalogue; a newer
  * one downloaded, or that could not be, or out (for a newer Kuraa); one that did not work here.
  */
 const offeredOf = (id: string): PageLine[] => {

@@ -10,7 +10,7 @@ process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')),
 // credential helper the system's git names (Homebrew's and Apple's: osxkeychain), one item per test host. Turned off for
 // every git the tests start (an empty helper empties the list); the app's own git names none (git.ts, gitProgram.ts).
 process.env.GIT_CONFIG_PARAMETERS = "'credential.helper='";
-// Nor Kuraa's catalogue (0931): no test's host fetches it, nor components by it, from GitHub Pages.
+// Nor Kuraa's catalogue (0944): no test's host fetches it, nor components by it, from GitHub Pages.
 process.env.KURAA_CATALOGUE_URL = 'off';
 
 // The web client's tests, run in each engine people browse with: Chromium (Chrome, Edge, and Windows' WebView2),

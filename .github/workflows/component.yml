@@ -1,4 +1,4 @@
-# Kuraa's components released on their own (docs/decisions/0931-components-released-on-their-own.md §3): the catalogue
+# Kuraa's components released on their own (docs/decisions/0944-components-released-on-their-own.md §3): the catalogue
 # of them, and their zips, on GitHub Pages (the branch gh-pages, under components/), signed with the catalogue
 # environment's CATALOGUE_SIGNING_KEY (pnpm component-release --new-key). Three ways in, one job:
 #

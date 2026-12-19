@@ -33,7 +33,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
    */
   const loaded = shallowRef<Record<string, Page>>({});
   /**
-   * Those of a newer version of one of the app's own components (0931 §4: a component of Kuraa's own id, which the host
+   * Those of a newer version of one of the app's own components (0944 §4: a component of Kuraa's own id, which the host
    * lists only where it runs a version from the catalogue in place of the one carried): in place of the app's.
    */
   const loadedOwn = shallowRef<Record<string, Page>>({});

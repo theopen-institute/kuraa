@@ -249,7 +249,7 @@ export function loadedIds(o: ComponentOptions): LoadedIds {
   for (const f of o.features ?? []) for (const [kind, id] of claimsOf(f as unknown as Record<string, unknown>)) claim(ids, kind, id, here);
   // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
   for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
-  // Kuraa's own, by their manifests (0931 §4): one of their ids from elsewhere is refused, as a feature of theirs is.
+  // Kuraa's own, by their manifests (0944 §4): one of their ids from elsewhere is refused, as a feature of theirs is.
   for (const m of o.manifests ?? []) if (isObject(m) && typeof m.id === 'string') claim(ids, 'component', m.id, here);
   for (const [kind, list] of [['theme', o.themes], ['style', o.styles], ['client', o.clients]] as const) for (const x of list ?? []) claim(ids, kind, x.id, here);
   for (const l of o.languages ?? []) claim(ids, 'language', `${l.id} ${l.pack.locale}`, here);

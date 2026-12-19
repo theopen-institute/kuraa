@@ -54,7 +54,7 @@ function made() {
       ...all.map((c, i) => `import ${name('p', i)} from '../../../components/${c.folder}/package.json' with { type: 'json' };\n`),
       '\n/** Each component of Kuraa\'s own with code: its folder, and its manifest. */\n',
       'export const manifests: readonly { readonly folder: string; readonly manifest: OwnManifest }[] = [\n',
-      // Its package's version beside its manifest (0931 §4): the version the program carries, which a newer one in the
+      // Its package's version beside its manifest (0944 §4): the version the program carries, which a newer one in the
       // catalogue takes the place of.
       ...all.map((c, i) => `  { folder: '${c.folder}', manifest: { ...${name('p', i)}.kuraa, version: ${name('p', i)}.version } },\n`),
       '];\n',

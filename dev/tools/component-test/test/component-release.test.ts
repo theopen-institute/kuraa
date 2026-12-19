@@ -1,4 +1,4 @@
-// Kuraa's components released on their own (0931 §2, §3): a folder zipped to the same bytes each time, and the next
+// Kuraa's components released on their own (0944 §2, §3): a folder zipped to the same bytes each time, and the next
 // catalogue made from the last and signed, as the host reads it.
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { readCatalogue, type CatalogueVersion } from '../../../../core/host/src/
 import { OFFERED } from '../../../../core/host/src/manifest-schema.js';
 import { catalogueBytes, fromTag, nextCatalogue, publicKeyOf, renewedCatalogue, sha256, tagOf, withdrawnFrom, writeCatalogue, zipFolder } from '../../../scripts/component-release.js';
 
-describe('a release’s tag (0931 §3)', () => {
+describe('a release’s tag (0944 §3)', () => {
   it('is component/<id>@<version>, read back as the workflow has it', () => {
     expect(tagOf('khaani', '0.2.0')).toBe('component/khaani@0.2.0');
     expect(fromTag('refs/tags/component/khaani@0.2.0')).toEqual({ id: 'khaani', version: '0.2.0' });
@@ -29,7 +29,7 @@ const version = (v: string): CatalogueVersion => ({
 });
 const words = { id: 'example.words', label: 'Words', description: '', author: { name: 'Example' } };
 
-describe('a folder zipped (0931 §2)', () => {
+describe('a folder zipped (0944 §2)', () => {
   it('to the same bytes, whenever its files were written', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-zip-'));
     try {
@@ -47,7 +47,7 @@ describe('a folder zipped (0931 §2)', () => {
   });
 });
 
-describe('the next catalogue (0931 §2)', () => {
+describe('the next catalogue (0944 §2)', () => {
   const now = new Date('2026-12-19T10:00:00Z');
 
   it('is the first, serial 1, good for thirty days; then one higher with each version added', () => {

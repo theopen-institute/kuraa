@@ -133,7 +133,7 @@ checkpoints the chain holds and how many records wait to be placed. A difference
 is one the release means, said in its notes, or a bug. A server's or a phone's workspace: copy its `config` and
 `kuraa/records.json` into a folder of their own, and name the folder.
 
-**A component on its own** ([0931](../decisions/0931-components-released-on-their-own.md)). A component of Kuraa's
+**A component on its own** ([0944](../decisions/0944-components-released-on-their-own.md)). A component of Kuraa's
 own can go out between the app's releases. Its version is set in its `package.json` with the change that needs it, and
 merged as any change is; once `main` is pushed and CI has passed on it, `pnpm component-release <id>` pushes the tag
 `component/<id>@<version>` (refused where that version is out already, or CI has not passed: `--untested` releases all

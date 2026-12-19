@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-342 not decided and 456 left for later, in 368 records.
-349 not decided and 452 left for later, in 377 records.
+353 not decided and 465 left for later, in 378 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,15 +16,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 159
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 111
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 78
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 105
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
-- [Components and the core](#components-and-the-core): 61
+- [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2558,16 +2552,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The packed kits attached to each GitHub release, so that an author needs no clone: the same files, made by the release.
 - Publishing to npm, as 0196 step 3 has it, when the owner says.
 
-### [0931](0931-components-released-on-their-own.md) Components released on their own, from a signed catalogue
+### [0944](0944-components-released-on-their-own.md) Components released on their own, from a signed catalogue
 
-*Not decided* ([Not decided](0931-components-released-on-their-own.md#not-decided)):
+*Not decided* ([Not decided](0944-components-released-on-their-own.md#not-decided)):
 
 - Whether a workspace should, beyond names (§7), also be able to hold its devices on one version of a component (an owner's choice for a course, say), and how a device that cannot reach that version is told.
 - How a version of another's is looked at before Kuraa lists it, by whom, and how long it may take.
 - What the phone does for a component whose host half it may not run: its page half against the person's server's or desktop's host half, or nothing.
 - Whether a server's operator may keep a catalogue of their own for their members' desktops (never for an iPhone).
 
-*Later* ([Later](0931-components-released-on-their-own.md#later)):
+*Later* ([Later](0944-components-released-on-their-own.md#later)):
 
 - The first real release: Khaani's version raised and merged, `main` pushed and passed, `pnpm component-release khaani`; then a desktop seen to fetch it, say so in Settings › Components, and run it after Restart.
 - The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under way, or the window in the background; at most once a day; said once, quietly (Updated Khaani to 1.4).

@@ -1640,7 +1640,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   const from = { folder: options.componentsDir, without: options.withoutComponents };
   // The updates waiting (0925 §6) put in their components' places first, before the folder is loaded.
   if (options.componentsDir && !options.withoutComponents) await applyUpdates(options.componentsDir, (m) => options.log?.(m));
-  // Kuraa's own components in the versions fetched from its catalogue (0931 §4), where newer than those carried, before
+  // Kuraa's own components in the versions fetched from its catalogue (0944 §4), where newer than those carried, before
   // the folder's are loaded against them; those newly run on trial for a minute, or until the hub is closed as it should be.
   const catalogue = options.componentsDir && !options.withoutComponents && options.hosts ? await withCatalogueComponents(options.hosts, options.componentsDir, (m) => options.log?.(m)) : null;
   const given = catalogue?.hosts ?? options.hosts;

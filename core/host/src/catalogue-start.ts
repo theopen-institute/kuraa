@@ -1,4 +1,4 @@
-// Kuraa's own components as a host starts (0931 §4, step 4): each carried one for which a newer version was fetched from
+// Kuraa's own components as a host starts (0944 §4, step 4): each carried one for which a newer version was fetched from
 // the catalogue, and may run here, run in that version instead. What the carried copy brings is taken out of the host's
 // options, and the fetched package loaded in its place as any component is, checked against what remains; one that
 // cannot be loaded is marked bad here and the carried copy kept. A version run here for the first time is on trial: a

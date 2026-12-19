@@ -47,7 +47,7 @@ pub struct Shell {
     pub restarts: Mutex<Vec<std::time::Instant>>,
     /// Quitting (or restarting to update): the closing page shows while the host stops (0131).
     pub quitting: AtomicBool,
-    /// The host being started again, as asked (0931 §5): one at a time.
+    /// The host being started again, as asked (0944 §5): one at a time.
     restarting_host: AtomicBool,
     /// Every workspace saved, as the app quits: Quit Now may cut what is left short.
     pub saved: AtomicBool,
@@ -544,7 +544,7 @@ impl Shell {
         });
     }
 
-    /// The host started again, the app and its window kept (0931 §5): every workspace saved and the host stopped, as
+    /// The host started again, the app and its window kept (0944 §5): every workspace saved and the host stopped, as
     /// quitting stops it (a host stopped so is not one that stopped of itself, 0827: not counted, nothing said), then
     /// started again on the same port and access code, the components waiting in the Components folder put in place
     /// as it starts. Answers once its hub has started again; the page that asked loads itself again for their page
@@ -571,7 +571,7 @@ impl Shell {
         .await;
         self.restarting_host.store(false, Ordering::SeqCst);
         match &result {
-            Ok(()) => log(app, "[tauri] the host started again, as asked (0931)"),
+            Ok(()) => log(app, "[tauri] the host started again, as asked (0944)"),
             Err(e) => log(app, format!("[tauri] the host could not be started again, as asked: {e}")),
         }
         result

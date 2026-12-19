@@ -1,4 +1,4 @@
-// The catalogue as a host keeps it (0931 §2, §4): the last one it read and checked, in the Components folder's
+// The catalogue as a host keeps it (0944 §2, §4): the last one it read and checked, in the Components folder's
 // `.catalogue/` (a folder whose name begins with a dot is never loaded as a component), its bytes and signature as they
 // were published, so that it is checked again as it is read back and an older one fetched later is refused by its
 // serial. Fetched at most once a day (the hub's), or when asked.

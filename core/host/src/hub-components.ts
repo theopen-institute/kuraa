@@ -93,7 +93,7 @@ export class HubComponents {
    * it cannot be read.
    */
   async loadComponents(): Promise<RunProviders | null> {
-    // The catalogue read meanwhile (0931), at most once a day, so that Settings has it without waiting for it.
+    // The catalogue read meanwhile (0944), at most once a day, so that Settings has it without waiting for it.
     this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
     try {
       const c = runProviders(this.p.o.hosts?.features, this.p.o.hosts?.manifests, { on: (id) => this.p.runsHere(id) });
@@ -229,13 +229,13 @@ export class HubComponents {
   /** Each repository looked at (0925 §5): when, and what it had. */
   private checks = new Map<string, { at: number; update: ComponentUpdate | null }>();
 
-  /** Kuraa's catalogue (0931 §2), as last read: kept in the Components folder, fetched at most once a day. */
+  /** Kuraa's catalogue (0944 §2), as last read: kept in the Components folder, fetched at most once a day. */
   private catalogue: CatalogueHeld = { read: null, fetched: null, problem: null };
   private catalogueRead = false;
 
   /**
-   * The catalogue read (0931 §4): the one kept here the first time, then fetched where `force`, or not fetched for a day.
-   * None where the host has no Components folder or was started without components (a phone's, until 0931 §9).
+   * The catalogue read (0944 §4): the one kept here the first time, then fetched where `force`, or not fetched for a day.
+   * None where the host has no Components folder or was started without components (a phone's, until 0944 §9).
    */
   readCatalogue(force = false): Promise<void> {
     // One reading at a time: one asked for meanwhile waits for it, then reads again only where it is forced.
@@ -268,7 +268,7 @@ export class HubComponents {
   private fetchingOwn: Promise<void> | null = null;
   /** Why a version of a component could not be fetched, by its id, until it is. */
   private fetchProblems = new Map<string, string>();
-  /** The versions fetched and waiting for the host to start again (0931 §5), by component. */
+  /** The versions fetched and waiting for the host to start again (0944 §5), by component. */
   private ready = new Map<string, string>();
 
   /**
@@ -300,7 +300,7 @@ export class HubComponents {
   private bad = new Map<string, Map<string, string>>();
 
   /**
-   * How the host stands with the catalogue, for Settings (0931): each component here (Kuraa's own, carried, or one in
+   * How the host stands with the catalogue, for Settings (0944): each component here (Kuraa's own, carried, or one in
    * the Components folder) with a newer version listed, offered where this host may run it, else the newest's problem.
    */
   catalogueStanding(): CatalogueStanding | null {

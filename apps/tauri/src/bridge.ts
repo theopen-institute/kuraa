@@ -143,7 +143,7 @@ if (isAppPage || config) {
           restartToUpdate: () => void invoke('restart_to_update'),
           // Restart Kuraa (0900): a component removed is in use until the app starts again.
           restartApp: () => void invoke('restart_app'),
-          // The host alone started again, the window kept (0931 §5): answers once its hub has started again.
+          // The host alone started again, the window kept (0944 §5): answers once its hub has started again.
           restartHost: () => invoke<void>('restart_host'),
           // An update held for servers it would leave behind (0293): its version, the servers, its notes; and Update Anyway.
           onUpdateHeld: (show: (held: HeldUpdate) => void) => {

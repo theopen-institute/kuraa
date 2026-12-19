@@ -23,7 +23,7 @@ const changed = new Set<() => void>();
 
 /** The component that gave each renderer, by the renderer's id; none for the shell's. */
 const givenBy = new Map<string, string>();
-/** The page's own components whose renderers a newer version's replaced (0931 §4): once each. */
+/** The page's own components whose renderers a newer version's replaced (0944 §4): once each. */
 const replacedFrom = new Set<string>();
 
 /** The renderers the page has: its shell's, then components'. */
@@ -37,7 +37,7 @@ export const blockRendererFrom = (id: string): string | null => givenBy.get(id) 
  */
 export function addBlockRenderer(r: BlockRenderer, from: string | null, o: { replaces?: boolean } = {}): void {
   const whose = from === null ? 'the shell' : `the component ${from}`;
-  // A newer version of one of the page's own components, from the catalogue (0931 §4): in place of the one built in, its own.
+  // A newer version of one of the page's own components, from the catalogue (0944 §4): in place of the one built in, its own.
   if (o.replaces && from !== null && !replacedFrom.has(from)) {
     replacedFrom.add(from);
     for (let i = renderers.length - 1; i >= 0; i--) if (givenBy.get(renderers[i]!.id) === from) renderers.splice(i, 1);

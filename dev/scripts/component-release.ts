@@ -1,4 +1,4 @@
-// Kuraa's own components released on their own (0931 §3): one built alone, as a component from elsewhere is (the
+// Kuraa's own components released on their own (0944 §3): one built alone, as a component from elsewhere is (the
 // template's build, dev/tools/component-template/build.mjs: its halves bundled, what Kuraa shares left out), its
 // package.json as it would be published, and the whole put in one zip file whose bytes are the same each time it is
 // built from the same sources, so its hash in the catalogue names it. The host unpacks it as it unpacks any zip of a
@@ -151,11 +151,11 @@ export function signCatalogue(bytes: Uint8Array, secretKey: Uint8Array): string 
 /** A catalogue key's public half from its secret half, base64: what the host's CATALOGUE_KEYS holds. */
 export const publicKeyOf = (secretKey: Uint8Array): string => Buffer.from(ed25519.getPublicKey(secretKey)).toString('base64');
 
-/** How long a catalogue is good for after it is made (0931 §2): past it, hosts fetch nothing new by it. */
+/** How long a catalogue is good for after it is made (0944 §2): past it, hosts fetch nothing new by it. */
 export const CATALOGUE_DAYS = 30;
 
 /**
- * The next catalogue (0931 §2): the last one (none, the first time) with one version of one component added, its serial
+ * The next catalogue (0944 §2): the last one (none, the first time) with one version of one component added, its serial
  * one higher, made now and good for CATALOGUE_DAYS. A version listed already is refused: a version, once listed, names
  * one archive for good.
  */
@@ -182,13 +182,13 @@ function catalogueAfter(last: Catalogue | null, components: CatalogueComponent[]
 }
 
 /**
- * The catalogue made again as it is, its serial one higher and good for another CATALOGUE_DAYS (0931 §2): the
+ * The catalogue made again as it is, its serial one higher and good for another CATALOGUE_DAYS (0944 §2): the
  * workflow's each week, so that one with no release in a month does not lapse.
  */
 export const renewedCatalogue = (last: Catalogue, now = new Date()): Catalogue => catalogueAfter(last, last.components, now);
 
 /**
- * The catalogue with a version taken back (0931 §2, §4): no host fetches it, and one running it goes back to the version
+ * The catalogue with a version taken back (0944 §2, §4): no host fetches it, and one running it goes back to the version
  * before. Refused where it is not listed, or taken back already.
  */
 export function withdrawnFrom(last: Catalogue, id: string, version: string, now = new Date()): Catalogue {
@@ -232,7 +232,7 @@ const fail = (m: string): never => {
 /** Who Kuraa's own components are by, in the catalogue. */
 const KURAA = { name: 'Kuraa', url: 'https://github.com/theopen-institute/kuraa' };
 
-/** A release's tag (0931 §3): `component/<id>@<version>`. */
+/** A release's tag (0944 §3): `component/<id>@<version>`. */
 export const tagOf = (id: string, version: string) => `component/${id}@${version}`;
 export function fromTag(tag: string): { id: string; version: string } {
   const m = /^(?:refs\/tags\/)?component\/([a-z][a-z0-9.-]*)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag) ?? fail(`${tag} is no component's release tag (component/<id>@<version>)`);
@@ -263,7 +263,7 @@ async function published(): Promise<Catalogue | null> {
 }
 
 /**
- * A component released (0931 §3), from this computer: origin's main as CI tested it, the version its package.json says
+ * A component released (0944 §3), from this computer: origin's main as CI tested it, the version its package.json says
  * there; refused where that version is tagged or listed already, or CI has not passed on the commit (unless
  * `untested`). Its tag pushed; the workflow Component builds and publishes it.
  */
@@ -301,7 +301,7 @@ function lastIn(dir: string, key: Uint8Array): Catalogue | null {
 }
 
 /**
- * The workflow's part (0931 §3), in its checkout of the Pages branch (`pages`): the tagged component built into
+ * The workflow's part (0944 §3), in its checkout of the Pages branch (`pages`): the tagged component built into
  * components/<id>/, and the next catalogue written beside it, signed.
  */
 export async function publish(tag: string, pages: string): Promise<void> {

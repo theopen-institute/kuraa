@@ -3,7 +3,7 @@ status: in progress
 area: components
 changes: [0196, 0221, 0291, 0925]
 ---
-# 0931 · Components released on their own, from a signed catalogue
+# 0944 · Components released on their own, from a signed catalogue
 
 **Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built, 3 and 4 on the desktop.** Asked by the owner: *"My goal would be to allow release cycles that
 are separate from the core. Right now, the core is updating very rapidly, but down the road I expect core and

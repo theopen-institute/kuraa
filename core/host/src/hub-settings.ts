@@ -25,7 +25,7 @@ export interface HubSettingsPort {
   loadComponents: HubComponents['loadComponents'];
   /** The components as Settings shows them: where each came from, and its update (0925). */
   shownComponents?: HubComponents['shown'];
-  /** How the host stands with Kuraa's catalogue (0931), where it reads one. */
+  /** How the host stands with Kuraa's catalogue (0944), where it reads one. */
   catalogue?: HubComponents['catalogueStanding'];
   /** Where new workspaces go by default. */
   defaultRoot(): string;

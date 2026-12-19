@@ -1,4 +1,4 @@
-// The catalogue (0931 §2): one JSON file listing every component Kuraa offers and every version of each still offered,
+// The catalogue (0944 §2): one JSON file listing every component Kuraa offers and every version of each still offered,
 // with a signature beside it by Kuraa's catalogue key. What a host may fetch, and which version of each it runs (§4),
 // is read from it; nothing of it is trusted before its signature is checked against a key the host carries, and an
 // archive is trusted by its hash in it, not by where it is served from.
@@ -25,7 +25,7 @@ export const CATALOGUE_FORM = 1;
 export const CATALOGUE_KEYS: readonly string[] = ['+Zx+YCrPJ7+VIr6gbSPwDENxms2QjAyeV5OkZn0Xcpw='];
 
 /**
- * Where the catalogue is published (0931 §2: GitHub Pages, the owner's choice), and each version's archive beside it
+ * Where the catalogue is published (0944 §2: GitHub Pages, the owner's choice), and each version's archive beside it
  * (`<id>/<id>-<version>.zip`); its signature at `catalogue.json.sig`.
  */
 export const CATALOGUE_BASE = 'https://theopen-institute.github.io/kuraa/components/';
@@ -168,7 +168,7 @@ export function chooseVersion(c: CatalogueComponent, runtime: Runtime, have: Hav
 
 /**
  * Each component here (`here`: its id and the version this host has of it, carried or added) with a newer version in the
- * catalogue (0931 §4, for Settings): the one this host would run, or, where it may run none, the newest listed and why
+ * catalogue (0944 §4, for Settings): the one this host would run, or, where it may run none, the newest listed and why
  * not. Components the host has none of are not said.
  */
 export function offeredFor(catalogue: Catalogue, here: ReadonlyMap<string, string>, runtime: Runtime, points: PointsServed = CORE_POINTS): { [id: string]: { version: string; problem?: string } } {

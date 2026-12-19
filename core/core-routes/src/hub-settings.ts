@@ -65,7 +65,7 @@ export interface ComponentInfo {
 }
 
 /**
- * How the host stands with Kuraa's catalogue of components (0931 §2, §4): the one it has, when it last fetched it, why
+ * How the host stands with Kuraa's catalogue of components (0944 §2, §4): the one it has, when it last fetched it, why
  * that failed, and each component of its own or added that has a newer version listed: offered, or why it may not run
  * here.
  */
@@ -123,7 +123,7 @@ export interface SettingsView {
   componentsFolder: string | null;
   /** Started without components from elsewhere (0196, §7). */
   withoutComponents: boolean;
-  /** Kuraa's catalogue of components (0931), as the host stands with it; null where it reads none (no Components folder). */
+  /** Kuraa's catalogue of components (0944), as the host stands with it; null where it reads none (no Components folder). */
   catalogue: CatalogueStanding | null;
   /** The host's git: whether libgit2 loads (where not, the git program is its git), and the git in use, in words. */
   git: { libgit2: boolean; inUse: string };

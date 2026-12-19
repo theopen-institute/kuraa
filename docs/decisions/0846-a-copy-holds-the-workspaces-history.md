@@ -70,6 +70,10 @@ says which history is the workspace's.
 
 ## Later
 
+- **How far a first copy has come.** Asked by the owner (2026-12-19), copying App Testing to the phone from a server:
+  a first copy from a server, of a large workspace above all, says only that its history is coming; it should show how
+  far it is, a bar with what has come of what there is (the chains' blobs and large files counted, as the fetch knows
+  them), in the band under the sidebar's bar and on the workspace's row in the menu (`ConnectionInfo.waiting`).
 - **Health says it.** A device whose history is the workspace's, waiting on another that began one of its own, says so
   in its log alone: the workspace's Health (0744) could say *not in step with that device: no history in common*, with
   what to do where that device is on an older Kuraa.

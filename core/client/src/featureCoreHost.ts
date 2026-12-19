@@ -8,6 +8,7 @@ import type { HostApi } from './api.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
 import { makeQueryClient } from './forApi.js';
+import { S } from './strings.js';
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
 const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
@@ -88,7 +89,9 @@ export function useCoreHost(o: CoreHostShell) {
         id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
       })),
       saveVersion: async (p, name) => {
-        await api.value.version(p, name);
+        // No commit made (git busy, the device leading the document not answering): said, never "Saved" (0921).
+        const { commit } = await api.value.version(p, name);
+        if (!commit) throw new Error(S.errors.versionNotSaved);
         o.committed?.();
       },
       onHistory: (fn) => {

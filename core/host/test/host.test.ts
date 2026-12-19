@@ -362,6 +362,16 @@ describe('host', () => {
     const res = await (await api('/api/versions', { method: 'POST', body: JSON.stringify({ path: 'notes.md', message: 'Draft for review' }) })).json();
     expect(res.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Draft for review');
+
+    // Named after the autosave took every edit (0921): still a commit of its own, by its name, at the state it names.
+    a.write(insertAt(a.read(), 'Light rain', 'v3 '));
+    await until(() => git(dir, 'log', '-1', '--format=%B').includes('Kuraa-Kind: autosave') && git(dir, 'show', 'HEAD:notes.md').includes('v3 '), 15_000, 'autosave');
+    const saved = git(dir, 'rev-parse', 'HEAD').trim();
+    const again = await (await api('/api/versions', { method: 'POST', body: JSON.stringify({ path: 'notes.md', message: 'After the save' }) })).json();
+    expect(again.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('After the save');
+    expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(saved);
+    expect(git(dir, 'rev-parse', 'HEAD^{tree}').trim()).toBe(git(dir, 'rev-parse', `${saved}^{tree}`).trim());
   });
 
   it('M4: history follows renames and gives the path each version had', async () => {

@@ -74,7 +74,7 @@ export class Committer {
    * `paths` in a space, and those in a space under a folder of them. Returns
    * the paths left for the workspace's own commit, and the last commit made.
    */
-  private async commitSpaces(paths: string[], message: string, o: { told?: boolean; at?: GitState }): Promise<{ rest: string[]; commit: string | null }> {
+  private async commitSpaces(paths: string[], message: string, o: { told?: boolean; at?: GitState; always?: boolean }): Promise<{ rest: string[]; commit: string | null }> {
     if (!this.host.spaces?.ids().length) return { rest: paths, commit: null };
     // Never a space file left for the workspace's own commit for want of a branch.
     const branch = o.at ? o.at.branch : await this.branchName();
@@ -85,7 +85,7 @@ export class Committer {
     for (const [f, id] of inSpaces) bySpace.set(id, [...(bySpace.get(id) ?? []), f]);
     const made: [string, string[]][] = [];
     for (const [id, files] of bySpace) {
-      const commit = await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw));
+      const commit = await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw), o.always ? { always: true } : {});
       if (commit) made.push([commit, files]);
     }
     for (const [commit, files] of made) this.committed(commit, files, `${message.split('\n')[0]} (in a space)`, { checkedOut: true, told: o.told });
@@ -96,8 +96,9 @@ export class Committer {
    * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
+   * `always`: made even where nothing changed since the last commit (a named version, 0921), so it is in the history.
    */
-  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
+  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
@@ -130,7 +131,7 @@ export class Committer {
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
     const made = await this.host.git.commitFiles({
       base: head, changes: paths.map((path) => ({ path })), message: `${full.trimEnd()}\n`, ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
-      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}),
+      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}), ...(o.always ? { always: true } : {}),
     });
     if (!made) return spaced.commit;
     // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
@@ -156,13 +157,13 @@ export class Committer {
    * The working tree and the checked-out branch are not touched. `space`: the space the room was opened for (0066),
    * never committed for more readers than that.
    */
-  async commitToBranch(branch: string, path: string, text: string, message: string, o: { space?: string | null; at?: GitState } = {}): Promise<string | null> {
+  async commitToBranch(branch: string, path: string, text: string, message: string, o: { space?: string | null; at?: GitState; always?: boolean } = {}): Promise<string | null> {
     // A space's file, in its space's history on that branch (0066), as that branch has it (0613 M1), not the branch
     // checked out: the spaces are read for the new branch before the old one's rooms are committed onto it.
     const space = o.space ?? (this.host.spaces?.ids().length ? (await this.host.spaces.historyOf(path, branch)).space : null);
     const checkedOut = branch === (o.at ? o.at.branch : await this.branchName());
     if (space) {
-      const commit = await this.host.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw));
+      const commit = await this.host.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw), o.always ? { always: true } : {});
       if (commit) this.committed(commit, [path], `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut });
       return commit;
     }
@@ -172,7 +173,7 @@ export class Committer {
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
     const made = await this.host.git.commitFiles({
       base: tip, changes: [{ path, content: text }], message: `${message.trimEnd()}\n`, ref, expect: tip, tmpDir: this.host.tmpDir,
-      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}),
+      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}), ...(o.always ? { always: true } : {}),
     });
     if (!made) return null;
     this.committed(made.commit, [path], `onto ${branch} (not checked out): ${message.split('\n')[0]}`, { checkedOut });
@@ -203,11 +204,11 @@ export class Committer {
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. */
-  async commitIntoSpace(_turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+  async commitIntoSpace(_turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState; always?: boolean } = {}): Promise<string | null> {
     await this.host.requireWritable(o.at);
     const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw));
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw), o.always ? { always: true } : {});
     if (commit) this.committed(commit, paths, `${message} (in a space)`, { checkedOut: true });
     return commit;
   }

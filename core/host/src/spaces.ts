@@ -292,14 +292,14 @@ export class Spaces {
    * date with it (took), but where its caller reads the spaces again after (`keepIndex`: a branch switched, a file moved
    * between audiences).
    */
-  async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>, o: { keepIndex?: boolean } = {}): Promise<string | null> {
+  async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>, o: { keepIndex?: boolean; always?: boolean } = {}): Promise<string | null> {
     const ref = spaceRef(id, branch);
     const own = (await this.git.commitAt(ref)) ?? '';
     const from = branch === this.branch ? this.readFrom.get(id) : (await this.readRefs(branch)).get(id);
     const tip = own || (from ? ((await this.git.commitAt(from)) ?? '') : '');
     const made = await this.git.commitFiles({
       base: tip || null, changes: changes.map((c) => ({ path: c.path, ...(c.content !== undefined ? { content: c.content } : {}) })),
-      message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, tmpDir: this.tmpDir,
+      message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, tmpDir: this.tmpDir, ...(o.always ? { always: true } : {}),
     });
     if (made && !o.keepIndex) await this.took(id, branch, made.commit);
     return made?.commit ?? null;

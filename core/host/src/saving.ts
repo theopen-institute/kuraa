@@ -230,6 +230,9 @@ export class Saving {
     const companions = [...rec.companions];
     const people = [...rec.contributors.values()];
     const extra = message === undefined ? [AUTOSAVE_TRAILER] : [];
+    // A named version is a commit of its own, even where the autosave took every edit before it (0921): History shows
+    // it by its name, at the state it names, and nothing already made is rewritten (0026).
+    const always = message !== undefined;
     let committed: string | null;
     let text = message;
     try {
@@ -252,7 +255,7 @@ export class Saving {
         // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
         // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
-        committed = space ? await this.host.commitIntoSpace(turn, space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st }) : await this.host.commitPaths(turn, [rec.path, ...companions], text, people, extra, { at: st });
+        committed = space ? await this.host.commitIntoSpace(turn, space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st, always }) : await this.host.commitPaths(turn, [rec.path, ...companions], text, people, extra, { at: st, always });
         rec.madeCommitted();
         for (const c of companions) rec.companions.delete(c);
       } else {
@@ -272,7 +275,7 @@ export class Saving {
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
         }
         // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
-        const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st };
+        const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st, always };
         committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
         rec.fileSeen(now);
         rec.editsTaken();
@@ -281,7 +284,7 @@ export class Saving {
         for (const c of companions) {
           const abs = this.host.resolvePath(c);
           const own = (await exists(abs)) ? await readFile(abs, 'utf8') : null;
-          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened)) ?? committed;
+          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), { ...opened, always: false })) ?? committed;
           if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
           else await this.host.features.removeOwn(c);
           rec.companions.delete(c);

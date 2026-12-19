@@ -630,11 +630,22 @@ export class PathRules {
         entries: [...entries].map(([who, role]) => ({ who, role, name: who.startsWith('group:') ? who.slice(6) : names.get(who) ?? null })),
       })),
       // Everyone sees them (every device holds the operations anyway); admins may make the one that lost again (0078).
-      clashes: await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown),
+      // Each said with the day it was made (0937); none dismissed here.
+      clashes: await this.clashes(policy, names, me, shown),
       // The owner's: what their file list leaves out (0687), to open from here.
       ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
       ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me) } : {}),
     };
+  }
+
+  /** Changes that had no effect, in words (clashes.ts), with the day each was made; those dismissed on this device left out (0937). */
+  private async clashes(policy: Policy, names: Map<string, string>, me: string | null, shown: (key: string) => string | null): Promise<ClashInfo[]> {
+    const id = this.node.identity;
+    const ws = await id.workspace();
+    const made = new Map((await id.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id).map((r) => [r.subject, r.at]));
+    const dismissed = new Set(await id.dismissedClashes());
+    const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op));
+    return all.filter((c) => !dismissed.has(c.lost));
   }
 
   /** The spaces this person reads that propose someone (RulesInfo.asked), sorted by the path they are named by. */

@@ -189,9 +189,13 @@ place once it is placed. Going through it, every device does the same:
    why (its maker was no longer an admin, the person it took out was already out, the link was revoked or
    used, …), and listed in Workspace settings' **Health**, for its owner and admins
    ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)), which says it in plain words
-   ([0923](../decisions/0923-health-said-plainly.md)): "You took Bo out, but it didn't go through: they had already
-   left the workspace." Whoever may can **Make it again**: the same change, made now, so it falls after both and
-   counts; a join is made again as a grant of its place, its button saying so ("Let Mateo change things"). Not said at all once what it would have done holds (someone
+   ([0923](../decisions/0923-health-said-plainly.md), [0937](../decisions/0937-a-testers-seventh-round.md)): "You took Bo
+   out on 19 Dec, but it had no effect: they had already left the workspace." Whoever may can **Make it again**: the
+   same change, made now, so it falls after both and counts; a join is made again as a grant of its place, its button
+   saying so ("Let Mateo change things"). It is offered only where it would count, and a change asked for (made again,
+   or any admin's) is judged before it is made, and not made where it would have no effect, so nothing refused is put
+   on record by trying; where something must be done first, the line says what ("They need to be invited to the
+   workspace first."). **Dismiss** takes a line away on that device; the change stays on record. Not said at all once what it would have done holds (someone
    taken out who is out now, a join or grant whose person is in the group now, a link unlinked, a key dropped):
    on record still, but nothing to say, nor to make again
    ([0883](../decisions/0883-a-device-in-already-let-in-by-a-link.md)).

@@ -120,7 +120,7 @@ export class HubServers {
   }
 
   /** What a server sets for its people changed (0699): its owner's. Components and limits, whole. */
-  async setYourServerForPeople(key: string, change: Pick<YourServerForPeople, 'components' | 'limits'>): Promise<YourServerForPeople> {
+  async setYourServerForPeople(key: string, change: Pick<YourServerForPeople, 'components' | 'limits' | 'reports'>): Promise<YourServerForPeople> {
     return (await this.hub.call(HUB_SERVERS.setForPeople, { params: { key }, body: change })).forPeople;
   }
 

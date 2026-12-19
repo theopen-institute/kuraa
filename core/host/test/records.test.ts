@@ -400,7 +400,7 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     const { clashWords } = await import('../src/peers/clashes.js');
     const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo'], [c.person.id, 'Cy']]);
     const [said] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k);
-    expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out, but it didn’t go through: only the owner can make or unmake admins, or take out a server.' });
+    expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out, but it had no effect: only the owner can make or unmake admins, or take out a server.' });
     // Bo, an admin but not the owner, may not make it again.
     expect((await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, b.person.id, (k) => k))[0]!.redo).toBe(false);
     await id.redo(out.id, myKey, []);
@@ -409,6 +409,46 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     expect((await id.policy()).clashes.map((x) => x.lost)).toEqual([out.id]);
     expect(await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k)).toEqual([]);
     await expect(id.redo('ab'.repeat(32), myKey, [])).rejects.toThrow('No such change');
+  });
+
+  it('a change that would have no effect is not made, and says why; its line offers Make it again only once it would count (0937)', async () => {
+    const { id } = repo();
+    const { ws, me, myKey } = await founded(id);
+    // Bo is known here (his identity, his device), but not in the workspace.
+    const b = inRecords(ws.id, bo, 'Bo');
+    await id.takeRecords(b.records);
+    const { NotCounted } = await import('../src/peers/policyMaking.js');
+    const { clashWords, notCountedWords } = await import('../src/peers/clashes.js');
+    const policyRecords = async () => (await id.records()).filter((r) => r.kind === 'policy').length;
+    const before = await policyRecords();
+    // Asked for here: tried first, refused, and nothing kept (a refused one kept would be said as one more line).
+    const err = await id.adminOp({ t: 'grant', group: 'team', who: b.person.id, role: 'member' }, myKey).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NotCounted);
+    expect((err as InstanceType<typeof NotCounted>).refused).toBe('notMember');
+    expect(await policyRecords()).toBe(before);
+    const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo']]);
+    expect(notCountedWords('notMember', (err as InstanceType<typeof NotCounted>).op, names, me.id)).toBe('That would have no effect: Bo isn’t in the workspace. Invite them first.');
+    // Made on another computer of Ada's, which did not try it first: on record, refused, and said, with its day, and what
+    // to do first; no Make it again while Bo is not in.
+    const grant = makeOp(ws.id, { t: 'grant', group: 'team', who: b.person.id, role: 'member' }, (await id.policy()).heads, myKey);
+    await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: grant.id, op: grant.op, parents: grant.parents, signer: grant.signer, proof: grant.proof }, bo)]);
+    expect((await id.policy()).clashes).toEqual([{ lost: grant.id, won: null, why: 'refused', refused: 'notMember' }]);
+    const at = Date.UTC(new Date().getFullYear(), 11, 19, 12);
+    const [said] = await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k, () => at);
+    expect(said).toMatchObject({ lost: grant.id, redo: false, words: 'You put Bo in team on 19 Dec, but it had no effect: they weren’t in the workspace at that point. They need to be invited to the workspace first.' });
+    // Made again all the same: refused, and still nothing more kept.
+    const records = await policyRecords();
+    await expect(id.redo(grant.id, myKey, [])).rejects.toBeInstanceOf(NotCounted);
+    expect(await policyRecords()).toBe(records);
+    // Once Bo is in, it would count: offered, and made.
+    await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
+    expect((await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k))[0]).toMatchObject({ lost: grant.id, redo: true });
+    await id.redo(grant.id, myKey, []);
+    expect((await id.policy()).role(b.person.id, 'team')).toBe('member');
+    // Dismissed on this device: kept by its ID, once.
+    await id.dismissClash(grant.id);
+    await id.dismissClash(grant.id);
+    expect(await id.dismissedClashes()).toEqual([grant.id]);
   });
 });
 

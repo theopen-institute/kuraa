@@ -166,11 +166,17 @@ export const shellStrings = {
     documentCrumbs: 'Where it is',
     updateReady: (version: string) => `Kuraa ${version} is ready. It installs when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
-    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    /**
+     * An update held, as it would leave servers behind (0293): each server once, by its name, with the workspaces it
+     * holds here (0937): "the server kuraa.example.org (Notes and Book)".
+     */
     updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
-      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
-      const many = servers.length > 1;
-      return `Kuraa ${version} would stop syncing with ${named} until ${many ? 'those servers are' : 'that server is'} updated. It updates anyway after a week.`;
+      const by = new Map<string, string[]>();
+      for (const s of servers) if (!by.get(s.server)?.includes(s.workspace)) by.set(s.server, [...(by.get(s.server) ?? []), s.workspace]);
+      const named = list([...by].map(([server, ws]) => `${server} (${list(ws)})`));
+      return by.size > 1
+        ? `Kuraa ${version} can’t sync with the servers ${named}: they run an older Kuraa and don’t update themselves. Update the servers first, or those workspaces stop syncing with them. Kuraa updates anyway in a week.`
+        : `Kuraa ${version} can’t sync with the server ${named}: it runs an older Kuraa and doesn’t update itself. Update the server first, or ${[...by.values()][0]!.length > 1 ? 'those workspaces stop' : 'that workspace stops'} syncing with it. Kuraa updates anyway in a week.`;
     },
     updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
@@ -256,6 +262,9 @@ export const shellStrings = {
     moved: (name: string, path?: string) => (path ? `Moved ${quote(name)} to ${path}.` : `Moved ${quote(name)}.`),
     joined: (name: string) => `Joined ${quote(name)}.`,
     made: (name: string) => `Made ${quote(name)}.`,
+    /** Duplicate… (0914): the copy made and opened. */
+    duplicated: (name: string) => `Made ${quote(name)}. It syncs with no one yet.`,
+    duplicating: (name: string) => `Copying ${quote(name)}…`,
     workspace: 'Workspace',
     workspaces: 'Workspaces',
     files: 'Files',
@@ -316,6 +325,11 @@ export const shellStrings = {
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Renames it for everyone',
+    /** Duplicate… (0914): its folder copied beside it, the copy a workspace of your own. */
+    duplicateWorkspace: 'Duplicate…',
+    duplicateAbout: 'Copies its folder and history into a new workspace of your own. The copy syncs with no one until you invite people.',
+    duplicateAsk: (name: string) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history. It doesn’t sync with this one.`,
+    duplicateButton: 'Duplicate',
     removeWorkspace: 'Remove this device from this workspace…',
     removeWorkspaceAbout: 'This device stops syncing it. Its folder stays unless you tick otherwise. You stay in the workspace.',
     /** For a workspace you are alone in (0545). */

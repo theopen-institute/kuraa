@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 344 not decided and 446 left for later, in 372 records.
+343 not decided and 448 left for later, in 371 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -19,8 +20,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 111
 - [Identity, keys and permissions](#identity-keys-and-permissions): 100
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Sync, history and backups](#sync-history-and-backups): 110
+- [Identity, keys and permissions](#identity-keys-and-permissions): 96
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -1742,10 +1746,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
 
-*Later* ([Later](0896-behind-since-the-oldest-work-it-lacks.md#later)):
-
-- A workspace's entry in your settings written by turns: The owner's Mac and iPhone wrote one workspace's entry (`workspace:<id>`, "Change which workspaces your computers know of") by turns, sealed again each time:…
-
 ### [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) A fetch waits to be let in, and a refusal says why
 
 *Later* ([Later](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md#later)):
@@ -2063,11 +2063,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
-### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so by its owner's choice now, unsealed by their word later
+### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
 *Not decided* ([Not decided](0914-a-workspace-unsealed-by-its-owners-choice.md#not-decided)):
 
-- Readers who never answer: Whether the owner may unseal over the readers of a space who never agree (a reader gone for good would otherwise keep the workspace sealed), or must remove them first, as removal is asked of…
 - The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
 - A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
 
@@ -2164,6 +2163,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0936-a-handover-is-final.md#later)):
 
 - More than 500 records between a stolen device's handover and the revocation in one tail would put them in two checkpoints, and make it final: the owner's device should place a key's revocation with what it cuts.
+### [0937](0937-a-testers-seventh-round.md) A tester's seventh round: a server's name, and changes that had no effect
+
+*Later* ([Later](0937-a-testers-seventh-round.md#later)):
+
+- Dismissed lines kept per person, across their devices, if one device's choice proves not enough.
+
+### [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) Private files sealed in an unsealed workspace: sealing a space's, not the workspace's
+
+*Not decided* ([Not decided](0938-private-files-sealed-in-an-unsealed-workspace.md#not-decided)):
+
+- The UI, which the owner would think about: where the setting is, what it is called, whether a file's own choice (3) is offered beside it, and how a sealed file is shown in the tree and in Permissions….
+- When it is the default: On for new workspaces at once, as the owner proposes, or offered as experimental first and made the default once sealing's ways have been used by a second person's devices for a while: the…
+- Files for some people only, or for one person too: Whether private means every audience narrower than everyone, or only files for their maker alone.
+- The owner's reading, (5): on by default in an unsealed workspace, as proposed, or off, so that private means private from the owner as well.
+- Sealed workspaces after this: Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or becomes this setting with the base sealed too.
 
 ## Hosts, hubs and servers
 
@@ -2342,6 +2356,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
 
 - A name in the invite link itself, so that a joined workspace is named as it is from the start.
+
+### [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) A server taken out joins again as a new device
+
+*Later* ([Later](0933-a-server-taken-out-joins-again-as-a-new-device.md#later)):
+
+- A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same way.
+- A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
 
 ## Components and the core
 
@@ -2690,6 +2711,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md#later)):
 
 - Styling only the lines an edit touched, if a note ever grows long enough for the whole to be felt.
+
+### [0936](0936-reports-of-what-went-wrong.md) Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
+
+*Not decided* ([Not decided](0936-reports-of-what-went-wrong.md#not-decided)):
+
+- Whether the key should be kept off the server, so that only the developer's computer opens reports (the server keeping sealed copies it cannot read).
+
+*Later* ([Later](0936-reports-of-what-went-wrong.md#later)):
+
+- The workspaces' Health (0744) in a report: their facts, not only their names.
+- On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
+- The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.
 
 ## How Kuraa is made
 

@@ -10,6 +10,7 @@ import { refuseStrayDrops } from './strayDrops.js';
 import { trackLastInput } from './focusRing.js';
 import { trackScrollBars } from './scrollBars.js';
 import type { AppProps } from './types.js';
+import { keepPageConsole } from './pageConsole.js';
 
 export { App };
 export type { AppProps };
@@ -24,6 +25,8 @@ export { askConnectTo } from './ask.js';
 
 /** Mount the client into an element. Returns how to unmount it. */
 export function mountApp(element: HTMLElement, props: AppProps): () => void {
+  // What the page says on its console, kept for a report (0936): before anything else can say it.
+  keepPageConsole(element.ownerDocument.defaultView ?? window);
   // A long press on a touch screen does what a right-click does (0309): before the app is drawn, so it hears WebKit's
   // own long press beginning (a drag) before anything the app draws does (0342).
   const stopLongPress = longPress(element.ownerDocument);

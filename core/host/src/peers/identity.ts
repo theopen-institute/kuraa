@@ -24,7 +24,7 @@ import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, signRecord, type MemberRecord, type RecordKind } from './records.js';
-import { WORKSPACE, type Policy } from './policy.js';
+import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
@@ -209,6 +209,7 @@ export class Identity {
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
+      tryPolicy: (subject, extra) => this.tryPolicy(subject, extra),
       sealedSecret: (outgoing) => this.secret.sealed(outgoing),
     });
     this.keyRecords = new KeyRecords({
@@ -222,6 +223,15 @@ export class Identity {
       who: (list) => this.who(list),
       sealedSecret: (outgoing) => this.secret.sealed(outgoing),
     });
+  }
+
+  /** Changes that had no effect whose lines are dismissed on this device (0937: config.ts). */
+  dismissedClashes(): Promise<string[]> {
+    return this.settings.dismissedClashes();
+  }
+
+  dismissClash(op: string): Promise<void> {
+    return this.settings.dismissClash(op);
   }
 
   /** The workspace's identity, or null if this repository is not yet a peer workspace (config.ts). */
@@ -379,6 +389,21 @@ export class Identity {
     if (!this.devicesBy(all, policy, ws.id, read.claims).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
+  }
+
+  /**
+   * A policy operation tried before it is made (0937): its record signed and judged with the rest, as policy() would
+   * judge it once kept, but neither kept nor remembered as a reading. Whether it would count, and if not why.
+   */
+  async tryPolicy(subject: string, extra: Decided): Promise<{ counts: boolean; refused?: Refusal }> {
+    const ws = await this.workspace();
+    if (!ws) throw new Error('This repository is not a workspace shared between devices');
+    const trial = signRecord({ kind: 'policy', workspace: ws.id, subject, ...extra }, await this.deviceKey());
+    const pin = await this.pin();
+    const policy = policyRead(this.orderOf([...(await this.records()), trial], ws.id, pin), ws.id, pin);
+    if (policy.counted.has(subject)) return { counts: true };
+    const refused = policy.clashes.find((c) => c.lost === subject)?.refused;
+    return { counts: false, ...(refused ? { refused } : {}) };
   }
 
   /** Whether a secret a welcome hands a device joining is the workspace's (0099, 0916: workspaceSecret.ts). */

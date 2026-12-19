@@ -18,6 +18,7 @@ import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import gitHelperGone from '../src/carries/git-helper-gone.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
+import { firstState, type GenesisState } from '../src/peers/policyOps.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
 import { movingOrder } from '../src/peers/policyOrder.js';
@@ -209,7 +210,7 @@ describe('each carry in the list', () => {
 
   // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
   it('workspace-sealed: a new workspace sealed from its start; an older one sealed by its owner alone; twice, nothing made', async () => {
-    const made = async (o: { unsealed?: boolean }) => {
+    const made = async (o: { unsealed?: boolean; before?: boolean }) => {
       const dir = folder();
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
@@ -218,7 +219,9 @@ describe('each carry in the list', () => {
       const adaKey = crypto.keyPair();
       await id.signsWith(adaKey);
       await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-      await id.ensureGenesis(ada.id, adaKey, true, o);
+      // `before`: a start that says nothing of sealing, as one from before 0778 carried over (0915).
+      if (o.before) await (id as unknown as { making: { found(person: string, key: typeof adaKey, state: GenesisState): Promise<string> } }).making.found(ada.id, adaKey, firstState(ada.id));
+      else await id.ensureGenesis(ada.id, adaKey, true, o);
       return { dir, id, adaKey };
     };
     // Made now: sealed in its start, with nothing for the carry to do.
@@ -226,9 +229,16 @@ describe('each carry in the list', () => {
     expect((await fresh.id.policy()).sealed).toBe(true);
     expect(await fresh.id.maySeal(fresh.adaKey)).toBe(false);
 
+    // Made unsealed by its owner's choice (0914): its start says so, and the carry leaves it; their word seals it.
+    const chosen = await made({ unsealed: true });
+    expect(await chosen.id.policy()).toMatchObject({ sealed: false, unsealed: true });
+    expect(await chosen.id.maySeal(chosen.adaKey)).toBe(false);
+    await chosen.id.seal(chosen.adaKey);
+    expect(await chosen.id.policy()).toMatchObject({ sealed: true, unsealed: false });
+
     // Made as before 0778: unsealed, the owner reading everything.
-    const { dir, id, adaKey } = await made({ unsealed: true });
-    expect((await id.policy()).sealed).toBe(false);
+    const { dir, id, adaKey } = await made({ before: true });
+    expect(await id.policy()).toMatchObject({ sealed: false, unsealed: false });
     const ctxAs = (key: ReturnType<typeof crypto.keyPair>, server = false) => ({
       id: 'w', dir, log: () => undefined, server,
       host: { peers: { maySeal: () => id.maySeal(key), seal: () => id.seal(key) } } as unknown as Host,

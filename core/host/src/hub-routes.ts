@@ -26,6 +26,8 @@ import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
 import { kuraaVersion } from './peers/versions.js';
+import { CONSOLE_MOST, ReportNotSent, WHAT_MOST } from './reports.js';
+import type { HubReports } from './hub-reports.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YouSettings as KeptYou } from './you.js';
@@ -88,7 +90,7 @@ export interface HubServed {
   readonly renderPage: RenderPage | null;
   newerDataHere(): NewerData | null;
   listing(): HubList;
-  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string, o?: { sealedRefs?: boolean }): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
+  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string, o?: { sealed?: boolean }): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
   backupOffers(): Promise<BackupOffer[]>;
   remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
   mayDelete(id: string): Promise<string | null>;
@@ -103,10 +105,12 @@ export interface HubServed {
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
   readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
+  /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
+  readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
-  readonly places: Pick<HubFolders, 'openFolder' | 'folders' | 'found' | 'move'>;
+  readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'folders' | 'found' | 'move'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
   readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
   /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
@@ -403,14 +407,34 @@ const deviceRoutes: HubRoute[] = [
     const b = await read(z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
     return { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) };
   }),
+  // A report of what went wrong (0936): the owner's, as the device's logs are; sent where your settings say, or as a file.
+  served(HUB_DEVICE.sendReport, 'owner', async ({ parts, body: read, res }) => {
+    const asked = await read(REPORT_ASKED);
+    try {
+      return await parts.reports.send(asked);
+    } catch (e) {
+      if (e instanceof ReportNotSent) return refused(res, 400, e.message);
+      throw e;
+    }
+  }),
+  served(HUB_DEVICE.reportPlaces, 'owner', async ({ parts }) => parts.reports.whereTo()),
+  served(HUB_DEVICE.reportFile, 'owner', async ({ parts, body: read, res }) => {
+    const bytes = await parts.reports.asFile(await read(REPORT_ASKED));
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
+    res.end(bytes);
+    return SENT;
+  }),
 ];
+
+/** What a report is asked with (0936): its person's words, and the page's console's last lines. */
+const REPORT_ASKED = z.object({ what: z.string().max(WHAT_MOST).optional(), console: z.array(z.string().max(4000)).max(CONSOLE_MOST).optional() }, { error: 'What happened (what) and what the page said (console)' });
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [
   served(HUB_WORKSPACES.openFolder, ['owner', 'add'], async ({ parts, req, res }) => {
     const b = await readBody(req);
     try {
-      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as) });
+      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as, b.sealed === true) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) {
@@ -688,6 +712,7 @@ const serverRoutes: HubRoute[] = [
     const b = await c.body(body({
       components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
+      reports: z.boolean().optional(),
     }));
     return { forPeople: await servers.setForPeople(c.params.key, b) };
   }),
@@ -723,14 +748,15 @@ const workspaceRoutes: HubRoute[] = [
     const b = await read(z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
-      // `sealedRefs` (0868): its sealed work carried on refs of its own, experimental.
-      body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined), sealedRefs: z.boolean().optional() }),
+      // `sealed` (0914): founded sealed, its owner's choice (experimental), its sealed work on refs of its own (0868:
+      // no new workspace is made on pack logs); unsealed otherwise.
+      body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined), sealed: z.boolean().optional() }),
       // `goOn` (0688): a link for a workspace held here founded again, the copy here going on there, as asked.
       // `replaces` (0730): the listed workspace joined again from its own People, whose removed copy the new one replaces.
       joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional(), replaces: z.string().max(200).optional() }),
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
-      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.sealedRefs ? { sealedRefs: true } : {});
+      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.sealed ? { sealed: true } : {});
       return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
     return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
@@ -762,6 +788,11 @@ const workspaceRoutes: HubRoute[] = [
   }),
   // Its folder moved out of one a cloud service keeps (0103).
   served(HUB_WORKSPACES.move, ['owner', 'add'], async ({ parts, params }) => ({ workspace: await parts.places.move(params.id) })),
+  // Duplicated (0914): its folder copied beside it, the copy a workspace of your own; `sealed`, founded sealed.
+  served(HUB_WORKSPACES.duplicate, ['owner', 'add'], async ({ parts, own, params, body: read }) => {
+    const b = await read(body({ sealed: z.boolean().optional() }));
+    return withStatus(201, { workspace: own.shown(await parts.places.duplicate(params.id, b.sealed === true)) });
+  }),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
   served(HUB_WORKSPACES.whyNotDelete, ['owner', 'add'], async ({ hub, params }) => ({ why: await hub.mayDelete(params.id) })),
   served(HUB_WORKSPACES.delete, ['owner', 'add'], async ({ hub, params }) => ({ ok: true as const, went: await hub.deleteWorkspace(params.id) })),

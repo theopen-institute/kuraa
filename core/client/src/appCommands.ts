@@ -58,6 +58,8 @@ export interface AppCommandsContext {
   toggleHelp: () => void;
   /** The shortcuts sheet opened to change them (0526). */
   changeShortcuts: () => void;
+  /** Send a report… (0936): none where this page does not run its device's hub. */
+  sendReport?: () => void;
   /** One of the app's commands without keys at first, as you gave it keys (0526): '' for none. */
   coreKeys: (id: string) => string;
   /** An editor module's key as it is now (0526): '' for none. */
@@ -143,6 +145,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
       { id: 'core:settings', label: c.settings, ...(APP_KEYS.menu || APP_KEYS.preferences ? { keys: APP_KEYS.menu || APP_KEYS.preferences } : {}), group: S.help.app, run: () => ctx.openSettings() },
       { id: 'core:help', label: S.menu.help, ...app('help'), group: S.help.app, run: () => ctx.toggleHelp() },
       { id: 'core:change-shortcuts', label: c.changeShortcuts, group: S.help.app, run: () => ctx.changeShortcuts() },
+      ...(ctx.sendReport ? [{ id: 'core:send-report', label: S.reports.open, group: S.help.app, run: ctx.sendReport }] : []),
       // Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). Done once what closed for it
       // (Go to file's list) has given the focus back to where it was.
       { id: 'core:undo', label: c.undo, keys: APP_KEYS.undo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(false)) },

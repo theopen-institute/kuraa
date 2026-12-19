@@ -52,6 +52,8 @@
 //                                      workspace's members online, latest work brought in, size (0112)
 // server remove <id> [--data <folder>] let go of a workspace (its copy here taken away; still in it until its owner takes it out)
 // server key [--data <folder>]         its key: what workspaces know it by
+// server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0936), sent by people's
+//                                      devices sealed to it: taken while on, kept 30 days; listed, or one read
 // server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
 //                                      else an admin; they hand it workspaces from any computer of theirs, and the
@@ -68,10 +70,10 @@ import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic } from '@kuraa-writer/host';
+import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
-import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
+import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
@@ -84,13 +86,26 @@ export interface ServerCliOptions {
 
 const say = (m: string) => console.log(`[kuraa-server] ${m}`);
 
+/** A report as text to read (0936): what it is, what was said, the page's console, then each log. */
+export function reportText(r: Report): string {
+  const lines = [
+    `Made ${r.made} (${r.why === 'asked' ? 'sent by its person' : r.why === 'daily' ? 'the day’s' : 'after Kuraa stopped unexpectedly'})`,
+    `Device: ${r.device.name}, Kuraa ${r.device.release ?? 'from the repository'}, ${r.device.platform}, ${r.device.system}`,
+    `Workspaces: ${r.workspaces.map((w) => `${w.name} (${w.id})`).join(', ') || 'none'}`,
+    ...(r.what ? ['', 'What happened:', r.what] : []),
+    '', `The page's console (${r.console.length} lines):`, ...r.console,
+  ];
+  for (const l of r.logs) lines.push('', `==== ${l.name} ====`, l.text);
+  return `${lines.join('\n')}\n`;
+}
+
 function fail(m: string, code = 1): never {
   for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`);
   process.exit(code);
 }
 
 /** Its commands, besides running it (each has a topic in help.ts). */
-export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin'];
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin', 'reports'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -164,6 +179,34 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     if (command === 'key') {
       console.log((await serverKey(data)).publicKey.toString('hex'));
+      process.exit(0);
+    }
+    // Reports of what went wrong (0936): taken while on, kept 30 days, read here.
+    if (command === 'reports') {
+      const inbox = new ReportInbox(join(resolve(data), 'reports'));
+      const [what, id] = rest;
+      if (what === 'on') {
+        await inbox.on();
+        say(`reports are taken now, at its web side's /reports (a server running without --web-domain takes none); in the app, Settings › You › Reports › Send to: this server's address`);
+      } else if (what === 'off') {
+        await inbox.off();
+        say('no reports are taken from now on; those kept are still read here');
+      } else if (what === 'remove') {
+        if (!id) usage(`${name} reports remove <id>`);
+        if (!(await inbox.remove(id!))) fail(`no report ${id}`);
+      } else if (what) {
+        const r = await inbox.open(what);
+        if (!r) fail(`no report ${what} that opens here (${name} reports lists them)`);
+        process.stdout.write(reportText(r!));
+      } else {
+        await inbox.sweep();
+        const all = await inbox.list();
+        say(`${(await inbox.key()) ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
+        for (const k of all) {
+          const r = await inbox.open(k.id);
+          console.log(`${k.id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : '(does not open)'}`);
+        }
+      }
       process.exit(0);
     }
     // Your servers (0442, 0456): paired with a person, its owner where it has none, else an admin, who then hands it

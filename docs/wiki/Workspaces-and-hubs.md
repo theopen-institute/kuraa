@@ -17,8 +17,8 @@ words**) for someone with Kuraa open now to type in Add a workspace
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
-any folder on the computer. A new workspace can be made with **Sealed refs (experimental)** ticked: its sealed work
-then travels between devices on git refs of its own rather than in pack logs. It is chosen as the workspace is made, or
+any folder on the computer. A workspace made **Sealed (experimental)** carries its sealed work between devices on git refs of its own (*sealed
+refs*) rather than in pack logs, as does one sealed later with Seal…; one sealed before that on pack logs is switched
 later by its owner with **Switch to sealed refs (experimental)…** at the foot of Workspace settings, among its other
 commands ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)); either way
 for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
@@ -35,7 +35,11 @@ that workspace back instead, the same workspace, as **Your workspaces** does
 ([0788](../decisions/0788-a-workspace-from-a-repository.md)). A folder that is a copy of a workspace that syncs (copied from another computer, sent by
 someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
-no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes, joins or copies
+no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). **Duplicate…**, at the foot of Workspace
+settings on a computer of your own, does this in one step: it copies the open workspace's folder beside it (as
+*name* copy), with its files and its history, and opens the copy as a workspace of your own; tick **Sealed (experimental)** there, or
+under Make a copy…, for a copy that is sealed
+([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); *Working together*). A workspace Kuraa makes, joins or copies
 keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,
 on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositories` on the computer's own disk, or in
 `.kuraa/<account>/people/<folder>/repositories` at the top of another disk (that disk's `.kuraa/<account>` is to it what

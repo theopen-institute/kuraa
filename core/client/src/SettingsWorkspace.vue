@@ -24,6 +24,7 @@ import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
+import PrivacySection from './PrivacySection.vue';
 import MemberView from './MemberView.vue';
 import RemovalView from './RemovalView.vue';
 import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
@@ -42,13 +43,15 @@ const props = defineProps<{
   hubWorkspace?: string | null;
   /** The host lets people take this workspace off its list. */
   canRemove: boolean;
+  /** The host copies folders (its owner's): Duplicate… (0914). */
+  canDuplicate?: boolean;
   /** The slots (0417 §7), the workspace's among them; whether you may choose them (as you may its features); choosing. */
   slotOffers: SlotOffer[];
   mayChooseSlots: boolean;
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: [] }>();
+const emit = defineEmits<{ remove: []; delete: []; duplicate: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -151,10 +154,13 @@ async function claimed() {
       <WorkspaceHealth v-if="health" :api="api" :facts="facts" @changed="loadHealth" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
+      <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
+      <PrivacySection :api="api" @changed="loadPeers" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
-      <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. -->
-      <section v-if="mayClaim || (sealed && youOwn)" class="settings-part">
+      <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's;
+           Duplicate… (0914), on a computer of your own. Seal… is Privacy's. -->
+      <section v-if="mayClaim || (sealed && youOwn) || canDuplicate" class="settings-part">
         <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
              for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
         <div v-if="mayClaim" class="pref-row">
@@ -165,6 +171,10 @@ async function claimed() {
           <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
         </div>
         <p v-if="sealed?.sealedRefs" class="pref-hint" data-testid="sealed-refs-line">{{ S.rules.sealedRefsLine }}</p>
+        <!-- Duplicate… (0914): its folder copied beside it, the copy a workspace of your own, sealed if ticked. -->
+        <div v-if="canDuplicate" class="pref-row">
+          <span><button type="button" data-testid="menu-duplicate-workspace" @click="emit('duplicate')">{{ S.menu.duplicateWorkspace }}</button><HelpTip :text="S.menu.duplicateAbout" :about="S.menu.duplicateWorkspace" /></span>
+        </div>
         <ErrorBanner v-if="refsError" :error="refsError" inline />
       </section>
       <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspace.name" @cancel="claiming = false" @claimed="claimed" />

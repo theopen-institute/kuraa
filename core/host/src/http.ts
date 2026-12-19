@@ -868,6 +868,13 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.ownerReads(on));
     return { ownerReads: on };
   }),
+  // Seal… (0914): a workspace founded unsealed by its owner's choice, sealed by their word, for good.
+  served(ACCESS.seal, async ({ host }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+    await allowed(() => peers.sealOnRefs());
+    return { sealed: true as const };
+  }),
   // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
   served(ACCESS.sealedRefs, async ({ host }) => {
     const peers = host.peers;
@@ -914,6 +921,12 @@ const peerRoutes: Route[] = [
   served(ACCESS.redo, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.redo(params.op));
+    return peers.rules();
+  }),
+  // A change that had no effect, no longer said in Health on this device (0937): its line dismissed, nothing else.
+  served(ACCESS.dismissClash, async ({ host, params }) => {
+    const peers = await host.peersForInvites();
+    await peers.dismissClash(params.op);
     return peers.rules();
   }),
   served(ACCESS.setRule, async ({ host, body: read }) => {

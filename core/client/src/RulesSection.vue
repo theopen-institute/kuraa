@@ -9,18 +9,14 @@
 // where they fell in the one order (0504), or, with no order yet, one of two made
 // at the same time (0078), each with why and Make it again.
 //
-// How the workspace is read, under Permissions (0073, step 5): sealed, each file
-// read by its readers alone, said only in the tip of the owner's box, Owner can
-// read everything (0876); or, made before 0778 and not yet sealed by its owner's
-// device (carries/workspace-sealed), the owner and its servers reading everything
-// (0110), said in a line while it is so. Readers say yes or no to whom their
-// files propose (the owner, by it). Switching to sealed refs (0868) is at the
-// foot of Workspace settings, with the other commands (0876).
+// Whether the workspace is sealed, and whether its owner reads everything, are
+// Privacy's (PrivacySection, 0914). Here, readers say yes or no to whom their
+// files propose (the owner, by that rule). Switching to sealed refs (0868) is at
+// the foot of Workspace settings, with the other commands (0876).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
 import { useAction } from './actions.js';
-import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import ChangersSection from './ChangersSection.vue';
@@ -68,19 +64,9 @@ const listed = computed(() => (rules.value?.permissions ?? []).filter((p) => p.p
 /** Who the whole workspace's permission names, where it names them in a way of its own (not the people chosen: 0508). */
 const setWords = computed(() => S.rules.by(rules.value?.permissions?.find((p) => p.path === '')?.write?.map(nameOf) ?? []));
 
-/** Whether you are the workspace's owner, who says whether they read everything (0073). */
-const youOwn = computed(() => !!people.value?.owner && people.value.people.some((p) => p.you && p.id === people.value!.owner));
 function reading(f: () => Promise<unknown>) {
   errorIn.value = 'reading';
   return act(f);
-}
-async function ownerReads(e: Event) {
-  const on = (e.target as HTMLInputElement).checked;
-  if (!on && !(await askConfirm(S.rules.ownerReadsOffAsk, S.rules.ownerReadsOffButton))) {
-    (e.target as HTMLInputElement).checked = true;
-    return;
-  }
-  await reading(() => props.api.setOwnerReads(on));
 }
 /** Yes or no to whom a file's audience proposes: one, or every one asked of you. */
 function answer(paths: string[], yes: boolean) {
@@ -110,16 +96,8 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
     <!-- Who can change the whole workspace (0508), first: its say on editing, as the line beneath is on reading. -->
     <ChangersSection :api="api" :people="people" :set-words="setWords" @changed="load" @change-set="emit('permissions', '')" />
-    <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
-    <!-- Sealed (0876): the box alone, what sealing means in its tip; not yet sealed: said, as it is passing. -->
+    <!-- What readers are asked (0073, step 2b); how the workspace is read is Privacy's (0914). -->
     <div data-testid="reading">
-      <p v-if="!people?.sealed" class="menu-facts" data-testid="reading-line">{{ S.rules.readingOpen }}</p>
-      <template v-else>
-        <label v-if="youOwn" class="check" data-testid="owner-reads">
-          <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="`${S.rules.readingSealed} ${S.rules.ownerReadsAbout}`" :about="S.rules.ownerReads" />
-        </label>
-        <p v-else-if="people.sealed.ownerReads" class="menu-facts" data-testid="owner-reads-line">{{ S.rules.ownerReadsLine(false) }}</p>
-      </template>
       <template v-if="rules.asked?.length">
         <p class="menu-facts" role="status" data-testid="asked">{{ S.rules.asked(rules.asked.length) }}</p>
         <ul class="menu-devices permissions-list">

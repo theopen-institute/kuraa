@@ -209,10 +209,19 @@ function holderBy(keys: Keys, id: string, h: StoredWorkspace['holders'][number])
 /** Its servers, as compared (0789): by key, in order. */
 const serversOf = (w: YourWorkspace) => (Array.isArray(w.servers) ? w.servers.map((s) => `${s.key}@${Array.isArray(s.tcp) ? s.tcp.join('+') : ''}`).sort().join(',') : '');
 
+/** What differs between two entries of a workspace, as far as a copy goes, by field (none: the same). */
+const entryDiffers = (a: YourWorkspace, b: YourWorkspace): string[] => [
+  ...(a.name !== b.name ? ['name'] : []),
+  ...(a.workspace.secret !== b.workspace.secret ? ['secret'] : []),
+  ...(a.workspace.branch !== b.workspace.branch ? ['branch'] : []),
+  ...(a.workspace.genesis !== b.workspace.genesis ? ['genesis'] : []),
+  ...(a.workspace.forkedFrom !== b.workspace.forkedFrom ? ['forkedFrom'] : []),
+  ...(serversOf(a) !== serversOf(b) ? ['servers'] : []),
+  ...(!!a.sealed !== !!b.sealed ? ['sealed'] : []),
+];
+
 /** The same workspace, as far as a copy goes: its records are taken again only as the rest changes (its servers too: 0789). */
-const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>
-  a.name === b.name && a.workspace.secret === b.workspace.secret && a.workspace.branch === b.workspace.branch && a.workspace.genesis === b.workspace.genesis && a.workspace.forkedFrom === b.workspace.forkedFrom
-  && serversOf(a) === serversOf(b) && !!a.sealed === !!b.sealed;
+const sameEntry = (a: YourWorkspace, b: YourWorkspace) => !entryDiffers(a, b).length;
 
 /**
  * Whether a computer of yours other than this one (`self`, its device key there) holds a workspace still, by its entry:
@@ -232,7 +241,7 @@ function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string,
  * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so
  * already. Sealed with the first of `keys`: what opens only with another is sealed again.
  */
-export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string> } = {}): WorkspacesChange | null {
+export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string>; why?: (id: string, said: string) => void } = {}): WorkspacesChange | null {
   const at = o.now ?? Date.now();
   const workspaces: Record<string, string | null> = {};
   const holders: NonNullable<WorkspacesChange['holders']> = [];
@@ -249,6 +258,13 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       }
     }
   }
+  // Said again once a day (0464): one due takes along every holder of this computer's said more than half a day ago, so
+  // they fall due together, in one write, not one write for each workspace this computer holds, each at its own hour
+  // (0935; a commit each, all day, on each computer).
+  const due = held.some((h) => {
+    const mine = stored[h.workspace.id]?.holders.find((x) => x.key === h.key);
+    return !!mine && at - mine.at >= HOLDER_REFRESH_MS;
+  });
   for (const h of held) {
     const id = h.workspace.id;
     const s = stored[id];
@@ -267,9 +283,15 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     }
     const key = ring(keys)[0]!;
     const now = openedBy(keys, id, s);
+    // Why it is written again, by field, never what they say (0935): two computers of yours that see a workspace
+    // differently write its entry by turns, each as it reads the other's.
+    if (now && o.why) {
+      const differs = now.now ? entryDiffers(now.entry, h) : ['sealed with a key before the one now'];
+      if (differs.length) o.why(id, differs.join(', '));
+    }
     if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name, ...(h.servers?.length ? { servers: h.servers } : {}), ...(h.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
     const says = mine ? holderBy(keys, id, mine) : null;
-    if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= HOLDER_REFRESH_MS) {
+    if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= (due ? HOLDER_REFRESH_MS / 2 : HOLDER_REFRESH_MS)) {
       holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
     }
   }
@@ -429,7 +451,8 @@ export class YourWorkspaces {
     // Sealed only with the key your store says (0660): while this computer waits for it, it says nothing there.
     if (keys.now) {
       const known = await this.known();
-      const change = noting(keys.keys, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
+      const why = (id: string, said: string) => this.o.log(`your workspaces: ${id.slice(0, 8)}… listed again for your other computers, as this one has it otherwise: ${said}`);
+      const change = noting(keys.keys, stored, await this.o.held(), { ...(known ? { now: known.now, cut: known.cut } : {}), why });
       if (change) await store.changeWorkspaces(change);
     }
     // Deleted on another computer of yours (0545): its copy here put away too. Started, not waited for: the hub puts it

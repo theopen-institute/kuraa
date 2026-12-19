@@ -3,7 +3,7 @@
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { CopiedFolder, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
-import { askChoice, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
+import { askChoice, askChoiceChecked, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
 import type { PutAway } from './hubApi.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
@@ -148,13 +148,20 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
             : c.kind === 'duplicate'
               ? S.openFolder.copyDuplicate(c.name, c.of)
               : S.openFolder.copyListed(c.name, c.listedAs);
+        // A copy of your own may be made sealed (0914, experimental): a box beneath, off.
+        let sealed = false;
         if (c.kind === 'theirs') {
           // Someone else's (0738, 0753): opened to claim ownership of (its owner's new identity, say), or a copy of your own.
-          const chose = await askChoice(ask, S.openFolder.asClaim, S.openFolder.asOwn);
+          const chose = await askChoiceChecked(ask, S.openFolder.asClaim, S.openFolder.asOwn, S.openFolder.sealedBox);
           if (!chose) return;
-          as = chose === 'ok' ? 'claim' : 'own';
-        } else if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
-        answer = await hubApi.value.openFolder(c.path, false, as);
+          as = chose.chose === 'ok' ? 'claim' : 'own';
+          sealed = as === 'own' && chose.checked;
+        } else if (as === 'own') {
+          const asked = await askConfirmChecked(ask, S.openFolder.asOwn, S.openFolder.sealedBox);
+          if (!asked.yes) return;
+          sealed = asked.checked;
+        } else if (!(await askConfirm(ask, S.openFolder.asYours))) return;
+        answer = await hubApi.value.openFolder(c.path, false, as, sealed);
         toClaim = as === 'claim';
         if (!('workspace' in answer)) return;
       }
@@ -238,6 +245,26 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, only, trash), S.app.stopUsing, trash ? S.app.removeFolderToo : S.app.removeFolderKept, true);
     if (!asked.yes) return;
     await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));
+  }
+
+  /**
+   * Duplicate… (0914): asked, with the box for a sealed copy; its folder copied beside it by the host, and the copy,
+   * a workspace of your own, opened.
+   */
+  async function duplicateWorkspace(id: string) {
+    const w = hub.value?.find((x) => x.id === id);
+    if (!w) return;
+    const asked = await askConfirmChecked(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, S.openFolder.sealedBox);
+    if (!asked.yes) return;
+    notice.value = { kind: 'info', text: S.app.duplicating(w.name) };
+    try {
+      const made = await hubApi.value.duplicate(id, asked.checked);
+      leaveWorkspace();
+      await ctx.loadHub(made.id);
+      notice.value = { kind: 'info', text: S.app.duplicated(made.name) };
+    } catch (e) {
+      fail(e);
+    }
   }
 
   /**
@@ -355,5 +382,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace };
 }

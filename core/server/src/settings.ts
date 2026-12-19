@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import * as z from 'zod';
 import { readIfThereSync, writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
 import { isMailFrom, smtpMailer } from './mail.js';
+import { ReportInbox } from './reports.js';
 
 /** What may be set from the app, as kept. */
 export interface ServerSettings {
@@ -40,11 +41,13 @@ export interface ServerSettings {
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
   autoUpdate?: boolean;
+  /** Reports taken (0936): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
+  reports?: boolean;
 }
 
 export type SettingKey = ServerSettingKey;
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'deviceMemory', 'keepRemovedDays', 'autoUpdate'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
 export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp'];
 
@@ -95,6 +98,7 @@ export const settingsChange = z.object({
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).nullable().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
   autoUpdate: z.boolean().optional(),
+  reports: z.boolean().optional(),
 }).strict();
 
 /** An SMTP server's address made from its parts: its user and password encoded, as a URL needs. */
@@ -209,9 +213,12 @@ export interface SettingsOptions {
 export class ServerSettingsFile {
   /** As kept when it started: what is saved since is pending. */
   private readonly atStart: ServerSettings;
+  /** Its reports inbox (0936): on or off at once, kept in its own folder, not with these settings. */
+  private readonly reports: ReportInbox;
 
   constructor(private readonly o: SettingsOptions) {
     this.atStart = readServerSettings(o.data).settings;
+    this.reports = new ReportInbox(join(o.data, 'reports'), o.log);
   }
 
   get canRestart(): boolean {
@@ -240,7 +247,7 @@ export class ServerSettingsFile {
     const kept = readServerSettings(this.o.data);
     const s = this.now();
     const smtp = s.smtp ? smtpParts(s.smtp) : null;
-    const pending = SETTING_KEYS.filter((k) => !this.o.fixed.includes(k) && JSON.stringify(kept.settings[k] ?? null) !== JSON.stringify(this.atStart[k] ?? null));
+    const pending = SETTING_KEYS.filter((k) => k !== 'reports' && !this.o.fixed.includes(k) && JSON.stringify(kept.settings[k] ?? null) !== JSON.stringify(this.atStart[k] ?? null));
     return {
       name: s.name ?? null,
       accounts: !!s.accounts,
@@ -256,7 +263,8 @@ export class ServerSettingsFile {
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
-      fixed: [...this.o.fixed],
+      reports: this.reports.takesSync(),
+      fixed: [...this.o.fixed].filter((k) => k !== 'reports'),
       web: this.o.web,
       released: this.o.released,
       pending,
@@ -274,7 +282,7 @@ export class ServerSettingsFile {
     if (!parsed.success) throw new Error(`Not a change this server takes: ${parsed.error.issues[0]?.message ?? 'unreadable'}`);
     const c = parsed.data as ServerSettingsChange;
     const asked = Object.keys(c) as SettingKey[];
-    const fixed = asked.filter((k) => this.o.fixed.includes(k));
+    const fixed = asked.filter((k) => k !== 'reports' && this.o.fixed.includes(k));
     if (fixed.length) throw new Error(`Set on the server’s command line, so changed only there: ${fixed.join(', ')}`);
     const kept = readServerSettings(this.o.data);
     const next: ServerSettings = { ...kept.settings };
@@ -307,11 +315,20 @@ export class ServerSettingsFile {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
       if (!next.smtp || !next.mailFrom) throw new Error('Set a mail server and a sender address first');
     }
-    const what = SETTING_KEYS.filter((k) => JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
+    // Reports (0936): taken or not at once, by its inbox; only the change kept here.
+    const reportsNow = c.reports !== undefined && c.reports !== this.reports.takesSync();
+    if (reportsNow && c.reports && !this.o.web) throw new Error('Reports need a web side: start the server with --web-domain');
+    const what = SETTING_KEYS.filter((k) => k !== 'reports' && JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
+    if (reportsNow) {
+      await (c.reports ? this.reports.on() : this.reports.off());
+      what.push('reports');
+      this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) turned reports ${c.reports ? 'on' : 'off'}`);
+    }
     if (!what.length) return this.shown();
     const changes = [{ at: Date.now(), by: { id: by.id, name: by.name.slice(0, 200) }, what }, ...kept.changes].slice(0, CHANGES_KEPT);
     await writePrivate(fileOf(this.o.data), `${JSON.stringify({ v: 1, settings: next, changes } satisfies Kept, null, 1)}\n`);
-    this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) changed ${what.join(', ')}: in effect once the server starts again`);
+    const later = what.filter((k) => k !== 'reports');
+    if (later.length) this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) changed ${later.join(', ')}: in effect once the server starts again`);
     return this.shown();
   }
 

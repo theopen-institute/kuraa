@@ -330,6 +330,7 @@ export class HostApi {
   health() { return this.call(ACCESS.health); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.call(ACCESS.redo, { params: { op } }); }
+  dismissClash(op: string) { return this.call(ACCESS.dismissClash, { params: { op } }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
   setAudience(path: string, audience: string[] | null) { return this.call(ACCESS.audience, { body: { path, audience } }); }
@@ -341,6 +342,8 @@ export class HostApi {
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
   setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
   switchSealedRefs() { return this.call(ACCESS.sealedRefs); }
+  /** Seal an unsealed workspace (0914): the owner's, for good. */
+  seal() { return this.call(ACCESS.seal); }
   setRule(path: string, by: string[]) { return this.call(ACCESS.setRule, { body: { path, by } }); }
   /** Put someone in a group as admin or member, or take them out (null). */
   setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.call(ACCESS.group, { params: { group }, body: { who, role } }); }

@@ -110,6 +110,7 @@ import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setTheme
 // files and the open document are drawn sooner.
 const HelpSheet = later(() => import('./HelpSheet.vue'));
 const ReleaseNotesDialog = later(() => import('./ReleaseNotesDialog.vue'));
+const SendReportDialog = later(() => import('./SendReportDialog.vue'));
 const OpenInDialog = later(() => import('./OpenInDialog.vue'));
 const PermissionsDialog = later(() => import('./PermissionsDialog.vue'));
 const AddWorkspaceDialog = later(() => import('./AddWorkspaceDialog.vue'));
@@ -343,6 +344,8 @@ function shownKeys(keys: string): string {
 }
 /** An update's release notes, shown from the notice that says it is ready (0262). */
 const releaseNotes = ref<ReleaseNotes[] | null>(null);
+/** Send a report… open (0936), from the Help menu. */
+const reporting = ref(false);
 /** An update waiting (0514): ready, or held (0293), its notice kept to say again from the window's row. */
 const updateWaiting = ref<UpdateWaiting | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
@@ -725,7 +728,7 @@ function leaveWorkspace(o: { carry?: boolean } = {}) {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -1372,6 +1375,8 @@ const { coreCommands, commandList } = useAppCommands({
   ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
   toggleHelp,
   changeShortcuts,
+  // Send a report… (0936): where this page runs its device's hub, whose logs a report holds.
+  ...(props.shell.managesHost && !props.shell.signedIn ? { sendReport: () => void (reporting.value = true) } : {}),
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),
   undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
@@ -1834,6 +1839,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :changing="helpChanging"
       @close="helpOpen = false; helpChanging = false"
     />
+    <SendReportDialog v-if="reporting && hubApi" :hub="hubApi" @done="reporting = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
@@ -1870,6 +1876,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :document-header="activeDocHeader"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
+      :can-duplicate-workspace="canOpenFolder && canAdd && !!chosen"
       :can-add-workspace="canAdd"
       :hub-workspace="chosen"
       :editors="allEditors"
@@ -1898,6 +1905,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"
+      @duplicate-workspace="chosen && duplicateWorkspace(chosen)"
       @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
       @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"

@@ -15,7 +15,7 @@ import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
 
 /** What renaming and deleting need of the host (0792 R1: its port). */
-export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTitle' | 'commitIntoSpace' | 'commitPaths' | 'deleted' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'setTitle' | 'spaces' | 'typeFor' | 'workspaceFiles'>;
+export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTitle' | 'commitIntoSpace' | 'commitPaths' | 'deleted' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'setTitle' | 'spaceOf' | 'spaces' | 'typeFor' | 'workspaceFiles'>;
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {

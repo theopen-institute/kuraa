@@ -49,7 +49,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'spaceForNewFile' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -444,7 +444,7 @@ export class Saving {
           if (was !== text) {
             const message = describeEdit(this.host.typeFor(path), path, was, text, []);
             // A file made and never committed, in a folder fewer read: into its space, as its room would have (0069).
-            const space = was === null && this.host.peers ? await this.host.peers.spaceForNew(path) : null;
+            const space = was === null ? await this.host.spaceForNewFile(path) : null;
             const commit = space ? await this.host.commitIntoSpace(turn, space, [path], withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.host.commitPaths(turn, [path], message, [], [AUTOSAVE_TRAILER]);
             if (commit) this.host.log(`${path} was written and not committed when the host last stopped: committed now`);
           }

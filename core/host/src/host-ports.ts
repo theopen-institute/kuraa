@@ -226,6 +226,8 @@ export interface HostGit {
   branchName(): Promise<string | null>;
   textAt(rev: string, path: string): Promise<string | null>;
   spaceOf(path: string): string | null;
+  /** The space a new file is made into: its document's for a document's own files, else its folder's (0938, 1b). */
+  spaceForNewFile(path: string): Promise<string | null>;
   refFor(path: string): string;
   onRefsChanged(fn: () => void): () => void;
   refsChanged(): void;

@@ -19,7 +19,7 @@ import type { HostPorts } from './host-ports.js';
 import { followOrders, ordersAfterDelete } from './order.js';
 
 /** What a move across workspaces needs of each host (0792 R1: its port). */
-type AcrossHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'createFiles' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'readPathBytes' | 'relPath' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'workspaceFiles'>;
+type AcrossHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'createFiles' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'readPathBytes' | 'relPath' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'workspaceFiles'>;
 
 /** The most a move carries at once, in bytes: it is read whole before it is written. */
 export const MAX_MOVE_BYTES = 512 * 1024 * 1024;

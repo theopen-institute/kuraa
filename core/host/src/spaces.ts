@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import type { Repository } from './repository.js';
 import { readIfThere, writeAtomic } from './base/files.js';
 import { SPACES, spaceRef } from './base/spaceRefs.js';
+import { documentOfFiles } from '@kuraa-writer/kernel/references';
 
 /** A space's refs, named in the sync core's leaf (0792 R2). */
 export { SPACES, spaceOfRef, spaceRef } from './base/spaceRefs.js';
@@ -201,17 +202,28 @@ export class Spaces {
    * Which history a path is in on a branch (0613 2A): the one question each writer asks (a commit, a delete undone,
    * the outside sweep, a room's file committed onto a branch not checked out, a branch switched). As `refresh` reads
    * it: a path the workspace's own branch has is its own; else the first space (by ID) whose ref read for the branch
-   * has it; else, in no history there, the workspace's own (a new file goes where its folder says: Peers.spaceForNew).
+   * has it; else, in no history there, its document's where it is one of a document's own files in a space (0938, step
+   * 1b: nothing made for a private file on the workspace's own branch); else the workspace's own (a new file goes where
+   * its folder says: Peers.spaceForNew).
    */
   async historyOf(path: string, branch: string | null): Promise<History> {
     const own = ownRef(branch);
     if (branch === this.branch) {
       const space = this.index.get(path);
-      return space ? { ref: this.readFrom.get(space)!, space } : { ref: own, space: null };
+      return space ? { ref: this.readFrom.get(space)!, space } : ((await this.besideItsDocument(path, own, branch)) ?? { ref: own, space: null });
     }
     if (await this.git.objectAt(own, path)) return { ref: own, space: null };
     for (const [id, ref] of await this.readRefs(branch)) if (await this.git.objectAt(ref, path)) return { ref, space: id };
-    return { ref: own, space: null };
+    return (await this.besideItsDocument(path, own, branch)) ?? { ref: own, space: null };
+  }
+
+  /** A document's own file in no space's history (0109): its document's space's, where that is one and the workspace's own branch has it not. */
+  private async besideItsDocument(path: string, own: string, branch: string | null): Promise<History | null> {
+    const doc = documentOfFiles(path);
+    if (doc === null) return null;
+    const of = await this.historyOf(doc, branch);
+    if (!of.space || (await this.git.objectAt(own, path))) return null;
+    return of;
   }
 
   /**

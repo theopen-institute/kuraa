@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
+import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
@@ -1755,6 +1756,17 @@ export class Host implements HostPorts, HostServed {
     return this.reads.spaceOf(path);
   }
 
+  /**
+   * The space a new file is made into: its document's, where it is one of a document's own files (`report.md.files/…`,
+   * 0109) and the document is in a space, so that nothing made for a private file is on the workspace's own branch
+   * (0938, step 1b); else where its folder says (0069: Peers.spaceForNew).
+   */
+  async spaceForNewFile(path: string): Promise<string | null> {
+    const doc = documentOfFiles(path);
+    const space = doc !== null ? this.spaceOf(doc) : null;
+    return space ?? (this.peers ? await this.peers.spaceForNew(path) : null);
+  }
+
   /** The ref a file is committed on and read from: its space's (spaces.ts), or HEAD for the workspace's own. */
   refFor(path: string): string {
     return this.reads.refFor(path);
@@ -2420,6 +2432,7 @@ export class Host implements HostPorts, HostServed {
       },
       commitPaths: (turn, paths, message, by) => this.commitPaths(turn, paths, message, by ?? []),
       commitIntoSpace: (turn, id, paths, message) => this.commitIntoSpace(turn, id, paths, message),
+      spaceForNewFile: (path) => this.spaceForNewFile(path),
       spaceOf: (p) => this.spaceOf(p),
       canWrite: async (p) => (this.peers ? (await this.peers.access(p)).canWrite : true),
       list: () => this.listFiles(),

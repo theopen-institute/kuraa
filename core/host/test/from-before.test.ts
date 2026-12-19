@@ -182,7 +182,7 @@ describe('your settings from before 0915, carried', () => {
     const told: string[] = [];
     const log = (m: string) => void told.push(m);
     const self = (await id.deviceKey()).publicKey.toString('hex');
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, mayWrite: () => true, told: async () => undefined, log });
+    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
     const peers = { maySeal: () => id.maySeal(adaKey), seal: () => id.seal(adaKey), node: { identity: id, checkpointing, membersChanged: async () => void told.push('members changed') } };
     const ctx = { dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers } as unknown as Host };
     const sealsBefore = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t === 'sealed').length;

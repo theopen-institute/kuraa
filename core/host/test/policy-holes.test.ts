@@ -4,7 +4,7 @@
 // where an admin of the workspace made it, for its own group where an admin of that group did.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
@@ -58,15 +58,22 @@ function workspace() {
   };
   const read = () => recordOrder(records, WS, genesis.id);
   const policy = () => policyInOrder(read().order, WS, genesis.id);
-  /** The next checkpoint as the order reads it, written by `d`. */
-  const settle = (d: Device) => {
+  /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0934, naming no signing key. */
+  const settle = (d: Device, before = false) => {
     const said = nextCheckpoint(read());
     if (!said) return null;
-    const c = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(said.previous, said.placed), placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), at: at() }, d.device);
+    const c = checkpoint(said, d, before);
     records.push(c);
     return c;
   };
   return { ada, laptop, records, genesis, op, read, policy, settle, tip: () => tip };
+}
+
+/** A checkpoint by `d`, named and signed by the key it signs with (0934); `before`: naming none, as before. */
+function checkpoint(said: { previous: string | null; placed: string[] }, d: Device, before = false, signing = d.signing): MemberRecord {
+  const id = checkpointId(said.previous, said.placed);
+  const signed = before ? {} : { signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device') };
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), ...signed, at: at() }, d.device);
 }
 
 // What the audit found and 0931 leaves for records of their own (its *Later*): each says what should hold, and fails
@@ -95,17 +102,6 @@ describe('holes still open (0931, Later)', () => {
       previous = c.subject;
     }
     expect(w.policy().owner).toBe(bo.id);
-  });
-
-  it.fails('a checkpoint is its writer’s by what it signs: a later `signs` of its device, naming another key, ends none', () => {
-    const w = workspace();
-    w.op(member(person()), w.laptop);
-    w.settle(w.laptop);
-    w.op(member(person()), w.laptop);
-    w.settle(w.laptop);
-    const other = crypto.keyPair();
-    w.records.push(signRecord({ kind: 'signs', workspace: WS, subject: hex(other), proof: sign(signsMessage(hex(w.laptop.device)), other, 'device'), at: at() }, w.laptop.device));
-    expect(w.read().chain).toHaveLength(2);
   });
 
   it.fails('keys that are no one’s do not use up the share the members have together', () => {
@@ -218,6 +214,74 @@ describe('a key’s first claim stands (0933)', () => {
     const read = recordOrder(without, WS, w.genesis.id);
     expect(read.chain).toHaveLength(1);
     expect(read.waitingFor).toBeNull();
+  });
+});
+
+describe('a checkpoint is its signing key’s (0934)', () => {
+  /** The device says it signs with another key, one no one stated. */
+  const signsAnother = (d: Device) => {
+    const other = crypto.keyPair();
+    return signRecord({ kind: 'signs', workspace: WS, subject: hex(other), proof: sign(signsMessage(hex(d.device)), other, 'device'), at: at() }, d.device);
+  };
+
+  it('a later `signs` of its device, naming another key, ends none', () => {
+    const w = workspace();
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    w.records.push(signsAnother(w.laptop));
+    expect(w.read().chain).toHaveLength(2);
+  });
+
+  it('one that names a key the key did not sign is no record; one naming a key and no signature, neither', () => {
+    const w = workspace();
+    const said = nextCheckpoint(w.read())!;
+    const good = checkpoint(said, w.laptop);
+    expect(readRecord(JSON.parse(JSON.stringify(good)))).not.toBeNull();
+    // Another key's signature under the owner's key's name.
+    const forged = signRecord({ ...good, proof: sign(checkpointMessage(WS, good.subject), crypto.keyPair(), 'device') }, w.laptop.device);
+    expect(readRecord(JSON.parse(JSON.stringify(forged)))).toBeNull();
+    const { proof: _, ...bare } = good;
+    expect(readRecord(JSON.parse(JSON.stringify(signRecord(bare, w.laptop.device))))).toBeNull();
+  });
+
+  it('checkpoints from before are their device’s by its latest `signs`, until the owner’s device says them again, signed', () => {
+    const w = workspace();
+    w.op(member(person()), w.laptop);
+    const first = w.settle(w.laptop, true)!;
+    w.op(member(person()), w.laptop);
+    const second = w.settle(w.laptop, true)!;
+    expect(w.read().chain).toHaveLength(2);
+    // Said again as they are, signed (checkpointing.ts, signAgain): the same checkpoints, the same chain.
+    for (const c of [first, second]) w.records.push(checkpoint({ previous: c.previous ?? null, placed: c.placed! }, w.laptop));
+    expect(w.read().chain.map((c) => c.id)).toEqual([first.subject, second.subject]);
+    w.records.push(signsAnother(w.laptop));
+    expect(w.read().chain).toHaveLength(2);
+  });
+
+  it('a revoked key’s checkpoint is no less a revoked key’s for a key that is no one’s saying the same beside it', () => {
+    const w = workspace();
+    const phone = device();
+    w.records.push(statement(phone, w.ada), signs(phone));
+    const base = w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    // The phone is stolen and revoked; the laptop places the revocation.
+    w.records.push(signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), w.ada.key, 'identity'), policyHeads: [w.tip()], at: at() }, w.laptop.device));
+    const honest = w.settle(w.laptop)!;
+    // Its holder builds on from before the revocation, two checkpoints to the laptop's one, each said too by a key of
+    // their own making.
+    const stranger = crypto.keyPair();
+    let previous = w.read().chain[0]!.id;
+    for (const i of [1, 2]) {
+      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [base.id], phone.signing);
+      w.records.push(record(e, phone));
+      const said = { previous, placed: [`p:${e.id}`] };
+      w.records.push(checkpoint(said, phone), checkpoint(said, phone, false, stranger));
+      previous = checkpointId(said.previous, said.placed);
+    }
+    expect(w.read().chain.map((c) => c.id)).toContain(honest.subject);
+    expect(w.read().chain).toHaveLength(2);
   });
 });
 

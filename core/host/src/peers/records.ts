@@ -250,6 +250,11 @@ export const accountAskMessage = (server: string, email: string, what: string, a
 export const serverInfoMessage = (origin: string, key: string, at: string) => Buffer.from(serverInfoText(origin, key, at));
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
+/**
+ * What a signing key signs to say a checkpoint (0934): the checkpoint, by its ID, which covers what it places and the
+ * one before it, in its workspace. Whose the checkpoint is: the key's person's, whatever its device says it signs with later.
+ */
+export const checkpointMessage = (workspace: string, id: string) => Buffer.from(signedText('kuraa-checkpoint', workspace, id));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key));
 
@@ -342,7 +347,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED) }),
+  // The signing key it is said with, and that key's signature of it (0934: checkpointMessage); one from before names none.
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).
@@ -399,6 +405,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
+  if (kind === 'checkpoint' && rec.signer !== undefined && !proven(checkpointMessage(rec.workspace, rec.subject), rec.signer)) return null;
   return rec;
 }
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-339 not decided and 446 left for later, in 369 records.
+340 not decided and 445 left for later, in 370 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -2129,7 +2129,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0931-three-holes-in-the-policys-reading-mended.md#later)):
 
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
-- A checkpoint that names its signing key and is signed by it (finding 6).
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their handover count for nothing.
 
 ### [0933](0933-a-keys-first-claim-stands.md) A key's first claim stands
@@ -2141,6 +2140,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0933-a-keys-first-claim-stands.md#later)):
 
 - The owner's device writing by the chain's own word of whose its key is (`holds`), so it places its own claim where a second one came before any was placed.
+
+### [0934](0934-a-checkpoint-is-its-signing-keys.md) A checkpoint is its signing key's
+
+*Not decided* ([Not decided](0934-a-checkpoint-is-its-signing-keys.md#not-decided)):
+
+- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
 
 ## Hosts, hubs and servers
 

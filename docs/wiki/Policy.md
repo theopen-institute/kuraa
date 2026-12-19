@@ -102,18 +102,24 @@ owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 first) and the records it places after it, in order. Placed are the policy's operations and the revocations of
 keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
 removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
-secret made before someone was taken out never counts over one made after, and no clock decides. Invite links,
-acknowledgements and who is who are not placed: who is who is read first, however it came. A checkpoint's ID is
-the hash of what it says, and it is signed and gossiped as any record.
+secret made before someone was taken out never counts over one made after, and no clock decides. Placed too is
+each identity's claim on a signing key ([0933](../decisions/0933-a-keys-first-claim-stands.md)): of several
+identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
+key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
+who are not placed: who is who is read first, however it came. A checkpoint's ID is the hash of what it says; it
+names the signing key it is said with and carries that key's signature
+([0934](../decisions/0934-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 
 - **The chain is the settled order.** Every device reads, from the records it holds, the longest valid chain of
   checkpoints from the first; of two as long, the one whose first differing checkpoint has the least ID. What
   the chain places is settled: no later change, however old its parents, is put before it. After it comes the
   tail, what is held and not placed yet, parents first then by ID. Holding fewer records never reads another
   order, only a shorter one.
-- **Only the owner's devices write.** A checkpoint counts where its maker's device was the owner's as the policy
-  stood at the end of the checkpoint before it (the first: over its own places), and its signing key was cut by
-  no revocation placed before it. A handover is placed by the old owner's last checkpoint; from the next, the
+- **Only the owner's devices write.** A checkpoint counts where the signing key it names was the owner's as the
+  policy stood at the end of the checkpoint before it (the first: over its own places), cut by no revocation of
+  the owner's own placed before it, nor dropped. Whatever its device says later of the key it signs with changes
+  nothing of it (0934); one from before, naming no key, is read by its device's latest word until the owner's
+  device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
   nothing, counts for nothing; a device not the owner's does not take one from a stranger at all. Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
@@ -123,7 +129,7 @@ the hash of what it says, and it is signed and gossiped as any record.
   in the tail and the next checkpoint places them, and a side continued once beats the least ID alone, so a fork
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
   beside the one that places its revocation: a branch with a checkpoint by a key since revoked loses to one
-  without, whatever its length.
+  without, whatever its length, and whoever else's key says the same checkpoints beside it.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

@@ -24,7 +24,12 @@ export interface Checkpoint {
   previous: string | null;
   /** The records it places after `previous`, in order, each by its key (recordKey). */
   placed: string[];
-  /** The devices that made one saying this (two of the owner's may, alike), by their keys. */
+  /**
+   * The signing keys one saying this was said with (two devices of the owner's may, alike): each the key a record of it
+   * names and is signed by (0934). TRANSITION(0934, until 0.37): for a record from before, naming none, the key its
+   * device's latest `signs` names; the owner's device says each of the chain again with its key (checkpointing.ts,
+   * signAgain), as a later `signs` of a device, naming another key, took every checkpoint it wrote out of the chain.
+   */
   signers: string[];
 }
 
@@ -32,18 +37,21 @@ export function checkpointId(previous: string | null, placed: readonly string[])
   return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}`).digest('hex');
 }
 
-/** The checkpoints among `records` of this workspace, those saying the same (the same ID) as one. */
-export function checkpointsOf(records: readonly MemberRecord[], workspace: string): Checkpoint[] {
+/**
+ * The checkpoints among `records` of this workspace, those saying the same (the same ID) as one, each with the signing
+ * keys it was said with. `signingKeyOf`: a device's signing key as its latest `signs` says, for a record from before.
+ */
+export function checkpointsOf(records: readonly MemberRecord[], workspace: string, signingKeyOf: (device: string) => string | null): Checkpoint[] {
   const byId = new Map<string, Checkpoint>();
   for (const r of records) {
     if (r.kind !== 'checkpoint' || r.workspace !== workspace || !r.placed) continue;
     const previous = r.previous ?? null;
     // One whose ID is not what it says: no checkpoint (made by hand).
     if (r.subject !== checkpointId(previous, r.placed)) continue;
-    const c = byId.get(r.subject);
-    if (c) {
-      if (!c.signers.includes(r.by)) c.signers.push(r.by);
-    } else byId.set(r.subject, { id: r.subject, previous, placed: r.placed, signers: [r.by] });
+    let c = byId.get(r.subject);
+    if (!c) byId.set(r.subject, (c = { id: r.subject, previous, placed: r.placed, signers: [] }));
+    const key = r.signer ?? signingKeyOf(r.by);
+    if (key && !c.signers.includes(key)) c.signers.push(key);
   }
   return [...byId.values()];
 }
@@ -99,14 +107,15 @@ const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r
  * device as the policy stood at the end of the one before it (the first: over its own places), its signing key cut by
  * no revocation of its own person's placed before it (judge.revokes) nor dropped in that policy, and it places
  * something, nothing placed already. The policy is judged again only after a checkpoint placing what could change the
- * owner, or drops a key. `signingKeyOf`: a device's signing key, as its latest `signs`
- * says (whose device it is: judge.holds; whether revoked: judge.cut). A claim it places (0933) waits for no record.
+ * owner, or drops a key. Its makers: the signing keys it was said with (checkpointsOf; whose each is: judge.holds;
+ * whether revoked: judge.cut). A claim it places (0933) waits for no record.
  */
-export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge, signingKeyOf: (device: string) => string | null): Chain {
+export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: readonly Checkpoint[], judge: ChainJudge): Chain {
   const byPrevious = new Map<string | null, Checkpoint[]>();
   for (const c of checkpoints) byPrevious.set(c.previous, [...(byPrevious.get(c.previous) ?? []), c]);
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; before: Step | null; depth: number; after: Policy | null }
+  // `writers`: of its signing keys, those it counts by (the owner's, cut and dropped by nothing before it).
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; writers: string[]; before: Step | null; depth: number; after: Policy | null }
   const along = <T>(s: Step | null, of: (s: Step) => T[]): T[] => {
     const parts: T[][] = [];
     for (let at = s; at; at = at.before) parts.push(of(at));
@@ -118,14 +127,11 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   // What the path walked so far has placed, and the signing keys its revocations have cut (each as often as cut).
   const onPath = new Set<string>();
   const cutOnPath = new Map<string, number>();
-  const mayWrite = (c: Checkpoint, policy: Policy) => !!policy.owner && c.signers.some((d) => {
-    const k = signingKeyOf(d);
-    return !!k && judge.holds(k, policy.owner!) && !cutOnPath.has(k) && !policy.out.keys.has(k);
-  });
+  const writersOf = (c: Checkpoint, policy: Policy) => (policy.owner ? c.signers.filter((k) => judge.holds(k, policy.owner!) && !cutOnPath.has(k) && !policy.out.keys.has(k)) : []);
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], claims: [], cuts: [], before: null, depth: 0, after: null };
+  const root: Step = { c: null, records: [], claims: [], cuts: [], writers: [], before: null, depth: 0, after: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -155,9 +161,10 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       continue;
     }
     const placed = records as MemberRecord[];
-    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), before: step, depth: step.depth + 1, after: null };
+    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), writers: [], before: step, depth: step.depth + 1, after: null };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
-    if (!mayWrite(c, step.c ? judged(step) : judged(next))) continue;
+    next.writers = writersOf(c, step.c ? judged(step) : judged(next));
+    if (!next.writers.length) continue;
     // The same policy after it as before, unless it places what could change who may write, or whose a key is.
     if (step.c && !next.records.some(changesWriter) && !claims.some((k) => judge.contested(k))) next.after = step.after;
     top.went = true;
@@ -173,15 +180,14 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   // Of two branches, the part of each after what they share: the one with no checkpoint by a key since revoked (as the
   // records held say: a stolen device of the owner's building on from before its revocation), then the longer, then
   // the least ID where they first differ.
-  const revoked = (c: Checkpoint) => c.signers.every((d) => {
-    const k = signingKeyOf(d);
-    return !!k && judge.cut(k);
-  });
+  // By the keys it counts by alone (0934): a key that is no one's, or someone else's, saying the same beside a revoked
+  // key of the owner's, makes its checkpoint no less a revoked key's.
+  const revoked = (st: Step) => st.writers.every((k) => judge.cut(k));
   const compare = (a: Step, b: Step) => {
     const [x, y] = [stepsOf(a), stepsOf(b)];
     let shared = 0;
     while (shared < x.length && shared < y.length && x[shared]!.c!.id === y[shared]!.c!.id) shared++;
-    const tainted = (steps: Step[]) => steps.slice(shared).some((st) => revoked(st.c!));
+    const tainted = (steps: Step[]) => steps.slice(shared).some(revoked);
     const [tx, ty] = [tainted(x), tainted(y)];
     if (tx !== ty) return tx ? 1 : -1;
     return y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id));

@@ -7,12 +7,16 @@
 import { isThere } from '../base/files.js';
 import { join } from 'node:path';
 import type { Identity } from './identity.js';
-import { PLACED_KINDS, checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints.js';
-import { MOST_PLACED, recordKey, type MemberRecord } from './records.js';
+import { PLACED_KINDS, checkpointId, nextCheckpoint, type Checkpoint, type CheckpointSaid } from './checkpoints.js';
+import { MOST_PLACED, checkpointMessage, recordKey, sign, type MemberRecord } from './records.js';
+import type { SigningKey } from '../signer.js';
 import type { SettledRecords } from './policyOrder.js';
 
 /** The wait before writing, at least and at most (ms): a second or two at random. */
 export const WRITE_WAIT_MS: readonly [number, number] = [1000, 2500];
+
+/** How many checkpoints from before the owner's device says again at once (signAgain). */
+export const SIGN_AGAIN_MOST = 30;
 
 /** How far the policy's order has settled here (0903): what Settings › This workspace and Health say of it. */
 export interface Settling {
@@ -31,6 +35,8 @@ export interface CheckpointingContext {
   stateDir: string;
   /** This device's key, hex. */
   self: () => string;
+  /** The key this device signs with for its person (node.ts, signingKey): a checkpoint names it and is signed by it (0934). */
+  signing: () => Promise<SigningKey>;
   /** Whether this device may write now: not closing, joining or copying, and holding what the devices it came from hold (nodeMembership.ts). */
   mayWrite: () => boolean;
   /** A checkpoint written here: the devices connected told of it, as of any record made here (node.ts, membersChanged). */
@@ -115,9 +121,43 @@ export class Checkpointing {
     return true;
   }
 
-  private async write(said: CheckpointSaid): Promise<void> {
+  /**
+   * TRANSITION(0934, until 0.37): the chain's checkpoints said again by the owner's device, each as it is, with the
+   * signing key it names and is signed by, where none of the owner's keys that count has said it so yet: one from
+   * before names no key, and was its device's by whatever key the device last said it signs with, so a later `signs`
+   * (a stolen device's, revoked) took every checkpoint the device wrote out of the chain. How many were said again.
+   */
+  async signAgain(): Promise<number> {
+    if (this.closed || !this.ctx.mayWrite()) return 0;
+    // At most so many at once (0745: a device writes 60 checkpoints an hour at most); the rest the next time it starts.
+    const unsigned = (await this.unsigned()).slice(0, SIGN_AGAIN_MOST);
+    for (const c of unsigned) await this.sign({ previous: c.previous, placed: c.placed });
+    if (unsigned.length) {
+      this.ctx.log(`peers: ${unsigned.length} of the policy's checkpoints from before said again here, signed by this device's signing key`);
+      await this.ctx.told();
+    }
+    return unsigned.length;
+  }
+
+  /** Of the chain's checkpoints, those no record on record here names a signing key for, where this is the owner's device (signAgain). */
+  async unsigned(): Promise<Checkpoint[]> {
+    const read = await this.ctx.identity.settled();
+    if (!read.chain.length || !(await this.ownersDevice(read))) return [];
+    const signed = new Set((await this.ctx.identity.records()).filter((r) => r.kind === 'checkpoint' && r.signer !== undefined).map((r) => r.subject));
+    return read.chain.filter((c) => !signed.has(c.id));
+  }
+
+  /** A checkpoint said by this device: named and signed by the key it signs with (0934), and by the device as any record. */
+  private async sign(said: CheckpointSaid): Promise<string> {
     const id = checkpointId(said.previous, said.placed);
-    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, ...(said.previous ? { previous: said.previous } : {}) });
+    const key = await this.ctx.signing();
+    const ws = await this.ctx.identity.workspace();
+    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
+    return id;
+  }
+
+  private async write(said: CheckpointSaid): Promise<void> {
+    const id = await this.sign(said);
     this.written = id;
     this.notCountedSaid = false;
     this.ctx.log(`peers: the policy's order settled here: ${said.placed.length} placed${said.previous ? '' : ' in its first checkpoint'}`);

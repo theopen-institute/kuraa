@@ -78,9 +78,9 @@ export interface SettledRecords {
  */
 export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
-  const checkpoints = pin ? checkpointsOf(records, workspace) : [];
+  const checkpoints = pin ? checkpointsOf(records, workspace, signingKeyOf(mine)) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), signingKeyOf(mine)) : { chain: [], owner: null, placed: [], claims: [], waitingFor: null };
+  const read = checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin)) : { chain: [], owner: null, placed: [], claims: [], waitingFor: null };
   return { ...arrange(mine, read.placed, read.claims), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, waitingFor: read.waitingFor };
 }
 
@@ -213,7 +213,7 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
   };
 }
 
-/** Each device's signing key, as its latest `signs` among `records` says (readChain; whoOf's, latestEach). */
+/** TRANSITION(0934, until 0.37): each device's signing key, as its latest `signs` among `records` says, for a checkpoint from before that names none (checkpointsOf; whoOf's, latestEach). */
 function signingKeyOf(records: readonly MemberRecord[]): (device: string) => string | null {
   const latest = latestEach('signs', records);
   return (device) => latest.get(device)?.subject ?? null;

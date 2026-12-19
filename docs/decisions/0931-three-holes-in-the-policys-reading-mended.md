@@ -71,7 +71,8 @@ On this Mac's workspaces, read with this and with main: no difference.
 - A space made only with a nonce (finding 4). *Done in [0932](0932-a-space-made-only-with-a-nonce.md).*
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an
   allowance apart for keys that are no one's.
-- A checkpoint that names its signing key and is signed by it (finding 6).
+- A checkpoint that names its signing key and is signed by it (finding 6). *Done in
+  [0934](0934-a-checkpoint-is-its-signing-keys.md).*
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their
   handover count for nothing. The owner's to settle.
 - An operation judged by the person it names alone, whatever another identity claims of its key (finding 8; 0929's

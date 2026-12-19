@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-334 not decided and 422 left for later, in 361 records.
+335 not decided and 426 left for later, in 362 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -2709,3 +2709,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0889-fewer-merges-stopped-for-nothing.md#not-decided)):
 
 - Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver of their own, or only the files split further, as is going on.
+
+### [0921](0921-a-network-sim.md) A network sim: devices on networks of their own, joining
+
+*Later* ([Later](0921-a-network-sim.md#later)):
+
+- Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
+- Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
+- The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
+- What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.
+
+*Not decided* ([Not decided](0921-a-network-sim.md#not-decided)):
+
+- Whether scenarios become assertions of the integration suite (a vitest project run in the container), or stay a report: a report while the promises are being found out; the suite once they hold.

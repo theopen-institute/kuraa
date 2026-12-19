@@ -5,6 +5,10 @@ changes: [0748]
 ---
 # 0836 · Pairing that failed says what it saw of the network
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0921](0921-a-network-sim.md).
+<!-- /made -->
+
 **Status: built.** The owner (2026-12-15) offered pairing words on their Mac to invite a person back into a workspace
 they were in before 0.28. The other computer, on the same network, was told "The computer offering this code was found,
 but could not be reached: a router or firewall between the two may be in the way. Try again with both on the same

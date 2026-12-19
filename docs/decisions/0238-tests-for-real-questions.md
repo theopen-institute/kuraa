@@ -5,6 +5,10 @@ changes: [0193, 0231]
 ---
 # 0238 · Cheap checks always, tests for real questions, CI the release's
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0921](0921-a-network-sim.md).
+<!-- /made -->
+
 Loosens [0193](0193-tests-for-the-change.md) and [0231](0231-the-whole-suite-is-ci-s.md) (which tests
 run where); keeps [0228](0228-against-a-main-that-moves.md)'s turns.
 

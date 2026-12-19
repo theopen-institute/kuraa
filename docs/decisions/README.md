@@ -52,8 +52,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 55 records, 4 replaced
 - [Components and the core](#components-and-the-core): 68 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
-- [How Kuraa is made](#how-kuraa-is-made): 56 records
-- [Open](#open): 54 records proposed, decided or in progress
+- [How Kuraa is made](#how-kuraa-is-made): 57 records
+- [Open](#open): 55 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -796,7 +796,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
 | [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
-| [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done |
+| [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
 | [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done; changed by [0919](0919-the-reactions-in-one-place.md) |
@@ -1061,7 +1061,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md) |
-| [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done |
+| [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done; changed by [0921](0921-a-network-sim.md) |
 | [0243](0243-the-audits-small-findings.md) | The audit's small findings, and what changed | done; changed by [0624](0624-the-device-apps-glue-said-once.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0261](0261-release-notes-written-before-releasing.md) | Release notes written before releasing | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
@@ -1101,6 +1101,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done; changed by [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
 | [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
+| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 
 ## Open
 
@@ -1162,3 +1163,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md) |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so by its owner's choice now, unsealed by their word later | proposed |
+| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |

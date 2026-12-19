@@ -49,6 +49,7 @@ import type { SealedPacks } from './sealedPacks.js';
 import type { SealedRefs } from './sealedRefs.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 import type { WholeCopies } from './letGo.js';
+import type { Try } from './pair-diagnosis.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
@@ -704,6 +705,11 @@ export class PeerNode {
   /** Whether this computer is behind a router that changes its port for each connection (network.ts, slowNetwork). */
   get slowNetwork(): boolean {
     return this.transport.net.slowNetwork;
+  }
+
+  /** A joining node's tries to reach a device, and what it saw of the network as lines for Details (nodeTransport.ts). */
+  joinSeen(): { tries: readonly Try[]; lines: string[] } {
+    return { tries: this.transport.tries, lines: this.transport.seenLines() };
   }
 
   /**

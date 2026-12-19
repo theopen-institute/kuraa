@@ -116,6 +116,9 @@ it, and Kuraa Notes' release says only which Kuraa it went out with. Kuraa's rel
 
 Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
 the Tauri workflow rehearses the release's build (unsigned, with an updater key made for the run).
+The network sim (`.github/workflows/netsim.yml`, [0921](../decisions/0921-a-network-sim.md)) runs on each candidate,
+and nightly on `main` where it has moved: devices joining across routers, hotspots and a server. No release waits for
+it; a scenario not as promised is a question for the peer layer, its report in the run's summary.
 
 **Setting up the repository, once:**
 

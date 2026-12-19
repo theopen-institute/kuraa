@@ -1,0 +1,81 @@
+# The network sim (dev/netsim, 0921): real hosts on networks of their own (home routers, phone hotspots, a carrier's NAT,
+# an office network with no UDP, poor lines, a server), each scenario against what the design promises: whether a device
+# joins, how long it takes, how the two meet, and what the person is told when it cannot. In Docker on the runner, as
+# Podman's machine runs it on a Mac; about 25 minutes for every scenario.
+#
+# Nightly on main (pushed by the owner, and as a release starts: 0470, 0478), skipped where main has not moved since it
+# last passed; on a release's candidate (candidate/**, 0272); and by hand (Run workflow), for chosen scenarios and as
+# many times as asked. Not one pnpm release waits for (Check, Tauri, Browsers): what it finds is a question for the peer
+# layer, not a reason to hold a release. Its report is the run's summary; its logs, the run's artifact.
+name: "CI: Network sim"
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: ['candidate/**']
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 'Scenarios, separated by spaces (empty: every one; node dev/netsim/netsim.mjs --list names them)'
+        required: false
+        default: ''
+      times:
+        description: 'Each scenario this many times'
+        required: false
+        default: '1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: netsim-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Nightly: only where main has moved since the sim last passed on it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.what.outputs.run }}
+    steps:
+      - id: what
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/netsim.yml/runs?branch=main&status=success&event=schedule&per_page=1" --jq '.workflow_runs[0].head_sha // ""' || true)
+            [[ "$last" == "$GITHUB_SHA" ]] && run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  sim:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # The poor lines are tc netem's, a module the runner's kernel keeps among its extras.
+      - name: The kernel's netem
+        run: sudo modprobe sch_netem || { sudo apt-get update -q && sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" && sudo modprobe sch_netem; }
+      - name: The sim
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+          TIMES: ${{ inputs.times || '1' }}
+        # Word-split on purpose: the scenarios, as typed.
+        run: node dev/netsim/netsim.mjs --engine docker $SCENARIOS --times "$TIMES"
+      - name: Its report
+        if: always()
+        run: '[ -f test-results/netsim/report.md ] && cat test-results/netsim/report.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: netsim
+          path: test-results/netsim/
+          retention-days: 14

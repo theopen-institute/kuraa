@@ -5,6 +5,10 @@ changes: [0078, 0504, 0744, 0754, 0876]
 ---
 # 0923 · Health said plainly
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0924](0924-every-health-line-said-plainly.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-19), from Health as it showed on one of their workspaces; built.** *"These
 'health' messages are completely incoherent. They need to say more clearly what's going on."* The tile read:
 

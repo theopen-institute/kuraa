@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import fc from 'fast-check';
-import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
@@ -20,7 +20,6 @@ import { xwingMake } from '../src/signerCore.js';
 import { evaluate } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
-const SPACE = 'e'.repeat(32);
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -39,6 +38,9 @@ const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.to
 const ada = person();
 const bo = person();
 const cy = person();
+/** The space: Ada's, made with a nonce as every one is (0932); each operation naming it says the nonce again (policyWith). */
+const NONCE = '5e'.repeat(16);
+const SPACE = spaceIdFor(WS, ada.id, NONCE);
 
 /** The policy: Ada the owner, Bo and Cy members, and ops after. */
 function policyWith(...ops: PolicyOp[]): Policy {
@@ -49,7 +51,7 @@ function policyWith(...ops: PolicyOp[]): Policy {
   add({ t: 'genesis', state: firstState(ada.id) });
   add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
   add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' });
-  for (const op of ops) add(op);
+  for (const op of ops) add(op.t === 'space' ? { ...op, nonce: NONCE } : op);
   return evaluate(entries, ctx());
 }
 

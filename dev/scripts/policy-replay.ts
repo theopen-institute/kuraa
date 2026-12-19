@@ -23,8 +23,9 @@ if (at >= 0 && !against) throw new Error('usage: policy-replay [--against <git r
 
 interface Reader {
   readRecord(v: unknown): unknown;
-  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[] };
-  policyInOrder(order: unknown[], workspace: string, pin: string | null): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
+  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final?: string[] };
+  /** `final`: the handovers the chain made final (0942); a version from before takes none. */
+  policyInOrder(order: unknown[], workspace: string, pin: string | null, final?: string[]): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
 }
 
 async function readerAt(src: string): Promise<Reader> {
@@ -62,14 +63,16 @@ const config = (dir: string, key: string) => {
   }
 };
 
-interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number> }
+/** `chain`, `tail`: how many checkpoints the chain read holds, and how many records wait to be placed (0931: a chain read shorter is an order unsettled). */
+interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number>; chain: number; tail: number }
 
 function readWith(r: Reader, raw: unknown[], workspace: string, pin: string | null): Reading {
   const records = raw.map((v) => r.readRecord(v)).filter((x) => !!x);
-  const p = r.policyInOrder(r.recordOrder(records, workspace, pin).order, workspace, pin);
+  const read = r.recordOrder(records, workspace, pin);
+  const p = r.policyInOrder(read.order, workspace, pin, read.final);
   const passedOver = new Map<string, number>();
   for (const why of p.passedOver?.values() ?? []) passedOver.set(why, (passedOver.get(why) ?? 0) + 1);
-  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver };
+  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0 };
 }
 
 const here = await readerAt(join(repo, 'core/host/src'));
@@ -92,7 +95,7 @@ try {
       continue;
     }
     const roles = (m: Map<string, string>) => [...m].map(([w, role]) => `${name(w)} ${role}`).join(', ') || 'no one';
-    console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}\n  in: ${roles(now.members)}`);
+    console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting\n  in: ${roles(now.members)}`);
     if (now.passedOver.size) console.log(`  passed over: ${[...now.passedOver].map(([why, n]) => `${n} ${why}`).join(', ')}`);
     if (!there) continue;
     let was: Reading;
@@ -107,13 +110,14 @@ try {
     const roleChanged = [...now.members].filter(([w, role]) => was.members.has(w) && was.members.get(w) !== role);
     const counts = [...now.counted].filter((id) => !was.counted.has(id));
     const countsNoMore = [...was.counted].filter((id) => !now.counted.has(id));
-    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner) {
+    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner && now.chain === was.chain && now.tail === was.tail) {
       console.log(`  as ${against} reads it`);
       continue;
     }
     differ++;
     console.log(`  READ DIFFERENTLY from ${against}:`);
     if (now.owner !== was.owner) console.log(`    owner: ${was.owner ? name(was.owner) : 'none'} → ${now.owner ? name(now.owner) : 'none'}`);
+    if (now.chain !== was.chain || now.tail !== was.tail) console.log(`    the chain: ${was.chain} checkpoints, ${was.tail} waiting → ${now.chain} checkpoints, ${now.tail} waiting`);
     if (joined.length) console.log(`    in now: ${joined.map(name).join(', ')}`);
     if (left.length) console.log(`    out now: ${left.map(name).join(', ')}`);
     for (const [w, role] of roleChanged) console.log(`    ${name(w)}: ${was.members.get(w)} → ${role}`);

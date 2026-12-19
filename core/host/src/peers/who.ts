@@ -3,7 +3,7 @@
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
 import { hashing } from '../base/crypto.js';
-import { policyEntry, type MemberRecord } from './records.js';
+import { claimOf, policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
@@ -96,12 +96,47 @@ export function revocationsCounting(list: MemberRecord[], ids: Map<string, Ident
   });
 }
 
+/** The identities that claim each signing key: those a vouch for it on record names. */
+export function claimants(list: readonly MemberRecord[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const r of list) {
+    if (r.kind !== 'vouch') continue;
+    const by = out.get(r.subject);
+    if (by) by.add(r.person!);
+    else out.set(r.subject, new Set([r.person!]));
+  }
+  return out;
+}
+
+/**
+ * The records with, for each signing key more than one identity claims (a vouch each), only the claim that stands
+ * (0939): the first of them the chain of checkpoints places (`claims`, in its order: policyOrder.ts), the others'
+ * vouches for the key left out, so the key is that identity's, or was, whatever anyone states for it later. Only
+ * whoever holds a key can state it under a second identity, and by doing so made it no one's, from the start: all it
+ * ever signed counted for nothing, the founding and everyone it let in among it. Where the chain places none of them,
+ * all stay, and the key is no one's as before (whoOf), until the owner's device places them as they came to it.
+ * The same list where nothing is left out.
+ */
+export function standing(list: MemberRecord[], claims: readonly string[]): MemberRecord[] {
+  if (!claims.length) return list;
+  const claimed = claimants(list);
+  const stands = new Map<string, string>();
+  for (const c of claims) {
+    const claim = claimOf(c);
+    if (!claim || stands.has(claim.key)) continue;
+    const by = claimed.get(claim.key);
+    if (by && by.size > 1 && by.has(claim.person)) stands.set(claim.key, claim.person);
+  }
+  return stands.size ? list.filter((r) => r.kind !== 'vouch' || (stands.get(r.subject) ?? r.person) === r.person) : list;
+}
+
 /**
  * Who is who, from the records (0035, 0066): the signing key each device signs
  * with, and the person whose each signing key is: the one identity that
  * vouched for it (with a key that counts for it, by its log), with the key's
  * own signature too. A key more than one identity vouched for (only whoever
- * holds it could make that so) is no one's, as is one its person revoked; a
+ * holds it could make that so) is no one's (among the records the readers give it, where the chain places one of
+ * those claims, only that one is: standing, 0939), as is one its person revoked; a
  * key that signed a server's join, no person's at all (0112).
  *
  * A key is a person's only by their statement for it as a device (0702: a vouch naming its box key). A key vouched for
@@ -385,9 +420,10 @@ export function statementsOn(list: readonly MemberRecord[], ids: Map<string, Ide
  * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
  * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
  * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
- * in the order (policyOrder.ts) and so cuts nothing.
+ * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0942;
+ * recordOrder's `final`), which count whatever is said since of the keys that signed them.
  */
-export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
+export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = []): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   const list = order.filter((r) => r.workspace === workspace);
@@ -436,6 +472,7 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
   const ctx: PolicyContext = {
     workspace,
     pin,
+    ...(final.length ? { final: new Set(final) } : {}),
     personOf: (key, e) => {
       if (e?.person === undefined) return personOfKey(w, key);
       return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;

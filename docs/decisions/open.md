@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-343 not decided and 448 left for later, in 371 records.
+349 not decided and 451 left for later, in 376 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 96
+- [Identity, keys and permissions](#identity-keys-and-permissions): 105
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 41
@@ -2108,7 +2108,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0929-the-policy-read-checked.md#later)):
 
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
-- A key vouched for by a second identity (only whoever holds the device key could) is no one's, for the whole history: the first person's past word erased, and a revocation of it cuts nothing, since a cut needs one person.
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
 - leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later recovery keep it (0801): such a recovery's changes go last for good.
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving later is never followed.
@@ -2119,6 +2118,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
 
 - Whether a reread should ask the owner to confirm before it takes effect, rather than be said afterwards.
+
+### [0931](0931-three-holes-in-the-policys-reading-mended.md) Three holes in the policy's reading mended
+
+*Later* ([Later](0931-three-holes-in-the-policys-reading-mended.md#later)):
+
+- Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an allowance apart for keys that are no one's.
 
 ### [0937](0937-a-testers-seventh-round.md) A tester's seventh round: a server's name, and changes that had no effect
 
@@ -2135,6 +2140,41 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Files for some people only, or for one person too: Whether private means every audience narrower than everyone, or only files for their maker alone.
 - The owner's reading, (5): on by default in an unsealed workspace, as proposed, or off, so that private means private from the owner as well.
 - Sealed workspaces after this: Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or becomes this setting with the base sealed too.
+
+### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
+
+*Not decided* ([Not decided](0939-a-keys-first-claim-stands.md#not-decided)):
+
+- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+
+*Later* ([Later](0939-a-keys-first-claim-stands.md#later)):
+
+- The owner's device writing by the chain's own word of whose its key is (`holds`), so it places its own claim where a second one came before any was placed.
+
+### [0940](0940-a-checkpoint-is-its-signing-keys.md) A checkpoint is its signing key's
+
+*Not decided* ([Not decided](0940-a-checkpoint-is-its-signing-keys.md#not-decided)):
+
+- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+
+### [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) Junk kept out of the heads and of the members' share
+
+*Later* ([Later](0941-junk-kept-out-of-the-heads-and-the-members-share.md#later)):
+
+- What a device keeps (the third limit): known, and left as it is for now (the owner, 2026-12-19).
+
+### [0942](0942-a-handover-is-final.md) A handover is final
+
+*Not decided* ([Not decided](0942-a-handover-is-final.md#not-decided)):
+
+- A device that never followed the handover: reads by the rules as they were: of two chains, first the one with no checkpoint by a key since revoked, then the longer.
+- A copy of a workspace made from your settings or a backup (0376, 0445) is not handed the handover followed: it takes it from the records your own device gives it, as it reads them first.
+- A handover followed in error (the first chain a device read was the wrong one) is kept: joining again by a link from the right one is the way out.
+- The protocol is 32, and nothing older is synced with (`PROTOCOL`, `MIN_PROTOCOL`): the one bump the owner settled for the plan's steps (0931), made here with the last of them decided.
+
+*Later* ([Later](0942-a-handover-is-final.md#later)):
+
+- More than 500 records between a stolen device's handover and the revocation in one tail would put them in two checkpoints, and make it final: the owner's device should place a key's revocation with what it cuts.
 
 ## Hosts, hubs and servers
 

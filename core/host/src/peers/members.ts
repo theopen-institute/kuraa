@@ -11,6 +11,8 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
+import { NotCounted } from './policyMaking.js';
+import { notCountedWords } from './clashes.js';
 import { foundedMessage, joinedMessage, sign } from './records.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
@@ -648,7 +650,7 @@ export class Members {
     try {
       await this.node.identity.redo(op, await this.node.signingKeyNow(), await this.node.branchTips());
     } catch (e) {
-      throw new NotAllowed((e as Error).message);
+      throw await this.notAllowed(e);
     }
     await this.node.membersChanged();
   }
@@ -658,9 +660,16 @@ export class Members {
     try {
       await this.node.identity.adminOp(op, await this.node.signingKeyNow());
     } catch (e) {
-      throw new NotAllowed((e as Error).message);
+      throw await this.notAllowed(e);
     }
     await this.node.membersChanged();
+  }
+
+  /** A change refused, as its person reads it: one tried and not made, as it would have no effect, with why (0937). */
+  private async notAllowed(e: unknown): Promise<NotAllowed> {
+    if (!(e instanceof NotCounted)) return new NotAllowed((e as Error).message);
+    const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
+    return new NotAllowed(notCountedWords(e.refused, e.op, names, (await this.node.me())?.id ?? null));
   }
 
   /** Whether this copy may be founded again alone (0138, 0740): out of the workspace, as the person this computer's key is still said to be, or its owner beginning it again. */

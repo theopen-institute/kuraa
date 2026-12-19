@@ -1276,6 +1276,8 @@
       "rules.changersWords": "whoever can change the workspace",
       "rules.chosen": "Only people you choose",
       "rules.chosenAbout": "People who join later can only read, unless their invite says otherwise.",
+      "rules.dismiss": "Dismiss",
+      "rules.dismissTitle": "Stop showing this here. Nothing in the workspace changes.",
       "rules.everyone": "Everyone",
       "rules.groups": "Groups",
       "rules.groupsAbout": "A group names several people at once. Its admins change who is in it.",

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-339 not decided and 447 left for later, in 369 records.
+339 not decided and 448 left for later, in 370 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Identity, keys and permissions](#identity-keys-and-permissions): 92
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 61
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 41
@@ -2120,6 +2120,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
 
 - Whether a reread should ask the owner to confirm before it takes effect, rather than be said afterwards.
+
+### [0937](0937-a-testers-seventh-round.md) A tester's seventh round: a server's name, and changes that had no effect
+
+*Later* ([Later](0937-a-testers-seventh-round.md#later)):
+
+- Dismissed lines kept per person, across their devices, if one device's choice proves not enough.
 
 ## Hosts, hubs and servers
 

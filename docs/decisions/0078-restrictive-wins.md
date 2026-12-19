@@ -6,7 +6,7 @@ changes: [0072]
 # 0078 · Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0883](0883-a-device-in-already-let-in-by-a-link.md) and [0923](0923-health-said-plainly.md).
+> Changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0923](0923-health-said-plainly.md) and [0937](0937-a-testers-seventh-round.md).
 <!-- /made -->
 
 > Changes how changes made at the same time are settled ([0072](0072-ranks-devices-and-changes-not-kept.md):

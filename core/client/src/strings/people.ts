@@ -355,6 +355,9 @@ export const peopleStrings = {
     /** A change that did not count (0078, 0504), a line in Health (0876): made again by whoever may. */
     redo: 'Make it again',
     redoTitle: 'Try this change again.',
+    /** The line of a change that had no effect taken away from Health, on this device (0937). */
+    dismiss: 'Dismiss',
+    dismissTitle: 'Stop showing this here. Nothing in the workspace changes.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
     changers: 'Who can change things',
     changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always change things.',

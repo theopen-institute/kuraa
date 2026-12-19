@@ -166,11 +166,17 @@ export const shellStrings = {
     documentCrumbs: 'Where it is',
     updateReady: (version: string) => `Kuraa ${version} is ready. It installs when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
-    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    /**
+     * An update held, as it would leave servers behind (0293): each server once, by its name, with the workspaces it
+     * holds here (0937): "the server kuraa.example.org (Notes and Book)".
+     */
     updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
-      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
-      const many = servers.length > 1;
-      return `Kuraa ${version} would stop syncing with ${named} until ${many ? 'those servers are' : 'that server is'} updated. It updates anyway after a week.`;
+      const by = new Map<string, string[]>();
+      for (const s of servers) if (!by.get(s.server)?.includes(s.workspace)) by.set(s.server, [...(by.get(s.server) ?? []), s.workspace]);
+      const named = list([...by].map(([server, ws]) => `${server} (${list(ws)})`));
+      return by.size > 1
+        ? `Kuraa ${version} can’t sync with the servers ${named}: they run an older Kuraa and don’t update themselves. Update the servers first, or those workspaces stop syncing with them. Kuraa updates anyway in a week.`
+        : `Kuraa ${version} can’t sync with the server ${named}: it runs an older Kuraa and doesn’t update itself. Update the server first, or ${[...by.values()][0]!.length > 1 ? 'those workspaces stop' : 'that workspace stops'} syncing with it. Kuraa updates anyway in a week.`;
     },
     updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */

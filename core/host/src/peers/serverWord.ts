@@ -3,7 +3,7 @@
 // release would leave behind. Part of a workspace's node (node.ts), which it reaches through ServerWordContext.
 import type { Capability } from './policy.js';
 import type { Repository } from '../repository.js';
-import type { Identity } from './identity.js';
+import { serverNameOf, type Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import { protocolsMeet, type ControlMessage, type PeerLink } from './link.js';
 
@@ -84,16 +84,20 @@ export class ServerWord {
    * The servers of this workspace that a release speaking `release` would no longer sync with, and that will not follow
    * it on their own (0293): each a server still, as the workspace's records say, that last said it does not update
    * itself, and whose protocols do not meet the release's (0121). A server never heard
-   * from since this release is not known, and not listed.
+   * from since this release is not known, and not listed. Each by the server's name as People says it (0856, 0895), its
+   * newest device's: not its remote's, which is the name its device had when this one first met it, and never follows
+   * it (0937).
    */
   async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
     const members = await this.ctx.identity.members();
+    const servers = await this.ctx.identity.servers();
     const out: { key: string; name: string; release: string | null }[] = [];
     for (const [key, s] of Object.entries(this.ctx.hints().servers)) {
       const member = members.find((m) => m.key === key);
       if (!member || this.ctx.isOut(key) || !this.ctx.isServerDevice(key) || s.updatesItself) continue;
       if (protocolsMeet(release, { protocol: s.protocol, min: s.min })) continue;
-      out.push({ key, name: member.name, release: s.release });
+      const server = servers.find((v) => v.devices.some((d) => d.key === key));
+      out.push({ key, name: (server && serverNameOf(server.devices.map((d) => d.name))) || member.name, release: s.release });
     }
     return out;
   }

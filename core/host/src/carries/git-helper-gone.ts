@@ -20,7 +20,7 @@ export default carry({
   version: '0.31.2',
   until: '0.33',
   scope: 'workspace',
-  what: "the helper git fetched from your devices with taken away: they fetch by Kuraa's own packs alone",
+  what: "removing the old git helper: your devices now fetch by Kuraa's own packs alone",
   needed: async ({ host }) => {
     const { bin, port } = await left(host.git);
     // eslint-disable-next-line kuraa/read-not-absent -- not carried this once: asked again at the next start

@@ -5,11 +5,12 @@
 // records growing unusually fast, or put in the order again; what could not carry it to this version (0754); and past
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
 // could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
-// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). Nothing here is kept or watched: read again as asked.
+// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). What did carry it
+// is not said: nothing is wrong there (0923). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
-import { NO_CONTACT_MS } from './peopleView.js';
+import { managesServers, NO_CONTACT_MS } from './peopleView.js';
 import { listOf, S } from './strings.js';
 import { syncStateOf, troubleLinesOf } from './syncTrouble.js';
 
@@ -23,14 +24,17 @@ export interface HealthFacts {
 }
 
 /**
- * One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: the part it is told in full;
+ * One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: what to do about it, a button
+ * (0924): the part it is told in full (People), or Add a server…, where a server is the answer and this person adds one;
  * `redo`: a change that did not count (0078, 0504), which whoever may makes again by it (0876).
  */
 export interface HealthLine {
   level: 'delayed' | 'failing';
   text: string;
-  where?: 'people';
+  where?: 'people' | 'server';
   redo?: string;
+  /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
+  redoWords?: string;
 }
 
 /** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
@@ -54,6 +58,8 @@ export function seesHealth(peers: PeersInfo | null): boolean {
 export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const out: HealthLine[] = [];
   const p = f.peers?.enabled ? f.peers : null;
+  // Add a server…, where this person may (0924): the answer to a copy kept nowhere else, or every version kept nowhere.
+  const addServer = p?.people?.founded && managesServers(p) ? { where: 'server' as const } : {};
   if (p && !p.removed) {
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
@@ -65,7 +71,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     // it only where someone or something else keeps one (0806, 0828), so losing every device of yours loses it.
     const ppl = p.people;
     if (ppl?.founded && ppl.people.length && ppl.people.every((x) => x.you) && !ppl.servers?.length && !p.devices.some((d) => d.server) && !f.backups.length)
-      out.push({ level: 'delayed', text: S.health.yoursAlone });
+      out.push({ level: 'delayed', text: S.health.yoursAlone, ...addServer });
   }
   // What keeps it from syncing, as the sync light says it (a server behind or full, another Kuraa, an online copy failing).
   for (const t of troubleLinesOf(syncStateOf(f.peers, f.backups), now)) out.push(t);
@@ -74,7 +80,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     out.push({ level: 'delayed', text: S.devices.noContact(at(p.noContactSince)), where: 'people' });
   const r = f.counted?.records;
   if (r) {
-    if (r.lastDay >= FAST_FLOOR && r.lastDay > r.weekBefore) out.push({ level: 'delayed', text: S.health.recordsFast(r.lastDay, r.weekBefore) });
+    if (r.lastDay >= FAST_FLOOR && r.lastDay > r.weekBefore) out.push({ level: 'delayed', text: S.health.recordsFast(r.lastDay, r.weekBefore), where: 'people' });
   }
   // Past versions this device let go of (0756): a device keeping the whole history that answered wrongly for them, or
   // none that answered, and what could not be fetched back.
@@ -87,14 +93,14 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const whole = f.counted?.wholeCopies;
   // None known is failing only where a device let past versions go (0771), relying on one; one whole copy is not warned
   // of, only said where it is, in the all-well line.
-  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy) });
+  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy), ...addServer });
   // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
   // not written, till the history it was made from is mended.
   for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
-  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost } : {}) });
+  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 
@@ -105,12 +111,6 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
  */
 export function fromServersLines(f: HealthFacts): string[] {
   return (f.counted?.fromServers ?? []).map((c) => S.health.fromServer(c.by, c.server, S.health.fromWhat[c.what] ?? c.what, at(c.at)));
-}
-
-/** What carried it to how this version has it since Kuraa started (0754), in a line; null where nothing did. Not wrong: said quietly. */
-export function carriedLine(f: HealthFacts): string | null {
-  const done = (f.counted?.carries ?? []).filter((c) => c.carried);
-  return done.length ? S.health.carried(done.map((c) => c.what).join('; ')) : null;
 }
 
 /**

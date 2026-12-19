@@ -70,6 +70,27 @@ but a copy of the folder elsewhere would not know.
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
+- **Reports** ([0936](../decisions/0936-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
+  reports of what went wrong from people's devices (a server with a web side only): they send them sealed to a key
+  kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
+  Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
+  reports <id>` writes one out (what its person said, the app's errors, the device's logs), `off` takes no more. Its
+  owner can turn it on and off in the app too (the server's settings, **Take reports**, at once), and send its account
+  people's reports to it (*For people*, *Send their reports here*): their *Send to* is then this server unless they
+  chose another. Its owner and admins see it among the choices of *Send to*.
+
+### Reading reports
+
+Reports are read where the server runs, not in the app. From a computer that reaches it by SSH (the server's own
+`kuraa`, under `~/.kuraa/server/` where it was installed by the script):
+
+```sh
+ssh <you>@<server> '~/.kuraa/server/kuraa server reports'            # the list: code, when, device, why, size
+ssh <you>@<server> '~/.kuraa/server/kuraa server reports <code>'     # one, written out: words, errors, logs
+```
+
+The code is the one its person was shown (*Its code is …*) and names in an issue. Add `--data <folder>` where the
+server keeps its data elsewhere. A report saved as a file by its person is the same JSON, read as it is.
 - **Help:** `kuraa help` lists every command; `kuraa help server`, `kuraa server help join` or
   `kuraa server join --help` explains one, with its options and examples.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes

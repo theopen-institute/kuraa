@@ -160,6 +160,18 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
       see: [cmd('new-key')],
     },
     {
+      command: cmd('reports'),
+      group: 'Server',
+      summary: 'Reports of what went wrong, sent by people’s devices',
+      usage: [`${cmd('reports')} [--data <folder>]`, `${cmd('reports')} on | off`, `${cmd('reports')} <id>`, `${cmd('reports')} remove <id>`],
+      about: [
+        'With on, its web side takes reports: people’s devices send them, sealed to a key made here, when they choose Send a report… or each day where they turned that on (Settings › You › Reports, with this server’s address). Off takes no more; those kept still open. Its owner can do the same in the app (the server’s settings, Take reports).',
+        'With nothing, it lists those kept, each for 30 days; with an id, it writes that one out: what its person said, the page’s console and the device’s logs.',
+        'The key is kept in the data folder, beside the reports: whoever reads the folder reads them.',
+      ],
+      options: [{ flags: [DATA] }],
+    },
+    {
       command: cmd('pair'),
       group: 'Server',
       summary: 'Pair it with a person, by four words typed in the app',

@@ -2,7 +2,7 @@
 // disk, past versions of large files, its features and slots. One area of HubApi (hubApi.ts), as `hub.thisDevice`
 // (0792 R8). Each route asked as its definition says (core-routes' HUB_DEVICE: 0831 L8).
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
-import { HUB_DEVICE, type DiskUse, type PastVersions } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, type DiskUse, type PastVersions, type ReportAsked } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
 export type { DiskTaken, DiskUse, PastVersions, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
 
@@ -67,6 +67,21 @@ export class HubDevice {
   /** Fetched when opened, or kept on this device (0756): kept at once. */
   setPastVersions(fetched: boolean) {
     return this.hub.call(HUB_DEVICE.setPastVersions, { body: { fetched } });
+  }
+
+  /** A report sent where your settings say (0936): where, and the id it was kept by. ApiError (400) with why, where not sent. */
+  sendReport(asked: ReportAsked) {
+    return this.hub.call(HUB_DEVICE.sendReport, { body: asked });
+  }
+
+  /** Where reports may go (0936): your servers that take them, and where yours go now. */
+  reportPlaces() {
+    return this.hub.call(HUB_DEVICE.reportPlaces);
+  }
+
+  /** The same report as JSON, not sealed (0936), to save. */
+  async reportFile(asked: ReportAsked): Promise<Blob> {
+    return (await this.hub.call(HUB_DEVICE.reportFile, { body: asked })).blob();
   }
 
   /** A workspace's versions fetched when opened let go of now (0769), as Settings › Host's *Let them go now*. */

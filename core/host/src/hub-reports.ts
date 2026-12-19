@@ -1,0 +1,176 @@
+// The hub's reports (0936): Send a report…, made of the device's logs (reports.ts) and sent, sealed, to where its person
+// said (your settings' `reportsTo`), or given to the page to save as a file; and, where its person turned it on
+// (`reportsDaily`), one sent each day and one after Kuraa stopped unexpectedly, by a file beside their identity saying
+// whether it is running.
+import { release, type as osType } from 'node:os';
+import { dirname, join } from 'node:path';
+import { readIfThere } from './base/files.js';
+import { writePrivate } from './base/keys.js';
+import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type Report, type ReportWhy } from './reports.js';
+import type { YouSettings } from './you.js';
+import type { HubWorkspace } from './hub-types.js';
+
+/** How often the hub looks whether the day's report is due, and how long after its start it looks first. */
+const LOOK_MS = 60 * 60_000;
+const FIRST_LOOK_MS = 2 * 60_000;
+/** How long between the day's reports. */
+const DAY_MS = 24 * 60 * 60_000 - 10 * 60_000;
+
+/** What the hub's reports are given of it. */
+export interface HubReportsPort {
+  /** The device's log files, the log now first (AppHubOptions.logs): none where the hub writes none. */
+  readonly logs: readonly string[];
+  /** Whether an unexpected stop is looked for (AppHubOptions.reportStops): the desktop app's, not a phone's, whose system ends it. */
+  readonly stops: boolean;
+  /** Whose hub this is (their identity's file): what the hub keeps of its reports is beside it. */
+  readonly personFile: string;
+  /** Your settings, with what the server keeping your identity sets for you (0699: where reports go); null where none are kept. */
+  you(): Promise<YouSettings | null>;
+  /** Your servers that take reports (0936), as each said just now: by name, and where. */
+  places(): Promise<ReportPlace[]>;
+  deviceName(): Promise<string>;
+  list(): HubWorkspace[];
+  version(): string | null;
+  log(m: string): void;
+  /** Tests': how reports are sent, and the time now. */
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+/** What is kept of reports: whether Kuraa is running (set as it starts, unset as it stops), and when one was last sent by itself. */
+interface Kept {
+  running?: boolean;
+  sent?: number;
+}
+
+/** A server of yours that takes reports (0936): its name, and where they go. */
+export interface ReportPlace {
+  name: string;
+  to: string;
+}
+
+/** What a report is asked with: its person's words and what their page's console said. */
+export interface ReportAsked {
+  what?: string;
+  console?: string[];
+}
+
+export class HubReports {
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private first: ReturnType<typeof setTimeout> | undefined;
+  /** Whether Kuraa stopped unexpectedly before this start, its report not sent yet. */
+  private stoppedBefore = false;
+  /** A look under way (a report being sent): the next waits for none, so none is sent twice. */
+  private looking = false;
+
+  constructor(private readonly p: HubReportsPort) {}
+
+  private now(): number {
+    return this.p.now?.() ?? Date.now();
+  }
+
+  private get file(): string {
+    return join(dirname(this.p.personFile), 'reports.json');
+  }
+
+  private async kept(): Promise<Kept> {
+    try {
+      const v = JSON.parse((await readIfThere(this.file)) ?? '{}') as Kept;
+      return v && typeof v === 'object' ? v : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private async keep(change: Kept): Promise<void> {
+    await writePrivate(this.file, `${JSON.stringify({ ...(await this.kept()), ...change })}\n`).catch((e: Error) => this.p.log(`reports: ${e.message}`));
+  }
+
+  /** Begun as the hub's settings open: an unexpected stop before noted, and the day's report looked for. */
+  async start(): Promise<void> {
+    if (this.p.stops) {
+      this.stoppedBefore = (await this.kept()).running === true;
+      await this.keep({ running: true });
+    }
+    this.first = setTimeout(() => void this.sendDue(), FIRST_LOOK_MS);
+    this.first.unref?.();
+    this.timer = setInterval(() => void this.sendDue(), LOOK_MS);
+    this.timer.unref?.();
+  }
+
+  /** Stopped as the hub stops, as expected: so its next start finds no unexpected stop. */
+  async stop(): Promise<void> {
+    clearTimeout(this.first);
+    clearInterval(this.timer);
+    if (this.p.stops) await this.keep({ running: false });
+  }
+
+  /** Your settings for reports: where they go (its origin, or null) and whether they are sent by themselves. */
+  private async settings(): Promise<{ to: string | null; daily: boolean }> {
+    const you = await this.p.you().catch(() => null);
+    return { to: reportsOrigin(you?.reportsTo ?? ''), daily: you?.reportsDaily === true };
+  }
+
+  /** Sends what is due, where its person turned it on: the report of an unexpected stop, or the day's. One look at a time. */
+  async sendDue(): Promise<void> {
+    if (this.looking) return;
+    this.looking = true;
+    try {
+      await this.lookNow();
+    } finally {
+      this.looking = false;
+    }
+  }
+
+  private async lookNow(): Promise<void> {
+    const s = await this.settings();
+    if (!s.daily || !s.to) return;
+    const why: ReportWhy | null = this.stoppedBefore ? 'stopped' : this.now() - ((await this.kept()).sent ?? 0) >= DAY_MS ? 'daily' : null;
+    if (!why) return;
+    try {
+      const { id } = await sendReport(s.to, await packReport(await this.make(why, {})), this.p.fetch);
+      this.stoppedBefore = false;
+      await this.keep({ sent: this.now() });
+      this.p.log(`reports: ${why === 'stopped' ? 'a report of the unexpected stop' : 'the day’s report'} sent to ${new URL(s.to).host} (${id})`);
+    } catch (e) {
+      this.p.log(`reports: not sent to ${new URL(s.to).host}: ${(e as Error).message}`);
+    }
+  }
+
+  private async make(why: ReportWhy, asked: ReportAsked): Promise<Report> {
+    return makeReport(this.p.logs, {
+      why, ...(asked.what ? { what: asked.what } : {}), console: asked.console ?? [],
+      device: { name: await this.p.deviceName(), release: this.p.version(), platform: `${process.platform} ${process.arch}`, system: `${safe(osType)} ${safe(release)}` },
+      workspaces: this.p.list().map((w) => ({ id: w.id, name: w.name })),
+    });
+  }
+
+  /** A report sent where your settings say (Send a report…): where, and the id it was kept by. */
+  async send(asked: ReportAsked): Promise<{ to: string; id: string }> {
+    const { to } = await this.settings();
+    if (!to) throw new ReportNotSent('Say where reports go first.');
+    const { id } = await sendReport(to, await packReport(await this.make('asked', asked)), this.p.fetch);
+    this.p.log(`reports: a report sent to ${new URL(to).host} (${id})`);
+    return { to: new URL(to).host, id };
+  }
+
+  /** Where reports may go (0936): your servers that take them, and where they go now (your setting, or your account server's). */
+  async whereTo(): Promise<{ places: ReportPlace[]; to: string | null }> {
+    const [places, s] = await Promise.all([this.p.places().catch(() => []), this.settings()]);
+    return { places, to: s.to };
+  }
+
+  /** A report as JSON, not sealed, for its person to read, save and send as they choose. */
+  async asFile(asked: ReportAsked): Promise<Buffer> {
+    return Buffer.from(`${JSON.stringify(await this.make('asked', asked), null, 1)}\n`);
+  }
+}
+
+/** What the system says, or '' where it cannot (a runtime without it). */
+function safe(f: () => string): string {
+  try {
+    return f();
+  } catch {
+    return '';
+  }
+}

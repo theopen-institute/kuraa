@@ -107,7 +107,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -145,6 +145,8 @@ export interface ServerSettingsShown {
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
+  /** It takes reports of what went wrong (0936): in effect at once. */
+  reports: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
   /** It has a web side, where accounts and server devices are of use. */
@@ -173,6 +175,7 @@ export interface ServerSettingsChange {
   deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
+  reports?: boolean;
 }
 
 /** A workspace a server holds, as its owner and admins are shown it (0638, as `server status` says it: 0112). */
@@ -200,6 +203,8 @@ export interface ServerForPeopleShown {
   components: Record<string, ComponentSet>;
   /** The most workspaces it keeps for each person (0697), and the most room they take, in bytes; null for none. */
   limits: { workspaces: number | null; bytes: number | null };
+  /** Its people's reports sent to it (0936): set as where theirs go, unless they say otherwise. None from a server before. */
+  reports?: boolean;
   by: ServerPerson | null;
   changed: number | null;
 }
@@ -282,7 +287,7 @@ export type AddRequest =
   | { t: 'ungive'; workspace: string; as?: AsIdentity }
   // What it sets for its people (0699): shown its owner and admins; changed by its owner.
   | { t: 'for-people'; as?: AsIdentity }
-  | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity }
+  | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; reports?: boolean; as?: AsIdentity }
   // Made one of your devices (0702): the key it would sign with as you asked, then your identity's word for it given,
   // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers. Its
   // X-Wing key too, with its word for it (0779), named by your identity in the same act (`xwing`, the statement).
@@ -310,7 +315,7 @@ export interface Named {
 type Answered =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
-  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string }
+  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
   | { t: 'words'; code: string; expires: number }
   | { t: 'settings'; settings: ServerSettingsShown }
   | { t: 'about'; about: ServerAbout }
@@ -444,6 +449,7 @@ const request = z.discriminatedUnion('t', [
     t: z.literal('set-for-people'),
     components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })),
     limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
+    reports: z.boolean().optional(),
     as,
   }),
   // 0702: the vouch and the settings' store are the server's to check (serverDevices.ts there), as an approval's were.

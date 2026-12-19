@@ -25,4 +25,12 @@ describe('what the server keeping your identity sets for you (0699)', () => {
     expect(setsOf(null)).toBeNull();
     expect(setsOf({ components: [] })).toBeNull();
   });
+
+  it('where reports go (0936): theirs where you named none; read only as an address', () => {
+    const sets = { components: {}, reportsTo: 'https://kuraa.example.org' };
+    expect(withServerSets({ name: 'Ada' }, sets)).toEqual({ name: 'Ada', reportsTo: 'https://kuraa.example.org' });
+    expect(withServerSets({ name: 'Ada', reportsTo: 'https://mine.example.org' }, sets).reportsTo).toBe('https://mine.example.org');
+    expect(setsOf({ components: {}, reportsTo: 'https://kuraa.example.org/' })?.reportsTo).toBe('https://kuraa.example.org');
+    expect(setsOf({ components: {}, reportsTo: 'javascript:alert(1)' })).not.toHaveProperty('reportsTo');
+  });
 });

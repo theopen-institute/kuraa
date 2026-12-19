@@ -15,7 +15,7 @@ export interface PolicyContext {
   pin: string | null;
   /**
    * The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099).
-   * For an operation's signer, the operation (`e`): the person whose statement it names (0917), where that statement is
+   * For an operation's signer, the operation (`e`): the person whose statement it names (0918), where that statement is
    * on record and the key is theirs; one naming none, its key's person as the whole order says.
    */
   personOf(signingKey: string, e?: PolicyEntry): string | null;
@@ -36,7 +36,7 @@ export interface PolicyContext {
  * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
  * parents (the checkpoints' does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
- * is given each operation it is asked about (0917: who.ts, policyInOrder, asks the statement it names, and where the
+ * is given each operation it is asked about (0918: who.ts, policyInOrder, asks the statement it names, and where the
  * order had come when it was made).
  */
 export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {

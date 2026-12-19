@@ -163,16 +163,16 @@ export interface PolicyEntry {
   signer: string;
   proof: string;
   /**
-   * The statement by which the signer is its person's (0917): the person's identity ID, and the number of their statement
+   * The statement by which the signer is its person's (0918): the person's identity ID, and the number of their statement
    * for the key as a device (0713), both signed in the operation; judged by that statement or a later of theirs for the
-   * key, as a later one replaces it in the store. One naming none (from before 0917, or by a key stated
+   * key, as a later one replaces it in the store. One naming none (from before 0918, or by a key stated
    * no number) is its key's person's as the whole order says (who.ts, policyInOrder).
    */
   person?: string;
   n?: number;
 }
 
-/** What names an operation's maker (0917): the person, and their statement for the signing key. */
+/** What names an operation's maker (0918): the person, and their statement for the signing key. */
 export interface MakerStatement {
   person: string;
   n: number;
@@ -263,7 +263,7 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
 
 /**
  * Make an operation, signed with a person's signing key (a form from before too, for the tests: readEntry reads it),
- * naming its maker's statement for the key where given (0917, `by`).
+ * naming its maker's statement for the key where given (0918, `by`).
  */
 export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair, by?: MakerStatement): O extends PolicyOp ? PolicyEntry : SignedEntry {
   const signer = key.publicKey.toString('hex');
@@ -271,7 +271,7 @@ export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: st
   return { id: opHash(workspace, op, sorted, signer, by), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer, by)), ...(by ? { person: by.person, n: by.n } : {}) } as O extends PolicyOp ? PolicyEntry : SignedEntry;
 }
 
-/** The statement an entry names (0917), where it names one. */
+/** The statement an entry names (0918), where it names one. */
 export const makerOf = (e: Pick<PolicyEntry, 'person' | 'n'>): MakerStatement | undefined => (e.person !== undefined && e.n !== undefined ? { person: e.person, n: e.n } : undefined);
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
@@ -383,7 +383,7 @@ export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);
 export function entrySigned(workspace: string, e: SignedEntry): boolean {
   if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
-  // Its maker's statement (0917): both named or neither, the person an identity's ID, the number a statement's.
+  // Its maker's statement (0918): both named or neither, the person an identity's ID, the number a statement's.
   if ((e.person === undefined) !== (e.n === undefined)) return false;
   if (e.person !== undefined && (!hexKey.safeParse(e.person).success || !Number.isInteger(e.n) || e.n! <= 0)) return false;
   const by = makerOf(e);

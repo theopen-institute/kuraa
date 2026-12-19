@@ -1,4 +1,4 @@
-// The policy from records in one order (0504, step 1; 0917): an operation is its statement's person's, wherever the
+// The policy from records in one order (0504, step 1; 0918): an operation is its statement's person's, wherever the
 // statement falls; a key revoked cuts only what comes after it, and nothing later changes how one before it was judged.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
@@ -51,7 +51,7 @@ function history(...made: [PolicyOp, Key][]) {
 
 const member = (who: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: who.id, role: 'member' });
 
-describe('the policy in one order (0504, 0917)', () => {
+describe('the policy in one order (0504, 0918)', () => {
   it('counts what a key signed before its revocation, and nothing after it', () => {
     const h = history([member(bo), phone], [member(cy), phone]);
     const [genesis, first, second] = h.records as [MemberRecord, MemberRecord, MemberRecord];
@@ -65,7 +65,7 @@ describe('the policy in one order (0504, 0917)', () => {
     expect(q.groups.get(WORKSPACE)!.has(bo.id)).toBe(false);
   });
 
-  it('counts an operation by the statement for its key, wherever the statement falls, and nothing by a key no one stated (0917)', () => {
+  it('counts an operation by the statement for its key, wherever the statement falls, and nothing by a key no one stated (0918)', () => {
     const h = history([member(cy), boKey]);
     const withBo = history([member(bo), laptop], [{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, laptop], [member(cy), boKey]);
     const [g, toBo, admin, byBo] = withBo.records as MemberRecord[];
@@ -78,7 +78,7 @@ describe('the policy in one order (0504, 0917)', () => {
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 
-  it('an operation naming its maker’s statement (0917) counts by it, and not by a statement not on record, nor one of another person’s', () => {
+  it('an operation naming its maker’s statement (0918) counts by it, and not by a statement not on record, nor one of another person’s', () => {
     const statement = (p: Person, key: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
     const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);

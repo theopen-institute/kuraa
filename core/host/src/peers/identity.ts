@@ -1023,7 +1023,7 @@ export class Identity {
     return this.making.makePolicy(op, key);
   }
 
-  /** The statement an operation signed with `key` names as its maker's (0917: policyMaking.ts); undefined where none. */
+  /** The statement an operation signed with `key` names as its maker's (0918: policyMaking.ts); undefined where none. */
   makerStatement(key: string): Promise<MakerStatement | undefined> {
     return this.making.statementFor(key);
   }

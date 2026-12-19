@@ -6,7 +6,7 @@ changes: [0435, 0454, 0504, 0702]
 # 0708 · Four holes in the identity closed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0801](0801-the-identity-played-on-several-devices.md), [0806](0806-the-recovery-key-opens-and-finds.md) and [0917](0917-an-operation-names-its-person.md).
+> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0801](0801-the-identity-played-on-several-devices.md), [0806](0806-the-recovery-key-opens-and-finds.md) and [0918](0918-an-operation-names-its-person.md).
 <!-- /made -->
 
 > Changes [0702](0702-one-holder-and-devices.md), whose recovery kept every key the workspaces counted but those

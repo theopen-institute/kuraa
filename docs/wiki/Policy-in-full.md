@@ -50,7 +50,7 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
 1. **Which count at all.** An operation counts only if its signature is good, its signing key is a
    person's (by the statement for it as a device that the operation names, signed into it: the person's identity
    and the statement's number, that one or a later of the same person's for the key,
-   [0917](../decisions/0917-an-operation-names-its-person.md), 0702, 0713; an operation
+   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713; an operation
    from before names none, and is its key's person's as all the records say; or it
    is a server's join, by the key itself), and it descends from the genesis the workspace is pinned to (every
    invite link carries the pin). A

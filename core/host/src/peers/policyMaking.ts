@@ -37,7 +37,7 @@ export class PolicyMaking {
 
   /**
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
-   * naming its maker's statement for the key (0917), where the workspace has one.
+   * naming its maker's statement for the key (0918), where the workspace has one.
    */
   async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
     const ws = await this.ctx.workspace();
@@ -53,7 +53,7 @@ export class PolicyMaking {
   }
 
   /**
-   * The statement an operation signed with `key` names as its maker's (0917): the person whose the key is, as the
+   * The statement an operation signed with `key` names as its maker's (0918): the person whose the key is, as the
    * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
    * one's here yet, or stated with no number (from before 0713): the operation then names none.
    */

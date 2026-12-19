@@ -65,7 +65,7 @@ export function founding(policy: Policy, me: string, o: { reclaims?: boolean; of
   return { owner, reclaims, roles: [...places.values()], state };
 }
 
-/** The genesis a claim is made under, carrying `state`, signed with `signer` naming its statement `by` (0917), as Identity.forkUnder makes it. */
+/** The genesis a claim is made under, carrying `state`, signed with `signer` naming its statement `by` (0918), as Identity.forkUnder makes it. */
 export const genesisOf = (workspace: string, state: GenesisState, signer: string, by?: MakerStatement) => opHash(workspace, { t: 'genesis', state }, [], signer, by);
 
 const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);

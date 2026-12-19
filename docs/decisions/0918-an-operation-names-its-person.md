@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0504, 0702, 0708, 0713, 0899, 0903]
 ---
-# 0917 · An operation names its person
+# 0918 · An operation names its person
 
 > Changes [0504](0504-the-policy-settled.md), whose order judged each operation with who is who as the records before
 > it said; [0702](0702-one-holder-and-devices.md) and [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md),

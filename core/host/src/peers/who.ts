@@ -345,8 +345,8 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
 }
 
 /**
- * The policy from records in one order (0504, 0903, 0917): each operation judged by everything before it, in one pass.
- * Its maker is the person whose statement for the signing key it names (0917: `person`, `n`, a statement on record by a
+ * The policy from records in one order (0504, 0903, 0918): each operation judged by everything before it, in one pass.
+ * Its maker is the person whose statement for the signing key it names (0918: `person`, `n`, a statement on record by a
  * key ever that identity's; one naming none, from before, is its key's person as the whole order says). A key revoked,
  * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
  * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
@@ -360,7 +360,7 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
   const ids = identitiesOf(list);
   const w = whoOf(list, ids);
   // The statements on record (0713), by a key ever their identity's: the highest number held of each person's for a
-  // key, as an operation names the one it was made under or an earlier (0917): a later statement of the same key by
+  // key, as an operation names the one it was made under or an earlier (0918): a later statement of the same key by
   // the same person replaces it in the store (recordStore.ts, saidLater), so the one named may be gone, and a
   // higher number than any held is a statement not yet here.
   const statements = new Map<string, number>();

@@ -379,6 +379,8 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
   // Where each key's word ends in the order: its first revocation that counts, or the first change of its identity's
   // after which no statement for it counts (0702: a recovery, a move listing fewer); and where each operation falls.
   const ends = new Map<string, number>();
+  // The keys a statement has counted for so far, as their identity's log has come.
+  const counted = new Set<string>();
   const counting = new Set(revocationsCounting(list, ids));
   const logs = new Map<string, KeyEvent[]>();
   const entries: PolicyEntry[] = [];
@@ -399,10 +401,14 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
       logs.set(r.subject, log);
       const state = resolve(log, r.subject);
       if (!state) continue;
+      // Only a key a statement has counted for, under this event or one before it, and counts for no longer: one stated
+      // by a key further on in the log counts for nothing yet, and its word has not ended (0.34.0 ended every such key
+      // at its identity's first event, so a key revoked since lost all it had signed, 0918).
       for (const v of statementsOf.get(r.subject) ?? []) {
         const key = `${r.subject}\0${v.subject}`;
-        if (ends.has(key) || statementsOf.get(r.subject)!.some((x) => x.subject === v.subject && vouchCounts(state, x.personKey!, x.subject))) continue;
-        ends.set(key, i);
+        if (ends.has(key)) continue;
+        if (statementsOf.get(r.subject)!.some((x) => x.subject === v.subject && vouchCounts(state, x.personKey!, x.subject))) counted.add(key);
+        else if (counted.has(key)) ends.set(key, i);
       }
     }
   }

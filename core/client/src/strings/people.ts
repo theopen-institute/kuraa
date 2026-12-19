@@ -287,6 +287,21 @@ export const peopleStrings = {
     saved: (words: string) => (words ? `${words} can read it now.` : 'Everyone in the workspace can read it now.'),
   }, 'readers'),
 
+  /** Settings › Workspace's Privacy (0914): whether it is sealed, and whether its owner reads everything. */
+  privacy: messages('core', {
+    title: 'Privacy',
+    about: 'Who can read the workspace besides the people its files are shared with.',
+    /** Unsealed, as a workspace is unless its owner chose sealed: it stays so until they seal it. */
+    unsealed: 'Unsealed. The servers can read everything.',
+    sealed: 'Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
+    ownerReads: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
+    ownerReadsNot: 'The owner reads only what is shared with them.',
+    seal: 'Seal (experimental)…',
+    sealAbout: 'Experimental. Sealed, each file is read only by the people chosen for it, and servers can’t read what is in the workspace. It can’t be unsealed again.',
+    sealAsk: 'Seal this workspace? It is experimental. Servers stop reading it, and so do you, but for files shared with you. It can’t be undone.',
+    sealButton: 'Seal',
+  }, 'privacy'),
+
   rules: messages('core', {
     title: 'Permissions',
     about: 'Who can read and change files and folders. A file’s own permissions win over its folder’s.',
@@ -318,9 +333,6 @@ export const peopleStrings = {
     admin: 'admin',
     takeOut: 'Take out',
     /** How the workspace is read (0073, step 5): said first under Permissions. */
-    readingOpen: 'Not sealed yet. The owner and the servers can read everything.',
-    readingSealed: 'Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
-    ownerReadsLine: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
     /** The owner's box (0876): short; what it does is its tip's. */
     ownerReads: 'Owner can read everything',
     ownerReadsAbout: 'New files are yours to read at once. For files already there, their readers are asked first. Everyone is told.',

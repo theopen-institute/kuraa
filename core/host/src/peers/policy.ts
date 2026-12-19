@@ -260,6 +260,8 @@ export interface PolicyParts {
   servers?: Set<string>;
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
   sealed?: boolean;
+  /** Founded unsealed by its owner's choice (0914), and not sealed since. */
+  unsealed?: boolean;
   /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
   ownerReads?: boolean;
   /** Its sealed work carried on refs of its own (0868), as its genesis says. */
@@ -292,6 +294,12 @@ export class Policy {
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
   readonly sealed: boolean;
   /**
+   * Founded unsealed by its owner's choice (0914: its start says `sealed: false`), and not sealed since: judged as a
+   * workspace not sealed is, and left so by the carry that seals those whose start says nothing (0778). Sealed by its
+   * owner's word alone (Seal…).
+   */
+  readonly unsealed: boolean;
+  /**
    * The owner reads everything, as the sealed workspace's rule (0073, step 5): said to everyone, and to whoever joins
    * first; by the audience entry `owner` in each space whose readers agreed, or made after it. Unsealed: the owner reads
    * everything anyway (0110).
@@ -322,6 +330,7 @@ export class Policy {
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
     this.sealed = p.sealed === true;
+    this.unsealed = !this.sealed && p.unsealed === true;
     this.ownerReads = this.sealed && p.ownerReads === true;
     this.sealedRefs = this.sealed && p.sealedRefs === true;
     this.publications = p.publications ?? new Map();

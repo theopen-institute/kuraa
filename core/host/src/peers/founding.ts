@@ -84,7 +84,8 @@ export function genesisStateOf(p: Policy): GenesisState {
     takenOut: [...p.out.people].filter(([, c]) => c.why === 'takenOut').map(([k]) => k).sort(),
     publications: [...p.publications.values()].map((x) => ({ ...x })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     unpublished: [...p.unpublished].sort(),
-    ...(p.sealed ? { sealed: true as const } : {}),
+    // Unsealed by its owner's choice (0914): said again, so the carry leaves it (0778).
+    ...(p.sealed ? { sealed: true as const } : p.unsealed ? { sealed: false as const } : {}),
     ...(p.sealed && p.ownerReads ? { ownerReads: true as const } : {}),
     ...(p.sealed && p.sealedRefs ? { sealedRefs: true as const } : {}),
   };
@@ -111,6 +112,8 @@ export function foundedState(old: Policy, person: string, swap: string | null): 
     return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}) }];
   });
   if (old.sealed) state.sealed = true;
+  // Unsealed by its owner's choice (0914): founded again, it stays so.
+  else if (old.unsealed) state.sealed = false;
   if (old.sealed && old.ownerReads) state.ownerReads = true;
   // Carried as it was (0868): a workspace founded again is not switched to the other way.
   if (old.sealed && old.sealedRefs) state.sealedRefs = true;

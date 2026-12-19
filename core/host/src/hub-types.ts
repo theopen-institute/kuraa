@@ -163,6 +163,12 @@ export interface ServerHubOptions extends HubCommonOptions {
    * tried again (or the workspace joined again) is the same device, not one more the others look for.
    */
   deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
+  /**
+   * The device key kept for a workspace (deviceKeyFor), let go of once that device is out of it (0933: the server taken
+   * out by its owner, or blocked): every member's firewall refuses it before its hello, so invited back, it joins as a
+   * new device, not as the one refused.
+   */
+  forgetDeviceKey?: (workspace: string) => Promise<void>;
   /** What its device is called in a workspace it joins: the server's name (0856), not the computer's. */
   deviceName?: string;
 }
@@ -288,6 +294,8 @@ export interface ServerHub {
   add(e: Entry): Promise<void>;
   /** Off the list, its host stopped; its folder left (the server's to take away). */
   remove(id: string): Promise<void>;
+  /** Its device key for a workspace (by the workspace's own id), let go of: that device out of it (0933). */
+  forgetDeviceKey(workspace: string): Promise<void>;
   /** The hub closing: nothing more opened. */
   closing(): boolean;
   log(m: string): void;
@@ -335,8 +343,9 @@ export interface Entry {
    */
   follows?: boolean;
   /**
-   * Made with its sealed work carried on refs of its own (0868, *Tried first*), as the person chose where it was made:
-   * read as it is founded, its start saying so from then on.
+   * Made sealed (0914: experimental, the person's choice where it was made or copied), its sealed work carried on refs
+   * of its own (0868), the one way a workspace is made sealed now: read as it is founded (its first sharing), its
+   * start saying so from then on. Without it, a workspace founded here is founded unsealed (`sealed: false`).
    */
   sealedRefs?: true;
 }

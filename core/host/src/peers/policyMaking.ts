@@ -151,11 +151,12 @@ export class PolicyMaking {
 
   /**
    * Whether the workspace waits to be sealed by this device (0778, carries/workspace-sealed): its policy written down and
-   * followed, not sealed yet, and this device's person its owner. From the records alone: nothing made.
+   * followed, not sealed yet, and this device's person its owner. Not one founded unsealed by its owner's choice (0914:
+   * its start says so), which only their word seals. From the records alone: nothing made.
    */
   async maySeal(key: KeyPair): Promise<boolean> {
     const policy = await this.ctx.policy();
-    if (!policy.founded || policy.sealed) return false;
+    if (!policy.founded || policy.sealed || policy.unsealed) return false;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     return policy.isOwner(me);
   }
@@ -236,13 +237,13 @@ export class PolicyMaking {
 
   /**
    * Write the policy down for a workspace just made (`fresh`): its genesis, this person its owner and one admin
-   * (found), pinned. Sealed from the first (0778), unless `unsealed` (a
-   * test's, trying the unsealed way while it is still there; your settings' store is sealed too since 0830). Its sealed
-   * work carried on refs of its own where `sealedRefs` (0868, *Tried first*: chosen as it is made, and only then).
+   * (found), pinned. Sealed from the first (0778), unless `unsealed` (0914: its owner's choice where it was made, or a
+   * test's), which its start says too (`sealed: false`), so that no device of the owner's seals it as it opens. Its
+   * sealed work carried on refs of its own where `sealedRefs` (0868, *Tried first*: chosen as it is made, and only then).
    */
   async ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean; sealedRefs?: boolean } = {}): Promise<void> {
     if (!fresh || !(await this.ctx.workspace()) || (await this.ctx.pin())) return;
-    await this.found(person, key, o.unsealed ? firstState(person) : { ...firstState(person), sealed: true, ...(o.sealedRefs ? { sealedRefs: true as const } : {}) });
+    await this.found(person, key, o.unsealed ? { ...firstState(person), sealed: false } : { ...firstState(person), sealed: true, ...(o.sealedRefs ? { sealedRefs: true as const } : {}) });
   }
 
   /**

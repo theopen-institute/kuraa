@@ -230,7 +230,7 @@ for its DHT node (`--peer-port`, `--dht-port` say otherwise; 0, any free port). 
 tells them where, so devices on networks that block UDP reach it too; without it, it is reached as
 any device is. `server join` says how it goes, the copy included, however long it takes. The owner
 takes it out from its view under **People** (**Remove from workspace…**), and may invite it back with a
-new link; **Block this server's access…**, there too, shuts its key out for good (a server with a new
+new link, which it joins as a new device of its own ([0933](../decisions/0933-a-server-taken-out-joins-again-as-a-new-device.md)); **Block this server's access…**, there too, shuts its key out for good (a server with a new
 key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks
 its own key in every workspace it holds with `server new-key`, run while it runs; run again once it
 is stopped, it puts the old key aside and starts afresh, with no one signed in to it from a browser: each

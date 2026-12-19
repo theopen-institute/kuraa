@@ -116,7 +116,7 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
-  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
+  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: its owner's choice, 0914, or a test's). */
   unsealed?: boolean;
   /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
   sealedRefs?: boolean;
@@ -937,12 +937,22 @@ export class Peers {
     await this.node.membersChanged();
   }
 
-  /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
+  /**
+   * Seal… (0914): an unsealed workspace sealed by its owner's word, and its sealed work on refs of its own from the
+   * first (0868): two operations, the second the owner's switch. Pack logs are for workspaces sealed before.
+   */
+  async sealOnRefs(): Promise<void> {
+    await this.seal();
+    await this.switchSealedRefs();
+    await this.node.membersChanged();
+  }
+
   /** The workspace switched to sealed refs, by its owner (0868, *Tried first* 6). */
   async switchSealedRefs(): Promise<void> {
     await this.node.identity.switchSealedRefs(await this.node.signingKeyNow());
   }
 
+  /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
   async ownerReads(on: boolean): Promise<void> {
     await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
     await this.node.membersChanged();

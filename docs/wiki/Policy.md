@@ -72,10 +72,11 @@ Who may make which is the table in [Policy in full](Policy-in-full.md#operations
 **Gossip delivers; the owner's checkpoints order.** Policy operations are **records**, alongside the other records a
 workspace keeps about itself: people's identities and their key changes (`key-event`,
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
-`signs`), invite links (`link`, `revoke-link`), the workspace's secret (`secret`) and a mark that one was made
-(`rekey`), the checkpoints of the order (`checkpoint`), and how much of the policy a device holds (`ack`). Records of kinds no
-longer made (`held`, `witness`, `add`, `remove`, `base`) are no longer read
-([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
+`signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
+a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed to
+each device still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)); the records that carried it before
+(`secret`, `rekey`) are read until 0.36 and made no more. Records of kinds no longer made (`held`, `witness`, `add`,
+`remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
 reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
@@ -87,9 +88,9 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
    ([gossip.ts](../../core/host/src/peers/gossip.ts)).
 3. **Each record judged as it comes.** A record signed through and through by its maker (a policy
    operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
-   An invite link or a secret is taken only from a device already in. From a stranger, only the records
-   that show it is in. A device removed is never sent the workspace's new secret, so it
-   cannot find the others again, nor read what they write. One message carries only so many records, and a
+   An invite link is taken only from a device already in. From a stranger, only the records
+   that show it is in. The removal that takes a device out carries the workspace's new secret sealed to every
+   device but it, so it cannot find the others again, nor read what they write. One message carries only so many records, and a
    device asking again and again is answered in batches: no member can make the others do unbounded work.
 4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
    of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the
@@ -98,14 +99,12 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
 **The owner's checkpoints put them in one order.** A `checkpoint` is a record a device of the workspace's
 owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 [checkpointing.ts](../../core/host/src/peers/checkpointing.ts)): it names the checkpoint before it (none: the
-first) and the records it places after it, in order. Placed are the policy's operations, the revocations of
-keys (`revoke-key`), whose place says what they cut, and the marks that a secret was made (`rekey`), each saying
-the policy its maker had seen: which secret counts is the one named by the mark made under the latest policy, of
-those the last in the order ([0517](../decisions/0517-the-secret-by-the-order.md), 0903), so a secret made before
-someone was taken out never counts over one made after. Invite links, acknowledgements, who is who and the
-secret itself are not placed: who is who is read first, however it came, and the secret must never be in the
-order, which every device ever let in holds. A checkpoint's ID is the hash of what it says, and it is signed
-and gossiped as any record.
+first) and the records it places after it, in order. Placed are the policy's operations and the revocations of
+keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
+removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
+secret made before someone was taken out never counts over one made after, and no clock decides. Invite links,
+acknowledgements and who is who are not placed: who is who is read first, however it came. A checkpoint's ID is
+the hash of what it says, and it is signed and gossiped as any record.
 
 - **The chain is the settled order.** Every device reads, from the records it holds, the longest valid chain of
   checkpoints from the first; of two as long, the one whose first differing checkpoint has the least ID. What

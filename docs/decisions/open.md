@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 330 not decided and 421 left for later, in 358 records.
+332 not decided and 421 left for later, in 358 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 77
+- [Sync, history and backups](#sync-history-and-backups): 108
+- [Identity, keys and permissions](#identity-keys-and-permissions): 80
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
@@ -2066,6 +2069,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0915-the-genesis-carries-its-state.md#later)):
 
 - The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36.
+
+### [0916](0916-the-removal-carries-the-secret.md) The removal carries the secret
+
+*Not decided* ([Not decided](0916-the-removal-carries-the-secret.md#not-decided)):
+
+- Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device after the fact, as 0670 and 0659 had it, or a removal of their key by an admin.
+- Whether a retired device's revocation should carry no secret in the person's other workspaces too (it does, by default: only the asking workspace knows it was retired).
+
+*Later* ([Later](0916-the-removal-carries-the-secret.md#later)):
+
+- The transition (the `secret` and `rekey` kinds read, the old marks placed) goes at 0.36.
 
 ## Hosts, hubs and servers
 

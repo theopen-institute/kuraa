@@ -396,14 +396,9 @@ export class NodeTransport {
     this.weekly = { of, keys, for: now };
   }
 
-  /** The workspace's secret before the one it has now, as the records say (the latest made before it), if any. */
-  private async secretBefore(): Promise<string | null> {
-    const made = (await this.ctx.identity.records()).filter((r) => r.kind === 'secret' && r.workspace === this.ctx.ws().id);
-    const secret = this.ctx.ws().secret;
-    const current = made.find((r) => r.subject === secret);
-    const earlier = made.filter((r) => r.subject !== secret && (!current || r.at <= current.at));
-    if (!earlier.length) return null;
-    return earlier.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a)).subject;
+  /** The workspace's secret before the one it has now (0916: Identity.secretBefore), if any. */
+  private secretBefore(): Promise<string | null> {
+    return this.ctx.identity.secretBefore();
   }
 
   /**

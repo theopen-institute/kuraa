@@ -267,9 +267,10 @@ export class Members {
    * device has; what it signs from now on counts for nothing. The workspace's
    * secret is made anew, so the device, which knew the old one, can no longer
    * find the others (0050). One's own whose key is revoked, not where `secret`
-   * is false (0433): it may then come back by signing in again on it. The link
-   * for anyone it joined by closed; with `closeLinks`, every link still open
-   * (0676). Whether its key was revoked, and the key it signed with.
+   * is false (0433): it may then come back by signing in again on it. The removal carries the workspace's secret anew
+   * (0916), the revocation of its key where it is one's own, the drop of its key where not. The link for anyone it
+   * joined by closed; with `closeLinks`, every link still open (0676). Whether its key was revoked, and the key it
+   * signed with.
    */
   async removeDevice(key: string, o: { secret?: boolean; closeLinks?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
@@ -283,9 +284,9 @@ export class Members {
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
+    if (o.secret === false && target) this.node.identity.retire(target);
     const revoked = await this.revokeOwn(key);
     if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
-    if (!revoked || o.secret !== false) await this.node.newSecret();
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
     await this.closeLinks(o.closeLinks ? {} : { joinedBy: (signer) => signer === target });
@@ -327,8 +328,8 @@ export class Members {
    * Take a server out of the workspace (0099), the owner's to do: as a person is
    * taken out (a revoke, with the commits this device has), to be invited back
    * by a new link if the owner chooses; or, `forGood` (its key lost or stolen), a
-   * drop of its key, after which no link lets that key in again. Either way the
-   * workspace's secret is made anew, so its devices can no longer find the others.
+   * drop of its key, after which no link lets that key in again. Either way the removal carries the workspace's secret
+   * anew (0916), so its devices can no longer find the others.
    */
   async removeServer(key: string, o: { forGood?: boolean } = {}): Promise<void> {
     const { policy, me } = await this.node.policy();
@@ -346,7 +347,6 @@ export class Members {
       const made = (await this.node.identity.links()).find((x) => x.id === l.id);
       if (made?.server) await this.node.identity.revokeLink(l.id, await this.node.signingKeyNow());
     }
-    await this.node.newSecret();
     await this.node.membersChanged();
     for (const d of devices) {
       const link = this.node.links.get(d);
@@ -460,14 +460,12 @@ export class Members {
 
   /**
    * Take a person out of the workspace (an admin's to do; or anyone, themselves):
-   * their devices are out with them (0072), and the secret is made anew (0050). Taken out by another, the link for
-   * anyone they joined by closed (0659); with `closeLinks`, every link still open (0676).
+   * their devices are out with them (0072), and the removal carries the secret anew (0050, 0916). Taken out by another,
+   * the link for anyone they joined by closed (0659); with `closeLinks`, every link still open (0676).
    */
   async removePerson(person: string, o: { closeLinks?: boolean } = {}): Promise<void> {
-    const devices = (await this.node.identity.people()).find((p) => p.key === person)?.devices ?? [];
     // With the commits this device has: what they made among them still counts, and nothing else (their cutoff).
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, cutoff: await this.node.branchTips() });
-    if (devices.some((d) => d !== this.node.myKey)) await this.node.newSecret();
     // Taken out by another (0659): the links for anyone they joined by closed, so they do not come back by one, nor as
     // someone new; every link still open, where asked (0676). One leaving keeps theirs, for whoever else they shared it with.
     const me = (await this.node.me())?.id;
@@ -735,8 +733,8 @@ export class Members {
 
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
-   * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, after it in the policy's order: 0517).
+   * be the only one of theirs in this workspace), carrying the secret anew where a device signs with it (0916), and every
+   * link still open closed. Whether the revocation counts here.
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
@@ -753,9 +751,7 @@ export class Members {
     // Lost or stolen, whoever has it may hold any link still open, or know its topic (0676): every one closed, by the first
     // device to see it.
     await this.closeLinks({ before: r.at });
-    // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
-    if (await this.node.identity.secretSince(r)) return false;
-    return this.secretAnewFor(r.subject);
+    return true;
   }
 
   /**
@@ -767,97 +763,6 @@ export class Members {
     const { policy } = await this.node.policy();
     if (!policy.isAdmin(me)) return false;
     return (await this.node.identity.devicesSigningWith(key)).length > 0;
-  }
-
-  /** Leavings looked at already here (leftHere), by their policy operation's hash. */
-  private readonly left = new Set<string>();
-
-  /**
-   * Someone took themselves out (0670). Their device made the secret anew as they left (removePerson), but a device then
-   * out makes no secret that counts (policyOrder.ts), so the secret their devices know stayed the one the others find
-   * each other by. Made anew here, by a device still in, unless one was made since their leaving by a device still in
-   * (as for a lost device: lostHere). Whether it was made.
-   */
-  async leftHere(): Promise<boolean> {
-    const id = this.node.identity;
-    if ((await id.removed()).includes(this.node.myKey)) return false;
-    const entries = await id.policyEntries();
-    const fresh = [...entries].filter(([hash, e]) => !this.left.has(hash) && e.op.t === 'revoke' && e.op.group === WORKSPACE);
-    if (!fresh.length) return false;
-    const { policy } = await this.node.policy();
-    const me = (await this.node.me())?.id ?? null;
-    let records: MemberRecord[] | null = null;
-    let anew = false;
-    for (const [hash, e] of fresh) {
-      this.left.add(hash);
-      const op = e.op;
-      if (op.t !== 'revoke') continue;
-      // Their own: signed by a key of the person taken out. One taken out by another made the secret anew themselves.
-      if (op.who === me || policy.role(op.who) || (await id.personOfKey(e.signer)) !== op.who) continue;
-      records ??= await id.records();
-      const made = records.find((r) => r.kind === 'policy' && r.subject === hash);
-      if (!made || (await id.secretSince(made))) continue;
-      anew = true;
-    }
-    // Every link still open closed (0675), whether or not the secret was made since: they may hold any of them.
-    if (!anew) return false;
-    await this.node.newSecret();
-    this.node.log('peers: someone took themselves out of the workspace; its secret was made anew, so their devices no longer find the others');
-    await this.node.membersChanged();
-    return true;
-  }
-
-  /** Joins that lost a race for a link for one person, looked at already here (racedHere). */
-  private readonly raced = new Set<string>();
-
-  /**
-   * A link for one person raced (0659): a device let in by it here, and another at another device, before either's use
-   * of it reached the other. The policy keeps the first join in its order, and the other is refused (linkUsed), its
-   * device out; but this device, which let it in, gave it the workspace's secret. Made anew, unless one was made since
-   * that join, or its person is in by another. Whether it was made.
-   */
-  async racedHere(): Promise<boolean> {
-    const { policy } = await this.node.policy();
-    const lost = policy.clashes.filter((c) => c.refused === 'linkUsed' && !this.raced.has(c.lost));
-    if (!lost.length) return false;
-    const id = this.node.identity;
-    const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
-    const entries = await id.policyEntries();
-    const records = await id.records();
-    let anew = false;
-    for (const c of lost) {
-      this.raced.add(c.lost);
-      const e = entries.get(c.lost);
-      const op = e?.op;
-      if (!e || op?.t !== 'join' || op.role === 'server') continue;
-      // Let in here: this device said so in the policy (admit), for its signing key, by that link.
-      if (![...entries.values()].some((a) => a.op.t === 'admit' && a.signer === mine && a.op.link === op.link && a.op.key === e.signer)) continue;
-      const person = await id.personOfKey(e.signer);
-      if (person && policy.role(person)) continue;
-      const made = records.find((r) => r.kind === 'policy' && r.subject === c.lost);
-      if (made && (await id.secretSince(made))) continue;
-      anew = true;
-    }
-    if (!anew) return false;
-    await this.node.newSecret();
-    this.node.log('peers: a link for one person let in two devices at once; the one whose join came second is out, and the workspace’s secret was made anew');
-    await this.node.membersChanged();
-    return true;
-  }
-
-  /**
-   * Make the workspace's secret anew where a device that signs with `key` is (0433: a device removed that may be in
-   * someone else's hands), so that it can no longer find the others; told to the members. Whether it was made. Not
-   * for this device's own key: the others would go on finding it by the new one.
-   */
-  async secretAnewFor(key: string): Promise<boolean> {
-    // Its revocation said here first (syncPerson), so the device is out, and never sent the new secret.
-    if (key === (await this.node.signingKey()).publicKey.toString('hex')) return false;
-    // In or out by now (its key revoked a moment ago, say): a device that last said it signs with it.
-    if (!(await this.node.identity.devicesSigningWith(key)).some((d) => d !== this.node.myKey)) return false;
-    await this.node.newSecret();
-    await this.node.membersChanged();
-    return true;
   }
 
   /**
@@ -1026,7 +931,7 @@ export class Members {
 
   /**
    * This person leaves the workspace (0688: as it is founded again, or they go on in it founded again): on record, so
-   * its devices hold this one out from then on; nothing else (the secret is not made anew, nor links closed).
+   * its devices hold this one out from then on, the leave carrying the secret anew for them (0916); no links closed.
    */
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;

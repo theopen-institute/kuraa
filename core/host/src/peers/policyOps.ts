@@ -15,6 +15,18 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 /** What an invite link may make its holder (0099): a person in a group, as admin or member; or a server. */
 export type JoinRole = Role | 'server';
 
+/**
+ * The workspace's secret made anew as someone is taken out (0916), carried by the removal itself: 32 random bytes the
+ * remover drew, sealed `xwing-2` for `kuraa-workspace-secret` (0802) to the X-Wing key each remaining device's identity
+ * named (0755), each lockbox named by its key's hash (spaceKeys.ts, lockboxFor), sorted by it; and the secret's hash
+ * (invite.ts, secretHashOf), by which a device sealed nothing takes it handed over, and a device joining checks what its
+ * welcome hands it. Which secret counts is which removal counts (workspaceSecret.ts, currentSecret).
+ */
+export interface SealedSecret {
+  hash: string;
+  to: [string, string][];
+}
+
 export type PolicyOp =
   /**
    * The first operation (0066), and what the policy is judged from (0915): the workspace's policy as its founder signs
@@ -23,7 +35,8 @@ export type PolicyOp =
    */
   | { t: 'genesis'; state: GenesisState }
   | { t: 'grant'; group: string; who: string; role: Role }
-  | { t: 'revoke'; group: string; who: string; cutoff?: string[] }
+  /** `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. */
+  | { t: 'revoke'; group: string; who: string; cutoff?: string[]; secret?: SealedSecret }
   | {
       t: 'join'; group: string; role: JoinRole; link: string; once: boolean; granter: string; grant: string;
       /** The link's expiry and maker (0071: signed in the grant). */
@@ -42,7 +55,7 @@ export type PolicyOp =
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
   | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
   | { t: 'owner'; who: string }
-  | { t: 'drop'; key: string; cutoff?: string[] }
+  | { t: 'drop'; key: string; cutoff?: string[]; secret?: SealedSecret }
   | { t: 'unlink'; link: string; group: string }
   | { t: 'admit'; link: string; key: string }
   /**
@@ -172,18 +185,21 @@ const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** Whether a name is one a group can have. */
 export const isGroupName = (name: string) => groupName.test(name);
 
+/** A sealed secret in a signed text (0916): its hash, then each lockbox as `for:sealed`; nothing where there is none. */
+export const sealedSecretText = (s: SealedSecret | undefined): string[] => (s ? [`s:${s.hash}`, signedList(s.to.map(([f, x]) => `${f}:${x}`))] : []);
+
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
     // TRANSITION(0915, until 0.36): a genesis of the old form, by its admins.
     case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
-    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
     case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who);
-    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret));
     case 'unlink': return signedText('unlink', op.link, op.group);
     case 'admit': return signedText('admit', op.link, op.key);
     case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
@@ -262,6 +278,13 @@ const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
 const publicationId = z.string().regex(/^[0-9a-f]{32}$/);
 const cutoff = sortedUnique(commit).optional();
 const who = z.string().regex(whoTest);
+/** The most devices a removal seals the secret to (0916): a workspace's devices, with room. */
+export const MOST_SEALED_TO = 5000;
+/** A sealed secret (0916): its hash, and a lockbox for each device, by its key's hash, sorted and each said once. */
+export const sealedSecret = z.object({
+  hash: hexKey,
+  to: z.array(z.tuple([hexKey, z.string().regex(/^[A-Za-z0-9_-]{1,4096}$/)])).max(MOST_SEALED_TO).refine((l) => l.every((v, i) => i === 0 || l[i - 1]![0] < v[0])),
+});
 const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
 
 /** Whether a list of pairs is sorted by their first part, each said once. */
@@ -294,7 +317,7 @@ const genesisState = z.object({
 export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState) }),
   z.object({ t: z.literal('grant'), group, who, role }),
-  z.object({ t: z.literal('revoke'), group, who, cutoff }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff, secret: sealedSecret.optional() }),
   z.object({
     t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
     expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
@@ -306,7 +329,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
   z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
   z.object({ t: z.literal('owner'), who: hexKey }),
-  z.object({ t: z.literal('drop'), key: hexKey, cutoff }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff, secret: sealedSecret.optional() }),
   z.object({ t: z.literal('unlink'), link: linkId, group }),
   z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
   z.object({

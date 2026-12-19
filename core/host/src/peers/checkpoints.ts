@@ -13,7 +13,7 @@ import { evaluateInOrder, type PolicyContext } from './judging.js';
 import type { Policy } from './policy.js';
 import { MOST_PLACED, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 
-/** The kinds a checkpoint places (by recordKey): operations; key revocations; and, until 0899's R5, secrets' marks (0517). */
+/** The kinds a checkpoint places (by recordKey): operations and key revocations. TRANSITION(0916, until 0.36): secrets' marks from before (0517), placed still. */
 export const PLACED_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'revoke-key', 'rekey']);
 
 export interface Checkpoint {

@@ -4,12 +4,13 @@
 import { identitiesOf, personOfKey, policyInOrder, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
 import { linearOrder, type PolicyContext } from './judging.js';
-import { policyEntry, recordKey, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint } from './checkpoints.js';
 
 /**
- * The records the order holds: the policy's operations, and who is who as it reads them; and the marks that a secret
- * was made (`rekey`, 0517), whose order says which secret counts. Never a secret itself.
+ * The records the order holds: the policy's operations, and who is who as it reads them. TRANSITION(0916, until 0.36):
+ * the marks that a secret was made (`rekey`, 0517) from before, placed still where a checkpoint placed them. Never a
+ * secret itself: since 0916 the removal carries it (workspaceSecret.ts).
  */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'rekey']);
 
@@ -163,46 +164,3 @@ function leavingBehind(mine: MemberRecord[]): Map<string, { changes: MemberRecor
   return out;
 }
 
-/**
- * The workspace's secret that counts (0517), of the secret records held: the one named by the mark (`rekey`) in
- * `order` made under the latest policy (its heads, 0903: the last operation its maker had seen, furthest along the
- * order; a mark that said none, from before, as under the earliest), and of those the last in the order, whose maker is
- * not out (`out`), and whose record, made by that maker, is held here; a mark whose record has not come yet is passed
- * over for the one before it, until the record comes. So a secret made before someone was taken out, which they may
- * hold, never counts over one made after, however the marks came to the owner's device. `order`: the records in the
- * one order (recordOrder: the chain's places, then what is not placed yet); null where no checkpoint is on record yet
- * (a workspace from before, a device still joining). With no order, or no mark that names a secret held (a workspace
- * from before marks), the latest by its maker's clock (`at`, then `sig`), as before. Null: none held.
- */
-export function currentSecret(records: readonly MemberRecord[], workspace: string, out: ReadonlySet<string>, order: readonly MemberRecord[] | null): MemberRecord | null {
-  const held = records.filter((r) => r.kind === 'secret' && r.workspace === workspace && !out.has(r.by));
-  if (order) {
-    const named = new Map(held.map((r) => [rekeyOf(r), r]));
-    const place = new Map<string, number>();
-    order.forEach((r, i) => { if (r.kind === 'policy') place.set(r.subject, i); });
-    const under = (m: MemberRecord) => Math.max(-1, ...(m.policyHeads ?? []).map((h) => place.get(h) ?? -1));
-    let best: { s: MemberRecord; under: number } | null = null;
-    order.forEach((m) => {
-      if (m.kind !== 'rekey' || m.workspace !== workspace || out.has(m.by)) return;
-      const s = named.get(m.subject);
-      if (!s || s.by !== m.by) return;
-      const u = under(m);
-      if (!best || u >= best.under) best = { s, under: u };
-    });
-    if (best) return (best as { s: MemberRecord }).s;
-  }
-  let latest: MemberRecord | null = null;
-  for (const r of held) if (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig)) latest = r;
-  return latest;
-}
-
-/**
- * Whether the secret was made anew after `revocation` by a device not out (0473 M7, 0517): in `order` (as
- * currentSecret's), a mark after it, its secret's record come or not (it will, and then counts); with no order, or the
- * revocation not in it, a secret dated at or after it, as before.
- */
-export function secretAnewSince(records: readonly MemberRecord[], workspace: string, out: ReadonlySet<string>, order: readonly MemberRecord[] | null, revocation: Pick<MemberRecord, 'at'> & { sig?: string }): boolean {
-  const at = order && revocation.sig ? order.findIndex((r) => r.sig === revocation.sig) : -1;
-  if (order && at >= 0) return order.slice(at + 1).some((m) => m.kind === 'rekey' && m.workspace === workspace && !out.has(m.by));
-  return records.some((r) => r.kind === 'secret' && r.workspace === workspace && !out.has(r.by) && r.at >= revocation.at);
-}

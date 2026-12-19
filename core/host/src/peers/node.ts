@@ -428,6 +428,7 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       ticket: () => this.o.ticket,
       isOut: (device) => this.isOut(device),
+      handSecret: (link) => this.handSecret(link),
       mayComeBack: (device) => this.membership.mayComeBack(device),
       can: (device, cap) => this.can(device, cap),
       isServerDevice: (device) => this.isServerDevice(device),
@@ -465,6 +466,7 @@ export class PeerNode {
       events: () => this.events,
       joining: () => !!this.o.joining,
       isOut: (device) => this.isOut(device),
+      secretChanged: () => this.secretChanged(),
       takeRecords: (link, records) => this.takeRecords(link, records),
       reach: () => this.transport.reaching.reach(),
       log: (m) => this.o.log(m),
@@ -596,23 +598,27 @@ export class PeerNode {
     return this.transport.announcing.retopic();
   }
 
-  /** The workspace's secret on file now (a record made it anew): the topics follow it. */
+  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it, and the devices in connected here are handed it. */
   private async secretChanged(): Promise<void> {
     const ws = await this.identity.workspace();
     if (!ws || ws.secret === this.ws.secret) return;
     this.ws = ws;
     this.o.log('peers: the workspace\'s secret was made anew; finding the devices by the new one');
     await this.retopic();
+    this.handSecret();
   }
 
   /**
-   * Make the workspace's secret anew (Peers.removeDevice: a device removed knew
-   * the old one) and go on by it; the members get it with the records, and a
-   * removed device never does (membersChanged).
+   * The workspace's secret said to the devices in connected here, or to `link` alone (0916): over their links, each
+   * the device's own (link.ts). One the removal sealed nothing to (it had named no X-Wing key when the removal was
+   * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret).
    */
-  async newSecret(): Promise<void> {
-    await this.identity.newSecret();
-    await this.secretChanged();
+  handSecret(link?: PeerLink): void {
+    const secret = this.ws.secret;
+    if (!secret || this.o.joining) return;
+    for (const l of link ? [link] : this.links.values()) {
+      if (l.accepted && !l.closed && l.hello?.workspace === this.ws.id && !this.isOut(l.key)) l.send({ type: 'secret', secret });
+    }
   }
 
   /** Members not connected here that a device connected here says it is connected to. */

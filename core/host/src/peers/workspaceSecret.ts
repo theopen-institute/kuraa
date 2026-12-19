@@ -1,116 +1,180 @@
-// The workspace's secret, the whole of its life (0028, 0099, 0121, 0136, 0453, 0473, 0517): whether one a server
-// handed a device joining is the workspace's, the one that counts put into git config, whether one was made anew since
-// a key's revocation, and one made anew on record with its mark. Which one counts is policyOrder.ts's to say. Part of
-// Identity (identity.ts), which it reaches through SecretContext.
+// The workspace's secret, the whole of its life (0028, 0099, 0121, 0136, 0453, 0473, 0916): drawn and sealed into the
+// removal that takes someone out (the removal carries the secret), which one counts (the last removal that counts, in
+// the records' one order), opened here with this device's X-Wing key and put into git config, handed to a device in that
+// could not open it, and checked as a welcome hands it to a device joining. Part of Identity (identity.ts), which it
+// reaches through SecretContext.
+//
+// Before 0916 the secret was a record of its own (`secret`, in the clear, withheld from removed devices), with a mark
+// (`rekey`) the order placed (0517). TRANSITION(0916, until 0.36): those kinds are read and kept, never counted.
 import { randomBytes } from '../base/crypto.js';
-import type { SerialQueue } from '../base/serial.js';
-import { readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
+import { openSealedTo, sealToKey } from '../boxKey.js';
+import type { SigningKey } from '../signer.js';
 import type { WorkspaceConfig, WorkspaceIdentity } from './config.js';
-import type { DevicesInOut } from './who.js';
-import type { RecordStore } from './recordStore.js';
-import { currentSecret, secretAnewSince } from './policyOrder.js';
 import { secretHashOf, type InviteLink } from './invite.js';
+import type { Policy } from './policy.js';
+import type { SealedSecret } from './policyOps.js';
+import { pinIn, type SettledRecords } from './policyOrder.js';
+import { readRecord, type MemberRecord, type RecordKind } from './records.js';
+import { lockboxFor } from './spaceKeys.js';
+import type { DevicesInOut, Who } from './who.js';
 
-/** The kinds of record that say which secret counts (0517): secrets, and the marks the order places them by. */
+/** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
+export const SECRET_PURPOSE = 'kuraa-workspace-secret' as const;
+
+/** TRANSITION(0916, until 0.36): the kinds that carried the secret and its mark before, read still (records.ts). */
 export const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** What the secret's life reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface SecretContext {
-  /** Changes to the members, one at a time (Identity's). */
-  readonly serial: SerialQueue;
   readonly settings: WorkspaceConfig;
-  readonly store: RecordStore;
   workspace(): Promise<WorkspaceIdentity | null>;
   pin(): Promise<string | null>;
   records(): Promise<MemberRecord[]>;
+  policy(list?: MemberRecord[]): Promise<Policy>;
+  who(list: MemberRecord[]): Promise<Who>;
   devices(list?: MemberRecord[]): Promise<DevicesInOut>;
-  devicesIn(list: unknown[], workspace: string, o?: { people?: boolean }): Promise<Set<string>>;
-  inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null>;
-  /** This device's clock (Identity.clock). */
-  clock(): number;
-  /** The policy's heads as this device has them (Identity.policy): what a mark says its maker had seen (0903). */
-  heads(): Promise<string[]>;
-  /** Identity.decide, in turn already (serial). */
-  decideNow(kind: RecordKind, subject: string, extra?: { at?: number; policyHeads?: string[] }): Promise<MemberRecord>;
+  /** The records in the one order (0903, recordOrder), worked out once for the same records. */
+  orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords;
+  /** This device's X-Wing key (boxKey.ts, 0755); null where it has none. */
+  xwing(): Promise<SigningKey | null>;
+  log(m: string): void;
+}
+
+/** A removal carrying the secret that counts: the record, and what it carries. */
+export interface CurrentSecret {
+  record: MemberRecord;
+  sealed: SealedSecret;
+}
+
+/**
+ * The secret that counts (0916), of the records in the one `order` (recordOrder: the chain's places, then the tail,
+ * which every device reads alike): the last record carrying a secret that takes someone out and counts: a `revoke` or
+ * `drop` the policy counted (`counted`), or a key's revocation made by a device in (`devicesIn`). Null where none is
+ * on record: the secret stays what the config holds (founded, or handed with the welcome). Nothing depends on a clock.
+ */
+export function currentSecret(order: readonly MemberRecord[], workspace: string, policy: Policy, devicesIn: ReadonlySet<string>): CurrentSecret | null {
+  for (let i = order.length - 1; i >= 0; i--) {
+    const r = order[i]!;
+    if (r.workspace !== workspace) continue;
+    if (r.kind === 'policy') {
+      const op = r.op;
+      if (op && (op.t === 'revoke' || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
+    } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by)) return { record: r, sealed: r.secret };
+  }
+  return null;
 }
 
 export class WorkspaceSecret {
   constructor(private readonly ctx: SecretContext) {}
 
+  /** The secret this device drew last (sealed), for the config where its own lockbox does not open here (no X-Wing key). */
+  private drawn: string | null = null;
+  /** The hash of the counted secret this device could not open, said once. */
+  private lackingSaid: string | null = null;
+
   /**
-   * Whether a secret a server handed a device joining is the workspace's (0099):
-   * the latest a person's device made, as the records it sent say; where they say
-   * none (never made anew since the workspace began), the one the link's maker had.
-   * A link that says none (from before 0121) is refused (0453, L6): it would take any.
-   * Or one a person's device made and marked (0517): which of those counts is the
-   * base's order's to say, which a device joining does not have yet; a server
-   * could as well leave the later ones out of the records it sends.
+   * The secret the removal of `outgoing` (devices, by their keys) carries (0916): drawn now, sealed to every device in
+   * but those, to the X-Wing key each one's identity named for its signing key (0755); a device that named none is
+   * sealed nothing (0871), and is handed the secret as it connects (hearing.ts, node.ts). This device is among them, so
+   * it opens it as the others do (applySecret). Null where no device goes out: nothing to keep from anyone.
    */
-  async secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
-    const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
-    const people = await this.ctx.devicesIn(list, workspace, { people: true });
-    const made = records.filter((r) => r.kind === 'secret' && people.has(r.by));
-    // None sent (0121): as the link's maker had it (a server that leaves the records out gains nothing).
-    if (!made.length) return !!link?.secretHash && secretHashOf(secret) === link.secretHash;
-    const latest = made.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a));
-    if (latest.subject === secret) return true;
-    const marked = new Set(records.filter((r) => r.kind === 'rekey' && people.has(r.by)).map((r) => `${r.by}\0${r.subject}`));
-    return made.some((r) => r.subject === secret && marked.has(`${r.by}\0${rekeyOf(r)}`));
+  async sealed(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
+    if (!outgoing.size) return null;
+    const records = await this.ctx.records();
+    const [devices, who] = await Promise.all([this.ctx.devices(records), this.ctx.who(records)]);
+    const secret = randomBytes(32).toString('hex');
+    const to = new Map<string, string>();
+    let unnamed = 0;
+    for (const device of devices.in.keys()) {
+      if (outgoing.has(device)) continue;
+      const signing = who.signsWith.get(device);
+      const xwing = signing ? who.xwings.get(signing) : undefined;
+      if (!xwing) {
+        unnamed++;
+        continue;
+      }
+      const id = lockboxFor(xwing);
+      if (!to.has(id)) to.set(id, sealToKey(xwing, Buffer.from(secret, 'hex'), SECRET_PURPOSE));
+    }
+    if (unnamed) this.ctx.log(`peers: the workspace's secret made anew is sealed to no X-Wing key for ${unnamed} device(s) that named none: handed to each as it connects`);
+    this.drawn = secret;
+    return { hash: secretHashOf(secret), to: [...to].sort(([a], [b]) => (a < b ? -1 : 1)) };
+  }
+
+  /** The removal whose secret counts, as the records say (currentSecret); null where none carries one. */
+  private async current(records: MemberRecord[], workspace: string, pin: string | null): Promise<CurrentSecret | null> {
+    const order = this.ctx.orderOf(records, workspace, pin).order;
+    const [policy, devices] = await Promise.all([this.ctx.policy(records), this.ctx.devices(records)]);
+    return currentSecret(order, workspace, policy, new Set(devices.in.keys()));
   }
 
   /**
-   * The workspace's secret as the records say (made anew when a device is removed), into the config; none if none says.
-   * Which one, the base's order says (0517, policyOrder.ts, currentSecret): the one the last mark of a device not out
-   * names, once its record is here; where there is no order, the latest by its maker's clock. By the clock alone, a
-   * device whose clock ran ahead made a secret that stayed the latest after a later removal's, which the device removed
-   * knew. Not a record made by a device now out (0136): a device does not take one from a device out (judge), but one
-   * taken while its maker was in stayed current, so a device that held it went on being found by a secret the removed
-   * one made. Whoever removes a device makes the secret anew; worked out again whenever who is out, or the order, may
-   * have changed (takeNow, apply, takeFromBase).
+   * The workspace's secret as the records say (0916: the last counted removal's), opened with this device's X-Wing key
+   * and put into the config; the one before kept as `kuraa.secretbefore`, for the keys of the week the others may still
+   * be under (nodeTransport.ts). Nothing where no removal carries one, or the config holds it already. One sealed to no
+   * key of this device's (named after the removal reached its maker) is said once, and handed over as the devices meet.
+   * Worked out again whenever the policy, a key's revocation or the order came (apply).
    */
   async applySecret(): Promise<void> {
     const ws = await this.ctx.workspace();
     if (!ws) return;
     const records = await this.ctx.records();
-    if (!records.some((r) => r.kind === 'secret' && r.workspace === ws.id)) return;
-    const { out } = await this.ctx.devices();
-    const current = currentSecret(records, ws.id, out, await this.ctx.inOrder(records, ws.id, await this.ctx.pin()));
-    if (current && current.subject !== ws.secret) {
-      await this.ctx.settings.closeConfig();
-      await this.ctx.settings.write((g) => g.setSetting('kuraa.secret', current.subject));
+    const current = await this.current(records, ws.id, await this.ctx.pin());
+    if (!current || current.sealed.hash === secretHashOf(ws.secret)) return;
+    const secret = (await this.open(current.sealed)) ?? (this.drawn && secretHashOf(this.drawn) === current.sealed.hash ? this.drawn : null);
+    if (secret === null) {
+      if (this.lackingSaid !== current.sealed.hash) {
+        this.lackingSaid = current.sealed.hash;
+        this.ctx.log('peers: the workspace\'s secret was made anew, sealed to no key of this device\'s: handed to it by another device as they meet');
+      }
+      return;
     }
+    await this.keep(ws, secret);
+  }
+
+  /** What a sealed secret holds for this device, opened with its X-Wing key; null where none of its lockboxes is for it, or does not open. */
+  private async open(sealed: SealedSecret): Promise<string | null> {
+    const xwing = await this.ctx.xwing().catch(() => null);
+    if (!xwing) return null;
+    const mine = lockboxFor(xwing.publicKey.toString('hex'));
+    const box = sealed.to.find(([f]) => f === mine);
+    if (!box) return null;
+    const plain = openSealedTo(xwing, box[1], SECRET_PURPOSE);
+    if (!plain || plain.length !== 32) return null;
+    const secret = plain.toString('hex');
+    return secretHashOf(secret) === sealed.hash ? secret : null;
+  }
+
+  private async keep(ws: WorkspaceIdentity, secret: string): Promise<void> {
+    await this.ctx.settings.closeConfig();
+    await this.ctx.settings.write((g) => g.setSetting('kuraa.secretbefore', ws.secret));
+    await this.ctx.settings.write((g) => g.setSetting('kuraa.secret', secret));
   }
 
   /**
-   * Whether the workspace's secret was made anew after a key's revocation (`revocation`, as lost: Peers.lostHere) by a
-   * device still in (0473 M7, 0517): in the base's order, a mark after it; with no order, one dated at or after it.
-   * One a device now out made, dated ahead before its key's revocation reached the others (a stolen device's), says
-   * nothing, as applySecret passes it over too.
+   * A secret a device in handed this one (0916: over their link, as it proved an older one in its hello, or as the
+   * other's changed): taken where it is the counted removal's (its hash), and not held already. Whether it was taken.
    */
-  async secretSince(revocation: Pick<MemberRecord, 'at'> & { sig?: string }): Promise<boolean> {
+  async handed(secret: string): Promise<boolean> {
     const ws = await this.ctx.workspace();
-    const records = await this.ctx.records();
-    const { out } = await this.ctx.devices(records);
-    return secretAnewSince(records, ws?.id ?? '', out, await this.ctx.inOrder(records, ws?.id ?? '', await this.ctx.pin()), revocation);
+    if (!ws || ws.secret === secret) return false;
+    const current = await this.current(await this.ctx.records(), ws.id, await this.ctx.pin());
+    if (!current || current.sealed.hash !== secretHashOf(secret)) return false;
+    await this.keep(ws, secret);
+    return true;
   }
 
   /**
-   * Make the workspace's secret anew, on record (passed on to the members, never
-   * to a removed device): devices find each other by it, so a device removed,
-   * which knew the old one, can no longer find them. The new one is the secret
-   * from now on, here and on each member as the record reaches it. With it, in the
-   * same step, the mark that it was made (0517: `rekey`, naming its record, not the secret, and the policy's heads its
-   * maker had seen, 0903), which the checkpoints order, and whose place there makes it count.
+   * Whether a secret a welcome hands a device joining is the workspace's (0916): the one the last counted removal
+   * carries, as the records it brought say (its hash); where none carries one, from a server (0099), the one the link's
+   * maker had (`secretHash`, 0121: a link that says none is refused, as it would take any); from a person's device, as
+   * given. `pin`: the genesis the link names, where this device has none kept yet.
    */
-  async newSecret(): Promise<string> {
-    const secret = randomBytes(32).toString('hex');
-    await this.ctx.serial(() => this.ctx.store.batch(async () => {
-      // The latest counts where there is no order yet: later than any on record, even if this computer's clock is behind (0071).
-      const latest = Math.max(0, ...(await this.ctx.records()).filter((r) => r.kind === 'secret').map((r) => r.at));
-      const at = Math.max(this.ctx.clock(), latest + 1);
-      const made = await this.ctx.decideNow('secret', secret, { at });
-      await this.ctx.decideNow('rekey', rekeyOf(made), { at, policyHeads: await this.ctx.heads() });
-    }));
-    return secret;
+  async secretMatches(list: unknown[], workspace: string, secret: string, link: InviteLink | undefined, fromServer: boolean): Promise<boolean> {
+    const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
+    const pin = (await this.ctx.pin()) ?? pinIn(records, workspace);
+    const current = await this.current(records, workspace, pin);
+    if (current) return current.sealed.hash === secretHashOf(secret);
+    return !fromServer || (!!link?.secretHash && secretHashOf(secret) === link.secretHash);
   }
 }

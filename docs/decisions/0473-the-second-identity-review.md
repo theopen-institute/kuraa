@@ -5,7 +5,7 @@ area: people
 # 0473 · The second identity review (2026-12-07): what 0454 left open, and the fixes
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0793](0793-each-makers-share-of-records-of-who-people-are.md).
+> Changed by [0793](0793-each-makers-share-of-records-of-who-people-are.md) and [0916](0916-the-removal-carries-the-secret.md).
 <!-- /made -->
 
 Follows [0453](0453-identity-review-of-2026-12-07.md), whose fixes it checks, and

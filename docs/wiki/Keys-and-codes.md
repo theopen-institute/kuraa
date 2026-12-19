@@ -67,7 +67,7 @@ In `.git/kuraa/` (see above).
 | Key | Where it is kept | What it does |
 |---|---|---|
 | **Device key** (Ed25519, one for each workspace) | `device.json`, the secret in the key store ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)) | This device in this workspace: what the others know it by and let in. A `device.json` whose item this computer's store has not is another computer's: Open a folder… takes it as a copy, and a workspace on the list whose key is not here does not open |
-| **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); made anew after someone is removed |
+| **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); made anew by each removal, which carries it sealed to the devices still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)); the one before stays as `kuraa.secretbefore` for a week's keys |
 | **Invite links** (`kuraa-invite:`, written compactly since [0761](../decisions/0761-a-recovery-key-of-fixed-length.md); an older Kuraa can't read one) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key. In a sealed workspace it also carries the key to the workspace's history (*Sealed spaces*) |
 
 ## Codes between devices and people

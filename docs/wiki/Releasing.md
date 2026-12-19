@@ -152,8 +152,9 @@ its first minute, goes back to the one before on that computer, and its page in 
   `CATALOGUE_KEYS` in `core/host/src/catalogue.ts`; **Settings › Environments › New environment** `catalogue`, its
   deployments limited to the branch `main` and the tags `component/*`, with the secret `CATALOGUE_SIGNING_KEY` (`gh
   secret set CATALOGUE_SIGNING_KEY --env catalogue < ~/.tauri/kuraa-catalogue.key`); **Settings › Pages**: deploy from
-  the branch `gh-pages` (the workflow makes it with its first release); and a tag ruleset for `component/*` that only
-  you may create, as for `v*`.
+  the branch `gh-pages`; and the tag ruleset *Component releases*: `component/*` tags made, moved or deleted by the
+  repository's admins alone. All done 2026-12-19. A host fetches the catalogue from `KURAA_CATALOGUE_URL` where it is
+  set (`off`: not at all, as in the tests).
 
 - **Settings › Environments › New environment** `release`, its deployment tags limited to `v*`
   (add yourself as a required reviewer to approve each release before it is built). Its secrets

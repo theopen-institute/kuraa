@@ -17,11 +17,12 @@ import { CORE_POINTS, manifestProblem, type Runtime } from './manifest-schema.js
 export const CATALOGUE_FORM = 1;
 
 /**
- * The public halves of Kuraa's catalogue keys (Ed25519, 32 bytes, base64), the one in use first. None yet: the owner
- * makes the key (`node dev/scripts/component-release.ts --new-key`), and until its public half is here no catalogue is
- * trusted, so nothing is fetched.
+ * The public halves of Kuraa's catalogue keys (Ed25519, 32 bytes, base64), the one in use first, and the next once one
+ * is made (`pnpm component-release --new-key`), so that the key can change without a release that cannot read the
+ * next catalogue. The secret half of the one in use is in ~/.tauri/kuraa-catalogue.key and the workflow Component's
+ * `catalogue` environment (2026-12-19).
  */
-export const CATALOGUE_KEYS: readonly string[] = [];
+export const CATALOGUE_KEYS: readonly string[] = ['+Zx+YCrPJ7+VIr6gbSPwDENxms2QjAyeV5OkZn0Xcpw='];
 
 /**
  * Where the catalogue is published (0931 §2: GitHub Pages, the owner's choice), and each version's archive beside it

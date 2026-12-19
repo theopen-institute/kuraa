@@ -64,7 +64,9 @@ export async function fetchCatalogue(componentsDir: string, o: CatalogueOptions 
   const keys = o.keys ?? CATALOGUE_KEYS;
   const kept = await storedCatalogue(componentsDir, o);
   if (!keys.length) return { read: kept, problem: 'this Kuraa carries no catalogue key yet' };
-  const url = o.url ?? CATALOGUE_URL;
+  // Another address (KURAA_CATALOGUE_URL: a test's or a trial's), or none at all (`off`: the tests').
+  const url = o.url ?? process.env.KURAA_CATALOGUE_URL ?? CATALOGUE_URL;
+  if (url === 'off') return { read: kept, problem: null };
   try {
     const f = o.fetch ?? fetch;
     const [bytes, sig] = await Promise.all([fetched(url, f), fetched(`${url}.sig`, f)]);

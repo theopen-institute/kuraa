@@ -45,10 +45,12 @@ const catalogue = (o: Partial<Catalogue> = {}): Catalogue => ({
 const NOW = new Date('2026-12-20T00:00:00Z');
 
 describe('a catalogue read (0931 §2)', () => {
-  it('carries no key yet, so trusts no catalogue', () => {
-    expect(CATALOGUE_KEYS).toEqual([]);
+  it('carries Kuraa’s keys, each an Ed25519 public key; without one, it trusts no catalogue', () => {
+    expect(CATALOGUE_KEYS.length).toBeGreaterThan(0);
+    for (const k of CATALOGUE_KEYS) expect(Buffer.from(k, 'base64')).toHaveLength(32);
     const bytes = bytesOf(catalogue());
-    expect(() => readCatalogue(bytes, sign(bytes))).toThrow('carries no catalogue key');
+    expect(() => readCatalogue(bytes, sign(bytes))).toThrow('not signed by Kuraa’s key');
+    expect(() => readCatalogue(bytes, sign(bytes), { keys: [] })).toThrow('carries no catalogue key');
   });
 
   it('is read where signed by a key it carries, the one in use or the one to follow it', () => {

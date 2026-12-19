@@ -17,7 +17,7 @@ words**) for someone with Kuraa open now to type in Add a workspace
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
-any folder on the computer. A new workspace can be made with **Sealed refs (experimental)** ticked: its sealed work
+any folder on the computer. A new workspace is made with **Sealed refs (experimental)** ticked, unless you untick it: its sealed work
 then travels between devices on git refs of its own rather than in pack logs. It is chosen as the workspace is made, or
 later by its owner with **Switch to sealed refs (experimental)…** at the foot of Workspace settings, among its other
 commands ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)); either way

@@ -225,6 +225,12 @@ tests do not, while the pack logs are still there to fall back on.
    become the one way (step 7) or are taken out again, the workspaces that chose them carried back to pack logs. The
    pack logs' code is marked `TRANSITION(0868, until <that version>)` once step 6 is released, so that
    `transitions.mjs --due` names it.
+   - **On at first, from 2026-12-19** (the owner: *"now, we can make sealed refs the default for new workspaces"*,
+     after Stage 3 passed and the workspaces switched had run clean on 0.34): the box under New workspace… is ticked
+     at first, and a workspace made with nothing said (`POST /hub/api/workspaces`, `sealedRefs` absent) is made with
+     them; `sealedRefs: false`, the box unticked, makes one on pack logs. Every release that syncs at all knows the way
+     (0.34's least protocol is past 30). Not a workspace made unsealed (0914), nor a folder opened or copied, nor one
+     there already: those are step 7's, or their owner's switch (6).
 6. **An existing workspace switched, by its owner.** Asked by the owner (2026-12-17), told that otherwise only new
    workspaces would be tried and the carrying over first run on every workspace at once: *"yes, add the switch to 0868
    and keep going"*. Why: it is step 7's carrying over, for one workspace, while every other one keeps its pack logs to

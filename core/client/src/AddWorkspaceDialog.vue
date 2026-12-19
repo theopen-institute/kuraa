@@ -48,8 +48,8 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
-// Its sealed work on refs of its own (0868, *Tried first*): chosen as it is made, off at first, said experimental.
-const sealedRefs = ref(false);
+// Its sealed work on refs of its own (0868, *Tried first*): chosen as it is made, on at first (2026-12-19), said experimental.
+const sealedRefs = ref(true);
 // Made unsealed (0914): its owner's choice as it is made, off at first; sealed refs are a sealed workspace's.
 const unsealed = ref(false);
 onMounted(async () => {
@@ -181,7 +181,7 @@ async function submit() {
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
         id,
-        unsealed.value ? { unsealed: true } : sealedRefs.value ? { sealedRefs: true } : {},
+        unsealed.value ? { unsealed: true } : sealedRefs.value ? {} : { sealedRefs: false },
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -311,7 +311,7 @@ async function submit() {
         <p class="naming-hint">{{ S.addWorkspace.sealedRefsAbout }}</p>
         <!-- Unsealed (0914): the owner's choice as it is made; not recommended, and said so. -->
         <label class="check">
-          <input v-model="unsealed" type="checkbox" :disabled="busy" data-testid="add-workspace-unsealed-box" @change="unsealed && (sealedRefs = false)">
+          <input v-model="unsealed" type="checkbox" :disabled="busy" data-testid="add-workspace-unsealed-box" @change="sealedRefs = !unsealed">
           {{ S.addWorkspace.unsealed }}
         </label>
         <p class="naming-hint">{{ S.addWorkspace.unsealedAbout }}</p>

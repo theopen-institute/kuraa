@@ -52,9 +52,9 @@ export class HubApi extends HostApi {
    * backed up to a repository made by each of `backups` (0466), each said made or why not.
    */
   /** `progress`: an id to ask how it is going by (joinStatus), step by step, until it is made. */
-  /** `sealedRefs` (0868): its sealed work carried on refs of its own, experimental. `unsealed` (0914): made unsealed. */
+  /** `sealedRefs` (0868): false for pack logs; its sealed work is carried on refs of its own otherwise. `unsealed` (0914): made unsealed. */
   async create(name: string, servers: string[] = [], backups: string[] = [], progress?: string, o: { sealedRefs?: boolean; unsealed?: boolean } = {}): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
-    const r = await this.call(HUB_WORKSPACES.add, { body: { kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}), ...(o.unsealed ? { unsealed: true } : o.sealedRefs ? { sealedRefs: true } : {}) } });
+    const r = await this.call(HUB_WORKSPACES.add, { body: { kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}), ...(o.unsealed ? { unsealed: true } : o.sealedRefs === false ? { sealedRefs: false } : {}) } });
     return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
   }
 

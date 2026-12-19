@@ -1248,7 +1248,8 @@ export class Hub implements HubServed, HubParts {
       await mkdir(dir, { recursive: true });
       await initWorkspace(dir, label);
       await this.places.repositoryBeside(dir);
-      await this.add({ id, name: label, dir, added: new Date().toISOString(), ...(o.unsealed ? { unsealed: true as const } : o.sealedRefs ? { sealedRefs: true as const } : {}) });
+      // Sealed refs unless said not (0868: the default for a new workspace since 2026-12-19); never an unsealed one's.
+      await this.add({ id, name: label, dir, added: new Date().toISOString(), ...(o.unsealed ? { unsealed: true as const } : o.sealedRefs !== false ? { sealedRefs: true as const } : {}) });
       return id;
     }).then((id) => this.whenOpen(id));
   }

@@ -723,7 +723,7 @@ const workspaceRoutes: HubRoute[] = [
     const b = await read(z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
-      // `sealedRefs` (0868): its sealed work carried on refs of its own, experimental. `unsealed` (0914): founded
+      // `sealedRefs` (0868): its sealed work carried on refs of its own, unless false (pack logs). `unsealed` (0914): founded
       // unsealed, its owner's choice; sealed refs are a sealed workspace's, so not both.
       body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined), sealedRefs: z.boolean().optional(), unsealed: z.boolean().optional() }),
       // `goOn` (0688): a link for a workspace held here founded again, the copy here going on there, as asked.
@@ -731,7 +731,7 @@ const workspaceRoutes: HubRoute[] = [
       joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional(), replaces: z.string().max(200).optional() }),
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
-      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.unsealed ? { unsealed: true } : b.sealedRefs ? { sealedRefs: true } : {});
+      const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.unsealed ? { unsealed: true } : b.sealedRefs === false ? { sealedRefs: false } : {});
       return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
     return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });

@@ -250,11 +250,15 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
       return peers ? (await peers.node.policy()).policy : null;
     };
     const chosen = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealedRefs: true }) });
-    const plain = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Packs' }) });
+    // Sealed refs unless said not: the default for a new workspace.
+    const usual = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Usual' }) });
+    const plain = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Packs', sealedRefs: false }) });
     expect([chosen.status, plain.status]).toEqual([201, 201]);
     await until(async () => !!(await policyOf(chosen.body.workspace.id))?.founded && !!(await policyOf(plain.body.workspace.id))?.founded, 30_000, 'both to be founded');
     expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: true });
     expect(await policyOf(plain.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: false });
+    await until(async () => !!(await policyOf(usual.body.workspace.id))?.founded, 30_000, 'the usual one to be founded');
+    expect(await policyOf(usual.body.workspace.id)).toMatchObject({ sealed: true, sealedRefs: true });
     const list = JSON.parse(readFileSync(join(laptop.home, 'workspaces.json'), 'utf8')) as { id: string; sealedRefs?: true }[];
     expect(list.find((e) => e.id === chosen.body.workspace.id)?.sealedRefs).toBe(true);
     expect(list.find((e) => e.id === plain.body.workspace.id)?.sealedRefs).toBeUndefined();

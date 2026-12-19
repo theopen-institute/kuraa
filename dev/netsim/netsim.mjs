@@ -54,7 +54,9 @@ const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'
 const out = join(ROOT, 'test-results', 'netsim');
 mkdirSync(out, { recursive: true });
 
-say(`sending the checkout (${files.length} files) and running ${args.filter((a) => !a.startsWith('-')).join(', ') || 'every scenario'}…`);
+// The scenarios named: the words that are neither a flag nor a flag's value.
+const named = args.filter((a, i) => !a.startsWith('-') && !['--times', '--join-by', '--out'].includes(args[i - 1] ?? ''));
+say(`sending the checkout (${files.length} files) and running ${named.join(', ') || 'every scenario'}…`);
 const tar = spawn('tar', ['-cf', '-', '--null', '-T', '-'], { cwd: ROOT, stdio: ['pipe', 'pipe', 'inherit'] });
 tar.stdin.end(files.join('\0'));
 const box = spawn(engine, [

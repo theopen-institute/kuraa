@@ -8,7 +8,7 @@ changes: [0238]
 > Changes [0238](0238-tests-for-real-questions.md): a kind of test of its own, heavier than the integration project,
 > run for a question about the peer layer and not with the suite.
 
-**Status: asked for by the owner (2026-12-19); step 1 built.**
+**Status: asked for by the owner (2026-12-19); steps 1 and 2 built.**
 
 ## Why
 
@@ -42,9 +42,18 @@ runs in a container (privileged, as it makes networks): on a Mac in Podman's mac
   Every router lets in only replies, drops what comes unasked to itself (as home routers do, rather than answering it
   refused), and forgets a quiet UDP mapping after 30 s. A router may sit on another's LAN: a carrier's NAT above a
   home's (100.64/10).
-- **A scenario** is a pair of devices on networks of their own, the owner inviting by a link and running its host,
-  the other joining by it; and what the design promises for that pair: a join within so long, or none (and why the
-  design makes none). A scenario that does not do what is promised is a finding; the report says so for each.
+- **A scenario** is a pair of devices on networks of their own, and what the design promises for that pair: a join
+  within so long, or none (and why the design makes none). A scenario that does not do what is promised is a finding;
+  the report says so for each. The owner's host runs, and the link is made by its API, as **Invite people…** makes it
+  (which also turns syncing on). The joiner joins as the app does: its own hub running already, asked to add the
+  workspace by the link; `--join-by cli` has it run `kuraa join` instead. A scenario may have a server, given the
+  workspace by a link for a server (**Add a server…**) before the joiner's link is made, so that link names it; may
+  stop the owner's host once the link is made; may wait before the link is opened; and may make the workspace large.
+- **Each scenario as often as asked** (`--times`), in networks made afresh each time: what is inconsistent shows as
+  how often, and the spread of how long.
+- **How the two met is read from the host's log**: a device's *connected* line says the address it is reached at and
+  the way, UDP or TCP. The sim knows who has each address: the joiner's own (the local network), its outermost router's
+  (directly, through the routers), or another's (that one's relay). The line says the same in the field.
 - **When it runs**: as the tests do, for a question (0238): a change to the peer layer's finding, connecting, relays or
   joining, or a report from the field to reproduce. Through the machine's test gate. Not with `pnpm test` and not on
   CI yet (Later).
@@ -56,12 +65,33 @@ the checkout as it is into the container, whose volume keeps the Linux dependenc
 `test-results/netsim/report.md` and each scenario's logs. Development's page in the wiki says how to set up the
 machine.
 
+## What it found first (2026-12-19)
+
+Thirteen scenarios, the quick ten three times each, joined as the app joins: every one did what the design promises.
+Two homes, double NAT and the same LAN join in under a second; a hotspot on one side in 3–9 s, the spread the hotspot's;
+two hotspots with a server, through its relay, in 0.7 s; a link opened six minutes later as at once. So the first
+meeting holds where the design says it does, and what fails in the field is something the sim does not have yet: the
+public DHT, a router of another kind, a phone's app sent to the background, a workspace's server down. Seen on the way:
+
+- **Two hotspots with no server, the person is told the wrong thing.** The join fails, as the design says it must, and
+  the app says *"Could not reach a device of the workspace: is one running, with syncing on? If one is, the link may
+  have been used or revoked: ask for a new one."* The owner's device was running and the link was good; the joining
+  device knew its network changes its port for each connection (it said so in its log). Asked for a new link, the same
+  happens. To be said as it is, with what helps: a server in the workspace, or another network (Later).
+- **Joining through the server alone takes 6.4 s every time**, on a network without UDP and with the owner's computer
+  off: steady to a tenth of a second, so a wait in the join before it turns to the server, not the network.
+- **A large workspace comes from the owner's computer, not the server**, when the server holds it sealed: 30 MB through
+  the relay on a 2 Mbit/s line took 280 s, against 120 s on the wire. The first copy is as fast as the owner's upload
+  and the relay, however good the server's line.
+
 ## Steps
 
 1. The sim, its routers and lines, and joins by a link between two devices on each kind of network: same LAN, two
    homes, a home and a hotspot either way, two hotspots, double NAT, a poor line. *Built.*
-2. A server in the sim (`--peer-port`, `--public-address`), its relay named in the answer (0850): two hotspots joining
-   through it, and a device on a network without UDP joining over TCP.
+2. A server in the sim (`--public-address`), its relay named in the answer (0850): two hotspots joining through it, a
+   device on a network without UDP joining over TCP, the owner's computer off; a link opened six minutes after it was
+   made; a 30 MB workspace copied through the relay on a slow line. Joins as the app joins, and each scenario as often
+   as asked. *Built.*
 3. Joining by words (0171), and a device's address changing while it joins (Wi-Fi to cellular: its cable moved to
    another router).
 4. Syncing after the join: a change made on one reaching the other on each kind of network, and after a router has
@@ -69,6 +99,11 @@ machine.
 
 ## Later
 
+- A join that cannot connect, on a network that changes its port for each connection, says so and what helps (a
+  server in the workspace, another network), not that the link may be used or revoked: found in the sim's two-hotspots.
+- Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
+- Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some
+  carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - On CI: a workflow of its own (Docker on GitHub's Ubuntu runners can make namespaces), nightly or before a release,
   not on each push.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.

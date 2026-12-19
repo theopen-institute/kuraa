@@ -158,6 +158,7 @@ container: on a Mac, in a Podman machine made once (`podman machine init --rootf
 node dev/netsim/netsim.mjs --list                      # the scenarios
 node dev/netsim/netsim.mjs                             # every one (a few minutes), through ~/.claude/bin/test-gate here
 node dev/netsim/netsim.mjs two-hotspots-server --times 5   # one, five times: how often, and how long
+node dev/netsim/netsim.mjs two-homes --join-by cli     # joined by `kuraa join`, not as the app joins (its hub asked)
 node dev/netsim/netsim.mjs same-lan --keep             # left running, to look at (podman exec -it kuraa-netsim bash); Ctrl+C ends it
 ```
 

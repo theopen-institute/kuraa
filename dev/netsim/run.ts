@@ -3,10 +3,12 @@
 // its API), the workspace's server first where the scenario has one, and a device that joins by the link; then a
 // report of what happened against what the design promises.
 //
-//   node --import tsx dev/netsim/run.ts [scenario...] [--times N] [--out <folder>] [--keep]
+//   node --import tsx dev/netsim/run.ts [scenario...] [--times N] [--join-by app|cli] [--out <folder>] [--keep]
 //     --times N  each scenario N times, each in networks made afresh: how often it joins, and how long it takes
+//     --join-by  app (the default): the joiner's own hub running, asked to add the workspace by the link, as the app
+//                asks it; cli: `kuraa join <link>`, a process of its own
 //     --keep     leave the networks and programs of the last run going, to look at by hand
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,8 +19,9 @@ import { resetNumbering, scenarios, SERVER, type Scenario } from './scenarios.js
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: 'string', default: '/out' }, keep: { type: 'boolean', default: false }, times: { type: 'string', default: '1' } },
+  options: { out: { type: 'string', default: '/out' }, keep: { type: 'boolean', default: false }, times: { type: 'string', default: '1' }, 'join-by': { type: 'string', default: 'app' } },
 });
+const JOIN_BY = values['join-by'] === 'cli' ? 'cli' : 'app';
 const OUT = values.out!;
 const TIMES = Math.max(1, Number(values.times) || 1);
 const SIM = '/sim';
@@ -52,13 +55,41 @@ const node = (m: Machine, label: string, script: string, args: string[], log: st
 const kuraa = (m: Machine, label: string, args: string[], log: string) => node(m, label, 'apps/kuraa/src/host-cli.ts', args, log);
 const server = (m: Machine, label: string, args: string[], log: string) => node(m, label, 'apps/kuraa/src/main.ts', args, log);
 
-/** The owner's host's API, asked from inside its namespace as the app asks it. */
-function ask(m: Machine, method: string, path: string, body?: unknown): unknown {
+/** A host's API, asked from inside its namespace as the app asks it; within `ms` (a join is answered once joined). */
+function ask(m: Machine, method: string, path: string, body?: unknown, ms = 60_000): Promise<unknown> {
+  const args = ['netns', 'exec', m.ns, 'node', join(ROOT, 'dev/netsim/ask.mjs'), method, `http://127.0.0.1:${HOST_PORT}${path}`, TOKEN, ...(body ? [JSON.stringify(body)] : [])];
+  return new Promise((resolve, reject) => execFile('ip', args, { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL' }, (e, out, err) => {
+    if (e) reject(new Error(`${m.name}'s API: ${err.trim() || (e.killed ? `no answer within ${ms / 1000} s` : e.message)}`, { cause: e }));
+    else resolve(JSON.parse(out));
+  }));
+}
+
+/** How a join went: whether it joined, what the joining device said last, and everything it said. */
+interface Joining {
+  joined: boolean;
+  said: string;
+  lines: string[];
+}
+
+/** `kuraa join <link>`, a process of its own. */
+async function joinByCli(joiner: Machine, link: string, limitS: number, logs: string): Promise<Joining> {
+  const joining = kuraa(joiner, 'join', ['join', link, '--dir', join(SIM, joiner.name, 'ws'), '--name', joiner.name, ...BOOTSTRAP], join(logs, 'joiner-join.log'));
+  const code = await joining.exited(limitS * 1000);
+  if (code === undefined) await joining.stop(5_000);
+  const joined = code === 0 && joining.lines.some((l) => /joined:|copied:/.test(l));
+  const said = joining.lines.filter((l) => l.startsWith('[kuraa]')).at(-1)?.replace(/^\[kuraa\] /, '') ?? (code === undefined ? `still going after ${limitS} s` : `exited ${code}`);
+  return { joined, said, lines: joining.lines };
+}
+
+/** As the app joins: the joiner's hub, running already, asked to add the workspace by the link (Join a workspace…). */
+async function joinByApp(joiner: Machine, hub: Run, link: string, limitS: number): Promise<Joining> {
+  const before = hub.lines.length;
   try {
-    const out = execFileSync('ip', ['netns', 'exec', m.ns, 'node', join(ROOT, 'dev/netsim/ask.mjs'), method, `http://127.0.0.1:${HOST_PORT}${path}`, TOKEN, ...(body ? [JSON.stringify(body)] : [])], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    return JSON.parse(out);
+    await ask(joiner, 'POST', '/hub/api/workspaces', { kind: 'join', invitation: link, progress: 'netsim' }, limitS * 1000);
+    const said = hub.lines.slice(before).filter((l) => /joined:|copied:/.test(l)).at(-1) ?? 'joined';
+    return { joined: true, said: said.replace(/^\[kuraa\] /, ''), lines: hub.lines.slice(before) };
   } catch (e) {
-    throw new Error(`${m.name}'s API: ${(e as { stderr?: string }).stderr?.trim() || (e as Error).message}`, { cause: e });
+    return { joined: false, said: (e as Error).message, lines: hub.lines.slice(before) };
   }
 }
 
@@ -111,36 +142,41 @@ async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attemp
     if (!(await host.waitFor(/ready:/, 90_000))) throw new Error(`the owner's host did not start: ${host.lines.slice(-3).join(' / ')}`);
     const links = '/w/ws/api/peers/links';
 
+    // The joiner's app, open (its hub running, with its workspaces folder) before the link comes.
+    let joinerHub: Run | null = null;
+    if (JOIN_BY === 'app') {
+      joinerHub = kuraa(joiner, 'host', ['--workspaces', join(SIM, joiner.name, 'Workspaces'), '--port', String(HOST_PORT), ...BOOTSTRAP], join(logs, 'joiner-host.log'));
+      if (!(await joinerHub.waitFor(/ready:/, 90_000))) throw new Error(`the joiner's hub did not start: ${joinerHub.lines.slice(-3).join(' / ')}`);
+      // Named, as in Settings, so the others' logs say who it is.
+      await ask(joiner, 'PUT', '/hub/api/device', { name: joiner.name });
+    }
+
     // The server, given the workspace by a link for a server (Add a server…), before the joiner's link is made.
     let serverRun: Run | null = null;
     if (pair.server) {
       home(pair.server);
       serverRun = server(pair.server, 'server', ['--public-address', SERVER, ...BOOTSTRAP], join(logs, 'server.log'));
       if (!(await serverRun.waitFor(/bring a workspace here/, 90_000))) throw new Error(`the server did not start: ${serverRun.lines.slice(-3).join(' / ')}`);
-      const { link } = ask(owner, 'POST', links, { hours: 168, once: true, role: 'server' }) as { link: string };
+      const { link } = (await ask(owner, 'POST', links, { hours: 168, once: true, role: 'server' })) as { link: string };
       const joining = server(pair.server, 'join', ['join', link], join(logs, 'server-join.log'));
       const code = await joining.exited(180_000);
       if (code !== 0) throw new Error(`the server did not join the workspace (${code === undefined ? 'still going after 180 s' : `exited ${code}`}): ${joining.lines.slice(-2).join(' / ')}`);
     }
 
     // The joiner's link, as Invite people… makes it: for one person, a week.
-    const made = ask(owner, 'POST', links, { hours: 168, once: true }) as { link: string; throughServer?: boolean };
+    const made = (await ask(owner, 'POST', links, { hours: 168, once: true })) as { link: string; throughServer?: boolean };
     if (pair.server && !made.throughServer) host.lines.push('[netsim] the link does not go through the server (throughServer false)');
     if (s.ownerOffline) await host.stop();
     if (s.joinAfterS) await new Promise((r) => setTimeout(r, s.joinAfterS! * 1000));
 
-    const limit = (s.expect.joins ? s.expect.withinS : 60) + 60;
+    const limit = (s.expect.joins ? s.expect.withinS : 120) + 60;
     const t0 = Date.now();
-    const joining = kuraa(joiner, 'join', ['join', made.link, '--dir', join(SIM, joiner.name, 'ws'), '--name', joiner.name, ...BOOTSTRAP], join(logs, 'joiner-join.log'));
-    const code = await joining.exited(limit * 1000);
+    const { joined, said, lines } = JOIN_BY === 'cli' ? await joinByCli(joiner, made.link, limit, logs) : await joinByApp(joiner, joinerHub!, made.link, limit);
     const seconds = Math.round((Date.now() - t0) / 100) / 10;
-    const joined = code === 0 && joining.lines.some((l) => /joined:|copied:/.test(l));
-    const said = joining.lines.filter((l) => l.startsWith('[kuraa]')).at(-1)?.replace(/^\[kuraa\] /, '') ?? (code === undefined ? `still going after ${limit} s` : `exited ${code}`);
     const machines = [dhtMachine, owner, joiner, ...(pair.server ? [pair.server] : [])];
     const path = pathOf(host.lines, joiner, machines) ?? (serverRun && pathOf(serverRun.lines, joiner, machines)?.replace(/^/, 'the server, ')) ?? (joined ? 'not said' : '');
-    const how = [...joining.lines, ...host.lines, ...(serverRun?.lines ?? [])]
+    const how = [...lines, ...host.lines, ...(serverRun?.lines ?? [])]
       .filter((l) => /relay|local network|TCP|slow|direct|punch|connected|left:|\[netsim\]/i.test(l)).map((l) => l.replace(/^\[kuraa\] /, '')).slice(0, 12);
-    if (code === undefined) await joining.stop(5_000);
     return { joined, seconds, said, path, how };
   } catch (e) {
     return { joined: false, seconds: 0, said: `sim error: ${(e as Error).message}`, path: '', how: [] };

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-335 not decided and 425 left for later, in 362 records.
+335 not decided and 428 left for later, in 362 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 68
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 37
-- [How Kuraa is made](#how-kuraa-is-made): 34
+- [How Kuraa is made](#how-kuraa-is-made): 37
 
 ## Writing in the editor
 
@@ -2714,6 +2714,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0920-a-network-sim.md#later)):
 
+- A join that cannot connect, on a network that changes its port for each connection, says so and what helps (a server in the workspace, another network), not that the link may be used or revoked: found in the sim's…
+- Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
+- Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - On CI: a workflow of its own (Docker on GitHub's Ubuntu runners can make namespaces), nightly or before a release, not on each push.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.

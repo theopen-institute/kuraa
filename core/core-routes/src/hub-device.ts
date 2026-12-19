@@ -3,7 +3,7 @@
 // own features and slots. The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
 // asks them.
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
-import { coreRoute, wire } from './route.js';
+import { BYTES, coreRoute, wire } from './route.js';
 
 /** What a folder takes on the disk (0742): bytes, and how many files. */
 export interface DiskTaken {
@@ -73,4 +73,17 @@ export const HUB_DEVICE = {
   deviceSlots: coreRoute({ method: 'GET', path: '/hub/api/device-slots', reply: SLOTS }),
   /** What one of this device's slots takes chosen (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */
   setDeviceSlot: coreRoute({ method: 'PUT', path: '/hub/api/device-slots', body: wire<{ slot: string; chosen: string | null }>(), reply: SLOTS }),
+  /**
+   * A report of what went wrong (0933), made of this device's logs, its person's words and what the page's console said,
+   * sealed and sent to where your settings say: where, and the id it was kept by. 400 with why where it was not sent.
+   */
+  sendReport: coreRoute({ method: 'POST', path: '/hub/api/report', body: wire<ReportAsked>(), reply: wire<{ to: string; id: string }>() }),
+  /** The same report as JSON, not sealed (0933): for its person to read, save and send as they choose. */
+  reportFile: coreRoute({ method: 'POST', path: '/hub/api/report/file', body: wire<ReportAsked>(), reply: BYTES }),
 } as const;
+
+/** What a report is asked with (0933): its person's words, and the last lines the page's console said. */
+export interface ReportAsked {
+  what?: string;
+  console?: string[];
+}

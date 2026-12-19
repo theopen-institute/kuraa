@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 443 left for later, in 367 records.
+339 not decided and 447 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 68
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 61
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 37
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -2650,6 +2650,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md#later)):
 
 - Styling only the lines an edit touched, if a note ever grows long enough for the whole to be felt.
+
+### [0933](0933-reports-of-what-went-wrong.md) Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
+
+*Not decided* ([Not decided](0933-reports-of-what-went-wrong.md#not-decided)):
+
+- Whether the key should be kept off the server, so that only the developer's computer opens reports (the server keeping sealed copies it cannot read).
+
+*Later* ([Later](0933-reports-of-what-went-wrong.md#later)):
+
+- A server naming its own inbox, so an organization's people send to its admins without typing an address.
+- The workspaces' Health (0744) in a report: their facts, not only their names.
+- On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
+- The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.
 
 ## How Kuraa is made
 

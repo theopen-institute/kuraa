@@ -28,6 +28,7 @@ const PLACE: { readonly [id: string]: string } = {
   'core:back': 'go',
   'core:forward': 'go',
   'core:help': 'help',
+  'core:send-report': 'help',
 };
 
 /**

@@ -99,6 +99,16 @@ export interface AppHubOptions extends HubCommonOptions {
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
+   * The device's log files (0933: deviceEntry.ts's keepConsole), the log now first and then the one put aside: what a
+   * report holds. None: a report holds what the page said alone.
+   */
+  logs?: string[];
+  /**
+   * Whether a stop it did not make itself is looked for as it starts, for a report of it (0933): the desktop app's; not a
+   * phone's, whose system ends its app as it pleases.
+   */
+  reportStops?: boolean;
+  /**
    * The Components folder (0196, step 8): each package in it loaded as the hub starts, for every workspace, one
    * that fails listed with why rather than stopping it; Add from a folder… copies a component into it.
    */

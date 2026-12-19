@@ -56,6 +56,7 @@ import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
+import { HubReports } from './hub-reports.js';
 import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
@@ -102,7 +103,7 @@ import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
-import { heardNewerData } from './peers/versions.js';
+import { heardNewerData, kuraaVersion } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -302,6 +303,10 @@ export class Hub implements HubServed, HubParts {
     this.device = new DeviceSettings({
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
     });
+    this.reports = new HubReports({
+      logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.you,
+      deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
+    });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = this.profile.usesDeviceServices ? this.platform.get('keyStore') : null;
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m), this.platform.serves('keyStore', '1.3'));
@@ -358,6 +363,8 @@ export class Hub implements HubServed, HubParts {
 
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
   readonly device: DeviceSettings;
+  /** Reports of what went wrong (0933, hub-reports.ts): sent when asked, and each day where its person said. */
+  readonly reports: HubReports;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
   private readonly services: DeviceServices;
@@ -661,6 +668,8 @@ export class Hub implements HubServed, HubParts {
       if (!this.newerData) {
         void this.you.start().then(() => {
           this.person.nameIdentity();
+          // Reports (0933): an unexpected stop before this start noted, and the day's report looked for.
+          if (this.profile.owner) void this.reports.start();
           // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
           if (this.profile.asksYourServers) {
             setTimeout(() => {
@@ -1558,6 +1567,7 @@ export class Hub implements HubServed, HubParts {
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     clearInterval(this.accountTimer);
+    await this.reports.stop();
     this.giving.accountServer.stop();
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();

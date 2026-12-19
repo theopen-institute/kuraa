@@ -70,6 +70,11 @@ but a copy of the folder elsewhere would not know.
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
+- **Reports** ([0933](../decisions/0933-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
+  reports of what went wrong from people's devices (a server with a web side only): they send them sealed to a key
+  kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
+  Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
+  reports <id>` writes one out (what its person said, the app's errors, the device's logs), `off` takes no more.
 - **Help:** `kuraa help` lists every command; `kuraa help server`, `kuraa server help join` or
   `kuraa server join --help` explains one, with its options and examples.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes

@@ -28,6 +28,7 @@ import ThemeEditorMount from './ThemeEditorMount.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
 import YourServersSetting from './YourServersSetting.vue';
+import ReportsSetting from './ReportsSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
@@ -130,6 +131,11 @@ defineExpose({ pending, themeUnsaved });
     <div v-show="!serverSub" class="settings-you-keys">
       <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (keysSub = open)" />
     </div>
+    <!-- Reports (0933): where reports of what went wrong go, one each day, and Send a report…; where this device runs its hub,
+         whose logs a report holds. -->
+    <section v-if="hub && shell.managesHost && !shell.signedIn" v-show="!sub" class="settings-part">
+      <ReportsSetting :hub="hub" />
+    </section>
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
         <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>

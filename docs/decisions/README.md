@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 150 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 55 records, 4 replaced
 - [Components and the core](#components-and-the-core): 71 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 56 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 57 records
 - [How Kuraa is made](#how-kuraa-is-made): 57 records
 - [Open](#open): 56 records proposed, decided or in progress
 
@@ -1045,6 +1045,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) | Kuraa Notes' appcast in Kuraa's release, as latest.json is | done |
 | [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 | [0909](0909-the-workspaces-in-the-go-menu.md) | The workspaces in the Go menu | done |
+| [0933](0933-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done |
 
 ## How Kuraa is made
 

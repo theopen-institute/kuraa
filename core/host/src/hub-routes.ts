@@ -26,6 +26,8 @@ import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
 import { kuraaVersion } from './peers/versions.js';
+import { CONSOLE_MOST, ReportNotSent, WHAT_MOST } from './reports.js';
+import type { HubReports } from './hub-reports.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YouSettings as KeptYou } from './you.js';
@@ -103,6 +105,8 @@ export interface HubServed {
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
   readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
+  /** Reports of what went wrong (0933, hub-reports.ts): one sent, or given as a file. */
+  readonly reports: Pick<HubReports, 'send' | 'asFile'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
@@ -403,7 +407,26 @@ const deviceRoutes: HubRoute[] = [
     const b = await read(z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
     return { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) };
   }),
+  // A report of what went wrong (0933): the owner's, as the device's logs are; sent where your settings say, or as a file.
+  served(HUB_DEVICE.sendReport, 'owner', async ({ parts, body: read, res }) => {
+    const asked = await read(REPORT_ASKED);
+    try {
+      return await parts.reports.send(asked);
+    } catch (e) {
+      if (e instanceof ReportNotSent) return refused(res, 400, e.message);
+      throw e;
+    }
+  }),
+  served(HUB_DEVICE.reportFile, 'owner', async ({ parts, body: read, res }) => {
+    const bytes = await parts.reports.asFile(await read(REPORT_ASKED));
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
+    res.end(bytes);
+    return SENT;
+  }),
 ];
+
+/** What a report is asked with (0933): its person's words, and the page's console's last lines. */
+const REPORT_ASKED = z.object({ what: z.string().max(WHAT_MOST).optional(), console: z.array(z.string().max(4000)).max(CONSOLE_MOST).optional() }, { error: 'What happened (what) and what the page said (console)' });
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [

@@ -58,7 +58,7 @@ function tell(o: object): void {
 // What the host and everything in it say on the console (its own log lines, `say` below, and every library's): in its
 // log in the app's folder (deviceEntry.ts's keepConsole, put aside once large), and to the app, which logs it where
 // Console.app and Xcode see it (an app's worklet has no console anyone sees).
-keepConsole({
+const logFile = keepConsole({
   ...(env.KURAA_APP_DIR ? { file: join(env.KURAA_APP_DIR, 'host.log') } : {}),
   ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
 });
@@ -167,6 +167,8 @@ async function main(): Promise<void> {
         // A workspace's folder said as the Files app shows it: its path, in the app's container, means nothing to anyone.
         ...(env.KURAA_WORKSPACES_SHOWN ? { filesShows: { dir: root, as: env.KURAA_WORKSPACES_SHOWN } } : {}),
         settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
+        // What a report holds (0933): the log now and the one put aside. No stop reported: iOS ends the app as it pleases.
+        ...(logFile ? { logs: [logFile, logFile.replace(/\.log$/, '.old.log')] } : {}),
         staticDir: env.KURAA_WEB_DIR,
         // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
         withoutComponents: true,

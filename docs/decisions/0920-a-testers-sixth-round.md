@@ -1,14 +1,14 @@
 ---
 status: done
 area: editor
-changes: [0436, 0558, 0891, 0685, 0571, 0570]
+changes: [0436, 0558, 0891, 0685, 0571, 0570, 0697]
 ---
-# 0920 · A tester's sixth round: four fixes
+# 0920 · A tester's sixth round: five fixes
 
 **Status: asked for by the owner (2026-12-19), from the twelve reports of 17–18 December that no earlier round
-answered; built.** Four reports had a cause in the app and are fixed here. Of the other eight, four are answered
-already (0876, 0904), or are by design and to be told to the tester (a PDF's pages at their own sizes, the desktop
-app's page in Activity Monitor); four wait on the tester or the owner (below).
+answered; built.** Five reports had a cause in the app and are fixed here. Of the other seven, two were answered
+already (0876, 0904), two are by design and to be told to the tester (a PDF's pages at their own sizes, the desktop
+app's page in Activity Monitor), and three wait on the tester or the owner (below).
 
 ## Decided
 
@@ -36,6 +36,15 @@ app's page in Activity Monitor); four wait on the tester or the owner (below).
    answered had closed. Create section…, Create document set… and Create Kuraa Khaani project… now ask again in the
    same dialog, with the name kept and the reason said: *"There is a folder called Geography already: another name
    for the new section"*. *Built* (sections, sets and khaani clients; sections.spec.ts, sets.spec.ts).
+5. **A person's device on a server told apart from the server.** *"Why are these two things different? Aren't they the
+   same?"* Health said the server kuraa.mateo.lol had been missing some work since 6:32 PM, while the row *On
+   kuraa.mateo.lol* said *synced*. They are two devices on one machine: the workspace's server, which keeps it, and
+   the tester's own device that runs on that server (0697, 0709). The server names that device `On <server>`, and
+   nothing else marks it, so the page reads that name: in its person's list it is *Your device on kuraa.mateo.lol*
+   (*Device on …* on someone else's page), elsewhere *Mateo's device on kuraa.mateo.lol*, its tip saying it is Kuraa
+   working for them there, not the server itself. Health's line names the server as what keeps the workspace: *The
+   server kuraa.mateo.lol, which keeps the workspace, has been missing some of your work since …*. Chosen by the owner
+   (2026-12-19). *Built* (peopleView.ts `onServer`, MemberView, DevicesSection; peopleView.test.ts).
 
 ## Not built
 
@@ -44,18 +53,10 @@ app's page in Activity Monitor); four wait on the tester or the owner (below).
   told.
 - **794 MB for "http://127.0.0.1:50911".** That process is the desktop app's own page, which macOS names by the
   address it loads from, not the website. Whether it grows over a day's use is not measured yet.
-- **Two things said of kuraa.mateo.lol.** Health said the server had been missing some work since 6:32 PM while the
-  row *On kuraa.mateo.lol* said *synced*. They are two devices on one machine: the workspace's server, which keeps
-  it, and the tester's own device that runs on that server (0697, 0709). The wording that would tell them apart is
-  the owner's (under Not decided). Whether that server really was behind needs its `kuraa server status`.
+- **Whether kuraa.mateo.lol really was behind** (step 5) needs its `kuraa server status`.
 - **The sealing paragraph** and **the bullets tinted twice** were answered by 0876 (in 0.33.1) and 0904 (in 0.33.3),
   after the versions the tester was on.
 - **A component from a git repository with automatic updates.** Its updates are approved by hand (the owner, 0905's
   Later).
 - **Backspace that sometimes does nothing** and **the caret off-centre below a heading** are still not reproduced:
   the tester is asked for the document, and what was just done.
-
-## Not decided
-
-- How a person's own device on a server is told apart from the server itself: for instance, the row *Your device on
-  kuraa.mateo.lol*, and Health's line *The server kuraa.mateo.lol, which keeps the workspace, …*.

@@ -131,7 +131,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done; changed by [0920](0920-a-testers-sixth-round.md) |
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done |
-| [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: four fixes | done |
+| [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 
 ## Formats and files
 
@@ -873,7 +873,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done; changed by [0722](0722-settings-in-parts-under-headings.md) |
 | [0649](0649-a-seat-keeps-your-workspaces-listed.md) | A seat keeps your workspaces listed | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0661](0661-what-a-seat-writes-said-by-your-computers.md) | What a seat writes, said by your computers | done; changed by [0673](0673-every-setting-said-by-you.md) |
-| [0697](0697-a-server-keeps-its-accounts-workspaces.md) | A server keeps the workspaces of the people whose identities it keeps | done |
+| [0697](0697-a-server-keeps-its-accounts-workspaces.md) | A server keeps the workspaces of the people whose identities it keeps | done; changed by [0920](0920-a-testers-sixth-round.md) |
 | [0698](0698-workspaces-a-server-gives.md) | Workspaces a server gives the people whose identities it keeps | done |
 | [0699](0699-what-a-server-sets-for-its-people.md) | What a server sets for the people whose identities it keeps | done |
 | [0710](0710-work-on-your-server-runs-to-its-end.md) | Work on your server runs to its end | done |

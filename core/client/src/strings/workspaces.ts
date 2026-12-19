@@ -197,7 +197,8 @@ export const workspacesStrings = {
     newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
     /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
-    serverBehind: (server: string, since: string) => `The server ${server} has been missing some of your work since ${since}.`,
+    /** The server, not a person's device on it (0920): said as what keeps the workspace. */
+    serverBehind: (server: string, since: string) => `The server ${server}, which keeps the workspace, has been missing some of your work since ${since}.`,
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
     keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',

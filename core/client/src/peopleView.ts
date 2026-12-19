@@ -16,8 +16,21 @@ export type Member = { kind: 'person'; id: string; p: Someone } | { kind: 'serve
 /** Which one a view is of: a person by their identity ID, a server by its key. */
 export type Who = { kind: 'person' | 'server'; id: string };
 
-/** A device as people know it: whose it is, and which computer. */
-export const label = (d: { name: string; person: string | null }) => (d.person ? S.devices.on(d.person, d.name) : d.name);
+/**
+ * The server a person's device runs on (0697): a server made someone's device names it `On <server>`
+ * (serverDeviceProcess.ts), and nothing else marks it; null for any other device.
+ */
+export const onServer = (d: { name: string; person: string | null; server?: boolean }): string | null => (d.person && !d.server ? (/^On (\S.*)$/.exec(d.name)?.[1] ?? null) : null);
+/** A device as people know it: whose it is, and which computer; a device on a server said as one (0920). */
+export const label = (d: { name: string; person: string | null; server?: boolean }) => {
+  const server = onServer(d);
+  return server ? S.devices.personsOnServer(d.person!, server) : d.person ? S.devices.on(d.person, d.name) : d.name;
+};
+/** A device in its person's own list (whose it is said already): a device on a server said as one (0920). */
+export const deviceName = (d: { name: string; person: string | null; server?: boolean }, yours: boolean) => {
+  const server = onServer(d);
+  return server ? (yours ? S.devices.yoursOnServer(server) : S.devices.deviceOnServer(server)) : d.name;
+};
 export const nameOf = (p: Someone) => p.name ?? S.people.unknown;
 
 /** A person's computers known here, but this one (said apart, as this computer). */

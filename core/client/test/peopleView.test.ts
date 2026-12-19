@@ -1,7 +1,7 @@
 // Whether a server holds this device's latest work, as People and its view say (peopleView.ts, 0112): held only where
 // it is (0459), taking it in for a moment, behind after that, and flagged once it has been for long.
 import { describe, expect, it } from 'vitest';
-import { deviceSync, mayClaim, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
+import { deviceName, deviceSync, label, mayClaim, onServer, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
 
 const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], related: false, otherVersion: false, server: true, ...o }) as Device;
 
@@ -82,5 +82,25 @@ describe('Claim ownership… offered to anyone but the owner (0753, 0876, 0902)'
 
   it('not where there are no people to claim it from', () => {
     expect(mayClaim(info(bo, { people: undefined }))).toBe(false);
+  });
+});
+
+// A person's device on a server told apart from the server itself (0920: a tester read "On kuraa.mateo.lol, synced" and
+// the server "missing some of your work" as one thing saying two).
+describe('a device on a server', () => {
+  const onIt = device({ name: 'On kuraa.mateo.lol', person: 'Mateo', server: false });
+  it('is said as a device on that server, whoever’s list it is in', () => {
+    expect(onServer(onIt)).toBe('kuraa.mateo.lol');
+    expect(deviceName(onIt, true)).toBe('Your device on kuraa.mateo.lol');
+    expect(deviceName(onIt, false)).toBe('Device on kuraa.mateo.lol');
+    expect(label(onIt)).toBe('Mateo’s device on kuraa.mateo.lol');
+  });
+
+  it('is not the server, nor a computer called otherwise', () => {
+    expect(onServer(device({ name: 'On kuraa.mateo.lol', person: null, server: true }))).toBeNull();
+    const mac = device({ name: 'Studio Mac', person: 'Mateo', server: false });
+    expect(onServer(mac)).toBeNull();
+    expect(deviceName(mac, true)).toBe('Studio Mac');
+    expect(label(mac)).toBe('Mateo on Studio Mac');
   });
 });

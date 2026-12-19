@@ -40,6 +40,15 @@ export function caretBuilder(awareness: Awareness): (user: { color?: string }, c
   };
 }
 
+/**
+ * What another person has selected: a light tint of their colour behind it, the text itself left as it is.
+ * y-prosemirror's tints it in their colour at 44%, which the editor's styles then faded whole, the text with it, to a
+ * quarter (a tester: "strange and faded").
+ */
+export function selectionBuilder(user: { color?: string }): { style: string; class: string } {
+  return { style: `background-color: color-mix(in srgb, ${peerColour(user.color)} 22%, transparent)`, class: 'ProseMirror-yjs-selection' };
+}
+
 /** A person's monogram: the first letter of their name. */
 export function monogram(name: string | undefined): string {
   const first = Array.from((name ?? '').trim())[0];

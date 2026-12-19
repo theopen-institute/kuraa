@@ -74,6 +74,15 @@ export const peopleStrings = {
     invite: 'Invite people…',
     nobody: 'No one else has joined yet.',
     on: (person: string, device: string) => `${person} on ${device}`,
+    /**
+     * A person's device on a server (0697: Kuraa there working for them while they are signed in, named `On <server>`),
+     * told apart from the server itself, which keeps the workspace (0920: a tester read the two as one, saying opposite
+     * things).
+     */
+    yoursOnServer: (server: string) => `Your device on ${server}`,
+    deviceOnServer: (server: string) => `Device on ${server}`,
+    personsOnServer: (person: string, server: string) => `${person}’s device on ${server}`,
+    onServerTitle: (server: string, yours: boolean) => `Kuraa working for ${yours ? 'you' : 'them'} on ${server}, as a computer of ${yours ? 'yours' : 'theirs'} does. Not the server itself, which keeps the workspace.`,
     separate: 'separate copy',
     separateTitle: 'A separate copy made from this workspace: its work does not come in on its own.',
     sameComputer: 'on this computer',

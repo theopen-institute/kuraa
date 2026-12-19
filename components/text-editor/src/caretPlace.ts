@@ -9,7 +9,11 @@
 //   browser's own scroll anchoring (`overflow-anchor`, which keeps some element of its choosing in place, and moved
 //   the line being written as line spacing changed) is off on the scroller for it (styles.css); WebKit, the desktop
 //   app on macOS, has none. Composition mode's typewriter scrolling (0120) still puts the line where that mode keeps it.
-import { Plugin } from 'prosemirror-state';
+// - Nor does a change from elsewhere scroll to the caret: the room's binding asks to, for each change another device
+//   makes while the caret is in sight, and the page jumped as someone else typed, the person typing nothing (a tester:
+//   "scrolls/jerks upwards and downwards… even doing nothing"). Undo and redo, which come back through the room too,
+//   still do.
+import { Plugin, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { scrollerOf } from './matchShown.js';
 
@@ -29,19 +33,29 @@ function placeAt(view: EditorView, pos: number): { top: number; bottom: number }
   }
 }
 
-export function caretPlace(): Plugin {
+/**
+ * `fromElsewhere`: whether a transaction is a change another device made (not this person's, nor their undo or redo),
+ * which keeps the line where it is rather than scrolling to it.
+ */
+export function caretPlace(fromElsewhere: (tr: Transaction) => boolean = () => false): Plugin {
   /** When the page last scrolled to the selection for what was typed or done. */
   let scrolledAt = -Infinity;
+  /** Whether what was last dispatched asked to scroll to the selection only for changes from elsewhere. */
+  let elsewhere = false;
   /** The place kept where it is on the screen: the line being written, else the top line shown; and how far down. */
   let kept: { pos: number; offset: number } | null = null;
   return new Plugin({
     // The place kept, followed through every change, so a change from elsewhere keeps it in its text.
     appendTransaction(trs) {
       if (kept) for (const tr of trs) kept = { ...kept, pos: tr.mapping.map(kept.pos) };
+      const scrolling = trs.filter((tr) => tr.scrolledIntoView);
+      elsewhere = scrolling.length > 0 && scrolling.every(fromElsewhere);
       return null;
     },
     props: {
       handleScrollToSelection(view) {
+        // Someone else's change: not scrolled to, the place kept as it was (the update below, the observer above).
+        if (elsewhere) return true;
         scrolledAt = performance.now();
         const scroller = scrollerOf(view);
         const caret = placeAt(view, view.state.selection.head);

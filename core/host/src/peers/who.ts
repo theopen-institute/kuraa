@@ -365,13 +365,16 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
   // higher number than any held is a statement not yet here.
   const statements = new Map<string, number>();
   const statementsOf = new Map<string, MemberRecord[]>();
+  // A statement from before 0713 has no number: an operation can name none of it, but it states its key as a device
+  // all the same, so a recovery leaving that key behind ends its word there (below), not from the start.
   for (const r of list) {
-    if (r.kind !== 'vouch' || r.box === undefined || r.n === undefined) continue;
+    if (r.kind !== 'vouch' || r.box === undefined) continue;
     const state = ids.get(r.person!);
     if (!state || state.disputed || !state.events.some((e) => e.key === r.personKey)) continue;
+    add(statementsOf, r.person!, r);
+    if (r.n === undefined) continue;
     const k = `${r.person}\0${r.subject}`;
     statements.set(k, Math.max(statements.get(k) ?? 0, r.n));
-    add(statementsOf, r.person!, r);
   }
   // Where each key's word ends in the order: its first revocation that counts, or the first change of its identity's
   // after which no statement for it counts (0702: a recovery, a move listing fewer); and where each operation falls.

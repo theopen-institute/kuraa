@@ -29,6 +29,8 @@ export const S = {
   create: 'Create document set…',
   createAsk: 'Name of the new document set',
   createOk: 'Create',
+  /** A name taken by a folder there already (a tester: the warning stayed, the dialog gone): asked again, the name kept. */
+  createTaken: (name: string) => `There is a folder called ${name} already: another name for the new document set`,
   unmake: 'Stop being a document set…',
   unmakeAsk: (name: string) => `Make ${name} an ordinary folder again? Its documents and their fields stay; the set’s columns, filters and sort are forgotten.`,
   unmakeOk: 'Stop',

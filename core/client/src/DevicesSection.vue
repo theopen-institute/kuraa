@@ -26,7 +26,7 @@ import FormerServers from './FormerServers.vue';
 import HandBackOwner from './HandBackOwner.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
-import { deviceState, deviceSync, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
+import { deviceState, deviceSync, isAdmin, label, onServer, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -198,7 +198,7 @@ const noContact = (i: Info) =>
         </li>
         <li v-for="d in others(info)" :key="d.key" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
-          <span class="device-who">{{ label(d) }}</span>
+          <span class="device-who" :title="onServer(d) ? S.devices.onServerTitle(onServer(d)!, false) : undefined">{{ label(d) }}</span>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(info, d).title" :data-testid="`state:${d.name}`">{{ deviceState(info, d).text }}</span>

@@ -60,7 +60,7 @@ import { blackClipboard } from './clipboard.js';
 import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 import { formatBarFades } from './barFade.js';
-import { clipboardItems, grouped, onText, spellingItems, takeDomSelection, type TextMenuWords } from './textMenu.js';
+import { changeBackItems, clipboardItems, grouped, onText, spellingItems, takeDomSelection, type TextMenuWords } from './textMenu.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 /** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
@@ -604,7 +604,17 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const pm = live.prosemirror({ schema: type.schema });
     // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
     const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !readOnly.value && c(state, dispatch, v);
-    const history = { undo: unlessReadOnly(pm.undo), redo: unlessReadOnly(pm.redo) };
+    // Undo and redo come back through the room as its changes do: while one runs, what it dispatches is this person's.
+    let stepping = false;
+    const ownStep = (c: Command): Command => (state, dispatch, v) => {
+      stepping = true;
+      try {
+        return c(state, dispatch, v);
+      } finally {
+        stepping = false;
+      }
+    };
+    const history = { undo: unlessReadOnly(ownStep(pm.undo)), redo: unlessReadOnly(ownStep(pm.redo)) };
     const layout = type.lines;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
@@ -679,7 +689,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
     // Spaces just typed carried to the next line with the cursor, where the line is full (typedSpaces.ts, 0653).
     // A word the system corrects (autocorrection, a spelling chosen) put in its place here, as a change (replacedWords.ts, 0891).
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces(), replacedWords()] });
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace((tr) => !stepping && pm.isRemote(tr)), matchShown(), typedSpaces(), replacedWords()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -1291,7 +1301,7 @@ function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuIte
 }
 
 /** The text's right-click menu's words (0791), in the language shown now. */
-const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn });
+const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn, changeBack: S.menu.changeBack });
 /**
  * The text's right-click menu (0791), at a point of the page, for the selection as it now is: the spelling of the word
  * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the
@@ -1311,7 +1321,9 @@ async function openTextMenu(at: { x: number; y: number }, own: FormatMenuItem[] 
   const refused = (edit: 'cut' | 'copy' | 'paste') => props.ctx.notify(S.menu.byKeys(props.ctx.keyLabel(keysOf[edit])), 'info');
   const actions = selectionActionsIn(v).map((a): WindowMenuItem => ({ label: a.label, run: a.run, ...(a.keys ? { keys: a.keys } : {}), ...(a.disabled ? { disabled: true } : {}), ...(a.title ? { title: a.title } : {}), ...(a.testid ? { testid: a.testid } : {}) }));
   const format = own.map((i): WindowMenuItem => ({ label: i.label, run: () => i.run?.(), ...(i.run ? {} : { disabled: true }), ...(i.danger ? { danger: true } : {}), ...(i.divided ? { divided: true } : {}), ...(i.testid ? { testid: i.testid } : {}) }));
-  await props.ctx.window.menu(at, grouped([spelled, clipboardItems(v, words, refused), actions, format]));
+  // A word the system corrected first, as the system's own menu has it; then its spelling.
+  const back = hit ? changeBackItems(v, hit.pos, words) : [];
+  await props.ctx.window.menu(at, grouped([[...back, ...spelled], clipboardItems(v, words, refused), actions, format]));
 }
 /**
  * A right-click in the text (0791), on a computer: the text's menu, for the selection as the system leaves it (a word

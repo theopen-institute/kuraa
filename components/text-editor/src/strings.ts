@@ -58,6 +58,8 @@ export const S = messages('editor', {
     paste: 'Paste',
     noSuggestions: 'No suggestions',
     learn: 'Add to Dictionary',
+    /** Over a word the system corrected (0891): the word as it was typed, put back. */
+    changeBack: (word: string) => `Change back to “${word}”`,
     /** Where the browser does not let the page cut, copy or paste: how to do it instead. */
     byKeys: message('This browser lets Kuraa do that only from the keyboard: {keys}.', 'keys'),
   },

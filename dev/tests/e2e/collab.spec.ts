@@ -157,3 +157,43 @@ test('marks on an image and on maths survive two people editing: in the file and
   await expect.poll(file, { timeout: 15_000 }).toBe('# Marks\n\nSee *![a gull](gull.png)* and **$x^2$** here.\n\nBob: We counted. Alice.\n');
   for (const page of [alice, bob]) await expect(page.getByTestId('editor').locator('em img')).toHaveCount(1);
 });
+
+// A change from another device never scrolls the page (0558, the tester's "jerks upwards and downwards… even doing
+// nothing"): the room's binding asked ProseMirror to scroll to the caret for each, and the caret low on the screen was
+// lifted to where typing keeps it, as someone else typed.
+test('someone else typing does not scroll the page of whoever has their caret low on it', async ({ browser }) => {
+  const path = `runs/long-${Date.now().toString(36)}.md`;
+  const paragraphs = Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of the long notes, a line of its own.`);
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: `---\ntitle: Long notes\n---\n\n${paragraphs.join('\n\n')}\n` }),
+  });
+  expect(res.status).toBe(201);
+  const alice = await open(browser, 'Alice Ng', 'alice@example.org', path);
+  const bob = await open(browser, 'Bob Ferreira', 'bob@example.org', path);
+
+  // Alice's caret on a line in the bottom part of what her page shows (a click never scrolls).
+  const scroller = alice.locator('.editor-scroll:not(.editor-preview)');
+  await scroller.evaluate((el) => (el.scrollTop = 600));
+  const box = (await scroller.boundingBox())!;
+  const low = await alice.evaluate(({ top, height }) => {
+    const ps = [...document.querySelectorAll('[data-testid="editor"] p')];
+    const p = ps.find((e) => {
+      const r = e.getBoundingClientRect();
+      return r.top > top + height * 0.8 && r.bottom < top + height * 0.95;
+    });
+    return p?.textContent ?? null;
+  }, { top: box.y, height: box.height });
+  expect(low).not.toBeNull();
+  await alice.getByTestId('editor').locator('p', { hasText: low! }).click();
+  await alice.waitForTimeout(300);
+  const before = await scroller.evaluate((el) => el.scrollTop);
+
+  // Bob types into a paragraph near the top, on a line of its own that does not wrap.
+  await caretIn(bob, 'Paragraph 2 of', 'end');
+  await bob.keyboard.type(' Bob');
+  await expect(alice.getByTestId('editor').locator('p', { hasText: 'Paragraph 2 of' })).toContainText('Bob');
+  await alice.waitForTimeout(500);
+  expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThan(2);
+});

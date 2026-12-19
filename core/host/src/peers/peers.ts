@@ -513,6 +513,7 @@ export class Peers {
       branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
+      awaitingHistory: () => !!this.host.awaitingHistory,
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,
       data: this.makeData !== null,
@@ -586,15 +587,18 @@ export class Peers {
    * that has it (the trial, 2026-12-18: a phone joining showed an empty workspace and said nothing of why).
    */
   historyWait(): HistoryWait {
-    if (this.node.roomShort) return { why: 'room' };
+    // How far it has come (0927), whatever it waits for now: what came before a link broke is still here.
+    const count = this.node.copyCount();
+    const came = count ? { came: count } : {};
+    if (this.node.roomShort) return { why: 'room', ...came };
     const keys = this.sync.policyWaitsOn();
     if (keys.length) {
       // Named as each signed its name in the workspace's records, read again for the next time it is asked (the list is
       // asked every few seconds while a copy waits); a device not named yet left out (none: "one of its other devices").
       void this.node.identity.deviceNames().then((n) => void (this.namesForWait = n), () => undefined);
-      return { why: 'policy', from: keys.flatMap((k) => this.namesForWait.get(k) ?? []) };
+      return { why: 'policy', from: keys.flatMap((k) => this.namesForWait.get(k) ?? []), ...came };
     }
-    return { why: this.node.anyConnected ? 'arriving' : 'devices' };
+    return { why: this.node.anyConnected ? 'arriving' : 'devices', ...came };
   }
 
   /** The devices' names, as historyWait last read them. */

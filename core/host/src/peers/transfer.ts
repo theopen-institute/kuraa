@@ -8,6 +8,7 @@ import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
 import type { Quarantine, Repository } from '../repository.js';
 import { fetchPack, fetchWhole, frame, NO_ANSWER, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
+import type { CopyProgress } from './copyProgress.js';
 import { SEALED_PACK_SERVICE, SEALED_VERSION, type SealedRefs } from './sealedRefs.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability } from './policy.js';
@@ -41,6 +42,11 @@ const AGAIN_MS = 3_000;
 /** What git serving and fetching reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface TransferContext {
   git(): Repository;
+  /**
+   * A copy waiting for its history (0846): what a fetch from this device brings counted (0927); null while none waits,
+   * and for a device that offers none of the history in the clear (a sealed workspace's server).
+   */
+  progress?(device: string): CopyProgress | null;
   /** This device's sealed refs, where the workspace chose them (0868): served under their own service; else null. */
   sealedRefs?(): SealedRefs | null;
   /** The repository's working tree: the disk whose room is looked at. */
@@ -322,6 +328,8 @@ export class GitTransfer {
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();
+  /** The packs counted for a copy waiting for its history (0927), each fetch's by a number of its own. */
+  private packsCounted = 0;
   /** The disk was found all but full at the last fetch: said once, until there is room again. */
   private lowOnSpace = false;
 
@@ -444,9 +452,15 @@ export class GitTransfer {
     }
     // A device that lets past versions go asks for them left out (0769), where a whole copy can be reached to ask of them.
     const copies = this.ctx.fullHistory?.() === false ? this.versionSource() : null;
+    // A copy waiting for its history (0927): the pack counted as it comes, where it may bring the history (branches or
+    // spaces, not device data); a pack asked again comes whole again, what came of the last not kept.
+    const history = refspecs.some((r) => r.includes('refs/heads/') || r.includes(SPACES));
+    const counted = history ? this.ctx.progress?.(link.key) ?? null : null;
+    const id = `pack:${remote}:${++this.packsCounted}`;
     const packs = {
       refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), maxObjectBytes: Math.max(0, free - MIN_FREE_BYTES), ...timing,
       ...(copies ? { leaveOut: { minBytes: LARGE_FILE_BYTES, copies } } : {}),
+      ...(counted ? { onBytes: (got: number, size: number) => (got ? counted.got(id, got) : counted.expect(id, size, 0, true)) } : {}),
     };
     let r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs);
     // Closed unanswered (0901): its link replaced by another meanwhile, or a release that turns a fetch away saying
@@ -459,6 +473,8 @@ export class GitTransfer {
     // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
     if (r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
+    // Not kept: not counted as come either (the next fetch counts its own pack).
+    if (!r.ok) counted?.drop(id);
     // A fetch asked before the workspace was sealed, or under way as it was: what it brought of spaces let go of too.
     if (refspecs.some((s) => s.includes(PEER_SPACES)) && this.ctx.readsNoSpace()) this.ctx.letGoOfSpaces();
     if (r.ok) {

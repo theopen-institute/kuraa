@@ -438,11 +438,23 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
         ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
       </div>
       <!-- The workspace not all here yet (a copy waiting for its history, 0846): said plainly under its name, with what it
-           waits for, until it has come (shell.surfaces 2.7). -->
+           waits for, until it has come (shell.surfaces 2.7); how far it has come, a bar with its words, where that is
+           known (2.8, 0927). -->
       <div v-if="workspace.open && connection.waiting" class="sidebar-waiting" role="status" data-testid="workspace-waiting">
         <svg class="sidebar-waiting-turn" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         <span class="sidebar-waiting-words">
           <span class="sidebar-waiting-heading">{{ connection.waiting.heading }}</span>
+          <span v-if="connection.waiting.bar" class="sidebar-waiting-progress" data-testid="workspace-progress">
+            <span
+              class="sidebar-waiting-bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="Math.round(connection.waiting.bar.part * 100)"
+              :aria-valuetext="connection.waiting.bar.words"
+            ><span class="sidebar-waiting-fill" :style="{ width: `${connection.waiting.bar.part * 100}%` }" /></span>
+            <span class="sidebar-waiting-amount" data-testid="workspace-progress-words">{{ connection.waiting.bar.words }}</span>
+          </span>
           <span class="sidebar-waiting-line" data-testid="workspace-waiting-line">{{ connection.waiting.line }}</span>
         </span>
       </div>

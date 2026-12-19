@@ -78,8 +78,8 @@ describe('a hub’s table of workspaces', () => {
     // Why, as a copy's peers tell it: the disk all but full first, then the policy and whose, then connected or not.
     // The devices whose work waits on the policy by name, as signed in the records; one not named, left out.
     const named = new Map([['ab'.repeat(32), 'Ada’s Mac']]);
-    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[] }) => ({
-      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named } },
+    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[]; came?: { came: number; of: number; quiet: number } }) => ({
+      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named }, copyCount: () => o.came ?? null },
       sync: { policyWaitsOn: () => o.from ?? [] },
       namesForWait: new Map<string, string>(),
     }) as unknown as Peers;
@@ -91,6 +91,11 @@ describe('a hub’s table of workspaces', () => {
     expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
     expect(why({ anyConnected: true })).toEqual({ why: 'arriving' });
     expect(why({})).toEqual({ why: 'devices' });
+    // How far it has come (0927), whatever it waits for: what came before is still here.
+    const came = { came: 120, of: 480, quiet: 0 };
+    expect(why({ anyConnected: true, came })).toEqual({ why: 'arriving', came });
+    expect(why({ came })).toEqual({ why: 'devices', came });
+    expect(why({ roomShort: true, came })).toEqual({ why: 'room', came });
   });
 
   it('keeps a workspace listed where its host would not close', async () => {

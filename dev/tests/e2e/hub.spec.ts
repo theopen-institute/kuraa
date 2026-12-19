@@ -558,6 +558,68 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
   }
 });
 
+test('a first copy waiting for its history shows how far it has come, from none to all, and says when nothing has come for a while (0927)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-copied-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const add = await fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name: 'App Testing' }),
+  });
+  expect(add.status).toBe(201);
+  // The hub's list, as a copy waiting for its history says it, its count as the test sets it: none yet at first.
+  const MB = 1024 ** 2;
+  let waits: object | null = { why: 'arriving' };
+  await page.route('**/hub/api/workspaces', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const list = (await (await route.fetch()).json()) as { workspaces: Record<string, unknown>[] };
+    return route.fulfill({ json: { ...list, workspaces: list.workspaces.map((w) => (waits ? { ...w, awaiting: true, waits } : w)) } });
+  });
+  try {
+    // At a phone's width, as on the iPhone where it was asked for.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await page.getByTestId('show-navigation').click();
+    const band = page.getByTestId('workspace-waiting');
+    const words = page.getByTestId('workspace-progress-words');
+    const line = page.getByTestId('workspace-waiting-line');
+    await expect(band).toContainText('Still being copied');
+    await expect(line).toHaveText('Its history is coming in from its other devices.');
+    await expect(page.getByTestId('workspace-progress')).toHaveCount(0);
+    // What there is said: a bar from none, filling as it comes, in the band and on the row in the menu.
+    waits = { why: 'arriving', came: { came: 0, of: 480 * MB, quiet: 0 } };
+    await expect(words).toHaveText('0 of 480 MB', { timeout: 10_000 });
+    waits = { why: 'arriving', came: { came: 120 * MB, of: 480 * MB, quiet: 1000 } };
+    await expect(words).toHaveText('120 of 480 MB', { timeout: 10_000 });
+    const bar = page.getByTestId('workspace-progress').getByRole('progressbar');
+    await expect(bar).toHaveAttribute('aria-valuenow', '25');
+    const fill = await bar.evaluate((b) => (b.firstElementChild as HTMLElement).getBoundingClientRect().width / b.getBoundingClientRect().width);
+    expect(fill).toBeGreaterThan(0.2);
+    expect(fill).toBeLessThan(0.3);
+    // The bar and its words within the band, at a phone's width.
+    const box = (await band.boundingBox())!;
+    for (const shown of [bar, words]) {
+      const b = (await shown.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+    await page.getByTestId('workspace-switcher').click();
+    await expect(page.locator('[data-testid^="workspace-progress:"]')).toContainText('120 of 480 MB');
+    await page.keyboard.press('Escape');
+    // Nothing come for a while, connected: said, the bar kept.
+    waits = { why: 'arriving', came: { came: 120 * MB, of: 480 * MB, quiet: 45_000 } };
+    await expect(line).toHaveText('Nothing has come for half a minute. It carries on by itself when the connection allows.', { timeout: 10_000 });
+    await expect(words).toHaveText('120 of 480 MB');
+    // All of it here: being opened. Then come: the band gone.
+    waits = { why: 'arriving', came: { came: 480 * MB, of: 480 * MB, quiet: 0 } };
+    await expect(words).toHaveText('480 of 480 MB', { timeout: 10_000 });
+    await expect(line).toHaveText('All of it is here. Opening it…');
+    waits = null;
+    await expect(band).toHaveCount(0, { timeout: 10_000 });
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('at a phone\'s width (0294), another workspace chosen in the drawer leaves it open; a file opened from it still closes it', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-drawer-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

@@ -388,6 +388,8 @@ export interface PackFetch {
   idleMs?: number;
   /** How it goes, said as it goes. */
   onProgress?(said: string): void;
+  /** How much of the pack has come, of its size, in bytes: said as it starts and as it goes (0927). */
+  onBytes?(got: number, size: number): void;
   /** No delta of a version this device has (0756: asked again where it let go of the one a thin pack named). */
   thin?: false;
   /**
@@ -436,9 +438,11 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     const gitDir = await repo.gitDir();
     if (size) {
       let got = 0;
+      o.onBytes?.(0, size);
       const progress = async function* (chunks: AsyncIterable<Buffer>) {
         for await (const c of chunks) {
           got += c.length;
+          o.onBytes?.(got, size);
           o.onProgress?.(`Receiving objects: ${Math.floor((got / size) * 100)}% (${(got / 1024 / 1024).toFixed(1)} MiB)`);
           yield c;
         }

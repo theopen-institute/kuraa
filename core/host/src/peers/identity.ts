@@ -94,7 +94,7 @@ export function changesFromServersOf(records: readonly MemberRecord[], w: { sign
 }
 
 /** The changes to a workspace itself (0174's list): who is in it, what they may do, its rules and spaces, its owner. */
-const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs']);
+const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs', 'private-sealed']);
 
 /**
  * A server's name (0099, 0856): what its newest device here calls itself, the devices given as they joined. A server set

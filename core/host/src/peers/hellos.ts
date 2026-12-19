@@ -37,6 +37,8 @@ export interface HellosContext {
   sealed(): boolean;
   /** Whether its sealed work is carried on refs of its own (0868), as the policy said when the members last changed. */
   sealedRefs(): boolean;
+  /** Whether anything in it is sealed (0938: Policy.someSealed), as the policy said when the members last changed. */
+  someSealed(): boolean;
   /** Its sealed refs (0868, `<space>/<device key>` → commit), where the workspace chose them; else null. */
   sealedSaid(): Promise<Record<string, string> | null>;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
@@ -86,7 +88,8 @@ export class Hellos {
       protocol: PROTOCOL,
       // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15); on sealed refs,
       // one that knows them (0868).
-      minProtocol: minProtocolFor(this.ctx.sealed(), this.ctx.sealedRefs()),
+      // one that knows them (0868); where some spaces are sealed, one that knows a space sealed on its own (0938).
+      minProtocol: minProtocolFor(this.ctx.sealed(), this.ctx.sealedRefs(), this.ctx.someSealed()),
       ...(version && told ? { version } : {}),
       // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),

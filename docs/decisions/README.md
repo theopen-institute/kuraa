@@ -827,7 +827,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0931](0931-three-holes-in-the-policys-reading-mended.md) | Three holes in the policy's reading mended | done |
 | [0932](0932-a-space-made-only-with-a-nonce.md) | A space made only with a nonce | done |
 | [0937](0937-a-testers-seventh-round.md) | A tester's seventh round: a server's name, and changes that had no effect | done |
-| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | proposed |
+| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress |
 | [0939](0939-a-keys-first-claim-stands.md) | A key's first claim stands | done |
 | [0940](0940-a-checkpoint-is-its-signing-keys.md) | A checkpoint is its signing key's | done |
 | [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) | Junk kept out of the heads and of the members' share | done |
@@ -1186,4 +1186,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress; changed by [0931](0931-three-holes-in-the-policys-reading-mended.md) |
-| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | proposed |
+| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress |

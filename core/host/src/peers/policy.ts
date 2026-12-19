@@ -89,6 +89,7 @@
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
+import type { SpaceEntry } from './policyOps.js';
 
 export type Role = 'admin' | 'member';
 
@@ -243,7 +244,7 @@ export interface PolicyParts {
    * Spaces (step 5): ID → who may read it, and who made it; in a sealed workspace, `agreed`, the audience its readers
    * last agreed to, where it is not the audience itself (0073, step 2b).
    */
-  spaces?: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
+  spaces?: Map<string, SpaceEntry>;
   /** The workspace's owner (0070); null where there is no policy. */
   owner?: string | null;
   /** Operations judged (their key counting where they fell), whether or not they counted, in the one order. */
@@ -268,6 +269,8 @@ export interface PolicyParts {
   ownerReads?: boolean;
   /** Its sealed work carried on refs of its own (0868), as its genesis says. */
   sealedRefs?: boolean;
+  /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
+  privateSealed?: boolean;
   /** Pages published (0268), by ID. */
   publications?: Map<string, Publication>;
   /** Their IDs unpublished, gone for good (0268): said again by a genesis founded again (0915). */
@@ -285,7 +288,7 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly out: Cuts;
-  readonly spaces: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
+  readonly spaces: Map<string, SpaceEntry>;
   readonly owner: string | null;
   readonly judged: string[];
   readonly counted: Set<string>;
@@ -314,6 +317,11 @@ export class Policy {
   readonly ownerReads: boolean;
   /** Its sealed work carried on refs of its own, not in pack logs (0868, *Tried first*): as its genesis says, sealed alone. */
   readonly sealedRefs: boolean;
+  /**
+   * Private files sealed (0938): in a workspace not sealed, each space sealed from its making, so that its servers read
+   * none; the owner's setting. Whether one space is sealed is spaceSealed's.
+   */
+  readonly privateSealed: boolean;
   /** Pages published (0268), by ID: those not unpublished. */
   readonly publications: Map<string, Publication>;
   readonly unpublished: Set<string>;
@@ -341,6 +349,7 @@ export class Policy {
     this.unsealed = !this.sealed && p.unsealed === true;
     this.ownerReads = this.sealed && p.ownerReads === true;
     this.sealedRefs = this.sealed && p.sealedRefs === true;
+    this.privateSealed = !this.sealed && p.privateSealed === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
   }
@@ -356,7 +365,8 @@ export class Policy {
     const server = this.isServer(id);
     switch (cap) {
       case 'change': return !server;
-      case 'readAll': return !this.sealed && (server || this.isOwner(id));
+      // A server reads every space only where none is sealed (0073, step 4; 0938); the owner, in a workspace not sealed.
+      case 'readAll': return server ? !this.someSealed : !this.sealed && this.isOwner(id);
       case 'merge': case 'relay': case 'exposed': return server;
       case 'wholeCopy': return server && !this.sealed;
     }
@@ -407,7 +417,8 @@ export class Policy {
     // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs; nor the
     // workspace's own history (0757), which it carries as the everyone-space's. And the owner reads only where an
     // audience holds them (0073, step 5: readers only), by name or, as its rule, as the owner.
-    if (this.isServer(id)) return !this.sealed && (space === null || this.spaces.has(space));
+    // Nor, in a workspace not sealed, a space sealed on its own (0938).
+    if (this.isServer(id)) return !this.sealed && (space === null || (this.spaces.has(space) && !this.spaceSealed(space)));
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
     // The workspace's own history, sealed as a space (0757): everyone in it reads it.
@@ -440,6 +451,23 @@ export class Policy {
     return everyoneSpace(this.workspace);
   }
 
+  /**
+   * Whether a space is sealed for its readers: every space in a sealed workspace, its own history among them (0073,
+   * 0757); in one not sealed, a space sealed on its own (0938). Null, the workspace's own history.
+   */
+  spaceSealed(space: string | null): boolean {
+    if (this.sealed) return true;
+    return space !== null && this.spaces.get(space)?.sealed === true;
+  }
+
+  /**
+   * Whether anything in the workspace is sealed: sealed itself, or, not, the owner's setting or a space sealed on its
+   * own (0938). Where so, a device syncs in it only in a protocol that knows it, and seals for carriers.
+   */
+  get someSealed(): boolean {
+    return this.sealed || this.privateSealed || [...this.spaces.values()].some((s) => s.sealed === true);
+  }
+
   /** The spaces sealed for their readers (0073): each the policy names, and, sealed, the workspace's own history (0757). */
   sealedSpaces(): string[] {
     return this.sealed ? [...this.spaces.keys(), this.everyone] : [...this.spaces.keys()];
@@ -459,7 +487,9 @@ export class Policy {
     // The workspace's own history, sealed as a space (0757): every person in the workspace.
     if (this.sealed && space === this.everyone) return new Set(this.persons());
     if (!this.spaces.has(space)) return new Set();
-    return new Set(this.persons().filter((id) => this.spaceHolds(space, id)));
+    // A space sealed on its own in a workspace not sealed (0938): its owner reads it still (0110), and is sealed for.
+    const owner = !this.sealed && this.spaceSealed(space);
+    return new Set(this.persons().filter((id) => this.spaceHolds(space, id) || (owner && this.isOwner(id))));
   }
 
   /** Whether a person may change who reads a space (0110): whoever made it, or the owner. */

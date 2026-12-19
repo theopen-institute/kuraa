@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [0073, 0110, 0914]
 ---
@@ -10,7 +10,7 @@ changes: [0073, 0110, 0914]
 > [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), whose unsealed workspace would keep its private files
 > sealed.
 
-**Status: proposed (2026-12-19); nothing built.** Asked by the owner, on 0914's step 2 leaving the spaces no reader
+**Status: steps 1 and 2 built (2026-12-19); the rest proposed.** The owner, the same day: *"yes, merge it, and begin working on the remaining parts of this feature"*. Asked by the owner, on 0914's step 2 leaving the spaces no reader
 unsealed still sealed in an unsealed workspace: *"Is it possible to give users the ability to seal just some of their
 spaces on otherwise unsealed workspaces? Could mixed sealed/unsealed spaces be the default, and is this a reasonable
 idea? I'd want to think about the UI, but from a technical standpoint what costs does this come with?"* Then: *"This
@@ -90,10 +90,26 @@ could, for example, be a general setting: base workspace unsealed, but private d
 ## Steps
 
 1. **What the base keeps of a file**: every feature that writes of a file outside its own space (links, quotations,
-   codings, comments, indexes), listed, and each either kept in the file's space or said in Permissions…. *Not
-   built.*
+   codings, comments, indexes), listed, and each either kept in the file's space or said in Permissions…. *Looked
+   at (2026-12-19)*; what it found is below (*What the base keeps of a private file*), and mending it is step 1b.
+   - **1b. Made beside a file, into its space.** One way for what is made for a file to go where the file is
+     (`spaceOf(doc) ?? spaceForNew(path)`, as pasted pictures already do), used by `create`, `write`, `placeNew` and
+     a document's own files; a folder's order, where the folder is everyone's, leaving out the names of files in a space;
+     commit messages on the base naming no path in a space. *Not built.*
 2. **Sealing per space in the rules**: a space's mark, the base a space, `Policy.sealed` and `Policy.unsealed` read for
-   a space; judging the servers and the owner per space; the protocol. *Not built.*
+   a space; judging the servers and the owner per space; the protocol. *Built*, as:
+   - **`private-sealed`** (`on`), the owner's operation, in a workspace not sealed (`ownersOnly`, `other` in a sealed
+     one, `alreadyDone` where it changes nothing). On, every space there is marked `sealed` in the policy, and each made
+     after it from its making; off, the marks stay, and a space made after it has none. A mark stays for good: an
+     audience said again keeps it. The workspace sealed after it (`sealed`), the marks and the setting go, every space
+     sealed as the workspace's. A genesis says both (`privateSealed`, a space's `sealed`), never in a sealed workspace.
+   - **`Policy.spaceSealed(space)`**: every space where the workspace is sealed, else a space marked so; and
+     `someSealed`, anything sealed, or the setting on. A server reads no space marked sealed, nor reads everything
+     (`readAll`) where anything is; the owner reads every space still (5), and is among whom its key is sealed for
+     (`audienceReaders`).
+   - **Protocol 32** (`SPACES_SEALED_PROTOCOL`): the oldest synced in where `someSealed` and the workspace is not sealed;
+     a device linked as the setting comes is let go, as for the marker (`turnAwayOlder`). PROTOCOL is 32.
+   - `PolicyMaking.privateSealed(on)`; nothing in the app calls it yet (step 4). Tested in `policy-private-sealed.test.ts`.
 3. **Both paths in one workspace**: carrying, the server's merging beside its sealed refs, the devices' sealed refs
    per space, the carries that seal a space later; tests of a workspace partly sealed. *Not built.*
 4. **The setting and what is said**: *Private files sealed* in Privacy (0914), the owner's; New private file sealed
@@ -101,6 +117,33 @@ could, for example, be a general setting: base workspace unsealed, but private d
    many files are sealed. *Not built.*
 5. **0914's step 2 on this**: Unseal… unseals the base and the spaces the owner reads, and leaves the workspace with
    private files sealed; asking each private space's readers is then theirs to take up or not. *Not built.*
+
+## What the base keeps of a private file (step 1, 2026-12-19)
+
+What follows a file into its space already: its comments, highlights and codings (`<doc>.annotations/`, written into
+the document's space), pictures pasted into it, and what its header holds (synopsis, status, keywords, shapes, targets).
+Links' indexes, search's and word counts are kept on each device, never synced; work run is filtered (runs-service);
+live rooms and work sent elsewhere go only to whoever may read the space (`mayReadSpace`).
+
+What lands on the base, which a server reads in a workspace not sealed, though the file is in a space:
+
+- **Its name in its folder's order** (`.kuraa-order`, order.ts `writeOrders`): placed by the folder's readers, not the
+  file's, so a file made by New private file in a folder everyone reads is named in a file everyone reads, with a commit
+  saying *Order after adding …*. That is so today in every workspace, to every member, against 0687's *nothing of it,
+  not even its name*.
+- **What is made for it by folder** (`spaceForNew` looks at the nearest folder read by fewer, and a space of one file
+  sets none): the inspector's notes (`<doc>.files/notes.md`), a document's own files (`replaceOwnFiles`: a notebook's
+  drawings, uncertain), and anything a component writes with `ctx.write` that is not a companion (it never asks).
+- **Commit messages and trailers on the base** naming its path: a rename's references rewritten in base documents
+  (*Rename … to …*), an order changed, a narrowing (*Move … to a narrower audience*).
+- **What the workspace keeps in one file**: the library's PDFs and their references (`.kuraa/sources.json`), what is
+  cited (`.kuraa/references.json`), the codebook's codes, bookmarks (`.kuraa-bookmarks.yml`), a folder's Compile
+  settings naming files it leaves out, saved searches.
+- **What others wrote on it before it was narrowed**: Permissions… moves its mover's comments and pages, not others'
+  (space-moves.ts), which stay on the base with their quotations.
+- **Links to it from base documents**, and what they quote: the writer's own words, in a file everyone reads.
+- **The policy**: a file in a space is named by a hash of the workspace and its path, which confirms a guess; a `rule`
+  names its path in the clear.
 
 ## Not decided
 

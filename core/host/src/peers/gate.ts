@@ -50,6 +50,7 @@ import { documentsBeside, type Policy } from './policy.js';
 import { commitCounts, cutOf, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
+import { SPACES } from '../base/spaceRefs.js';
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
@@ -125,7 +126,17 @@ export function trailers(message: string, key: string): string[] {
 
 /** The policy operations the commits in `theirs` that `ours` does not hold name and this device lacks (0071): cheap, to know before anything else is done. */
 export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
-  return unheldNamed(await git.log({ from: [theirs], not: ours ? [ours] : [] }), known);
+  return unheldNamed(await git.log({ from: [theirs], not: await heldTips(git, ours) }), known);
+}
+
+/**
+ * What this device holds already, to wait for nothing a commit of it names (0934): `ours`, and the tips of its own
+ * branches and spaces. Each was taken here (judged then) or made here. A branch this device holds none of by its name,
+ * merged long since into one it holds, was otherwise read from its first commit, and waited for operations named before
+ * a fresh start (0712) that no device holds (Field Notes on the iPhone, 2026-12-19).
+ */
+async function heldTips(git: Repository, ours: string | null): Promise<string[]> {
+  return [...new Set([...(ours ? [ours] : []), ...(await git.refs('refs/heads/', SPACES)).map((r) => r.oid)])];
 }
 
 /**
@@ -217,7 +228,9 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // those that later work built on says no device holds (0898: unheldNamed).
   const logged = await git.log({ from: [theirs], not });
   const messages = new Map<string, string>(logged.map((c) => [c.oid, c.message]));
-  const waitFor = unheldNamed(logged, ctx.known);
+  // Waited for only as named by commits not held here already (heldTips); judged, below, as ever.
+  const fresh = new Set((await git.log({ from: [theirs], not: await heldTips(git, ours) })).map((c) => c.oid));
+  const waitFor = unheldNamed(logged.filter((c) => fresh.has(c.oid)), ctx.known);
   if (waitFor.length) return { ...none, waitFor };
   const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;

@@ -5,6 +5,10 @@ changes: [0071, 0712]
 ---
 # 0898 · Policy named before a fresh start is not waited for
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-18); built.** Shown why a phone joining App Testing waited for its history until
 the Mac was open beside it, and asked for the smaller of two fixes: *"yes, build the smaller fix and write the record"*
 (the larger is [0897](0897-commits-point-into-the-policys-log.md)).

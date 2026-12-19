@@ -85,7 +85,7 @@ describe('the gate, step 4', () => {
     void unsigned;
   });
 
-  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0898)', async () => {
+  it('waits for policy a commit names, save what later work built on says no device holds, as before a fresh start (0898), or what it holds already (0934)', async () => {
     const r = repo();
     const p = policy();
     const heads = [...p.known].slice(-1);
@@ -96,28 +96,49 @@ describe('the gate, step 4', () => {
       writeFileSync(join(r.dir, path), text);
       return commitSigned(r.git, [path], line(`Change ${path}`), ada.key, join(r.dir, '.git', 'tmp'));
     };
+    // Work arriving from another device: on none of this device's branches while it is judged (0934: what they hold
+    // already is waited for no more), as fetched work is.
+    const arriving = async <T>(fn: () => Promise<T>): Promise<T> => {
+      const tip = run(r.dir, 'rev-parse', 'HEAD');
+      run(r.dir, 'update-ref', 'refs/heads/main', r.base);
+      try {
+        return await fn();
+      } finally {
+        run(r.dir, 'update-ref', 'refs/heads/main', tip);
+      }
+    };
     await signed('notes.md', '# Notes\n\nBefore.\n', named([gone[0]!]));
     const before = await signed('free.md', 'Before too.\n', named([gone[1]!]));
     // A copy with nothing of it yet: only those two would do, and nothing has built on them yet: waited for, as ever.
-    expect(await policyWaits(r.git, null, before, p.known)).toEqual([...gone].sort());
-    expect((await gate(r.git, null, before, p)).waitFor).toEqual([...gone].sort());
+    await arriving(async () => {
+      expect(await policyWaits(r.git, null, before, p.known)).toEqual([...gone].sort());
+      expect((await gate(r.git, null, before, p)).waitFor).toEqual([...gone].sort());
+    });
+    // Held here already, on a branch of this device's (another branch's, merged into it long since): nothing waited for
+    // (0934; Field Notes on the iPhone, 2026-12-19).
+    expect(await policyWaits(r.git, null, before, p.known)).toEqual([]);
+    expect((await gate(r.git, null, before, p)).waitFor).toEqual([]);
     // Since the start: Ada's work on top of it, under the policy as this device holds it.
     const since = await signed('free.md', 'Since.\n', named(heads));
-    expect(await policyWaits(r.git, null, since, p.known)).toEqual([]);
-    const g = await gate(r.git, null, since, p);
-    expect(g.waitFor).toEqual([]);
-    // Judged all the same, by the policy as it stands: all Ada's to make.
-    expect(g.refused).toEqual([]);
+    await arriving(async () => {
+      expect(await policyWaits(r.git, null, since, p.known)).toEqual([]);
+      const g = await gate(r.git, null, since, p);
+      expect(g.waitFor).toEqual([]);
+      // Judged all the same, by the policy as it stands: all Ada's to make.
+      expect(g.refused).toEqual([]);
+    });
     // Later work naming an operation not here yet (on its way, with the records): waited for, as ever; the old ones
     // still not, as the work before it built on them.
     const coming = 'aa'.repeat(32);
     const ahead = await signed('notes.md', '# Notes\n\nAhead.\n', named([...heads, coming]));
-    expect(await policyWaits(r.git, null, ahead, p.known)).toEqual([coming]);
-    expect(await policyWaits(r.git, since, ahead, p.known)).toEqual([coming]);
+    await arriving(async () => {
+      expect(await policyWaits(r.git, null, ahead, p.known)).toEqual([coming]);
+      expect(await policyWaits(r.git, since, ahead, p.known)).toEqual([coming]);
+    });
     // Built on only by work that names it: nothing vouches for the old ones then, and they are waited for with it.
     run(r.dir, 'reset', '-q', '--hard', before);
     const aside = await signed('free.md', 'Aside.\n', named([...heads, coming]));
-    expect(await policyWaits(r.git, null, aside, p.known)).toEqual([...gone, coming].sort());
+    await arriving(async () => expect(await policyWaits(r.git, null, aside, p.known)).toEqual([...gone, coming].sort()));
   });
 
   it('counts a key as someone’s only where the workspace has or had them: an identity no one let in is no one (0112)', async () => {

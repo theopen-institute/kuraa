@@ -6,7 +6,7 @@ changes: [0332, 0376]
 # 0464 · Your workspaces offered from the devices still about, said as a copy from them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0496](0496-yours-offered-by-name.md).
+> Changed by [0496](0496-yours-offered-by-name.md) and [0934](0934-settings-written-less-and-held-work-waits-for-nothing.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It changes

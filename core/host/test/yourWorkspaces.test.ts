@@ -57,6 +57,21 @@ describe('the entries (0376)', () => {
     expect(noting(key, stored, [held()], { now: 1000 + HOLDER_REFRESH_MS })!.holders).toHaveLength(1);
   });
 
+  it('say a computer’s holders again together: one due takes along those said over half a day before (0934)', () => {
+    const hour = 3600_000;
+    const second = held({ workspace: { ...held().workspace, id: 'd4'.repeat(16) } });
+    const third = held({ workspace: { ...held().workspace, id: 'e5'.repeat(16) } });
+    let text = apply('', noting(key, readWorkspaces(''), [held()]), 1000);
+    text = apply(text, noting(key, readWorkspaces(text), [held(), second], { now: 1000 + 10 * hour }), 1000 + 10 * hour);
+    text = apply(text, noting(key, readWorkspaces(text), [held(), second, third], { now: 1000 + 20 * hour }), 1000 + 20 * hour);
+    // None due yet: nothing written.
+    expect(noting(key, readWorkspaces(text), [held(), second, third], { now: 1000 + 23 * hour })).toBeNull();
+    // The first due: the second (said fourteen hours before) with it, in one change; the third (four hours) not.
+    const day = noting(key, readWorkspaces(text), [held(), second, third], { now: 1000 + HOLDER_REFRESH_MS })!;
+    expect(day.holders!.map((h) => h.id).sort()).toEqual([ID, second.workspace.id].sort());
+    expect(Object.keys(day.workspaces ?? {})).toEqual([]);
+  });
+
   it('keep both of two computers that add themselves at once, the latest first; a new secret or name written again', () => {
     const laptop = apply('', noting(key, readWorkspaces(''), [held()]), 1000);
     const phone = apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone' })]), 2000);

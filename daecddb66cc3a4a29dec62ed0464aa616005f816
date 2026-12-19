@@ -1,0 +1,18 @@
+Kuraa-Release: v0.34.0
+
+## Update every device
+
+**Devices on 0.33 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers update themselves within hours.
+
+**If you own a workspace**, open Kuraa on one of your devices once it is on 0.34: that device carries the workspace's rules over to the new way of keeping them (below).
+
+## Changed
+
+- **A workspace's rules are kept more simply and more reliably** (0903, 0915, 0916, 0918, 0919). Who is in a workspace and what each person may do is now put in order by the owner's devices alone, as soon as one of them is open, rather than by every device agreeing. A new workspace begins with one record that says all its rules. When someone is taken out, or a device of yours is lost or retired, the new secret that keeps them from finding the workspace's devices again goes out with that change itself, so it can no longer go missing. Each change names the person who made it. People and Health no longer say a workspace is waiting for its owner, and *Begin again…* is gone, as nothing waits for that any more.
+- **Your other workspaces are ready sooner** (0917). As Kuraa opens, the workspaces menu no longer greys the workspaces still opening behind the one you see: choose one and it opens at once, showing its files as soon as it can.
+
+## Kuraa Notes
+
+- Kuraa Notes 0.34 syncs with Kuraa 0.34, and not with 0.33: update it with your other devices.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.33.4...v0.34.0

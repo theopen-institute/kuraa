@@ -137,9 +137,22 @@ open in a room. `startTestHost` does.
 
 ## Adding it to Kuraa
 
-In the desktop app, Settings › Components › From elsewhere › **Add from a folder…**, choosing this folder (built).
-A host from the command line takes `--component <folder>`, or loads what is in its Components folder as it starts.
-A component can read every document and act as whoever uses the app: only its owner adds one.
+Settings › Components › Your components (on the Device tab) adds one three ways ([0925](../../../docs/decisions/0925-your-components-from-a-git-repository-or-a-zip.md)):
+
+- **Add from a git repository…**: its address, a branch (`main`, else `master`) and the folder in it, where it is not at
+  the top. The branch holds the component **built**, `dist/` included, as you release it: Kuraa copies its files as
+  they are and runs nothing from it (no `npm install`, no build), leaving `node_modules` and `.git` out. Keep your
+  source on `main` and commit each build to a branch of its own (`release`, say) for people to follow. Kuraa checks
+  the branch when Your components opens and on **Check for updates**, and offers a newer commit as **Update to
+  &lt;version&gt;**, where its `package.json` is the same component (`kuraa.id`) at a version no lower. A private
+  repository is fetched with the token Kuraa keeps for its site (Personal backup).
+- **Add from a zip file…**: the built folder zipped, at the zip's top or in its one top folder (at most 48 MB);
+  **Update from a zip file…** takes the next.
+- **Add from a folder…**: this folder (built), copied in.
+
+An update, like a removal, is in use when Kuraa starts again. A host from the command line takes
+`--component <folder>`, or loads what is in its Components folder as it starts. A component can read every document
+and act as whoever uses the app: only its owner adds one.
 
 ## Guidelines
 

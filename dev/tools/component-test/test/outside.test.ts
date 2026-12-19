@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { withKitsBuilt } from '../../../tests/kits-built.js';
+import { packKits } from '../../../scripts/kits.mjs';
 
 const ROOT = join(import.meta.dirname, '../../../..');
 // format-pandoc's contracts too: the host's standard types take R Markdown's from them (0428 §7), so the kit leaves them
@@ -39,11 +39,8 @@ beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), 'kuraa-outside-kit-'));
   const packs = join(work, 'packs');
   mkdirSync(packs);
-  withKitsBuilt(() => {
-    execFileSync('pnpm', ['build:contracts'], { cwd: ROOT, stdio: 'pipe' });
-    execFileSync('pnpm', ['build'], { cwd: join(ROOT, 'dev/tools/component-test'), stdio: 'pipe' });
-    for (const p of PACKED) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: packageDir(p), stdio: 'pipe' });
-  });
+  // As `pnpm kits` packs them for an author (0926): those built and packed alone, the rest not needed here.
+  packKits(packs, { only: PACKED });
   // The author's component: the template's sources and build, its node_modules what npm would install.
   const component = join(work, 'hello');
   mkdirSync(component);

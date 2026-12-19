@@ -825,7 +825,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0924](0924-every-health-line-said-plainly.md) | Every Health line said plainly, with what to do | done |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |
 | [0937](0937-a-testers-seventh-round.md) | A tester's seventh round: a server's name, and changes that had no effect | done |
-| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | proposed |
+| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress |
 
 ## Hosts, hubs and servers
 
@@ -1179,4 +1179,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress |
-| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | proposed |
+| [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress |

@@ -7,7 +7,7 @@ import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
-import { boundGrantMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { boundGrantMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
 
 export interface PolicyContext {
   workspace: string;
@@ -134,7 +134,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   }
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
   });
@@ -184,8 +184,8 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
 interface State {
   groups: Map<string, Map<string, Role>>;
   perms: Map<string, Perm>;
-  /** `agreed`, in a sealed workspace: the audience the space's readers last agreed to (0073, step 2b). */
-  spaces: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
+  /** `agreed`, in a sealed workspace: the audience the space's readers last agreed to (0073, step 2b); `sealed`, 0938. */
+  spaces: Map<string, SpaceEntry>;
   owner: string;
   /** Sealed by the owner's word (0073, *Decided* 15). */
   sealed: boolean;
@@ -195,6 +195,8 @@ interface State {
   ownerReads: boolean;
   /** Its sealed work carried on refs of its own (0868): as its start says, and never changed after. */
   sealedRefs: boolean;
+  /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
+  privateSealed: boolean;
   /** Links for one person used: by which join, and whom it let in. */
   usedLinks: Map<string, { op: string; by: string }>;
   applied: string[];
@@ -222,15 +224,15 @@ interface State {
 const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits: [...commits], ops: null, why: 'dropped' });
 
 /** A view of a state to judge by. */
-const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads });
+const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed });
 
 /** The state a genesis says (0915; 0712's start), to judge what comes after it by. */
 function firstStateOf(id: string, st: GenesisState): State {
   const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
   return {
-    groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
-    sealedRefs: st.sealed === true && st.sealedRefs === true,
+    groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
+    sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
@@ -388,6 +390,10 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // The owner's word alone, in a sealed workspace (0073, step 5), and only where it changes the rule.
       if (by !== s.owner) return 'ownersOnly';
       return !s.sealed ? 'other' : op.on === s.ownerReads ? 'alreadyDone' : null;
+    case 'private-sealed':
+      // The owner's word alone, in a workspace not sealed (0938), and only where it changes the setting.
+      if (by !== s.owner) return 'ownersOnly';
+      return s.sealed ? 'other' : op.on === s.privateSealed ? 'alreadyDone' : null;
     case 'owner':
       // The owner gives the role to someone in the workspace.
       if (by !== s.owner) return 'ownersOnly';
@@ -528,13 +534,24 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       // goes from the agreed audience too, and whom it adds waits for a reader's word (Policy.spaceHolds): someone taken
       // out and put back by one who does not read it waits too.
       const agreed = !s.sealed || !had || view(s, '').spaceHolds(op.id, by) ? undefined : (had.agreed ?? had.audience).filter((e) => audience.includes(e));
-      s.spaces.set(op.id, { audience, by: had?.by ?? by, ...(agreed && agreed.join() !== audience.join() ? { agreed } : {}) });
+      // Sealed on its own (0938): once so, for good; made so where the owner's setting says, in a workspace not sealed.
+      const sealed = !s.sealed && (had ? had.sealed === true : s.privateSealed);
+      s.spaces.set(op.id, { audience, by: had?.by ?? by, ...(agreed && agreed.join() !== audience.join() ? { agreed } : {}), ...(sealed ? { sealed: true as const } : {}) });
       return true;
     }
     case 'sealed':
       if (s.sealed) return false;
       s.sealed = true;
       s.unsealed = false;
+      // Every space sealed with it (0938's marks said by the workspace's own now).
+      s.privateSealed = false;
+      for (const [id, x] of s.spaces) if (x.sealed) s.spaces.set(id, { audience: x.audience, by: x.by, ...(x.agreed ? { agreed: x.agreed } : {}) });
+      return true;
+    case 'private-sealed':
+      // On (0938): every space there sealed from now on, and each made after it from its making. Off: those sealed stay so.
+      if (s.sealed || op.on === s.privateSealed) return false;
+      s.privateSealed = op.on;
+      if (op.on) for (const [id, x] of s.spaces) if (!x.sealed) s.spaces.set(id, { ...x, sealed: true });
       return true;
     case 'sealed-refs':
       if (s.sealedRefs || !s.sealed) return false;

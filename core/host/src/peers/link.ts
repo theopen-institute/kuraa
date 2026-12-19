@@ -137,9 +137,11 @@ export const CONTROL = 'kuraa/control/1';
  * settled by checkpoints in the records, the base gone: an older device would judge by its base's order, write to a
  * base no newer device opens, and drop every checkpoint as a record of no known kind, so the two would never agree on
  * the order: MIN_PROTOCOL), and 0915 (the genesis carries its state, no start after it: an older device would drop a
- * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL).
+ * new workspace's genesis as unreadable and judge it as having no policy: MIN_PROTOCOL); 32: 0938 (spaces sealed in a
+ * workspace not sealed, by the owner's `private-sealed` or a genesis saying so: an older device would drop the setting as
+ * unreadable, and a genesis that says it, and send its servers every space plain: SPACES_SEALED_PROTOCOL, there alone).
  */
-export const PROTOCOL = 31;
+export const PROTOCOL = 32;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -176,9 +178,18 @@ export const SEALED_PROTOCOL = 27;
  */
 export const SEALED_REFS_PROTOCOL = 30;
 
-/** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL where on refs, never below MIN_PROTOCOL. */
-export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean): number =>
-  Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);
+/**
+ * The oldest protocol synced in within a workspace not sealed whose spaces are sealed, or may be made so (0938): one that
+ * knows a space sealed on its own. Elsewhere the others still hold.
+ */
+export const SPACES_SEALED_PROTOCOL = 32;
+
+/**
+ * The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL
+ * where on refs, SPACES_SEALED_PROTOCOL where only some of it is sealed (`someSealed`, 0938), never below MIN_PROTOCOL.
+ */
+export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean, someSealed?: boolean): number =>
+  Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : someSealed ? SPACES_SEALED_PROTOCOL : MIN_PROTOCOL);
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

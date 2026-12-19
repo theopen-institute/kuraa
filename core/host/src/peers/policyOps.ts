@@ -79,7 +79,13 @@ export type PolicyOp =
    * Its sealed work carried on refs of its own from now on (0868, *Tried first* 6): the owner's word, in a sealed
    * workspace, that switches it as a start that chose it is; once said, said for good.
    */
-  | { t: 'sealed-refs' };
+  | { t: 'sealed-refs' }
+  /**
+   * Private files sealed (0938): the owner's setting, in a workspace not sealed. On, every space there is sealed for its
+   * readers from then on, and each made after it from its making, so that its servers read none; off, those sealed
+   * stay so, and a space made after it is not.
+   */
+  | { t: 'private-sealed'; on: boolean };
 
 // TRANSITION(0915, until 0.36): the two operations a workspace from before began with, read as the one genesis.
 /**
@@ -104,8 +110,7 @@ export interface GenesisState {
   /** Each group, and its people and groups by role. */
   groups: [string, [string, Role][]][];
   perms: [string, Perm][];
-  /** `agreed`, in a sealed workspace: the audience its readers last agreed to, where it is not the audience itself. */
-  spaces: [string, { audience: string[]; by: string; agreed?: string[] }][];
+  spaces: [string, SpaceEntry][];
   /** Servers' signing keys (0099). */
   servers: string[];
   /** Signing keys dropped (0072), with the commits they signed that still count. */
@@ -132,6 +137,20 @@ export interface GenesisState {
    * only then, while the way is experimental. Only in a sealed workspace.
    */
   sealedRefs?: true;
+  /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
+  privateSealed?: true;
+}
+
+/**
+ * A space as the policy says it: who reads it, and who made it; `agreed`, in a sealed workspace, the audience its
+ * readers last agreed to, where it is not the audience itself (0073, step 2b); `sealed`, in a workspace not sealed, a
+ * space sealed for its readers all the same (0938), never read by the servers.
+ */
+export interface SpaceEntry {
+  audience: string[];
+  by: string;
+  agreed?: string[];
+  sealed?: true;
 }
 
 /** A workspace's first state (0712, step 5; 0915): its owner its one admin, nothing else said yet. */
@@ -144,12 +163,13 @@ export function stateText(s: GenesisState): string {
   const perm = (p: Perm) => ({ ...(p.write ? { write: p.write } : {}), ...(p.read ? { read: p.read } : {}), ...(p.space ? { space: p.space } : {}) });
   const publication = (p: Publication) => ({ id: p.id, path: p.path, space: p.space, version: p.version, kind: p.kind, by: p.by, op: p.op });
   return JSON.stringify({
-    owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by, ...(x.agreed ? { agreed: x.agreed } : {}) }]),
+    owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by, ...(x.agreed ? { agreed: x.agreed } : {}), ...(x.sealed ? { sealed: true } : {}) }]),
     servers: s.servers, dropped: s.dropped, cutoffs: s.cutoffs, takenOut: s.takenOut, publications: s.publications.map(publication), unpublished: s.unpublished,
     ...(s.base ? { base: s.base } : {}),
     ...(s.sealed !== undefined ? { sealed: s.sealed } : {}),
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
+    ...(s.privateSealed ? { privateSealed: true } : {}),
   });
 }
 
@@ -221,6 +241,7 @@ function encodeOp(op: SignedOp): string {
     case 'sealed': return signedText('sealed');
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
     case 'sealed-refs': return signedText('sealed-refs');
+    case 'private-sealed': return signedText('private-sealed', op.on ? 'on' : 'off');
     // TRANSITION(0915, until 0.36): a start from before.
     case 'start': return signedText('start', op.from, stateText(op.state));
   }
@@ -318,7 +339,7 @@ const genesisState = z.object({
   owner: hexKey,
   groups: z.array(z.tuple([group, z.array(z.tuple([who, role])).refine(firstsAscending)])).refine(firstsAscending),
   perms: z.array(z.tuple([z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)), permShape])).refine(firstsAscending),
-  spaces: z.array(z.tuple([spaceId, z.object({ audience: writers({ min: 1 }), by: hexKey, agreed: writers().optional() })])).refine(firstsAscending),
+  spaces: z.array(z.tuple([spaceId, z.object({ audience: writers({ min: 1 }), by: hexKey, agreed: writers().optional(), sealed: z.literal(true).optional() })])).refine(firstsAscending),
   servers: sortedUnique(hexKey),
   dropped: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
   cutoffs: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
@@ -329,9 +350,12 @@ const genesisState = z.object({
   sealed: z.boolean().optional(),
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
+  privateSealed: z.literal(true).optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)
-  .refine((s) => !s.sealedRefs || s.sealed === true);
+  .refine((s) => !s.sealedRefs || s.sealed === true)
+  // A space sealed on its own, and the setting, only where the workspace is not (0938).
+  .refine((s) => s.sealed !== true || (!s.privateSealed && s.spaces.every(([, x]) => !x.sealed)));
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
@@ -365,6 +389,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('sealed') }),
   z.object({ t: z.literal('owner-reads'), on: z.boolean() }),
   z.object({ t: z.literal('sealed-refs') }),
+  z.object({ t: z.literal('private-sealed'), on: z.boolean() }),
 ]);
 
 // TRANSITION(0915, until 0.36): the forms from before (OldOp), as records hold them signed.

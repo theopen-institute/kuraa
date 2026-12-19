@@ -222,6 +222,21 @@ export class PolicyMaking {
   }
 
   /**
+   * Private files sealed (0938): the owner's word, in a workspace not sealed. On, every space is sealed from now on, and
+   * each made after it from its making; off, those sealed stay so, and spaces made after are not.
+   */
+  async privateSealed(on: boolean, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded) throw new Error(NO_POLICY);
+    if (policy.sealed) throw new Error('In a sealed workspace every file is sealed already');
+    if (policy.privateSealed === on) return;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    if (!policy.isOwner(me)) throw new Error('Only the owner says whether private files are sealed');
+    const id = await this.makePolicy({ t: 'private-sealed', on }, key);
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The setting could not be changed');
+  }
+
+  /**
    * Say no, as a reader of a space, to whom its audience proposes (0073, step 5): the audience agreed to said again.
    * Whom someone who did not read it added is taken out again, and nothing is sealed for them.
    */

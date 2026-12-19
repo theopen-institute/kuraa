@@ -72,7 +72,7 @@ export class NodeHistory {
   readonly sealedPacks: SealedPacks;
   /** This device's chains of signed sealed commits, in a workspace that chose them (0868): written beside the pack logs. */
   readonly sealedRefs: SealedRefs;
-  /** How far a copy waiting for its history has come (0926): what its fetches bring, counted while it waits. */
+  /** How far a copy waiting for its history has come (0927): what its fetches bring, counted while it waits. */
   private readonly copied = new CopyProgress();
   private readonly unsetVersionSource: () => void;
   /** Past versions kept as the device's setting says (0756). */
@@ -95,7 +95,7 @@ export class NodeHistory {
    */
   private readonly refsUnsaid = new WeakSet<PeerLink>();
 
-  /** How far a copy waiting for its history has come (0926); null where nothing it fetches has been counted. */
+  /** How far a copy waiting for its history has come (0927); null where nothing it fetches has been counted. */
   copyCount(): CopyCount | null {
     return this.ctx.options().awaitingHistory?.() ? this.copied.count() : null;
   }

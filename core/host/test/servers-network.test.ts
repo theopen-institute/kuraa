@@ -869,7 +869,7 @@ describe('a server in a workspace (0099)', () => {
     const dirB = join(tmp('bee'), 'notes');
     await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee') });
     expect(read(dirB, 'notes.md')).toBeNull();
-    // How far his copy has come (0926), each time more of it came: only his device counts, as only his copy waits.
+    // How far his copy has come (0927), each time more of it came: only his device counts, as only his copy waits.
     const counts: CopyCount[] = [];
     const original = CopyProgress.prototype.got;
     const got = vi.spyOn(CopyProgress.prototype, 'got').mockImplementation(function (this: CopyProgress, id: string, bytes: number) {

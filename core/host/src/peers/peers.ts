@@ -587,7 +587,7 @@ export class Peers {
    * that has it (the trial, 2026-12-18: a phone joining showed an empty workspace and said nothing of why).
    */
   historyWait(): HistoryWait {
-    // How far it has come (0926), whatever it waits for now: what came before a link broke is still here.
+    // How far it has come (0927), whatever it waits for now: what came before a link broke is still here.
     const count = this.node.copyCount();
     const came = count ? { came: count } : {};
     if (this.node.roomShort) return { why: 'room', ...came };

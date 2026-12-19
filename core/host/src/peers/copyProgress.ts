@@ -1,4 +1,4 @@
-// How far a first copy has come (0926): while a copy waits for its history (0846), the bytes of what its fetches bring
+// How far a first copy has come (0927): while a copy waits for its history (0846), the bytes of what its fetches bring
 // of what there is, counted as they come, and when the last came. The sealed chains' fetch (sealedRefs.ts) says each
 // blob it needs by its id and size, those already here as come, so a fetch broken off and taken up again goes on from
 // where it was; the plain fetch of branches (transfer.ts) says its pack as it comes, by the pack's size. Each counted

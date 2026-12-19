@@ -35,7 +35,7 @@
 .sidebar-waiting { flex: none; display: flex; align-items: flex-start; gap: var(--sp-8); margin: var(--sp-4) var(--sp-8) var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--r-6); background: var(--selected); color: var(--text); }
 .sidebar-waiting-turn { flex: none; margin-top: 2px; color: var(--accent, currentColor); animation: sidebar-turn 1.2s linear infinite; }
 .sidebar-waiting-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-/* How far it has come (2.8, 0926): a bar as wide as the band lets it be, what has come of what there is after it. */
+/* How far it has come (2.8, 0927): a bar as wide as the band lets it be, what has come of what there is after it. */
 .sidebar-waiting-progress { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0 var(--sp-2); }
 .sidebar-waiting-bar { flex: 1 1 auto; min-width: 0; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .sidebar-waiting-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s ease-out; }

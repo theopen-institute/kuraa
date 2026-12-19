@@ -790,7 +790,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu .context-status { display: inline-flex; margin-left: var(--sp-6); color: var(--muted); vertical-align: -2px; }
 /* Not ready yet (0562: a workspace opening or copied here): greyed as a disabled item is, its sync icon turning. */
 .context-menu button.pending { opacity: 0.45; }
-/* A first copy's progress (0926): its words muted rather than the row faded, so that its bar reads; the bar under them,
+/* A first copy's progress (0927): its words muted rather than the row faded, so that its bar reads; the bar under them,
    from the words' left, as wide as the row lets it be. */
 .context-menu button.pending.progressing { opacity: 1; color: var(--muted); }
 .context-menu .context-progress { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0 var(--sp-2); padding-left: calc(1em + 4px); color: var(--muted); }

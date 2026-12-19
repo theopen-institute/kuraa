@@ -91,7 +91,7 @@ describe('a hub’s table of workspaces', () => {
     expect(Peers.prototype.historyWait.call(asked)).toEqual({ why: 'policy', from: ['Ada’s Mac'] });
     expect(why({ anyConnected: true })).toEqual({ why: 'arriving' });
     expect(why({})).toEqual({ why: 'devices' });
-    // How far it has come (0926), whatever it waits for: what came before is still here.
+    // How far it has come (0927), whatever it waits for: what came before is still here.
     const came = { came: 120, of: 480, quiet: 0 };
     expect(why({ anyConnected: true, came })).toEqual({ why: 'arriving', came });
     expect(why({ came })).toEqual({ why: 'devices', came });

@@ -29,7 +29,7 @@ export interface SyncHost {
   readonly git: Repository;
   /** The signature this host's merges are made with. */
   readonly mergeSignature: string;
-  /** A copy still waiting for its history (0846: host.ts), whose fetches are counted meanwhile (0926). */
+  /** A copy still waiting for its history (0846: host.ts), whose fetches are counted meanwhile (0927). */
   readonly awaitingHistory?: boolean;
   /** How long work left to the device that merges it waits for its merge (0866: HostTimings.mergerStallMs). */
   readonly timings?: { readonly mergerStallMs?: number };

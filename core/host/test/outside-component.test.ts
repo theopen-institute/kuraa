@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
-import { withKitsBuilt } from '../../../dev/tests/kits-built.js';
+import { packKits } from '../../../dev/scripts/kits.mjs';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
@@ -33,10 +33,7 @@ beforeAll(() => {
   // the same time outlasted a busy runner's five minutes.
   const packs = join(work, 'packs');
   mkdirSync(packs);
-  withKitsBuilt(() => {
-    execFileSync('pnpm', [...CONTRACTS.flatMap((kit) => ['--filter', `@kuraa-writer/${kit}`]), 'build'], { cwd: ROOT, stdio: 'pipe' });
-    for (const kit of CONTRACTS) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: packageDir(kit), stdio: 'pipe' });
-  });
+  packKits(packs, { only: CONTRACTS });
   // What a third party would have installed: the contracts from their tarballs, and ProseMirror (their peer).
   const modules = join(work, 'node_modules');
   mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });

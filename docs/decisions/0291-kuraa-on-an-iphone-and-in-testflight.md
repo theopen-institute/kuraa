@@ -5,7 +5,7 @@ area: apps
 # 0291 · Kuraa on an iPhone, and in TestFlight
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0360](0360-every-transport-let-go-in-the-background.md) and [0943](0943-the-page-reconnects-as-it-comes-back.md).
+> Changed by [0360](0360-every-transport-let-go-in-the-background.md), [0943](0943-the-page-reconnects-as-it-comes-back.md) and [0944](0944-components-released-on-their-own.md).
 <!-- /made -->
 
 [0275](0275-kuraa-on-ios-a-first-app.md)'s app, taken from the Simulator to an iPhone and to App Store Connect: what

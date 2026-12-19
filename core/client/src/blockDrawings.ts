@@ -23,6 +23,8 @@ const changed = new Set<() => void>();
 
 /** The component that gave each renderer, by the renderer's id; none for the shell's. */
 const givenBy = new Map<string, string>();
+/** The page's own components whose renderers a newer version's replaced (0944 §4): once each. */
+const replacedFrom = new Set<string>();
 
 /** The renderers the page has: its shell's, then components'. */
 export const blockRenderers = (): readonly BlockRenderer[] => renderers;
@@ -33,8 +35,13 @@ export const blockRendererFrom = (id: string): string | null => givenBy.get(id) 
  * A component's renderer (or the shell's: `from` null; a component's version is checked, by its manifest, before its
  * module is loaded, 0403); one claiming a language another has claimed already is left out, saying so: the first keeps it.
  */
-export function addBlockRenderer(r: BlockRenderer, from: string | null): void {
+export function addBlockRenderer(r: BlockRenderer, from: string | null, o: { replaces?: boolean } = {}): void {
   const whose = from === null ? 'the shell' : `the component ${from}`;
+  // A newer version of one of the page's own components, from the catalogue (0944 §4): in place of the one built in, its own.
+  if (o.replaces && from !== null && !replacedFrom.has(from)) {
+    replacedFrom.add(from);
+    for (let i = renderers.length - 1; i >= 0; i--) if (givenBy.get(renderers[i]!.id) === from) renderers.splice(i, 1);
+  }
   if (renderers.some((x) => x.id === r.id)) return;
   const taken = r.languages.filter((l) => renderers.some((x) => x.languages.includes(l)));
   if (taken.length) console.warn(`[kuraa] ${whose}'s block renderer ${r.id} claims ${taken.join(', ')}, which another draws already: not for those`);

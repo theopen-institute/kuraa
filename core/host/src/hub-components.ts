@@ -14,7 +14,13 @@ import { runProviders, type RunProviders } from './run-providers.js';
 import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
-import type { ComponentUpdate } from '@kuraa-writer/core-routes';
+import type { CatalogueStanding, ComponentUpdate } from '@kuraa-writer/core-routes';
+import { offeredFor } from './catalogue.js';
+import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld } from './catalogue-store.js';
+import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from './catalogue-fetched.js';
+import { carriedOf } from './catalogue-start.js';
+import compare from 'semver/functions/compare.js';
+import valid from 'semver/functions/valid.js';
 import { fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource } from './component-sources.js';
 import type { Login } from './repository.js';
 
@@ -26,7 +32,7 @@ const ZIP_MOST_SENT = 48 * 1024 * 1024;
 /** What a hub's components are given of it. */
 export interface HubComponentsPort {
   /** The hub's options: their `hosts` changed as components are added or loaded again. */
-  readonly o: Pick<HubOptions, 'hosts' | 'componentsDir' | 'withoutComponents'>;
+  readonly o: Pick<HubOptions, 'hosts' | 'componentsDir' | 'withoutComponents' | 'fromCatalogue'>;
   /** The hub's turn: adding and removing, one at a time. */
   readonly serial: SerialQueue;
   /** Only the owner (0047), else 403. */
@@ -87,6 +93,8 @@ export class HubComponents {
    * it cannot be read.
    */
   async loadComponents(): Promise<RunProviders | null> {
+    // The catalogue read meanwhile (0944), at most once a day, so that Settings has it without waiting for it.
+    this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
     try {
       const c = runProviders(this.p.o.hosts?.features, this.p.o.hosts?.manifests, { on: (id) => this.p.runsHere(id) });
       this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
@@ -221,6 +229,105 @@ export class HubComponents {
   /** Each repository looked at (0925 §5): when, and what it had. */
   private checks = new Map<string, { at: number; update: ComponentUpdate | null }>();
 
+  /** Kuraa's catalogue (0944 §2), as last read: kept in the Components folder, fetched at most once a day. */
+  private catalogue: CatalogueHeld = { read: null, fetched: null, problem: null };
+  private catalogueRead = false;
+
+  /**
+   * The catalogue read (0944 §4): the one kept here the first time, then fetched where `force`, or not fetched for a day.
+   * None where the host has no Components folder or was started without components (a phone's, until 0944 §9).
+   */
+  readCatalogue(force = false): Promise<void> {
+    // One reading at a time: one asked for meanwhile waits for it, then reads again only where it is forced.
+    const before = this.reading ?? Promise.resolve();
+    const next: Promise<void> = before.catch(() => undefined).then(() => this.readCatalogueNow(force)).finally(() => {
+      if (this.reading === next) this.reading = null;
+    });
+    this.reading = next;
+    return next;
+  }
+  private reading: Promise<void> | null = null;
+
+  private async readCatalogueNow(force: boolean): Promise<void> {
+    const dir = this.p.o.componentsDir;
+    if (!dir || this.p.o.withoutComponents) return;
+    if (!this.catalogueRead) {
+      this.catalogueRead = true;
+      this.catalogue = { ...this.catalogue, read: await storedCatalogue(dir) };
+      this.bad = await badVersions(dir);
+    }
+    if (!force && this.catalogue.fetched !== null && Date.now() - this.catalogue.fetched < CATALOGUE_FOR_MS) return;
+    const r = await fetchCatalogue(dir);
+    this.catalogue = { read: r.read, fetched: Date.now(), problem: r.problem };
+    if (r.problem) this.p.log(`components: the catalogue: ${r.problem}`);
+    // Its newer versions of Kuraa's own fetched in the background (step 4), not waited for by whoever asked for it.
+    if (!this.fetchingOwn) this.fetchingOwn = this.fetchOwn(dir).catch((e: unknown) => this.p.log(`components: fetching from the catalogue: ${(e as Error).message}`)).finally(() => (this.fetchingOwn = null));
+  }
+
+  /** The fetching of Kuraa's own components' newer versions, while it goes on. */
+  private fetchingOwn: Promise<void> | null = null;
+  /** Why a version of a component could not be fetched, by its id, until it is. */
+  private fetchProblems = new Map<string, string>();
+  /** The versions fetched and waiting for the host to start again (0944 §5), by component. */
+  private ready = new Map<string, string>();
+
+  /**
+   * Each of Kuraa's own components the catalogue offers a newer version of (§4), where this host may run it and it is
+   * not fetched yet: fetched, checked, kept; then those no longer needed taken away. Nothing new by an expired catalogue.
+   */
+  async fetchOwn(dir: string, f?: typeof fetch): Promise<void> {
+    const read = this.catalogue.read;
+    if (!read || read.expired) return;
+    const inUse = carriedOf(this.p.o.hosts ?? {});
+    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node')) {
+      try {
+        await fetchVersion(dir, id, version, f);
+        this.fetchProblems.delete(id);
+        this.p.log(`components: fetched ${id} ${version.version} from the catalogue, in use once the host starts again`);
+      } catch (e) {
+        this.fetchProblems.set(id, (e as Error).message);
+        this.p.log(`components: could not fetch ${id} ${version.version}: ${(e as Error).message}`);
+      }
+    }
+    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node'))].map(([id, v]) => [id, v.version]));
+    const keep = new Map<string, string[]>([...(this.p.o.fromCatalogue ?? [])].map(([id, r]) => [id, [r.version]]));
+    for (const [id, v] of this.ready) keep.set(id, [...(keep.get(id) ?? []), v]);
+    await pruneFetched(dir, keep);
+    this.bad = await badVersions(dir);
+  }
+
+  /** The versions that failed their trial here (§4), by component, as last read. */
+  private bad = new Map<string, Map<string, string>>();
+
+  /**
+   * How the host stands with the catalogue, for Settings (0944): each component here (Kuraa's own, carried, or one in
+   * the Components folder) with a newer version listed, offered where this host may run it, else the newest's problem.
+   */
+  catalogueStanding(): CatalogueStanding | null {
+    if (!this.p.o.componentsDir || this.p.o.withoutComponents) return null;
+    const { read, fetched, problem } = this.catalogue;
+    const here = new Map<string, string>();
+    for (const m of (this.p.o.hosts?.manifests ?? []) as { id?: unknown; version?: unknown }[]) {
+      if (typeof m.id === 'string' && typeof m.version === 'string') here.set(m.id, m.version);
+    }
+    for (const c of this.p.o.hosts?.components ?? []) if (c.id && c.version && !c.removed) here.set(c.id, c.version);
+    return {
+      serial: read?.catalogue.serial ?? null,
+      fetched,
+      expired: read?.expired ?? false,
+      problem,
+      offered: read ? offeredFor(read.catalogue, here, 'node') : {},
+      inUse: Object.fromEntries(this.p.o.fromCatalogue ?? []),
+      ready: Object.fromEntries(this.ready),
+      unfetched: Object.fromEntries(this.fetchProblems),
+      // Those newer than the version in use: one older was passed by another since.
+      failed: Object.fromEntries([...this.bad].flatMap(([id, m]) => {
+        const newer = [...m].filter(([v]) => valid(v) && (!valid(here.get(id) ?? '') || compare(v, here.get(id)!) > 0)).sort(([a], [b]) => compare(a, b));
+        return newer.length ? [[id, Object.fromEntries(newer)]] : [];
+      })),
+    };
+  }
+
   /**
    * The components from repositories looked at for a newer commit on their branch (0925 §5): `force`, each now; else
    * those not looked at for ten minutes. A newer commit is offered where its manifest is sound, its id the same and its
@@ -228,6 +335,7 @@ export class HubComponents {
    */
   async checkUpdates(force = false): Promise<SettingsView> {
     this.p.mayOwn();
+    await this.readCatalogue(force);
     const dir = this.p.o.componentsDir;
     if (dir) {
       for (const c of this.p.o.hosts?.components ?? []) {
@@ -375,7 +483,7 @@ export class HubComponents {
       const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
       const without = {
         ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), exportStyles: less(hosts.exportStyles, before?.exportStyles), clients: less(hosts.clients, before?.clients),
-        components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
+        components: less(hosts.components, before?.components), manifests: less(hosts.manifests, before?.manifests), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
       };
       // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
       const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });

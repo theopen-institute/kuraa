@@ -43,7 +43,7 @@ const AGAIN_MS = 3_000;
 export interface TransferContext {
   git(): Repository;
   /**
-   * A copy waiting for its history (0846): what a fetch from this device brings counted (0925); null while none waits,
+   * A copy waiting for its history (0846): what a fetch from this device brings counted (0926); null while none waits,
    * and for a device that offers none of the history in the clear (a sealed workspace's server).
    */
   progress?(device: string): CopyProgress | null;
@@ -328,7 +328,7 @@ export class GitTransfer {
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();
-  /** The packs counted for a copy waiting for its history (0925), each fetch's by a number of its own. */
+  /** The packs counted for a copy waiting for its history (0926), each fetch's by a number of its own. */
   private packsCounted = 0;
   /** The disk was found all but full at the last fetch: said once, until there is room again. */
   private lowOnSpace = false;
@@ -452,7 +452,7 @@ export class GitTransfer {
     }
     // A device that lets past versions go asks for them left out (0769), where a whole copy can be reached to ask of them.
     const copies = this.ctx.fullHistory?.() === false ? this.versionSource() : null;
-    // A copy waiting for its history (0925): the pack counted as it comes, where it may bring the history (branches or
+    // A copy waiting for its history (0926): the pack counted as it comes, where it may bring the history (branches or
     // spaces, not device data); a pack asked again comes whole again, what came of the last not kept.
     const history = refspecs.some((r) => r.includes('refs/heads/') || r.includes(SPACES));
     const counted = history ? this.ctx.progress?.(link.key) ?? null : null;

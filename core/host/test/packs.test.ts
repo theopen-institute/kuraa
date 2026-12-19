@@ -279,7 +279,7 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
       });
 
-      it('says how much of the pack has come of its size, from none to all of it (0925)', async () => {
+      it('says how much of the pack has come of its size, from none to all of it (0926)', async () => {
         const a = repo();
         commitFile(a, 'notes.md', 'x'.repeat(200_000));
         const b = repo();

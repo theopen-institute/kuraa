@@ -159,7 +159,7 @@ history comes as soon as one of its computers is online, after a restart too. Un
 other devices online with Kuraa open (named, where the app knows which), room on this device's disk, or its history
 coming in. As it comes, a bar there shows how much has come of what there is ("120 of 480 MB"), and where nothing
 has come for half a minute or more while connected, it says so; it carries on by itself
-([0925](../decisions/0925-a-first-copy-shows-how-far-it-has-come.md)). Nothing can be written in it meanwhile, so that nothing written there starts apart from the workspace. A copy an older Kuraa left that way, written in, is mended as it updates: what was written in it is carried
+([0926](../decisions/0926-a-first-copy-shows-how-far-it-has-come.md)). Nothing can be written in it meanwhile, so that nothing written there starts apart from the workspace. A copy an older Kuraa left that way, written in, is mended as it updates: what was written in it is carried
 onto the workspace's history, a document of the same name kept beside the workspace's
 ([0846](../decisions/0846-a-copy-holds-the-workspaces-history.md)).
 

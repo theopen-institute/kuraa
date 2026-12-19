@@ -358,7 +358,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     for (const w of [a, b, fresh]) w.refs.close();
   });
 
-  it('count a first copy as it comes, by the sizes its trees say, large files too; taken up, from what is here already (0925)', async () => {
+  it('count a first copy as it comes, by the sizes its trees say, large files too; taken up, from what is here already (0926)', async () => {
     const a = workspace();
     const counting = { value: new CopyProgress() as CopyProgress | null };
     const b = workspace(OTHER, { progress: counting });

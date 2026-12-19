@@ -69,7 +69,7 @@ export interface ContextItem {
    */
   pending?: boolean;
   /**
-   * How far what it is has come (0925: a workspace's first copy, waiting for its history): a thin bar under its words,
+   * How far what it is has come (0926: a workspace's first copy, waiting for its history): a thin bar under its words,
    * the part here of 0 to 1, with how much in words ("120 of 480 MB").
    */
   progress?: { part: number; words: string; testid?: string };

@@ -22,7 +22,7 @@
 //   serving:  { refs: { <space>/<device>: commit }, objects: [{ type, size }], sizes: { blob: size } }, then the bytes
 //             of each object, one after another: the commits its chains have that those do not reach, and their trees,
 //             which are small; `sizes`, the size of each blob those commits name, for a first copy to say how far it
-//             has come (0925; not said by a release before, nor past SIZES_MOST blobs)
+//             has come (0926; not said by a release before, nor past SIZES_MOST blobs)
 //   asking:   { blobs: [id…] }, as many times as it needs; then { done: true }
 //   serving:  { sizes: [size | null] }, then the bytes of each it gives: the first of those asked, in order, until
 //             they come to a part (8 MiB), the rest asked again; only blobs of the commits it sent
@@ -95,7 +95,7 @@ export const SEALED_VERSION = 'sealed=1';
  * and says the sizes of those it gave: a link that breaks loses no more than a part, and small ones come many a round.
  */
 export const BLOBS_ASKED = 256;
-/** The most blobs whose sizes are said with the commits (0925): past it, none are (a frame is 4 MiB at most). */
+/** The most blobs whose sizes are said with the commits (0926): past it, none are (a frame is 4 MiB at most). */
 const SIZES_MOST = 40_000;
 /** The most chains' tips a device says it has. */
 const MAX_HAVES = 1024;
@@ -139,7 +139,7 @@ export interface SealedRefsContext {
   wholeLeast?(): number;
   /** Another device's chains taken here (a server says so with its health, 0849). */
   taken?(): void;
-  /** A copy waiting for its history (0846): what a fetch brings counted (0925); null while none waits. */
+  /** A copy waiting for its history (0846): what a fetch brings counted (0926); null while none waits. */
   progress?(): CopyProgress | null;
   /** Whether this device's person reads a space now: its chains are read here (step 4). */
   readsHere(space: string): boolean;
@@ -248,7 +248,7 @@ export function sealedBytes(epoch: { epoch: string; key: EpochKey }, place: Buff
   return Buffer.concat([name, nonce, tag, body]);
 }
 
-/** The blobs' sizes a serving device said (0925), each a whole number of bytes no larger than a part; null where none. */
+/** The blobs' sizes a serving device said (0926), each a whole number of bytes no larger than a part; null where none. */
 function sizesOf(v: unknown): Map<string, number> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const out = new Map<string, number>();
@@ -633,7 +633,7 @@ export class SealedRefs {
       for (const h of asked) if (!gone.has(h) && (tips.includes(h) || (tips.length && (await sealed.mergeBases(h, tips)).includes(h)))) counted.push(h);
       const objects: { type: 'commit' | 'tree'; data: Buffer }[] = [];
       const blobs = new Set<string>();
-      // Each blob's size, said with the commits (0925): a git tree names its blobs but not their sizes, and the asking
+      // Each blob's size, said with the commits (0926): a git tree names its blobs but not their sizes, and the asking
       // device has none of them yet.
       const sizes: Record<string, number> = {};
       for (const { oid } of tips.length ? await sealed.walk(tips, counted) : []) {
@@ -772,7 +772,7 @@ export class SealedRefs {
         else wanted.push({ space: m[1]!, device: m[2]!, oid });
       }
       // The blobs their new commits name that are not here, a few at a time, each kept as it comes. While a copy waits
-      // for its history (0925), each counted by its size as the other device said it, those here already as come: a
+      // for its history (0926), each counted by its size as the other device said it, those here already as come: a
       // fetch broken off and taken up again goes on from where it was. Not where it said none (a release before).
       const sizes = sizesOf(said.sizes);
       const counted = sizes ? this.ctx.progress?.() ?? null : null;

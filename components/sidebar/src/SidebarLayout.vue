@@ -439,7 +439,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
       </div>
       <!-- The workspace not all here yet (a copy waiting for its history, 0846): said plainly under its name, with what it
            waits for, until it has come (shell.surfaces 2.7); how far it has come, a bar with its words, where that is
-           known (2.8, 0925). -->
+           known (2.8, 0926). -->
       <div v-if="workspace.open && connection.waiting" class="sidebar-waiting" role="status" data-testid="workspace-waiting">
         <svg class="sidebar-waiting-turn" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         <span class="sidebar-waiting-words">

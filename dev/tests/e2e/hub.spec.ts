@@ -558,7 +558,7 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
   }
 });
 
-test('a first copy waiting for its history shows how far it has come, from none to all, and says when nothing has come for a while (0925)', async ({ page }) => {
+test('a first copy waiting for its history shows how far it has come, from none to all, and says when nothing has come for a while (0926)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-copied-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   const add = await fetch(`${hub.url}/hub/api/workspaces`, {

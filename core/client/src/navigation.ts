@@ -268,12 +268,12 @@ export function syncLines(link: WorkspaceLink): string[] {
   return [...lines, ...link.trouble];
 }
 
-/** How long nothing has come, connected, before a copy waiting for its history says so (0925). */
+/** How long nothing has come, connected, before a copy waiting for its history says so (0926). */
 export const STALLED_MS = 30_000;
 
 /**
  * A copy still waiting for its history (0846), in a heading and a line: what it waits for, as its host said; and how far
- * it has come, where its host counted it (0925), as a bar with its words. Connected, the line says that nothing has
+ * it has come, where its host counted it (0926), as a bar with its words. Connected, the line says that nothing has
  * come for a while where nothing has (STALLED_MS); all of it here, that it is being opened.
  */
 export function waitingWords(waits: HistoryWait | undefined): NonNullable<ConnectionInfo['waiting']> {

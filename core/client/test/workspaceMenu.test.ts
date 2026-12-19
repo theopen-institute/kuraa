@@ -81,7 +81,7 @@ describe('the workspaces menu', () => {
     expect(connectionInfo(null, false, link)).not.toHaveProperty('waiting');
   });
 
-  it('shows how far a first copy has come, a bar with its words, and says when nothing has come for a while (0925)', () => {
+  it('shows how far a first copy has come, a bar with its words, and says when nothing has come for a while (0926)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
     const MB = 1024 ** 2;
     const row = (waits: HubWorkspace['waits']) => workspaceMenuItems({

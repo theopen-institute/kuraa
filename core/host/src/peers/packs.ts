@@ -388,7 +388,7 @@ export interface PackFetch {
   idleMs?: number;
   /** How it goes, said as it goes. */
   onProgress?(said: string): void;
-  /** How much of the pack has come, of its size, in bytes: said as it starts and as it goes (0925). */
+  /** How much of the pack has come, of its size, in bytes: said as it starts and as it goes (0926). */
   onBytes?(got: number, size: number): void;
   /** No delta of a version this device has (0756: asked again where it let go of the one a thin pack named). */
   thin?: false;

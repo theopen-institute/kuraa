@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0846]
 ---
-# 0925 · A first copy shows how far it has come
+# 0926 · A first copy shows how far it has come
 
 **Status: asked by the owner (2026-12-19); built.** Copying App Testing (sealed refs, 0868) to the iPhone from a
 server, the app said only *Still being copied*, with nothing to show that anything was happening: worst for a large

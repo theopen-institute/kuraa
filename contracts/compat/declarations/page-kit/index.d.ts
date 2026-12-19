@@ -3041,7 +3041,7 @@ interface ConnectionInfo {
         heading: string;
         line: string;
         /**
-         * How far it has come (0925), where that is known: the part of it here, 0 to 1, and in words ("120 of 480 MB"),
+         * How far it has come (0926), where that is known: the part of it here, 0 to 1, and in words ("120 of 480 MB"),
          * drawn as a bar with its words under the heading. The line then says what it waits for, or that nothing has come
          * for a while.
          * @since shell.surfaces 2.8

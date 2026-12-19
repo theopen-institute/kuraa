@@ -31,7 +31,7 @@ export interface HistoryWait {
   /** For `policy`: the devices whose being online would bring it, by name. */
   from?: string[];
   /**
-   * How far it has come (0925), where its fetches have said what there is: bytes come of bytes there are (the sealed
+   * How far it has come (0926), where its fetches have said what there is: bytes come of bytes there are (the sealed
    * chains' parts and large files, or a branch's pack), and for how long nothing has come, in ms.
    */
   came?: { came: number; of: number; quiet: number };

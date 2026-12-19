@@ -67,7 +67,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       // Being copied here, not ready yet (0562): greyed, its step said by a turning sync icon when pointed at. A copy
       // waiting for its history (0846) the same, saying what it waits for. Not one merely opening, as the host starts
       // (0917): it is here, its name kept, and chosen before it has opened it says so in its place ("Opening…").
-      // How far it has come, where its host counted it (0925): a bar under its name, with its words.
+      // How far it has come, where its host counted it (0926): a bar under its name, with its words.
       const waiting = !w.error && !w.copy && w.awaiting ? waitingWords(w.waits) : null;
       const pending = !w.error && w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied))
         : waiting ? [waiting.heading, waiting.bar?.words, waiting.line].filter(Boolean).join('. ')

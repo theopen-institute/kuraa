@@ -6,7 +6,7 @@ changes: [0518, 0757]
 # 0846 · A copy holds the workspace's history, or waits for it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) and [0925](0925-a-first-copy-shows-how-far-it-has-come.md).
+> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) and [0926](0926-a-first-copy-shows-how-far-it-has-come.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-16); built.** Shown a member let into a sealed workspace whose copy was called
@@ -74,7 +74,7 @@ says which history is the workspace's.
   a first copy from a server, of a large workspace above all, says only that its history is coming; it should show how
   far it is, a bar with what has come of what there is (the chains' blobs and large files counted, as the fetch knows
   them), in the band under the sidebar's bar and on the workspace's row in the menu (`ConnectionInfo.waiting`).
-  *Done in [0925](0925-a-first-copy-shows-how-far-it-has-come.md).*
+  *Done in [0926](0926-a-first-copy-shows-how-far-it-has-come.md).*
 - **Health says it.** A device whose history is the workspace's, waiting on another that began one of its own, says so
   in its log alone: the workspace's Health (0744) could say *not in step with that device: no history in common*, with
   what to do where that device is on an older Kuraa.

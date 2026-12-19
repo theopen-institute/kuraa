@@ -1,9 +1,9 @@
-// How far a first copy has come (0925): what its fetches bring of what there is, each thing counted once by its id,
+// How far a first copy has come (0926): what its fetches bring of what there is, each thing counted once by its id,
 // however many devices it comes from, and for how long nothing has come.
 import { describe, expect, it } from 'vitest';
 import { CopyProgress } from '../src/peers/copyProgress.js';
 
-describe('a first copy counted as it comes (0925)', () => {
+describe('a first copy counted as it comes (0926)', () => {
   it('count what is here of what there is, each once, and how long nothing has come', () => {
     let now = 1_000;
     const p = new CopyProgress(() => now);

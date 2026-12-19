@@ -132,7 +132,7 @@ export class PeerNode {
     return this.history.transfer.roomShort;
   }
 
-  /** How far a copy waiting for its history has come (0925: copyProgress.ts); null where nothing is counted. */
+  /** How far a copy waiting for its history has come (0926: copyProgress.ts); null where nothing is counted. */
   copyCount(): CopyCount | null {
     return this.history.copyCount();
   }

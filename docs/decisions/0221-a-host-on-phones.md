@@ -4,6 +4,10 @@ area: apps
 ---
 # 0221 · A host on phones
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0944](0944-components-released-on-their-own.md).
+<!-- /made -->
+
 **Status: proposed.** Nothing built. A path to Kuraa on iOS, then Android, as a host of its own: the
 steps that make Kuraa better on every platform first, then the phone.
 

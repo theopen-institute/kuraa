@@ -37,7 +37,7 @@ export default defineConfig({
     // http://kuraa:<token>@127.0.0.1:<port>/git`) would keep the token in the credential helper the system's git names
     // (Homebrew's and Apple's: osxkeychain), one item per test host, thousands of them. An empty helper empties the
     // list, for every git the tests start; a test naming its own git settings replaces this, and names no helper.
-    env: { KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json'), GIT_CONFIG_PARAMETERS: "'credential.helper='" },
+    env: { KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json'), GIT_CONFIG_PARAMETERS: "'credential.helper='", KURAA_CATALOGUE_URL: 'off' },
     projects: [
       { extends: true, test: { name: 'unit', include: TESTS, exclude: [...configDefaults.exclude, ...integration, ...builds] } },
       { extends: true, test: { name: 'integration', include: integration } },

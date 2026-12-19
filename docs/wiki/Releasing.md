@@ -133,7 +133,29 @@ checkpoints the chain holds and how many records wait to be placed. A difference
 is one the release means, said in its notes, or a bug. A server's or a phone's workspace: copy its `config` and
 `kuraa/records.json` into a folder of their own, and name the folder.
 
+**A component on its own** ([0944](../decisions/0944-components-released-on-their-own.md)). A component of Kuraa's
+own can go out between the app's releases. Its version is set in its `package.json` with the change that needs it, and
+merged as any change is; once `main` is pushed and CI has passed on it, `pnpm component-release <id>` pushes the tag
+`component/<id>@<version>` (refused where that version is out already, or CI has not passed: `--untested` releases all
+the same). The workflow *Component* builds it there, puts its zip on GitHub Pages
+(`https://theopen-institute.github.io/kuraa/components/`) and the next catalogue beside it, signed. Each week it signs
+the catalogue again, so that it does not lapse; a version is withdrawn with
+`gh workflow run component.yml -f withdraw="<id> <version>"`. The app's next release carries the new version anyway.
+A desktop app reads the catalogue once a day, downloads the newer version in the background, and runs it from its next
+start (Your components' *Restart* starts it at once); a version that cannot be loaded there, or whose host stops within
+its first minute, goes back to the one before on that computer, and its page in Settings › Components says so.
+`pnpm component-release <id> --dry` builds its zip here, and says its entry, without releasing it.
+
 **Setting up the repository, once:**
+
+- **For components on their own:** `pnpm component-release --new-key` makes the catalogue key (its secret half in
+  `~/.tauri/kuraa-catalogue.key`: keep a copy where the updater's key is kept) and says its public half, for
+  `CATALOGUE_KEYS` in `core/host/src/catalogue.ts`; **Settings › Environments › New environment** `catalogue`, its
+  deployments limited to the branch `main` and the tags `component/*`, with the secret `CATALOGUE_SIGNING_KEY` (`gh
+  secret set CATALOGUE_SIGNING_KEY --env catalogue < ~/.tauri/kuraa-catalogue.key`); **Settings › Pages**: deploy from
+  the branch `gh-pages`; and the tag ruleset *Component releases*: `component/*` tags made, moved or deleted by the
+  repository's admins alone. All done 2026-12-19. A host fetches the catalogue from `KURAA_CATALOGUE_URL` where it is
+  set (`off`: not at all, as in the tests).
 
 - **Settings › Environments › New environment** `release`, its deployment tags limited to `v*`
   (add yourself as a required reviewer to approve each release before it is built). Its secrets

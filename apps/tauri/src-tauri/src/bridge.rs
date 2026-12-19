@@ -221,6 +221,15 @@ pub fn restart_app(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
+/// The host started again, the window kept (0944 §5): components updated or removed put in place. Answers once its hub
+/// has started again.
+#[tauri::command]
+pub async fn restart_host(app: AppHandle, webview: Webview) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    let shell = app.state::<Shared>().inner().clone();
+    shell.restart_host(&app).await
+}
+
 /// A misspelled word's suggestions (perhaps none), or None if it is spelled right: the system's spell checker.
 #[tauri::command]
 pub async fn spelling(app: AppHandle, webview: Webview, word: String) -> Result<Option<Vec<String>>, String> {

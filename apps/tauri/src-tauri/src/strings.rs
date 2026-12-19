@@ -84,4 +84,6 @@ pub mod errors {
     pub const HOST_STOPPED: &str = "Kuraa stopped unexpectedly";
     pub const HOST_STOPPED_DETAIL: &str = "Your work is saved. Open Kuraa again. Help › Show Log File says why.";
     pub const SAVE: &str = "Could not save the file";
+    pub const QUITTING: &str = "Kuraa is quitting.";
+    pub const RESTARTING_HOST: &str = "Kuraa is starting again already.";
 }

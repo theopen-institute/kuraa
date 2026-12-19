@@ -23,6 +23,7 @@
     "schemas": "tsx dev/scripts/json-schemas.ts",
     "compat": "tsx dev/scripts/compat.ts",
     "kits": "node dev/scripts/kits.mjs",
+    "component-release": "tsx dev/scripts/component-release.ts",
     "try": "tsx dev/scripts/try.ts",
     "edge": "node dev/scripts/edge.mjs",
     "edge:ios": "node dev/scripts/edge-ios.mjs",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@napi-rs/keyring": "^2.1.2",
+    "@noble/curves": "^2.4.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
@@ -46,6 +48,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-vue": "^10.12.1",
     "fast-check": "^4.10.2",
+    "fflate": "^0.8.3",
     "hyperdht": "^6.36.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-transform": "^1.12.5",

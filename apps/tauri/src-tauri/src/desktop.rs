@@ -63,7 +63,7 @@ fn may_restart(restarts: &mut Vec<Instant>, now: Instant) -> bool {
 
 /// Start the hub's process, and what it shows first once it has (--open, --join, or your workspaces); `again`, after
 /// it stopped of itself (0827): its hub started again, and nothing shown that is not shown already.
-fn start_host(app: &AppHandle, again: bool) -> Result<(), String> {
+pub(crate) fn start_host(app: &AppHandle, again: bool) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     // The code the app carries, or code downloaded since for this shell (decision 0145).
     let running = code::running(app);
@@ -594,6 +594,7 @@ pub fn run() {
             bridge::update_anyway,
             bridge::restart_to_update,
             bridge::restart_app,
+            bridge::restart_host,
             bridge::spelling,
             bridge::learn_word,
             bridge::menu_bar_set,

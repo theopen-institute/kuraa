@@ -8,6 +8,7 @@ import { isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit
 import { isPage, type Page } from '@kuraa-writer/page-kit';
 import { servicesByName } from '@kuraa-writer/feature-kit';
 import { addBlockRenderer } from './blockDrawings.js';
+import { markReplacing } from './formats.js';
 import type { HostApi } from './api.js';
 import { pageFeatures, type RunningFeature } from './features.js';
 import { PAGE_SERVED, pageAsServed, unservedOnPage } from './pointsServed.js';
@@ -31,6 +32,11 @@ export function useComponentClients(o: ComponentClientsOptions) {
    * import what the page shares (its import map). The app's own, built into the page, come first where both have an id.
    */
   const loaded = shallowRef<Record<string, Page>>({});
+  /**
+   * Those of a newer version of one of the app's own components (0944 §4: a component of Kuraa's own id, which the host
+   * lists only where it runs a version from the catalogue in place of the one carried): in place of the app's.
+   */
+  const loadedOwn = shallowRef<Record<string, Page>>({});
   /** The page modules loaded, or being loaded now: one that failed to load is taken off, to be tried again. */
   const tried = new Set<string>();
   /** Asking again for the page parts after the host did not list them or one did not load: as `load`'s (0189). */
@@ -38,7 +44,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
   let clientsRetry: ReturnType<typeof setTimeout> | undefined;
   // Each page part run as a record of 5.0's shape (0417 §3: its contributions, services and styles while it runs).
   const asFeature = pageFeatures();
-  const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
+  const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients(), ...loadedOwn.value }).map(([id, page]) => [id, asFeature(page)]));
   async function loadClients(at: HostApi): Promise<void> {
     clearTimeout(clientsRetry);
     let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
@@ -51,6 +57,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
       list = [];
     }
     const add: Record<string, Page> = {};
+    const addOwn: Record<string, Page> = {};
     const formats: Format[] = [];
     for (const { id, url, requires, uses } of list) {
       const href = new URL(url, at.baseUrl).href;
@@ -70,6 +77,8 @@ export function useComponentClients(o: ComponentClientsOptions) {
       try {
         const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
         const given = mod.default ?? mod;
+        // Kuraa's own id (no dot; one from elsewhere has its publisher's): a newer version, from the catalogue, of one built in.
+        const own = !id.includes('.');
         for (const f of Array.isArray(given) ? given : [given]) {
           if (isPage(f) && requires && !requires['kuraa.page']) {
             // Its manifest says its page part brings block renderers alone (0475): a page part it gives is not used.
@@ -77,10 +86,14 @@ export function useComponentClients(o: ComponentClientsOptions) {
           } else if (isPage(f)) {
             // A feature's page part (0417 §3: definePage).
             // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.
-            add[f.id] = pageAsServed(f, { requires, uses });
+            (own ? addOwn : add)[f.id] = pageAsServed(f, { requires, uses });
           } else if (isBlockRenderer(f)) {
             // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
-            addBlockRenderer(f, id);
+            addBlockRenderer(f, id, { replaces: own });
+          } else if (isFormat(f) && own) {
+            // The app's own format, newer: in place of the one built in, its services as the app's own are.
+            markReplacing(f);
+            formats.push(f);
           } else if (isFormat(f)) {
             // A format's page half (its type, and its editor or view); the services it offers other formats only those
             // under its component's id (0426 step 6), as a feature's.
@@ -96,6 +109,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
       }
     }
     if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
+    if (Object.keys(addOwn).length) loadedOwn.value = { ...loadedOwn.value, ...addOwn };
     if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
     if (at !== api.value || !ready.value) return;
     if (!failed) {

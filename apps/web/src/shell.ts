@@ -55,6 +55,8 @@ export async function resolveShell(): Promise<ResolvedShell> {
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),
         // Restart Kuraa: a component removed is in use until the app starts again (0900).
         ...(bridge.restartApp ? { restartApp: () => bridge.restartApp!() } : {}),
+        // The host alone started again, the window kept (0944 §5).
+        ...(bridge.restartHost ? { restartHost: () => bridge.restartHost!() } : {}),
         // An update held, as it would leave servers behind, and Update Anyway (0293).
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),

@@ -747,7 +747,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-for-people-list[open] > summary { margin-bottom: var(--sp-6); }
 .your-server-save.floating { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -4px 12px color-mix(in srgb, var(--text) 8%, transparent); }
 .your-server-settings .check { display: flex; gap: var(--sp-6); align-items: center; }
-/* Settings › You › Reports (0933). */
+/* Settings › You › Reports (0936). */
 .reports-setting .check { display: flex; gap: var(--sp-6); align-items: center; }
 .reports-setting .check:has(input:disabled) { color: var(--muted); }
 .your-server-smtp { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5em, 1fr); gap: var(--sp-8) var(--sp-10); }
@@ -833,7 +833,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 
 /* New file and Rename: the title, and the filename made from it. */
 .modal.naming { width: min(460px, 92vw); }
-/* Send a report… (0933). */
+/* Send a report… (0936). */
 .modal.send-report { width: min(460px, 92vw); }
 .send-report-what { display: grid; gap: var(--sp-4); font-size: var(--fs-13); color: var(--muted); }
 .send-report-what textarea { font: inherit; font-size: var(--fs-14); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); resize: vertical; }

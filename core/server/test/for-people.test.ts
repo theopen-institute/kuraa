@@ -64,7 +64,7 @@ describe('what a server sets for its people (0699)', () => {
     expect(await again.forYou()).not.toHaveProperty('limits');
   });
 
-  it('their reports sent here (0933): said to them only while it takes reports', async () => {
+  it('their reports sent here (0936): said to them only while it takes reports', async () => {
     let at: string | null = null;
     const f = new ForPeople({ file: join(tmp('server'), 'for-people.json'), reportsAt: async () => at });
     await f.set({ components: {}, reports: true }, ADA);

@@ -41,7 +41,7 @@ export interface ServerSettings {
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
   autoUpdate?: boolean;
-  /** Reports taken (0933): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
+  /** Reports taken (0936): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
   reports?: boolean;
 }
 
@@ -213,7 +213,7 @@ export interface SettingsOptions {
 export class ServerSettingsFile {
   /** As kept when it started: what is saved since is pending. */
   private readonly atStart: ServerSettings;
-  /** Its reports inbox (0933): on or off at once, kept in its own folder, not with these settings. */
+  /** Its reports inbox (0936): on or off at once, kept in its own folder, not with these settings. */
   private readonly reports: ReportInbox;
 
   constructor(private readonly o: SettingsOptions) {
@@ -315,7 +315,7 @@ export class ServerSettingsFile {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
       if (!next.smtp || !next.mailFrom) throw new Error('Set a mail server and a sender address first');
     }
-    // Reports (0933): taken or not at once, by its inbox; only the change kept here.
+    // Reports (0936): taken or not at once, by its inbox; only the change kept here.
     const reportsNow = c.reports !== undefined && c.reports !== this.reports.takesSync();
     if (reportsNow && c.reports && !this.o.web) throw new Error('Reports need a web side: start the server with --web-domain');
     const what = SETTING_KEYS.filter((k) => k !== 'reports' && JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));

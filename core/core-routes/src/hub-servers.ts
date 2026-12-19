@@ -66,7 +66,7 @@ export interface YourServerStatus {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say). */
   release?: string;
-  /** Where it takes reports (0933), as it last said; none where it takes none. */
+  /** Where it takes reports (0936), as it last said; none where it takes none. */
   reports?: string;
 }
 
@@ -93,7 +93,7 @@ export interface YourServerSettings {
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
-  /** It takes reports of what went wrong from people's devices (0933), at its web side: in effect at once. */
+  /** It takes reports of what went wrong from people's devices (0936), at its web side: in effect at once. */
   reports: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
@@ -155,7 +155,7 @@ export interface YourServerForPeople {
   components: Record<string, ComponentSet>;
   /** The most workspaces it keeps for each person, and the most room they take, in bytes; null for none. */
   limits: { workspaces: number | null; bytes: number | null };
-  /** Its people's reports sent to it (0933); none from a server before. */
+  /** Its people's reports sent to it (0936); none from a server before. */
   reports?: boolean;
   by: ServerPerson | null;
   changed: number | null;

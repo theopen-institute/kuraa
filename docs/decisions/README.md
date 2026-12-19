@@ -1048,7 +1048,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) | Kuraa Notes' appcast in Kuraa's release, as latest.json is | done |
 | [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 | [0909](0909-the-workspaces-in-the-go-menu.md) | The workspaces in the Go menu | done |
-| [0933](0933-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done |
+| [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done |
 
 ## How Kuraa is made
 

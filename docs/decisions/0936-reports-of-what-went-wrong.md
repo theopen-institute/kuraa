@@ -2,7 +2,7 @@
 status: done
 area: apps
 ---
-# 0933 · Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
+# 0936 · Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
 
 > Asked by the owner (2026-12-19): a way for people to share their logs with the developer, for quality. *"Privacy is
 > important, but at this stage of development these will be people working in my organization who know and trust me

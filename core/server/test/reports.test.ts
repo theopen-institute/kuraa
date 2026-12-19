@@ -1,4 +1,4 @@
-// A server's reports inbox (0933): off until turned on; reports sent by devices sealed to its key, kept 30 days, opened
+// A server's reports inbox (0936): off until turned on; reports sent by devices sealed to its key, kept 30 days, opened
 // here alone; its web side's `/reports`.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';

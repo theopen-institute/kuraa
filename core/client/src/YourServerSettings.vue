@@ -62,7 +62,7 @@ type SetMode = '' | 'on' | 'off' | 'always-on' | 'always-off';
 const setModes = ref<Record<string, SetMode>>({});
 const limitWorkspaces = ref('');
 const limitGb = ref('');
-/** Its people's reports sent here (0933). */
+/** Its people's reports sent here (0936). */
 const peopleReports = ref(false);
 const modeOf = (c: ComponentSet | undefined): SetMode => (!c ? '' : c.fixed ? (c.on ? 'always-on' : 'always-off') : c.on ? 'on' : 'off');
 function fillForPeople(f: YourServerForPeople) {
@@ -198,7 +198,7 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
   if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays) c.keepRemovedDays = f.keepRemovedDays;
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
-  // Reports (0933): none from a server before, which offers no switch.
+  // Reports (0936): none from a server before, which offers no switch.
   if (s.reports !== undefined && f.reports !== s.reports) c.reports = f.reports;
   if (!fixed('deviceBackups') && f.deviceBackups !== s.deviceBackups) c.deviceBackups = f.deviceBackups;
   if (!fixed('deviceCredentials') && f.deviceCredentials !== s.deviceCredentials) c.deviceCredentials = f.deviceCredentials;
@@ -421,7 +421,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               {{ T.autoUpdate }}
             </label>
             <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
-            <!-- Reports (0933): taken at its web side, in effect at once. -->
+            <!-- Reports (0936): taken at its web side, in effect at once. -->
             <label v-if="settings.web && settings.reports !== undefined" class="check" :title="T.reportsAbout">
               <input v-model="form.reports" type="checkbox" :disabled="!owner" data-testid="your-server-setting-reports">
               {{ T.reports }}
@@ -693,7 +693,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
           </label>
           <p class="muted components-note">{{ T.limitsAbout }}</p>
-          <!-- Their reports sent here (0933): where theirs go unless they say otherwise; while it takes reports. -->
+          <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
           <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
             <input v-model="peopleReports" type="checkbox" :disabled="busy || !owner" data-testid="your-server-for-people-reports">
             {{ T.forPeopleReports }}

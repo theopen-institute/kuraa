@@ -305,7 +305,7 @@ export class Hub implements HubServed, HubParts {
     });
     this.reports = new HubReports({
       logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
-      // Your servers that take reports (0933): each asked how it stands (its owner's and admins'), a few seconds at most.
+      // Your servers that take reports (0936): each asked how it stands (its owner's and admins'), a few seconds at most.
       places: async () => {
         const servers = (await this.servers?.list().catch(() => null)) ?? [];
         const said = await Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => (st.reports ? { name: st.name, to: st.reports } : null), () => null)));
@@ -369,7 +369,7 @@ export class Hub implements HubServed, HubParts {
 
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
   readonly device: DeviceSettings;
-  /** Reports of what went wrong (0933, hub-reports.ts): sent when asked, and each day where its person said. */
+  /** Reports of what went wrong (0936, hub-reports.ts): sent when asked, and each day where its person said. */
   readonly reports: HubReports;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
@@ -674,7 +674,7 @@ export class Hub implements HubServed, HubParts {
       if (!this.newerData) {
         void this.you.start().then(() => {
           this.person.nameIdentity();
-          // Reports (0933): an unexpected stop before this start noted, and the day's report looked for.
+          // Reports (0936): an unexpected stop before this start noted, and the day's report looked for.
           if (this.profile.owner) void this.reports.start();
           // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
           if (this.profile.asksYourServers) {

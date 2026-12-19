@@ -1,4 +1,4 @@
-// A report (0933): what a device said in its log, with what its page said and a line from its person, packed, sealed to
+// A report (0936): what a device said in its log, with what its page said and a line from its person, packed, sealed to
 // a reports inbox's key and sent to it, for whoever reads that inbox to find what went wrong. Made by the hub
 // (hub-reports.ts); kept and opened by a server's inbox (core/server's reports.ts, `kuraa server reports`).
 //

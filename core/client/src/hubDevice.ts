@@ -69,17 +69,17 @@ export class HubDevice {
     return this.hub.call(HUB_DEVICE.setPastVersions, { body: { fetched } });
   }
 
-  /** A report sent where your settings say (0933): where, and the id it was kept by. ApiError (400) with why, where not sent. */
+  /** A report sent where your settings say (0936): where, and the id it was kept by. ApiError (400) with why, where not sent. */
   sendReport(asked: ReportAsked) {
     return this.hub.call(HUB_DEVICE.sendReport, { body: asked });
   }
 
-  /** Where reports may go (0933): your servers that take them, and where yours go now. */
+  /** Where reports may go (0936): your servers that take them, and where yours go now. */
   reportPlaces() {
     return this.hub.call(HUB_DEVICE.reportPlaces);
   }
 
-  /** The same report as JSON, not sealed (0933), to save. */
+  /** The same report as JSON, not sealed (0936), to save. */
   async reportFile(asked: ReportAsked): Promise<Blob> {
     return (await this.hub.call(HUB_DEVICE.reportFile, { body: asked })).blob();
   }

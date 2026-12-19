@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Send a report… (0933): what happened, in its person's words if they give any, with this device's logs and what the page
+// Send a report… (0936): what happened, in its person's words if they give any, with this device's logs and what the page
 // said on its console, sent sealed to where Settings › You › Reports says; or saved as a file, to read and send as they
 // choose. Opened from the Help menu and from that card.
 import { onMounted, ref } from 'vue';

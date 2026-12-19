@@ -343,7 +343,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
-  // Its reports inbox (0933), off until turned on (`server reports on`, or its settings in the app); where it takes them,
+  // Its reports inbox (0936), off until turned on (`server reports on`, or its settings in the app); where it takes them,
   // its web side's origin, once that runs: said to its owner and admins, and to its accounts' people where its owner says.
   const reportInbox = new ReportInbox(join(data, 'reports'), o.log);
   const reportsAt = async (): Promise<string | null> => (webAt && (await reportInbox.key()) ? webAt : null);
@@ -500,7 +500,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed(), reportsAt });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      // Its reports inbox (0933): those kept let go of after their days, looked for each hour.
+      // Its reports inbox (0936): those kept let go of after their days, looked for each hour.
       setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
       site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();

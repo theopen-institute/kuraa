@@ -1,4 +1,4 @@
-// Reports (0933): a device's logs made into a report, packed and sealed to an inbox's key, and opened there; the hub's
+// Reports (0936): a device's logs made into a report, packed and sealed to an inbox's key, and opened there; the hub's
 // sent by themselves, each day and after an unexpected stop, only where its person turned that on.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

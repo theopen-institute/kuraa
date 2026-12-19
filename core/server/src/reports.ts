@@ -1,4 +1,4 @@
-// A server's reports inbox (0933): reports of what went wrong, sent by people's devices (the host's reports.ts) sealed to
+// A server's reports inbox (0936): reports of what went wrong, sent by people's devices (the host's reports.ts) sealed to
 // the inbox's key, kept here as they came for 30 days, and opened by whoever runs the server (`kuraa server reports`).
 // Off until they turn it on, which makes its key: its web side then answers `/reports/key` and takes `/reports`.
 //

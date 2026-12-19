@@ -99,12 +99,12 @@ export interface AppHubOptions extends HubCommonOptions {
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
-   * The device's log files (0933: deviceEntry.ts's keepConsole), the log now first and then the one put aside: what a
+   * The device's log files (0936: deviceEntry.ts's keepConsole), the log now first and then the one put aside: what a
    * report holds. None: a report holds what the page said alone.
    */
   logs?: string[];
   /**
-   * Whether a stop it did not make itself is looked for as it starts, for a report of it (0933): the desktop app's; not a
+   * Whether a stop it did not make itself is looked for as it starts, for a report of it (0936): the desktop app's; not a
    * phone's, whose system ends its app as it pleases.
    */
   reportStops?: boolean;

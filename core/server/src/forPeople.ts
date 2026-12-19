@@ -16,7 +16,7 @@ type ForPeopleShown = ServerForPeopleShown;
 /** What each person's app is told: the components alone (the limits are the server's to keep). */
 export interface SetForYou {
   components: Record<string, ComponentSet>;
-  /** Where their reports go (0933): this server's web side, where its owner said so and it takes them. */
+  /** Where their reports go (0936): this server's web side, where its owner said so and it takes them. */
   reportsTo?: string;
 }
 
@@ -42,7 +42,7 @@ export class ForPeople {
   /** The last hand-over checked: each checked once those before it are counted. */
   private turn: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void; /** Changed: its people's apps told. */ changed?: () => void; /** Where it takes reports (0933): its web side, while it does; else null. */ reportsAt?: () => Promise<string | null> }) {}
+  constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void; /** Changed: its people's apps told. */ changed?: () => void; /** Where it takes reports (0936): its web side, while it does; else null. */ reportsAt?: () => Promise<string | null> }) {}
 
   private load(): Promise<Kept> {
     this.kept ??= (async () => {
@@ -80,7 +80,7 @@ export class ForPeople {
     const limits = ForPeople.limits(r.limits);
     const k = await this.load();
     Object.assign(k, { components, limits, by: { id: by.id, name: by.name.slice(0, 200) }, changed: this.o.now?.() ?? Date.now() });
-    // Its people's reports sent here (0933): as before where an app from before says nothing of it.
+    // Its people's reports sent here (0936): as before where an app from before says nothing of it.
     if (typeof r.reports === 'boolean') k.reports = r.reports;
     await this.save();
     this.o.changed?.();

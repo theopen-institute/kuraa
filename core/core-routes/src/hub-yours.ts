@@ -31,9 +31,9 @@ export type YouSettings = {
   shortcuts?: Record<string, string>;
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
-  /** Where reports are sent (0933): a server's address; absent or empty, none. */
+  /** Where reports are sent (0936): a server's address; absent or empty, none. */
   reportsTo?: string;
-  /** A report sent each day, and after Kuraa stopped unexpectedly (0933). */
+  /** A report sent each day, and after Kuraa stopped unexpectedly (0936). */
   reportsDaily?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;

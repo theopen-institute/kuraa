@@ -131,7 +131,7 @@ defineExpose({ pending, themeUnsaved });
     <div v-show="!serverSub" class="settings-you-keys">
       <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (keysSub = open)" />
     </div>
-    <!-- Reports (0933): where reports of what went wrong go, one each day, and Send a report…; where this device runs its hub,
+    <!-- Reports (0936): where reports of what went wrong go, one each day, and Send a report…; where this device runs its hub,
          whose logs a report holds. -->
     <section v-if="hub && shell.managesHost && !shell.signedIn" v-show="!sub" class="settings-part">
       <ReportsSetting :hub="hub" />

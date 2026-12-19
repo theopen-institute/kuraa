@@ -344,7 +344,7 @@ function shownKeys(keys: string): string {
 }
 /** An update's release notes, shown from the notice that says it is ready (0262). */
 const releaseNotes = ref<ReleaseNotes[] | null>(null);
-/** Send a report… open (0933), from the Help menu. */
+/** Send a report… open (0936), from the Help menu. */
 const reporting = ref(false);
 /** An update waiting (0514): ready, or held (0293), its notice kept to say again from the window's row. */
 const updateWaiting = ref<UpdateWaiting | null>(null);
@@ -1375,7 +1375,7 @@ const { coreCommands, commandList } = useAppCommands({
   ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
   toggleHelp,
   changeShortcuts,
-  // Send a report… (0933): where this page runs its device's hub, whose logs a report holds.
+  // Send a report… (0936): where this page runs its device's hub, whose logs a report holds.
   ...(props.shell.managesHost && !props.shell.signedIn ? { sendReport: () => void (reporting.value = true) } : {}),
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),

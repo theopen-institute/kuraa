@@ -58,7 +58,7 @@ export interface AppCommandsContext {
   toggleHelp: () => void;
   /** The shortcuts sheet opened to change them (0526). */
   changeShortcuts: () => void;
-  /** Send a report… (0933): none where this page does not run its device's hub. */
+  /** Send a report… (0936): none where this page does not run its device's hub. */
   sendReport?: () => void;
   /** One of the app's commands without keys at first, as you gave it keys (0526): '' for none. */
   coreKeys: (id: string) => string;

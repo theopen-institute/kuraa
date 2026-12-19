@@ -187,7 +187,7 @@ async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
       // as it is once the welcome has made them one.
       defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
       settings: prefs,
-      // What a report holds (0933): the log now and the one put aside; and a stop the app did not make, reported.
+      // What a report holds (0936): the log now and the one put aside; and a stop the app did not make, reported.
       ...(logFile ? { logs: [logFile, logFile.replace(/\.log$/, '.old.log')], reportStops: true } : {}),
       // The web client, served by the hub: the window shows it from there (0127).
       staticDir: join(import.meta.dirname, 'web'),

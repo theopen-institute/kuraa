@@ -167,7 +167,7 @@ async function main(): Promise<void> {
         // A workspace's folder said as the Files app shows it: its path, in the app's container, means nothing to anyone.
         ...(env.KURAA_WORKSPACES_SHOWN ? { filesShows: { dir: root, as: env.KURAA_WORKSPACES_SHOWN } } : {}),
         settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
-        // What a report holds (0933): the log now and the one put aside. No stop reported: iOS ends the app as it pleases.
+        // What a report holds (0936): the log now and the one put aside. No stop reported: iOS ends the app as it pleases.
         ...(logFile ? { logs: [logFile, logFile.replace(/\.log$/, '.old.log')] } : {}),
         staticDir: env.KURAA_WEB_DIR,
         // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).

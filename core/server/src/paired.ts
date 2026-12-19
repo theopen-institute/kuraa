@@ -87,7 +87,7 @@ export interface PairedOptions {
   devices?: () => ServerDeviceMaking | null;
   /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
   forPeople?: () => ForPeople | null;
-  /** Where it takes reports (0933): its web side, while it does; else null. Said to its owner and admins with its people. */
+  /** Where it takes reports (0936): its web side, while it does; else null. Said to its owner and admins with its people. */
   reportsAt?: () => Promise<string | null>;
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
   heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;

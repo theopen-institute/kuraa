@@ -70,7 +70,7 @@ export interface WebOptions {
   push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
-  /** Its reports inbox (0933): `/reports`, while whoever runs it takes them (`kuraa server reports on`). */
+  /** Its reports inbox (0936): `/reports`, while whoever runs it takes them (`kuraa server reports on`). */
   reports?: ReportInbox | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
   given?: GivenWorkspaces | null;
@@ -98,7 +98,7 @@ const PENDING_MOST = 10_000;
 const MAIL_ASKED_AN_HOUR = 10;
 const MAIL_ALL_AN_HOUR = 1000;
 const HOUR_MS = 60 * 60_000;
-/** Reports (0933) taken from one address in an hour. */
+/** Reports (0936) taken from one address in an hour. */
 const REPORTS_AN_HOUR = 20;
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
@@ -204,7 +204,7 @@ export class Web {
   /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
   private readonly mailAsked = new Map<string, number[]>();
   private mailAskedAll: number[] = [];
-  /** When reports were sent (0933), this last hour, from each address (REPORTS_AN_HOUR). */
+  /** When reports were sent (0936), this last hour, from each address (REPORTS_AN_HOUR). */
   private readonly reportsSent = new Map<string, number[]>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
@@ -617,7 +617,7 @@ export class Web {
       },
     },
     {
-      why: 'Reports of what went wrong (0933), sent by people’s devices sealed to the inbox’s key, while whoever runs the server takes them: its key, and a report kept; no cookie read, paced by a count of its own',
+      why: 'Reports of what went wrong (0936), sent by people’s devices sealed to the inbox’s key, while whoever runs the server takes them: its key, and a report kept; no cookie read, paced by a count of its own',
       anyOrigin: true,
       is: (path, method) => (path === '/reports/key' && method === 'GET') || (path === '/reports' && method === 'POST'),
       answer: async (req, res, url) => {

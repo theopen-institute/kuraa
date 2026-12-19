@@ -300,7 +300,7 @@ export const settingsStrings = {
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 
-  /** Settings › You › Reports, and Send a report… (0933): this device's logs sent, sealed, to a server that takes them. */
+  /** Settings › You › Reports, and Send a report… (0936): this device's logs sent, sealed, to a server that takes them. */
   reports: messages('core', {
     legend: 'Reports',
     about: 'A report holds this device’s logs and the app’s errors. They name your workspaces, files and devices, never what they say. It is sealed, so only whoever runs the server can read it, and kept 30 days.',

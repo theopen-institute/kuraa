@@ -145,7 +145,7 @@ export interface ServerSettingsShown {
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
-  /** It takes reports of what went wrong (0933): in effect at once. */
+  /** It takes reports of what went wrong (0936): in effect at once. */
   reports: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
@@ -203,7 +203,7 @@ export interface ServerForPeopleShown {
   components: Record<string, ComponentSet>;
   /** The most workspaces it keeps for each person (0697), and the most room they take, in bytes; null for none. */
   limits: { workspaces: number | null; bytes: number | null };
-  /** Its people's reports sent to it (0933): set as where theirs go, unless they say otherwise. None from a server before. */
+  /** Its people's reports sent to it (0936): set as where theirs go, unless they say otherwise. None from a server before. */
   reports?: boolean;
   by: ServerPerson | null;
   changed: number | null;
@@ -315,7 +315,7 @@ export interface Named {
 type Answered =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
-  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** Where it takes reports (0933): its web side, while it does. */ reports?: string }
+  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
   | { t: 'words'; code: string; expires: number }
   | { t: 'settings'; settings: ServerSettingsShown }
   | { t: 'about'; about: ServerAbout }

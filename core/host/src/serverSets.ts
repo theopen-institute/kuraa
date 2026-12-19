@@ -9,7 +9,7 @@ import { reportsOrigin } from './reports.js';
 /** What a server sets for you, as it said it. */
 export interface SetForYou {
   components: Record<string, ComponentSet>;
-  /** Where your reports go unless you say (0933): the server's own web side. */
+  /** Where your reports go unless you say (0936): the server's own web side. */
   reportsTo?: string;
 }
 
@@ -36,7 +36,7 @@ export function setsOf(v: unknown): SetForYou | null {
  * switches and exceptions for it set aside); one it sets at first, so where you never switched it.
  */
 export function withServerSets(settings: YouSettings, sets: SetForYou | null | undefined): YouSettings {
-  // Where your reports go (0933): the server's, where you named none.
+  // Where your reports go (0936): the server's, where you named none.
   if (sets?.reportsTo && !settings.reportsTo?.trim()) settings = { ...settings, reportsTo: sets.reportsTo };
   const components = Object.entries(sets?.components ?? {});
   if (!components.length) return settings;

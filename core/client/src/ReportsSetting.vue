@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You › Reports (0933): where reports of what went wrong are sent, chosen among your servers that take them
+// Settings › You › Reports (0936): where reports of what went wrong are sent, chosen among your servers that take them
 // (each said so as it was asked how it stands), or another server's address; whether one is sent each day and after a
 // crash; and Send a report… Both settings are yours, on every device of yours (your settings, 0205); where you chose
 // none, the server keeping your identity may name itself (0699). Shown where this device runs its hub, whose logs a

@@ -126,7 +126,7 @@ describe('server settings (0638)', () => {
     await expect(flagged.change({ deviceMemory: 1024 }, ada)).rejects.toThrow(/command line/);
   });
 
-  it('reports taken (0933): on and off at once, never pending a restart; refused without a web side', async () => {
+  it('reports taken (0936): on and off at once, never pending a restart; refused without a web side', async () => {
     const data = tmp('reports');
     const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
     expect(s.shown().reports).toBe(false);

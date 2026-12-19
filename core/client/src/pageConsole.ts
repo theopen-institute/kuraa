@@ -1,4 +1,4 @@
-// What the page said on its console (0933): its warnings and errors, and errors nothing caught, the last of them kept
+// What the page said on its console (0936): its warnings and errors, and errors nothing caught, the last of them kept
 // here for a report (Send a report…), as no one sees the page's console but in the Web Inspector.
 
 /** The most lines kept: the oldest let go of first. */

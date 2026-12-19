@@ -105,7 +105,7 @@ export interface HubServed {
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
   readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
-  /** Reports of what went wrong (0933, hub-reports.ts): one sent, or given as a file. */
+  /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
@@ -407,7 +407,7 @@ const deviceRoutes: HubRoute[] = [
     const b = await read(z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
     return { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) };
   }),
-  // A report of what went wrong (0933): the owner's, as the device's logs are; sent where your settings say, or as a file.
+  // A report of what went wrong (0936): the owner's, as the device's logs are; sent where your settings say, or as a file.
   served(HUB_DEVICE.sendReport, 'owner', async ({ parts, body: read, res }) => {
     const asked = await read(REPORT_ASKED);
     try {
@@ -426,7 +426,7 @@ const deviceRoutes: HubRoute[] = [
   }),
 ];
 
-/** What a report is asked with (0933): its person's words, and the page's console's last lines. */
+/** What a report is asked with (0936): its person's words, and the page's console's last lines. */
 const REPORT_ASKED = z.object({ what: z.string().max(WHAT_MOST).optional(), console: z.array(z.string().max(4000)).max(CONSOLE_MOST).optional() }, { error: 'What happened (what) and what the page said (console)' });
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */

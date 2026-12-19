@@ -52,7 +52,7 @@
 //                                      workspace's members online, latest work brought in, size (0112)
 // server remove <id> [--data <folder>] let go of a workspace (its copy here taken away; still in it until its owner takes it out)
 // server key [--data <folder>]         its key: what workspaces know it by
-// server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0933), sent by people's
+// server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0936), sent by people's
 //                                      devices sealed to it: taken while on, kept 30 days; listed, or one read
 // server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
@@ -86,7 +86,7 @@ export interface ServerCliOptions {
 
 const say = (m: string) => console.log(`[kuraa-server] ${m}`);
 
-/** A report as text to read (0933): what it is, what was said, the page's console, then each log. */
+/** A report as text to read (0936): what it is, what was said, the page's console, then each log. */
 export function reportText(r: Report): string {
   const lines = [
     `Made ${r.made} (${r.why === 'asked' ? 'sent by its person' : r.why === 'daily' ? 'the day’s' : 'after Kuraa stopped unexpectedly'})`,
@@ -181,7 +181,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       console.log((await serverKey(data)).publicKey.toString('hex'));
       process.exit(0);
     }
-    // Reports of what went wrong (0933): taken while on, kept 30 days, read here.
+    // Reports of what went wrong (0936): taken while on, kept 30 days, read here.
     if (command === 'reports') {
       const inbox = new ReportInbox(join(resolve(data), 'reports'));
       const [what, id] = rest;

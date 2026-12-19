@@ -116,7 +116,7 @@ export interface ServerStatusShown {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say, or never said it to you). */
   release?: string;
-  /** Where it takes reports (0933), as it last said: its web side; none where it takes none. */
+  /** Where it takes reports (0936), as it last said: its web side; none where it takes none. */
   reports?: string;
 }
 
@@ -225,7 +225,7 @@ export class YourServers {
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
   /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
   private readonly releases = new Map<string, string>();
-  /** Where each server takes reports (0933), as it last said, by where it is reached. */
+  /** Where each server takes reports (0936), as it last said, by where it is reached. */
   private readonly reportsAt = new Map<string, string>();
   /** The DHT node held between requests (0528), let go of WARM_MS after the last; none once closed. */
   private warm: { held: Promise<(() => Promise<void>) | null>; timer?: NodeJS.Timeout } | null = null;
@@ -320,7 +320,7 @@ export class YourServers {
       if (a.t === 'people') {
         this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
         if (typeof a.release === 'string' && a.release) this.releases.set(s.at, a.release.slice(0, 40));
-        // Where it takes reports (0933), as it said just now: none where it takes none.
+        // Where it takes reports (0936), as it said just now: none where it takes none.
         const reports = typeof a.reports === 'string' ? reportsOrigin(a.reports) : null;
         if (reports) this.reportsAt.set(s.at, reports);
         else this.reportsAt.delete(s.at);

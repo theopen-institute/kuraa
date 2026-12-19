@@ -43,11 +43,11 @@ export interface YouSettings {
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
-   * Where reports of what went wrong are sent (0933): a server's address that takes them (`kuraa server reports on`).
+   * Where reports of what went wrong are sent (0936): a server's address that takes them (`kuraa server reports on`).
    * Absent or empty: none sent, and Send a report… saves it to a file.
    */
   reportsTo?: string;
-  /** A report sent there each day, and after Kuraa stopped unexpectedly (0933): yes (absent: no). */
+  /** A report sent there each day, and after Kuraa stopped unexpectedly (0936): yes (absent: no). */
   reportsDaily?: boolean;
   /**
    * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:

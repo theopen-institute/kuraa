@@ -1,4 +1,4 @@
-// The hub's reports (0933): Send a report…, made of the device's logs (reports.ts) and sent, sealed, to where its person
+// The hub's reports (0936): Send a report…, made of the device's logs (reports.ts) and sent, sealed, to where its person
 // said (your settings' `reportsTo`), or given to the page to save as a file; and, where its person turned it on
 // (`reportsDaily`), one sent each day and one after Kuraa stopped unexpectedly, by a file beside their identity saying
 // whether it is running.
@@ -26,7 +26,7 @@ export interface HubReportsPort {
   readonly personFile: string;
   /** Your settings, with what the server keeping your identity sets for you (0699: where reports go); null where none are kept. */
   you(): Promise<YouSettings | null>;
-  /** Your servers that take reports (0933), as each said just now: by name, and where. */
+  /** Your servers that take reports (0936), as each said just now: by name, and where. */
   places(): Promise<ReportPlace[]>;
   deviceName(): Promise<string>;
   list(): HubWorkspace[];
@@ -43,7 +43,7 @@ interface Kept {
   sent?: number;
 }
 
-/** A server of yours that takes reports (0933): its name, and where they go. */
+/** A server of yours that takes reports (0936): its name, and where they go. */
 export interface ReportPlace {
   name: string;
   to: string;
@@ -154,7 +154,7 @@ export class HubReports {
     return { to: new URL(to).host, id };
   }
 
-  /** Where reports may go (0933): your servers that take them, and where they go now (your setting, or your account server's). */
+  /** Where reports may go (0936): your servers that take them, and where they go now (your setting, or your account server's). */
   async whereTo(): Promise<{ places: ReportPlace[]; to: string | null }> {
     const [places, s] = await Promise.all([this.p.places().catch(() => []), this.settings()]);
     return { places, to: s.to };

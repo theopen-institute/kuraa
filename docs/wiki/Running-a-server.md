@@ -70,7 +70,7 @@ but a copy of the folder elsewhere would not know.
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
-- **Reports** ([0933](../decisions/0933-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
+- **Reports** ([0936](../decisions/0936-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
   reports of what went wrong from people's devices (a server with a web side only): they send them sealed to a key
   kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
   Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server

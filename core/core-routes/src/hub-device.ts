@@ -74,17 +74,17 @@ export const HUB_DEVICE = {
   /** What one of this device's slots takes chosen (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */
   setDeviceSlot: coreRoute({ method: 'PUT', path: '/hub/api/device-slots', body: wire<{ slot: string; chosen: string | null }>(), reply: SLOTS }),
   /**
-   * A report of what went wrong (0933), made of this device's logs, its person's words and what the page's console said,
+   * A report of what went wrong (0936), made of this device's logs, its person's words and what the page's console said,
    * sealed and sent to where your settings say: where, and the id it was kept by. 400 with why where it was not sent.
    */
   sendReport: coreRoute({ method: 'POST', path: '/hub/api/report', body: wire<ReportAsked>(), reply: wire<{ to: string; id: string }>() }),
-  /** Where reports may go (0933): your servers that take them, and where yours go now (null: nowhere). */
+  /** Where reports may go (0936): your servers that take them, and where yours go now (null: nowhere). */
   reportPlaces: coreRoute({ method: 'GET', path: '/hub/api/report/places', reply: wire<{ places: { name: string; to: string }[]; to: string | null }>() }),
-  /** The same report as JSON, not sealed (0933): for its person to read, save and send as they choose. */
+  /** The same report as JSON, not sealed (0936): for its person to read, save and send as they choose. */
   reportFile: coreRoute({ method: 'POST', path: '/hub/api/report/file', body: wire<ReportAsked>(), reply: BYTES }),
 } as const;
 
-/** What a report is asked with (0933): its person's words, and the last lines the page's console said. */
+/** What a report is asked with (0936): its person's words, and the last lines the page's console said. */
 export interface ReportAsked {
   what?: string;
   console?: string[];

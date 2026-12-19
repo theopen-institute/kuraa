@@ -64,13 +64,17 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
   let testnet: Testnet;
   let hub: RunningHub | undefined;
   const was = process.env.KURAA_PERSON;
+  let personDir: string;
   beforeAll(async () => {
     testnet = await createTestnet(3);
-    // The person's folder, where a site's token is kept: this test's own.
-    process.env.KURAA_PERSON = join(temp('kuraa-made-person-'), 'person.json');
+    // The person's folder, where a site's token is kept: this test's own, kept until all is done (not among `dirs`,
+    // which afterEach empties: a retry would find it gone, and the hub never keeping Ada's settings).
+    personDir = mkdtempSync(join(tmpdir(), 'kuraa-made-person-'));
+    process.env.KURAA_PERSON = join(personDir, 'person.json');
   });
   afterAll(async () => {
     await testnet.destroy();
+    rmSync(personDir, { recursive: true, force: true });
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;
   });
@@ -130,7 +134,7 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     // One that cannot be made: said, and the workspace made all the same, with no backup.
     const other = await call<{ workspace: { id: string }; backups?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes', backups: ['maker.git@nowhere.invalid'] }) });
     expect(other.status).toBe(201);
-    expect(other.body.backups).toEqual([expect.objectContaining({ key: 'maker.git@nowhere.invalid', error: expect.stringMatching(/No repository can be made/) })]);
+    expect(other.body.backups).toEqual([expect.objectContaining({ key: 'maker.git@nowhere.invalid', error: expect.stringMatching(/can’t make a repository here/) })]);
     expect(await host(other.body.workspace.id)!.backups!.list()).toEqual([]);
   });
 });

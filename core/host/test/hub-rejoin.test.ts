@@ -78,7 +78,7 @@ describe('joining a workspace again from its People (0730)', () => {
     expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Other' }) })).status).toBe(201);
     const wrong = await join_(b, await link(a, 'other'), first.id);
     expect(wrong.status).toBe(400);
-    expect(((await wrong.json()) as { error: string }).error).toContain('another workspace, not Field');
+    expect(((await wrong.json()) as { error: string }).error).toContain('for another workspace. Ask for a link to Field');
     expect((await listed(b)).map((w) => w.id)).toEqual([first.id]);
 
     // A new link for it (one for him alone: 0702, M13): the copy joined takes the removed one's place; its folder stays.

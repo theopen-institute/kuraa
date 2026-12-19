@@ -235,7 +235,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   // Editing a library's notes from Kuraa: off until the person says (0191); only where the key may write notes.
   await expect(panel.getByTestId('references-edits:lib/1')).not.toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
-  await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items on this computer');
+  await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items, updated');
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -336,7 +336,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   try {
     await showView(page, 'files:files');
     await showView(page, 'library:library');
-    await expect(library.getByTestId('library-changed')).toContainText('A cited entry differs from Refs now.');
+    await expect(library.getByTestId('library-changed')).toContainText('A cited entry has changed in Refs.');
     expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).not.toContain('Revised');
     await library.getByTestId('library-update').click();
     await expect.poll(() => readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).toContain('"title": "Borders, Revised"');

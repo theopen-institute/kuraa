@@ -170,7 +170,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(editor.getByTestId('offer:annotations:document:comments')).toHaveCount(0);
   // But not there unseen (0680): how many, said under the title, with the way to Comments' page in Settings.
   const unshown = editor.getByTestId('annotations-unshown:comments');
-  await expect(unshown).toHaveText('2 comments on this document are not shown: Comments is off in this workspace. Comments settings…');
+  await expect(unshown).toHaveText('2 comments not shown. Comments is off in this workspace. Comments settings…');
   await unshown.getByTestId('annotations-unshown-open:comments').click();
   await expect(page.getByTestId('component-page:comments')).toBeVisible();
   await page.getByTestId('settings-close').click();

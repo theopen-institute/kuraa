@@ -353,7 +353,7 @@ describe('features', () => {
     // Turning a feature on or off is refused, saying why, and the file (with everyone's choices in it) is left as it is.
     const r = await turn('search', false);
     expect(r.status).toBe(409);
-    expect(JSON.stringify(r.body)).toMatch(/not valid JSON/);
+    expect(JSON.stringify(r.body)).toMatch(/features\.json can’t be read/);
     expect(file('.kuraa/features.json')).toBe(broken);
     // Mended: read again, and changeable again.
     writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "marks": {\n    "on": true\n  }\n}\n');

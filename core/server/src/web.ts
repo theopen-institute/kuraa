@@ -28,7 +28,7 @@ import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
 import type { ReportInbox } from './reports.js';
-import { AccountRefused, keepCounting, type Account, type Accounts } from './accounts.js';
+import { AccountRefused, MAIL_ALL_AN_HOUR, keepCounting, type Account, type Accounts } from './accounts.js';
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
@@ -92,11 +92,10 @@ const TRIES_A_MINUTE = 60;
  */
 const PENDING_MOST = 10_000;
 /**
- * Passcodes mailed (0702, low), an hour: asked from one address (counted as TRIES_A_MINUTE counts them), and from all,
- * so that no one sends this server's mail to address after address.
+ * Passcodes mailed (0702, low), an hour: asked from one address (counted as TRIES_A_MINUTE counts them), and from all
+ * (MAIL_ALL_AN_HOUR, the accounts'), so that no one sends this server's mail to address after address.
  */
 const MAIL_ASKED_AN_HOUR = 10;
-const MAIL_ALL_AN_HOUR = 1000;
 const HOUR_MS = 60 * 60_000;
 /** Reports (0936) taken from one address in an hour. */
 const REPORTS_AN_HOUR = 20;

@@ -24,7 +24,7 @@ import { PEER_SPACES } from './transfer.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { saidByPeer } from './said.js';
 import type { Settling } from './checkpointing.js';
-import { kuraaVersion } from './versions.js';
+import { compareVersions, kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
@@ -236,6 +236,9 @@ export interface PeersStatus {
 }
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
+/** A device not in step with this one (Peers.apart): its name, whose it is, a server's, and whether it runs an older Kuraa than this one. */
+export interface ApartDevice { name: string; person: string | null; server: boolean; older: boolean }
+
 const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL ? null : p > PROTOCOL ? 'newer' : 'older');
 
 /**
@@ -1162,6 +1165,27 @@ export class Peers {
     const { reached, not } = await this.node.reached(made, ms);
     if (not.length) this.node.log(`peers: ${not.map((k) => `${k.slice(0, 8)}…`).join(', ')} did not show ${made.length === 1 ? 'it holds the record' : `they hold the ${made.length} records`} made as this device leaves, within ${Math.round(ms / 1000)} s; ${reached.length ? 'those that did pass them on' : 'any device connected later is told by those that have them'}`);
     return { reached: reached.length, of: reached.length + not.length };
+  }
+
+  /**
+   * The devices not in step with this one (0846; 0962), for Health: each began a history of its own, with no commit in
+   * common with the workspace's, which this device holds, and has not carried its work onto it yet. By name, whose it
+   * is, and whether it runs an older Kuraa than this one (as it last said, 0155), which updating mends. None that is
+   * out of the workspace.
+   */
+  async apart(): Promise<ApartDevice[]> {
+    const keys = await this.sync.apartFrom();
+    if (!keys.length) return [];
+    const id = this.node.identity;
+    const names = await id.deviceNames();
+    const own = kuraaVersion();
+    const out: ApartDevice[] = [];
+    for (const m of await id.devicesToMeet()) {
+      if (!keys.includes(m.key)) continue;
+      const release = this.node.releases.get(m.key);
+      out.push({ name: names.get(m.key) ?? m.name, person: (await id.personOf(m.key))?.name ?? null, server: await id.isServerDevice(m.key), older: !!own && !!release && compareVersions(release, own) < 0 });
+    }
+    return out;
   }
 
   async status(): Promise<PeersStatus> {

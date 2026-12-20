@@ -658,6 +658,8 @@
       "folderPicker.none": "No folders in here.",
       "folderPicker.path": "Folder",
       "folderPicker.up": "Up",
+      "health.apart": "Not in step with {device}: no history in common. It adds its work to this workspace’s by itself once it is on and has the workspace’s history. Nothing is lost.",
+      "health.apartOlder": "Not in step with {device}: no history in common. It runs an older Kuraa. Update Kuraa there, and it adds its work to this workspace’s by itself.",
       "health.fromServer": "{by}, from {server}: {what}, {at}",
       "health.fromServers": "Changes made through a server in the last 30 days. A server acts for the people who use Kuraa on it: if one of these was not really theirs, undo it in People and block that server.",
       "health.fromWhat.admit": "let someone in",

@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 146 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 166 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 167 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 59 records
@@ -736,7 +736,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0554](0554-the-accounts-menu.md) | The Accounts menu, and its Sign Out signs out | done |
 | [0576](0576-this-devices-keys-in-the-key-store.md) | This device's keys in the key store | done; changed by [0660](0660-the-settings-key-kept.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) |
 | [0577](0577-the-recovery-key-in-the-key-store.md) | The recovery key in the key store, and said first until it is saved | done; changed by [0760](0760-the-recovery-key-said-under-your-identity.md), [0949](0949-a-recovery-key-not-saved-waits-for-you.md) |
-| [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) | You confirm it is you before your identity signs | done; changed by [0743](0743-the-keys-in-a-signer-of-their-own.md) |
+| [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) | You confirm it is you before your identity signs | done; changed by [0743](0743-the-keys-in-a-signer-of-their-own.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0579](0579-your-folder-opened-by-you-alone.md) | Your folder opened by you alone | done |
 | [0611](0611-server-held-identities.md) | Two ways to keep your identity: in your control, or in a server's | done; changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0767](0767-your-devices-each-a-view.md), [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0616](0616-one-evaluator-where-there-is-no-base.md) | One evaluator: the policy in one order where there is no base too | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md) |
@@ -781,7 +781,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done; changed by [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md) |
 | [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done; changed by [0753](0753-recovery-made-simple.md) |
-| [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
+| [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | replaced by [0915](0915-the-genesis-carries-its-state.md) |
 | [0747](0747-left-behind-by-the-break-said-and-mended.md) | What the break left behind, said plainly and mended where it can be | done; changed by [0750](0750-your-settings-started-late-in-place.md), [0813](0813-claimed-on-another-device-joined-by-its-link.md), [0915](0915-the-genesis-carries-its-state.md) |
 | [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done; changed by [0836](0836-pairing-failures-say-what-was-seen.md), [0837](0837-pairing-words-sooner-and-seen-coming.md), [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) |
@@ -805,7 +805,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0793](0793-each-makers-share-of-records-of-who-people-are.md) | Each maker's share of records of who people are | done; changed by [0801](0801-the-identity-played-on-several-devices.md) |
 | [0799](0799-a-device-held-back-under-load.md) | A device held back, under load: given nothing by any way, and let go of however the records came | done |
 | [0801](0801-the-identity-played-on-several-devices.md) | The identity played on several devices | done; changed by [0929](0929-the-policy-read-checked.md) |
-| [0802](0802-sealed-to-a-device-for-what-it-is.md) | Sealed to a device for what it is, and to whom | done; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
+| [0802](0802-sealed-to-a-device-for-what-it-is.md) | Sealed to a device for what it is, and to whom | done; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0805](0805-a-passkey-added-by-mail-waits.md) | A passkey added by mail waits before it opens anything | done; changed by [0969](0969-the-servers-limits-against-strangers.md) |
 | [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done; changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
@@ -852,6 +852,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0960](0960-links-to-private-files.md) | Links to private files: kept, shown as not available, and the base's commits naming none | done |
 | [0963](0963-a-server-removed-stops-keeping-your-settings.md) | A server removed stops keeping your settings | done |
 | [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
+| [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done |
 
 ## Hosts, hubs and servers
 
@@ -1192,7 +1193,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) |
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
-| [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
+| [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress; changed by [0923](0923-health-said-plainly.md) |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0924](0924-every-health-line-said-plainly.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) |

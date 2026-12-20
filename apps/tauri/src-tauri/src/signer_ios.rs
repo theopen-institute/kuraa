@@ -63,16 +63,9 @@ pub extern "C" fn kuraa_signer_hold(kind: i32, secret: *const u8, secret_len: us
     let (Some(kind), Some(secret), Some(public)) = (kind_of(kind), unsafe { text(secret, secret_len) }, unsafe { text(public, public_len) }) else {
         return 0;
     };
-    let s = signer();
-    let mut s = s.lock().unwrap_or_else(|e| e.into_inner());
-    match s.hold_kept(kind, secret) {
-        Ok(key) if key == public => 1,
-        Ok(key) => {
-            s.forget(kind, &key);
-            0
-        }
-        Err(_) => 0,
-    }
+    // As this device's own where it is the key its name says (only kuraa_signer_make's are kept so: 0971); another key's,
+    // nothing held.
+    i32::from(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_stored(kind, secret, public))
 }
 
 /// A new key of `kind` made and held: its public half (hex, 64 bytes) put at `public`, the secret to keep in the Keychain
@@ -86,7 +79,7 @@ pub extern "C" fn kuraa_signer_make(kind: i32, public: *mut u8, kept: *mut u8, c
     }
     let s = signer();
     let mut s = s.lock().unwrap_or_else(|e| e.into_inner());
-    let (key, secret) = s.make(kind);
+    let (key, secret) = s.make_stored(kind);
     if key.len() != 64 || secret.len() > cap {
         s.forget(kind, &key);
         return -1;

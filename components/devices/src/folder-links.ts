@@ -9,9 +9,13 @@
 // small files kept by their hash), what each document is read once per version of it, the workspace's linked
 // documents from the core's kept headers. Ten documents a commit, as many as five minutes allow, then the next round.
 //
+// Kept in step only by the computer it was linked on, or taken over on (0966): which links those are is kept on this
+// computer beside the person's keys (`kept('folder-links', { yours: true })`, `here`: each by its folder here), never
+// in the workspace, so that a `.kuraa-link` another member writes, whoever it names, is not kept in step by anyone's Kuraa.
+//
 // Both ways since step 2, while the person lets Kuraa change the device (the switch of 0252): what was last in step is
-// kept on this computer (`kept('folder-links', { yours: true })`: each document's folder and name there and path here,
-// each folder's), so that a change made here is told from one made there. Made here, it is sent: a document or folder
+// kept on this computer (the same file's `links`: each document's folder and name there and path here, each folder's),
+// so that a change made here is told from one made there. Made here, it is sent: a document or folder
 // moved or renamed in the link's folder is moved or renamed on the device (its folders made where none is), one taken
 // away here two rounds running moved to the device's trash (a folder with it, where all in it went), and a document
 // made here after the folder was linked made a notebook there, its typed text sent as any linked notebook's is.
@@ -141,17 +145,58 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   };
   const keyOf = (l: { device: string; folder: string }) => `${l.device}:${l.folder}`;
   const seenStore = () => ctx.kept('folder-links', { yours: true });
-  const readSeen = async (): Promise<Record<string, Seen>> => {
+  /**
+   * What this computer keeps of its folder links: what each last had in step (`links`), and the links made or taken over
+   * here (`here`: each one's folder in the workspace, by `<device>:<folder>`; null where kept before 0966 said them).
+   */
+  const readKept = async (): Promise<{ seen: Record<string, Seen>; here: Record<string, string> | null }> => {
     try {
       const text = await seenStore()?.read();
-      return text ? ((JSON.parse(text) as { links?: Record<string, Seen> }).links ?? {}) : {};
+      const d = text ? (JSON.parse(text) as { links?: Record<string, Seen>; here?: Record<string, string> }) : {};
+      return { seen: d.links ?? {}, here: d.here && typeof d.here === 'object' ? d.here : text ? null : {} };
     } catch {
-      return {};
+      return { seen: {}, here: null };
     }
   };
-  const writeSeen = async (links: Record<string, Seen>) => {
-    await seenStore()?.write(JSON.stringify({ links }));
+  const writeKept = async (links: Record<string, Seen>, here: Record<string, string> | null) => {
+    await seenStore()?.write(JSON.stringify({ links, ...(here ? { here } : {}) }));
   };
+  /**
+   * The links made here, as kept; else, kept before 0966, those this computer kept in step then.
+   * TRANSITION(0966, until 0.37): before 0966 nothing said which links a computer made. One this computer already keeps
+   * something of (`seen`), that names this person or no one and is the only declaration of its device's folder, is taken
+   * as made here; any other is kept in step from now only once linked here again.
+   */
+  const hereOf = (kept: { seen: Record<string, Seen>; here: Record<string, string> | null }, links: Map<string, FolderLink>): Record<string, string> => {
+    if (kept.here) return kept.here;
+    const me = ctx.me();
+    const out: Record<string, string> = {};
+    for (const l of links.values()) {
+      const k = keyOf(l);
+      if (kept.seen[k] && whose(me, l.by) !== 'other' && [...links.values()].filter((x) => keyOf(x) === k).length === 1) out[k] = l.path;
+    }
+    return out;
+  };
+  /**
+   * Whether a link is kept in step here (0966): made or taken over on this computer, at its folder now. One whose folder
+   * was moved elsewhere (here, on another computer, by someone else) is followed where it is the only declaration of its
+   * device's folder and its documents went with it; never one only declared again elsewhere, whatever it names.
+   */
+  const keptHere = (l: FolderLink, links: Map<string, FolderLink>, here: Record<string, string>, seen: Record<string, Seen>, files: Set<string>): boolean => {
+    const k = keyOf(l);
+    const at = here[k];
+    if (at === undefined) return false;
+    if (at === l.path) return true;
+    const same = [...links.values()].filter((x) => keyOf(x) === k);
+    if (same.length !== 1) return false;
+    const docs = Object.values(seen[k]?.docs ?? {}).map((d) => d.path);
+    if (!docs.some((p) => files.has(`${l.path}/${p}`)) || docs.some((p) => files.has(`${at}/${p}`))) return false;
+    here[k] = l.path;
+    return true;
+  };
+  /** Why a link this person may keep is not kept in step here: it was made on another computer (Library's words, 0191). */
+  const elsewhereWhy = (by: Linker | null) =>
+    [whose(ctx.me(), by) === 'you' ? 'Synced from your other computer.' : 'Synced from the computer it was linked on.'];
 
   const labelOf = (device: string) => devices()?.devices().find((d) => d.id === device)?.label ?? device;
   const what = (l: { folder: string; name: string }, label: string) => (l.folder ? `the folder ${l.name}` : `all of your ${label}`);
@@ -482,7 +527,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
           if (!c.captures) throw new Error(`Nothing can be brought in from a ${label}.`);
           const content = await c.captures.take({ id, version: w.e.version ?? '', name: w.e.name, folder: [] }, `${path.slice(path.lastIndexOf('/') + 1)}.files`);
           files.push({ path, text: header + content.markdown }, ...content.files.map((f) => ({ path: `${path}.files/${f.name}`, bytes: f.bytes })));
-          kept.push({ device: l.device, id, version: w.e.version ?? '', body: content.markdown });
+          kept.push({ device: l.device, id, version: w.e.version ?? '', body: content.markdown, path });
         } else files.push({ path, text: header + stubBody(w.format, label) });
       }
       await ctx.create(files, { message: batch.length === 1 ? `From ${label}: ${nameable(batch[0]![1].e.name)}` : `From ${label}: ${batch.length} documents of ${what(l, label)}` });
@@ -531,7 +576,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       // Linked at once, so that a round failing after never makes it again.
       await ctx.setHeader(p, { [notebookField(l.device)]: nb.id, [folderField(l.device)]: l.folder, ...linker }, { message: `To ${label}: ${nameable(title)}, a notebook there now` });
       const base = await c.pages!.read(nb.id).then(baseOf, () => undefined);
-      await notebooks.remember([{ device: l.device, id: nb.id, version: nb.version ?? '', body: '', ...(base ? { base } : {}) }], null);
+      await notebooks.remember([{ device: l.device, id: nb.id, version: nb.version ?? '', body: '', path: p, ...(base ? { base } : {}) }], null);
       byId.set(nb.id, nb);
       entries.push(nb);
       madeHere.push({ id: nb.id, path: p, e: nb });
@@ -566,7 +611,12 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const moves = renamed.splice(0);
     if (!links.size) return;
     const me = ctx.me();
-    const seen = await readSeen();
+    const kept = await readKept();
+    const seen = kept.seen;
+    const here = hereOf(kept, links);
+    // Renamed here since the last round: what was made here followed.
+    for (const k of Object.keys(here)) here[k] = through(here[k]!, moves);
+    const listedFiles = new Set(files);
     const deadline = Date.now() + FOLDER_ROUND_MS;
     const listed = new Map<string, Promise<{ c: DeviceConnection; entries: LibraryEntry[]; docs: LinkedDoc[] } | null>>();
     const listing = (device: string) => {
@@ -584,6 +634,11 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     for (const l of links.values()) {
       if (l.by && whose(me, l.by) === 'other') {
         said(l.path, { state: 'elsewhere', why: [`Kept by ${l.by.name}’s Kuraa: what changes on their ${labelOf(l.device)} comes in when theirs next looks.`] });
+        continue;
+      }
+      // Not made here (0966): left to the computer it was made on, whoever the declaration names. Nothing asked of the device.
+      if (!keptHere(l, links, here, seen, listedFiles)) {
+        said(l.path, { state: 'elsewhere', why: elsewhereWhy(l.by) });
         continue;
       }
       try {
@@ -604,7 +659,8 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     // Those no longer linked forgotten.
     const linkedNow = new Set([...links.values()].map(keyOf));
     for (const k of Object.keys(seen)) if (!linkedNow.has(k)) delete seen[k];
-    await writeSeen(seen);
+    for (const k of Object.keys(here)) if (!linkedNow.has(k)) delete here[k];
+    await writeKept(seen, here);
     if (failed) throw failed;
   });
 
@@ -640,7 +696,12 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     }
     const file = `${at}/${LINK_FILE}`;
     const name = target?.name ?? '';
+    const kept = await readKept();
+    const here = hereOf(kept, links);
     await ctx.create([{ path: file, text: declared({ device, folder, name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${what({ folder, name }, label)} on ${label} to ${at}/`, by });
+    // Made here: kept in step here from the next round (0966).
+    here[keyOf({ device, folder })] = at;
+    await writeKept(kept.seen, here);
     await read();
     said(at, { state: 'waiting', documents: 0 });
     return { path: at };
@@ -654,22 +715,32 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const links = await read();
     const l = links.get(path.replace(/^\/+|\/+$/g, ''));
     if (!l) throw new Error(`${path} is not linked.`);
-    const docs = (await linkedDocs(l.device)).filter((d) => d.folder === l.folder);
+    const kept = await readKept();
+    const here = hereOf(kept, links);
+    // A second declaration of a folder linked here (0966) taken away alone: the documents are that link's.
+    const second = here[keyOf(l)] !== undefined && here[keyOf(l)] !== l.path && [...links.values()].some((x) => keyOf(x) === keyOf(l) && here[keyOf(x)] === x.path);
+    const docs = second ? [] : (await linkedDocs(l.device)).filter((d) => d.folder === l.folder);
     const strip = writingFields({ [notebookField(l.device)]: null, [documentField(l.device)]: null, [folderField(l.device)]: null });
     if (docs.length) await ctx.setHeaders(docs.map((d) => ({ path: d.path, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${l.path}/ from ${what(l, labelOf(l.device))}: its documents copies now`, by });
     await ctx.remove(`${l.path}/${LINK_FILE}`, { message: `Unlink ${l.path}/ from ${labelOf(l.device)}`, by });
     await notebooks.forget(docs.filter((d) => d.kind === 'notebook').map((d) => ({ device: l.device, id: d.id })));
-    const seen = await readSeen();
-    delete seen[keyOf(l)];
-    await writeSeen(seen);
-    goneHere.delete(keyOf(l));
+    if (!second) {
+      delete kept.seen[keyOf(l)];
+      delete here[keyOf(l)];
+    }
+    await writeKept(kept.seen, here);
+    if (!second) goneHere.delete(keyOf(l));
     statuses.delete(l.path);
     await read();
   });
 
   /** A document of a folder link unlinked here: its notebook (or PDF, EPUB) left out of the folder from now. */
   const leave = (device: string, folder: string, id: string) => queue(async () => {
-    const l = [...(await read()).values()].find((x) => x.device === device && x.folder === folder);
+    const links = await read();
+    const here = hereOf(await readKept(), links);
+    // The declaration made here, where another declares the same folder too (0966).
+    const of = [...links.values()].filter((x) => x.device === device && x.folder === folder);
+    const l = of.find((x) => here[keyOf(x)] === x.path) ?? of[0];
     if (l) await addLeft(l, [id]);
   });
 
@@ -689,12 +760,16 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   /** The folder links, as the Devices view shows them. */
   const views = async (): Promise<FolderLinkView[]> => {
     const me = ctx.me();
-    return [...(await read()).values()].map((l) => {
+    const links = await read();
+    const here = hereOf(await readKept(), links);
+    return [...links.values()].map((l) => {
       const s = statuses.get(l.path);
-      const other = l.by && whose(me, l.by) === 'other';
+      const other = !!(l.by && whose(me, l.by) === 'other');
+      // Kept here (0966): made or taken over here, as this computer keeps it.
+      const mine = !other && here[keyOf(l)] === l.path;
       return {
         path: l.path, device: { id: l.device, label: labelOf(l.device) }, folder: l.folder, name: l.name,
-        by: byView(me, l.by, !other), state: other ? 'elsewhere' : s?.state ?? 'waiting', why: s?.why ?? [], at: s?.at ?? null,
+        by: byView(me, l.by, mine), state: mine ? s?.state ?? 'waiting' : 'elsewhere', why: !mine && !other && s?.state !== 'elsewhere' ? elsewhereWhy(l.by) : s?.why ?? [], at: s?.at ?? null,
         documents: s?.documents ?? 0, waiting: s?.waiting ?? 0,
       };
     });
@@ -720,11 +795,15 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       const all = await stubs();
       // Before the first round has read the links (the page asks soon after the host starts).
       if (all.length && !known.size) await read();
+      const here = all.length ? hereOf(await readKept(), known) : {};
       for (const d of all) {
-        const l = [...known.values()].find((x) => x.device === d.device && x.folder === d.folder);
+        // The declaration made here, where there are two (0966), else the one there is.
+        const l = [...known.values()].find((x) => x.device === d.device && x.folder === d.folder && here[keyOf(x)] === x.path)
+          ?? [...known.values()].find((x) => x.device === d.device && x.folder === d.folder);
         const label = labelOf(d.device);
-        const other = !!(l?.by && whose(me, l.by) === 'other');
         const s = l ? statuses.get(l.path) : undefined;
+        // Another's, or not made here (0966): kept in step elsewhere.
+        const other = !!(l?.by && whose(me, l.by) === 'other') || (!!l && here[keyOf(l)] !== l.path);
         // The banner's link to it (0668): the document's page, shown from the device as Devices shows it, in this pane.
         const format = formats.get(d.id)?.format;
         const open = format === 'pdf' ? 'Open the PDF' : format === 'epub' ? 'Open the EPUB' : 'Open it';

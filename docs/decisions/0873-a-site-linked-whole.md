@@ -5,6 +5,10 @@ changes: [0191, 0417]
 ---
 # 0873 · A site linked whole: Sites, and Ghost
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0966](0966-a-link-kept-by-the-computer-it-was-made-on.md).
+<!-- /made -->
+
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md)'s link to a new kind of source, a site, as
 > [0465](0465-a-tablets-folder-linked-whole.md) widened it to a tablet's folder; keeps *kept in step by its linker
 > alone*. Adds to [0417](0417-feature-5-shell-and-surfaces.md) §9: a feature may reach the host of an address its person

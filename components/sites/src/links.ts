@@ -1,6 +1,8 @@
 // A site linked to a place of the workspace, a folder or the whole workspace (decision 0873): declared once, in the
 // place (`.kuraa-link`, as a tablet's folder link is, 0465: the kind, the site's address and name, who linked it, the
-// documents left out), and kept in step by the linker's Kuraa alone, as any link is (0191). The site is canonical: each
+// documents left out), and kept in step by the linker's Kuraa alone, as any link is (0191): by the computer it was linked
+// on (0966), as this computer keeps beside the person's keys (`here`), so that a `.kuraa-link` another member writes,
+// whoever it names, has no one's Kuraa read their site into it. The site is canonical: each
 // round, its documents are made, written again, moved or taken away in the place as the site has them now, and its own
 // files (settings, tags, people) written in the site's folder. Step 1 keeps it one way: what is changed here is put
 // back as the site has it at the next round (a document deleted here is made again, one moved or renamed is moved
@@ -102,17 +104,63 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
 
   const keyOf = (l: { kind: string; site: string }) => `${l.kind}:${l.site}`;
   const store = () => ctx.kept('sites', { yours: true });
-  const readSeen = async (): Promise<Record<string, Seen>> => {
+  /**
+   * What this computer keeps of its links: what each last had in step (`links`), and the links made here (`here`: each
+   * one's place, by `<kind>:<site>`; null where kept before 0966 said them).
+   */
+  const readKept = async (): Promise<{ seen: Record<string, Seen>; here: Record<string, string> | null }> => {
     try {
       const text = await store()?.read();
-      return text ? ((JSON.parse(text) as { links?: Record<string, Seen> }).links ?? {}) : {};
+      const d = text ? (JSON.parse(text) as { links?: Record<string, Seen>; here?: Record<string, string> }) : {};
+      return { seen: d.links ?? {}, here: d.here && typeof d.here === 'object' ? d.here : text ? null : {} };
     } catch {
-      return {};
+      return { seen: {}, here: null };
     }
   };
-  const writeSeen = async (links: Record<string, Seen>) => {
-    await store()?.write(JSON.stringify({ links }));
+  const writeKept = async (links: Record<string, Seen>, here: Record<string, string> | null) => {
+    await store()?.write(JSON.stringify({ links, ...(here ? { here } : {}) }));
   };
+  const readSeen = async () => (await readKept()).seen;
+  const writeSeen = async (links: Record<string, Seen>) => {
+    await writeKept(links, (await readKept()).here);
+  };
+  /**
+   * The links made here, as kept; else, kept before 0966, those this computer kept in step then.
+   * TRANSITION(0966, until 0.37): before 0966 nothing said which links a computer made. One this computer already keeps
+   * something of (`seen`), that names this person or no one and is the only declaration of its site, is taken as made
+   * here; any other is kept in step from now only once linked here again.
+   */
+  const hereOf = (kept: { seen: Record<string, Seen>; here: Record<string, string> | null }, links: Map<string, SiteLink>): Record<string, string> => {
+    if (kept.here) return kept.here;
+    const me = ctx.me();
+    const out: Record<string, string> = {};
+    for (const l of links.values()) {
+      const k = keyOf(l);
+      if (kept.seen[k] && whose(me, l.by) !== 'other' && [...links.values()].filter((x) => keyOf(x) === k).length === 1) out[k] = l.path;
+    }
+    return out;
+  };
+  /**
+   * Whether a link is kept in step here (0966): made on this computer, at its place now. One whose place was moved
+   * (here, on another computer, by someone else) is followed where it is the only declaration of its site and its
+   * documents went with it; never one only declared again elsewhere (which would move them there), whatever it names.
+   */
+  const keptHere = (l: SiteLink, links: Map<string, SiteLink>, here: Record<string, string>, seen: Record<string, Seen>, files: Set<string>): boolean => {
+    const k = keyOf(l);
+    const at = here[k];
+    if (at === undefined) return false;
+    if (at === l.path) return true;
+    if ([...links.values()].filter((x) => keyOf(x) === k).length !== 1) return false;
+    const was = at ? `${at}/` : '';
+    const now = l.path ? `${l.path}/` : '';
+    const docs = Object.values(seen[k]?.docs ?? {}).map((d) => d.path).filter((p) => p.startsWith(was));
+    if (!docs.some((p) => files.has(`${now}${p.slice(was.length)}`)) || docs.some((p) => files.has(p))) return false;
+    here[k] = l.path;
+    return true;
+  };
+  /** Why a link this person may keep is not kept in step here: it was made on another computer (Library's words, 0191). */
+  const elsewhereWhy = (by: Linker | null) =>
+    [whose(ctx.me(), by) === 'you' ? 'Synced from your other computer.' : 'Synced from the computer it was linked on.'];
 
   const kindOf = (id: string) => sites()?.kinds().find((k) => k.id === id) ?? null;
   const labelOf = (id: string) => kindOf(id)?.label ?? id;
@@ -333,7 +381,10 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const links = await read(files);
     if (!links.size) return { more: false };
     const me = ctx.me();
-    const seen = await readSeen();
+    const kept = await readKept();
+    const seen = kept.seen;
+    const here = hereOf(kept, links);
+    const listed = new Set(files);
     const deadline = Date.now() + SITE_FILL_MS;
     let more = false;
     let failed: Error | null = null;
@@ -341,6 +392,11 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       const label = labelOf(l.kind);
       if (l.by && whose(me, l.by) === 'other') {
         said(l.path, { state: 'elsewhere', why: [`Synced by ${l.by.name}’s Kuraa.`] });
+        continue;
+      }
+      // Not made here (0966): left to the computer it was made on, whoever the declaration names. Nothing asked of the site.
+      if (!keptHere(l, links, here, seen, listed)) {
+        said(l.path, { state: 'elsewhere', why: elsewhereWhy(l.by) });
         continue;
       }
       try {
@@ -371,7 +427,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     }
     const linkedNow = new Set([...links.values()].map(keyOf));
     for (const k of Object.keys(seen)) if (!linkedNow.has(k)) delete seen[k];
-    await writeSeen(seen);
+    for (const k of Object.keys(here)) if (!linkedNow.has(k)) delete here[k];
+    await writeKept(seen, here);
     if (failed && !more) throw failed;
     return { more };
   });
@@ -403,7 +460,12 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const full = claims.find((c) => files.some((f) => f.startsWith(`${c}/`)));
     if (full) throw new Error(`${full}/ already has files. Choose another folder, or move them first.`);
     const file = at ? `${at}/${LINK_FILE}` : LINK_FILE;
+    const kept = await readKept();
+    const here = hereOf(kept, await read(files));
     await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
+    // Made here: kept in step here from the next round (0966).
+    here[keyOf({ kind: kindId, site: account.address })] = at;
+    await writeKept(kept.seen, here);
     await read();
     said(at, { state: 'waiting', documents: 0 });
     return { path: at };
@@ -412,16 +474,25 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   /** A place's link undone: each of its documents the workspace's own from now (its link's fields taken out, one commit), the declaration taken away. */
   const unlink = (path: string, by: Person | null) => queue(async () => {
     const at = path.trim().replace(/^\/+|\/+$/g, '');
-    const l = (await read()).get(at);
+    const links = await read();
+    const l = links.get(at);
     if (!l) throw new Error(`${shownPlace(at)} is not linked to a site.`);
-    const seen = await readSeen();
+    const kept = await readKept();
+    const seen = kept.seen;
+    const here = hereOf(kept, links);
     const files = new Set(await ctx.list());
-    const docs = await documentsHere(l, files, seen[keyOf(l)]);
+    // Its documents as this computer last wrote them, where it was made here; else those its site's headers name, unless
+    // it is a second declaration of a site linked here (0966), whose documents are that link's.
+    const second = here[keyOf(l)] !== undefined && here[keyOf(l)] !== l.path && [...links.values()].some((x) => keyOf(x) === keyOf(l) && here[keyOf(x)] === x.path);
+    const docs = second ? new Map<string, string>() : await documentsHere(l, files, here[keyOf(l)] === l.path ? seen[keyOf(l)] : undefined);
     const strip = writingFields({ [documentField(l.kind)]: null, [siteField(l.kind)]: null });
     if (docs.size) await ctx.setHeaders([...docs.values()].map((p) => ({ path: p, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}: its documents copies now`, by });
     await ctx.remove(at ? `${at}/${LINK_FILE}` : LINK_FILE, { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}`, by });
-    delete seen[keyOf(l)];
-    await writeSeen(seen);
+    if (here[keyOf(l)] === l.path) {
+      delete seen[keyOf(l)];
+      delete here[keyOf(l)];
+    }
+    await writeKept(seen, here);
     statuses.delete(at);
     missing.delete(at);
     await read();
@@ -430,12 +501,16 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   /** The links, as the page shows them. */
   const views = async (): Promise<SiteLinkView[]> => {
     const me = ctx.me();
-    return [...(await read()).values()].map((l) => {
+    const links = await read();
+    const here = hereOf(await readKept(), links);
+    return [...links.values()].map((l) => {
       const s = statuses.get(l.path);
       const other = !!(l.by && whose(me, l.by) === 'other');
+      // Kept here (0966): made here, as this computer keeps it.
+      const mine = !other && here[keyOf(l)] === l.path;
       return {
         path: l.path, kind: { id: l.kind, label: labelOf(l.kind) }, site: l.site, name: l.name,
-        by: byView(me, l.by, !other), state: other ? 'elsewhere' : s?.state ?? 'waiting', why: s?.why ?? [], at: s?.at ?? null,
+        by: byView(me, l.by, mine), state: mine ? s?.state ?? 'waiting' : 'elsewhere', why: !mine && !other && s?.state !== 'elsewhere' ? elsewhereWhy(l.by) : s?.why ?? [], at: s?.at ?? null,
         documents: s?.documents ?? 0, waiting: s?.waiting ?? 0,
       };
     });
@@ -444,10 +519,16 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   /** Each linked document here, by its link: from what was last written, where it is still there. */
   const linkedHere = async (): Promise<{ l: SiteLink; doc: Here }[]> => {
     const links = known.size ? known : await read();
-    const seen = await readSeen();
+    const kept = await readKept();
+    const seen = kept.seen;
+    const here = hereOf(kept, links);
     const files = new Set(await ctx.list());
     const out: { l: SiteLink; doc: Here }[] = [];
-    for (const l of links.values()) for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
+    // By the link made here alone (0966): another declaring the same site has none of its documents.
+    for (const l of links.values()) {
+      if (here[keyOf(l)] !== l.path) continue;
+      for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
+    }
     return out;
   };
 

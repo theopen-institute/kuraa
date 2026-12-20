@@ -11,8 +11,10 @@
 // yet committed. Where writing is off, the document is read only here, as before.
 //
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
-// step and the notebook's text then, each character with its id) is beside the person's keys (`kept('links', { yours:
-// true })`, `features/devices/links/`), never in the workspace.
+// step and the notebook's text then, each character with its id; since 0966, the document it is kept in) is beside the
+// person's keys (`kept('links', { yours: true })`, `features/devices/links/`), never in the workspace. A notebook is kept
+// in step only where this computer keeps something of its link (0966: linked here, by itself or with its folder), and in
+// one document: so a document another member writes naming a notebook, whoever it says linked it, brings nothing in.
 //
 // A round reads only what changed (0465): a notebook whose version is the one last brought in, and whose document was
 // not committed, merged or changed on disk since the last round, is left as it is, nothing of it read from the device
@@ -43,6 +45,8 @@ export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, '
 /** What this computer keeps of a link: its version last brought in, and who linked it (credited with what comes in). */
 interface Kept {
   version: string;
+  /** The document it is kept in step in (0966); where unsaid (kept before), the only one naming it. */
+  path?: string;
   by?: { name: string; email: string };
   /** The document's body last in step (0252, step 5): a body committed otherwise is a change made here. */
   doc?: string;
@@ -87,7 +91,7 @@ export interface NotebookFolders {
  * one made on the device for a document made here (step 2), its blank pages' text (`baseOf`), so that what is in the
  * document is sent at the next round.
  */
-export interface NotebookKept { device: string; id: string; version: string; body: string; base?: ReturnType<typeof baseOf> }
+export interface NotebookKept { device: string; id: string; version: string; body: string; path: string; base?: ReturnType<typeof baseOf> }
 
 type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
 
@@ -96,6 +100,9 @@ const linkedTo = (device: string) => `Linked to your ${device}`;
 const notebookAbout = (device: string, name: string | null, folder?: string | null) =>
   `${name ? `The notebook ${name}` : 'A notebook'} on your ${device}${folder ? `, linked with ${folder}` : ''}`;
 const othersNotebook = (by: Linker, label: string) => [`Synced by ${by.name}’s Kuraa, from their ${label}.`];
+/** Why a notebook this person may keep is not kept in step here (0966): linked on another computer (Library's words, 0191). */
+const elsewhereWhy = (me: string | null, by: Linker | null) =>
+  [whose(me, by) === 'you' ? 'Synced from your other computer.' : 'Synced from the computer it was linked on.'];
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
@@ -158,6 +165,28 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       const folder = fieldIn(d.fields, folderField(device.id));
       return { path: d.path, field: d.field, device, id: d.value, by: linkerOf(d.fields), folder: typeof folder === 'string' ? folder : null };
     });
+  };
+
+  /**
+   * The document each notebook is kept in step in here (0966), by `<device>:<id>`: only where this computer keeps
+   * something of its link; the document it was last kept in, else the only one naming it (moved, here or elsewhere).
+   * Never another person's, nor any where two name it and neither is the one kept.
+   */
+  const keptPaths = (docs: Linked[], links: Record<string, Kept>, me: string | null): Map<string, string> => {
+    const of = new Map<string, Linked[]>();
+    for (const d of docs) {
+      if (d.by && whose(me, d.by) === 'other') continue;
+      const key = `${d.device.id}:${d.id}`;
+      of.set(key, [...(of.get(key) ?? []), d]);
+    }
+    const out = new Map<string, string>();
+    for (const [key, ds] of of) {
+      const kept = links[key];
+      if (!kept) continue;
+      const at = ds.find((d) => d.path === kept.path) ?? (ds.length === 1 ? ds[0] : undefined);
+      if (at) out.set(key, at.path);
+    }
+    return out;
   };
 
   /** What there is to bring in from every device paired that gives it: each with its device. */
@@ -266,7 +295,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     // read again only where it changed, or where none is kept and Kuraa may write to it (0465). Unchanged, what was kept
     // is still the text of this version.
     const base = pages && (changedThere || (!kept?.base && pages.edit)) ? baseOf(await pages.read(d.id)) : kept?.base;
-    links[key] = { version: capture.version, ...(kept?.by ? { by: kept.by } : {}), ...(doc !== undefined ? { doc } : {}), ...(base ? { base } : {}) };
+    links[key] = { version: capture.version, path: d.path, ...(kept?.by ? { by: kept.by } : {}), ...(doc !== undefined ? { doc } : {}), ...(base ? { base } : {}) };
     said(d.path, { state: 'in-step', name: capture.name });
   };
 
@@ -306,8 +335,14 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         }
         return listed.get(device)!;
       };
+      const keptAt = keptPaths(docs, links, me);
       for (const d of docs) {
         if (d.by && whose(me, d.by) === 'other') continue;
+        // Not linked here (0966): left to the computer it was linked on, whoever its header names. Nothing asked of the device.
+        const key = `${d.device.id}:${d.id}`;
+        if (keptAt.get(key) !== d.path) continue;
+        // Moved since it was last kept in step: kept in step where it is now.
+        if (links[key]!.path !== d.path) links[key] = { ...links[key]!, path: d.path };
         try {
           const there = await list(d.device.id);
           if (!there) {
@@ -352,7 +387,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     // Where they cannot be read now, the first round reads them.
     const base = pages ? await pages.read(id).then(baseOf, () => undefined) : undefined;
     const links = await readStore();
-    links[`${device}:${id}`] = { version: made.capture.version, ...(by && (by.name || by.email) ? { by: { name: by.name, email: by.email } } : {}), doc: made.body, ...(base ? { base } : {}) };
+    links[`${device}:${id}`] = { version: made.capture.version, path: made.path, ...(by && (by.name || by.email) ? { by: { name: by.name, email: by.email } } : {}), doc: made.body, ...(base ? { base } : {}) };
     await writeStore(links);
     said(made.path, { state: 'in-step', name: made.capture.name });
     return { path: made.path };
@@ -370,11 +405,12 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     const docs = await linkedNotebooks();
     const writes = new Map<string, boolean>();
     for (const d of docs) if (!writes.has(d.device.id)) writes.set(d.device.id, await writable(d.device.id));
+    const keptAt = keptPaths(docs, links, me);
     return docs.map((d) => {
       const s = statuses.get(d.path);
       const other = d.by && whose(me, d.by) === 'other';
-      const kept = !!links[`${d.device.id}:${d.id}`];
-      const state: Status = other ? { state: 'elsewhere', why: othersNotebook(d.by!, d.device.label) } : s ?? { state: 'waiting' };
+      const kept = keptAt.get(`${d.device.id}:${d.id}`) === d.path;
+      const state: Status = other ? { state: 'elsewhere', why: othersNotebook(d.by!, d.device.label) } : !kept ? { state: 'elsewhere', why: elsewhereWhy(me, d.by) } : s ?? { state: 'waiting' };
       return {
         // Both ways (0252, step 5) where it is kept here and the person lets Kuraa write the device's pages.
         path: d.path, field: d.field, source: d.device.label, label: linkedTo(d.device.label), about: notebookAbout(d.device.label, s?.name ?? null, d.folder !== null ? folders?.nameOf(d.device.id, d.folder) : null), name: s?.name ?? null, both: !other && kept && !!writes.get(d.device.id),
@@ -467,7 +503,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const remember = async (made: NotebookKept[], by: { name: string; email: string } | null) => {
     if (!made.length) return;
     const links = await readStore();
-    for (const m of made) links[`${m.device}:${m.id}`] = { version: m.version, ...(by && (by.name || by.email) ? { by } : {}), doc: m.body, ...(m.base ? { base: m.base } : {}) };
+    for (const m of made) links[`${m.device}:${m.id}`] = { version: m.version, path: m.path, ...(by && (by.name || by.email) ? { by } : {}), doc: m.body, ...(m.base ? { base: m.base } : {}) };
     await writeStore(links);
   };
   /** What is kept of notebooks no longer linked here (0465: a folder unlinked), forgotten. */

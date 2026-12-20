@@ -34,16 +34,25 @@ function fakeSite() {
   ]);
   const own = [{ name: 'settings.json', text: '{"title":"The Daily"}\n' }];
   const reads: string[][] = [];
+  /** Each thing asked of the site, in order. */
+  const asked: string[] = [];
   const connection: SiteConnection = {
-    list: async () => [...docs.values()].map(({ id, collection, version, place, name }) => ({ id, collection, version, place, name })),
+    list: async () => {
+      asked.push('list');
+      return [...docs.values()].map(({ id, collection, version, place, name }) => ({ id, collection, version, place, name }));
+    },
     read: async (ids) => {
+      asked.push('read');
       reads.push(ids);
       return ids.flatMap((id) => (docs.has(id) ? [structuredClone(docs.get(id)!)] : []));
     },
-    files: async () => ({ files: own.map((f) => ({ ...f })), unread: [{ name: 'offers.json', why: 'An integration’s key may not read offers.' }] }),
+    files: async () => {
+      asked.push('files');
+      return { files: own.map((f) => ({ ...f })), unread: [{ name: 'offers.json', why: 'An integration’s key may not read offers.' }] };
+    },
     asset: async (url) => (url.startsWith(SITE) ? { bytes: JPEG, type: 'image/jpeg' } : null),
   };
-  return { docs, own, reads, connection };
+  return { docs, own, reads, asked, connection };
 }
 
 /** A header written as the core writes one, for the test's documents: each field set, or taken out where null. */
@@ -62,7 +71,7 @@ const md = {
   },
 } as unknown as DocumentType;
 
-function setup(o: { files?: Record<string, string>; me?: string; account?: boolean } = {}) {
+function setup(o: { files?: Record<string, string>; me?: string; account?: boolean; yours?: Record<string, string> } = {}) {
   const site = fakeSite();
   let account = o.account ?? true;
   const sites: SiteConnections = {
@@ -86,7 +95,7 @@ function setup(o: { files?: Record<string, string>; me?: string; account?: boole
     files: o.files ?? { 'Notes/idea.md': '---\ntitle: "Idea"\n---\n\nMine.\n' },
     me: o.me ?? FAKE_ME,
     services: { 'sites.connections': sites, 'kuraa.linked-documents': linked },
-    yours: {},
+    yours: o.yours ?? {},
     typeOf: (p) => (p.endsWith('.md') ? md : undefined),
     // Pandoc, as the test's: the HTML's body kept, marked, so that what reached it can be read.
     convert: (_name, bytes) => ({ ok: true, markdown: `MD ${/<body>\n([\s\S]*)\n<\/body>/.exec(new TextDecoder().decode(bytes))?.[1] ?? ''}`, media: [] }),
@@ -203,6 +212,56 @@ describe('a site linked to a place (0873)', () => {
     const { links } = await theirs.keep();
     expect(links[0]).toMatchObject({ state: 'elsewhere', by: { name: 'Bo', you: false } });
     expect(theirs.host.commits).toEqual([]);
+  });
+
+  it('keeps in step only a link made on this computer (0966): another member’s declaration, naming no one or this person, asks nothing of the site', async () => {
+    for (const named of [{}, { 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME }]) {
+      const forged = setup({ files: { 'Notes/idea.md': 'x', [`Blog/${LINK_FILE}`]: JSON.stringify({ kind: 'ghost', site: SITE, ...named }) } });
+      const { links } = await forged.keep();
+      expect(links[0]).toMatchObject({ path: 'Blog', state: 'elsewhere', why: [Object.keys(named).length ? 'Synced from your other computer.' : 'Synced from the computer it was linked on.'] });
+      expect(forged.site.asked).toEqual([]);
+      expect(forged.host.commits).toEqual([]);
+      expect([...forged.host.files.keys()].sort()).toEqual([`Blog/${LINK_FILE}`, 'Notes/idea.md']);
+    }
+  });
+
+  it('declared again elsewhere, its site’s documents stay where the link made here has them (0966)', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await t.keep();
+    const before = [...t.host.files.keys()].sort();
+    t.host.files.set(`Other/${LINK_FILE}`, JSON.stringify({ kind: 'ghost', site: SITE, 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME }));
+    t.site.docs.set('p3', doc('p3'));
+    const { links } = await t.keep();
+    expect(Object.fromEntries(links.map((l) => [l.path, l.state]))).toEqual({ Blog: 'in-step', Other: 'elsewhere' });
+    expect([...t.host.files.keys()].filter((f) => !before.includes(f)).sort()).toEqual(['Blog/Posts/2024/p3.md', 'Blog/Posts/2024/p3.md.files/ghost.json', `Other/${LINK_FILE}`]);
+    const outside = t.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;
+    expect((await outside.statuses()).every((b) => b.path.startsWith('Blog/'))).toBe(true);
+  });
+
+  it('follows a link made here when its place is moved whole, as on another computer (0966)', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await t.keep();
+    for (const [p, text] of [...t.host.files]) {
+      if (!p.startsWith('Blog/')) continue;
+      t.host.files.delete(p);
+      t.host.files.set(`Writing/${p.slice('Blog/'.length)}`, text);
+    }
+    t.site.docs.set('p3', doc('p3'));
+    const { links } = await t.keep();
+    expect(links).toEqual([expect.objectContaining({ path: 'Writing', state: 'in-step' })]);
+    expect(t.host.files.has('Writing/Posts/2024/p3.md')).toBe(true);
+    expect([...t.host.files.keys()].some((f) => f.startsWith('Blog/'))).toBe(false);
+  });
+
+  it('carries a link kept here before 0966: one this computer kept in step, not one it never did', async () => {
+    const kept = JSON.stringify({ links: { [`ghost:${SITE}`]: { docs: {} } } });
+    const declaration = JSON.stringify({ kind: 'ghost', site: SITE, 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME });
+    const before = setup({ files: { [`Blog/${LINK_FILE}`]: declaration }, yours: { sites: kept } });
+    expect((await before.keep()).links[0]).toMatchObject({ state: 'in-step' });
+    expect(before.host.files.has('Blog/Posts/2024/p1.md')).toBe(true);
+    const never = setup({ files: { [`Blog/${LINK_FILE}`]: declaration }, yours: { sites: JSON.stringify({ links: {} }) } });
+    expect((await never.keep()).links[0]).toMatchObject({ state: 'elsewhere' });
+    expect(never.site.asked).toEqual([]);
   });
 
   it('says why where the key here is missing or for another site', async () => {

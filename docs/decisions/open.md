@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 422 left for later, in 353 records.
+301 not decided and 423 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 94
+- [Sync, history and backups](#sync-history-and-backups): 97
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
@@ -1697,6 +1697,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0962-health-says-a-device-not-in-step.md#later)):
 
 - Kept across a restart: The fact is known from what a device sent since Kuraa started.
+
+### [0966](0966-what-a-device-serves-and-what-it-takes-first.md) What a device serves, and what it takes first
+
+*Not decided* ([Not decided](0966-what-a-device-serves-and-what-it-takes-first.md#not-decided)):
+
+- A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback): `mayDialHint` lets a private or local address through where the device has an interface in that network, and…
+- Which first history a device prefers where two members offer different ones that both pass: the first that passes, as a join's sources have always been taken in turn.
+
+*Later* ([Later](0966-what-a-device-serves-and-what-it-takes-first.md#later)):
+
+- A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
 
 ## Identity, keys and permissions
 

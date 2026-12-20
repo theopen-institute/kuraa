@@ -33,7 +33,7 @@ const saying = { preencode: c.json.preencode, encode: c.json.encode, decode: (st
 function readSaid(bytes: Buffer): unknown {
   if (bytes.byteLength > MOST_SAID) return null;
   try {
-    return JSON.parse(c.decode(c.utf8, bytes));
+    return JSON.parse(c.string.decode(c.state(0, bytes.length, bytes)));
   } catch {
     return null;
   }

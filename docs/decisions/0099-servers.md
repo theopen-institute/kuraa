@@ -5,7 +5,7 @@ area: servers
 # 0099 · Servers: always-on devices with no person
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0895](0895-a-testers-fifth-round-later-reports.md) and [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md).
+> Changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) and [0966](0966-what-a-device-serves-and-what-it-takes-first.md).
 <!-- /made -->
 
 **Status: built (the first part).** It adds to the policy ([Policy in full](../wiki/Policy-in-full.md)), to which

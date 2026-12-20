@@ -463,4 +463,23 @@ describe('the gate, step 4', () => {
     const both = await mergeCommits(r.git, adas, bos, { typeFor: (q, h) => registry.resolve(q, h), tmpDir: tmp });
     expect((await gate(r.git, bos, both.commit, { ...p, from: ada.id })).refused).toEqual([]);
   });
+
+  it('takes a change to .kuraa/format.json from the workspace’s admins alone, rules or none (0972, M-1)', async () => {
+    const r = repo();
+    mkdirSync(join(r.dir, '.kuraa'));
+    // A name no Kuraa will ever know: taken, it would pause saving on every device, for good.
+    const never = '{"requires":["kuraa-fields","zz-never"]}\n';
+    const bos = await commit(r, '.kuraa/format.json', never, bo.key);
+    for (const p of [policy(), policy({ t: 'rule', path: '', by: [ada.id, bo.id] })]) {
+      // Bo, a member who may change everything else: refused, the file kept as this device has it (none).
+      const g = await gate(r.git, r.base, bos, { ...p, from: bo.id });
+      expect(g.refused.map((x) => [x.path, x.by])).toEqual([['.kuraa/format.json', 'Bo']]);
+      expect([...g.keeps]).toEqual([['.kuraa/format.json', null]]);
+    }
+    // Ada, the workspace's admin: taken.
+    run(r.dir, 'reset', '-q', '--hard', r.base);
+    mkdirSync(join(r.dir, '.kuraa'), { recursive: true });
+    const adas = await commit(r, '.kuraa/format.json', never, ada.key);
+    expect((await gate(r.git, r.base, adas, { ...policy(), from: ada.id })).refused).toEqual([]);
+  });
 });

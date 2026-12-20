@@ -55,6 +55,17 @@ import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { unnameable } from '../base/files.js';
+import { FORMAT_FILE } from '../base/formatFile.js';
+
+/**
+ * Whether someone may change a path, as every device judges it (0972): as the policy's rules say, and the core's own.
+ * What `.kuraa/format.json` requires (0208) pauses saving on every device whose Kuraa does not know it: a name no Kuraa
+ * will ever know pauses it for good, so only the workspace's admins change the file, rules or none.
+ */
+export function mayChange(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
+  if (path === FORMAT_FILE && policy.founded && !policy.isAdmin(by)) return false;
+  return policy.mayWrite(by, path, space, beside);
+}
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
@@ -347,7 +358,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     // other side's older file would undo its owner's change unjudged.
     // What it takes is what it changes from its first parent, as before: the rest is a side's, judged there.
     const quick = judging ? null : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
-    const ownTouched = async () => (parents.length < 2 ? quick! : await changedFromAny(git, c, parents)).some((p) => ownerOf(p));
+    // And `.kuraa/format.json`, its admins' alone (mayChange).
+    const ownTouched = async () => (parents.length < 2 ? quick! : await changedFromAny(git, c, parents)).some((p) => !!ownerOf(p) || p === FORMAT_FILE);
     if (quick && (!ctx.policy.founded || !(await ownTouched()))) {
       const changed = quick;
       const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
@@ -386,7 +398,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
-      if (!cut && !unsafe.has(path) && (ctx.policy.mayWrite(by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
+      if (!cut && !unsafe.has(path) && (mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
       else set(path, { commit: c, by });
     }
   }
@@ -574,7 +586,7 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       // Whose it is as the gate would judge it (attribute): a change this device would take, not kept out.
       const { by: who, cut } = await attribute(git, last, ctx);
       if (cut || !who) continue;
-      if (ctx.policy.mayWrite(who, path, ctx.space ?? null)) return false;
+      if (mayChange(ctx.policy, who, path, ctx.space ?? null)) return false;
     }
     return true;
   };

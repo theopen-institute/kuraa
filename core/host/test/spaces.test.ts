@@ -529,6 +529,25 @@ describe('a private file (0687)', () => {
   });
 });
 
+describe('a file not yours to read, as a link names it (0960)', () => {
+  it('is said so: held but its audience leaves you out, or not here, under a folder whose readers leave you out', async () => {
+    const { h, ada, bo } = await workspace();
+    await h.host.peers!.setAudience('notes.md', [ada.id, bo.id]);
+    await h.host.peers!.setAudience('notes.md', [bo.id]);
+    expect((await h.host.peers!.access('notes.md')).notYours).toBe(true);
+    // Bo's folder (the two of theirs, then his alone, as an audience is first made holding its maker): nothing of it
+    // here, its name matched by its hash.
+    await h.host.peers!.setPermissions('bos/', { read: [ada.id, bo.id] });
+    await h.host.peers!.setPermissions('bos/', { read: [bo.id] });
+    expect((await h.host.peers!.access('bos/letter.md')).notYours).toBe(true);
+    // Yours: a folder you read, and the workspace's own files; a file simply not there is not said to be someone else's.
+    await make(h, 'plans/party.md', '# Party\n');
+    expect((await h.host.peers!.access('plans/party.md')).notYours).toBeUndefined();
+    expect((await h.host.peers!.access('plans/gone.md')).notYours).toBeUndefined();
+    expect((await h.host.peers!.access('gone.md')).notYours).toBeUndefined();
+  });
+});
+
 describe('what is made for a private file (0938, step 1b)', () => {
   it('its name is not in an order everyone reads, and the order is not written for it', async () => {
     const { h, dir } = await workspace();
@@ -546,6 +565,27 @@ describe('what is made for a private file (0938, step 1b)', () => {
     // Arranged by its maker, it is left out of the order everyone reads, the others as they were put.
     expect((await api(h, '/api/order', { method: 'POST', body: JSON.stringify({ names: ['diary.md', 'a.md', 'b.md', 'notes.md'] }) })).status).toBe(200);
     expect(git(dir, 'show', 'HEAD:.kuraa-order').split('\n').filter((l) => l && !l.startsWith('#'))).toEqual(['a.md', 'b.md', 'notes.md']);
+  });
+
+  it('moved, its links in the workspace’s own documents follow, and the workspace’s own commit names neither path (0960)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n');
+    const ref = spaceRef(dir);
+    writeFileSync(join(dir, 'notes.md'), `${NOTES}\nSee [the party](plans/party.md).\n`);
+    await h.host.serial((turn) => h.host.commitPaths(turn, ['notes.md'], 'Link the party'));
+    const before = git(dir, 'rev-parse', 'HEAD');
+    expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'plans/party.md', to: 'plans/feast.md' }) })).status).toBe(200);
+    // The link is written again, on the workspace's own branch, as its writer could read the file (the owner's choice).
+    expect(git(dir, 'show', 'HEAD:notes.md')).toContain('[the party](plans/feast.md)');
+    // Its commit says only that links followed: no message nor trailer naming either path.
+    const said = git(dir, 'log', '--format=%B', `${before}..HEAD`);
+    expect(said).toContain('Links follow a moved file');
+    expect(said).not.toContain('party.md');
+    expect(said).not.toContain('feast.md');
+    expect(said).not.toContain('Kuraa-Moved');
+    // The space's own commit says the move in full.
+    expect(git(dir, 'log', '--format=%B', ref)).toContain('Rename plans/party.md to plans/feast.md');
+    expect(git(dir, 'log', '--format=%B', ref)).toContain('Kuraa-Moved: "plans/party.md" "plans/feast.md"');
   });
 
   it('its own files, made beside it, go into its space', async () => {

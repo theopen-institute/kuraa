@@ -551,6 +551,7 @@
       "docMenu.title": "Document menu",
       "editor.joinedOther": "Joined the people editing this on another device.",
       "editor.joinedSide": "Another device",
+      "editor.notYours": "Not available to you.",
       "editor.outputsFailed": "Could not load the outputs of the code chunks.",
       "editor.outsideApplied": "This document was changed outside Kuraa.",
       "editor.outsideMerged": "A change made outside Kuraa was merged into this document.",

@@ -72,7 +72,7 @@ import type { TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { Committer, creditFor } from './committer.js';
+import { Committer, creditFor, type OnBase } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
@@ -1723,7 +1723,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean } = {}): Promise<string | null> {
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase } = {}): Promise<string | null> {
     return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 

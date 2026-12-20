@@ -7,7 +7,7 @@ import { isUtf8 } from 'node:buffer';
 import { lstat, mkdir, rmdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { documentOfFiles, filesFolderOf } from '@kuraa-writer/kernel';
-import { lexists } from './file-moves.js';
+import { lexists, movesOnBase } from './file-moves.js';
 import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
@@ -59,7 +59,7 @@ export function similarity(a: string, b: string): number {
 
 /** Moves made in the file browser, found and done. */
 export class OutsideMoves {
-  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'textAt' | 'workspaceFiles'>) {}
+  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'spaces' | 'textAt' | 'workspaceFiles'>) {}
 
   /** A file kept beside a document (a companion's, or one of its own files): never matched alone, it goes with its document. */
   private beside(path: string): boolean {
@@ -154,6 +154,9 @@ export class OutsideMoves {
    * orders, components told (each takes a turn of its own).
    */
   async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
+    const pairs = moves.flatMap((m) => [[m.from, m.to] as const, ...m.beside.map((b) => [b.from, b.to] as const)]);
+    // Asked before the spaces' files are carried to where they go (0960).
+    const onBase = await movesOnBase(this.host, pairs, moves.length > 1 ? 'moved files' : 'a moved file');
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {
         await this.host.dropRoomsUnder(turn, b.from);
@@ -165,12 +168,11 @@ export class OutsideMoves {
       await this.host.carrySpaces(turn, m.from, m.to, false);
       for (const b of m.beside) await this.host.carrySpaces(turn, b.from, b.to, true);
     }
-    const pairs = moves.flatMap((m) => [[m.from, m.to] as const, ...m.beside.map((b) => [b.from, b.to] as const)]);
     const mayChange = async (p: string) => !this.host.peers || (await this.host.peers.access(p)).canWrite;
     const refs = await this.host.rewriteReferences(turn, pairs, mayChange);
     for (const p of refs.left) this.host.log(`${p} still points to where a file moved outside the app was: it is not this person's to change`);
     const paths = [...new Set([...pairs.flat(), ...moves.flatMap((m) => m.files), ...refs.changed])];
-    const commit = await this.host.commitPaths(turn, paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));
+    const commit = await this.host.commitPaths(turn, paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)), onBase ? { onBase } : {});
     if (commit) this.host.log(`committed a move made outside the app: ${message(moves)}`);
     return async () => {
       for (const m of moves) {

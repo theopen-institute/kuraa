@@ -98,6 +98,14 @@ export interface PageFiles {
    * @since kuraa.page.files 1.5
    */
   recent(): string[];
+  /**
+   * Whether a file a link names is not this person's to read (0960): in the workspace but shared with fewer people,
+   * which a link shows muted, saying so, and following it says so too. The list's word where it has the file (held but
+   * not theirs, 0687); else asked of the host, false until it says, `onChange` told once it says yes. A private file of
+   * someone else's leaves nothing of it here, not even its name: false, as for a file not there.
+   * @since kuraa.page.files 1.6
+   */
+  notYours(path: string): boolean;
   /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
   open(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /** A file opened at a match (0089): a line, where on it, and the words, found again as it has been typed since. */

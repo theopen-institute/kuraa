@@ -91,9 +91,14 @@ type ResolvedLinks = {
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** A kind of detail an image file can carry beyond its picture. @since kuraa.format 4.6 */
 type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | 'software' | 'thumbnail' | 'appended' | 'other';
+/**
+ * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ */
+type CleanedType = ImageType | 'heic' | 'avif';
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
 interface CleanedImage {
-    type: ImageType;
+    type: CleanedType;
     /** The file with only its picture: what is kept. */
     bytes: Uint8Array<ArrayBuffer>;
     /** What was in the file and is not kept, in IMAGE_DETAILS's order. */

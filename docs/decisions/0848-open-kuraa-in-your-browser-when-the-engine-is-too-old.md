@@ -5,6 +5,10 @@ changes: [0845]
 ---
 # 0848 · Open Kuraa in your browser when the system's engine is too old
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Told that on a Mac whose system engine is too old for Kuraa's page
 (0845) only the drawing of the page fails, its host running well, and that the host already serves the whole app to a
 browser on the same computer ([0047](0047-browser-equals-desktop.md)): *"yes, build the button"*. Weighed first, and

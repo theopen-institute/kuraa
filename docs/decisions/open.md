@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-314 not decided and 442 left for later, in 363 records.
+312 not decided and 444 left for later, in 364 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
-- [Formats and files](#formats-and-files): 64
+- [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 148
+- [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -173,7 +173,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0108-images-in-git.md#not-done)):
 
 - Images already in a workspace: are not cleaned: only those added from now on.
-- HEIC and AVIF: cannot be added (not every browser shows them), as before.
 - Adding an image checks no permission: of the folder it goes to, as before this: the write gate on the other devices keeps a change by someone who may not make it out.
 
 ### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
@@ -1226,11 +1225,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
 ### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
-
-*Not decided* ([Not decided](0972-the-page-and-the-app-hold-what-they-are-given.md#not-decided)):
-
-- The hub's code on the browser's command line (N-4, low).
-- HEIC, TIFF and AVIF photos taken in with their location (F-5, low).
 
 *Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
 
@@ -2644,6 +2638,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
+
+### [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) A browser opened by a code good once, and phones' photos kept without where they were taken
+
+*Later* ([Later](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md#later)):
+
+- The code handed to the browser without a command line: An account watching the processes as the browser starts can still trade the code first (above).
+- Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only what the file says is a detail, and free space, is blanked.
+- TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be added; until then it is left out.
 
 ## How Kuraa is made
 

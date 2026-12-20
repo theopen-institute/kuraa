@@ -11,6 +11,7 @@ import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { FEATURE_ID } from '@kuraa-writer/feature-kit';
+import { ONCE_PATH } from '@kuraa-writer/kernel/once';
 import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './base/errors.js';
@@ -22,6 +23,7 @@ import { dispatch, MAX_BODY, PART_BODY, readBody, requestUrl, sameToken, send, s
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
+import { tradeOnce, type OnceCodes } from './once-codes.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
@@ -88,6 +90,8 @@ export interface HubServed {
   readonly token: string;
   readonly owner: boolean;
   readonly renderPage: RenderPage | null;
+  /** Codes good once that a page trades for the access code (0976: Open in Browser), where the device's app may ask for them. */
+  readonly once: OnceCodes | null;
   newerDataHere(): NewerData | null;
   listing(): HubList;
   create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string, o?: { sealed?: boolean }): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
@@ -900,6 +904,11 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
     why: 'The programs the render page runs (0300), as published (pandoc, Typst and its fonts): fetched by its worker, which sends no code; the page then connects with it',
     is: (method, path, { hub }) => READS.has(method) && !!hub.renderPage && path.startsWith(RENDER_TOOLS_PATH),
     serve: ({ own, req, res }) => serveRenderTool((requestUrl(req)?.pathname ?? '').slice(RENDER_TOOLS_PATH.length), res, own.renderPages()),
+  },
+  {
+    why: 'The one open path that is not a file (0976): a code good once and for a minute, which the desktop app had this hub make for Open in Browser, traded for the access code, so that no lasting code is on the command line that starts a browser, which every account on the computer can read. Spent by its first trade (a failed try spends none: a page of another site could otherwise keep it from working), answered only past the Host check and to a page this hub lets read it, and only by a hub the device’s app asks (none on a server, nor a server device): elsewhere it asks the code as any request does',
+    is: (method, path, { hub }) => method === 'POST' && path === ONCE_PATH && hub.once !== null,
+    serve: ({ hub, own, req, res }) => tradeOnce(hub.once!, hub.token, own.gate(), req, res),
   },
 ];
 

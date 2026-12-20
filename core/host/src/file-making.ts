@@ -14,12 +14,8 @@ import { SLOW_MS, type Turn } from './base/serial.js';
 import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
-import { cleanBy } from './writing.js';
+import { imageAsKept } from './image-check.js';
 
-/** The files kept only cleaned (0108): images, by their names. */
-const IMAGE_PATH = /\.(png|jpe?g|gif|webp|svg)$/i;
-const DAMAGED = 'an image whose details could not be found (it may be damaged)';
-const NOT_CLEANED = 'an image none of the formats here can remove the details of';
 
 /** The files the app makes. */
 export class FileMaking {
@@ -54,14 +50,15 @@ export class FileMaking {
         if (unportablePath(copiedFrom) || copiedFrom === path || !(await exists(this.host.resolvePath(copiedFrom)))) throw new HttpError(400, `${f.copiedFrom}, which ${path} is said to copy, is not a file of the workspace`);
       }
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      // Moved from another workspace (0393): kept byte for byte, as it was there.
-      if (f.bytes && !o.asIs && IMAGE_PATH.test(path)) {
-        const clean = cleanBy(this.host.shown, path, f.bytes);
-        if (!clean || clean === 'none') {
-          skipped.push({ path, why: clean ? NOT_CLEANED : DAMAGED });
+      // An image, known by its bytes (0976), kept only cleaned (0108: image-check.ts); moved from another workspace
+      // (0393), byte for byte, as it was kept there.
+      if (f.bytes && !o.asIs) {
+        const kept = imageAsKept(this.host.shown, path, f.bytes);
+        if ('skip' in kept) {
+          skipped.push({ path, why: kept.skip });
           continue;
         }
-        data = clean.bytes;
+        data = kept.bytes;
       }
       ready.push({ path, abs, data, ...(copiedFrom ? { copiedFrom } : {}) });
     }
@@ -118,13 +115,13 @@ export class FileMaking {
       if (seen.has(path.toLowerCase())) throw new HttpError(400, `${path} is named twice`);
       seen.add(path.toLowerCase());
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      if (f.bytes && IMAGE_PATH.test(path)) {
-        const clean = cleanBy(this.host.shown, path, f.bytes);
-        if (!clean || clean === 'none') {
-          skipped.push({ path, why: clean ? NOT_CLEANED : DAMAGED });
+      if (f.bytes) {
+        const kept = imageAsKept(this.host.shown, path, f.bytes);
+        if ('skip' in kept) {
+          skipped.push({ path, why: kept.skip });
           continue;
         }
-        data = clean.bytes;
+        data = kept.bytes;
       }
       ready.push({ path, abs: this.host.resolvePath(path), data });
     }
@@ -237,8 +234,8 @@ export class FileMaking {
 
   /**
    * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
-   * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
-   * committed here.
+   * notebook's drawings, the notebook's alone): each written whole, only where it differs, an image only cleaned. The
+   * paths changed. Not committed here.
    */
   async replaceOwnFiles(_turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
     const folder = filesFolderOf(doc);
@@ -250,11 +247,19 @@ export class FileMaking {
     for (const f of files) {
       const path = `${folder}/${f.name}`;
       const abs = this.host.resolvePath(path);
+      // An image among them kept only cleaned, as every file the app adds (0108, 0976: image-check.ts); one that cannot
+      // be is left out.
+      const kept = imageAsKept(this.host.shown, path, f.data);
+      if ('skip' in kept) {
+        this.host.log(`${path} left out: ${kept.skip}`);
+        continue;
+      }
+      const data = Buffer.from(kept.bytes);
       // eslint-disable-next-line kuraa/read-not-absent -- only skips a no-op check; writes anyway
       const now = await readFile(abs).catch(() => null);
-      if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
+      if (now && Buffer.compare(now, data) === 0) continue;
       await mkdir(dirname(abs), { recursive: true });
-      await writeAtomic(abs, Buffer.from(f.data));
+      await writeAtomic(abs, data);
       changed.push(path);
     }
     for (const path of await this.host.filesOfDocument(doc)) {

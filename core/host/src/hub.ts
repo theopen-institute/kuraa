@@ -107,6 +107,7 @@ import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './bas
 import { heardNewerData, kuraaVersion } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
+import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
@@ -210,6 +211,11 @@ export class Hub implements HubServed, HubParts {
   /** Where its renders' programs run, where they run in the app's render page (0300). */
   readonly renderPage: RenderPage | null;
   /**
+   * Codes good once that a page trades for the access code (0976, once-codes.ts): Open in Browser's, made at the device's
+   * app's ask. Only its owner's hub, on this computer alone, has them; never a server's or a server device's.
+   */
+  readonly once: OnceCodes | null;
+  /**
    * Where pairing words' OPAQUE steps run (0171): in the render page for a host with no WebAssembly (an iPhone's, where
    * @serenity-kit/opaque cannot run); here otherwise.
    */
@@ -244,6 +250,7 @@ export class Hub implements HubServed, HubParts {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
+    this.once = this.profile.owner && !this.profile.headless ? new OnceCodes() : null;
     this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.components.renderPages) }) : null;
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
@@ -385,6 +392,15 @@ export class Hub implements HubServed, HubParts {
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
     this.services.notice(n);
+  }
+
+  /**
+   * A code good once and for a minute, that a page at this hub's address trades for its access code (0976): the device's
+   * app's Open in Browser hands the browser that, never the access code. None where the app cannot ask (a server's hub).
+   */
+  onceCode(): string {
+    if (!this.once) throw new Error('This hub makes no codes to open it in a browser.');
+    return this.once.mint();
   }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */

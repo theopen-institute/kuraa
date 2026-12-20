@@ -556,7 +556,7 @@ export { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel/images';
  * What a shown type's `clean` is given and answers (0108, 0630: an image's details removed by its format, not the
  * kernel): an image's kind by its bytes, the kinds of details, in the order they are listed. @since kuraa.format 4.6
  */
-export { IMAGE_DETAILS, sniffImage, type CleanedImage, type ImageDetail, type ImageType } from '@kuraa-writer/kernel/images';
+export { IMAGE_DETAILS, sniffImage, type CleanedImage, type CleanedType, type ImageDetail, type ImageType } from '@kuraa-writer/kernel/images';
 
 /**
  * And what every editor of a document reads of it (0423 §7, Q9: the kernel through format-kit): places in a document and

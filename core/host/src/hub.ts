@@ -734,7 +734,7 @@ export class Hub implements HubServed, HubParts {
    */
   async suspend(): Promise<void> {
     this.away = true;
-    // No sync with a backup begun from now (0966): the save below would start a push a few seconds on, as the app is frozen.
+    // No sync with a backup begun from now (0969): the save below would start a push a few seconds on, as the app is frozen.
     for (const h of this.hosts.values()) h.host.backups?.away();
     const suspending = (async () => {
       await this.saveAll();
@@ -760,7 +760,7 @@ export class Hub implements HubServed, HubParts {
   /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
   async resume(o: { round?: boolean } = {}): Promise<void> {
     this.away = false;
-    // What was put off for the backups (0966); a round in the background syncs with them itself, and goes away again.
+    // What was put off for the backups (0969); a round in the background syncs with them itself, and goes away again.
     if (!o.round) for (const h of this.hosts.values()) h.host.backups?.back();
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.

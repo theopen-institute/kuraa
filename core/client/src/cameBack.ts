@@ -2,7 +2,7 @@
 // their tries had grown to while it was hidden; and where it was hidden long enough for them to have died without a
 // word (an app on a phone, suspended with its page: the host's end gone, the page's never told), made anew. Said by
 // the page's own visibility, and by the app around it, which knows its host was suspended and for how long (iOS:
-// `kuraa:back`, 0966).
+// `kuraa:back`, 0969).
 
 /** Hidden this long, a connection that still says it is open is not believed: made anew. */
 export const STALE_AFTER_MS = 10_000;
@@ -43,7 +43,7 @@ function listen(): void {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) tell(true);
   });
-  // The app says how long it was away (0966): after a moment (another app looked at and back) its host was still
+  // The app says how long it was away (0969): after a moment (another app looked at and back) its host was still
   // running and what the page holds open to it is as it was, so nothing is made anew; an app that does not say is
   // taken to have been away long.
   window.addEventListener(BACK_EVENT, (e) => {

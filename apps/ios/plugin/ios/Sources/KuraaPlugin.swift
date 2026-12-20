@@ -142,7 +142,7 @@ class KuraaPlugin: Plugin {
     guard let view, let page else { return }
     looks += 1
     awayS = away
-    // Loading as the app comes back (0966): what iOS began as it ended the page's process while the app was away, with
+    // Loading as the app comes back (0969): what iOS began as it ended the page's process while the app was away, with
     // the host frozen. It may never end, or end with nothing, and nothing looked at it again: the window stayed as it
     // was until the app was quit. Waited for a while, then looked at as any page is; loaded anew where it goes on.
     guard !view.isLoading else {
@@ -159,7 +159,7 @@ class KuraaPlugin: Plugin {
   private var awayS: TimeInterval = 0
   /** How many times the page was looked at on coming back: a look that waits is given up at the next. */
   private var looks = 0
-  /** How long a page loading as the app comes back is waited for before it is loaded anew (0966). */
+  /** How long a page loading as the app comes back is waited for before it is loaded anew (0969). */
   private static let loadingWaitS: TimeInterval = 8
 
   private func lookOnceLoaded(_ view: WKWebView, page: URL, look: Int, since: TimeInterval) {

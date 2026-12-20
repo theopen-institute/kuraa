@@ -216,7 +216,7 @@ async function main(): Promise<void> {
   entry = made;
   for (const o of early.splice(0)) heard(o);
   const { device } = made;
-  // Listened for before the host has started (0966), not once it has: an app left in its first seconds was not heard,
+  // Listened for before the host has started (0969), not once it has: an app left in its first seconds was not heard,
   // so nothing was let go of and the app never told it could be stopped; a hub that starts while the app is away is
   // suspended as it does (below).
   let gone = false;

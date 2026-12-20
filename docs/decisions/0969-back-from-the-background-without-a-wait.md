@@ -3,7 +3,7 @@ status: in progress
 area: apps
 changes: [0717, 0943, 0804, 0327]
 ---
-# 0966 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+# 0969 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
 > Changes [0717](0717-the-phones-bar-keyboard-and-page.md) (the page looked at on coming back),
 > [0943](0943-the-page-reconnects-as-it-comes-back.md) (every return taken as a long one),

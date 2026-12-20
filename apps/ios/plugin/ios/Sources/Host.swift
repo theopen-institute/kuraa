@@ -75,9 +75,9 @@ final class KuraaHost {
 
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
-  /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0966). */
+  /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0969). */
   private static let backWaitS: TimeInterval = 15
-  /** How long a host told to end is waited for before a new one is started (0966). */
+  /** How long a host told to end is waited for before a new one is started (0969). */
   private static let endWaitS: TimeInterval = 10
   /** When the app went to the background, while it is there. */
   private var wentAway: Date?
@@ -420,7 +420,7 @@ final class KuraaHost {
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
     inBackground = false
-    // How long the app was away (0966), by the clock: the page keeps its connections after a moment away.
+    // How long the app was away (0969), by the clock: the page keeps its connections after a moment away.
     let away = wentAway.map { max(0, Date().timeIntervalSince($0)) } ?? 0
     wentAway = nil
     kuraa_onnx_background(0)
@@ -441,7 +441,7 @@ final class KuraaHost {
     backs = was
     let began = ProcessInfo.processInfo.systemUptime
     Task {
-      // A host that says nothing is not taken for one that is gone (0966): back from a long time away it reaches its
+      // A host that says nothing is not taken for one that is gone (0969): back from a long time away it reaches its
       // devices again and does what came due meanwhile, on a thread that may answer nothing for seconds. Started
       // again only where nothing listens at its address (iOS took the socket), or it has said nothing for backWaitS.
       var told = false
@@ -496,7 +496,7 @@ final class KuraaHost {
     served = nil
     ipc?.close()
     worklet.terminate()
-    // Waited for, but not for ever (0966): a thread of its own held in a call that does not end (a fetch whose
+    // Waited for, but not for ever (0969): a thread of its own held in a call that does not end (a fetch whose
     // connection died with the app frozen) kept the app with no host at all until it was quit.
     let ended = Ended()
     Task {

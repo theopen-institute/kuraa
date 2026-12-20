@@ -65,7 +65,7 @@ export function libgit(): Libgit | null {
     // A server that takes a connection and then says nothing does not hold a fetch or push for ever (0804): libgit2
     // waits on none by default. Time to connect, and between reads: long enough for a slow link, as git's own is.
     // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no setServerTimeouts.
-    // A phone's (0966): an app frozen in the background leaves a fetch or push with a dead connection, found as it comes
+    // A phone's (0969): an app frozen in the background leaves a fetch or push with a dead connection, found as it comes
     // back, and its repository's other git work waits behind it: half a minute of nothing there, not two.
     const [connectMs, ioMs] = isBare() ? [20_000, 30_000] : [30_000, 120_000];
     (loaded.module as { setServerTimeouts?: (connectMs: number, ioMs: number) => void }).setServerTimeouts?.(connectMs, ioMs);

@@ -142,7 +142,7 @@ export class Backups {
   private targets: Promise<Map<string, Target>> | null = null;
   private timer: NodeJS.Timeout | undefined;
   private closed = false;
-  /** The app is away (a phone's, in the background: 0966): nothing started by a save or by the clock until it is back. */
+  /** The app is away (a phone's, in the background: 0969): nothing started by a save or by the clock until it is back. */
   private held = false;
   /** What was put off while it was away: a push (a save's), or a whole sync (the clock's); null, nothing. */
   private owed: 'push' | 'sync' | null = null;
@@ -386,7 +386,7 @@ export class Backups {
   }
 
   /**
-   * The app going away (a phone's, to the background: 0966): no sync is started by a save or by the clock from now. A
+   * The app going away (a phone's, to the background: 0969): no sync is started by a save or by the clock from now. A
    * fetch or push begun as the app is frozen is found dead as it comes back, and holds its repository's git work until
    * its time is up. What is under way goes on; a round in the background syncs as it does (syncWithin).
    */

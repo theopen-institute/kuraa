@@ -2536,14 +2536,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
 
-### [0966](0966-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+### [0969](0969-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
-*Not decided* ([Not decided](0966-back-from-the-background-without-a-wait.md#not-decided)):
+*Not decided* ([Not decided](0969-back-from-the-background-without-a-wait.md#not-decided)):
 
 - What a second host does where the first had not ended in ten seconds: it may find the app's port still held and serve at another, where the page has kept nothing.
 - Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
 
-*Later* ([Later](0966-back-from-the-background-without-a-wait.md#later)):
+*Later* ([Later](0969-back-from-the-background-without-a-wait.md#later)):
 
 - Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.

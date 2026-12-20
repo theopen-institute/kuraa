@@ -6,7 +6,7 @@ changes: [0204, 0291]
 # 0943 · The page reconnects as it comes back to the front
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0966](0966-back-from-the-background-without-a-wait.md).
+> Changed by [0969](0969-back-from-the-background-without-a-wait.md).
 <!-- /made -->
 
 > Changes [0204](0204-a-change-feed-for-every-page.md), whose feed came again only at the end of its wait, and

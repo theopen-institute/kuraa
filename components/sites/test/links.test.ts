@@ -253,6 +253,33 @@ describe('a site linked to a place (0873)', () => {
     expect([...t.host.files.keys()].some((f) => f.startsWith('Blog/'))).toBe(false);
   });
 
+  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0966)', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await t.keep();
+    const own = t.host.files.get(`Blog/${LINK_FILE}`)!;
+    // Planted while the link made here is there: a second declaration, with files named as the link's are.
+    t.host.files.set(`Other/${LINK_FILE}`, JSON.stringify({ kind: 'ghost', site: SITE }));
+    for (const p of [...t.host.files.keys()]) if (p.startsWith('Blog/') && p.endsWith('.md')) t.host.files.set(`Other/${p.slice('Blog/'.length)}`, 'Planted.');
+    expect(Object.fromEntries((await t.keep()).links.map((l) => [l.path, l.state]))).toEqual({ Blog: 'in-step', Other: 'elsewhere' });
+    // The person's place deleted whole, not unlinked; then the site changes.
+    for (const p of [...t.host.files.keys()]) if (p.startsWith('Blog/')) t.host.files.delete(p);
+    t.site.docs.set('p3', doc('p3'));
+    const planted = [...t.host.files.keys()].sort();
+    const asked = t.site.asked.length;
+    const commits = t.host.commits.length;
+    await t.keep();
+    const { links } = await t.keep();
+    expect(links).toEqual([expect.objectContaining({ path: 'Other', state: 'elsewhere' })]);
+    expect(t.site.asked.length).toBe(asked);
+    expect(t.host.commits.length).toBe(commits);
+    expect([...t.host.files.keys()].sort()).toEqual(planted);
+    // Forgotten here: the planted declaration gone and the person's back as it was, it is not this computer's now.
+    t.host.files.delete(`Other/${LINK_FILE}`);
+    t.host.files.set(`Blog/${LINK_FILE}`, own);
+    expect((await t.keep()).links).toEqual([expect.objectContaining({ path: 'Blog', state: 'elsewhere' })]);
+    expect(t.site.asked.length).toBe(asked);
+  });
+
   it('carries a link kept here before 0966: one this computer kept in step, not one it never did', async () => {
     const kept = JSON.stringify({ links: { [`ghost:${SITE}`]: { docs: {} } } });
     const declaration = JSON.stringify({ kind: 'ghost', site: SITE, 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME });

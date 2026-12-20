@@ -47,6 +47,8 @@ interface Kept {
   version: string;
   /** The document it is kept in step in (0966); where unsaid (kept before), the only one naming it. */
   path?: string;
+  /** The other documents naming it seen beside that one (0966): never its own, so never followed to. */
+  others?: string[];
   by?: { name: string; email: string };
   /** The document's body last in step (0252, step 5): a body committed otherwise is a change made here. */
   doc?: string;
@@ -169,10 +171,12 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
 
   /**
    * The document each notebook is kept in step in here (0966), by `<device>:<id>`: only where this computer keeps
-   * something of its link; the document it was last kept in, else the only one naming it (moved, here or elsewhere).
-   * Never another person's, nor any where two name it and neither is the one kept.
+   * something of its link (`links`, changed here as found). The document it was last kept in, the others naming it
+   * remembered (`others`, those still there). That one gone: the only one naming it, where none other was seen beside it
+   * (moved, here or elsewhere); else what is kept of it forgotten here, never picked up later by another document. Never
+   * another person's. Only the notebooks of `devices`, those this host has.
    */
-  const keptPaths = (docs: Linked[], links: Record<string, Kept>, me: string | null): Map<string, string> => {
+  const settle = (docs: Linked[], links: Record<string, Kept>, me: string | null, devices: Set<string>): Map<string, string> => {
     const of = new Map<string, Linked[]>();
     for (const d of docs) {
       if (d.by && whose(me, d.by) === 'other') continue;
@@ -180,14 +184,29 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       of.set(key, [...(of.get(key) ?? []), d]);
     }
     const out = new Map<string, string>();
-    for (const [key, ds] of of) {
-      const kept = links[key];
-      if (!kept) continue;
-      const at = ds.find((d) => d.path === kept.path) ?? (ds.length === 1 ? ds[0] : undefined);
-      if (at) out.set(key, at.path);
+    for (const [key, kept] of Object.entries(links)) {
+      if (!devices.has(key.slice(0, key.indexOf(':')))) continue;
+      const ds = of.get(key) ?? [];
+      const at = ds.find((d) => d.path === kept.path);
+      if (at) {
+        const rest = ds.filter((d) => d !== at).map((d) => d.path);
+        const { others: _, ...was } = kept;
+        links[key] = rest.length ? { ...was, others: rest } : was;
+        out.set(key, at.path);
+        continue;
+      }
+      const to = ds.length === 1 && !kept.others?.length ? ds[0]! : null;
+      if (to) {
+        links[key] = { ...kept, path: to.path };
+        out.set(key, to.path);
+        continue;
+      }
+      delete links[key];
     }
     return out;
   };
+  /** The devices this host has, by their ids. */
+  const deviceIds = () => new Set((devices()?.devices() ?? []).map((d) => d.id));
 
   /** What there is to bring in from every device paired that gives it: each with its device. */
   const captures = async (): Promise<(Capture & { device: { id: string; label: string } })[]> => {
@@ -295,7 +314,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     // read again only where it changed, or where none is kept and Kuraa may write to it (0465). Unchanged, what was kept
     // is still the text of this version.
     const base = pages && (changedThere || (!kept?.base && pages.edit)) ? baseOf(await pages.read(d.id)) : kept?.base;
-    links[key] = { version: capture.version, path: d.path, ...(kept?.by ? { by: kept.by } : {}), ...(doc !== undefined ? { doc } : {}), ...(base ? { base } : {}) };
+    links[key] = { version: capture.version, path: d.path, ...(kept?.others ? { others: kept.others } : {}), ...(kept?.by ? { by: kept.by } : {}), ...(doc !== undefined ? { doc } : {}), ...(base ? { base } : {}) };
     said(d.path, { state: 'in-step', name: capture.name });
   };
 
@@ -313,10 +332,11 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     if (running) return running;
     const run = (async () => {
       const svc = devices();
-      if (!svc) return;
+      // The workspace's linked documents not known (the core's service not there): nothing kept or forgotten.
+      if (!svc || !linked()) return;
       const docs = await linkedNotebooks();
-      if (!docs.length) return;
       const links = await readStore();
+      if (!docs.length && !Object.keys(links).length) return;
       const me = ctx.me();
       let failed = false;
       const all = everything;
@@ -335,14 +355,11 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         }
         return listed.get(device)!;
       };
-      const keptAt = keptPaths(docs, links, me);
+      const keptAt = settle(docs, links, me, deviceIds());
       for (const d of docs) {
         if (d.by && whose(me, d.by) === 'other') continue;
         // Not linked here (0966): left to the computer it was linked on, whoever its header names. Nothing asked of the device.
-        const key = `${d.device.id}:${d.id}`;
-        if (keptAt.get(key) !== d.path) continue;
-        // Moved since it was last kept in step: kept in step where it is now.
-        if (links[key]!.path !== d.path) links[key] = { ...links[key]!, path: d.path };
+        if (keptAt.get(`${d.device.id}:${d.id}`) !== d.path) continue;
         try {
           const there = await list(d.device.id);
           if (!there) {
@@ -405,7 +422,8 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     const docs = await linkedNotebooks();
     const writes = new Map<string, boolean>();
     for (const d of docs) if (!writes.has(d.device.id)) writes.set(d.device.id, await writable(d.device.id));
-    const keptAt = keptPaths(docs, links, me);
+    // As the next round will find them, nothing written.
+    const keptAt = settle(docs, { ...links }, me, deviceIds());
     return docs.map((d) => {
       const s = statuses.get(d.path);
       const other = d.by && whose(me, d.by) === 'other';

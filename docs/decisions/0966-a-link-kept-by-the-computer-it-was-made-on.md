@@ -42,10 +42,15 @@ person whose Kuraa read it (identity IDs are known to every member), was taken a
 2. **One declaration for one thing.** Where a tablet's folder or a site is declared twice, the one made here is kept,
    at its place; the other is elsewhere, and moves nothing. A notebook named by two documents is kept in the one it was
    last kept in.
-3. **Moved, followed.** A linked folder renamed here is followed (the renames this computer makes). One moved elsewhere,
-   on another computer or by someone else, is followed where it is the only declaration of what it links and its
-   documents went with it, as a folder moved whole does; a declaration that moves alone, its documents left, is not. A
-   notebook's document moved is followed where it is the only one naming the notebook.
+3. **Moved, followed; gone, forgotten.** A linked folder renamed here is followed (the renames this computer makes). One
+   moved elsewhere, on another computer or by someone else, is followed where it is the only declaration of what it
+   links, its documents went with it, as a folder moved whole does, and no other declaration of it was seen beside it
+   while it was there; a declaration that moves alone, its documents left, is not. A notebook's document moved is
+   followed where it is the only one naming the notebook and none other was seen beside it. Every declaration (or
+   document) seen beside the one kept is remembered as not this computer's (`others`, in the same kept file, only those
+   still there, and not one the person unlinks), so a second one planted in advance stays inert. Where the one kept is gone (deleted without unlinking)
+   and none of these took its place, the link is forgotten here: shown as elsewhere from then, never picked up later by
+   another declaration, the person's own put back among them (linking again keeps it here again).
 4. **Links made before this.** No record said which computer made a link. At the first round after this, a folder or
    site link this computer already kept something of (what was last in step), that names this person or no one, and is
    the only declaration of what it links, is taken as made here; so a person's links go on as they were on the computer
@@ -63,18 +68,28 @@ person whose Kuraa read it (identity IDs are known to every member), was taken a
   is what 0873 wanted of one computer's Kuraas.
 - **Moving the keeping to another computer** means unlinking and linking again there: the Devices view and Sites' panel
   have no *Keep in sync here* as the bar above a Library note does, and the bar shows it only for a link kept both ways.
-
-## Not decided
-
-- **Whether a person's other computers should keep their links in step, and how.** Either a *Keep in sync here* in the
-  Devices view, Sites' panel and the bar above a notebook (one computer at a time, as the Library's notes), or a way the
-  core says who made a declaration that no other member can forge (the commit that wrote it, signed by one of the
-  person's devices; or a mark only the person's computers can make), so that every computer of theirs keeps it as before.
-  The first is the smaller; the second keeps 0191's *any computer of the linker's*.
+  The owner chose (2026-12-20) to make the links secure now and leave this, with the rest of how `.kuraa-link` works, to
+  the review under Later; neither a *Keep in sync here* nor an unforgeable linker is built here.
 
 ## Later
 
-- A declaration another member writes still stops the person linking the same thing (*linked already*): they unlink
-  it first.
-- A site link made here still finds its documents by their headers anywhere in the workspace (`documentsHere`), so a
-  document another member writes naming a post not yet brought in can be moved and written by it.
+- **A comprehensive review of the `.kuraa-link` architecture**, settling in one design what this record only closed.
+  It must look at:
+  - that a link is declared by a file any member who may write the folder can write, while it is acted on with one
+    person's pairing or key;
+  - where the fact *this person linked this, on this computer* should live, and how it reaches the person's other
+    computers: a *Keep in sync here* in the Devices view, Sites' panel and the bar above a notebook (one computer at a
+    time, as the Library's notes), or the core saying who wrote a declaration from the signed commit that wrote it (so
+    every computer of theirs keeps it, as 0191's *any computer of the linker's* had it);
+  - taking a link over, from a computer of the person's or after a computer is lost;
+  - a declaration another member writes still stopping the person linking the same thing (*linked already*) until they
+    unlink it;
+  - documents found by their headers anywhere in the workspace: Sites' `documentsHere` (a document another member writes
+    naming a post not yet brought in can be moved and written by the link), and the same for notebooks and folder links;
+  - a move told from a declaration planted in the moment after the person's own is deleted (between the deletion
+    reaching this computer and its next round, two minutes for a tablet, fifteen for a site, a declaration at another
+    place with files named as the link's documents looks like the folder moved whole), which only the commit that made
+    it can tell; and a link whose declaration is on another branch for a while, now forgotten here as one deleted is;
+  - what *Change it from Kuraa* lets a change in the workspace reach on the device or the site;
+  - every kind of outside link under one rule: the Library's notes, Links' imports, pdf-links, and any kind added later
+    through the core's outside-links.

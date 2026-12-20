@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-300 not decided and 424 left for later, in 354 records.
+299 not decided and 423 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
-- [Reading and research](#reading-and-research): 115
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
@@ -679,14 +679,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0966](0966-a-link-kept-by-the-computer-it-was-made-on.md) A link to the outside kept in step only by the computer it was made on
 
-*Not decided* ([Not decided](0966-a-link-kept-by-the-computer-it-was-made-on.md#not-decided)):
-
-- Whether a person's other computers should keep their links in step, and how: Either a Keep in sync here in the Devices view, Sites' panel and the bar above a notebook (one computer at a time, as the Library's notes),…
-
 *Later* ([Later](0966-a-link-kept-by-the-computer-it-was-made-on.md#later)):
 
-- A declaration another member writes still stops the person linking the same thing (linked already): they unlink it first.
-- A site link made here still finds its documents by their headers anywhere in the workspace (`documentsHere`), so a document another member writes naming a post not yet brought in can be moved and written by it.
+- A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
 ## The window
 

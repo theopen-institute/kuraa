@@ -5,12 +5,11 @@
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './base/crypto.js';
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { absent, syncTree, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome } from './peers/person.js';
-import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';
 
 /** The git folder's record of the folder it belongs to: Kuraa's own, never git's `core.worktree` (with which git in a duplicate would work on the original). */
@@ -102,16 +101,33 @@ function account(): string {
 }
 
 /**
+ * Whether a folder is this account's alone, made so where it is not there: never a link, nor another account's (one who
+ * may write at a shared disk's top could have made `.kuraa/<account>` first, to read the histories put in it: security
+ * audit of 2026-12-20, F-4); one of its own that others may open is made its alone. Windows keeps no owner by number:
+ * a link refused only.
+ */
+export async function mineAlone(dir: string): Promise<boolean> {
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const s = await lstat(dir);
+  if (!s.isDirectory()) return false;
+  if (process.platform === 'win32' || !process.getuid) return true;
+  if (s.uid !== process.getuid()) return false;
+  if ((s.mode & 0o077) !== 0) await chmod(dir, 0o700);
+  return true;
+}
+
+/**
  * Where a git folder goes beside `folder`, and whether that is on its disk: on the disk `home` is on (its person's
  * `~/.kuraa/people/<folder>/repositories`), `home`; on another disk, the same place under `.kuraa/<account>` at its top
  * (0705: `<disk>/.kuraa/<account>` is to that disk what `~/.kuraa` is to the computer's own), for this account alone;
- * where that cannot be written (a network share, a locked disk), `home` after all, on another disk.
+ * where that cannot be written (a network share, a locked disk), or is not this account's alone (mineAlone), `home`
+ * after all, on another disk.
  */
 export async function repositoriesFor(folder: string, home: string): Promise<{ dir: string; sameDisk: boolean }> {
   if ((await diskOf(folder)) === (await diskOf(home))) return { dir: home, sameDisk: true };
   const mine = join(await diskTop(folder), '.kuraa', account());
   try {
-    await mkdir(mine, { recursive: true, mode: 0o700 });
+    if (!(await mineAlone(mine))) return { dir: home, sameDisk: false };
     const there = join(mine, placeInKuraa(home));
     await mkdir(there, { recursive: true });
     return { dir: there, sameDisk: true };
@@ -188,59 +204,6 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
     await moveDir(to, dot);
     throw e;
   }
-  return to;
-}
-
-// TRANSITION(0705, until 0.31): with moveHistoryHome
-/**
- * Whether a git folder is in a folder of repositories every person's went in before 0705: `~/.kuraa/repositories`, or
- * `<disk>/.kuraa/<account>/repositories`; never a person's own (`…/people/<folder>/repositories`), nor one development
- * names (KURAA_REPOSITORIES).
- */
-function inSharedPlace(gitDir: string): boolean {
-  const dir = dirname(gitDir);
-  if (basename(dir) !== REPOSITORIES) return false;
-  const above = dirname(dir);
-  return above === kuraaHome() || basename(dirname(above)) === '.kuraa';
-}
-
-// TRANSITION(0705, until 0.31): histories moved from where everyone's were kept into their person's folder
-/**
- * A git folder kept where everyone's were before 0705, moved into its person's (`home`, or its place on the folder's
- * disk) as its workspace opens: renamed on the same disk, and pointed to, only while no other Kuraa on this computer has
- * it open (its host's lock, held through the move). Where it went, or null where it stays (anywhere else, its person's
- * place on another disk, one by that name there already).
- */
-export async function moveHistoryHome(folder: string, home: string): Promise<string | null> {
-  const s = await repositoryState(folder, home);
-  if (s.kind !== 'here' || !inSharedPlace(s.gitDir)) return null;
-  const place = await repositoriesFor(folder, home);
-  if (!place.sameDisk || (await real(place.dir)) === (await real(dirname(s.gitDir)))) return null;
-  if ((await diskOf(place.dir)) !== (await diskOf(s.gitDir))) return null;
-  const to = join(place.dir, basename(s.gitDir));
-  // eslint-disable-next-line kuraa/read-not-absent -- rename refuses a folder there that is not empty
-  if (await lstat(to).catch(() => null)) return null;
-  await mkdir(join(s.gitDir, 'kuraa'), { recursive: true });
-  const lock = await lockForProcess(join(s.gitDir, 'kuraa', 'host.lock'));
-  if ('heldBy' in lock) return null;
-  try {
-    await mkdir(place.dir, { recursive: true, mode: 0o700 });
-    await rename(s.gitDir, to);
-  } catch (e) {
-    await lock.release();
-    throw e;
-  }
-  try {
-    await pointTo(folder, to);
-  } catch (e) {
-    // Never a folder left pointing nowhere: moved back, and pointed to, as it was.
-    await rename(to, s.gitDir);
-    await writePointer(folder, s.gitDir);
-    await lock.release();
-    throw e;
-  }
-  // The lock moved with it: let go of where it is now.
-  await rm(join(to, 'kuraa', 'host.lock'), { force: true });
   return to;
 }
 

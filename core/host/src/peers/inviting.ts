@@ -14,6 +14,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
+import type { HandoverGiver } from './policyMaking.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
@@ -21,6 +22,11 @@ import { signHex, type SigningKey } from '../signer.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
+/**
+ * Of those, at most this many of one person's (the latest), before the cap of all (0974): a member who writes dozens of
+ * links no longer pushes everyone else's out of what every device announces.
+ */
+const LINKS_EACH = 8;
 /**
  * Spent links (used or revoked) still announced, so a device trying one is told why at once (0677: the members are under
  * keys of the week, so it can no longer dial the link's maker by its key and hear it refused): the latest 8, until each
@@ -108,7 +114,7 @@ export class Inviting {
    * as a member, unless it says otherwise), signed by this person's signing key,
    * who must be an admin of that group.
    */
-  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
+  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string; give?: HandoverGiver }): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const key = await this.ctx.deviceKey();
@@ -141,6 +147,14 @@ export class Inviting {
       const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
       granted = { group, role, genesis, granter: grant.key.publicKey.toString('hex'), linkKey, signature: signHex('device', grant.key, granting) };
     }
+    // A claim handed back by it (0862): the owner's role handed on by the claim's owner's identity's word (0979), given
+    // now, while they are here, to whoever joins by it; their device hands it on as that join counts.
+    let handover: IssuedLink['handover'];
+    if (grant?.owner && granted?.genesis && grant.give) {
+      const n = policy.handovers + 1;
+      const signer = grant.key.publicKey.toString('hex');
+      handover = { n, signer, ...(await grant.give({ workspace: ws.id, genesis: granted.genesis, who: '', link: id, n, signer })) };
+    }
     // Its own topic, not the workspace's secret: whoever holds the link finds the members by it
     // while it lets people in (every member announces it, from the link record), and nothing after.
     const topic = randomBytes(32).toString('hex');
@@ -150,14 +164,14 @@ export class Inviting {
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
-    const handover = (granted ? await this.ctx.handover() : null) ?? undefined;
-    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, handover));
+    const followed = (granted ? await this.ctx.handover() : null) ?? undefined;
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, followed));
     await makeFolderIn(this.ctx.stateDir);
-    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}) }]);
+    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}), ...(handover ? { handover } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
-    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(handover ? { handover } : {}) });
+    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(followed ? { handover: followed } : {}) });
   }
 
   /**
@@ -332,14 +346,31 @@ export class Inviting {
     const policy = await this.ctx.policy();
     const { in: inside, out } = await this.ctx.devices();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
+    // When a link was made, never later than this device's clock says: a record may be dated a little ahead (FUTURE_MS).
+    const when = (r: MemberRecord) => Math.min(r.at, now);
     const links = (await this.ctx.records())
       .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !(r.expires && r.expires <= now))
       // Not a device's out of the workspace (0659): it may still know a link's topic, but a link of its own lets no one
       // in (checkLink), and announced here it would only lead whoever has it to the others; so too where there is no policy.
       .filter((r) => r.by === self || (policy.founded ? inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person) : !out.has(r.by)))
-      .sort((a, b) => b.at - a.at);
-    const live = links.filter((r) => !revoked.has(r.subject)).slice(0, MAX_LINK_TOPICS);
-    const spent = links.filter((r) => revoked.has(r.subject) && (r.expires || now - r.at < SPENT_LINK_MS)).slice(0, MAX_SPENT_LINK_TOPICS);
+      .sort((a, b) => when(b) - when(a));
+    // Whose a link is (its device's person; the device's own where none is said), and whether they may make one now
+    // (createLink: an admin of the workspace or of a group; anyone where there is no policy).
+    const makerOf = (r: MemberRecord) => inside.get(r.by)?.person || r.by;
+    const groups = [...policy.groups.keys()];
+    const mayMake = (r: MemberRecord) => r.by === self || !policy.founded || groups.some((g) => policy.isAdmin(makerOf(r), g));
+    // Each maker's latest few (LINKS_EACH), those of people who may make links first, then the latest (0974).
+    const each = (list: MemberRecord[]) => {
+      const counted = new Map<string, number>();
+      const kept = list.filter((r) => {
+        const n = counted.get(makerOf(r)) ?? 0;
+        counted.set(makerOf(r), n + 1);
+        return n < LINKS_EACH;
+      });
+      return kept.sort((a, b) => Number(mayMake(b)) - Number(mayMake(a)) || when(b) - when(a));
+    };
+    const live = each(links.filter((r) => !revoked.has(r.subject))).slice(0, MAX_LINK_TOPICS);
+    const spent = each(links.filter((r) => revoked.has(r.subject) && (r.expires || now - r.at < SPENT_LINK_MS))).slice(0, MAX_SPENT_LINK_TOPICS);
     for (const r of [...live, ...spent]) {
       topics.add(r.topic!);
       const ends = r.expires || (revoked.has(r.subject) ? r.at + SPENT_LINK_MS : 0);

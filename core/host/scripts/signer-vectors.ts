@@ -70,7 +70,7 @@ const xwingPublic = xwingPublicOf(xwingSecret);
 const drawnFor = (label: string) => ({ kem: Buffer.concat([seeded(`${label} kem`), seeded(`${label} kem 2`)]), nonce: seeded(`${label} nonce`, 24) });
 const xwingSealed = (publicKey: Buffer, plain: Buffer, label: string, purpose: string): Buffer => xwingSeal(publicKey, plain, purpose, drawnFor(label));
 // TRANSITION(0802, until 0.33): what was sealed `xwing-1` before 0802 (bound to the constant `kuraa-xwing-1` alone), made
-// here, as nothing in the host seals so now: both signers still open it.
+// here, as nothing in the host seals so now: both signers still open it as a lockbox, and only so (0971).
 function xwingSealedBefore(publicKey: Buffer, plain: Buffer, label: string): Buffer {
   const { kem, nonce } = drawnFor(label);
   const { cipherText, sharedSecret } = xwing.encapsulate(publicKey, kem);
@@ -109,6 +109,8 @@ const acts: { act: ActSaid; words?: string; checks: { message: string; permits: 
   { act: { t: 'add', name: 'Ada’s\u0007 iPhone', key: other }, checks: [] },
   { act: { t: 'move', name: 'kuraa.example', key: newKey }, checks: [] },
   { act: { t: 'remove', name: 'old laptop', key: other }, checks: [] },
+  { act: { t: 'owner', name: 'Bo', to: other }, checks: [] },
+  { act: { t: 'owner', name: 'Ada', to: 'l:0123456789abcdef' }, checks: [] },
   { act: { t: 'server', server: 'kuraa.example', what: 'invite cy@example.org' }, checks: [] },
   { act: { t: 'server-device', server: 'kuraa.example' }, checks: [] },
 ];
@@ -120,6 +122,10 @@ const messages = {
   revokeOther: nul('kuraa-revoke-key', other),
   revokeOwn: nul('kuraa-revoke-key', devicePub),
   goneOther: nul('kuraa-account-gone', 'server', 'id', other),
+  // A workspace handed on (0979): to an identity, or by a link for one person.
+  handOther: nul('kuraa-handover', 'ws', 'genesis', other, '1', devicePub),
+  handNew: nul('kuraa-handover', 'ws', 'genesis', newKey, '1', devicePub),
+  handLink: nul('kuraa-handover', 'ws', 'genesis', 'l:0123456789abcdef', '2', devicePub),
   moveToNew: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), newKey, 'next', '', '0'),
   moveElsewhere: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), other, 'next', '', '0'),
   rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),
@@ -149,12 +155,13 @@ const vectors = {
     { sealed: hex(sealedTo(boxPublic, Buffer.from('a secret, sealed to the box key'))), plain: hex(Buffer.from('a secret, sealed to the box key')) },
     { sealed: hex(sealedTo(seeded('another box'), Buffer.from('sealed to another'))), plain: null },
   ],
-  // Each opened for `purpose` (0802): what was sealed for it, to this key, alone; `xwing-1` from before, for any.
+  // Each opened for `purpose` (0802): what was sealed for it, to this key, alone; `xwing-1` from before, for none (0971:
+  // only a lockbox, whose key stays in the signer).
   xwingOpens: [
     { purpose: 'kuraa-settings-key', sealed: hex(xwingSealed(xwingPublic, Buffer.from('a secret, sealed to the X-Wing key'), 'open', 'kuraa-settings-key')), plain: hex(Buffer.from('a secret, sealed to the X-Wing key')) },
     { purpose: 'kuraa-server-device-vault', sealed: hex(xwingSealed(xwingPublic, Buffer.from('sealed for a settings key'), 'purpose', 'kuraa-settings-key')), plain: null },
     { purpose: 'kuraa-settings-key', sealed: hex(xwingSealed(xwingPublicOf(seeded('another xwing')), Buffer.from('sealed to another'), 'other', 'kuraa-settings-key')), plain: null },
-    { purpose: 'kuraa-server-device-vault', sealed: hex(xwingSealedBefore(xwingPublic, Buffer.from('sealed xwing-1, before'), 'before')), plain: hex(Buffer.from('sealed xwing-1, before')) },
+    { purpose: 'kuraa-server-device-vault', sealed: hex(xwingSealedBefore(xwingPublic, Buffer.from('sealed xwing-1, before'), 'before')), plain: null },
   ],
   space: {
     workspace,

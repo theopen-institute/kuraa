@@ -78,7 +78,7 @@ describe('pnpm host', () => {
     try {
       await until(() => /git clone: /.test(out), 30_000, 'the host to start');
       expect(out).toContain('token:     KURAA_TOKEN in the service');
-      expect(out).toContain('/?token=<token>');
+      expect(out).toContain('/#token=<token>');
       expect(out).not.toContain('service-secret-token');
     } finally {
       child.kill('SIGTERM');

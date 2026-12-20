@@ -4,6 +4,10 @@ area: sync
 ---
 # 0208 · What a Kuraa must know to change a workspace
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md).
+<!-- /made -->
+
 **Status: built.** A workspace says, in `.kuraa/format.json`, what was written into it that an older Kuraa
 would misread. A Kuraa that finds a name there it does not know pauses saving, as it does while git is in the
 middle of an operation: edits are kept, and saved once it is updated. The first name is `kuraa-fields`, for

@@ -40,6 +40,12 @@ export interface IssuedLink {
    * the claim kept for them and the owner's role as their join counts. Kept on this device alone, as `place` is.
    */
   owner?: string;
+  /**
+   * With `owner` (0979): the claim's owner's identity's word, given as they made the link, handing the workspace to
+   * whoever joins by it (handoverText, to `l:` and its ID), which handover it is, and the signing key it is to be made
+   * with: the owner's role is handed on by it as the join counts, with no one there to ask.
+   */
+  handover?: { n: number; signer: string; personKey: string; given: string };
 }
 
 /**
@@ -114,12 +120,6 @@ export interface LinkGrant {
   signature: string;
   /** The link's own key (0121), its public half, signed in the grant (boundGrantMessage). */
   linkKey?: string;
-}
-
-/** A link's grant as a link of the form before wrote it (decodeText). */
-function decodeGrant(s: string | undefined): LinkGrant | undefined {
-  const m = s ? /^g:([a-z0-9][a-z0-9-]{0,39}),(admin|member|server),([0-9a-f]{64}|-),([0-9a-f]{64}),([0-9a-f]{128})(?:,([0-9a-f]{64}))?$/.exec(s) : null;
-  return m ? { group: m[1]!, role: m[2] as JoinRole, genesis: m[3] === '-' ? null : m[3]!, granter: m[4]!, signature: m[5]!, ...(m[6] ? { linkKey: m[6] } : {}) } : undefined;
 }
 
 /** The hash of a workspace's secret, as a link carries it (0121). */
@@ -334,63 +334,20 @@ function decodeCompact(bytes: Buffer): InviteLink {
   };
 }
 
-/** Said of a link from before 0050, which a Kuraa of now joins by no more. */
+/** Said of a link written as text, its fields joined by `|`, as a Kuraa before 0761 wrote it: joined by no more. */
 export const TOO_OLD = 'This invite link is from a much older Kuraa. Ask for a new one.';
 
-/** A `kuraa-invite:` code, read: written compactly (0761), or in the form before. */
+/** A `kuraa-invite:` code, read: written compactly (0761). */
 export function decodeLink(code: string): InviteLink {
   const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
   const bytes = Buffer.from(m[1]!, 'base64url');
-  if (bytes[0] !== FORM) return decodeText(bytes.toString('utf8'));
+  if (bytes[0] !== FORM) throw new Error(bytes.toString('utf8').split('|').length >= 10 ? TOO_OLD : 'This invite link is damaged');
   try {
     return decodeCompact(bytes);
   } catch {
     throw new Error('This invite link is damaged');
   }
-}
-
-/**
- * The name of a link's maker in a link of the form before (0361): its fields were joined by `|`, so a `|` in it (and
- * the `%` that says so) was written as `%7C` (`%25`).
- */
-const nameOfField = (field: string) => field.replace(/%7C/gi, '|').replace(/%25/g, '%');
-
-function decodeHints(s: string | undefined): LinkHints | undefined {
-  if (!s) return undefined;
-  const m = /^r:([^;]*);t:(.*)$/.exec(s);
-  if (!m) return undefined;
-  return { relays: m[1]!.split(',').filter((k) => isHexKey(k)).slice(0, HINTS_READ), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, HINTS_READ) };
-}
-
-// TRANSITION(0761, until 0.33): a link of the form before, its fields as text joined by `|`, read where it was made by an older Kuraa or given before
-function decodeText(payload: string): InviteLink {
-  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField, readingField] = payload.split('|');
-  // One made before 0050 carries the workspace's secret in place of a topic (0754: no longer read); one naming devices
-  // its maker came in through, from pairing records before 0072 (0712), was signed over them (0761: none now).
-  if ((where && /^[0-9a-f]{64}$/.test(where)) || throughField) throw new Error(TOO_OLD);
-  const topic = where?.slice(2) ?? '';
-  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || !isHexKey(topic) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)) {
-    throw new Error('This invite link is damaged');
-  }
-  const hints = decodeHints(hintsField);
-  const grant = decodeGrant(grantField);
-  if (grantField && !grant) throw new Error('This invite link is damaged');
-  const tip = tipField && /^p:[0-9a-f]{40,64}$/.test(tipField) ? tipField.slice(2) : undefined;
-  if (tipField && !tip) throw new Error('This invite link is damaged');
-  const linkSecret = keyField && /^k:[0-9a-f]{128}$/.test(keyField) ? keyField.slice(2) : undefined;
-  if (keyField && !linkSecret) throw new Error('This invite link is damaged');
-  const secretHash = hashField && /^h:[0-9a-f]{64}$/.test(hashField) ? hashField.slice(2) : undefined;
-  if (hashField && !secretHash) throw new Error('This invite link is damaged');
-  const b = boundField ? /^b:([0-9a-f]{64})\.([0-9a-f]{128})$/.exec(boundField) : null;
-  if (boundField && !b) throw new Error('This invite link is damaged');
-  return {
-    workspace: { id, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, id: linkId, expires: Number(expires), once: once === '1', signature,
-    ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
-    ...(b ? { bound: { signer: b[1]!, proof: b[2]! } } : {}),
-    // Said, not checked: one it does not know is left unsaid.
-    ...(readingField === 's:o' ? { reading: 'owner' as const } : readingField === 's:r' ? { reading: 'readers' as const } : {}),
-  };
 }
 
 /**

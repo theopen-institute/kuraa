@@ -29,7 +29,7 @@ person's, whatever vouches for it).
 | `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
 | `unlink` | an invite link lets no one in any more: into any group where an admin of the workspace made it, whatever group it names; into the group it names where an admin of that group alone did ([0931](../decisions/0931-three-holes-in-the-policys-reading-mended.md)) | an admin of the group |
-| `owner` | someone in the workspace is the owner now | the owner |
+| `owner` | someone in the workspace is the owner now | the owner, by their identity's own act: its key signs the handover (the workspace, its genesis, to whom, which handover, the key making it), asked with them there as a revocation is ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)); one by a device's key alone, as made before, read until 0.37 |
 | `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
 | `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: only with a `nonce`, the space's ID the hash of the workspace, its maker and the nonce, so no one else makes it: 0121, [0932](../decisions/0932-a-space-made-only-with-a-nonce.md)); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
@@ -183,7 +183,8 @@ workspace; in a space's history, its audience), and that no one else may, whatev
 admins and the owner included. A file so named anywhere else (beside no document) is judged by the
 rules, as any file. Where there is no policy (one computer), anyone may, as with every file.
 
-The gate judges a commit touching anyone's own file even where there are no rules: whether it is
+The gate judges a commit touching anyone's own file even where there are no rules (a merge, where it
+differs on one from any of its parents, not only from the first, which its maker chooses: 0975): whether it is
 beside a document it looks in the commit (or, a document deleted with it, its first parent). It
 takes one more thing, from anyone: a move of someone's own file, unchanged, with its document (the
 file taken away and the same content put under the same name beside the document's new name, the
@@ -196,6 +197,14 @@ state only as its maker's own; a sync, which holds anyone's, whole from someone 
 document. What protects a person's file is that each host writes into it only what its own person
 did in the room (their clients' changes, their own devices' edits, and their seeding from the
 file): whatever else is in their state is shown, never signed as theirs.
+
+## What a Kuraa must know
+
+`.kuraa/format.json` names what a Kuraa must know to change the workspace
+([0208](../decisions/0208-what-a-kuraa-must-know.md)): a device whose Kuraa does not know a name in it pauses saving.
+So only the workspace's admins change it, rules or none, as every device judges it
+([0975](../decisions/0975-the-gate-and-commits-bound-to-their-workspace.md)); another's host does not write it, and
+another's change to it is refused, its version kept. Where there is no policy (one computer), anyone may.
 
 ## Making one again
 

@@ -190,6 +190,7 @@ export class NodeTransport {
       refuse: (key) => ctx.refuse(key),
       isOut: (key) => ctx.isOut(key),
       direct: (key) => this.o.direct?.(key),
+      mayDialThisComputer: (key, address) => !!this.o.dialThisComputer || !!this.o.ownHints?.includes(`${key}@${address}`),
       connected: (conn) => this.connected(conn),
       log: (m) => ctx.log(m),
     });
@@ -213,6 +214,8 @@ export class NodeTransport {
       stateDir: () => this.o.stateDir,
       log: (m) => ctx.log(m),
       dht: () => this.swarm?.dht,
+      isServerDevice: (key) => this.ctx.isServerDevice(key),
+      dialThisComputer: () => !!this.o.dialThisComputer,
     });
   }
 

@@ -34,7 +34,7 @@ import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { policyRead, recordOrder, type SettledRecords } from './policyOrder.js';
+import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -43,7 +43,7 @@ import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
-import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor } from './policyMaking.js';
+import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGiver, type HandoverWord } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 
@@ -199,6 +199,10 @@ export class Identity {
         // A workspace with no policy yet (0038): the people of its devices in.
         const ofDevices = new Set((await this.managers()).persons.values());
         return (who) => !!people?.has(who) || policy.out.people.has(who) || policy.servers.has(who) || ofDevices.has(who);
+      },
+      chainRead: async (list) => {
+        const ws = await this.workspace();
+        return new Set(this.orderOf(list, ws?.id ?? '', await this.pin()).chain.map((c) => c.id));
       },
     });
     this.making = new PolicyMaking({
@@ -1007,7 +1011,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1015,11 +1019,15 @@ export class Identity {
     const persons = new Map<string, string>();
     const managers = new Set<string>();
     const assigners = new Set<string>();
+    const linkMakers = new Set<string>();
+    const groups = [...policy.groups.keys()];
     for (const d of [self, ...(await this.members()).map((m) => m.key)]) {
       const id = w.personOf.get(w.signsWith.get(d) ?? '')?.key ?? null;
       if (id) persons.set(d, id);
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
+      // Who may make an invite link (inviting.ts, createLink): an admin of the workspace, or of a group (0974).
+      if (groups.some((g) => policy.isAdmin(id, g))) linkMakers.add(d);
     }
     // Whose each device's key is or was (records.ts, judge: a revocation it passes on).
     const once = new Map<string, string>();
@@ -1027,7 +1035,10 @@ export class Identity {
       const id = personOfKey(w, key);
       if (id) once.set(d, id);
     }
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners };
+    // Who could own the workspace at all (0974): only a device of theirs writes a checkpoint that is taken.
+    const ws = await this.workspace();
+    const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers };
   }
 
   /**
@@ -1123,8 +1134,13 @@ export class Identity {
   }
 
   /** A change to the policy that only an admin may make: refused here first if this person may not, and checked after (policyMaking.ts). */
-  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>, key: KeyPair): Promise<void> {
+  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
     return this.making.adminOp(op, key);
+  }
+
+  /** The owner's role handed on, by the owner's identity's own act (0979: policyMaking.ts, handOver). */
+  handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
+    return this.making.handOver(who, key, give);
   }
 
   /** Make again, on purpose, an operation that lost a clash (0078: policyMaking.ts). */
@@ -1390,7 +1406,7 @@ export class Identity {
   }
 
   /** Make an invite link (inviting.ts, createLink): whoever has it can join the workspace as a device. */
-  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
+  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string; give?: HandoverGiver }): Promise<string> {
     return this.inviting.createLink(hours, once, hints, grant);
   }
 

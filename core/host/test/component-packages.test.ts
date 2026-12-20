@@ -219,10 +219,10 @@ describe('components named by package', () => {
 
   it('check a manifest before anything of it runs', () => {
     const ok = { id: 'acme.cloud', host: './host.js', brings: { features: ['acme.cloud'] }, requires: FEATURE };
-    expect(manifestProblem(ok, '@acme/kuraa-cloud')).toBeNull();
+    expect(manifestProblem(ok, false)).toBeNull();
     // Kuraa's own: a word, from a package published as @kuraa-writer/….
     const search = { id: 'search', host: './host.js', brings: { features: ['search'] }, requires: FEATURE };
-    expect(manifestProblem(search, '@kuraa-writer/search')).toBeNull();
+    expect(manifestProblem(search, true)).toBeNull();
     expect(manifestProblem(search, null)).toMatch(/one of Kuraa's own/);
     expect(manifestProblem('acme.cloud', null)).toMatch(/not an object/);
     expect(manifestProblem({ id: 'Acme.Cloud', host: './h.js' }, null)).toMatch(/its id/);
@@ -287,10 +287,10 @@ describe('components named by package', () => {
     // Its own points its publisher's; the core's never a component's.
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, provides: { 'files.rows': '1.0' } }, null)).toMatch(/provides points that are not its publisher's: "files\.rows"/);
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, provides: { 'acme.cloud.shapes': '1.0', 'platform.notify': '1.0' } }, null)).toBeNull();
-    expect(manifestProblem({ id: 'files', host: './h.js', brings: { features: ['files'] }, requires: FEATURE, provides: { 'kuraa.page': '9.0' } }, '@kuraa-writer/files')).toMatch(/provides the core's points/);
+    expect(manifestProblem({ id: 'files', host: './h.js', brings: { features: ['files'] }, requires: FEATURE, provides: { 'kuraa.page': '9.0' } }, true)).toMatch(/provides the core's points/);
     // Each under its id or one it brings (0146), Kuraa's own too: files.rows is files', not nest's.
-    expect(manifestProblem({ id: 'nest', host: './h.js', brings: { features: ['nest'] }, requires: FEATURE, provides: { 'files.rows': '1.0' } }, '@kuraa-writer/nest')).toMatch(/provides points under no id of its own: "files\.rows"/);
-    expect(manifestProblem({ id: 'example', host: './h.js', brings: { features: ['marks', 'mark-lengths'] }, requires: FEATURE, provides: { 'marks.notes': '1.0', 'example.x': '1.0' } }, '@kuraa-writer/example')).toBeNull();
+    expect(manifestProblem({ id: 'nest', host: './h.js', brings: { features: ['nest'] }, requires: FEATURE, provides: { 'files.rows': '1.0' } }, true)).toMatch(/provides points under no id of its own: "files\.rows"/);
+    expect(manifestProblem({ id: 'example', host: './h.js', brings: { features: ['marks', 'mark-lengths'] }, requires: FEATURE, provides: { 'marks.notes': '1.0', 'example.x': '1.0' } }, true)).toBeNull();
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, may: ['workspace.burn'] }, null)).toMatch(/its "may" are what it may do/);
     // Loaded: what its host half gives, all of it as said and no more.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-brings-'));

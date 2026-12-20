@@ -29,13 +29,7 @@ export const hostPerson = async (host: PersonHere) => {
   personGate('person', { host });
   const keys = await personKeys(host);
   const p = await keys.readPerson();
-  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
-  // Said with the ask to renew (0736): where a lost identity is succeeded only by founding again (0738).
-  if (p && info.identity?.renew) {
-    const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
-    if (alone.length) info.identity.ownedAlone = alone;
-  }
-  return info;
+  return keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
 };
 /** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
 export const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);

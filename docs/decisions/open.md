@@ -10,10 +10,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 303 not decided and 438 left for later, in 357 records.
 301 not decided and 427 left for later, in 354 records.
+310 not decided and 449 left for later, in 368 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 112
+- [Formats and files](#formats-and-files): 63
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
@@ -23,6 +26,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Components and the core](#components-and-the-core): 66
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47
 - [How Kuraa is made](#how-kuraa-is-made): 29
+- [Running code](#running-code): 8
+- [Sync, history and backups](#sync-history-and-backups): 110
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
+- [Components and the core](#components-and-the-core): 62
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -174,7 +184,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0108-images-in-git.md#not-done)):
 
 - Images already in a workspace: are not cleaned: only those added from now on.
-- HEIC and AVIF: cannot be added (not every browser shows them), as before.
 - Adding an image checks no permission: of the folder it goes to, as before this: the write gate on the other devices keeps a change by someone who may not make it out.
 
 ### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
@@ -677,6 +686,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
 
 - Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
+
+### [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) A link to the outside kept in step only by the computer it was made on
+
+*Later* ([Later](0967-a-link-kept-by-the-computer-it-was-made-on.md#later)):
+
+- A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
 ## The window
 
@@ -1226,6 +1241,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
+### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
+
+*Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
+
+- Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
+- A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a later version may bring other ways to load a picture.
 
 ## Rendering, export and publishing
 
@@ -1288,6 +1309,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Kept states saved to disk, as knitr's cache does, so they outlive a restart.
 - Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
+
+### [0978](0978-whose-device-on-a-shelf.md) Whose device on a shelf: a clearing counts where its person may change, a run shown as by them
+
+*Later* ([Later](0978-whose-device-on-a-shelf.md#later)):
+
+- A run made on a device for another person (asked of another device, or a server's that runs for others) is shown as by the device's person, or by the server's name, no longer by the person who asked.
+- Which clearings count is weighed again as outputs come; a change of permissions alone is seen at the next one.
 
 ## Sync, history and backups
 
@@ -1720,6 +1748,55 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
+### [0966](0966-names-from-other-devices-taken-one-way.md) Names from other devices taken one way everywhere
+
+*Later* ([Later](0966-names-from-other-devices-taken-one-way.md#later)):
+
+- Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`, worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with…
+
+### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
+
+*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
+
+- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
+
+*Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
+
+- The git program's `http.<url>.sslVerify`, `http.<url>.proxy`, `http.<url>.extraHeader`, `http.<url>.cookieFile` and `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes:…
+- A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
+- A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
+- `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
+
+### [0970](0970-what-a-device-serves-and-what-it-takes-first.md) What a device serves, and what it takes first
+
+*Not decided* ([Not decided](0970-what-a-device-serves-and-what-it-takes-first.md#not-decided)):
+
+- Which first history a device prefers where two members offer different ones that both pass: the first that passes, as a join's sources have always been taken in turn.
+
+*Later* ([Later](0970-what-a-device-serves-and-what-it-takes-first.md#later)):
+
+- A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
+
+### [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
+
+*Not decided* ([Not decided](0975-the-gate-and-commits-bound-to-their-workspace.md#not-decided)):
+
+- Commits from before this release, judged whole or naming no policy: Someone in two workspaces with Bo can still bring Bo's older commits of the other into a history judged whole here (a space they make, whose first…
+- Older history judged commit by commit: A commit from before this release naming operations no device holds (from before the fresh start, or a claim) that a device takes in for the first time onto history it holds (an…
+- A workspace claimed (0753) keeps its ID: A commit made in the copy left behind, after the claim, names the same workspace: caught by the policy it names (the old one's, never held in the claim), unless the history is…
+
+*Later* ([Later](0975-the-gate-and-commits-bound-to-their-workspace.md#later)):
+
+- A name taken out of `.kuraa/format.json` comes back: from any copy that still has it, as the file merges as the union of its sides' names (0208).
+- A name its admins' hosts have not written yet: Where someone not an admin turns a component on, or updates to a Kuraa with a new name of the core's before any admin does, their host no longer writes the name into the…
+- A history judged whole that holds an older change to the file by someone not an admin (a copy taken by a link from before links said their tip; a merge of the file made by another version of merging, by a member) is…
+
+### [0977](0977-this-computer-not-dialled-at-another-devices-word.md) This computer not dialled at another device's word
+
+*Later* ([Later](0977-this-computer-not-dialled-at-another-devices-word.md#later)):
+
+- A server and a desktop on one computer, the server with `--public-address localhost` (or this computer's own address): the desktop no longer dials the server at that address, and finds it by the local network or the…
+- A server device, after its copy, keeps the server's own `127.0.0.1` address only while its node runs; once the server's hello names its public address (where the server has one), and after a restart, it holds that…
 
 ## Identity, keys and permissions
 
@@ -2064,6 +2141,47 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
+### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+
+*Not decided* ([Not decided](0969-the-servers-limits-against-strangers.md#not-decided)):
+
+- Whether to drop the transitions of 0709 now (`TRANSITION(0709, until 0.31)` in `serverDevices.ts`, a server device made before 0709 sealed by the first passkey with a PRF; and in `accounts.ts`, an account's key kept…
+
+*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
+
+- The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
+- A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
+
+### [0971](0971-the-keys-boundary-closed.md) The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
+
+*Not decided* ([Not decided](0971-the-keys-boundary-closed.md#not-decided)):
+
+- Removing an identity's or a device's key from the store with the person's word: `remove` still takes any name: a host that is not what it should be can delete the identity's key from this computer (the person then…
+- The server-device act vouches for any key (apps-native U-4, crypto-keys' unconfirmed note): make <server> one of your devices names the server in the host's words and vouches for whatever key comes, for the act's 15…
+
+*Later* ([Later](0971-the-keys-boundary-closed.md#later)):
+
+- `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
+
+### [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
+
+*Not decided* ([Not decided](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
+
+- A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
+
+*Later* ([Later](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
+
+- The plain reference proves nothing about the rules yet: `test/policyPlain.ts` calls the same `evaluateInOrder` (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never…
+- A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
+- Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
+- Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
+
+### [0979](0979-a-handover-the-identitys-own-act.md) A handover the identity's own act
+
+*Not decided* ([Not decided](0979-a-handover-the-identitys-own-act.md#not-decided)):
+
+- When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
+
 ## Hosts, hubs and servers
 
 ### [0052](0052-the-server-updates-itself.md) The server, released on its own, updates itself
@@ -2237,6 +2355,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
 - Release notes beside update available, as the desktop app's update shows them (0143).
+
+### [0973](0973-the-rest-of-the-audit-closed.md) The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
+
+*Not decided* ([Not decided](0973-the-rest-of-the-audit-closed.md#not-decided)):
+
+- F-5's further step: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on files from other devices, need a native call; the list is what is built.
+
+*Later* ([Later](0973-the-rest-of-the-audit-closed.md#later)):
+
+- The desktop app's own `--join --token` (`desktop.rs`) takes its access code on the command line too: the same `--token-file` there.
 
 ## Components and the core
 
@@ -2600,6 +2728,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The render page looked at on coming back, as the app's page is.
 - The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
 - `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
+### [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) A browser opened by a code good once, and phones' photos kept without where they were taken
+
+*Later* ([Later](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md#later)):
+
+- The code handed to the browser without a command line: An account watching the processes as the browser starts can still trade the code first (above).
+- Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only what the file says is a detail, and free space, is blanked.
+- TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be added; until then it is left out.
 
 ## How Kuraa is made
 
@@ -2702,3 +2837,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The standard text for a package that carries no licence file, from SPDX's, where its licence is one of those.
 - Only what a copy holds: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's) would list the packages bundled, not all that are depended on.
 - What a copy fetches when asked (Mermaid, LibreOffice, Kokoro's model and ONNX Runtime on a computer, DAGitty; pandoc and Typst's fonts in the desktop app) is not in the copy, so not in its list: each comes with its…
+
+### [0980](0980-transitions-due-at-0-36-dropped.md) The transitions due at 0.36, dropped
+
+*Later* ([Later](0980-transitions-due-at-0-36-dropped.md#later)):
+
+- The first person's move (0705) split from the making of their folder, and dropped.

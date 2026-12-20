@@ -4,6 +4,10 @@ area: render
 ---
 # 0268 · Pages published from a server, for anyone with the link
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0966](0966-names-from-other-devices-taken-one-way.md).
+<!-- /made -->
+
 **Status: step 1 built** (*Built: step 1*, at the end); the rest proposed. Adds to the policy ([0066](0066-permissions-without-a-centre.md),
 [0110](0110-the-owner-reads-everything.md)), to what a server does ([0099](0099-servers.md)) and to its web
 side ([0170](0170-signing-in-to-a-server-from-a-browser.md)), and lets people who are not in a workspace read,

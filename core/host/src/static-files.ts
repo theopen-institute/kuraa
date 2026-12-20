@@ -81,6 +81,19 @@ function encodingFor(req: IncomingMessage): 'br' | 'gzip' | null {
 export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /**
+ * No page of the web client is shown in another's frame (0972): a page of the same site (the same address at another
+ * port) would have it with the person's own storage, their access code and the app in it, and could lead their clicks.
+ * The page's own policy is a `<meta>`, where `frame-ancestors` counts for nothing, so it is said in a header:
+ * `X-Frame-Options`, and not a policy of `frame-ancestors 'none'`, which WebKit hands on to the frames the page makes
+ * itself (`blob:`: a book's chapters) and then refuses them, as they have an ancestor (tried: epub-files.spec.ts in
+ * WebKit; Chromium shows them). A policy what serves the page set itself (a server's sign-in pages, the render page's)
+ * is as it was. Nothing frames the app's page: the desktop and phone apps show it on its own.
+ */
+function notFramed(res: ServerResponse): void {
+  res.setHeader('x-frame-options', 'DENY');
+}
+
+/**
  * The built web client's files in a folder (sirv), index.html for any path that names no file and has no extension. Only
  * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
  * dotfile; listed again when index.html changes (the client built again while the host runs). Kept by what serves
@@ -104,6 +117,7 @@ export class StaticFiles {
    * served (0402: whose page it is, on a device several people use).
    */
   serve(req: IncomingMessage, res: ServerResponse, head?: string): boolean {
+    notFramed(res);
     const root = this.root;
     if (!root) {
       res.writeHead(200, { 'content-type': 'text/plain' });

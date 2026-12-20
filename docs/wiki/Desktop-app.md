@@ -75,14 +75,17 @@ folder…** (or `--open`) adds a folder and opens it. If the folder is not a git
 before initialising one. The folder stays usable by other programs while it is open; their
 changes appear in the editor. Quitting writes and commits any pending edits.
 
-Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
+Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces. A `--token` given
+on the command line can be read by other users of the computer in its list of processes while the app runs.
 
 **Keep Kuraa in the Menu Bar** (in the Kuraa menu on a Mac; *Keep Kuraa in the System Tray* in File
 elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the
 system tray ([0244](../decisions/0244-kept-in-the-menu-bar.md)): closing the window hides it while
 your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
-workspaces in your browser (**Open in Browser**: the address, with its access code after its `#`, never sent, which the browser
-then keeps, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
+workspaces in your browser (**Open in Browser**: the address, with a code good once and for a minute after its `#`, which the
+page trades for the hub's access code as it opens, so that what starts the browser, which other accounts on the computer can
+see, holds nothing that lasts ([0976](../decisions/0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md));
+the browser then keeps the access code, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
 (`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
 where the desktop shows no tray, opening Kuraa again shows its window.
 

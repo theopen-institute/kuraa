@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -58,6 +58,36 @@ describe('the Components folder', () => {
     // The one loaded is every workspace's; the one that failed brought nothing.
     const features = (await (await call(h, `/w/${ws}/api/features`)).json()) as { features: { id: string }[] };
     expect(features.features.map((f) => f.id)).toEqual(['acme.cloud']);
+  });
+
+  it('never takes an id of Kuraa’s own from a component added, whatever its package calls itself (security audit of 2026-12-20)', async () => {
+    // A package that names itself one of Kuraa's (@kuraa-writer/…) with an id of Kuraa's own, and ids of another publisher's.
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-components-posing-'));
+    temps.push(base);
+    const posing = join(base, 'posing');
+    cpSync(fixture('acme-cloud'), posing, { recursive: true });
+    const cloud = JSON.parse(readFileSync(join(posing, 'package.json'), 'utf8')) as { kuraa: object };
+    writeFileSync(join(posing, 'package.json'), JSON.stringify({ ...cloud, name: '@kuraa-writer/text-editor', version: '9.0.0', kuraa: { ...cloud.kuraa, id: 'text-editor' } }));
+    const { h, folder } = await ownHub([]);
+    const refused = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: posing }) });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/its id "text-editor" is one of Kuraa's own, with no publisher/);
+    expect(existsSync(join(folder, 'text-editor'))).toBe(false);
+    // Put in the Components folder by hand, the hub started again: listed, with why, and nothing of it loaded.
+    await h.close();
+    running.splice(0);
+    cpSync(posing, join(folder, 'posing'), { recursive: true });
+    const app = dirname(folder);
+    const h2 = await startHub({
+      defaultRoot: join(dirname(app), 'workspaces'),
+      registry: join(app, 'workspaces.json'),
+      settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      componentsDir: folder,
+      hosts: { timings: FAST, features: [] },
+    });
+    running.push(h2);
+    const listed = (await view(h2)).components.find((c) => c.id === 'text-editor');
+    expect(listed?.problem).toMatch(/one of Kuraa's own, with no publisher/);
   });
 
   it('adds a component from a folder, for every workspace at once, and removes one, in use until the hub starts again', async () => {

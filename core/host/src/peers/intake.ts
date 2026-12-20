@@ -12,7 +12,7 @@ import type { Member, WorkspaceIdentity } from './config.js';
 import type { DevicesInOut } from './who.js';
 import type { RecordStore } from './recordStore.js';
 import { SECRET_KINDS } from './workspaceSecret.js';
-import { PEOPLE_KINDS, PEOPLE_MOST, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
+import { PEOPLE_KINDS, PEOPLE_MOST, checkpointsPast, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
 
 /**
  * The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). The
@@ -51,7 +51,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
@@ -68,6 +68,8 @@ export interface IntakeContext {
   forgetPolicy(): void;
   /** Whether an identity, or a key, is in the workspace (0793): in it, taken out of it, or a server, as the policy has it; or the person of a device in. */
   inWorkspace(): Promise<(who: string) => boolean>;
+  /** The IDs of the chain of checkpoints read from `list` (recordOrder): kept first where a key's checkpoints are past its share (0974). */
+  chainRead?(list: MemberRecord[]): Promise<ReadonlySet<string>>;
 }
 
 export class RecordIntake {
@@ -147,7 +149,8 @@ export class RecordIntake {
   async letGoPastShares(): Promise<Set<string>> {
     const list = this.ctx.store.batchList ?? (await this.ctx.records());
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const { over, kept } = overShares(list, this.most);
+    const chain = checkpointsPast(list, this.most) ? await this.ctx.chainRead?.(list) : undefined;
+    const { over, kept } = overShares(list, this.most, chain);
     if (kept.size > this.most.outsiders) for (const r of overOutsiders(kept, await this.ctx.inWorkspace(), this.most)) over.add(r);
     for (const r of over) if (r.by === self) over.delete(r);
     const gone = new Set<string>();

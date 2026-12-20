@@ -208,8 +208,6 @@ const kokoro = pinnedFolder({
   folder: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}-q8f16`,
   files: K.files as Pinned,
   own: 'KURAA_KOKORO',
-  // TRANSITION(0812, until 0.33): the folder of fp16 a computer fetched before, 200 MB, removed once this one is here.
-  replaces: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}`,
   // Data alone (the model, its voices, misaki's dictionaries and weights), which an iPhone app may fetch (0812); its
   // other languages carry espeak, a program, and ONNX Runtime is code.
   data: true,

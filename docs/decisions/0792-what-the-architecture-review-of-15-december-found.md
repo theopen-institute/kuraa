@@ -4,6 +4,10 @@ area: process
 ---
 # 0792 · What the architecture review of 15 December found
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) and [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+<!-- /made -->
+
 > Follows [0613](0613-what-the-core-review-of-10-december-found.md).
 
 **Status: done (2026-12-15): every item worked through, each struck below by its branch or record; what an item left is said at it.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's

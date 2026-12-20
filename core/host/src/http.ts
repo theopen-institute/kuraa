@@ -701,7 +701,7 @@ const peerRoutes: Route[] = [
     return { links: host.peers ? await host.peers.links() : [] };
   }),
 
-  served(PEERS.createLink, async ({ host, body: read }) => {
+  served(PEERS.createLink, async ({ host, req, body: read }) => {
     const lasts = { error: 'A link lasts some hours (up to a year), or has no expiry (null)' };
     const b = await read(body({
       hours: z.union([z.null(), z.coerce.number(lasts).gt(0, lasts).lte(24 * 366, lasts)], lasts),
@@ -719,7 +719,9 @@ const peerRoutes: Route[] = [
     const peers = await host.peersForInvites();
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
-    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}), ...(b.owner ? { owner: true } : {}) }));
+    // A claim handed back (0862) by the owner's identity's word, given now (0979): approved on the page of the server
+    // keeping it, where one does (the request's grant).
+    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}), ...(b.owner ? { owner: true } : {}) }, req.headers));
     // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
     const throughServer = !!(await import('./peers/invite.js')).decodeLink(link).hints?.tcp.length;
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
@@ -798,10 +800,11 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.setChanges(params.id, may));
     return peers.people();
   }),
-  // The owner gives their role to someone in the workspace (0070), staying an admin.
-  served(PEERS.owner, async ({ host, params }) => {
+  // The owner gives their role to someone in the workspace (0070), staying an admin: their identity's own act (0979),
+  // asked with them there, or approved on the page of the server keeping it (the request's grant).
+  served(PEERS.owner, async ({ host, req, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.makeOwner(params.id));
+    await allowed(() => peers.makeOwner(params.id, req.headers));
     return peers.people();
   }),
   // Someone who lost their identity recognised in a new one already in (0686): the new one takes their place.

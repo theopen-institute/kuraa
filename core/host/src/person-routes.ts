@@ -240,11 +240,6 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     await personChanged(host);
     return { person: await hostPerson(host) };
   }),
-  // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
-  gated(PERSON.renewDeclined, async ({ host }) => {
-    await keysDo(async () => (await personKeys(host)).renewDeclined());
-    return { person: await hostPerson(host) };
-  }),
   gated(PERSON.recoverySaved, async ({ host }) => {
     await keysDo(async () => (await personKeys(host)).recoverySaved());
     return { person: await hostPerson(host) };

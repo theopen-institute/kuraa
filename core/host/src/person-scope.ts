@@ -76,11 +76,6 @@ export interface PersonScope {
    */
   keptBy?(workspace: string): Promise<string | null>;
   /**
-   * The workspaces here this identity owns with no one else in them, by name (0736): were it lost, a new identity of its
-   * person's founds each again from its folder (0738). None on a host on its own.
-   */
-  ownedAlone?(id: string): Promise<string[]>;
-  /**
    * Relays that keep their key, as this person's workspaces here name them in invite links (0850: their servers', and
    * those named in settings), for pairing words that go through no workspace (0867): your own devices', your servers'.
    */

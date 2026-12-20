@@ -28,10 +28,11 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
+import { HeldByNetwork } from './networks.js';
 import type { Passkey, PasskeyStore } from './serverDevices.js';
 
 
@@ -53,8 +54,24 @@ const ASK_TRIES = 5;
 /** Mail to one address: one a minute, ten an hour. */
 const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
+/**
+ * Passcodes mailed by this server in an hour, from all who ask (0702, low; counted by the web side as they are asked):
+ * so that no one sends its mail to address after address. What bounds the addresses with wrong passcodes too (WRONG_MOST).
+ */
+export const MAIL_ALL_AN_HOUR = 1000;
+/**
+ * The most addresses whose wrong passcodes are counted at once (0969, S-1): more than a day's passcodes can name (a wrong
+ * try needs a passcode, all of them mailed within MAIL_ALL_AN_HOUR, and each address is counted for a day after its last),
+ * so that the count is never full of others' while one is guessed at.
+ */
+const WRONG_MOST = 25 * MAIL_ALL_AN_HOUR;
 /** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
+/**
+ * Asks waiting at once from one network (an IPv4 address, an IPv6 /48: networks.ts), past which its own oldest is let go
+ * of (0969, S-3): more than a crowd behind one address asks in the ten minutes an ask waits.
+ */
+const ASKS_FROM_ONE = 100;
 /** The most passkeys an account keeps: past it, one waiting let go of first (0805), else the one used longest ago. */
 const PASSKEYS_MOST = 20;
 /**
@@ -81,7 +98,7 @@ const serverAbout = (person: string) => `account\0${person}\0server-recovery`;
 /** An account's identity key, opened by a passkey of its person's used now (0709), and the vault key it opened it with. */
 export interface Unlocked {
   secret: Buffer;
-  /** Null where the account's key is not sealed by its passkeys yet (kept before 0709, and no passkey with a PRF used since). */
+  /** Null where the account's key is not sealed by its passkeys yet (moved here with no passkey that gave a PRF, or kept before 0709, and none with a PRF used since). */
   vault: Buffer | null;
 }
 
@@ -229,10 +246,21 @@ export function actOf(v: unknown): AccountAct | null {
   if (o.kind === 'name' && key && name) return { kind: 'name', name, key, ...box };
   if (o.kind === 'passkey-remove' && typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(o.id)) return { kind: 'passkey-remove', id: o.id, label: typeof o.label === 'string' ? o.label.slice(0, 200) : 'A passkey' };
   if (o.kind === 'email-passkeys' && typeof o.on === 'boolean') return { kind: 'email-passkeys', on: o.on };
+  // A workspace handed on (0979): the fields the identity signs, each of its form, and whom to by name.
+  const hex = (v: unknown): v is string => typeof v === 'string' && HEX64.test(v);
+  if (o.kind === 'owner' && name && hex(o.workspace) && hex(o.genesis) && hex(o.signer) && typeof o.to === 'string' && /^(?:[0-9a-f]{64}|l:[0-9a-f]{16})$/.test(o.to) && Number.isInteger(o.n) && (o.n as number) > 0) {
+    return { kind: 'owner', workspace: o.workspace, genesis: o.genesis, to: o.to, n: o.n as number, signer: o.signer, name };
+  }
   return null;
 }
 
 const sameAct = (a: AccountAct, b: AccountAct) => JSON.stringify(a) === JSON.stringify(b);
+
+/** What an ask held of the identity, opened as it was approved (0709), wiped as it is let go of. */
+const wipe = (a: AppAsk) => {
+  a.approved?.unlocked?.secret.fill(0);
+  a.approved?.unlocked?.vault?.fill(0);
+};
 
 interface AppAsk {
   for: AskFor;
@@ -325,6 +353,8 @@ export interface AccountsOptions {
   accountMade?: (person: string) => Promise<void>;
   log?: (m: string) => void;
   now?: () => number;
+  /** The most addresses whose wrong passcodes are counted at once (WRONG_MOST); fewer in tests. */
+  wrongMost?: number;
 }
 
 /**
@@ -356,12 +386,16 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
  * still, nothing new is kept (false), and the caller refuses what it counts.
  */
 export function keepCounting<K, V>(map: Map<K, V>, key: K, value: V, stale: (v: V) => boolean, most = MOST): boolean {
-  if (!map.has(key) && map.size >= most) {
-    for (const [k, v] of map) if (stale(v)) map.delete(k);
-    if (map.size >= most) return false;
-  }
+  if (!roomToCount(map, key, stale, most)) return false;
   map.set(key, value);
   return true;
+}
+
+/** Whether `key`'s count can be kept in a map kept to `most` (keepCounting): counted already, or room made by those `stale`. */
+export function roomToCount<K, V>(map: Map<K, V>, key: K, stale: (v: V) => boolean, most = MOST): boolean {
+  if (map.has(key) || map.size < most) return true;
+  for (const [k, v] of map) if (stale(v)) map.delete(k);
+  return map.size < most;
 }
 
 /** Refused where a count a limit rests on could not be kept (keepCounting): asked too much at once, by too many. */
@@ -387,15 +421,11 @@ export function emailOf(v: unknown): string | null {
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
-// TRANSITION(0702, until 0.31): the words for a device from before statements; the refusal itself stays
-/** Said to a device that names no box key (0702): from before statements, which alone make a device since 0712. */
-const TOO_OLD = 'Kuraa on this device is too old. Update it';
-
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
-  // A device of before statements (0702), saying no box key, is made one by nothing since 0712: told to update.
-  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, TOO_OLD);
+  // A device names its box key (0702): nothing makes one without it since 0712.
+  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, 'Not a device’s key');
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
@@ -433,7 +463,11 @@ export class Accounts {
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
   /** Proofs, by their hash: for a passkey link a device asked for (0709), the vault key it gave, to wrap for the passkey. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose; vault?: Buffer }>();
-  private readonly asks = new Map<string, AppAsk>();
+  /**
+   * Apps' asks, each kept by the network it was asked from (0969, S-3: a flood of asks from a few networks pushes out its
+   * own, not one someone is approving); one let go of to make room has what it held wiped.
+   */
+  private readonly asks = new HeldByNetwork<AppAsk>({ most: MOST, eachMost: ASKS_FROM_ONE, letGo: (a) => wipe(a) });
   private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; prf: Buffer | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
@@ -456,16 +490,7 @@ export class Accounts {
       try {
         const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
         const accounts = v.accounts ?? {};
-        for (const a of Object.values(accounts)) {
-          a.key = this.opened(a.key, `${a.person}\0key`);
-          // TRANSITION(0702, until 0.31): recovery keys a server kept for its accounts before 0702, dropped
-          // A recovery key a server made and kept for an account before 0702: dropped, unread (the owner, 2026-12-13:
-          // the recovery key is its person's alone, outside Kuraa), written so with the next save, made at once.
-          if ('recovery' in a) {
-            if ((a as { recovery?: unknown }).recovery) this.dropped++;
-            delete (a as { recovery?: unknown }).recovery;
-          }
-        }
+        for (const a of Object.values(accounts)) a.key = this.opened(a.key, `${a.person}\0key`);
         return { accounts, invitations: v.invitations ?? {} };
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
@@ -476,18 +501,8 @@ export class Accounts {
   }
 
   private async load(): Promise<Record<string, Account>> {
-    const { accounts } = await this.both();
-    if (this.dropped) {
-      const n = this.dropped;
-      this.dropped = 0;
-      await this.save();
-      this.o.log?.(`accounts: ${n} recovery key${n === 1 ? '' : 's'} kept here from before 0702 dropped: a recovery key is its person's alone`);
-    }
-    return accounts;
+    return (await this.both()).accounts;
   }
-
-  /** Recovery keys found kept from before 0702 as the accounts were read, dropped there, to be written so. */
-  private dropped = 0;
 
   private async save(): Promise<void> {
     const { accounts: open, invitations } = await this.both();
@@ -765,6 +780,18 @@ export class Accounts {
     const p = typeof id === 'string' ? this.passcodes.get(id) : undefined;
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode has expired. Ask for a new one');
     this.notLockedOut(p.email);
+    // Its tries spent, or a wrong one that could not be counted for its address (the count full of others'): dropped before
+    // anything is compared (0969, S-1), so that no guess is ever checked that the limits would not count.
+    const now = this.now();
+    const stale = (ts: number[]) => ts.every((t) => now - t >= DAY_MS);
+    if (p.tries >= PASSCODE_TRIES) {
+      this.passcodes.delete(id as string);
+      throw new AccountRefused(400, 'Too many wrong passcodes: ask for a new one');
+    }
+    if (!roomToCount(this.wrong, p.email, stale, this.o.wrongMost ?? WRONG_MOST)) {
+      this.passcodes.delete(id as string);
+      throw new AccountRefused(429, BUSY);
+    }
     p.tries++;
     const typed = typeof code === 'string' ? code.replace(/\D/g, '') : '';
     if (p.hash && typed.length === CODE_DIGITS && sameHash(sha256(typed), p.hash)) {
@@ -775,8 +802,8 @@ export class Accounts {
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
-    const now = this.now();
-    if (!keepCounting(this.wrong, p.email, [...this.wrongToday(p.email), now], (ts) => ts.every((t) => now - t >= DAY_MS))) throw new AccountRefused(429, BUSY);
+    // Room made for it above, nothing awaited since: counted.
+    this.wrong.set(p.email, [...this.wrongToday(p.email), now]);
     this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
@@ -898,10 +925,10 @@ export class Accounts {
 
   // --- The identity's key, opened by a passkey (0709) ------------------------
 
-  // TRANSITION(0709, until 0.31): an account's key kept before 0709, sealed by its first passkey with a PRF (check no account is still unsealed first)
   /**
    * An account's identity key, opened by one of its passkeys used now (`prf`: what that passkey's PRF gave), by the
-   * vault key wrapped for it. One kept before 0709, in no vault yet, is put in one now by the first passkey with a PRF
+   * vault key wrapped for it. One in no vault yet (an identity moved here with no passkey that gave a PRF, on a server
+   * with no recovery key; or kept before 0709) is put in one now by the first passkey with a PRF
    * used, sealed for that passkey; without a PRF, opened as before (by the server's own key), and said so (`vault:
    * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
    */
@@ -1113,7 +1140,7 @@ export class Accounts {
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
     const id = token();
     const made = this.now();
-    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) });
+    this.asks.set(id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) }, from);
     return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
   }
 
@@ -1204,10 +1231,10 @@ export class Accounts {
   private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string; xwing?: DeviceSaid['xwing'] }): { vouched: Vouched; xwing?: XwingStatement } {
     const secret = unlocked.secret;
     // As a device, naming its box key (0702), as it says it or said it before, numbered (0713): its statement, which alone
-    // makes it a device since 0712. A device that never said one is too old to be one.
+    // makes it a device since 0712. A device that never said one is none.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    if (!box) throw new AccountRefused(400, TOO_OLD);
+    if (!box) throw new AccountRefused(400, 'Not a device’s key');
     const n = statementNumber();
     const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
     const xwing = device.xwing?.xwing;
@@ -1399,7 +1426,7 @@ export class Accounts {
    * forgotten here. Adding one: its vouch, kept among the account's. A new name: kept, and the device asking's vouch
    * under it.
    */
-  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched }> {
+  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched; handed?: { personKey: string; given: string } }> {
     const g = this.grant(body.grant, 'act');
     const asked = actOf(body.act);
     if (!g.act || !asked || !sameAct(g.act, asked)) throw new AccountRefused(403, 'Not the act approved on the page');
@@ -1420,6 +1447,9 @@ export class Accounts {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
       out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }).vouched };
+    } else if (act.kind === 'owner') {
+      // A workspace handed on (0979), by the identity's own word, as the page showed it.
+      out = { handed: { personKey: by, given: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, Buffer.from(handoverText(act.workspace, act.genesis, act.to, act.n, act.signer))) } };
     } else if (act.kind === 'passkey-remove') {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');
@@ -1653,8 +1683,7 @@ export class Accounts {
    * opened wiped, not left in the heap until it is collected. One used goes to what its grant does, which ends with it.
    */
   private letGo(id: string, a: AppAsk): void {
-    a.approved?.unlocked?.secret.fill(0);
-    a.approved?.unlocked?.vault?.fill(0);
+    wipe(a);
     this.asks.delete(id);
   }
 

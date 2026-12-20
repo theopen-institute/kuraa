@@ -16,6 +16,7 @@ import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
+import { handoverMessage } from './policyOps.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './backupKey.js';
@@ -150,14 +151,6 @@ function madeMarkFile(person: string): string {
   return join(dirname(person), 'recovery-made.json');
 }
 
-/**
- * The person's word that they do not have the recovery key to renew their identity with (0736): the digest of the
- * recovery key it was said of, so Settings › You stops asking to renew it until a recovery commits to another.
- */
-function renewDeclinedFile(person: string): string {
-  return join(dirname(person), 'renew-declined.json');
-}
-
 // eslint-disable-next-line kuraa/read-not-absent -- only a status shown
 const markOf = (f: string) => readFile(f, 'utf8').then((t) => (JSON.parse(t) as { next?: unknown }).next, () => null);
 const lastNext = (p: Person) => p.events[p.events.length - 1]!.next;
@@ -274,12 +267,10 @@ export async function unlocked(p: Person): Promise<Person & { key: SigningKey }>
 async function vouchOwn(p: Person, file: string): Promise<void> {
   if (!identityInHand(p) || identityHome(file) !== 'store') return;
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  // As a device, naming its box key (0702); made again where an older one does not.
+  // As a device, naming its box key (0702: made again where its box key was, damaged), numbered past the one kept (0713).
   const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
-  // TRANSITION(0713, until 0.31): a vouch from before numbering, or naming no box (0702), made again: those clauses go
-  // Numbered (0713): one from before made again, past the number of the one kept.
-  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
+  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box) return;
   await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
 }
 
@@ -654,17 +645,11 @@ export async function recoveryLine(file = personFile()): Promise<string | null> 
   const p = await readPerson(file);
   const k = await recoveryKeyHere(file);
   if (!p || !k) return null;
-  // In hand now (shown to save, or to renew with): its backup key's X-Wing half named, where it is not yet (0806, step 4).
+  // In hand now (shown to save, or to recover with): its backup key's X-Wing half named, where it is not yet (0806, step 4).
   await backupXwingFrom(p, k, file).catch(() => null);
   return recoveryKeyLine({ id: p.id, name: p.name, seed: k.secretKey.subarray(0, 32).toString('hex') });
 }
 
-/** The person does not have the recovery key to renew their identity with (0736): asked no more, until a recovery. */
-export async function renewDeclined(file = personFile()): Promise<void> {
-  const p = await readPerson(file);
-  if (!p) throw new Error('No identity is kept on this computer');
-  await writePrivate(renewDeclinedFile(file), JSON.stringify({ next: lastNext(p) }));
-}
 
 /**
  * The backup key's X-Wing half named by a recovery key in hand (0806, step 4), where its backup key is the one the
@@ -720,12 +705,6 @@ export async function nameBackupXwingHere(file = personFile()): Promise<boolean>
   const p = await readPerson(file);
   const k = await recoveryKeyHere(file);
   return !!p && !!k && !!(await backupXwingFrom(p, k, file));
-}
-
-// TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key, with renewDeclined and Settings › You's prompt
-/** Whether Settings › You asks to renew the identity (0702, 3d): held here, its log naming no backup key, and not declined (0736). */
-async function renewAsked(p: Person, file: string): Promise<boolean> {
-  return holdsIdentity(p) && backupNamed(p.events) === null && (await markOf(renewDeclinedFile(file))) !== lastNext(p);
 }
 
 /** The person has kept the recovery key elsewhere: remove it from this computer. */
@@ -982,10 +961,8 @@ export interface PersonInfo {
    * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
    * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    * `backupXwing`: 'asked' where its backup key's X-Wing half is not yet named (0806, step 4), the recovery key wanted once.
-   * `renew`: from before its log named a backup key (0702, 3d), and not declined (0736); `ownedAlone`, with it, the
-   * workspaces it owns with no one else in them, which a lost identity's successor founds again (0738).
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; renew?: true; ownedAlone?: string[]; backupXwing?: 'asked' } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; backupXwing?: 'asked' } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
@@ -1036,7 +1013,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await renewAsked(p, file)) ? { renew: true as const } : {}), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
@@ -1100,6 +1077,18 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+}
+
+/**
+ * A workspace handed on by this person's identity (0979): its word for the handover asked (`ask`), signed by its key,
+ * in the act in hand (identityAct: the person's presence asked where the key store keeps it). IdentityKeyNeeded where
+ * this computer does not hold it. `given`: the person in memory, in place of the one kept at `file` (a test's host).
+ */
+export async function handoverWord(ask: { workspace: string; genesis: string; who: string; link?: string; n: number; signer: string }, file = personFile(), given?: Person | null): Promise<{ personKey: string; given: string }> {
+  const p = given ?? (await readPerson(file));
+  if (!p) throw new IdentityKeyNeeded();
+  const m = handoverMessage(ask.workspace, ask.genesis, { who: ask.who, ...(ask.link ? { link: ask.link } : {}) }, ask.n, ask.signer);
+  return { personKey: p.publicKey.toString('hex'), given: signHex('identity', await identityKey(p), m) };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

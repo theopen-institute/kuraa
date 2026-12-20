@@ -180,7 +180,9 @@ export class RoomClosing {
    * ran, or its branch gone. Written where they can be found, then forgotten:
    * - a draft's (a new document's, 0097) as the file it was to become, where nothing is there;
    * - any other's beside where the file was (`name.unsaved.md`, as folderGone keeps them), never as the file itself,
-   *   which someone took away; those of a branch gone, beside where the file is on the branch checked out.
+   *   which someone took away; those of a branch gone, beside where the file is on the branch checked out;
+   * each for the readers its room was opened for: into its space, where that was one, never for more readers (a
+   * private file's edits never on the workspace's own branch), or left in the room cache where that cannot be.
    * Those of a file still there, or of a branch still there and not checked out, are left to their room.
    */
   async keepOrphaned(turn: Turn): Promise<void> {
@@ -201,18 +203,23 @@ export class RoomClosing {
           await this.port.discardUnsaved(e.key);
           continue;
         }
+        // For the readers its room was opened for, as the room cache says (or, kept by an older host, as the spaces say
+        // while the file's going is not committed there): never written where plain git commits it for everyone. Where
+        // that space cannot be written now, left in the room cache (the catch below) and tried again at the next start.
+        const space = e.space || kept.space || this.host.spaces?.spaceOf(e.path) || null;
         let to: string;
         if (here && e.draft) {
           const abs = this.host.resolvePath(e.path);
           await mkdir(dirname(abs), { recursive: true });
           await writeAtomic(abs, kept.pending);
+          if (space) await this.intoSpace(turn, space, abs, e.path, `Keep what was being written in ${basename(e.path)}`);
           this.host.filesChanged([e.path], { rooms: true });
           to = e.path;
-        } else to = await this.keepBeside(turn, null, kept.pending, e.path, here ? 'unsaved' : `from-${e.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+        } else to = await this.keepBeside(turn, space, kept.pending, e.path, here ? 'unsaved' : `from-${e.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
         await this.port.discardUnsaved(e.key);
         this.host.log(`edits kept for ${e.path}${here ? (e.draft ? ', a new document' : ', which is no longer there') : `, on ${e.branch}, a branch no longer there`}, written as ${to}`);
       } catch (err) {
-        this.host.log(`could not keep the edits kept for ${e.path}: ${(err as Error).message}`);
+        this.host.log(`could not keep the edits kept for ${e.path} (left in the room cache, for the next start): ${(err as Error).message}`);
       }
     }
   }
@@ -261,17 +268,24 @@ export class RoomClosing {
     for (let n = 2; await taken(aside); n++) aside = named(n);
     const abs = this.host.resolvePath(aside);
     await writeAtomic(abs, text);
-    if (openedIn && this.host.spaces) {
-      try {
-        await this.host.commitIntoSpace(turn, openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
-      } catch (e) {
-        // Never left where plain git would commit it for everyone: kept in the room, and tried again.
-        await rm(abs, { force: true });
-        throw e;
-      }
-    }
+    if (openedIn) await this.intoSpace(turn, openedIn, abs, aside, `Keep what was being written in ${name} as ${basename(aside)}`);
     this.host.filesChanged([aside], { rooms: true });
     return aside;
+  }
+
+  /**
+   * A file just written for a space's readers committed into that space. Never left where plain git would commit it
+   * for everyone: where it cannot be (no spaces here now, the commit failing), taken away again and thrown, so what it
+   * holds stays where it was kept (the room, the room cache) and is tried again.
+   */
+  private async intoSpace(turn: Turn, space: string, abs: string, path: string, message: string): Promise<void> {
+    try {
+      if (!this.host.spaces) throw new Error(`the space it was written for (${space}) is not read here now`);
+      await this.host.commitIntoSpace(turn, space, [path], message);
+    } catch (e) {
+      await rm(abs, { force: true });
+      throw e;
+    }
   }
 
   /**

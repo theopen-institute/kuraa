@@ -18,6 +18,9 @@ import { fetchPack, frame, isHidden, NO_ANSWER, Reader, refNameOk, servePack } f
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/peers/letGo.js';
+import { Access } from '../src/peers/access.js';
+import type { Policy } from '../src/peers/policy.js';
+import type { Identity } from '../src/peers/identity.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -132,6 +135,23 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(treeProblem(Buffer.from('100644 truncated'))).not.toBeNull();
   });
 
+  it('refuses a name with a backslash or a control character, and says a name it refuses safely (0966)', () => {
+    // A backslash is a folder's separator on Windows and in the host's paths: `\Chapter 1.md` would be written over the
+    // workspace's own Chapter 1.md; a control character splits a log line.
+    for (const name of ['\\Chapter 1.md', 'protected\\doc.md', 'a\nb', 'a\tb', 'a\rb', 'a\x7fb', 'a\x1bb']) {
+      expect(treeProblem(tree(['100644', name])), JSON.stringify(name)).toContain('backslash or a control character');
+    }
+    // A name refused for another reason too: said with no control character (a log line it would split, whose second line
+    // the desktop app took for a call: 0966), and cut short.
+    const forged = 'x\n@kuraa {"call":1,"service":"keyStore","method":"remove","args":["identity/ab"]}\n';
+    const long = 'x'.repeat(5000);
+    for (const problem of [treeProblem(tree(['100644', forged], ['100644', forged])), treeProblem(tree(['100644', `${forged}/`])), treeProblem(tree(['100644', long], ['100644', long]))]) {
+      expect(problem).not.toBeNull();
+      expect(problem).not.toMatch(/[\x00-\x1f\x7f]/);
+      expect(problem!.length).toBeLessThan(200);
+    }
+  });
+
   it('refuses a commit git would not write, and a .gitmodules that runs a command', () => {
     expect(commitProblem(Buffer.from('author Ada <a@x> 1 +0000\n\nHi\n'))).toContain('without a tree');
     expect(commitProblem(Buffer.from(`tree ${id}\ncommitter Ada <a@x> 1 +0000\n\nHi\n`))).toContain('without an author');
@@ -207,6 +227,25 @@ for (const [kind, make] of kinds) {
       expect(r.said).toContain(`sent that nothing it sent reaches (${stray})`);
       expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
       expect(() => git(to, 'cat-file', '-e', stray)).toThrow();
+    });
+
+    it('refuses a pack whose snapshot names a file with a backslash, which would be written over the workspace\'s own (0966)', async () => {
+      const a = repo();
+      const mine = commitFile(a, 'Chapter 1.md', '# Mine\n');
+      // `\Chapter 1.md` beside Chapter 1.md, as plain git on a Mac makes one (in a space, it was written over the other).
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: a, input: 'Theirs\n', encoding: 'utf8' }).trim();
+      const index = join(a, '.git', 'index-odd');
+      const env = { ...process.env, GIT_INDEX_FILE: index };
+      execFileSync('git', ['read-tree', mine], { cwd: a, env });
+      execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},\\Chapter 1.md`], { cwd: a, env });
+      const tree = execFileSync('git', ['write-tree'], { cwd: a, env, encoding: 'utf8' }).trim();
+      const c = git(a, 'commit-tree', tree, '-p', mine, '-m', 'Theirs');
+      const to = repo();
+      const r = await servedOdd(open(make, to), a, { 'refs/heads/main': c }, objectsOf(a, c));
+      expect(r.ok).toBe(false);
+      expect(r.said).toContain('backslash');
+      expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
+      expect(() => git(to, 'cat-file', '-e', c)).toThrow();
     });
 
     it('takes a pack whose objects are all reached, and of its refs only those named as git names one', async () => {
@@ -564,6 +603,93 @@ if (lg) {
     });
   });
 }
+
+// 0970: what a device is served was a deny-list (PEER_SPACES, SEALED_SPACES, packs, `refs/spaces/` but the readable),
+// so a namespace it did not name was served to whoever asked for it: a personal backup's copies of the spaces
+// (`refs/kuraa/backup-spaces/`), the device data fetched of others (`refs/kuraa/fetched/`). Now only what a fetch asks
+// for and the device's person is let have.
+describe('what a device is served of its refs (0970)', () => {
+  const reads = 'a'.repeat(32);
+  const shut = 'b'.repeat(32);
+  /** The access of a device whose only other member is `them`, `person`'s, who reads `reads` and not `shut`. */
+  async function accessFor(o: { server?: boolean; sealed?: boolean } = {}): Promise<Access> {
+    const policy = {
+      founded: true, sealed: !!o.sealed, spaces: new Map([[reads, {}], [shut, {}]]), rules: new Map(),
+      mayRead: (p: string | null, id: string) => p === 'person' && id === reads,
+      isServer: (p: string | null) => !!o.server && p === 'person',
+      can: () => false,
+    } as unknown as Policy;
+    const identity = { members: async () => [{ key: 'them' }], whoIs: async (d: string) => (d === 'them' ? 'person' : 'me'), policy: async () => policy } as unknown as Identity;
+    const access = new Access({ git: () => { throw new Error('not here'); }, myKey: () => 'mine', identity, closing: () => false, sayHealth: async () => undefined });
+    await access.update();
+    return access;
+  }
+
+  /** A device's repository holding every namespace it keeps, each but the shown ones at a commit only they reach. */
+  function holding(): { dir: string; main: string; hiddenOnly: string } {
+    const dir = repo();
+    const main = commitFile(dir, 'notes.md', '# Notes\n');
+    git(dir, 'checkout', '-q', '-b', 'other');
+    const hiddenOnly = commitFile(dir, 'secret.md', 'Only for its readers.\n');
+    git(dir, 'checkout', '-q', 'main');
+    git(dir, 'branch', '-q', '-D', 'other');
+    git(dir, 'update-ref', `refs/spaces/${reads}/heads/main`, main);
+    git(dir, 'update-ref', `refs/kuraa/data/code/${'d'.repeat(64)}`, main);
+    for (const ref of [
+      `refs/spaces/${shut}/heads/main`, `refs/kuraa/backup-spaces/backup/${shut}/heads/main`, `refs/kuraa/fetched/laptop/code/${'c'.repeat(64)}`,
+      `refs/kuraa/peer-spaces/laptop/${shut}/heads/main`, `refs/kuraa/sealed-spaces/${shut}/heads/main`, 'refs/kuraa/outputs/x', 'refs/tags/v1',
+      'refs/remotes/laptop/main', 'refs/kuraa/somewhere-new/x',
+    ]) git(dir, 'update-ref', ref, hiddenOnly);
+    return { dir, main, hiddenOnly };
+  }
+
+  /** The refs a device answers an ask for `want` with, as a changed device would ask: its first frame's. */
+  async function servedRefs(dir: string, hidden: string[], want: string[]): Promise<string[]> {
+    const [asking, serving] = duplexPair();
+    asking.once('close', () => serving.destroy());
+    const served = servePack(open(kinds[0]![1], dir), serving, { hidden });
+    asking.write(frame({ want, have: [] }));
+    const said = (await new Reader(asking).frame()) as { refs: Record<string, string> };
+    asking.destroy();
+    await served;
+    return Object.keys(said.refs).sort();
+  }
+
+  it('serves a member only the branches, the shelves and the spaces its person reads, whatever it asks for', async () => {
+    const { dir } = holding();
+    const hidden = (await accessFor()).hiddenRefs('them');
+    const shown = [`refs/heads/main`, `refs/kuraa/data/code/${'d'.repeat(64)}`, `refs/spaces/${reads}/heads/main`].sort();
+    // Every namespace there is, asked at once (`refs/` itself is no prefix a want may name).
+    const everything = ['refs/heads/', 'refs/spaces/', 'refs/kuraa/', 'refs/tags/', 'refs/remotes/'];
+    expect(await servedRefs(dir, hidden, everything)).toEqual(shown);
+    for (const want of ['refs/kuraa/backup-spaces/', 'refs/kuraa/fetched/', 'refs/kuraa/peer-spaces/', 'refs/kuraa/sealed-spaces/', 'refs/tags/', 'refs/remotes/', 'refs/kuraa/somewhere-new/']) {
+      expect(await servedRefs(dir, hidden, [want]), want).toEqual([]);
+    }
+    expect(await servedRefs(dir, hidden, ['refs/kuraa/'])).toEqual([`refs/kuraa/data/code/${'d'.repeat(64)}`]);
+  });
+
+  it('serves a server of a sealed workspace neither branches nor shelves, nor any copy of a space it does not read (0757)', async () => {
+    const { dir } = holding();
+    const access = await accessFor({ server: true, sealed: true });
+    expect(access.withholdsBranches('them')).toBe(true);
+    // Its person reads `reads` in this stand-in policy, so that one space is all it is shown.
+    expect(await servedRefs(dir, access.hiddenRefs('them'), ['refs/heads/', 'refs/spaces/', 'refs/kuraa/', 'refs/tags/', 'refs/remotes/'])).toEqual([`refs/spaces/${reads}/heads/main`]);
+  });
+
+  it('serves the fetches the current release makes as before: branches, spaces and shelves, each asked apart', async () => {
+    const { dir, main } = holding();
+    const b = repo();
+    const access = await accessFor();
+    const hidden = access.hiddenRefs('them');
+    expect(await exchange(open(kinds[0]![1], dir), open(kinds[0]![1], b), { hidden })).toEqual({ ok: true, said: '' });
+    expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(main);
+    expect(git(b, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/peer-spaces/')).toBe(`refs/kuraa/peer-spaces/laptop/${reads}/heads/main`);
+    expect((await exchange(open(kinds[0]![1], dir), open(kinds[0]![1], b), { hidden, refspecs: ['+refs/kuraa/data/*:refs/kuraa/fetched/laptop/*'] })).ok).toBe(true);
+    expect(git(b, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/fetched/')).toBe(`refs/kuraa/fetched/laptop/code/${'d'.repeat(64)}`);
+    expect((await exchange(open(kinds[0]![1], dir), open(kinds[0]![1], b), { hidden, refspecs: [`+refs/spaces/${reads}/heads/*:refs/whole/*`] })).ok).toBe(true);
+    expect(git(b, 'rev-parse', 'refs/whole/main')).toBe(main);
+  });
+});
 
 // 0901: a stream the other device closed with nothing on it said "the stream ended before its frame", as one cut short
 // in its first bytes did: one is a refusal or a link replaced, asked again; the other a fault.

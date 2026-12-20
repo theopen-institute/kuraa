@@ -150,7 +150,9 @@ export class Bringing {
     const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
-    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
+    // Each commit counted as its signer's only where it was made in this workspace (0975: madeHere), by the operations held whole.
+    const ws = this.node.ws;
+    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
@@ -880,8 +882,21 @@ export class Bringing {
         const waits = await this.lackedBy(mine || null, oid, source.key);
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = source.key;
-        outcome = await this.host.bringBranch(turn, branch, oid).finally(() => void (this.bringing = null));
+        try {
+          // A first history of the branch here (0970): judged before it is taken, as a space's first is.
+          const refused = mine ? null : await this.firstHistoryRefused(oid, source);
+          if (refused) throw new NotBrought(refused);
+          outcome = await this.host.bringBranch(turn, branch, oid);
+        } finally {
+          this.bringing = null;
+        }
       } catch (e) {
+        if (e instanceof NotBrought) {
+          // Not taken from this device; said once for each tip of it, and judged again when it has another.
+          if (this.notBrought.get(`branch/${from}/${branch}`) !== oid) this.host.log(`peers: ${from}'s history of ${branch} ${e.message}: not brought in`);
+          this.notBrought.set(`branch/${from}/${branch}`, oid);
+          return false;
+        }
         if (!(e instanceof WaitingForPolicy)) throw e;
         // The policy travels with the records, which come with every hello: soon (retryLater, retryNow).
         this.waitFor(`${from}/${branch}`, branch, { key: source.key, name: from }, e.heads);
@@ -896,6 +911,36 @@ export class Bringing {
       }
       return false;
     });
+  }
+
+  /**
+   * Why a device's history of a branch this device has no commit of is not to be taken, or null (0970). It was taken
+   * unjudged, from any member's device: a person who may change little could so hand a device that joined, or that waited
+   * for its history (0846), files they may not change, which its next edit there would take up as its own. Judged now as
+   * a space's first history is (space-moves.ts), with what no one known signed as the sending device's person's:
+   * against what this device holds of the workspace's (its checked-out branch), where it holds some; else from the tip
+   * of the link it joined by, signed by the link's maker, who vouched for all before it (a join judges a server's copy
+   * so: join.ts, firstCopyRefused), and a history that does not hold that tip is not taken from this device; else, where
+   * it joined by no link that says one (a copy of its own person's, 0376, or a link from before links said their tip),
+   * from a device of its own person taken as its own (as a backup's is: integrate.ts, bringInFrom), and from anyone
+   * else's judged whole. A refused change counts where the tip still has the file as the change left it.
+   */
+  private async firstHistoryRefused(oid: string, source: From): Promise<string | null> {
+    const git = this.host.git;
+    const held = await git.head();
+    const tip = held ? null : await this.joinedTip();
+    if (tip && oid !== tip && !(await git.isAncestor(tip, oid))) return 'does not hold what the link this device joined by had';
+    const base = held ?? tip;
+    if (!base) {
+      const me = await this.node.identity.whoIs(this.node.myKey);
+      if (me && me === (await this.node.identity.whoIs(source.key))) return null;
+    }
+    const g = await this.gate(base, oid);
+    if (g.waitFor.length) throw new WaitingForPolicy(g.waitFor);
+    for (const r of g.refused) {
+      if ((await git.objectAt(oid, r.path)) === (await git.objectAt(r.commit, r.path))) return `holds a change no one who may made (${r.path})`;
+    }
+    return null;
   }
 
   /**

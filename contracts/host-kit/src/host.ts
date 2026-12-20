@@ -316,6 +316,20 @@ export interface DataMessage {
 }
 
 /**
+ * Whose a device is (DeviceDataShelf.whose, 0978): its person as the workspace's records know them by the device's key,
+ * never as anything it published says, and which of the paths asked of that person may change.
+ * @since kuraa.host 6.6
+ */
+export interface DeviceWhose {
+  /** The person's identity ID (a policy's). */
+  person: string;
+  /** Their name, as the workspace knows it. */
+  name: string;
+  /** Of the paths asked, those this person may change, by the workspace's permissions as every device judges them. */
+  mayChange: string[];
+}
+
+/**
  * A component's shelf of each device's data (0319, WorkspaceContext.deviceData). Each device publishes its own, as a
  * signed commit the core passes to the others (fetched beside the branches, never merged, the newest of each device
  * taken, only a member's, signed by it, no larger than the shelf allows); what the files say is the component's.
@@ -335,6 +349,14 @@ export interface DeviceDataShelf {
   read(oids: string[]): Promise<Map<string, Uint8Array>>;
   /** The workspace's other devices: key and name. */
   members(): Promise<{ key: string; name: string }[]>;
+  /**
+   * Whose a device is (a member's key, as `PublishedData.key` or a message's `from` name it): its person, by the
+   * workspace's records of the device's key, and of `paths`, those they may change (0978: what a device's data asks of
+   * the others counted only where its person may). Null where the device is no one's the workspace knows (a server
+   * that is no one's), or nothing is shared.
+   * @since kuraa.host 6.6
+   */
+  whose(device: string, paths?: readonly string[]): Promise<DeviceWhose | null>;
   /** Be told when another device's newer data is taken. Returns how to stop. */
   onTaken(fn: (data: PublishedData) => void): () => void;
   /** Be told when a device is no longer in the workspace: its data is gone. Returns how to stop. */

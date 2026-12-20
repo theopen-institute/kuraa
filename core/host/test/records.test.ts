@@ -25,7 +25,8 @@ import { vouchedDevice } from './vouchedDevice.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/base/keys.js';
 import { makeOp } from '../src/peers/policyOps.js';
-import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
+import { checkpointId } from '../src/peers/checkpoints.js';
+import { commitSigned, commitSigner, splitSignature, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
@@ -78,6 +79,20 @@ describe('signed records', () => {
     expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p2']]) }))).toBe('wait');
     // An admin's: taken, where the person may have no device in to say it.
     expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]) }))).toBe('take');
+  });
+
+  it('making an invite link are taken from a device of someone who may make one; checkpoints, of someone who could own the workspace (0974)', () => {
+    const link = signRecord({ kind: 'link', workspace: WS, subject: '12'.repeat(8), topic: 'ee'.repeat(32) }, bo);
+    const persons = new Map([[hex(bo), 'p1']]);
+    expect(judge(link, standing({ managers: new Set(), persons, linkMakers: new Set() }))).toBe('wait');
+    expect(judge(link, standing({ managers: new Set(), persons, linkMakers: new Set([hex(bo)]) }))).toBe('take');
+    // With no policy yet, anyone's (0038).
+    expect(judge(link, standing({ persons }))).toBe('take');
+    const placed = [`p:${'ee'.repeat(32)}`];
+    const checkpoint = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, bo);
+    expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p0']) }))).toBe('wait');
+    expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p1']) }))).toBe('take');
+    expect(judge(checkpoint, standing({ managers: new Set(), once: persons, owners: new Set(['p1']) }))).toBe('take');
   });
 
   it('saying where the workspace went on are taken from someone who left by themselves, not from one taken out (0702, M15)', () => {
@@ -1005,6 +1020,21 @@ describe('a device and its records', () => {
     expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
   });
 
+  it('announces each maker’s latest few links, so someone writing dozens pushes no one else’s out (0974)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    await id.takeRecords(inRecords(ws.id, bo, 'Bo').records);
+    const mine = decodeLink(await id.createLink(null, false));
+    const now = Date.now();
+    // Bo's device: forty links, dated a little ahead of this device's clock.
+    const many = Array.from({ length: 40 }, (_, i) => signRecord({ kind: 'link', workspace: ws.id, subject: i.toString(16).padStart(16, '0'), topic: crypto.randomBytes(32).toString('hex'), at: now + 5 * 60_000 }, bo));
+    expect(await id.takeRecords(many)).toHaveLength(40);
+    const { topics } = await id.linkTopics(now);
+    expect(topics).toContain(mine.topic);
+    expect(topics).toHaveLength(9);
+  });
+
   it('puts the links it makes on record, with their topic, announced while they let people in, and spent ones a while to say so (0677)', async () => {
     const { id } = repo();
     await id.found();
@@ -1057,6 +1087,56 @@ describe('signed commits', () => {
     const v = await new Git(dir).run(['verify-commit', signed], { allowFail: true });
     expect(v.code).toBe(0);
     expect(v.stderr).toContain('Good "git" signature for ada-laptop');
+  });
+
+  // The security audit of 2026-12-20, CK-4: the signature covers the commit without its armor, so an armor read
+  // leniently made a commit of another id that verified all the same (a twin of a device's sealed tip).
+  it('name no one for a twin of a signed commit, its signature armored another way (0971)', async () => {
+    const { dir, git } = repo();
+    execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
+    execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });
+    writeFileSync(join(dir, 'notes.md'), 'notes\n');
+    const signed = await commitSigned(git, ['notes.md'], 'First', ada, join(dir, '.git', 'kuraa', 'tmp'));
+    expect(await commitSigner(git, signed)).toBe(hex(ada));
+    const { payload, armored } = splitSignature((await git.rawCommit(signed))!)!;
+    const lines = armored.split('\n');
+    const blob = Buffer.from(lines.slice(1, -1).join(''), 'base64');
+    const armor = (b: Buffer) => [lines[0], ...(b.toString('base64').match(/.{1,70}/g) ?? []), lines[lines.length - 1]].join('\n');
+    // The blob's fields as sshSign writes them: its magic and version, then five strings.
+    const fields: Buffer[] = [];
+    for (let at = 10; at < blob.length; ) {
+      const n = blob.readUInt32BE(at);
+      fields.push(blob.subarray(at + 4, at + 4 + n));
+      at += 4 + n;
+    }
+    const str = (b: Buffer | string) => {
+      const bytes = Buffer.from(b);
+      const n = Buffer.alloc(4);
+      n.writeUInt32BE(bytes.length);
+      return Buffer.concat([n, bytes]);
+    };
+    const withReserved = Buffer.concat([blob.subarray(0, 10), str(fields[0]!), str(fields[1]!), str('x'), str(fields[3]!), str(fields[4]!)]);
+    const twins = [
+      // A character base64 skips, in a line.
+      [lines[0], `${lines[1]!.slice(0, 10)}*${lines[1]!.slice(10)}`, ...lines.slice(2)].join('\n'),
+      // Bytes after the signature, armored as sshSign armors.
+      armor(Buffer.concat([blob, Buffer.alloc(3)])),
+      // The reserved field, which the signature does not cover, filled.
+      armor(withReserved),
+      // In one line, unwrapped.
+      [lines[0], blob.toString('base64'), lines[lines.length - 1]].join('\n'),
+      // A space after it.
+      `${armored} `,
+    ];
+    const end = payload.indexOf('\n\n');
+    for (const twin of twins) {
+      const raw = Buffer.concat([payload.subarray(0, end + 1), Buffer.from(`gpgsig ${twin.split('\n').join('\n ')}\n`), payload.subarray(end + 1)]);
+      const id = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], { cwd: dir, input: raw, encoding: 'utf8' }).trim();
+      expect(id).not.toBe(signed);
+      expect(await commitSigner(git, id)).toBeNull();
+    }
+    // Armored again as it was: the commit itself, signed.
+    expect(armor(blob)).toBe(armored);
   });
 
   it('commit a file moved into a folder, though the index has already let go of where it was', async () => {

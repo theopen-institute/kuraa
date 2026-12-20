@@ -4,6 +4,10 @@ area: run
 ---
 # 0062 · Run outputs reach the other devices as they happen
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0978](0978-whose-device-on-a-shelf.md).
+<!-- /made -->
+
 [0058](0058-shared-outputs.md) sends run outputs between devices by git: each device publishes its
 cache as a commit of its own ref, and the others fetch it. That works for every device, connected
 or not, but it is slow to see: a chunk run on one computer took a second and a half to show on

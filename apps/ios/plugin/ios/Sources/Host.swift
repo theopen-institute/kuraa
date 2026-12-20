@@ -145,13 +145,11 @@ final class KuraaHost {
       }
       guard let resources = Bundle.main.resourceURL else { throw KuraaError("the app's resources are not there") }
       // The app's signer (0743, step 4): the host asks it over two pipes, as a computer's host asks the desktop app's,
-      // and never reads this device's keys itself. Where none is made, the host signs itself, as before.
+      // and never reads this device's keys itself. Where none can be made the host does not start, as on a computer:
+      // the key store gives a host that signs itself neither this device's keys nor the identity's (0743, 0971).
       var fds: [Int32] = [-1, -1]
-      if kuraa_signer_channel(&fds) == 0 {
-        signerFds = fds
-      } else {
-        appLog.error("No channel to the app's signer: the host holds its keys itself")
-      }
+      guard kuraa_signer_channel(&fds) == 0 else { throw KuraaError("the app's signer could not be started") }
+      signerFds = fds
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
       try worklet.start(resources.appendingPathComponent("host.bundle"), arguments: [
@@ -298,7 +296,7 @@ final class KuraaHost {
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
-      guard let page = URL(string: "\(url)/?token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
+      guard let page = URL(string: "\(url)/#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)
       say(.served(page: page, renders: renders))
     }

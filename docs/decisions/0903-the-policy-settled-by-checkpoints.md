@@ -6,7 +6,7 @@ changes: [0504, 0899]
 # 0903 · The policy settled by checkpoints
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md) and [0942](0942-a-handover-is-final.md).
+> Changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) and [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-18); the spike done (its findings below); built the same day (what the build

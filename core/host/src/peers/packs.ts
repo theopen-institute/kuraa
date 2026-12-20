@@ -31,6 +31,7 @@ import type { PackLeaving, Quarantine, Ref, RefUpdate, Repository } from '../rep
 import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { spaceOfRef } from '../base/spaceRefs.js';
 import { checkReached } from './objectCheck.js';
+import { saidByPeer } from './said.js';
 
 export const PACK_SERVICE = 'kuraa-pack';
 /** What a pack stream says it is, beside its service (the link passes it as git's protocol, letters and digits). */
@@ -422,7 +423,7 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     const have = [...new Set(mine.map((r) => r.oid))].slice(0, MAX_HAVES);
     stream.write(frame({ want: specs.map((s) => s.from), have, ...(o.thin === false ? { thin: false } : {}), ...(o.leaveOut ? { leaveOut: o.leaveOut.minBytes } : {}) }));
     const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown; left?: unknown };
-    if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${said.error}` };
+    if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${saidByPeer(said.error)}` };
     const left = o.leaveOut ? readLeft(said.left) : said.left === undefined ? [] : null;
     if (!left) return { ok: false, said: 'the other device named what it left out wrongly' };
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
@@ -517,7 +518,7 @@ export async function fetchWhole(repo: Repository, stream: Duplex, o: { want: st
   try {
     stream.write(frame({ want: [o.want], have: [], thin: false, ...(o.leaveOut ? { leaveOut: o.leaveOut } : {}) }));
     const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
-    if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
+    if (typeof said.error === 'string') throw new Error(`the other device said: ${saidByPeer(said.error)}`);
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
     if (size < 0) throw new Error('the other device answered with no pack');
     if (!size) return null;

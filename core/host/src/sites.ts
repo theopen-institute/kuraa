@@ -5,14 +5,59 @@
 /** A site as tokens are kept by it: its host, with its port where it names one, in lower case; a file name on every system. */
 export const SITE = /^[a-z0-9[][a-z0-9._[\]-]*$/;
 
+/** Where an http(s) address leads: its scheme, and its host with the port it names where not the scheme's own, in lower case. */
+export interface AddressOrigin {
+  protocol: 'http' | 'https';
+  host: string;
+}
+
+/** An address's part between `scheme://` and the path (`user@host:port`), or null where it has no `scheme://`. */
+const authorityOf = (url: string): string | null => /^[a-z][a-z0-9+.-]*:\/\/([^/]*)/i.exec(url.trim())?.[1] ?? null;
+
+/**
+ * Whether an address could be read two ways (0968): a `?`, `#`, backslash, space or a second `@` before its path, where
+ * one reader ends the host and another goes on (`https://evil.example?@github.com/x` is github.com to a careless reader,
+ * evil.example to git). Such an address is never taken in.
+ */
+export function oddAddress(url: string): boolean {
+  const authority = authorityOf(url);
+  return authority !== null && (/[?#\\\s]/.test(authority) || authority.indexOf('@') !== authority.lastIndexOf('@'));
+}
+
+/**
+ * Where an http(s) address leads, as git and libgit2 connect to it (0968): taken from the address as a URL is read, and
+ * only where the address says the same written out (no odd form: `oddAddress`; no host a URL reads otherwise, as
+ * `0x7f.1` or an escaped name). Null for any other address (SSH, a folder), or one that could be read two ways.
+ */
+export function addressOrigin(url: string): AddressOrigin | null {
+  const m = /^(https?):\/\//i.exec(url.trim());
+  const authority = authorityOf(url);
+  if (!m || authority === null || oddAddress(url)) return null;
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  const protocol = m[1]!.toLowerCase() as 'http' | 'https';
+  const host = u.host.toLowerCase();
+  const written = authority.slice(authority.lastIndexOf('@') + 1).toLowerCase();
+  if (!host || (written !== host && written !== `${host}:${protocol === 'https' ? 443 : 80}`)) return null;
+  return { protocol, host };
+}
+
+/** The hosts git may say it asks for (`host=` to a credential helper) when it asks for `origin`: with its port written out too. */
+export const hostsAsked = (origin: AddressOrigin): string[] =>
+  /:\d+$/.test(origin.host) ? [origin.host] : [origin.host, `${origin.host}:${origin.protocol === 'https' ? 443 : 80}`];
+
 /**
  * The site of an https (or http) address (`github.com`, `git.example.org_8443`); null for any other address (SSH, a
- * folder): those take no token.
+ * folder), which takes no token, and for one that could be read two ways (addressOrigin).
  */
 export function siteOf(url: string): string | null {
-  const m = /^https?:\/\/(?:[^@/]*@)?([^/?#]+)/i.exec(url.trim());
-  if (!m) return null;
-  const site = m[1]!.toLowerCase().replace(/:/g, '_');
+  const origin = addressOrigin(url);
+  if (!origin) return null;
+  const site = origin.host.replace(/:/g, '_');
   return SITE.test(site) ? site : null;
 }
 

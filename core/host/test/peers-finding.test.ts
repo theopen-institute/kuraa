@@ -209,11 +209,11 @@ describe('another version of kuraa', () => {
 
 describe('reaching each other however the networks are (0053)', () => {
   /** Join a workspace from an invite link, into a new folder. */
-  async function joinInto(invitation: string, name: string, o: { bootstrap?: unknown[]; lan?: boolean } = {}): Promise<string> {
+  async function joinInto(invitation: string, name: string, o: { bootstrap?: unknown[]; lan?: boolean; dialThisComputer?: boolean } = {}): Promise<string> {
     const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${name}-`));
     dirs.push(parent);
     const dir = join(parent, 'notes');
-    await joinWorkspace({ dir, invitation, name, bootstrap: (o.bootstrap ?? testnet.bootstrap) as never, timeoutMs: 20_000 * SLOW, lan: o.lan });
+    await joinWorkspace({ dir, invitation, name, bootstrap: (o.bootstrap ?? testnet.bootstrap) as never, timeoutMs: 20_000 * SLOW, lan: o.lan, ...(o.dialThisComputer ? { dialThisComputer: true } : {}) });
     git(dir, 'config', 'user.name', name);
     git(dir, 'config', 'user.email', `${name}@example.org`);
     return dir;
@@ -281,11 +281,12 @@ describe('reaching each other however the networks are (0053)', () => {
     const s = await start(dirS, { net: { peerPort: free, publicAddress: '127.0.0.1', dhtPort: 49999 } });
     const link = await s.host.peers!.inviteLink({ hours: 1, once: false });
     expect(decodeLink(link).hints?.tcp).toEqual([`${s.host.peers!.node.myKey}@127.0.0.1:${free}`]);
-    // A device on a network the DHT cannot cross (UDP blocked), and alone on its local network.
-    const dirD = await joinInto(link, 'desk', { bootstrap: nowhere, lan: false });
+    // A device on a network the DHT cannot cross (UDP blocked), and alone on its local network; the server on this
+    // computer, which a member's word may name only where the device may dial it (0977).
+    const dirD = await joinInto(link, 'desk', { bootstrap: nowhere, lan: false, dialThisComputer: true });
     expect(file(dirD)).toBe(NOTES);
     // Its host goes on by the server's address, which the server told it.
-    const d = await start(dirD, { bootstrap: nowhere, net: { lan: false } });
+    const d = await start(dirD, { bootstrap: nowhere, net: { lan: false, dialThisComputer: true } });
     await until(async () => (await d.host.peers!.status()).devices.some((x) => x.online && x.via === 'tcp'), 20_000, 'the server reached over TCP');
     // What the server tells its members: where it takes TCP, and its DHT node to start from.
     const hello = d.host.peers!.node.links.get(s.host.peers!.node.myKey)!.hello!;

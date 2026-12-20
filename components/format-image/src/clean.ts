@@ -7,15 +7,16 @@
 // It runs on the host (every image it adds is cleaned there, by the type's `clean`) and in the page (the dialog that
 // adds images shows exactly what will be kept), so it uses neither the DOM nor Node: bytes in, bytes out. Cleaning what
 // is already clean changes nothing, so the host cleaning what the page cleaned is the same file.
-import { IMAGE_DETAILS, sniffImage, type CleanedImage, type ImageDetail } from '@kuraa-writer/format-kit';
+import { IMAGE_DETAILS, sniffImage, type CleanedImage, type CleanedType, type ImageDetail } from '@kuraa-writer/format-kit';
+import { cleanHeif, heifKind } from './heif.js';
 
 /**
  * The image with its details removed; null if it is not an image of a kind
- * listed in ImageType, or its structure could not be read (a damaged file),
- * so what it carries could not be found.
+ * listed in ImageType, nor a HEIC or AVIF photo (0976), or its structure could not be read with certainty (a damaged
+ * file, one of a shape not known), so what it carries could not be found.
  */
 export function cleanImage(bytes: Uint8Array): CleanedImage | null {
-  const type = sniffImage(bytes);
+  const type: CleanedType | null = sniffImage(bytes) ?? heifKind(bytes);
   if (!type) return null;
   const removed = new Set<ImageDetail>();
   let out: Uint8Array<ArrayBuffer> | null;
@@ -24,6 +25,8 @@ export function cleanImage(bytes: Uint8Array): CleanedImage | null {
       : type === 'png' ? cleanPng(bytes, removed)
       : type === 'webp' ? cleanWebp(bytes, removed)
       : type === 'gif' ? cleanGif(bytes, removed)
+      // HEIC and AVIF (0976): their details blanked where they lie (heif.ts).
+      : type === 'heic' || type === 'avif' ? cleanHeif(bytes, removed, { exif: (t, r) => void readExif(t, r), xmp: readXmp })
       : cleanSvg(bytes, removed);
   } catch {
     out = null;

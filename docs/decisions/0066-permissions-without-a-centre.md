@@ -7,7 +7,7 @@ replaces: [0038]
 # 0066 · Who may read and change what, without a centre
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md) and [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).
+> Changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) and [0975](0975-the-gate-and-commits-bound-to-their-workspace.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* trustees, server escrow, verifiers with their attestations (email checks), and inviting by email are gone, removed entirely; an identity is recovered with its recovery key alone. Changes made at the same time are settled by what gives less (not by rank, 0072), and each such clash is shown. A workspace from before is founded again.

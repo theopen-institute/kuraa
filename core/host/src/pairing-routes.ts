@@ -134,8 +134,7 @@ export const pairingRoutes: Route<PersonHere>[] = [
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
         await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
-        // TRANSITION(0755, until 0.32): a holder from before 0755 answers no X-Wing statement
-        // Its X-Wing key as your identity named it in the same act (0755); none from a holder from before.
+        // Its X-Wing key as your identity named it in the same act (0755); none where it asked with none (named later).
         await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
         // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
         if (asked.pending) {

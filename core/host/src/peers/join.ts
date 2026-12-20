@@ -59,6 +59,11 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   serveDht?: boolean;
   /** A server's web side (0268): where its pages published are, said to the members once it is in. */
   webOrigin?: string;
+  /**
+   * Dial this computer's own addresses where another device's word names them (NodeOptions.dialThisComputer, 0977):
+   * tests, and a server and a device on one computer. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
   /** How long to look for a device to let this one in. Default 2 minutes. */
   timeoutMs?: number;
   log?: (m: string) => void;
@@ -170,7 +175,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -329,8 +334,14 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         }
         // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
+        const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l, { server: fromServer });
+        // A member's copy judged so too (0970), as theirs: one refused, or from before what the link's maker had, is not
+        // taken, and the join goes on, from another device or with none (0846), its history then judged as it comes.
+        if (!fromServer && why) {
+          for (const { name } of await git.refs(`refs/remotes/${remote}/`)) await git.deleteRef(name, { mayFail: true });
+          return `the copy ${from} offered ${why === STALE ? 'is from before what the link’s maker had' : why}: not taken`;
+        }
         if (fromServer) {
-          const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
           // A server of a sealed workspace still holding the plain history it had before the workspace was sealed
           // (0832) offers a copy from before what the link's maker had: none of it taken, and the copy starts with none
           // (0846), its history coming sealed, as from a server that offers none (the trial, 2026-12-18).
@@ -454,16 +465,17 @@ export async function copyFromAny<T extends { from: string }>(next: (ms: number)
 }
 
 /**
- * Why a first copy a server offered is not to be taken (0099), or null: judged
- * whole as work coming in from that server (what no one known signed is its, and
- * refused), its files at the tip holding a change refused (one kept out since, by
- * a merge, holds nothing of it); or naming policy it did not send.
+ * Why a first copy a device offered is not to be taken (0099; a member's since 0970), or null: judged as work coming in
+ * from that device (what no one known signed is its person's; a server's, refused), its files at the tip holding a
+ * change refused (one kept out since, by a merge, holds nothing of it); or naming policy it did not send.
  */
-async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, device: string, link: ReturnType<typeof decodeLink>): Promise<string | null> {
+async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, device: string, link: ReturnType<typeof decodeLink>, o: { server: boolean }): Promise<string | null> {
   // What the link's maker had, signed in the link: taken as it is (what came before it is the workspace's own history,
-  // signed or not); only what came after it is the server's to answer for. No such commit in the copy: not taken.
-  if (!link.tip || !linkSigned(link)) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
-  if (!(await git.isAncestor(link.tip, tip))) return STALE;
+  // signed or not); only what came after it is the device's to answer for. No such commit in the copy: not taken. A
+  // link that says none (from before links said their tip): a server's copy not taken; a member's judged whole.
+  const vouched = !!link.tip && linkSigned(link);
+  if (!vouched && o.server) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
+  if (vouched && !(await git.isAncestor(link.tip!, tip))) return STALE;
   const id = node.identity;
   const records = await id.records();
   const policy = await id.policy(records);
@@ -474,7 +486,10 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   const from = await id.whoIs(device);
   const head = await git.commitAt(tip);
   if (!head) return 'no history';
-  const g = await gate(git, link.tip, head, { policy, known, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
+  // Each commit counted as its signer's only where it was made in this workspace (0975: the gate's madeHere), by the
+  // operations here: every one is this workspace's (its records are), whole or not yet.
+  const ws = node.ws;
+  const g = await gate(git, vouched ? link.tip! : null, head, { policy, known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
   if (g.waitFor.length) return 'commits naming policy it did not send';
   const blob = (commit: string, path: string) => git.objectAt(commit, path);
   for (const r of g.refused) {
@@ -522,6 +537,16 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   relays?: string[];
   lan?: boolean;
   maxFetchBytes?: number;
+  /**
+   * Dial this computer's own addresses where another device's word names them (NodeOptions.dialThisComputer, 0977):
+   * tests, and a server and a device on one computer. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
+  /**
+   * `from` is a device on this computer, its `tcp` this computer's own word (0170: a server device's copy from the
+   * server it is on): dialled even at this computer's own address (NodeOptions.ownHints, 0977).
+   */
+  fromHere?: boolean;
   /**
    * How long to wait for the device copied from to let this one in. Default 2 minutes. Only the wait: once let in,
    * the copy has its 2 minutes from the start to fetch (COPY_MS), however short this (0445: shortened where a backup
@@ -573,6 +598,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
+    ...(o.dialThisComputer ? { dialThisComputer: true } : {}),
+    ...(o.fromHere && o.from.tcp && !o.servers ? { ownHints: [`${o.from.key}@${o.from.tcp}`] } : {}),
     ...deviceFor(o, o.keys),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
     ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),

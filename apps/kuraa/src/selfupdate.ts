@@ -13,7 +13,6 @@
 //                                good one if it fails to start three times (rewritten by a
 //                                version that has run well, when it is not the launcher it has)
 //   <root>/kuraa, kuraa.cmd      the same, for the shell and for Windows (0762; linked from ~/.local/bin/kuraa)
-//   <root>/kuraa-host, .cmd      the same, by the name before 0762
 //   <root>/current               the version to run
 //   <root>/good                  the last version that ran well (for two minutes)
 //   <root>/tries                 how often `current` has been started since it last ran well
@@ -28,13 +27,11 @@
 // `install --service` writes
 // the service (systemd on Linux, launchd on macOS) that does the starting.
 import { createHash, createPublicKey, verify as verifySignature, randomBytes } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree, isThereFollowing } from '@kuraa-writer/host';
+import { compareVersions, isVersion, PROTOCOL, readIfThereSync, runProgram, syncTree, isThereFollowing } from '@kuraa-writer/host';
 import type { ServerReleases } from '@kuraa-writer/server';
 
 /** What a server build knows of itself (dev/scripts/build-server.mjs). */
@@ -196,25 +193,12 @@ function writeMark(root: string, name: string, value: string): void {
 /**
  * This version has run well (0052, 0099): the one to go back to should a later
  * one fail to start; and the launcher made the one that goes back, if it is an
- * older one that never does (installed before it could); and the commands by
- * the name kuraa, with their link, where installed before 0762. Whether the
- * launcher was rewritten.
+ * older one that never does (installed before it could). Whether the launcher
+ * was rewritten.
  */
-export function markGood(root: string, version: string, o: { home?: string; node?: string; log?: (m: string) => void } = {}): boolean {
+export function markGood(root: string, version: string): boolean {
   writeMark(root, 'good', version);
   writeMark(root, 'tries', '0');
-  // TRANSITION(0762, until 0.33): a server installed before 0762 given its commands by their new name, and the link.
-  // Not done, it is said, and the rest goes on: it is no reason not to go back to this version.
-  // eslint-disable-next-line kuraa/read-not-absent -- not done this once, said, as the rest goes on
-  if (!existsSync(join(root, 'kuraa'))) {
-    try {
-      writeCommands(root, o.node ?? process.execPath);
-      const { linked } = linkCommand(root, o.home ?? homedir());
-      o.log?.(`its command is now kuraa: ${join(root, 'kuraa')}${linked ? `, linked from ${linked}` : ''} (kuraa-host, as before, until 0.33)`);
-    } catch (e) {
-      o.log?.(`could not give it its command kuraa: ${(e as Error).message}`);
-    }
-  }
   const file = join(root, 'kuraa-host.mjs');
   if (readMark(root, 'kuraa-host.mjs') === LAUNCHER.trim()) return false;
   writeWhole(file, LAUNCHER);
@@ -308,7 +292,8 @@ export async function installArchive(root: string, archive: Buffer, version: str
     const file = join(tmp, archiveName(version));
     // eslint-disable-next-line kuraa/write-whole -- the archive, made afresh in a folder of its own and unpacked from there
     await writeFile(file, archive);
-    await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
+    // tar by its whole path (0968), never one in the folder the server was started in.
+    await runProgram('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
     // eslint-disable-next-line kuraa/read-not-absent -- refused
     const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);
@@ -429,9 +414,7 @@ export const defaultServerRoot = (home = homedir()) => join(home, '.kuraa', 'ser
  * for Windows.
  */
 function writeCommands(root: string, node: string): void {
-  const names = ['kuraa',
-    // TRANSITION(0762, until 0.33): the commands by their name before 0762, for scripts and habits that still say it
-    'kuraa-host'];
+  const names = ['kuraa'];
   // The launcher by its whole path, not beside $0: run through the link, $0 is the link (0762).
   const sh = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`;
   for (const name of names) {
@@ -608,7 +591,7 @@ export function autoUpdate(o: {
   // Run well for two minutes: the one to go back to, should a later one not start (and the launcher that would).
   setTimeout(() => {
     try {
-      if (markGood(root, o.build.version, { log: o.log })) o.log('the launcher now goes back to this version should a later one not start');
+      if (markGood(root, o.build.version)) o.log('the launcher now goes back to this version should a later one not start');
     } catch (e) {
       o.log(`could not mark this version as good: ${(e as Error).message}`);
     }

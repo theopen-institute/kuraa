@@ -102,7 +102,10 @@ owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 first) and the records it places after it, in order. Placed are the policy's operations and the revocations of
 keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
 removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
-secret made before someone was taken out never counts over one made after, and no clock decides. Placed too is
+secret made before someone was taken out never counts over one made after, and no clock decides. A removal is one
+from the workspace (not from a group, which anyone may leave), a dropped key, or a key's revocation that counts, of
+a key its person's devices signed with, passed on by another device of theirs or an admin's
+([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Placed too is
 each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
 identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
@@ -121,7 +124,10 @@ names the signing key it is said with and carries that key's signature
   nothing of it (0940); one from before, naming no key, is read by its device's latest word until the owner's
   device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
-  nothing, counts for nothing; a device not the owner's does not take one from a stranger at all. Servers and
+  nothing, counts for nothing. A device takes one only from a device of someone who could own the workspace (its
+  genesis's owner, or someone a handover made by one of them names), and passes over one said by no key of theirs
+  before judging anything for it; each signing key's count in a share of their own
+  ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
 - **Written as changes come.** Whichever of the owner's devices holds records the chain does not place writes the
   next checkpoint after a wait of a second or two at random, unless one placing them came meanwhile; at most 500
@@ -134,13 +140,24 @@ names the signing key it is said with and carries that key's signature
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
   followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
-  so a former owner's chain from before it, however long, is no chain there. The cost: a handover made on a stolen
-  device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
-  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
+  so a former owner's chain from before it, however long, is no chain there. The cost, while a handover by a device's
+  key alone is still read (until 0.37, below): one made on a stolen device of the owner's is final too once a
+  checkpoint places it, and is mended only by claiming the workspace again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
   devices place a handover whose key its own person has revoked only together with that revocation, and wait where
   they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
   chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
-  link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given.
+  link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given. And whatever
+  a device followed ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)): of
+  two branches, one written by someone who gave the workspace away on the other, and not making that handover
+  final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
+  before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them
+  apart, and a device that followed neither reads the longer. A handover is the giver's identity's own act
+  ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
+  revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key; so a
+  stolen device hands nothing on, and no revocation of a device's key undoes a handover: a giver who revokes the key
+  that made it and forks from before it loses too. A handover by a device's key alone, as made before, is read until
+  0.37 as 0974 read it: not counting for this where its key, or the checkpoint placing it, is a revoked key's, nor
+  against a branch making one by an identity's act final.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.
@@ -162,6 +179,13 @@ latest operations its maker's device held. A device bringing those commits in fi
 holds that much of the policy, asking the device they came from (an `ops` message) for any operation it
 lacks, with everything that operation descends from. So no device judges a commit by less than its maker
 knew. An operation the sending device says it does not hold is no one's, and is not waited for.
+
+**Commits name the workspace they were made in** ([0975](../decisions/0975-the-gate-and-commits-bound-to-their-workspace.md)).
+A person signs with one key in every workspace they are in, so each commit the host signs carries a
+`Kuraa-Workspace` trailer, its workspace's ID. A commit naming another workspace counts as one no one
+known signed: the device bringing it in answers for it. One from before commits named their workspace
+counts as its signer's where the policy operations it names are all held here (another workspace's never
+are), or where the history is a first one, judged whole.
 
 ## How a device works it out
 
@@ -243,7 +267,8 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   change nothing. Every device holding the same policy judges the same commits alike.
 - **Who is sent what.** A space's history goes only to the devices of the people who read it.
 - **Live editing.** A document opens read only for whoever may not change it, and a person's own files
-  (their comments, say) take changes only from them.
+  (their comments, say) take changes only from them. Who leads a session is read from each device's view,
+  taken only from that device or passed on by one that may change the document (0975).
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.
 

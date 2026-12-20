@@ -777,9 +777,16 @@ export class Rooms {
     return { type: 'room', op: 'views', key: room.key, session: room.session!, views };
   }
 
-  /** A view of another device of the session, newer than the one held: kept, and passed on to the others there. Whether it was. */
+  /**
+   * A view of another device of the session, newer than the one held: kept, and passed on to the others there. Whether it
+   * was. Only from the device it is of, or passed on by one that may change the document (0975): a view says who holds the
+   * session's lead (review, holderAmong) and whom each device sees (together), and is not signed, so a device that only
+   * reads could otherwise say a writer holds it, or that the one that holds it does not. The devices a session holds
+   * together are linked through writers alone (withOf), so a view that came only through a reader names none of them.
+   */
   private takeView(room: RoomView, l: Local, from: PeerLink, device: string, v: View): boolean {
     if (device === this.node.myKey || !this.node.mayWrite(device, room.path)) return false;
+    if (from.key !== device && !this.node.mayWrite(from.key, room.path)) return false;
     const had = l.views.get(device);
     if ((had && had.seq >= v.seq) || (!had && l.views.size >= VIEW_MOST)) return false;
     l.views.set(device, v);

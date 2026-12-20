@@ -363,6 +363,23 @@ describe('edits passed on in a room', () => {
 
   // The audit of 2026-12: someone taken out on this device kept the link they had to it, and their device went on
   // being sent the room's edits and having its own taken.
+  it('takes a view of a device of the session from it, or passed on by one that may change the document; not from one that only reads (0975, PA-6)', () => {
+    const { r, inSession, forwarder, links } = rooms({ inSession: [ALLOWED] });
+    const reader = inSession(BARRED);
+    const views = () => (r as unknown as { local: Map<string, { views: Map<string, { seq: number; holds: boolean }> }> }).local.get(KEY)?.views;
+    const view = (device: string, seq: number, holds: boolean) => ({ device, seq, sees: [ME, FORWARDER], holds });
+    // A reader saying a writer holds the lead, or that one that holds it does not: neither kept.
+    said(r, reader, { type: 'room', op: 'views', key: KEY, session: SESSION, views: [view(ALLOWED, 99, true), view(OTHER, 99, false)] });
+    said(r, reader, { type: 'room', op: 'view', key: KEY, session: SESSION, ...view(OTHER, 100, true) });
+    expect(views()?.has(ALLOWED)).toBe(false);
+    expect(views()?.has(OTHER)).toBe(false);
+    // The device itself, and a writer of the session passing another's on: kept.
+    said(r, forwarder, { type: 'room', op: 'view', key: KEY, session: SESSION, ...view(OTHER, 1, true) });
+    said(r, links.get(ALLOWED)!, { type: 'room', op: 'views', key: KEY, session: SESSION, views: [view(ALLOWED, 1, false)] });
+    expect(views()?.get(OTHER)?.holds).toBe(true);
+    expect(views()?.get(ALLOWED)?.seq).toBe(1);
+  });
+
   it('takes nothing from a device out of the workspace', () => {
     const { r, applied, forwarder, out } = rooms();
     out.add(FORWARDER);
@@ -744,6 +761,15 @@ describe('the gate, on what a commit brings', () => {
     // An ordinary new file: taken.
     const plain = commitOf(r.dir, r.base, [['100644', 'other.md', 'Fine.\n']]);
     expect((await gate(r.git, r.base, plain, ctx())).keeps.size).toBe(0);
+  });
+
+  it('refuses a path with a backslash or a control character, which the host would write as another (0966)', async () => {
+    const r = repo();
+    // protected\doc.md is protected/doc.md where a backslash parts names (Windows, the host's paths), round the rule on
+    // protected/; \notes.md, the workspace's own notes.md.
+    const odd = commitOf(r.dir, r.base, [['100644', 'protected\\doc.md', 'Mine.\n'], ['100644', '\\notes.md', 'Mine.\n'], ['100644', 'tab\there.md', 'Mine.\n'], ['100644', 'other.md', 'Fine.\n']]);
+    const g = await gate(r.git, r.base, odd, ctx({ t: 'rule', path: 'protected/', by: ['admins'] }));
+    expect([...g.keeps.keys()].sort()).toEqual(['\\notes.md', 'protected\\doc.md', 'tab\there.md']);
   });
 });
 

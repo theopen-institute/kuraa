@@ -270,7 +270,7 @@ export class HubJoins {
           const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
-          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -383,15 +383,16 @@ export class HubJoins {
    * connection the copy made. Held already: that one.
    */
   async copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
-    return (await this.copyHere(src.workspace, src.name, async (dir, id, tell) => ({ node: (await this.copyFromDevices(dir, id, src, also, undefined, tell)).node }))).added;
+    return (await this.copyHere(src.workspace, src.name, async (dir, id, tell) => ({ node: (await this.copyFromDevices(dir, id, src, also, undefined, tell, undefined, true)).node }))).added;
   }
 
   /**
    * A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer.
    * `servers`: from the workspace's servers instead (0789), and whether it waits for its sealed history (`sealedWait`).
+   * `fromHere`: `src` is a device on this computer, as copyFrom's is (0170), its TCP address dialled there (0977).
    */
   async copyFromDevices(
-    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom,
+    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom, fromHere?: boolean,
   ): Promise<{ node: PeerNode | undefined; sealedWait: boolean }> {
     const given = this.p.peerOptions();
     const { bootstrap, relays, lan } = given;
@@ -400,6 +401,7 @@ export class HubJoins {
       signal: this.p.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.p.log(`[${id}] ${m}`), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.p.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),
+      ...(given.dialThisComputer ? { dialThisComputer: true } : {}), ...(fromHere ? { fromHere: true } : {}),
       apart: this.p.apartFor(), pastVersions: this.p.pastVersions(),
     });
     return { node: copied.node, sealedWait: !!copied.sealedWait };

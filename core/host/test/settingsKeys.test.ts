@@ -474,6 +474,40 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
+  // The security audit of 2026-12-20, CK-1: a computer of yours saying no X-Wing key made the new key's sealing throw
+  // (to its box key, which nothing is sealed to since 0871), after the ring had turned; each try turned it again, until
+  // the key your store still says fell out of it.
+  it('makes a new key though a computer of yours says no X-Wing key, sealed to the others, and turns the ring once (CK-1)', async () => {
+    const s = store();
+    const [a, b] = [temp(), temp()];
+    const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
+    const yours = new Set([hex(sa), hex(sb)]);
+    const logged: string[] = [];
+    as(b);
+    const bBox = (await boxKeys()).publicKey.toString('hex');
+    as(a);
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), xwings: namedIn(s), changed: async () => undefined, log: (m) => void logged.push(m) });
+    // B as a Kuraa from before (or its entry replayed so by a server holding a server device of yours): its box alone.
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: bBox, proof: sign(boxMessage(bBox), sb) } } });
+    const first = await ensureSealKey();
+    await ka.sync();
+    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
+    // A recovery, or a lost device removed: made anew, sealed to A's X-Wing key, B's box sealed nothing.
+    const id = await ka.anew([]);
+    expect(id).not.toBeNull();
+    const now = readKeys(s.text());
+    expect(now.current?.id).toBe(id);
+    expect(now.sealedFor[hex(sa)]?.box).toBe(readKeys(s.text()).boxes[hex(sa)]?.xwing);
+    expect(now.sealedFor[hex(sb)] ?? null).toBeNull();
+    // Synced again and again: the ring turned once, the key before kept beside the one said now.
+    for (let i = 0; i < 12; i++) await ka.sync();
+    const ring = await sealKeys();
+    expect(keyId(ring[0]!)).toBe(id);
+    expect(ring.slice(1).map(keyId)).toEqual([keyId(first)]);
+    expect(logged.filter((m) => m.includes('tried again'))).toEqual([]);
+    ka.close();
+  });
+
   it('is sealed to your backup key’s X-Wing half too, as the key changes, and your recovery key alone opens it (0806)', async () => {
     const s = store();
     const sa = crypto.keyPair();

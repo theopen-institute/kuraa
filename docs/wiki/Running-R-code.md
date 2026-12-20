@@ -80,13 +80,18 @@ to backups or to a personal backup), and the others fetch it. Devices connected 
 open are also sent each run as it happens, so it shows there within moments, and a run under way
 on another device shows where ("Running on ada-laptop… 3 s"). A run this device asked another to do (a server, or a
 computer that runs code for it: [decision 0368](../decisions/0368-work-sent-to-a-device-that-can-do-it.md); only one whose
-person can read the document, [0073](../decisions/0073-encrypted-spaces.md)) shows **Stop**, as one
+person can read the document, [0073](../decisions/0073-encrypted-spaces.md); a line or a selection run there is
+whole lines of a chunk unless its person may change the document,
+[0973](../decisions/0973-the-rest-of-the-audit-closed.md)) shows **Stop**, as one
 run here does, queued or under way, and still after the page is loaded again; once the app has started again, it no
 longer can be stopped from here. An output from
-another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is
+another device says where it ran and whose device that is ("Ada · on ada-laptop · 14:02": the person as the workspace
+knows the device, not as the output says); the newest output of a chunk is
 shown, whichever device it came from, dimmed as usual if the code has changed since. Clearing an
-output clears it on every device ([decisions 0058](../decisions/0058-shared-outputs.md),
-[0062](../decisions/0062-outputs-as-they-happen.md), [0319](../decisions/0319-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
+output clears it on every device, where your person may change the document; otherwise only on yours
+([decisions 0058](../decisions/0058-shared-outputs.md),
+[0062](../decisions/0062-outputs-as-they-happen.md), [0319](../decisions/0319-device-data.md),
+[0978](../decisions/0978-whose-device-on-a-shelf.md)). `KURAA_TIMINGS=1` logs how long each step takes.
 
 Code runs through two kinds of component, which meet only through the contract in `@kuraa-writer/run-kit`
 ([decision 0019](../decisions/0019-engine-and-environment-components.md)): **engines** are

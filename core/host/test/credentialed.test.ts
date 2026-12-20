@@ -23,6 +23,13 @@ describe('tokens for online copies', () => {
     expect(siteOf('ssh://ada@example.org/notes.git')).toBeNull();
     expect(siteOf('/srv/git/notes.git')).toBeNull();
     expect(siteOf('https://../etc/passwd')).toBeNull();
+    // Security audit 2026-12-20, I-1 (0968): the site where git connects, or none where an address could be read two
+    // ways; never github.com's token for evil.example.
+    for (const odd of ['https://evil.example?@github.com/x/y.git', 'https://evil.example#@github.com/x/y.git', 'https://evil.example\\@github.com/x/y.git', 'https://a@evil.example@github.com/x', 'https://0x7f.1/x', 'https://github.com /x']) {
+      expect(siteOf(odd)).toBeNull();
+    }
+    expect(siteOf('https://evil.example/?@github.com/x/y.git')).toBe('evil.example');
+    expect(siteOf('https://GitHub.com:443/ada/notes.git')).toBe('github.com');
   });
 
   it('are checked by the backup’s kind, kept by site, and found for every address there', async () => {

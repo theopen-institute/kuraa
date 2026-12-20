@@ -277,7 +277,7 @@ export class Saving {
         }
         // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
         const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st, always };
-        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
+        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere())]), opened);
         rec.fileSeen(now);
         rec.editsTaken();
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
@@ -285,7 +285,7 @@ export class Saving {
         for (const c of companions) {
           const abs = this.host.resolvePath(c);
           const own = (await exists(abs)) ? await readFile(abs, 'utf8') : null;
-          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), { ...opened, always: false })) ?? committed;
+          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere())]), { ...opened, always: false })) ?? committed;
           if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
           else await this.host.features.removeOwn(c);
           rec.companions.delete(c);
@@ -412,7 +412,7 @@ export class Saving {
       }
     }
     if (pending === rec.previous.text && !companions) return;
-    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}), ...(rec.draft ? { draft: true } : {}) };
+    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}), ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
     await this.port.roomCache().writeUnsaved(entry);
   }
 

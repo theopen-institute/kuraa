@@ -2,11 +2,16 @@
 // the Electron app's main process does with the host, without its windows. The
 // shell (src-tauri/src/desktop.rs) starts it, and asks it things over stdin, one
 // JSON line each ({ id, op, ... }); it answers on stdout, on lines starting
-// `@kuraa ` ({ id, ok } or { id, error }; or { event }, unasked). Every other
-// line it writes is its log, which it also keeps in a file (log.ts's rules, as
+// `@kuraa <tag> ` ({ id, ok } or { id, error }; or { event }, unasked), the tag the
+// shell made for this start and gave it in KURAA_SHELL_TAG (0966: a log line, or
+// what a program it starts writes, never taken for one). Every other line it
+// writes is its log, each line of which it writes so that none begins as one of
+// those (deviceEntry.ts, keepConsole), and also keeps in a file (log.ts's rules, as
 // the Electron app does: decision 0053).
 //
 //   start      this app's hub, started if it is not running: { url, token, root }
+//   once       a code good once and for a minute that a page at the hub's address trades for its access code (0976):
+//              Open in Browser's, so the browser's command line carries no lasting code: { url, code }
 //   stop       the hub stopped (it writes and commits pending edits): joining another host, or leaving
 //   inspect    a folder, before it is added: { dir, repoRoot, entries }
 //   add        a folder added to the workspaces (made a repository if `init`), the hub started: { id, path }
@@ -85,9 +90,23 @@ function dataFolder(): string {
 }
 const DATA = dataFolder();
 
-/** A line to the shell. */
+/**
+ * The tag the shell made for this start (0966), which only its lines to the shell carry: known to this process alone,
+ * taken out of its environment so that no program it starts (git, a renderer), writing to the same output, has it to
+ * write a line the shell would take for one of this process's.
+ */
+function shellTag(): string {
+  const tag = process.env.KURAA_SHELL_TAG;
+  delete process.env.KURAA_SHELL_TAG;
+  if (tag && /^[0-9a-f]{32,}$/.test(tag)) return tag;
+  console.error('[desktop] KURAA_SHELL_TAG, the tag of its lines to the app, is not set: the app starts its host with it');
+  process.exit(2);
+}
+const TAG = shellTag();
+
+/** A line to the shell: its tag, then the message, one line (JSON escapes every line break in it). */
 function tell(message: object): void {
-  process.stdout.write(`@kuraa ${JSON.stringify(message)}\n`);
+  process.stdout.write(`@kuraa ${TAG} ${JSON.stringify(message)}\n`);
 }
 
 /**
@@ -331,6 +350,10 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   start: async () => {
     const h = await ensureHub();
     return { url: h.url, token: h.token, root: h.hub.root };
+  },
+  once: async () => {
+    const h = await ensureHub();
+    return { url: h.url, code: h.hub.onceCode() };
   },
   stop: async () => {
     await stopHub();

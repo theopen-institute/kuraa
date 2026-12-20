@@ -149,15 +149,8 @@ export class PipeSigner implements SignerBackend {
   }
 
   signed(): SignedLog | null {
-    try {
-      const out = this.ask(OP.signed, []);
-      return out?.[0] ? (JSON.parse(out[0].toString()) as SignedLog) : null;
-    } catch (e) {
-      // TRANSITION(0743, until 0.31): an app signer from before step 5
-      // An app from before step 5 keeps no log: it refuses the ask.
-      if (e instanceof SignRefused) return null;
-      throw e;
-    }
+    const out = this.ask(OP.signed, []);
+    return out?.[0] ? (JSON.parse(out[0].toString()) as SignedLog) : null;
   }
 
   makeFile(path: string, kind: KeyKind, format: number, replace: boolean): string | null {

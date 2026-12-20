@@ -24,8 +24,7 @@ systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it 
 Its command is `kuraa` (`~/.kuraa/server/kuraa`), and on Linux and macOS installing links `~/.local/bin/kuraa` to it,
 so a shell with that folder on its `PATH` runs it as `kuraa`, as the commands below are written. Ubuntu's and Debian's
 shells take that folder once it is there, at the next login; elsewhere install says the line to add (macOS:
-`export PATH="$HOME/.local/bin:$PATH"` in `~/.zprofile`). A server installed before keeps `kuraa-host` until 0.33 and
-is given `kuraa`, and the link, by its next update
+`export PATH="$HOME/.local/bin:$PATH"` in `~/.zprofile`)
 ([decision 0762](../decisions/0762-the-command-is-kuraa.md)).
 
 The flags after `--` are the server's (`--host`, `--port`, `--workspaces`, as above). For devices on
@@ -243,7 +242,10 @@ access code, only what its commands ask: `join` (and how a join is going), `list
 `remove` and `new-key`. Members reach it on **5872**, TCP for their connections and UDP
 for its DHT node (`--peer-port`, `--dht-port` say otherwise; 0, any free port). `--public-address`
 tells them where, so devices on networks that block UDP reach it too; without it, it is reached as
-any device is. `server join` says how it goes, the copy included, however long it takes. The owner
+any device is. A device never dials an address that is its own computer's at another device's word (its loopback,
+or an address of its own: [0977](../decisions/0977-this-computer-not-dialled-at-another-devices-word.md)): a device
+on the same computer as the server finds it as it finds any device (the local network, the DHT), not at that
+address. `server join` says how it goes, the copy included, however long it takes. The owner
 takes it out from its view under **People** (**Remove from workspace…**), and may invite it back with a
 new link, which it joins as a new device of its own ([0933](../decisions/0933-a-server-taken-out-joins-again-as-a-new-device.md)); **Block this server's access…**, there too, shuts its key out for good (a server with a new
 key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks
@@ -355,7 +357,7 @@ kuraa.example.org {
 `https://<domain>`; `--trust-proxy`, a proxy on another computer, by its address or a range
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
-one by its /64); `--name`, what it is called to
+one by its /64 and by its /48: [0969](../decisions/0969-the-servers-limits-against-strangers.md)); `--name`, what it is called to
 people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
@@ -389,14 +391,15 @@ account is its address's, and whoever reads that mail can sign in as them, held 
 another computer that remembers them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). An app's ask approved on the page says when and from what network address it came, and warns where that is not the
-network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address,
-and a thousand an hour in all. A recovery key is never made by the server: a page that makes none cannot make an
-account, and one a server kept for an account made before 0702 is dropped as the server next reads its accounts (it
-says so in its log once): the recovery key is its person's alone. The identity keys the server keeps for its accounts
+network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address
+(thirty from one IPv6 /48), and a thousand an hour in all, the last two hundred only to networks that asked none that hour
+([0969](../decisions/0969-the-servers-limits-against-strangers.md)). A recovery key is never made by the server: a page that makes none cannot make an
+account: the recovery key is its person's alone. The identity keys the server keeps for its accounts
 are sealed by their passkeys ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)): each account's
 key is in a vault of its own, opened by a passkey's PRF as it approves something, or by a device of the person's that
-asks for a passkey link, and by **the server's recovery key** where it has one. An account kept from before is sealed
-by the next passkey it is used with; until then its key is sealed in `accounts.json` by a key kept apart from the data
+asks for a passkey link, and by **the server's recovery key** where it has one. An account whose key is in no vault yet
+(moved here with no passkey that gave a PRF, on a server with no recovery key, or kept from before 0709) is sealed by
+the next passkey with a PRF it is used with; until then its key is sealed in `accounts.json` by a key kept apart from the data
 folder (`~/.config/kuraa-server/accounts-….key`, or where `--accounts-key-file` says). Nothing changes for a server
 without `--accounts`.
 
@@ -426,8 +429,10 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
   kuraa server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
 ```
 
-`--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
-computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
+`--smtp-file <file>` takes the mail server's address from a file only you may read (`-` for standard input), in place
+of `KURAA_SMTP`; `--smtp` takes it on the command line, where other users of the computer see it, password and all, in
+its list of processes (it says so as it starts). Its access code likewise: `KURAA_TOKEN`, `--token-file`, or `--token`,
+seen. `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
 on, with their mail server, from the app: **Accounts**, under Settings in the server's own view in Your servers (above), with
 **Send a test mail** to try it.
 `kuraa server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.

@@ -1,6 +1,6 @@
 // The workspace's repository as personal backups use it (backups.ts, 0422; before it, run-kit's SyncGit, 0221 step 2):
 // in Kuraa's terms, whatever git the device has.
-import { shownSite, siteOf } from './sites.js';
+import { addressOrigin, shownSite, siteOf } from './sites.js';
 import type { Login, NetworkOptions, Repository } from './repository.js';
 
 /** What asking another computer said (a fetch, a push). */
@@ -55,8 +55,10 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     const o = confined ? { ...asked, confined: true } : asked;
     const url = (await repo.setting(`remote.${remote}.url`).catch(() => null)) ?? remote;
     const site = siteOf(url);
-    const given = site && login ? await login(url).catch(() => null) : null;
-    const r = await go(given ? { ...o, login: given } : o);
+    const origin = addressOrigin(url);
+    const given = site && origin && login ? await login(url).catch(() => null) : null;
+    // Bound to where the address leads (0968): given only where git or libgit2 asks that host.
+    const r = await go(given && origin ? { ...o, login: { username: given.username, password: given.password, ...origin } } : o);
     if (r.ok || !site || !ASKS_SIGN_IN.test(r.said)) return r;
     const how = given
       ? `${shownSite(site)} refused Kuraa’s token. Add a new one in Settings › Components › Personal backup.`
@@ -106,7 +108,8 @@ export function serverDeviceAddressRefused(target: string): string | null {
     return why;
   }
   if (url.protocol !== 'https:' || !url.hostname) return why;
-  const host = url.hostname.toLowerCase();
+  // A name's one trailing dot (`localhost.`, the root's) names the same computer: taken off before it is weighed.
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (OWN_NETWORK.some((re) => re.test(host))) return why;
   return null;
 }

@@ -52,7 +52,7 @@ import { localUrl, sameToken, send } from './http-core.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
-import { GONE, WorkspaceTable } from './hub-workspaces.js';
+import { errorKindOf, GONE, WorkspaceTable } from './hub-workspaces.js';
 import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
@@ -108,6 +108,7 @@ import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './bas
 import { heardNewerData, kuraaVersion } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
+import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
@@ -214,6 +215,11 @@ export class Hub implements HubServed, HubParts {
   /** Where its renders' programs run, where they run in the app's render page (0300). */
   readonly renderPage: RenderPage | null;
   /**
+   * Codes good once that a page trades for the access code (0976, once-codes.ts): Open in Browser's, made at the device's
+   * app's ask. Only its owner's hub, on this computer alone, has them; never a server's or a server device's.
+   */
+  readonly once: OnceCodes | null;
+  /**
    * Where pairing words' OPAQUE steps run (0171): in the render page for a host with no WebAssembly (an iPhone's, where
    * @serenity-kit/opaque cannot run); here otherwise.
    */
@@ -248,6 +254,7 @@ export class Hub implements HubServed, HubParts {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
+    this.once = this.profile.owner && !this.profile.headless ? new OnceCodes() : null;
     this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.components.renderPages) }) : null;
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
@@ -276,7 +283,7 @@ export class Hub implements HubServed, HubParts {
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
-      o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
+      o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => (this.owner ? this.table.errorOf(id) : this.table.errorKind(id)), errorKind: (id) => this.table.errorKind(id),
       entries: () => this.table.entries(), openingWait: (id) => this.openingWait(id), closing: () => this.closing,
       early: (id) => this.table.earlyOf(id), whenEarly: (id) => this.table.whenEarly(id), shown: (id) => this.noteShown(id),
     });
@@ -389,6 +396,15 @@ export class Hub implements HubServed, HubParts {
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
     this.services.notice(n);
+  }
+
+  /**
+   * A code good once and for a minute, that a page at this hub's address trades for its access code (0976): the device's
+   * app's Open in Browser hands the browser that, never the access code. None where the app cannot ask (a server's hub).
+   */
+  onceCode(): string {
+    if (!this.once) throw new Error('This hub makes no codes to open it in a browser.');
+    return this.once.mint();
   }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
@@ -970,9 +986,6 @@ export class Hub implements HubServed, HubParts {
       steps.begin('calling its folder by its name');
       if (!init && (await this.places.followName(e, joined ? () => joined!.close() : undefined))) joined = undefined;
       await this.places.claimFolder(e.dir);
-      // TRANSITION(0705, until 0.31): goes with historyMovedHome
-      steps.begin('keeping its history beside it');
-      if (!init) await this.places.historyMovedHome(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);
@@ -1087,7 +1100,8 @@ export class Hub implements HubServed, HubParts {
     if (this.owner) return this.inFilesApp(w);
     const { path, ...rest } = w;
     void path;
-    return rest;
+    // Nor in why one could not open: its kind alone (errorKindOf), the text naming the folder kept for the owner.
+    return rest.error === undefined ? rest : { ...rest, error: errorKindOf(rest.error, !!rest.newer) };
   }
 
   /** A workspace's folder said as the device's files app shows it, where it is in the folder that app names (filesShows). */

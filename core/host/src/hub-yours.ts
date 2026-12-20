@@ -82,7 +82,7 @@ export interface HubYoursPort {
    * the workspace's servers instead (0789).
    */
   copyFromDevices(
-    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom,
+    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom, fromHere?: boolean,
   ): Promise<{ node: PeerNode | undefined; sealedWait: boolean }>;
   log(m: string): void;
 }

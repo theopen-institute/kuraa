@@ -57,7 +57,6 @@ const hello = z.looseObject({
   digest: z.string(),
   heads: refs.optional(),
   packs: z.number().optional(),
-  servesGit: z.boolean().optional(),
   offers: z.array(z.unknown()).optional(),
   wake: z.unknown().optional(),
   spaces: refs.optional(),

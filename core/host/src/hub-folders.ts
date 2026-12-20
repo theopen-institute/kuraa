@@ -13,13 +13,13 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
+import { dropPointer, followMove, moveRepositoryOut, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
-import type { WorkspaceTable } from './hub-workspaces.js';
+import { DUPLICATE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 
@@ -112,26 +112,9 @@ export class HubFolders {
       await followMove(e.dir);
       this.p.log(`[${e.id}] its folder was moved, from ${state.from}: its history follows`);
     } else if (state.kind === 'duplicate') {
-      throw new Error(`Its folder is a copy of ${state.of}, on the same history: open it with Open a folder… to make it a workspace of its own`);
+      throw new Error(`${DUPLICATE} ${state.of}, on the same history: open it with Open a folder… to make it a workspace of its own`);
     } else if (state.kind === 'nowhere') {
-      throw new Error(`Its history is not on this computer${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
-    }
-  }
-
-  // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
-  /**
-   * A git folder kept where everyone's were before 0705, moved into its person's folder as its workspace opens, where this
-   * hub keeps them beside and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
-   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. (A workspace made
-   * before 0700, its git folder still in it, is no longer moved out since 0.31: it stays as it is, and works so.)
-   */
-  async historyMovedHome(e: Entry): Promise<void> {
-    if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;
-    try {
-      const to = await moveHistoryHome(e.dir, this.p.repositories);
-      if (to) this.p.log(`[${e.id}] its git folder moved into its person's folder, to ${to}`);
-    } catch (err) {
-      this.p.log(`[${e.id}] its git folder stays where everyone's were: ${(err as Error).message}`);
+      throw new Error(`${NOWHERE}${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
     }
   }
 

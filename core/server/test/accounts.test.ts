@@ -393,6 +393,33 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     }
   });
 
+  it('checks no guess at a passcode that the wrong passcodes’ count could not keep, nor past its tries (0969, S-1)', async () => {
+    const x = accounts({ wrongMost: 3 });
+    const wrongOnce = async (email: string) => {
+      x.clock.now += 61_000;
+      const { id } = await x.a.passcode(email);
+      const code = codeIn(x.mails.at(-1)!)!;
+      await expect(x.a.confirm(id, code === '000000' ? '111111' : '000000')).rejects.toEqual(refusal(400, 'That passcode is not right'));
+    };
+    // The count full of others' addresses, each wrong a moment ago.
+    for (const email of ['a@example.org', 'b@example.org', 'c@example.org']) await wrongOnce(email);
+    x.clock.now += 61_000;
+    const { id } = await x.a.passcode('ada@example.org');
+    const right = codeIn(x.mails.at(-1)!)!;
+    // A guess for an address not counted is refused before it is compared, and the passcode is dropped: the right one after fails too.
+    await expect(x.a.confirm(id, right === '000000' ? '111111' : '000000')).rejects.toEqual(refusal(429));
+    await expect(x.a.confirm(id, right)).rejects.toEqual(refusal(404));
+    await expect(x.a.confirm(id, right)).rejects.toEqual(refusal(404));
+    // A day on, the others stale: counted again, and a passcode's five tries end it, the right code after them refused.
+    x.clock.now += 24 * 60 * 60_000;
+    x.clock.now += 61_000;
+    const again = await x.a.passcode('ada@example.org');
+    const code = codeIn(x.mails.at(-1)!)!;
+    for (let i = 0; i < 4; i++) await expect(x.a.confirm(again.id, code === '000000' ? '111111' : '000000')).rejects.toEqual(refusal(400, 'That passcode is not right'));
+    await expect(x.a.confirm(again.id, code === '000000' ? '111111' : '000000')).rejects.toEqual(refusal(400, 'Too many wrong passcodes: ask for a new one'));
+    await expect(x.a.confirm(again.id, code)).rejects.toEqual(refusal(404));
+  });
+
   it('keeps an approval to the app that asked: its secret, its code, once, and five wrong codes end it', async () => {
     const x = accounts();
     const { account } = await madeAccount(x);
@@ -573,25 +600,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // A move here is approved by its address alone, never an account's passkey.
     const another = x.a.ask({ for: 'move-in', device: 'Laptop', hash: 'ab'.repeat(32) });
     await expect(x.a.approve(another.id, account, ...firstPasskey(account))).rejects.toEqual(refusal(400));
-  });
-
-  it('drops a recovery key kept from before 0702 as it reads its accounts, sealed or not, and says so once (the owner, 2026-12-13)', async () => {
-    const sealKey = randomBytes(32);
-    const logs: string[] = [];
-    const x = accounts({ sealKey });
-    const { account, key } = await made(x);
-    // As a server before 0702 kept it, made there: written beside the identity's key, sealed as it was.
-    const old = JSON.parse(readFileSync(x.file, 'utf8')) as { accounts: Record<string, Record<string, unknown>> };
-    old.accounts['ada@example.org']!.recovery = sealSecret(sealKey, crypto.keyPair().secretKey.toString('hex'), `${account.person}\0recovery`);
-    writeFileSync(x.file, JSON.stringify(old));
-    const again = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey, log: (m) => logs.push(m) });
-    const opened = (await again.byCredential(key.id))!.account;
-    expect('recovery' in opened).toBe(false);
-    expect(opened.key).toBe(account.key);
-    expect(JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'].recovery).toBeUndefined();
-    expect(logs.filter((m) => m.includes('recovery key kept here from before 0702 dropped'))).toHaveLength(1);
-    await again.list();
-    expect(logs.filter((m) => m.includes('dropped'))).toHaveLength(1);
   });
 
   it('gives an identity it made back to a device, no key leaving the server: moved to the device’s key, the recovery key its person’s; then the account is gone', async () => {

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isOwnFileName } from '@kuraa-writer/kernel';
+import { isOwnFileName, isShownType } from '@kuraa-writer/kernel';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { FileMaking } from '../src/file-making.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
 import type { Turn } from '../src/base/serial.js';
@@ -31,17 +32,21 @@ describe("a document's own files, as a component names them", () => {
   it('writes none of them where one would reach another file of the workspace', async () => {
     const dir = temp();
     writeFileSync(join(dir, 'other.md'), 'mine');
+    // A drawing is an image, kept only cleaned (0976): the image format is there to clean it.
     const making = new FileMaking({
       resolvePath: (p: string) => join(dir, p),
       filesOfDocument: async () => [],
+      shown: standardTypes.filter(isShownType),
+      log: () => undefined,
     } as unknown as ConstructorParameters<typeof FileMaking>[0]);
+    const drawing = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
     await expect(making.replaceOwnFiles({} as Turn, 'notebook.md', [
-      { name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') },
+      { name: 'page-1.svg', data: drawing },
       { name: '../other.md', data: new TextEncoder().encode('taken') },
     ])).rejects.toThrow(/not a name/);
     expect(readFileSync(join(dir, 'other.md'), 'utf8')).toBe('mine');
     expect(existsSync(join(dir, 'notebook.md.files'))).toBe(false);
-    expect(await making.replaceOwnFiles({} as Turn, 'notebook.md', [{ name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') }])).toEqual(['notebook.md.files/page-1.svg']);
+    expect(await making.replaceOwnFiles({} as Turn, 'notebook.md', [{ name: 'page-1.svg', data: drawing }])).toEqual(['notebook.md.files/page-1.svg']);
   });
 });
 
@@ -87,16 +92,52 @@ describe('a server’s word that it holds a member’s work', () => {
 });
 
 describe('members’ address hints', () => {
-  const lan = { en0: [{ address: '192.168.1.20', netmask: '255.255.255.0', family: 'IPv4', mac: '', internal: false, cidr: '192.168.1.20/24' }], lo0: [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', mac: '', internal: true, cidr: '127.0.0.1/8' }, { address: '::1', netmask: 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', family: 'IPv6', mac: '', internal: true, cidr: '::1/128', scopeid: 0 }] } as unknown as Parameters<typeof mayDialHint>[1];
+  const lan = { en0: [{ address: '192.168.1.20', netmask: '255.255.255.0', family: 'IPv4', mac: '', internal: false, cidr: '192.168.1.20/24' }], lo0: [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', mac: '', internal: true, cidr: '127.0.0.1/8' }, { address: '::1', netmask: 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', family: 'IPv6', mac: '', internal: true, cidr: '::1/128', scopeid: 0 }] } as unknown as NonNullable<Parameters<typeof mayDialHint>[1]>['interfaces'];
 
   it('are dialled at public addresses, and at private ones only on that network', () => {
-    for (const ok of ['8.8.8.8', '2606:4700::1111', '192.168.1.7', '127.0.0.1', '::1', '::ffff:192.168.1.9']) expect(mayDialHint(ok, lan), ok).toBe(true);
-    for (const no of ['10.0.0.5', '192.168.2.7', '172.16.4.4', '100.64.0.1', '169.254.1.1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '0.0.0.0', '224.0.0.1', '255.255.255.255', 'ff02::1', '::', 'not an address']) expect(mayDialHint(no, lan), no).toBe(false);
+    for (const ok of ['8.8.8.8', '2606:4700::1111', '192.168.1.7', '::ffff:192.168.1.9']) expect(mayDialHint(ok, { interfaces: lan }), ok).toBe(true);
+    for (const no of ['10.0.0.5', '192.168.2.7', '172.16.4.4', '100.64.0.1', '169.254.1.1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '0.0.0.0', '224.0.0.1', '255.255.255.255', 'ff02::1', '::', 'not an address']) expect(mayDialHint(no, { interfaces: lan }), no).toBe(false);
+  });
+
+  // 0977: every computer has an interface on 127/8, so a member's word could have every device dial what listens on
+  // its own loopback (or at its own network address).
+  it('are not dialled at this computer’s own addresses, unless the node may (tests, a server on the same computer)', async () => {
+    const own = ['127.0.0.1', '127.8.9.10', '::1', '::ffff:127.0.0.1', '192.168.1.20', '::ffff:192.168.1.20'];
+    for (const a of own) expect(mayDialHint(a, { interfaces: lan }), a).toBe(false);
+    for (const a of own) expect(mayDialHint(a, { interfaces: lan, thisComputer: true }), a).toBe(true);
+    // Allowed so, still never an address no one is at, nor another network's.
+    for (const a of ['0.0.0.0', '::', '10.0.0.5']) expect(mayDialHint(a, { interfaces: lan, thisComputer: true }), a).toBe(false);
+
+    // Dialled by a node as it is told: refused by default; by the option; or the one address this computer named itself.
+    const dial = async (mayDialThisComputer: (key: string, address: string) => boolean, hints: [string, string][]) => {
+      const said: string[] = [];
+      const dialled: string[] = [];
+      const c = new Connections({ closing: () => false, log: (m: string) => said.push(m), mayDialThisComputer } as unknown as ConnectionsContext);
+      (c as unknown as { dialTcpTo: (k: string, a: string, kind: string, settled: () => void) => boolean }).dialTcpTo = (_k, a, _kind, settled) => {
+        dialled.push(a);
+        settled();
+        return true;
+      };
+      for (const [k, a] of hints) c.dialHint(k, a);
+      // A name is looked up first.
+      await new Promise((r) => setTimeout(r, 300));
+      return { dialled, said };
+    };
+    const hints: [string, string][] = [['k1', '127.0.0.1:4000'], ['k2', '[::1]:4001'], ['k3', 'localhost:4002']];
+    const refused = await dial(() => false, hints);
+    expect(refused.dialled).toEqual([]);
+    expect(refused.said.join('\n')).toMatch(/not dialling 127\.0\.0\.1:4000, said to reach k1…: this computer's own address/);
+    // `localhost` looked up first: 127.0.0.1 or ::1, as this computer has it.
+    const allowed = (await dial(() => true, hints)).dialled;
+    expect(allowed).toHaveLength(3);
+    expect(allowed).toEqual(expect.arrayContaining(['127.0.0.1:4000', '[::1]:4001']));
+    expect(allowed.find((a) => a.endsWith(':4002'))).toMatch(/^(127\.0\.0\.1|\[::1\]):4002$/);
+    expect((await dial((k, a) => k === 'k1' && a === '127.0.0.1:4000', hints)).dialled).toEqual(['127.0.0.1:4000']);
   });
 
   it('are dialled a few at a time, and so many a minute', async () => {
     const said: string[] = [];
-    const c = new Connections({ closing: () => false, log: (m: string) => said.push(m) } as unknown as ConnectionsContext);
+    const c = new Connections({ closing: () => false, log: (m: string) => said.push(m), mayDialThisComputer: () => false } as unknown as ConnectionsContext);
     const dialled: string[] = [];
     let settle = false;
     (c as unknown as { dialTcpTo: (k: string, a: string, kind: string, settled: () => void) => boolean }).dialTcpTo = (_k, a, _kind, settled) => {
@@ -108,7 +149,7 @@ describe('members’ address hints', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(dialled).toHaveLength(3);
 
-    const d = new Connections({ closing: () => false, log: (m: string) => said.push(m) } as unknown as ConnectionsContext);
+    const d = new Connections({ closing: () => false, log: (m: string) => said.push(m), mayDialThisComputer: () => false } as unknown as ConnectionsContext);
     dialled.length = 0;
     settle = true;
     (d as unknown as { dialTcpTo: unknown }).dialTcpTo = (c as unknown as { dialTcpTo: unknown }).dialTcpTo;

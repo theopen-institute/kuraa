@@ -6,7 +6,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { documentOfFiles, filesFolderOf, noteTitle, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
-import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST } from './base/files.js';
+import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST, unnameable } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
 import { SYSTEM_FILE } from './outside-files.js';
@@ -68,10 +68,11 @@ export class FileList {
    * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it
    * holds. Not a write's temporary file (writeAtomic's, there for a moment as a file is saved): else it is searched, and a
    * word just typed is found in two files. Nor what the computer makes for itself (SYSTEM_FILE: a Finder's .DS_Store),
-   * kept out of commits already, and listed where no global .gitignore named it (0895).
+   * kept out of commits already, and listed where no global .gitignore named it (0895). Nor a file named with a backslash
+   * or a control character outside the app (0966): no path of the workspace's (workspace-paths.ts refuses it).
    */
   async listFiles(): Promise<string[]> {
-    const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p) && !SYSTEM_FILE.test(p));
+    const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p) && !SYSTEM_FILE.test(p) && !unnameable(p));
     const held = this.host.spaces.entries().map(([p]) => p);
     const there = await Promise.all(held.map((p) => exists(join(this.host.dir, p))));
     const spaced = held.filter((_, i) => there[i]);
@@ -80,7 +81,7 @@ export class FileList {
 
   /** Whether `listFiles` lists a path (0613 2H): git asked of it alone, not of the whole workspace. */
   async isListed(path: string): Promise<boolean> {
-    if (!path || TEMPORARY_NAME.test(path) || SYSTEM_FILE.test(path)) return false;
+    if (!path || TEMPORARY_NAME.test(path) || SYSTEM_FILE.test(path) || unnameable(path)) return false;
     if (this.host.spaces.spaceOf(path) !== null && (await exists(join(this.host.dir, path)))) return true;
     return (await this.host.git.files({ others: true, paths: [path] })).includes(path);
   }

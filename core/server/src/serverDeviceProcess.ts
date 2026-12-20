@@ -21,7 +21,7 @@
 //                     here            this server as its person's Your servers shows it (0539), asked as shown, with
 //                                     what its owner sets for the people using it (0699, 0950)
 //                     log             a line for the server's log
-import { fork, execFileSync, type ChildProcess } from 'node:child_process';
+import { fork, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -29,7 +29,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { forServerDevice, forgetHeld, lastResort, lockForProcess, lockHolder, readVouched, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { forServerDevice, forgetHeld, lastResort, lockForProcess, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -53,7 +53,7 @@ export interface ServerDeviceStart {
   /** What the server is called (`On <server>`). */
   server: string;
   staticDir?: string;
-  peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
+  peers: Pick<PeerOptions, 'bootstrap' | 'relays' | 'dialThisComputer'>;
   runCode?: RunCode;
   timings?: Record<string, number>;
   /** Its vault key (0709), where its keys are sealed: what opens its sealed store and its copy. None: one from before 0709. */
@@ -325,7 +325,8 @@ export async function stopStale(dir: string, id: string, log: (m: string) => voi
   if (!pid) return false;
   let args = '';
   try {
-    args = execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8', timeout: 5000 });
+    // ps by its whole path (0968), never one in the folder the server was started in.
+    args = runProgramSync('ps', ['-o', 'args=', '-p', String(pid)], { timeout: 5000 });
   } catch {
     // No ps (Windows), or gone meanwhile.
   }

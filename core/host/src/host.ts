@@ -346,7 +346,7 @@ export class Host implements HostPorts, HostServed {
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
     saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
-    policyTrailer: () => this.commits.policyTrailer(),
+    trailersHere: () => this.commits.trailersHere(),
     signRaw: (raw) => this.commits.signRaw(raw),
     historyCame: () => void (this.historyLanded = true),
   });
@@ -356,7 +356,7 @@ export class Host implements HostPorts, HostServed {
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
-    policyTrailer: () => this.commits.policyTrailer(),
+    trailersHere: () => this.commits.trailersHere(),
     signRaw: (raw) => this.commits.signRaw(raw),
     commitRemoval: (path, message) => this.commits.commitRemoval(path, message),
     keepAside: (paths) => this.deletedElsewhere.keep(paths),
@@ -899,7 +899,7 @@ export class Host implements HostPorts, HostServed {
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
       if (!rec || !leads(rec)) return;
-      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
@@ -1456,10 +1456,11 @@ export class Host implements HostPorts, HostServed {
   /**
    * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
    * host works for it and that its person may read the document): run as a person here would run it, but only where
-   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, within one), and
-   * only sandboxed. Waits a while for the document to reach it (the asking device committed it just before).
+   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
+   * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
+   * (the asking device committed it just before).
    */
-  async runFor(asker: Asker, run: WorkRun): Promise<WorkAnswer> {
+  async runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
     let abs: string;
     try {
       abs = this.resolvePath(run.path);
@@ -1479,7 +1480,7 @@ export class Host implements HostPorts, HostServed {
       // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
       const text = await readFile(abs, 'utf8').catch(() => null);
       const type = this.typeFor(run.path);
-      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial);
+      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial, anyPart);
       if (header !== null || Date.now() > end) break;
       await new Promise((r) => setTimeout(r, 500));
     }

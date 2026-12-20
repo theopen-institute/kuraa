@@ -136,9 +136,14 @@ declare const MAX_IMAGE_BYTES: number;
 type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | 'software' | 'thumbnail' | 'appended' | 'other';
 /** The order details are listed in: those people most often do not know are there first. @since kuraa.format 4.6 */
 declare const IMAGE_DETAILS: readonly ImageDetail[];
+/**
+ * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ */
+type CleanedType = ImageType | 'heic' | 'avif';
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
 interface CleanedImage {
-    type: ImageType;
+    type: CleanedType;
     /** The file with only its picture: what is kept. */
     bytes: Uint8Array<ArrayBuffer>;
     /** What was in the file and is not kept, in IMAGE_DETAILS's order. */
@@ -663,5 +668,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { wordTokens as A, workspacePath as B, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as h, diff3 as s, hunksBy as t, matches as u, matchesBy as v, mergeWords as w, relativeTarget as x, sniffImage as y, sourceMapOf as z };
-export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentHeaderBlock as a, DocumentHeaderFields as b, DocumentLines as c, DocumentSemantics as d, DocumentTitle as e, DocumentType as f, FileIcon as g, ImageDetail as i, ImageType as j, MergeResult as k, MergeSide as l, ShownGlyphPage as m, ShownPage as n, ShownProperties as o, ShownText as p, ShownType as q, SourceMap as r };
+export { sourceMapOf as A, wordTokens as B, workspacePath as E, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as i, diff3 as t, hunksBy as u, matches as v, matchesBy as w, mergeWords as x, relativeTarget as y, sniffImage as z };
+export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, CleanedType as a, DocumentHeaderBlock as b, DocumentHeaderFields as c, DocumentLines as d, DocumentSemantics as e, DocumentTitle as f, DocumentType as g, FileIcon as h, ImageDetail as j, ImageType as k, MergeResult as l, MergeSide as m, ShownGlyphPage as n, ShownPage as o, ShownProperties as p, ShownText as q, ShownType as r, SourceMap as s };

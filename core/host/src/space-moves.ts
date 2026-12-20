@@ -28,7 +28,7 @@ export interface SpaceMovesPort {
   closeGone(rec: RoomRecord, to: string | null): void;
   checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   unmarkWritten(rec: RoomRecord): Promise<void>;
-  policyTrailer(): Promise<string[]>;
+  trailersHere(): Promise<string[]>;
   signRaw(raw: Buffer): Promise<Buffer>;
   commitRemoval(path: string, message: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
@@ -255,8 +255,8 @@ export class SpaceMoves {
       if (from === target) return;
       // A plain file: into the space as the working tree has it (its mode too), never through a link (spaces.ts).
       if (!(await lstat(this.host.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
-      const policy = await this.port.policyTrailer();
-      const message = (what: string) => withTrailers(what, [], policy);
+      const trailers = await this.port.trailersHere();
+      const message = (what: string) => withTrailers(what, [], trailers);
       // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
       // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
       if (target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.port.signRaw(raw), { keepIndex: true });
@@ -287,7 +287,7 @@ export class SpaceMoves {
       const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;
       bySpace.set(id, [...(bySpace.get(id) ?? []), { path: p, content: null }, { path: next }]);
     }
-    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.port.policyTrailer()), movedTrailer(from, to)]);
+    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.port.trailersHere()), movedTrailer(from, to)]);
     for (const [id, changes] of bySpace) await this.host.spaces.commit(id, branch, changes, message, (raw) => this.port.signRaw(raw));
     this.host.refsChanged();
   }
@@ -384,7 +384,7 @@ export class SpaceMoves {
     await mkdir(dirname(abs), { recursive: true });
     await writeAtomic(abs, bytes, { executable: o.executable });
     try {
-      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.port.policyTrailer());
+      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.port.trailersHere());
       await this.host.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.port.signRaw(raw));
     } catch (e) {
       await rm(abs, { force: true });

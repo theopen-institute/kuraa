@@ -484,8 +484,6 @@ export class HostApi {
   sayName() { return this.call(PERSON.sayName); }
   recoveryLine() { return this.call(PERSON.recovery).then((r) => r.line); }
   recoverySaved() { return this.call(PERSON.recoverySaved); }
-  /** No recovery key to renew your identity with (0736): asked no more. */
-  renewDeclined() { return this.call(PERSON.renewDeclined); }
   /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */
   nameBackupXwing(line?: string) { return this.call(PERSON.backupXwing, { body: line ? { line } : {} }); }
   /** The lost identity this one took the place of here (0752), or null. */

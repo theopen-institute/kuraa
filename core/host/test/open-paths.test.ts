@@ -130,7 +130,7 @@ describe('open paths', () => {
     const h = await startHub({ root: temp('kuraa-open-hub-'), staticDir: page(), renderPage: true, hosts: { timings: FAST, clients: [c] } });
     running.push(h);
     // Each open path, without the code: answered by the file it names (or not found), never refused.
-    expect(HUB_OPEN.map((o) => o.why.length > 20)).toEqual([true, true, true, true]);
+    expect(HUB_OPEN.map((o) => o.why.length > 20)).toEqual([true, true, true, true, true]);
     expect((await ask(h.url, 'GET', '/')).body).toContain('<title>Kuraa</title>');
     expect((await ask(h.url, 'GET', '/index.html')).body).toContain('<title>Kuraa</title>');
     expect((await ask(h.url, 'HEAD', '/assets/index-abc123.js')).status).toBe(200);

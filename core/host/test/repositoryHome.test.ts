@@ -3,14 +3,14 @@
 // folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
 // (plain files) apart; a workspace put away takes its history back in with it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';
-import { removeWithHistory, repositoryState } from '../src/repositoryHome.js';
+import { mineAlone, removeWithHistory, repositoryState } from '../src/repositoryHome.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -179,45 +179,6 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
   }, 90_000);
 
-  it('moves a history kept where everyone’s were into its person’s folder as its workspace opens (0705)', async () => {
-    const base = temp();
-    const was = process.env.KURAA_PERSON;
-    // This device's ~/.kuraa, for where everyone's were.
-    process.env.KURAA_PERSON = join(base, '.kuraa', 'person.json');
-    try {
-      const root = join(base, 'Workspaces');
-      const shared = join(base, '.kuraa', 'repositories');
-      const theirs = join(base, '.kuraa', 'people', '0123456789abcdef', 'repositories');
-      const start = async (repositories: string) => {
-        const h = await startHub({ root, registry: join(base, 'data', 'workspaces.json'), repositories, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
-        running.push(h);
-        return h;
-      };
-      // Made before 0705: its history among everyone's.
-      let h = await start(shared);
-      const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Shared' }) })).json()) as { workspace: { id: string; path: string } };
-      const { id, path: dir } = made.workspace;
-      const before = pointer(dir);
-      expect(before.startsWith(shared)).toBe(true);
-      await h.close();
-      running.splice(running.indexOf(h), 1);
-
-      // Opened by its person's hub: moved into theirs, its history whole, the pointer and its record following.
-      h = await start(theirs);
-      expect((await call(h, `/w/${id}/api/tree`)).status).toBe(200);
-      expect(pointer(dir).startsWith(theirs)).toBe(true);
-      expect(existsSync(before)).toBe(false);
-      expect(setting(dir, 'kuraa.folder')).toBe(dir);
-      expect(existsSync(join(pointer(dir), 'kuraa', 'host.lock'))).toBe(true);
-      await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
-      await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
-      expect(git(dir, 'log', '--format=%s').split('\n').at(-1)).toBe('Initialise workspace');
-    } finally {
-      if (was === undefined) delete process.env.KURAA_PERSON;
-      else process.env.KURAA_PERSON = was;
-    }
-  }, 90_000);
-
   it('removes a folder with its history only where no other folder points to it (0832)', async () => {
     const base = temp();
     const made = (name: string) => {
@@ -366,4 +327,29 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(existsSync(history)).toBe(false);
     expect(readdirSync(join(base, 'data', 'Deleted workspaces')).some((n) => n.startsWith('novel-'))).toBe(true);
   }, 90_000);
+});
+
+describe('the folder a history goes to on another disk (0705)', () => {
+  it('is never a link, and is made this account’s alone (security audit of 2026-12-20, F-4)', async () => {
+    const top = temp();
+    // Made where it is not there, for this account alone.
+    const made = join(top, '.kuraa', 'me');
+    expect(await mineAlone(made)).toBe(true);
+    if (process.platform !== 'win32') expect(statSync(made).mode & 0o777).toBe(0o700);
+    // A link someone put there, to a folder they can read: refused, nothing made through it.
+    const theirs = join(top, 'theirs');
+    mkdirSync(theirs);
+    symlinkSync(theirs, join(top, '.kuraa', 'linked'));
+    expect(await mineAlone(join(top, '.kuraa', 'linked'))).toBe(false);
+    expect(readdirSync(theirs)).toEqual([]);
+    // One of this account's that others may open: made its alone. (Another account's is refused too: not made here,
+    // as a test cannot make a folder another account owns.)
+    if (process.platform !== 'win32') {
+      const open = join(top, '.kuraa', 'open');
+      mkdirSync(open);
+      chmodSync(open, 0o777);
+      expect(await mineAlone(open)).toBe(true);
+      expect(statSync(open).mode & 0o777).toBe(0o700);
+    }
+  });
 });

@@ -16,6 +16,14 @@ export function reservedName(name: string): boolean {
 }
 
 /**
+ * Whether a path, or a name, has a character no workspace path has (0966): a backslash, a folder's separator on Windows
+ * (so that `a\b` there is another file than the `a\b` a Mac may name), or a control character (a new line, a tab,
+ * DEL). Refused in what other devices send (objectCheck.ts, gate.ts) and by the host's paths (workspace-paths.ts), and
+ * left out of the workspace's files where one is made outside the app.
+ */
+export const unnameable = (path: string): boolean => /[\\\x00-\x1f\x7f]/.test(path);
+
+/**
  * Why a new workspace path (relative, with '/') could not be a file on every
  * computer, or null if it could. Windows refuses some characters and the names
  * it keeps, and drops dots and spaces at the end of a name; a file made with one
@@ -23,7 +31,8 @@ export function reservedName(name: string): boolean {
  */
 export function unportablePath(path: string): string | null {
   for (const part of path.split('/')) {
-    if (/[<>:"\\|?*\x00-\x1f]/.test(part)) return `“${part}”: names cannot have any of < > : " \\ | ? * (Windows does not allow them)`;
+    // DEL too, as a control character (0966: a tree naming one is refused from another device).
+    if (/[<>:"\\|?*\x00-\x1f\x7f]/.test(part)) return `“${part}”: names cannot have any of < > : " \\ | ? * (Windows does not allow them)`;
     if (/[. ]$/.test(part)) return `“${part}”: names cannot end with a dot or a space (Windows drops them)`;
     if (reservedName(part)) return `“${part}”: Windows keeps that name for a device`;
   }

@@ -11,6 +11,7 @@ import { readOffers, sameOffers, type OffersHeard } from './offers.js';
 import { readWakes, type WakeHeard } from './wake.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
+import { mayDialHint } from './connections.js';
 import { isHexKey } from './shapes.js';
 
 /** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen, what each server runs. */
@@ -49,6 +50,10 @@ export interface HintsContext {
   log(m: string): void;
   /** The swarm's DHT node, once there is one. */
   dht(): unknown;
+  /** Whether a device is a server's, as the policy says (0099): the only devices whose DHT node is started from. */
+  isServerDevice(key: string): boolean;
+  /** Whether a DHT node at this computer's own address is started from (NodeOptions.dialThisComputer, 0977). */
+  dialThisComputer(): boolean;
 }
 
 export class HintsStore {
@@ -156,13 +161,17 @@ export class HintsStore {
     if (JSON.stringify([this.data.tcp[key] ?? [], this.data.relays]) !== before) this.save();
     // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts). The DHT takes an IPv4
     // address alone: a name (a server's --public-address) is looked up first, and one it cannot take is passed over,
-    // never thrown here, where it would stop this hello and the link with it.
-    const at = parseAddress(h.dht);
+    // never thrown here, where it would stop this hello and the link with it. Only a server's (0970: any member's was
+    // taken, the node shared by every workspace of the process then sending to wherever it said), and only at an
+    // address this device would dial a member's word to (connections.ts, mayDialHint): this computer's own only where
+    // the node may dial it (0977).
+    const at = this.ctx.isServerDevice(key) ? parseAddress(h.dht) : null;
     if (at) {
-      void dhtNodeAt(at).then((node) => {
+      void dhtNodeAt(at).then((found) => {
+        const node = found && mayDialHint(found.host, { thisComputer: this.ctx.dialThisComputer() }) ? found : null;
         if (!node) {
           // Said once: each hello names it again.
-          if (!this.dhtPassedOver.has(at.host)) this.ctx.log(`peers: ${h.dht} is no DHT node to start from (not an IPv4 address, nor a name with one): passed over`);
+          if (!this.dhtPassedOver.has(at.host)) this.ctx.log(`peers: ${h.dht} is no DHT node to start from (not an IPv4 address, nor a name with one, or one on a network this device is not on, or this computer's own): passed over`);
           this.dhtPassedOver.add(at.host);
           return;
         }

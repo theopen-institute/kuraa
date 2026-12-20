@@ -6,7 +6,7 @@ changes: [0071, 0136, 0263, 0283]
 # 0804 · Git, audited
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0814](0814-narrower-losses-closed.md), [0825](0825-libgit2-1-9-7.md), [0826](0826-history-checked-and-mended.md) and [0969](0969-back-from-the-background-without-a-wait.md).
+> Changed by [0814](0814-narrower-losses-closed.md), [0825](0825-libgit2-1-9-7.md), [0826](0826-history-checked-and-mended.md), [0966](0966-names-from-other-devices-taken-one-way.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) and [0969](0969-back-from-the-background-without-a-wait.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), built.** The owner asked for an audit of Kuraa's git: its use of

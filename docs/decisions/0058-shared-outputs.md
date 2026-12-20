@@ -4,6 +4,10 @@ area: run
 ---
 # 0058 · Run outputs reach the other devices, on a git ref of each device's own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0978](0978-whose-device-on-a-shelf.md).
+<!-- /made -->
+
 *Since [0062](0062-outputs-as-they-happen.md): runs also go at once, as they happen, to the connected
 devices with the document open, on a channel of the connection; git is what every device ends up
 with. Outputs are fetched apart from the branches, in a queue of their own; publishing waits 100 ms

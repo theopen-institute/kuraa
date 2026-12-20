@@ -91,9 +91,14 @@ type ResolvedLinks = {
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** A kind of detail an image file can carry beyond its picture. @since kuraa.format 4.6 */
 type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | 'software' | 'thumbnail' | 'appended' | 'other';
+/**
+ * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ */
+type CleanedType = ImageType | 'heic' | 'avif';
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
 interface CleanedImage {
-    type: ImageType;
+    type: CleanedType;
     /** The file with only its picture: what is kept. */
     bytes: Uint8Array<ArrayBuffer>;
     /** What was in the file and is not kept, in IMAGE_DETAILS's order. */
@@ -1239,6 +1244,19 @@ interface DataMessage {
     data: Uint8Array[];
 }
 /**
+ * Whose a device is (DeviceDataShelf.whose, 0978): its person as the workspace's records know them by the device's key,
+ * never as anything it published says, and which of the paths asked of that person may change.
+ * @since kuraa.host 6.6
+ */
+interface DeviceWhose {
+    /** The person's identity ID (a policy's). */
+    person: string;
+    /** Their name, as the workspace knows it. */
+    name: string;
+    /** Of the paths asked, those this person may change, by the workspace's permissions as every device judges them. */
+    mayChange: string[];
+}
+/**
  * A component's shelf of each device's data (0319, WorkspaceContext.deviceData). Each device publishes its own, as a
  * signed commit the core passes to the others (fetched beside the branches, never merged, the newest of each device
  * taken, only a member's, signed by it, no larger than the shelf allows); what the files say is the component's.
@@ -1261,6 +1279,14 @@ interface DeviceDataShelf {
         key: string;
         name: string;
     }[]>;
+    /**
+     * Whose a device is (a member's key, as `PublishedData.key` or a message's `from` name it): its person, by the
+     * workspace's records of the device's key, and of `paths`, those they may change (0978: what a device's data asks of
+     * the others counted only where its person may). Null where the device is no one's the workspace knows (a server
+     * that is no one's), or nothing is shared.
+     * @since kuraa.host 6.6
+     */
+    whose(device: string, paths?: readonly string[]): Promise<DeviceWhose | null>;
     /** Be told when another device's newer data is taken. Returns how to stop. */
     onTaken(fn: (data: PublishedData) => void): () => void;
     /** Be told when a device is no longer in the workspace: its data is gone. Returns how to stop. */
@@ -2496,7 +2522,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.5";
+    readonly 'kuraa.host': "6.6";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";
@@ -2533,4 +2559,4 @@ declare const SERVED: Readonly<{
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

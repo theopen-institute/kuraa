@@ -1,7 +1,7 @@
 // Waking a phone (0400, step 3): where it can be woken, kept from its hello; asked for once its branches lack ours, while
 // it is away, at most once every 20 minutes; forgotten where the relay knows it no more.
 import { describe, expect, it } from 'vitest';
-import { readWake, readWakes, WAKE_EVERY_MS, Wakes, type WakeHeard } from '../src/peers/wake.js';
+import { postJson, readWake, readWakes, WAKE_EVERY_MS, Wakes, type WakeHeard } from '../src/peers/wake.js';
 
 const PHONE = 'a'.repeat(64);
 const TOKEN = 'T'.repeat(32);
@@ -75,5 +75,26 @@ describe('waking a phone', () => {
     expect(kept[PHONE]).toBeDefined();
     w.heard(PHONE, undefined, {});
     expect(kept[PHONE]).toBeUndefined();
+  });
+
+  // 0970: any member's phone names the relay, and every device of the workspace posted to it, following its redirects:
+  // to this computer's services, or its network's.
+  it('posts a wake only to a public address, a name looked up as it is connected to', async () => {
+    await expect(postJson('https://127.0.0.1:9/push/wake', { token: TOKEN })).rejects.toThrow(/not a public address/);
+    await expect(postJson('https://[::1]:9/push/wake', { token: TOKEN })).rejects.toThrow(/not a public address/);
+    await expect(postJson('https://10.1.2.3:9/push/wake', { token: TOKEN })).rejects.toThrow(/not a public address/);
+    await expect(postJson('https://169.254.169.254/push/wake', { token: TOKEN })).rejects.toThrow(/not a public address/);
+    await expect(postJson('https://localhost:9/push/wake', { token: TOKEN })).rejects.toThrow(/at no public address/);
+  });
+
+  it('says a relay’s redirect, not followed, and keeps the phone', async () => {
+    const logged: string[] = [];
+    const kept: Record<string, WakeHeard> = {};
+    const w = new Wakes({ kept: () => kept, save: () => undefined, log: (m) => void logged.push(m), post: async () => 307 });
+    w.heard(PHONE, { relay: 'https://kuraa.example', token: TOKEN }, { main: C1 });
+    w.changed({ main: C2 }, new Set());
+    await settle();
+    expect(logged.join('\n')).toContain('said 307');
+    expect(kept[PHONE]).toBeTruthy();
   });
 });

@@ -14,6 +14,7 @@
     "./imported": "./src/imported.ts",
     "./linked": "./src/linked.ts",
     "./merge": "./src/merge.ts",
+    "./once": "./src/once.ts",
     "./points": "./src/points.ts",
     "./readable": "./src/readable.ts",
     "./references": "./src/references.ts",

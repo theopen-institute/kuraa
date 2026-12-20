@@ -84,8 +84,13 @@ export interface WorkContext {
   asker(key: string): Promise<Asker | null>;
   /** Whether a device's person may read a document (0066). */
   mayRead(key: string, path: string): boolean;
-  /** Run it, as the host would for a person here, where this device's copy holds the code. */
-  run(asker: Asker, run: WorkRun): Promise<WorkAnswer>;
+  /** Whether a device's person may change a document (0066). */
+  mayWrite(key: string, path: string): boolean;
+  /**
+   * Run it, as the host would for a person here, where this device's copy holds the code; in part, whole lines of a
+   * chunk, or any piece of one where `anyPart` (the asker's person may change the document: PA-4).
+   */
+  run(asker: Asker, run: WorkRun, anyPart: boolean): Promise<WorkAnswer>;
   /** Whom this device renders for without running code (its operator's: 0368; its own person's devices by default). */
   renderFor(): OfferedFor;
   /**
@@ -301,7 +306,7 @@ export class Work {
     this.answering.set(link.key, now + 1);
     try {
       this.ctx.log(`peers: running ${run.language} in ${run.path} for ${asker.name} (${link.key.slice(0, 8)}…), asked ${id.slice(0, 8)}`);
-      return await this.ctx.run(asker, run);
+      return await this.ctx.run(asker, run, !!run.chunk.partial && this.ctx.mayWrite(link.key, run.path));
     } finally {
       const left = (this.answering.get(link.key) ?? 1) - 1;
       if (left > 0) this.answering.set(link.key, left);

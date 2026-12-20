@@ -66,8 +66,7 @@ export interface NodeOptions extends DeviceFor {
    */
   branchesSealedOnly?: boolean;
   /**
-   * A workspace made here founded unsealed, as before 0778, and never sealed by the carry (carries/workspace-sealed):
-   * its owner's choice where it was made (0914: the hub's entry says so, and its start, `sealed: false`), or a test's,
+   * A workspace made here founded unsealed: its owner's choice where it was made (0914: the hub's entry says so, and its start, `sealed: false`), or a test's,
    * trying what an unsealed workspace still does until the unsealed way goes (0073, *Decided* 15). Your settings' store
    * is sealed too since 0830.
    */
@@ -118,6 +117,18 @@ export interface NodeOptions extends DeviceFor {
   publicAddress?: string;
   /** Run this computer's DHT node on this port (dht.ts): with publicAddress, the members can start from it (a server). */
   dhtPort?: number;
+  /**
+   * Dial this computer's own addresses (its loopback, or an address of one of its interfaces) where another device's
+   * word names them: a member's TCP address, a server's DHT node (connections.ts, mayDialHint; 0977). Refused
+   * otherwise, so that no member can have this device reach what listens here. Tests, and a server and a device on one
+   * computer, set it.
+   */
+  dialThisComputer?: boolean;
+  /**
+   * `key@host:port`: addresses this computer named itself for a device (a server device's copy from the server it is
+   * on, 0170: copyFromDevice): dialled even where they are this computer's own (0977).
+   */
+  ownHints?: string[];
   /** false: never serve the public DHT (a node with a public address does after a while, by default). */
   serveDht?: boolean;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */

@@ -6,7 +6,8 @@
 // What an act may sign with the identity's key, besides this device's own word (a statement, a vouch or a key's name
 // for one of this device's own signing keys, which any act may renew): `add` a device, those for the key added; `move`
 // the identity, its move to the key moved to; `remove` a device, its key's revocation and the server keeping the
-// identity told of it; `server`, a request to one of your servers as you; `server-device`, a server made one of your
+// identity told of it; `owner`, a workspace handed on (0979) to the one it names (`to`: an identity's ID, or `l:` and a
+// link's ID); `server`, a request to one of your servers as you; `server-device`, a server made one of your
 // devices (its requests, and the key it gives vouched for, not known before it is given); `own`, nothing besides. And in
 // any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's own word
 // for it, its signing key's signature, checked here: the identity names no X-Wing key a device did not say.
@@ -22,8 +23,15 @@ pub enum Act {
     Add { name: String, key: String },
     Move { name: String, key: String },
     Remove { name: String, key: String },
+    Owner { name: String, to: String },
     Server { server: String, what: String },
     ServerDevice { server: String },
+}
+
+/// Whom a handover is to (0979): an identity's ID, or `l:` and a link's ID.
+fn is_handed_to(s: &str) -> bool {
+    let hex = |t: &str, n: usize| t.len() == n && t.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    hex(s, 64) || s.strip_prefix("l:").is_some_and(|l| hex(l, 16))
 }
 
 fn is_key(s: &str) -> bool {
@@ -80,6 +88,10 @@ impl Act {
             Some("add") => named(|name, key| Act::Add { name, key }),
             Some("move") => named(|name, key| Act::Move { name, key }),
             Some("remove") => named(|name, key| Act::Remove { name, key }),
+            Some("owner") => match (field("name"), field("to")) {
+                (Some(name), Some(to)) if is_handed_to(&to) => Some(Act::Owner { name, to }),
+                _ => None,
+            },
             Some("server") => field("server").zip(field("what")).map(|(server, what)| Act::Server { server, what }),
             Some("server-device") => field("server").map(|server| Act::ServerDevice { server }),
             _ => None,
@@ -94,6 +106,7 @@ impl Act {
             Act::Add { name, key } => format!("add “{}” ({}) to your devices", plain(name), short(key)),
             Act::Move { name, key } => format!("move your identity to “{}” ({})", plain(name), short(key)),
             Act::Remove { name, key } => format!("remove “{}” ({}) from your devices", plain(name), short(key)),
+            Act::Owner { name, .. } => format!("make “{}” the owner of a workspace", plain(name)),
             Act::Server { server, what } => format!("act as you on {}: {}", plain(server), plain(what)),
             Act::ServerDevice { server } => format!("make {} one of your devices", plain(server)),
         }
@@ -118,6 +131,7 @@ impl Act {
         match kind {
             "kuraa-xwing" => xwing_said_by_key(&f),
             "kuraa-revoke-key" => matches!(self, Act::Remove { .. }) && subject.map(str::to_string) == key_of(self),
+            "kuraa-handover" => matches!(self, Act::Owner { to, .. } if f.len() == 6 && f[3] == to),
             "kuraa-account-gone" => matches!(self, Act::Remove { .. }) && f.get(3).map(|s| s.to_string()) == key_of(self),
             "kuraa-identity" => matches!(self, Act::Move { .. }) && f.get(2) == Some(&"mov") && f.get(7).map(|s| s.to_string()) == key_of(self),
             "kuraa-server-add/1" => matches!(self, Act::Server { .. } | Act::ServerDevice { .. }),

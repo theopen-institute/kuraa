@@ -423,7 +423,7 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     match event {
         DownloadEvent::Requested { url, destination } => {
             let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
-            match taking_in(&name) {
+            match downloads_folder(app).and_then(|base| taking_in(&base, &name)) {
                 Ok(at) => {
                     // Said once the webview has made it a download (here, and not before): a test begins another only
                     // then, as one begun sooner takes the place of this one in WebKit (tauri.spec.ts, 0446).
@@ -472,13 +472,63 @@ fn taken_in() -> std::sync::MutexGuard<'static, std::collections::HashMap<String
     TAKEN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Where a download is taken in: its own name, in a folder of its own (two of one name never meet).
-fn taking_in(name: &str) -> std::io::Result<std::path::PathBuf> {
+/// Where downloads are taken in until the person says where they go: a folder of this person's own, in the app's cache
+/// (0972). Not the system's temporary folder, which on Linux is everyone's: another account could make
+/// `/tmp/kuraa-downloads` first, and read or swap each download in it. With its data given (KURAA_USER_DATA: the
+/// tests, `pnpm try`), in that folder, as its logs are.
+fn downloads_folder(app: &AppHandle) -> std::io::Result<std::path::PathBuf> {
+    if std::env::var_os("KURAA_USER_DATA").is_some_and(|v| !v.is_empty()) {
+        if let Some(data) = crate::code::data_folder() {
+            return Ok(data.join("downloads"));
+        }
+    }
+    Ok(app.path().app_cache_dir().map_err(|e| std::io::Error::other(e.to_string()))?.join("downloads"))
+}
+
+/// Where a download is taken in: its own name, in a folder of its own (two of one name never meet), made anew under
+/// `base`, both private to this person (0972).
+fn taking_in(base: &std::path::Path, name: &str) -> std::io::Result<std::path::PathBuf> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = NEXT.fetch_add(1, Ordering::SeqCst);
-    let folder = std::env::temp_dir().join("kuraa-downloads").join(format!("{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&folder)?;
-    Ok(folder.join(name))
+    std::fs::create_dir_all(base)?;
+    loop {
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let folder = base.join(format!("{}-{n}", std::process::id()));
+        match private_folder(base, &folder) {
+            Ok(()) => return Ok(folder.join(name)),
+            // One an earlier run left, which had this process's number (a download it did not finish; the cache is not
+            // cleared as the temporary folder was): never used, the next name tried.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// `folder` made anew in `base` (never one already there), readable by this person alone; refused where `base` is not
+/// a folder of theirs (a link, or another's), and made theirs alone where others could read it.
+#[cfg(unix)]
+fn private_folder(base: &std::path::Path, folder: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let held = std::fs::symlink_metadata(base)?;
+    if !held.is_dir() {
+        return Err(std::io::Error::other(format!("{} is not a folder", base.display())));
+    }
+    std::fs::DirBuilder::new().mode(0o700).create(folder)?;
+    // Whose the folder just made is: this process's.
+    let mine = std::fs::symlink_metadata(folder)?.uid();
+    if held.uid() != mine {
+        let _ = std::fs::remove_dir(folder);
+        return Err(std::io::Error::other(format!("{} is another's", base.display())));
+    }
+    if held.mode() & 0o077 != 0 {
+        std::fs::set_permissions(base, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+/// `folder` made anew in `base`: a person's own (the app's cache under their profile) on Windows.
+#[cfg(not(unix))]
+fn private_folder(_base: &std::path::Path, folder: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir(folder)
 }
 
 /// A download taken in and not kept: it, and its folder.
@@ -767,8 +817,41 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{instance_name, may_restart, RESTARTS, RESTART_WITHIN};
+    use super::{instance_name, may_restart, taking_in, RESTARTS, RESTART_WITHIN};
     use std::time::{Duration, Instant};
+
+    // 0972 (security audit of 2026-12-20, N-3): downloads were taken in under the shared /tmp, in a folder anyone could make.
+    #[cfg(unix)]
+    #[test]
+    fn downloads_are_taken_in_where_only_this_person_reads_them() {
+        use std::os::unix::fs::PermissionsExt;
+        let at = std::env::temp_dir().join(format!("kuraa-taking-in-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&at);
+        // Its folder, left open to everyone: made this person's alone; each download's folder too, made anew.
+        let base = at.join("downloads");
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o777)).unwrap();
+        let one = taking_in(&base, "book.pdf").unwrap();
+        // A folder an earlier run left under the next name: passed over, not used and not a failure.
+        let n: u64 = one.parent().unwrap().file_name().unwrap().to_string_lossy().rsplit('-').next().unwrap().parse().unwrap();
+        let left = base.join(format!("{}-{}", std::process::id(), n + 1));
+        std::fs::create_dir(&left).unwrap();
+        let two = taking_in(&base, "book.pdf").unwrap();
+        assert_ne!(one, two);
+        assert_ne!(two.parent().unwrap(), left);
+        assert_eq!(one.file_name().unwrap(), "book.pdf");
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&base), 0o700);
+        assert_eq!(mode(one.parent().unwrap()), 0o700);
+        // A link where its folder should be: refused, never followed.
+        let elsewhere = at.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let linked = at.join("linked");
+        std::os::unix::fs::symlink(&elsewhere, &linked).unwrap();
+        assert!(taking_in(&linked, "book.pdf").is_err());
+        assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&at);
+    }
 
     #[test]
     fn a_host_stopped_of_itself_is_started_again_but_not_again_and_again() {

@@ -7,7 +7,8 @@
 // What the file keeps beyond them (its text, styles, pictures, its built-in title and author) is left as it was. Its
 // parts are written again in the order they were (an OpenDocument file's `mimetype` first, not compressed, as its
 // format requires).
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate';
+import { officeParts } from './zip.js';
 
 type Kind = 'ooxml' | 'odf';
 type Parts = Record<string, Uint8Array>;
@@ -34,7 +35,8 @@ function partsOf(bytes: Uint8Array): { parts: Parts; kind: Kind } | null {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return null;
   let parts: Parts;
   try {
-    parts = unzipSync(bytes);
+    // Within bounds (0969): a file past them is as one of neither form, its fields not shown.
+    parts = officeParts(bytes);
   } catch {
     return null;
   }

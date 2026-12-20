@@ -19,6 +19,11 @@
 // With them go the notes of the releases between the code running and this one
 // (latest.json's history, 0296), so a copy several releases behind shows them all.
 //
+// Looking on its own can be turned off (Settings › This computer, 0964; the host keeps the choice and says it,
+// `looks`): then the minute after starting, the four hours and a newer device look for nothing, and only what the
+// person asks for does (Check for Updates…, Download Now, Update Anyway), and the look when the app's own code fails
+// as it starts, when there is no host to ask and no other way to a release that starts.
+//
 // An update ready does not stop it looking (0296): a newer release found meanwhile
 // is downloaded quietly, the one ready still offered, and takes its place once it
 // is ready, so whoever waits to restart is not then offered the next at once.
@@ -80,6 +85,18 @@ async fn saving_data(app: &AppHandle) -> bool {
     matches!(host.ask("budget", json!({})).await, Ok(b) if b.get("data").and_then(Value::as_str) == Some("save"))
 }
 
+/// Whether the device looks for updates on its own (0964), as the host says its people chose (`looks`). Not known (the
+/// host not running, or older): it looks, as before this.
+async fn looks(app: &AppHandle) -> bool {
+    let Ok(host) = app.state::<crate::shell::Shared>().host() else { return true };
+    looks_as(&host.ask("looks", json!({})).await)
+}
+
+/// What the host's `looks` answers, read: off only where it says so.
+fn looks_as(answer: &Result<Value, String>) -> bool {
+    !matches!(answer, Ok(a) if a.get("on").and_then(Value::as_bool) == Some(false))
+}
+
 /// The servers a release is held for, as the host's `updateHold` answers (0293, 0613 §4.9): none, it goes ahead.
 fn held_for(answer: &Value) -> Option<Value> {
     let servers = answer.get("servers").filter(|s| s.as_array().is_some_and(|a| !a.is_empty()))?;
@@ -114,6 +131,8 @@ pub struct Updates {
     anyway: Mutex<Option<String>>,
     /// The last release held, and the servers it was held for, the page told of (0293): told again only if it changes.
     told_held: Mutex<Option<String>>,
+    /// Not looking on its own, as its person chose (0964), and the log told so: said once, not at every look passed over.
+    told_off: Mutex<bool>,
 }
 
 /// The most of a release's notes shown, in characters: notes are a page or two, and latest.json is not signed.
@@ -244,6 +263,17 @@ impl Updates {
     pub async fn check(&self, app: &AppHandle, asked: bool) {
         if why_not(app).is_some() || self.kind().as_deref() == Some("downloading") {
             return;
+        }
+        // Not on its own where its person turned that off (0964): only when asked.
+        if !asked {
+            let on = looks(app).await;
+            if std::mem::replace(&mut *self.told_off.lock().unwrap(), !on) == on {
+                let how = if on { "looking for updates on its own again" } else { "not looking for updates on its own: turned off in Settings; Check for Updates… still looks" };
+                crate::shell::log(app, format!("[updates] {how}"));
+            }
+            if !on {
+                return;
+            }
         }
         {
             let mut checking = self.checking.lock().unwrap();
@@ -555,7 +585,7 @@ fn downloading(about: &Value, progress: Value) -> Value {
     status
 }
 
-/// Look a minute after starting, then every four hours.
+/// Look a minute after starting, then every four hours (each passed over where its person turned looking off, 0964).
 pub fn start(app: &AppHandle) {
     if let Some(why) = why_not(app) {
         crate::shell::log(app, format!("[updates] not looking for updates: {why}"));
@@ -629,6 +659,16 @@ mod tests {
             assert!(!is_package(Some(kind)));
         }
         assert!(!is_package(None));
+    }
+
+    #[test]
+    fn it_looks_on_its_own_unless_the_host_says_its_person_turned_that_off() {
+        assert!(!looks_as(&Ok(json!({ "on": false }))));
+        assert!(looks_as(&Ok(json!({ "on": true }))));
+        // Not known (an older host, one that stopped, an answer that says nothing): as before, it looks.
+        for unknown in [Ok(json!({})), Ok(Value::Null), Ok(json!({ "on": "no" })), Err("No such request: looks".to_string())] {
+            assert!(looks_as(&unknown));
+        }
     }
 
     #[test]

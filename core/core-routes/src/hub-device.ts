@@ -1,6 +1,6 @@
-// A hub's own device (0831 R10e, L8; 0332, 0389, 0417, 0742, 0756): its name and the release it runs, what it saves
-// and takes on the disk, past versions of large files, the features for you and for it with no workspace open, and its
-// own features and slots. The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
+// A hub's own device (0831 R10e, L8; 0332, 0389, 0417, 0742, 0756, 0964): its name and the release it runs, what it
+// saves and takes on the disk, past versions of large files, whether it looks for updates on its own, the features for
+// you and for it with no workspace open, and its own features and slots. The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
 // asks them.
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import { BYTES, coreRoute, wire } from './route.js';
@@ -38,6 +38,12 @@ export interface PastVersions {
   workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
 
+/** Looking for updates on this device (0964): on its own, or only when its person asks; `components`: the hub reads Kuraa's catalogue (0944). */
+export interface UpdateLooks {
+  on: boolean;
+  components: boolean;
+}
+
 /** This device's features as switched here (0417 §10), by id. */
 const FEATURES = wire<{ features: Record<string, boolean> }>();
 /** What this device chose for its slots (0417 §7), by slot. */
@@ -63,6 +69,10 @@ export const HUB_DEVICE = {
   setPastVersions: coreRoute({ method: 'PUT', path: '/hub/api/past-versions', body: wire<{ fetched: boolean }>(), reply: wire<PastVersions>() }),
   /** A workspace's versions fetched when opened let go of now (0769). */
   letGoOpened: coreRoute({ method: 'POST', path: '/hub/api/past-versions/let-go-opened', body: wire<{ workspace: string }>(), reply: wire<PastVersions>() }),
+  /** Whether this device looks for updates on its own (0964); 404 where the hub keeps no settings of its own. */
+  updateLooks: coreRoute({ method: 'GET', path: '/hub/api/update-looks', reply: wire<UpdateLooks>() }),
+  /** Looking for updates turned on or off (0964): kept at once. */
+  setUpdateLooks: coreRoute({ method: 'PUT', path: '/hub/api/update-looks', body: wire<{ on: boolean }>(), reply: wire<UpdateLooks>() }),
   /** How the features for you and for this device stand with no workspace open (0417 §10). */
   features: coreRoute({ method: 'GET', path: '/hub/api/features', reply: wire<{ features: FeatureStatus[] }>() }),
   /** This device's features as switched here (0417 §10); 404 where the hub keeps no settings of its own. */

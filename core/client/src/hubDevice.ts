@@ -1,10 +1,10 @@
-// This device, as its hub's API asks of it (0332, 0389, 0417, 0742, 0756): its name, what it saves and takes on the
-// disk, past versions of large files, its features and slots. One area of HubApi (hubApi.ts), as `hub.thisDevice`
+// This device, as its hub's API asks of it (0332, 0389, 0417, 0742, 0756, 0964): its name, what it saves and takes on
+// the disk, past versions of large files, whether it looks for updates, its features and slots. One area of HubApi (hubApi.ts), as `hub.thisDevice`
 // (0792 R8). Each route asked as its definition says (core-routes' HUB_DEVICE: 0831 L8).
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
-import { HUB_DEVICE, type DiskUse, type PastVersions, type ReportAsked } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, type DiskUse, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
-export type { DiskTaken, DiskUse, PastVersions, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
+export type { DiskTaken, DiskUse, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
 
 /** A hub's own device (`hub.thisDevice`). */
 export class HubDevice {
@@ -67,6 +67,21 @@ export class HubDevice {
   /** Fetched when opened, or kept on this device (0756): kept at once. */
   setPastVersions(fetched: boolean) {
     return this.hub.call(HUB_DEVICE.setPastVersions, { body: { fetched } });
+  }
+
+  /** Whether this device looks for updates on its own (0964); null where the hub does not say (an older one, or one with no settings) or the page is not its owner's. */
+  async updateLooks(): Promise<UpdateLooks | null> {
+    try {
+      return await this.hub.call(HUB_DEVICE.updateLooks);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** Looking for updates turned on or off (0964): kept at once. */
+  setUpdateLooks(on: boolean) {
+    return this.hub.call(HUB_DEVICE.setUpdateLooks, { body: { on } });
   }
 
   /** A report sent where your settings say (0936): where, and the id it was kept by. ApiError (400) with why, where not sent. */

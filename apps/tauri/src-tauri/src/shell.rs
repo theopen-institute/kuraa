@@ -755,6 +755,11 @@ pub async fn show_updates(app: &AppHandle) {
     if let Some(why) = crate::updates::why_not(app) {
         return update_status(app, &json!({ "kind": "off", "why": why }));
     }
+    // Asked for: Kuraa's components looked for now too (the hubs read their catalogue, 0944), whether or not the device
+    // looks on its own (0964).
+    if let Ok(host) = shell.host() {
+        host.tell("lookNow", json!({}));
+    }
     // What it stands at now, then looks (unless downloading already: it shows how that goes). With one ready it shows that
     // one while it looks for a newer, which takes its place once downloaded (0296).
     match shell.updates.status() {

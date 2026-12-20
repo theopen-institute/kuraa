@@ -637,6 +637,44 @@ describe('a hub', () => {
     expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'spend', data: 'spend', online: true });
   });
 
+  it('looks for updates on its own unless its owner turned that off (0964): kept at once, apart from the settings, the catalogue then read only when asked for', async () => {
+    const root = temp('kuraa-hub-looks-');
+    const kept = temp('kuraa-hub-looks-settings-');
+    const settings = join(kept, 'settings.json');
+    mkdirSync(join(kept, 'components'));
+    const start = async () => {
+      const h = await startHub({ root, settings: new SettingsStore(settings), componentsDir: join(kept, 'components'), hosts: { timings: FAST } });
+      running.push(h);
+      return h;
+    };
+    let h = await start();
+    const looks = async () => (await (await call(h, '/hub/api/update-looks')).json()) as { on: boolean; components: boolean };
+    const view = async () => (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown>; catalogue: { fetched: number | null } | null };
+    // On unless changed, and the catalogue read as the hub starts (the tests' address is `off`: asked for, nothing fetched).
+    expect(await looks()).toEqual({ on: true, components: true });
+    expect(h.hub.device.looksForUpdates()).toBe(true);
+    await until(async () => typeof (await view()).catalogue?.fetched === 'number', 10_000, 'the catalogue read on its own');
+    const before = await view();
+    const put = await call(h, '/hub/api/update-looks', { method: 'PUT', body: JSON.stringify({ on: false }) });
+    expect(await put.json()).toEqual({ on: false, components: true });
+    expect(h.hub.device.looksForUpdates()).toBe(false);
+    expect(JSON.parse(readFileSync(settings, 'utf8'))).toMatchObject({ lookForUpdates: false });
+    // The rest of the settings saved as the page had them: this one not undone.
+    await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...before.settings, saveSeconds: 30 }) });
+    expect((await looks()).on).toBe(false);
+    expect((await call(h, '/hub/api/update-looks', { method: 'PUT', body: JSON.stringify({ on: 'no' }) })).status).toBe(400);
+    // Off: the hub started again reads the catalogue kept here and asks for none, nor as Settings › Components opens…
+    await h.close();
+    h = await start();
+    expect((await looks()).on).toBe(false);
+    await h.hub.components.readCatalogue();
+    expect((await (await call(h, '/hub/api/components/check', { method: 'POST', body: JSON.stringify({}) })).json() as { catalogue: { fetched: number | null } }).catalogue.fetched).toBeNull();
+    // …until it is asked for.
+    expect(typeof (await (await call(h, '/hub/api/components/check', { method: 'POST', body: JSON.stringify({ force: true }) })).json() as { catalogue: { fetched: number | null } }).catalogue.fetched).toBe('number');
+    // A hub that keeps no settings of its own has none to show.
+    expect((await call(await hub(), '/hub/api/update-looks')).status).toBe(404);
+  });
+
   it('keeps past versions as its owner chooses, at once and apart from the settings that open workspaces again (0756)', async () => {
     const root = temp('kuraa-hub-past-');
     const settings = join(temp('kuraa-hub-past-settings-'), 'settings.json');

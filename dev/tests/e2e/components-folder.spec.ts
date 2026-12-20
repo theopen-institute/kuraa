@@ -4,7 +4,7 @@
 // to be in use as the app starts again.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,6 +63,16 @@ test('components from elsewhere: one that failed listed with why, one added from
     await expect(page.getByTestId('component-elsewhere:acme.sepia').getByTestId('component-problem')).toHaveCount(0);
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('theme-choice').locator('option', { hasText: 'Sepia' })).toHaveCount(1);
+    // A hub with a Components folder looks for newer components (0944): on unless turned off (0964), kept at once.
+    await page.getByTestId('settings-tab-host').click();
+    const looks = page.getByTestId('pref-update-looks').getByTestId('pref-look-for-updates');
+    await expect(looks).toBeChecked();
+    await looks.uncheck();
+    // (Its settings file is first written by this.)
+    await expect.poll(() => (existsSync(join(app, 'settings.json')) ? (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>).lookForUpdates : undefined)).toBe(false);
+    // Above the projects Kuraa rests on, where its own source is.
+    await page.getByTestId('settings-tab-acknowledgments').click();
+    await expect(page.getByTestId('settings-acknowledgments').getByTestId('kuraa-source')).toHaveAttribute('href', 'https://github.com/theopen-institute/kuraa');
   } finally {
     await hub.close();
   }

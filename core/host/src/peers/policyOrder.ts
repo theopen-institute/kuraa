@@ -225,7 +225,7 @@ function arrange(all: MemberRecord[], placed: MemberRecord[], claims: readonly s
  * more (who is who first, then those places: arrange), judged as the whole order is (policyInOrder); whose a signing
  * key is, as `records` say; whether they say it is cut; whether a revocation is its key's own person's.
  */
-function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
+export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
   let ids: Map<string, IdentityState> | undefined;
   let who: Who | undefined;
   let counting: Set<MemberRecord> | undefined;
@@ -246,7 +246,9 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
   };
   const holds = (key: string, person: string) => personOfKey(view(key, person), key) === person;
   const unplaced = mine.filter((r) => !PLACED_KINDS.has(r.kind));
+  let owners: string[] | undefined;
   return {
+    mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
     policy: (placed, claims, final) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin, final),
     holds,
     cut: (key) => [...(by(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
@@ -254,6 +256,36 @@ function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): 
     // A revocation by the person whose the key is, or was, that counts by their identity's log: no one else's (0931).
     revokes: (r) => (counting ??= new Set(revocationsCounting(mine, identities()))).has(r) && holds(r.subject, r.person!),
   };
+}
+
+/**
+ * Who could own the workspace at all, as the records hold them (P-3 of the audit of 20 December, 0974): the genesis's
+ * owner, and whoever a handover on record names that a key of one of these signed, whether it counted or not. Only a
+ * key of theirs could write a checkpoint that counts (readChain, ChainJudge.mayWrite), and a device of theirs a
+ * checkpoint that is taken (records.ts, judge). A handover made by anyone else names no one: a member's own handover to
+ * themselves, which counts nowhere, does not make their checkpoints worth judging. `holds`: whether a signing key is, or
+ * was, a person's.
+ */
+export function possibleOwners(records: readonly MemberRecord[], workspace: string, pin: string | null, holds: (key: string, person: string) => boolean): Set<string> {
+  const owners = new Set<string>();
+  const handovers: MemberRecord[] = [];
+  for (const r of records) {
+    if (r.kind !== 'policy' || r.workspace !== workspace) continue;
+    if (r.subject === pin) {
+      const op = policyEntry(r).op;
+      if (op.t === 'genesis') owners.add(op.state.owner);
+    } else if (r.op?.t === 'owner') handovers.push(r);
+  }
+  for (let grew = owners.size > 0; grew;) {
+    grew = false;
+    for (const r of handovers) {
+      const who = r.op?.t === 'owner' ? r.op.who : null;
+      if (!who || owners.has(who) || ![...owners].some((p) => holds(r.signer!, p))) continue;
+      owners.add(who);
+      grew = true;
+    }
+  }
+  return owners;
 }
 
 /** TRANSITION(0940, until 0.37): each device's signing key, as its latest `signs` among `records` says, for a checkpoint from before that names none (checkpointsOf; whoOf's, latestEach). */

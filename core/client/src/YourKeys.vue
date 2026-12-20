@@ -271,20 +271,34 @@ watch(sub, (open) => {
 });
 /** The server's address for a browser's sign-in, as its sign-in page's link gave it. */
 const serverAt = ref('');
+/**
+ * Who you are here, once it is known (a place asked for as Settings opens comes before it). Where it never comes, a
+ * browser on a server with no identity of its own here, not waited on past ten seconds.
+ */
+async function knowMe(): Promise<void> {
+  if (me.value) return;
+  await new Promise<void>((done) => {
+    const stop = watch(me, (m) => m && (stop(), done()));
+    setTimeout(() => (stop(), done()), 10_000);
+  });
+}
 watch(
   () => props.at,
   async (at) => {
     if (!at) return;
+    // Your recovery key's Save it… (0947: the window's sign, pressed), where it is on this device only: opened, and shown.
+    if (at.open === 'save-recovery') {
+      await nextTick();
+      await knowMe();
+      if (me.value?.identity?.recovery === 'here') saving.value = true;
+      await nextTick();
+      document.querySelector('[data-testid="person-recovery"]')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     // A server's sign-in link (0642, 0643), where this device has no identity yet: Sign in with a server account, there.
     if (at.open === 'sign-in' && at.server) {
       // Who you are here, known first: whether this device has an identity says what the link does.
-      // (Where it never comes, a browser on a server with no identity of its own here, not waited on past ten seconds.)
-      if (!me.value) {
-        await new Promise<void>((done) => {
-          const stop = watch(me, (m) => m && (stop(), done()));
-          setTimeout(() => (stop(), done()), 10_000);
-        });
-      }
+      await knowMe();
       if (accountMode.value === 'sign-in') {
         sub.value = null;
         await nextTick();

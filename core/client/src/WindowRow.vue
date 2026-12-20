@@ -13,6 +13,8 @@ import { initialOf, inkOn } from './monogram.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
 import { S } from './strings.js';
 import TabStrip from './TabStrip.vue';
+import WaitingMark from './WaitingMark.vue';
+import type { Waiting } from './windowRow.js';
 
 defineProps<{
   /** Room for the window's buttons at its left (its title bar over the page, not full screen). */
@@ -21,8 +23,8 @@ defineProps<{
   beside?: boolean;
   /** The room for the window's buttons alone, over the panes' top left corner (0565). */
   short?: boolean;
-  /** What waits for the person (0514: an update), in a word and a tooltip; pressed, said again. */
-  waiting: { label: string; title: string } | null;
+  /** What waits for the person (0514: an update; your recovery key, 0947), in a word and a tooltip; pressed, said again. */
+  waiting: Waiting | null;
   /** The only pane, where its Back, Forward and tabs are the row's. */
   pane: PaneView | null;
   /** Its document's ⋯ (0564), where it shows one: whether its menu is open. */
@@ -46,7 +48,7 @@ const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: [] }>();
         data-testid="window-waiting"
         @click="emit('waiting')"
       >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.75v5M5.75 7.75 8 10l2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <WaitingMark :kind="waiting.kind" />
         {{ waiting.label }}
       </button>
     </div>

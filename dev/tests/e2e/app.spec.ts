@@ -352,6 +352,26 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
+test('a recovery key on this device only waits in the window: pressed, its Save it… opens; saved, it goes (0947)', async ({ page }) => {
+  let identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'here' };
+  const person = () => ({ person: { signing: 'f'.repeat(64), identity, keys: [{ key: 'f'.repeat(64), thisComputer: true }] } });
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
+    if (path === '/recovery/saved') identity = { ...identity, recovery: 'saved' };
+    return route.fulfill({ json: person() });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  const sign = page.getByTestId('window-waiting');
+  await expect(sign).toHaveText('Save recovery key');
+  await sign.click();
+  await expect(page.getByTestId('person-recovery')).toBeVisible();
+  await page.getByTestId('recovery-saved').click();
+  await expect(page.getByTestId('person-recovery')).toHaveCount(0);
+  await page.getByTestId('settings-close').click();
+  await expect(sign).toHaveCount(0);
+});
+
 test('a device lost or stolen: devices your identity vouched for by a key this device never knew unticked, and said (0708)', async ({ page }) => {
   const id = 'a'.repeat(64);
   const IPHONE = '1'.repeat(64), LAPTOP = '3'.repeat(64);

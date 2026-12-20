@@ -842,7 +842,9 @@ window's three buttons are before the name, on its line, and the window is dragg
 ([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The button that puts the sidebar away (as ⌘\ does) is at
 the right of its foot; put away, the button that brings it back is at the window's lower left, and on a Mac the window's
 buttons at the page's top left, before ‹ and › ([0728](../decisions/0728-the-sidebars-button-back-at-its-foot.md)). At the window's lower right, **Update ready** while an update waits,
-which says it again, and who else has the open document open, by their monograms. Where several people are signed in on
+which says it again, else **Save recovery key** while your recovery key is on this computer only, which opens its **Save
+it…** in Settings › You ([0947](../decisions/0947-a-recovery-key-not-saved-waits-for-you.md)), and who else has the open
+document open, by their monograms. Where several people are signed in on
 the computer, whose window it is is at the page's top right, in the place of **⋯**: their monogram, opening the
 document's menu as ⋯ does (Settings › You where no document is shown).
 

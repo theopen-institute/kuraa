@@ -233,6 +233,7 @@
       "app.noWorkspaces": "No workspaces yet",
       "app.noneOpen": "No workspace here can be opened now.",
       "app.openFolder": "Open a folder…",
+      "app.recoverySign": "Save recovery key",
       "app.releaseNotes": "Release notes",
       "app.releaseNotesPage": "View on GitHub",
       "app.removeFolderKept": "Also remove its folder (deleted after 30 days)",

@@ -6,7 +6,7 @@ changes: [0744, 0801, 0903, 0918]
 # 0929 · The policy's reading checked
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0931](0931-three-holes-in-the-policys-reading-mended.md) and [0957](0957-left-behind-and-the-statement-named-as-judging-reads-them.md).
+> Changed by [0931](0931-three-holes-in-the-policys-reading-mended.md) and [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).
 <!-- /made -->
 
 > Changes [0744](0744-a-workspaces-health-in-settings-workspace.md), whose Health says a reading changed by an update;
@@ -94,11 +94,11 @@ gate.ts, kel.ts, the carries) found, besides:
   its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the gate's rule.
 - leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later
   recovery keep it (0801): such a recovery's changes go last for good. Decide it by vouchCounts. *Done in
-  [0957](0957-left-behind-and-the-statement-named-as-judging-reads-them.md).*
+  [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).*
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving
   later is never followed. Until 0.36, follow again while the pin is a start from an old-form genesis.
 - statementFor (policyMaking.ts) takes the highest number of any vouch naming the person, where judging reads only
-  those by a key ever their identity's. *Done in [0957](0957-left-behind-and-the-statement-named-as-judging-reads-them.md).*
+  those by a key ever their identity's. *Done in [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).*
 - An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait.
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
 

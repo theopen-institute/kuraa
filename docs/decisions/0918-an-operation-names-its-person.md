@@ -6,7 +6,7 @@ changes: [0504, 0702, 0708, 0713, 0899, 0903]
 # 0918 · An operation names its person
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0929](0929-the-policy-read-checked.md), [0939](0939-a-keys-first-claim-stands.md) and [0957](0957-left-behind-and-the-statement-named-as-judging-reads-them.md).
+> Changed by [0929](0929-the-policy-read-checked.md), [0939](0939-a-keys-first-claim-stands.md) and [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).
 <!-- /made -->
 
 > Changes [0504](0504-the-policy-settled.md), whose order judged each operation with who is who as the records before

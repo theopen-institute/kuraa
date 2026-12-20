@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0806, 0918, 0929]
 ---
-# 0957 · Left behind, and the statement named, as judging reads them
+# 0958 · Left behind, and the statement named, as judging reads them
 
 **Status: two of [0929](0929-the-policy-read-checked.md)'s Later items, asked for by the owner (2026-12-20); built
 2026-12-20.**

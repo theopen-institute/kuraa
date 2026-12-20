@@ -37,6 +37,8 @@ export interface TransportContext {
   key(): SecretPair;
   ws(): WorkspaceIdentity;
   closing(): boolean;
+  /** Leaving the workspace by its person's own word (node.ts, leaving): its swarm not made again meanwhile (rekey). */
+  leaving(): boolean;
   /** The app quitting (0774): the swarm destroyed without taking back its notices on the DHT. */
   quitting(): boolean;
   links(): Map<string, PeerLink>;
@@ -414,12 +416,13 @@ export class NodeTransport {
   /**
    * On the DHT under the key this device should be under now (swarmKey): at a new week, with a new secret, once
    * joined, its swarm made again under it (announcing.ts, retopic, which then joins its topics anew). Its connections
-   * through the DHT close, and are made again at once, as each device dials the others.
+   * through the DHT close, and are made again at once, as each device dials the others. Not on a device leaving the
+   * workspace (node.ts, leaving): its leaving makes the secret anew, and it waits on its connections, closed after.
    */
   private async rekey(): Promise<void> {
     await this.weeklyKeys();
     const swarm = this.swarm;
-    if (!swarm || this.ctx.closing() || this.ctx.suspended()) return;
+    if (!swarm || this.ctx.closing() || this.ctx.suspended() || this.ctx.leaving()) return;
     const want = this.swarmKey();
     if (want.publicKey.equals(swarm.keyPair.publicKey)) return;
     const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), this.dhtOptions);

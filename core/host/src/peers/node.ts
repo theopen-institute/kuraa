@@ -222,6 +222,7 @@ export class PeerNode {
       key: () => this.key,
       ws: () => this.ws,
       closing: () => this.closing,
+      leaving: () => this.left,
       quitting: () => this.quitting,
       links: () => this.links,
       isServerDevice: (device) => this.isServerDevice(device),
@@ -312,6 +313,7 @@ export class PeerNode {
   private gossipPart(): Gossip {
     return new Gossip({
       closing: () => this.closing,
+      leaving: () => this.left,
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
       links: () => this.links,
@@ -885,9 +887,13 @@ export class PeerNode {
     return this.membership.heldBack(device);
   }
 
-  /** Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts, refresh). */
-  refresh(steps?: StepTimer): Promise<void> {
-    return this.membership.refresh(steps);
+  /**
+   * Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts,
+   * refresh); then the history told the policy was read (a switch to sealed refs taken: nodeHistory.ts, policyRead).
+   */
+  async refresh(steps?: StepTimer): Promise<void> {
+    await this.membership.refresh(steps);
+    this.history.policyRead();
   }
 
   /** A link on a connection, to the device whose it is (`key`). */
@@ -1003,6 +1009,19 @@ export class PeerNode {
     this.history.membersChanged();
     return this.gossiping.membersChanged(except);
   }
+
+  /**
+   * This device leaves the workspace by its person's own word (Members.leave: Host.fork, goOnIn), and is closed by
+   * whoever had it leave once those connected hold what it said (reached). Meanwhile its connections are kept: not cut
+   * by making its swarm again under the secret its leaving made anew (nodeTransport.ts, rekey), nor by closing itself
+   * as a record it takes says it is out (gossip.ts, changed). Either cut them as it waited, and what it had just said on them.
+   */
+  leaving(): void {
+    this.left = true;
+  }
+
+  /** Whether this device is leaving the workspace by its person's own word (leaving). */
+  private left = false;
 
   /** Whether the devices connected now hold `made`, records made here as this device leaves (gossip.ts, reached). */
   reached(made: MemberRecord[], ms: number): Promise<{ reached: string[]; not: string[] }> {

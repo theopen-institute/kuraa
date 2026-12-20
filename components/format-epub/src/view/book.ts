@@ -21,6 +21,8 @@ export interface Book {
   /** Its chapters, in the order the book is read (its spine): each parsed on its own, where it is, and whether in that order. */
   sections: { createDocument?(): Promise<Document>; cfi?: string; linear?: string }[];
   rendition?: { layout?: string };
+  /** Its files, as its package lists them, each with the media type it was given. */
+  resources?: { manifest?: { mediaType?: unknown }[] };
   destroy?(): void;
 }
 
@@ -33,6 +35,19 @@ export class Unreadable extends Error {
 
 const MARKUP = new Set(['application/xhtml+xml', 'text/html', 'image/svg+xml']);
 const CSS = 'text/css';
+/**
+ * A media type's essence, as a browser reads one: its case and its parameters left out, so that
+ * `APPLICATION/XHTML+XML; charset=utf-8` is `application/xhtml+xml`, which a frame shows as XHTML (0969).
+ */
+export const essenceOf = (type: string) => (type.split(';')[0] ?? '').trim().toLowerCase();
+/**
+ * What a book's file is handed on as when it is neither markup nor a stylesheet: a picture (not an SVG, which is
+ * markup), a sound, a film or a font, which run nothing.
+ */
+const INERT = /^(?:image\/(?!svg\+xml$)[\w.+-]+|audio\/[\w.+-]+|video\/[\w.+-]+|font\/[\w.+-]+|application\/(?:font-[\w.+-]+|x-font-[\w.+-]+|vnd\.ms-opentype))$/;
+/** The type of a file of any other kind: shown, if framed, as its text, never as markup (0969). */
+export const AS_TEXT = 'text/plain';
+const SCRIPT_TYPE = /\/(?:x-)?(?:javascript|ecmascript)$/;
 const JAVASCRIPT = /^javascript:/i;
 /** An address on the web, or anywhere but the book: `https://…`, `//host/…`. */
 const OUTSIDE = /^(?:[a-z][\w+.-]*:|\/\/)/i;
@@ -97,6 +112,14 @@ export function scrubbed(text: string, type: string): string {
   // as it wrote it out again (always well formed), so a `<parsererror>` found is one the book wrote itself, and must
   // not let its chapter through as it is (0792 A6).
   let changed = false;
+  // A stylesheet of XSLT named by a processing instruction would have the browser make the chapter again, from what
+  // nothing here scrubbed; only a stylesheet of CSS is kept (one of the book's own, scrubbed as it is loaded).
+  for (const node of [...doc.childNodes]) {
+    if (node.nodeType !== 7 || (node as ProcessingInstruction).target.toLowerCase() !== 'xml-stylesheet') continue;
+    if (/\btype\s*=\s*(["'])text\/css\1/i.test((node as ProcessingInstruction).data)) continue;
+    node.parentNode?.removeChild(node);
+    changed = true;
+  }
   // A refresh would take the chapter's frame elsewhere (the policy lets a frame show only what the page makes, as well);
   // a base would send what is left of its addresses elsewhere.
   for (const el of doc.querySelectorAll('script, base, meta[http-equiv]')) {
@@ -149,6 +172,45 @@ export function scrubbed(text: string, type: string): string {
   return changed ? new XMLSerializer().serializeToString(doc) : text;
 }
 
+/**
+ * A file of the book as it is handed to its frame: markup and stylesheets scrubbed, by their type's essence however it
+ * is written; a picture, sound, film or font as it is; anything else as text, which runs nothing, so that a type
+ * written in a way not foreseen here fails closed (0969).
+ */
+export function handedOn(type: string, data: unknown): { type: string; data: unknown } {
+  const essence = essenceOf(type);
+  if (MARKUP.has(essence) || essence === CSS) {
+    // foliate-js gives what it parsed as text; anything else of these kinds was never scrubbed, and is not shown as markup.
+    return {
+      type: essence,
+      data: Promise.resolve(data).then((d) => (typeof d !== 'string' ? '' : essence === CSS ? scrubbedCss(d) : scrubbed(d, essence))),
+    };
+  }
+  return INERT.test(essence) ? { type: essence, data } : { type: AS_TEXT, data };
+}
+
+/**
+ * A book opened by foliate-js, made to scrub what it draws: its files' types read as a browser reads them, its
+ * scripts never made a URL, and each file handed to its frame as `handedOn` says.
+ */
+export function guarded<B extends Book & { transformTarget?: EventTarget }>(book: B): B {
+  // Each file's type as a browser would read it, so that foliate-js parses (and this scrubs) a chapter whose type is
+  // written in capitals or with a parameter, as it does one written as it expects (0969).
+  for (const item of book.resources?.manifest ?? []) if (typeof item.mediaType === 'string') item.mediaType = essenceOf(item.mediaType);
+  // A script of the book is never made a URL; markup is drawn without what would run.
+  book.transformTarget?.addEventListener('load', (e) => {
+    const detail = (e as CustomEvent<{ type: string; isScript: boolean; allow: boolean | Promise<boolean> }>).detail;
+    if (detail.isScript || SCRIPT_TYPE.test(essenceOf(String(detail.type ?? '')))) detail.allow = false;
+  });
+  book.transformTarget?.addEventListener('data', (e) => {
+    const detail = (e as CustomEvent<{ data: unknown; type: string }>).detail;
+    const handed = handedOn(String(detail.type ?? ''), detail.data);
+    detail.type = handed.type;
+    detail.data = handed.data;
+  });
+  return book;
+}
+
 /** The book in `file`, opened: rejects with `Unreadable` where it is locked or cannot be read as an EPUB. */
 export async function openBook(file: Blob): Promise<Book> {
   configure({ useWebWorkers: false });
@@ -174,18 +236,7 @@ export async function openBook(file: Blob): Promise<Book> {
     throw new Unreadable('damaged', e);
   }
   if (!book.sections?.length) throw new Unreadable('damaged');
-  // A script of the book is never made a URL; markup is drawn without what would run.
-  book.transformTarget?.addEventListener('load', (e) => {
-    const detail = (e as CustomEvent<{ isScript: boolean; allow: boolean | Promise<boolean> }>).detail;
-    if (detail.isScript) detail.allow = false;
-  });
-  book.transformTarget?.addEventListener('data', (e) => {
-    const detail = (e as CustomEvent<{ data: unknown; type: string }>).detail;
-    const { type } = detail;
-    if (MARKUP.has(type)) detail.data = Promise.resolve(detail.data).then((d) => (typeof d === 'string' ? scrubbed(d, type) : d));
-    else if (type === CSS) detail.data = Promise.resolve(detail.data).then((d) => (typeof d === 'string' ? scrubbedCss(d) : d));
-  });
-  return book;
+  return guarded(book);
 }
 
 /** A book's title, in its metadata as a string or a map of languages to strings (foliate-js); else none. */

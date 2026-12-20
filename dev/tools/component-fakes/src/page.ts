@@ -49,6 +49,8 @@ export interface FakePageOptions {
   typeOf?(path: string): DocumentType | undefined;
   folderText?(folder: string, names: readonly string[]): string | null;
   elsewhere?: Elsewhere;
+  /** The files opened lately (0955), most recent first; none by default. */
+  recent?: string[];
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:
    * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Others throw.
@@ -327,6 +329,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       order: (folder) => order[folder] ?? null,
       folderText: (folder, names) => o.folderText?.(folder, names) ?? null,
       elsewhere: () => o.elsewhere ?? null,
+      recent: () => [...(o.recent ?? [])],
       open: (path, at, w) => void rec.opened.push({ path, ...(at ? { at } : {}), ...(w?.in ? { in: w.in } : {}) }),
       openMatch: (path, target) => void rec.opened.push({ path, match: target as unknown as Json }),
       move: gated('workspace.move', 'moves a file', (from: string, to: string) => {

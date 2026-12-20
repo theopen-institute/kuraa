@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Settings › You › Reports (0936): where reports of what went wrong are sent, chosen among your servers that take them
-// (each said so as it was asked how it stands), or another server's address; whether one is sent each day and after a
-// crash; and Send a report… Both settings are yours, on every device of yours (your settings, 0205); where you chose
+// Settings › You › Error logging (0936, 0953): whether a report of what went wrong is sent each day and after a crash,
+// and, while it is, where: among your servers that take them (each said so as it was asked how it stands), or another
+// server's address; and Send a report… Both settings are yours, on every device of yours (your settings, 0205); where you chose
 // none, the server keeping your identity may name itself (0699). Shown where this device runs its hub, whose logs a
 // report holds.
 import { computed, onMounted, ref, useId } from 'vue';
@@ -41,16 +41,21 @@ onMounted(async () => {
   if (!to.value && where.to) to.value = where.to;
 });
 
-/** The choices: nowhere, your servers that take reports, where yours go now if it is none of those, another address. */
+/**
+ * The choices, shown while reports are sent by themselves (0953): your servers that take reports, where yours go now if
+ * it is none of those, and another address last. No "nowhere": unticking the box is that.
+ */
 const choices = computed(() => {
   const now = to.value.trim();
   const listed = places.value.map((p) => ({ value: p.to, label: p.name }));
   const same = (a: string, b: string) => hostOf(a).replace(/\/$/, '') === hostOf(b).replace(/\/$/, '');
   const elsewhere = now && !listed.some((p) => same(p.value, now)) ? [{ value: now, label: hostOf(now) }] : [];
-  return [{ value: '', label: S.reports.nowhereChoice }, ...listed, ...elsewhere, { value: OTHER, label: S.reports.otherChoice }];
+  return [...listed, ...elsewhere, { value: OTHER, label: S.reports.otherChoice }];
 });
+/** Another address is typed where you chose to, or where there is nowhere yet for them to go. */
+const typing = computed(() => other.value || !to.value.trim());
 const chosen = computed(() => {
-  if (other.value) return OTHER;
+  if (typing.value) return OTHER;
   const now = to.value.trim();
   return choices.value.find((c) => c.value !== OTHER && hostOf(c.value).replace(/\/$/, '') === hostOf(now).replace(/\/$/, ''))?.value ?? now;
 });
@@ -58,20 +63,35 @@ const chosen = computed(() => {
 /** Whether a server's address looks like one (the hub says more as it sends). */
 const looksRight = (t: string) => !t.trim() || /^(https?:\/\/)?[a-z0-9.-]+(:\d+)?\/?$/i.test(t.trim());
 
-async function change(c: { reportsTo?: string; reportsDaily?: boolean }): Promise<void> {
+async function change(c: { reportsTo?: string; reportsDaily?: boolean }): Promise<boolean> {
   error.value = '';
   if (c.reportsTo !== undefined && !looksRight(c.reportsTo)) {
     error.value = S.reports.toWrong;
-    return;
+    return false;
   }
   try {
     const now = await props.hub.yourSettings.changeYou(c);
     if (now.reportsTo !== undefined) to.value = now.reportsTo;
     daily.value = now.reportsDaily === true;
-    other.value = false;
+    if (c.reportsTo !== undefined) other.value = false;
+    return true;
   } catch (e) {
     error.value = S.reports.failed((e as Error).message);
+    return false;
   }
+}
+
+/**
+ * Sent by themselves, or not (0953). Ticked with nowhere chosen yet: to the server keeping your identity (already where
+ * they go, unsaved: it may name itself, 0699), else the first of yours that takes them, else another address, typed.
+ * Unticked, where they go is kept: Send a report… still sends there.
+ */
+function setDaily(on: boolean): void {
+  if (!on || to.value.trim()) return void change({ reportsDaily: on });
+  const first = places.value[0];
+  if (first) return void change({ reportsTo: first.to, reportsDaily: true });
+  typed.value = '';
+  void change({ reportsDaily: true });
 }
 
 function choose(value: string): void {
@@ -80,7 +100,6 @@ function choose(value: string): void {
     typed.value = '';
     return;
   }
-  other.value = false;
   void change({ reportsTo: value });
 }
 </script>
@@ -89,7 +108,12 @@ function choose(value: string): void {
   <fieldset class="pref-group reports-setting" data-testid="reports">
     <legend>{{ S.reports.legend }}<HelpTip :text="S.reports.about" :about="S.reports.legend" /></legend>
     <template v-if="known">
-      <div class="field you-setting">
+      <label class="check">
+        <input :checked="daily" type="checkbox" data-testid="reports-daily" @change="setDaily(($event.target as HTMLInputElement).checked)">
+        {{ S.reports.daily }}
+      </label>
+      <!-- Where they go, only while they are sent by themselves (0953): Other… last, its address typed beneath. -->
+      <div v-if="daily" class="field you-setting">
         <div class="field-head">
           <label :for="`${id}-to`">{{ S.reports.to }}</label>
         </div>
@@ -97,7 +121,7 @@ function choose(value: string): void {
           <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
         </select>
         <input
-          v-if="other"
+          v-if="typing"
           v-model="typed"
           autocomplete="off"
           spellcheck="false"
@@ -109,10 +133,6 @@ function choose(value: string): void {
           @keydown.enter.prevent="change({ reportsTo: typed.trim() })"
         >
       </div>
-      <label class="check">
-        <input :checked="daily" type="checkbox" :disabled="!to.trim()" data-testid="reports-daily" @change="change({ reportsDaily: ($event.target as HTMLInputElement).checked })">
-        {{ S.reports.daily }}
-      </label>
     </template>
     <div>
       <button type="button" data-testid="reports-open" @click="sending = true">{{ S.reports.open }}</button>

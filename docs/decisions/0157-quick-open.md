@@ -4,6 +4,10 @@ area: interface
 ---
 # 0157 · Quick open: a file by a few letters of its title
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0955](0955-recent-files-first-in-go-to-file.md).
+<!-- /made -->
+
 **Status: built.** **⌘P** (Ctrl+P elsewhere) opens **Go to file**, a dialog over the page. A few
 letters of a document's title, a file's name or its folders list the files they match, the best
 first; Enter or a click opens one. It is a component of its own, **Quick open**
@@ -41,6 +45,6 @@ only navigation views were given them. Both are optional, so `FEATURE_API_VERSIO
 
 ## Not yet
 
-- **Recent files first** before anything is typed (as editors list them).
+- **Recent files first** before anything is typed (as editors list them). *Done in [0955](0955-recent-files-first-in-go-to-file.md).*
 - **Commands** in the same dialog (a command palette: `>` then a command's name). *Done in [0192](0192-one-page-tabs-and-beside.md).*
 - **Going to a heading** inside a document (`#` then the heading).

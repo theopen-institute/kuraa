@@ -6,7 +6,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 # 0868 · Sealed packs on refs of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md) and [0955](0955-the-sealed-repository-collected-by-what-is-kept.md).
+> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) and [0955](0955-the-sealed-repository-collected-by-what-is-kept.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on

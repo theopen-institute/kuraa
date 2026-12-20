@@ -234,15 +234,15 @@ export class HubNodes {
   /**
    * The servers of this hub's workspaces that a release speaking `release` would no longer sync with, and that will not
    * follow it on their own (0293: the desktop app asks before it updates itself): by the workspace's name, the
-   * server's, and the release it last said it runs.
+   * server's, and the release it last said it runs; and by the server's own key (0953), as Your servers knows it.
    */
-  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
+  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; key?: string; release: string | null }[]> {
     await this.p.opened();
-    const out: { workspace: string; server: string; release: string | null }[] = [];
+    const out: { workspace: string; server: string; key?: string; release: string | null }[] = [];
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
       if (!node || this.p.removed?.(e.id)) continue;
-      for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, release: s.release });
+      for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, ...(s.server ? { key: s.server } : {}), release: s.release });
     }
     return out;
   }

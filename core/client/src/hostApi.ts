@@ -182,7 +182,7 @@ export class HostApi {
     else if (def.reply && !isBytes(def.reply) && !(input as { signal?: AbortSignal } | undefined)?.signal) {
       const key = addressOf(def, (input ?? {}) as { params?: Record<string, string>; query?: unknown });
       const on = this.reading.get(key);
-      // One on its way for long is shared no further (0970): were it never answered, nothing that asks the same would
+      // One on its way for long is shared no further (0985): were it never answered, nothing that asks the same would
       // ever be either (the file list, a workspace's link), until the page was loaded anew. It is asked afresh.
       if (on && Date.now() - on.since < SHARED_FOR_MS) return on.asked.then((r) => structuredClone(r) as CoreReply<D>);
       const asked = this.sent(def, input).finally(() => { if (this.reading.get(key)?.asked === asked) this.reading.delete(key); });
@@ -208,7 +208,7 @@ export class HostApi {
   }
 
   workspace() { return this.call(WORKSPACE.info); }
-  /** How the page's start went, for the host's log (0966): its steps in milliseconds from `origin`, when it began to load. */
+  /** How the page's start went, for the host's log (0981): its steps in milliseconds from `origin`, when it began to load. */
   async started(origin: number, marks: Record<string, number>) { await this.call(WORKSPACE.started, { body: { origin, marks } }); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
   async renameWorkspace(name: string, by: { name: string; email: string }) {

@@ -465,7 +465,7 @@ export class Peers {
       this.holdingClock.again();
       this.elsewhere.again();
       if (b.online && !online) this.node.networkBack();
-      // Online or no longer, as the device's app says (0970): the page's light told as it happens, not at its next asking.
+      // Online or no longer, as the device's app says (0985): the page's light told as it happens, not at its next asking.
       if (b.online !== online) this.statusChanged();
       online = b.online;
     });
@@ -1241,7 +1241,7 @@ export class Peers {
     const removed = (await id.removed()).includes(this.node.myKey);
     return {
       device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null, release: kuraaVersion() },
-      // A device whose app says it has no network (0970: a phone's, in airplane mode) cannot be reached, whatever the
+      // A device whose app says it has no network (0985: a phone's, in airplane mode) cannot be reached, whatever the
       // DHT node has noticed: quiet, it may not for minutes.
       network: this.host.budget.budget().online === false ? { ...this.node.network(), kind: 'unreachable' as const } : this.node.network(),
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },

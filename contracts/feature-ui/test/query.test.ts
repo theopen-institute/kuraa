@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe('the page’s cache', () => {
-  it('asks whatever the browser says of its network: a host on the device answers in airplane mode too (0970)', async () => {
+  it('asks whatever the browser says of its network: a host on the device answers in airplane mode too (0985)', async () => {
     onlineManager.setOnline(false);
     try {
       const answer = await Promise.race([

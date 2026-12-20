@@ -80,7 +80,7 @@ pub(crate) fn start_host(app: &AppHandle, again: bool) -> Result<(), String> {
     if let Some(logs) = code::logs_folder() {
         env.push(("KURAA_LOGS", logs.to_string_lossy().into_owned()));
     }
-    // When the app began (0966), for the host's log of how long its start took: not of a host started again later.
+    // When the app began (0981), for the host's log of how long its start took: not of a host started again later.
     if let (false, Some(began)) = (again, BEGAN.get().filter(|b| **b > 0)) {
         env.push(("KURAA_APP_STARTED", began.to_string()));
     }
@@ -362,7 +362,7 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .devtools(true)
         // The page's console sent to the app's stderr too, where it was started with KURAA_PAGE_CONSOLE (bridge.rs).
         .initialization_script(format!(
-            // (And the page marked as an app's, 0967: what it shows before it is drawn is shown at once.)
+            // (And the page marked as an app's, 0982: what it shows before it is drawn is shown at once.)
             "document.documentElement&&document.documentElement.classList.add('in-app');window.__kuraaPlatform={};window.__kuraaFrame={};window.__kuraaConsole={};\n{}",
             bridge::platform_report(),
             frame,
@@ -602,7 +602,7 @@ fn instance_name(identifier: &str, data: Option<&std::path::Path>) -> String {
     format!("{identifier}.data{hash:016x}")
 }
 
-/// When the app began (0966), in milliseconds: as `run` starts, the first of its own code. Told to its host
+/// When the app began (0981), in milliseconds: as `run` starts, the first of its own code. Told to its host
 /// (KURAA_APP_STARTED), which says in its log how long after it each step of the start came.
 static BEGAN: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
 

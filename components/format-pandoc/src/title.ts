@@ -28,7 +28,7 @@ export const pandocTitle: DocumentTitle = {
   },
 };
 
-/** The title in a header's YAML (without its `---` lines), as shown: null if it has none. Kept by the YAML read (0968). */
+/** The title in a header's YAML (without its `---` lines), as shown: null if it has none. Kept by the YAML read (0983). */
 export const titleOfHeader: (yaml: string) => string | null = remembered(readTitle);
 function readTitle(yaml: string): string | null {
   try {

@@ -17,7 +17,7 @@ const NAMED_BY_CONTENT = new WeakSet<ServerResponse>();
 
 /**
  * How long a file of the web client is kept by the browser: those named by their content for good (Vite's assets/, and
- * the shared modules and chunks, 0966: on this computer too, where each was asked about again at every start), the rest
+ * the shared modules and chunks, 0981: on this computer too, where each was asked about again at every start), the rest
  * asked again.
  */
 function cacheFor(res: ServerResponse, pathname: string): void {

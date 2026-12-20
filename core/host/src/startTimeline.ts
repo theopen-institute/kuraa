@@ -1,4 +1,4 @@
-// How long starting takes, said in the log (0966): the app tells its host when its own process began
+// How long starting takes, said in the log (0981): the app tells its host when its own process began
 // (KURAA_APP_STARTED, the time in milliseconds), the host says how long after that it had read its code and was
 // serving, and the page tells its host how its own start went (WORKSPACE.started), which is said beside it. Nothing
 // is said of a start whose app told no time, or long after the app began (a host started again, a page loaded again).

@@ -144,7 +144,7 @@ describe('StaticFiles', () => {
     const here = await get('/assets/main-abc.js', { 'accept-encoding': 'gzip, br' });
     expect(here.headers.get('content-encoding')).toBeNull();
     expect(await here.text()).toBe(script);
-    // And kept for good there too when named by its content (0966), asked again when not.
+    // And kept for good there too when named by its content (0981), asked again when not.
     expect((await get('/shared/vue.js?v=1a2b3c', { 'accept-encoding': 'gzip, br' })).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     expect((await get('/shared/vue.js')).headers.get('cache-control')).toBe('no-cache');
     expect((await get('/index.html')).headers.get('cache-control')).toBe('no-cache');

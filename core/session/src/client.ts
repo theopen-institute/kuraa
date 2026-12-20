@@ -194,7 +194,7 @@ async function leftIn<D>(database: string, read: (ydoc: Y.Doc) => D): Promise<{ 
   }
 }
 
-/** The longest wait between tries to reach a host on this device (0970). */
+/** The longest wait between tries to reach a host on this device (0985). */
 export const HERE_MOST_MS = 4000;
 
 /** Whether a host's address is this device's own (loopback): an app's host, on a phone or a computer. */
@@ -259,7 +259,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   // The host records name and email for co-author credit; they travel with the connection.
   const params = new URLSearchParams({ name: options.user.name, email: options.user.email, color: options.user.color });
   const provider = new HocuspocusProvider({
-    // A host on this device is tried again every few seconds at the most (0970), not every half minute as one across
+    // A host on this device is tried again every few seconds at the most (0985), not every half minute as one across
     // a network: it is busy or starting again, and back in a moment.
     ...(hostOnThisDevice(options.url) ? { maxDelay: HERE_MOST_MS } : {}),
     url: `${options.url}${options.url.includes('?') ? '&' : '?'}${params}`,

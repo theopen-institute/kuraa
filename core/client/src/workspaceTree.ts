@@ -168,7 +168,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       // A component's word to its client halves (0305; 0298: its part for the person, a device synced): a set's list, the
       // corkboard, a device's marks, shown with no document open too.
       feature: (feature, message) => ctx.featureMessage(feature, message as Json),
-      // A host on this device come to again every few seconds at the most (0970).
+      // A host on this device come to again every few seconds at the most (0985).
     }, hostOnThisDevice(host.baseUrl) ? { mostMs: HERE_MOST_MS } : {}));
   }, { immediate: true });
 

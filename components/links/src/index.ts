@@ -39,7 +39,7 @@ const MAX_BYTES = 4_000_000;
 type DocRead = { carried: Carried | null; headings: Heading[] | null; imported?: Imported | null };
 /**
  * How a document's text is read into a DocRead (readDoc, headingsOf, the header's id, title and import): raised when
- * that changes what a text is read as, so that what was kept of every document before (0968) is read anew.
+ * that changes what a text is read as, so that what was kept of every document before (0983) is read anew.
  */
 const READS = 1;
 /** How long after a reading changed what is kept of the readings is written, so a round of them is written once. */
@@ -146,7 +146,7 @@ export const linksFeature = defineHost({
     let book = new HeadingBook();
     const loaded = ctx.kept('aliases').json().then((saved) => void (book = new HeadingBook(saved)), () => undefined);
     /**
-     * What each document was last read as, by its text (0968), kept on this device: a document whose text is the same
+     * What each document was last read as, by its text (0983), kept on this device: a document whose text is the same
      * is not read again as the host starts, where each was parsed whole at every start for its headings. Not what is
      * known of the workspace (the ids and the book are): only what reading a text gave, so one that no longer fits
      * (the text, its type, how it is read: READS) is read anew.

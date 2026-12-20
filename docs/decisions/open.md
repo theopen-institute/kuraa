@@ -8,30 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-303 not decided and 438 left for later, in 357 records.
-301 not decided and 427 left for later, in 354 records.
-310 not decided and 449 left for later, in 368 records.
+316 not decided and 472 left for later, in 373 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
-- [Formats and files](#formats-and-files): 64
-- [Reading and research](#reading-and-research): 112
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 146
+- [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
-- [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 101
-- [Identity, keys and permissions](#identity-keys-and-permissions): 85
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
-- [Components and the core](#components-and-the-core): 66
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 47
-- [How Kuraa is made](#how-kuraa-is-made): 29
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 110
+- [Sync, history and backups](#sync-history-and-backups): 117
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
+- [Components and the core](#components-and-the-core): 66
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 52
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -1235,18 +1224,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
-### [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) A document's room asked for at once, and a first screen before the page's code has run
-
-*Later* ([Later](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
-
-- The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
-- A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 ### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 *Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
 
 - Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
 - A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a later version may bring other ways to load a picture.
+
+### [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) A document's room asked for at once, and a first screen before the page's code has run
+
+*Later* ([Later](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
+
+- The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
+- A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
 ## Rendering, export and publishing
 
@@ -1734,20 +1724,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Kept across a restart: The fact is known from what a device sent since Kuraa started.
 
-### [0970](0970-a-lost-device-looked-for-in-a-moment.md) A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode
-
-*Not decided* ([Not decided](0970-a-lost-device-looked-for-in-a-moment.md#not-decided)):
-
-- A time limit on what the page asks of its host.
-- Whether libudx's watch of the interfaces says anything on iOS; step 2's word from the app does not wait on it.
-
-*Later* ([Later](0970-a-lost-device-looked-for-in-a-moment.md#later)):
-
-- What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's `slow:` lines read from a real session first.
-- "Connection lost" shown where the host is busy, not gone.
-- A phone on cellular whose only other device is a computer at home has no relay to go through.
-- A room that forks while its devices are apart and moves over when they meet: the document opened again.
-- The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 ### [0966](0966-names-from-other-devices-taken-one-way.md) Names from other devices taken one way everywhere
 
 *Later* ([Later](0966-names-from-other-devices-taken-one-way.md#later)):
@@ -1797,6 +1773,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server and a desktop on one computer, the server with `--public-address localhost` (or this computer's own address): the desktop no longer dials the server at that address, and finds it by the local network or the…
 - A server device, after its copy, keeps the server's own `127.0.0.1` address only while its node runs; once the server's hello names its public address (where the server has one), and after a restart, it holds that…
+
+### [0985](0985-a-lost-device-looked-for-in-a-moment.md) A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode
+
+*Not decided* ([Not decided](0985-a-lost-device-looked-for-in-a-moment.md#not-decided)):
+
+- A time limit on what the page asks of its host.
+- Whether libudx's watch of the interfaces says anything on iOS; step 2's word from the app does not wait on it.
+
+*Later* ([Later](0985-a-lost-device-looked-for-in-a-moment.md#later)):
+
+- What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's `slow:` lines read from a real session first.
+- "Connection lost" shown where the host is busy, not gone.
+- A phone on cellular whose only other device is a computer at home has no relay to go through.
+- A room that forks while its devices are apart and moves over when they meet: the document opened again.
+- The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 
 ## Identity, keys and permissions
 
@@ -2541,17 +2532,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server starting its host again without its members noticing: a new process taking the listening socket from the old before it stops.
 - Downloads of a component's changed files only, not its whole archive.
 
-### [0968](0968-what-links-read-of-each-document-kept-between-starts.md) What Links read of each document kept between starts, and a header's YAML read once
+### [0983](0983-what-links-read-of-each-document-kept-between-starts.md) What Links read of each document kept between starts, and a header's YAML read once
 
-*Not decided* ([Not decided](0968-what-links-read-of-each-document-kept-between-starts.md#not-decided)):
+*Not decided* ([Not decided](0983-what-links-read-of-each-document-kept-between-starts.md#not-decided)):
 
 - Whether a reading kept is ever checked against its text again.
 
-*Later* ([Later](0968-what-links-read-of-each-document-kept-between-starts.md#later)):
+*Later* ([Later](0983-what-links-read-of-each-document-kept-between-starts.md#later)):
 
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
-- Measured on an iPhone, by 0966's lines and the host's `slow:` lines.
+- Measured on an iPhone, by 0981's lines and the host's `slow:` lines.
 
 ## The desktop and phone apps
 
@@ -2699,35 +2690,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
 
-### [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
-
-*Not decided* ([Not decided](0966-a-start-timed-and-the-iphones-host-started-first.md#not-decided)):
-
-- Whether the page keeps its last file list and tabs to draw before the host answers.
-
-*Later* ([Later](0966-a-start-timed-and-the-iphones-host-started-first.md#later)):
-
-- Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
-- The work that starts beside the first screen held back until it is answered: your settings' workspace, the other workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s).
-- What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
-- The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
-- The text's place kept as the editor takes the preview's place.
-
-### [0969](0969-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
-
-*Not decided* ([Not decided](0969-back-from-the-background-without-a-wait.md#not-decided)):
-
-- What a second host does where the first had not ended in ten seconds: it may find the app's port still held and serve at another, where the page has kept nothing.
-- Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
-
-*Later* ([Later](0969-back-from-the-background-without-a-wait.md#later)):
-
-- A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off; one put off is done on coming back whatever the data budget says.
-- Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
-- Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
-- The render page looked at on coming back, as the app's page is.
-- The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
-- `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
 ### [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) A browser opened by a code good once, and phones' photos kept without where they were taken
 
 *Later* ([Later](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md#later)):
@@ -2735,6 +2697,38 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The code handed to the browser without a command line: An account watching the processes as the browser starts can still trade the code first (above).
 - Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only what the file says is a detail, and free space, is blanked.
 - TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be added; until then it is left out.
+
+### [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
+
+*Not decided* ([Not decided](0981-a-start-timed-and-the-iphones-host-started-first.md#not-decided)):
+
+- Whether the page keeps its last file list and tabs to draw before the host answers.
+
+*Later* ([Later](0981-a-start-timed-and-the-iphones-host-started-first.md#later)):
+
+- Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
+- The work that starts beside the first screen held back until it is answered: your settings' workspace, the other workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s).
+- What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
+- The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
+- The text's place kept as the editor takes the preview's place.
+
+### [0984](0984-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+
+*Not decided* ([Not decided](0984-back-from-the-background-without-a-wait.md#not-decided)):
+
+- What a second host does where the first had not ended in ten seconds: it may find the app's port still held and serve at another, where the page has kept nothing.
+- Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
+
+*Later* ([Later](0984-back-from-the-background-without-a-wait.md#later)):
+
+- A leave on a network that does not answer at all, which the four seconds are for, did not come up while it was tried: the first ordinary use says.
+- The slow DHT said once, not once for each workspace that shares the node.
+- A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off; one put off is done on coming back whatever the data budget says.
+- Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
+- Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
+- The render page looked at on coming back, as the app's page is.
+- The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
+- `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
 
 ## How Kuraa is made
 

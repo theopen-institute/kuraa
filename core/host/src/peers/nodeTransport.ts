@@ -64,9 +64,9 @@ export interface TransportContext {
   logUnlessClosing(e: Error): void;
 }
 
-/** How long after the network changed under this device its workspace is looked up (0970): changes come in bursts. */
+/** How long after the network changed under this device its workspace is looked up (0985): changes come in bursts. */
 const NETWORK_SOON_MS = 1000;
-/** How long after a device that was here went (0970): time for the same loss to be seen by both, and not at one moment. */
+/** How long after a device that was here went (0985): time for the same loss to be seen by both, and not at one moment. */
 const LOST_SOON_MS = 2000;
 
 export class NodeTransport {
@@ -377,7 +377,7 @@ export class NodeTransport {
       const was = reachable;
       reachable = net.online !== false;
       if (reachable && !was) this.networkBack();
-      // Whether the network can be reached changed (0970): said, for the page's light to follow it as it happens.
+      // Whether the network can be reached changed (0985): said, for the page's light to follow it as it happens.
       if (reachable !== was) this.onReachable?.();
       const now = this.net.relayOffered + String(this.net.relayPublic);
       if (now === relaySaid) return;
@@ -478,7 +478,7 @@ export class NodeTransport {
     this.reaching.lookAgain();
   }
 
-  /** Told when the DHT can be reached again, or no longer (0970). */
+  /** Told when the DHT can be reached again, or no longer (0985). */
   onReachable: (() => void) | null = null;
 
   /**
@@ -492,7 +492,7 @@ export class NodeTransport {
   }
 
   /**
-   * The network changed under this device (0970: the DHT node's interfaces, or the app's word, a phone gone from Wi-Fi
+   * The network changed under this device (0985: the DHT node's interfaces, or the app's word, a phone gone from Wi-Fi
    * to cellular or from one Wi-Fi to another): said on the LAN it is on now, and its workspace looked up in a moment,
    * once for however many changes come together. Before, the schedule from its start: fifteen seconds at the least.
    */
@@ -502,7 +502,7 @@ export class NodeTransport {
     this.reaching.lookSoon(this.soon(NETWORK_SOON_MS));
   }
 
-  /** A device that was here went (0970): the workspace looked up in a moment, not at the schedule's first wait. */
+  /** A device that was here went (0985): the workspace looked up in a moment, not at the schedule's first wait. */
   lookSoon(): void {
     if (this.ctx.closing() || this.ctx.suspended()) return this.reaching.lookAgain();
     this.reaching.lookSoon(this.soon(LOST_SOON_MS));

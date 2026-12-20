@@ -30,7 +30,7 @@
         'Update this browser, or open this page in another.',
       ];
 
-  // In place of what the page shows until it is drawn (0967), which it never will be.
+  // In place of what the page shows until it is drawn (0982), which it never will be.
   var starting = document.querySelector('.starting');
   if (starting && starting.parentNode) starting.parentNode.removeChild(starting);
 

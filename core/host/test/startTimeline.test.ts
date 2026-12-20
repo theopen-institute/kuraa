@@ -1,4 +1,4 @@
-// How a start is said in the log (0966): only while it is the app's start, and the page's steps in their order.
+// How a start is said in the log (0981): only while it is the app's start, and the page's steps in their order.
 import { afterEach, describe, expect, it } from 'vitest';
 import { appBegan, pageStartLine, sinceAppBegan, startLine } from '../src/startTimeline.js';
 

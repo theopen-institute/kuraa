@@ -3,13 +3,13 @@ status: in progress
 area: components
 changes: [0182]
 ---
-# 0968 · What Links read of each document kept between starts, and a header's YAML read once
+# 0983 · What Links read of each document kept between starts, and a header's YAML read once
 
 > Changes [0182](0182-links-between-documents.md), whose host half read every document anew as it started. Goes on
 > from [0917](0917-the-other-workspaces-ready-as-they-open.md)'s *Later*: the shown workspace's first page requests,
 > 5–7.5 s on the phone.
 
-**Status: asked for by the owner (2026-12-20), going on from 0966 with no device at hand; steps 1–2 built, measured on
+**Status: asked for by the owner (2026-12-20), going on from 0981 with no device at hand; steps 1–2 built, measured on
 a Mac, not on an iPhone.**
 
 ## Where it stood
@@ -49,4 +49,4 @@ YAML and the outside links' own.
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once
   at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
-- Measured on an iPhone, by 0966's lines and the host's `slow:` lines.
+- Measured on an iPhone, by 0981's lines and the host's `slow:` lines.

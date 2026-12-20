@@ -5,7 +5,7 @@ area: apps
 # 0399 · The iOS app on Tauri
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0966](0966-a-start-timed-and-the-iphones-host-started-first.md).
+> Changed by [0981](0981-a-start-timed-and-the-iphones-host-started-first.md).
 <!-- /made -->
 
 > Settles what [0275](0275-kuraa-on-ios-a-first-app.md) left open (a Swift shell for now, or the Tauri crate's

@@ -1,4 +1,4 @@
-// How the page's start went, told to its host once (0966), which says it in its log beside its own start: when the
+// How the page's start went, told to its host once (0981), which says it in its log beside its own start: when the
 // page's code had run, when it was drawn, when its files, its document's text and its editor showed. Each step is a
 // mark of the browser's own (`performance.mark('kuraa:start:<step>')`), which any part of the page makes as it gets
 // there, a component's too, with nothing of the app's to import; the first mark of a name is the one told.

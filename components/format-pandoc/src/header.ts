@@ -27,7 +27,7 @@ function fieldsOf(yaml: string): Record<string, unknown> | null {
   }
 }
 /**
- * The same, kept by the YAML read (0968): as a host starts, the files' list, the links, the details and the
+ * The same, kept by the YAML read (0983): as a host starts, the files' list, the links, the details and the
  * workspace's index each read every document's header, and reading YAML is most of what that costs.
  */
 const fieldsRead = remembered(fieldsOf);

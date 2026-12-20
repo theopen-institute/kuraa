@@ -140,7 +140,7 @@ export const WORKSPACE = {
   /** The workspace renamed for everyone (0061): committed, and synced to every device. */
   rename: coreRoute({ method: 'PATCH', path: '/api/workspace/name', body: wire<{ name: string; by: Asker }>(), reply: wire<{ name: string }>() }),
   /**
-   * How the page's start went, for the host's log (0966): its steps in milliseconds from when it began to load
+   * How the page's start went, for the host's log (0981): its steps in milliseconds from when it began to load
    * (`origin`, a time in milliseconds), told once a page, when its first document is ready or it has waited long enough.
    */
   started: coreRoute({ method: 'POST', path: '/api/workspace/started', body: wire<{ origin: number; marks: Record<string, number> }>(), reply: wire<{ ok: true }>() }),

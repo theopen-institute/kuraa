@@ -29,7 +29,7 @@ class KuraaPlugin: Plugin {
   /** The render page (0300), a web view of the plugin's own under Tauri's. */
   private var renders: WKWebView?
   private let rendersDelegate = RenderPageDelegate()
-  /** The render page to load once the app's own page has (0966), and what watches for that. */
+  /** The render page to load once the app's own page has (0981), and what watches for that. */
   private var rendersDue: URL?
   private var rendersWaiting: NSKeyValueObservation?
   /** How long the render page waits for the app's own page to load, at most, in seconds. */
@@ -73,7 +73,7 @@ class KuraaPlugin: Plugin {
       // Told to the host (0401), which lets go of what it can make again: iOS ends an app that keeps too much.
       MainActor.assumeIsolated { KuraaHost.shared.memoryShort() }
     })
-    // The host started now (0966), as the app begins, so that it reads its code and opens its workspaces while
+    // The host started now (0981), as the app begins, so that it reads its code and opens its workspaces while
     // UIKit and the web view start, in place of after them (load(webview:) started it, and still does where this did
     // not). What it says before the web view is there is kept for it (KuraaHost.onSaid). Not when launched to measure
     // (KURAA_BENCH), which asks the running app to keep the screen on.
@@ -86,7 +86,7 @@ class KuraaPlugin: Plugin {
   @objc override func load(webview: WKWebView) {
     view = webview
     appLog.info("web view made, \(KuraaHost.sinceAppBegan) ms after the app began")
-    // The launch screen's colour under it until its first page is drawn (0966), in place of a web view's white.
+    // The launch screen's colour under it until its first page is drawn (0981), in place of a web view's white.
     if let colour = UIColor(named: "LaunchBackground") {
       webview.isOpaque = false
       webview.backgroundColor = colour
@@ -161,7 +161,7 @@ class KuraaPlugin: Plugin {
     guard let view, let page else { return }
     looks += 1
     awayS = away
-    // Loading as the app comes back (0969): what iOS began as it ended the page's process while the app was away, with
+    // Loading as the app comes back (0984): what iOS began as it ended the page's process while the app was away, with
     // the host frozen. It may never end, or end with nothing, and nothing looked at it again: the window stayed as it
     // was until the app was quit. Waited for a while, then looked at as any page is; loaded anew where it goes on.
     guard !view.isLoading else {
@@ -178,7 +178,7 @@ class KuraaPlugin: Plugin {
   private var awayS: TimeInterval = 0
   /** How many times the page was looked at on coming back: a look that waits is given up at the next. */
   private var looks = 0
-  /** How long a page loading as the app comes back is waited for before it is loaded anew (0969). */
+  /** How long a page loading as the app comes back is waited for before it is loaded anew (0984). */
   private static let loadingWaitS: TimeInterval = 8
 
   private func lookOnceLoaded(_ view: WKWebView, page: URL, look: Int, since: TimeInterval) {
@@ -208,7 +208,7 @@ class KuraaPlugin: Plugin {
     // may have died without a word; the page would otherwise wait out its tries, saying it is offline meanwhile.
     view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('kuraa:back', { detail: { awayMs: \(Int(awayS * 1000)) } }))", completionHandler: nil)
     // Drawn: something to see or press in the app's root (the tester's blank window had not even the sidebar's button).
-    // (Not what the page shows before it is drawn, 0967: its "Starting Kuraa…".)
+    // (Not what the page shows before it is drawn, 0982: its "Starting Kuraa…".)
     let drawnScript = "(() => { const r = document.getElementById('root'); return !!r && !r.querySelector('.starting') && (r.innerText.trim().length > 0 || !!r.querySelector('button')) })()"
     view.evaluateJavaScript(drawnScript) { [weak self] drawn, error in
       guard let self, let view = self.view, self.page == page, !view.isLoading else { return }
@@ -257,7 +257,7 @@ class KuraaPlugin: Plugin {
   }
 
   /**
-   * The render page once the app's own page has loaded (0966), or after a while: a second web view and its process
+   * The render page once the app's own page has loaded (0981), or after a while: a second web view and its process
    * started beside the first took from it as the app started, and nothing renders before there is a page to ask.
    */
   private func showRenderPageLater(_ url: URL, beside view: WKWebView) {

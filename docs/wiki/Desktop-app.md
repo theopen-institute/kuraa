@@ -33,7 +33,7 @@ Never move a key file aside for it, which would make the computer a new device t
 0644 cannot say so, and call such a key file damaged: leave it, and let them find their update as usual. `--no-open`
 builds it only.
 
-**How long a start took** is in the host's log ([0966](../decisions/0966-a-start-timed-and-the-iphones-host-started-first.md)):
+**How long a start took** is in the host's log ([0981](../decisions/0981-a-start-timed-and-the-iphones-host-started-first.md)):
 lines beginning `start:` say how long after the app began the host's code had been read, its hub was serving and its
 first workspace had opened, and one line says the page's own steps (its code run, drawn, the files shown, the
 document's text shown, the editor ready), each from the page beginning to load. On the iPhone they are in the host's

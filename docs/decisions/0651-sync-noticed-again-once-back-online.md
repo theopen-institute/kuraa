@@ -6,7 +6,7 @@ changes: [0391]
 # 0651 · Back online, sync is reached at once and its warnings taken away
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0970](0970-a-lost-device-looked-for-in-a-moment.md).
+> Changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md).
 <!-- /made -->
 
 > Changes [0391](0391-the-platform-for-the-host.md)'s sync notice (said and forgotten): taken away once the trouble

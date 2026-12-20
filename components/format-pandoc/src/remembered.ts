@@ -1,4 +1,4 @@
-// What reading a text gave, kept by the text (0968): for a reading that depends on its text alone and is asked for
+// What reading a text gave, kept by the text (0983): for a reading that depends on its text alone and is asked for
 // again and again with the same one (a header's YAML, read by everything that looks at every document as a host
 // starts). The most kept at once is bounded, the oldest let go of first; what is kept is handed out as it is, so a
 // reading whose result could be changed by who gets it hands out copies.

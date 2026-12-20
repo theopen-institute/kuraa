@@ -340,7 +340,7 @@ final class DeviceWatch {
       self?.changed()
     }
     monitor.pathUpdateHandler = { [weak self] p in
-      // What it goes through now (0970): Wi-Fi to cellular, or one Wi-Fi to another, online all the while, changes none
+      // What it goes through now (0985): Wi-Fi to cellular, or one Wi-Fi to another, online all the while, changes none
       // of the facts, and the host's connections to the other devices are on the network that went.
       let through = p.status == .satisfied
         ? p.availableInterfaces.map { "\($0.type):\($0.name)" }.joined(separator: ",") + "|" + p.gateways.map { "\($0)" }.joined(separator: ",")
@@ -384,7 +384,7 @@ final class DeviceWatch {
     return token
   }
 
-  /** Be told each time the network the device is on changes while it stays online (0970), while the token is kept. */
+  /** Be told each time the network the device is on changes while it stays online (0985), while the token is kept. */
   func onPathChange(_ fn: @escaping () -> Void) -> Token {
     let token = Token { [weak self] id in DispatchQueue.main.async { self?.pathListeners[id] = nil } }
     pathListeners[token.id] = fn

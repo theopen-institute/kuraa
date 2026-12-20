@@ -175,7 +175,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
    */
   let syncing = 0;
   async function syncNow() {
-    // One under way is left to it, but not for ever (0970): one never answered kept every later sync from starting.
+    // One under way is left to it, but not for ever (0985): one never answered kept every later sync from starting.
     const began = Date.now();
     if (syncing && began - syncing < SYNC_LEFT_MS) return;
     syncing = began;

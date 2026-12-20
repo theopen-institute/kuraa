@@ -69,7 +69,7 @@ describe('devices of one workspace', () => {
     expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
   });
 
-  it('say the network cannot be reached as soon as the device’s app says it is offline, and tell the page then (0970)', async () => {
+  it('say the network cannot be reached as soon as the device’s app says it is offline, and tell the page then (0985)', async () => {
     const { a } = await pair();
     const peers = a.host.peers!;
     expect((await peers.status()).network.kind).not.toBe('unreachable');

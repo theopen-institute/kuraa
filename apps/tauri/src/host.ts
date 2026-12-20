@@ -116,7 +116,7 @@ function tell(message: object): void {
 const logFile = keepConsole({ file: join(process.env.KURAA_LOGS || join(DATA, 'logs'), 'kuraa.log') });
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
-// How its start went (0966): when the app began, as it says, and how long after the host's code had been read.
+// How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
 appBegan(process.env.KURAA_APP_STARTED);
 {
   const read = startLine('the host’s code read');

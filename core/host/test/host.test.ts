@@ -834,7 +834,7 @@ describe('personal backups: a git server each save is pushed to, and work is fet
       expect((await call(own, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'notes.md', content: '# Notes\n' }) })).status).toBe(201);
       await until(() => there().startsWith('Create notes.md'), 10_000, 'the save pushed');
 
-      // The app away (a phone's, in the background: 0969): a save is pushed nowhere until it is back, then a moment later.
+      // The app away (a phone's, in the background: 0984): a save is pushed nowhere until it is back, then a moment later.
       own.host.backups!.away();
       expect((await call(own, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'away.md', content: '# Away\n' }) })).status).toBe(201);
       await new Promise((r) => setTimeout(r, 1200));

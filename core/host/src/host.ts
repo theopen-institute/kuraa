@@ -748,7 +748,7 @@ export class Host implements HostPorts, HostServed {
         if (!b.online || b.data === 'save') return null;
         return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
       };
-      // Put off while the app is away (0969).
+      // Put off while the app is away (0984).
       const syncAll = () => backups.syncDue().catch(() => undefined);
       const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
       this.onlineClock = clock;
@@ -846,7 +846,7 @@ export class Host implements HostPorts, HostServed {
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
     await this.serial((turn) => this.following.ensureFormat(turn));
-    // Each written only where it is not so already (0967): a setting written has the repository opened again and its
+    // Each written only where it is not so already (0982): a setting written has the repository opened again and its
     // memory collected, at every start, in every workspace, for what the first start wrote.
     const settle = async (key: string, value: string) => {
       if ((await this.git.setting(key)) !== value) await this.git.setSetting(key, value);

@@ -6,7 +6,7 @@ changes: [0028, 0038]
 # 0071 · What a review of the network found, and what changed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0804](0804-git-audited.md), [0897](0897-commits-point-into-the-policys-log.md), [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) and [0970](0970-a-lost-device-looked-for-in-a-moment.md).
+> Changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0804](0804-git-audited.md), [0897](0897-commits-point-into-the-policys-log.md), [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) and [0985](0985-a-lost-device-looked-for-in-a-moment.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* attestations are no longer records.

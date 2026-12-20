@@ -764,7 +764,7 @@ export class Hub implements HubServed, HubParts {
    */
   async suspend(): Promise<void> {
     this.away = true;
-    // No sync with a backup begun from now (0969): the save below would start a push a few seconds on, as the app is frozen.
+    // No sync with a backup begun from now (0984): the save below would start a push a few seconds on, as the app is frozen.
     for (const h of this.hosts.values()) h.host.backups?.away();
     const began = Date.now();
     let saved = 0;
@@ -785,7 +785,7 @@ export class Hub implements HubServed, HubParts {
       this.log(`going away: everything saved in ${saved - began} ms, the devices let go of in ${Date.now() - saved} ms`);
     })();
     this.suspending = suspending;
-    // Everything saved is waited for, however long. The devices let go of, only so long (0969): the DHT is told this
+    // Everything saved is waited for, however long. The devices let go of, only so long (0984): the DHT is told this
     // device is leaving, which waits on answers that may not come (10 s and more, read on an iPhone), and a phone's
     // system stops an app that has not said it is done, in the middle of it. Coming back still waits for all of it.
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -796,7 +796,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * The network changed under the device, as its app says (0970): each workspace's devices looked up in a moment
+   * The network changed under the device, as its app says (0985): each workspace's devices looked up in a moment
    * (PeerNode.networkChanged), not at the schedule's first wait.
    */
   networkChanged(): void {
@@ -812,7 +812,7 @@ export class Hub implements HubServed, HubParts {
   /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
   async resume(o: { round?: boolean } = {}): Promise<void> {
     this.away = false;
-    // What was put off for the backups (0969); a round in the background syncs with them itself, and goes away again.
+    // What was put off for the backups (0984); a round in the background syncs with them itself, and goes away again.
     if (!o.round) for (const h of this.hosts.values()) h.host.backups?.back();
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.
@@ -915,7 +915,7 @@ export class Hub implements HubServed, HubParts {
   private get shownFile(): string {
     return join(dirname(this.registry), '.kuraa-shown-workspace');
   }
-  /** Whether the first workspace's opening has been said in the start's timeline (0966). */
+  /** Whether the first workspace's opening has been said in the start's timeline (0981). */
   private firstOpenSaid = false;
   /** The workspace a page showed last (its file list asked for), as written in shownFile. */
   private shownLast: string | null = null;
@@ -1071,7 +1071,7 @@ export class Hub implements HubServed, HubParts {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
-      // The first to open as the app starts (0741: the one shown), in its start's timeline (0966).
+      // The first to open as the app starts (0741: the one shown), in its start's timeline (0981).
       if (!this.firstOpenSaid) {
         this.firstOpenSaid = true;
         const first = startLine('the first workspace open');

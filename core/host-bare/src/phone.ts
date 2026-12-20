@@ -63,7 +63,7 @@ const logFile = keepConsole({
   ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
 });
 
-// How its start went (0966): when the app began, as it says, and how long after the host's code had been read.
+// How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
 appBegan(env.KURAA_APP_STARTED);
 {
   const read = startLine('the host’s code read');
@@ -88,7 +88,7 @@ function heard(o: unknown): void {
   if (!entry) return void early.push(o);
   if (o && typeof o === 'object' && 'device' in o) entry.budget.setFacts((o as { device: unknown }).device);
   else if (o && typeof o === 'object' && 'memory' in o) entry.memory.short((o as { memory: unknown }).memory);
-  // The network changed under the phone (0970: Wi-Fi to cellular, one Wi-Fi to another), online all the while.
+  // The network changed under the phone (0985: Wi-Fi to cellular, one Wi-Fi to another), online all the while.
   else if (o && typeof o === 'object' && 'network' in o) for (const h of entry.device.all()) h.hub.networkChanged();
   else entry.platform.answered(o);
 }
@@ -225,7 +225,7 @@ async function main(): Promise<void> {
   entry = made;
   for (const o of early.splice(0)) heard(o);
   const { device } = made;
-  // Listened for from before the host has started (0969), not once it has: an app left in its first seconds was not
+  // Listened for from before the host has started (0984), not once it has: an app left in its first seconds was not
   // heard, so nothing was let go of and the app never told it could be stopped. The start is finished first (the app
   // told only then, so the system leaves it the time), then saved and let go of as ever, unless it is back by then.
   const starting = device.ensure();

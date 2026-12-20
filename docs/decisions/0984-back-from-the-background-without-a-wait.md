@@ -3,7 +3,7 @@ status: in progress
 area: apps
 changes: [0717, 0943, 0804, 0327]
 ---
-# 0969 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+# 0984 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
 > Changes [0717](0717-the-phones-bar-keyboard-and-page.md) (the page looked at on coming back),
 > [0943](0943-the-page-reconnects-as-it-comes-back.md) (every return taken as a long one),
@@ -11,8 +11,8 @@ changes: [0717, 0943, 0804, 0327]
 > [0327](0327-a-phone-syncs-in-the-background.md) (what the host does as the app leaves).
 
 **Status: asked for by the owner (2026-12-20), who finds coming back to the iPhone app inconsistent, slow, and often
-ending in a force quit. Steps 1–5 built; tried by tests on a Mac and by building the app, not in the Simulator nor on
-an iPhone.**
+ending in a force quit. Steps 1–6 built; tried by tests on a Mac, in the Simulator (away 4 s and 41 s) and on the owner's
+iPhone, whose log gave step 6.**
 
 ## Where it stood
 
@@ -51,6 +51,18 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 5. **The host listens for the app leaving from before it starts**: it finishes starting, then saves and lets its
    devices go, and tells the app only then; back before that, it stays as it is. An app that goes away while its host
    is being started again has the new one told. *Built.*
+6. **Going away waits four seconds at most for the devices to be let go of, once everything is saved**
+   (`LET_GO_MS`). Read on the owner's iPhone (2026-12-20): saving took 13–450 ms, and letting go of the DHT 5–10 s
+   with six workspaces, most of it Hyperswarm telling the DHT it is leaving ("Unannouncing discovery"), which waits
+   on answers that may not come. Where it had not ended in the system's time (26 s: "the system ended the background
+   time before the host had saved") the app was stopped in the middle of it, and on coming back nothing listened at
+   the host's address: the host started again and the page loaded anew, some 4 s. Of 191 times it went away in the
+   17 days before, 158 took over a second and 10 over ten. Saving is still waited for, however long; the letting go
+   goes on after the app is told, and coming back still waits for it before it reaches the devices again. With it,
+   coming back after 6 s, 16 s, 42 s, 60 s and 5 min found the host answering at once. Each part of going away that
+   is slow is said in the log (saving, by workspace; the DHT, with the stage it waited longest for), and a return
+   that lands inside it; the watch of the host's thread says nothing while the app is stopped, which it took for the
+   thread held. *Built.*
 
 ## Not decided
 
@@ -60,6 +72,9 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 
 ## Later
 
+- A leave on a network that does not answer at all, which the four seconds are for, did not come up while it was
+  tried: the first ordinary use says.
+- The slow DHT said once, not once for each workspace that shares the node.
 - A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off;
   one put off is done on coming back whatever the data budget says.
 

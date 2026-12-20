@@ -5,7 +5,7 @@ area: editor
 # 0182 · Links between documents
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0250](0250-a-link-shown-beside-the-cursor.md) and [0968](0968-what-links-read-of-each-document-kept-between-starts.md).
+> Changed by [0250](0250-a-link-shown-beside-the-cursor.md) and [0983](0983-what-links-read-of-each-document-kept-between-starts.md).
 <!-- /made -->
 
 *Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* the id is `kuraa-document-id`, one of Kuraa's own fields; `document-id`, as below, is still read where a header has no `kuraa-document-id`, and is replaced whenever the id is written.

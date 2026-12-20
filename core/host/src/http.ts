@@ -206,7 +206,7 @@ const workspaceRoutes: Route[] = [
     return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
   }),
 
-  // How the page's start went (0966), said in the log beside the host's own.
+  // How the page's start went (0981), said in the log beside the host's own.
   served(WORKSPACE.started, async ({ host, body: read }) => {
     const b = await read(body({ origin: z.number(), marks: z.record(z.string().max(24), z.number()) }));
     host.log(pageStartLine(b.marks, b.origin));

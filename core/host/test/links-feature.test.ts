@@ -61,7 +61,7 @@ describe('Links: ids', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  // 0968: what each document was read as is kept on the device, and a host started again reads only what changed.
+  // 0983: what each document was read as is kept on the device, and a host started again reads only what changed.
   it('keeps what it read of each document between starts, and reads one changed meanwhile anew', async () => {
     writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\n# Rain\n\nRain.\n');
     git(dir, 'commit', '-qam', 'A heading');

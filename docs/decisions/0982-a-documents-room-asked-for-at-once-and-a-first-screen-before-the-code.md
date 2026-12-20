@@ -3,14 +3,14 @@ status: in progress
 area: interface
 changes: [0341, 0910]
 ---
-# 0967 · A document's room asked for at once, and a first screen before the page's code has run
+# 0982 · A document's room asked for at once, and a first screen before the page's code has run
 
 > Changes [0341](0341-a-release-commit-checked-for-its-version.md), step 7, whose wait for the host to say which
 > features are on before a document opens held back the asking for its room and text too; and
 > [0910](0910-the-first-screen-loads-less.md), whose page showed nothing until its code had run. Follows
-> [0966](0966-a-start-timed-and-the-iphones-host-started-first.md), whose review found these.
+> [0981](0981-a-start-timed-and-the-iphones-host-started-first.md), whose review found these.
 
-**Status: asked for by the owner (2026-12-20), going on from 0966 with no device at hand; steps 1–3 built, checked by
+**Status: asked for by the owner (2026-12-20), going on from 0981 with no device at hand; steps 1–3 built, checked by
 the browser tests, none measured on an iPhone.**
 
 ## What is decided

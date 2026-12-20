@@ -47,7 +47,7 @@ final class KuraaHost {
   private var signerFds: [Int32] = []
   /** The device's facts told the host as they change (0389, step 3), while this is kept. */
   private var deviceWatching: DeviceWatch.Token?
-  /** The network's changes told the host (0970), while this is kept. */
+  /** The network's changes told the host (0985), while this is kept. */
   private var pathWatching: DeviceWatch.Token?
   /** Where the host serves its page, once it says (asked again on coming back). */
   private var served: URL?
@@ -77,9 +77,9 @@ final class KuraaHost {
 
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
-  /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0969). */
+  /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0984). */
   private static let backWaitS: TimeInterval = 10
-  /** How long a host told to end is waited for before a new one is started (0969). */
+  /** How long a host told to end is waited for before a new one is started (0984). */
   private static let endWaitS: TimeInterval = 10
   /** When the app went to the background, while it is there. */
   private var wentAway: Date?
@@ -111,7 +111,7 @@ final class KuraaHost {
   nonisolated static var sinceAppBegan: Int64 { Int64(Date().timeIntervalSince1970 * 1000) - appBegan }
 
   /**
-   * When the app's process began (0966), in milliseconds since 1970, as the system kept it: before any of the app's
+   * When the app's process began (0981), in milliseconds since 1970, as the system kept it: before any of the app's
    * code ran, so what loading the app itself took is counted. 0 where the system does not say.
    */
   nonisolated static let appBegan: Int64 = {
@@ -170,7 +170,7 @@ final class KuraaHost {
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
         // What the app offers its host of the platform (0391): the host takes those its side has, and asks them here.
         "KURAA_PLATFORM=\(PlatformServices.reportJson)",
-        // When the app began (0966): the host says in its log how long after it each step of its start came.
+        // When the app began (0981): the host says in its log how long after it each step of its start came.
         "KURAA_APP_STARTED=\(Self.appBegan)",
       ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
         + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
@@ -205,7 +205,7 @@ final class KuraaHost {
    * Memory short (0401): the system's warning to the host, a JSON line on Bare's channel, `{ "memory": "critical" }`
    * (iOS says it once, as it is about to end apps that keep too much).
    */
-  /** The network changed under the phone, online all the while (0970): the host told, `{ "network": "changed" }`. */
+  /** The network changed under the phone, online all the while (0985): the host told, `{ "network": "changed" }`. */
   private func networkChanged() {
     appLog.info("the network changed: the host told")
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["network": "changed"]) else { return }
@@ -451,7 +451,7 @@ final class KuraaHost {
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
     inBackground = false
-    // How long the app was away (0969), by the clock: the page keeps its connections after a moment away.
+    // How long the app was away (0984), by the clock: the page keeps its connections after a moment away.
     // Never seen to leave (started by the system for a round in the background, its page loaded then): long.
     let away = wentAway.map { max(0, Date().timeIntervalSince($0)) } ?? Self.longAwayS
     wentAway = nil
@@ -473,7 +473,7 @@ final class KuraaHost {
     backs = was
     let began = ProcessInfo.processInfo.systemUptime
     Task {
-      // A host that says nothing is not taken for one that is gone (0969): back from a long time away it reaches its
+      // A host that says nothing is not taken for one that is gone (0984): back from a long time away it reaches its
       // devices again and does what came due meanwhile, on a thread that may answer nothing for seconds. Started
       // again only where nothing listens at its address (iOS took the socket), or it has said nothing for backWaitS.
       var told = false
@@ -528,7 +528,7 @@ final class KuraaHost {
     served = nil
     ipc?.close()
     worklet.terminate()
-    // Waited for, but not for ever (0969): a thread of its own held in a call that does not end (a fetch whose
+    // Waited for, but not for ever (0984): a thread of its own held in a call that does not end (a fetch whose
     // connection died with the app frozen) kept the app with no host at all until it was quit.
     let ended = Ended()
     let fds = signerFds
@@ -548,7 +548,7 @@ final class KuraaHost {
     self.ipc = nil
     closeSigner()
     start()
-    // To the background while it ended (0969): the new one told, as the one before was.
+    // To the background while it ended (0984): the new one told, as the one before was.
     if inBackground, self.worklet != nil, !readingHolds {
       suspended = false
       suspendHost()

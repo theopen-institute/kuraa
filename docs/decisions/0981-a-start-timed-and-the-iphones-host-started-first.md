@@ -3,7 +3,7 @@ status: in progress
 area: apps
 changes: [0399, 0911]
 ---
-# 0966 · A start timed in the log, and the iPhone's host started as the app begins
+# 0981 · A start timed in the log, and the iPhone's host started as the app begins
 
 > Changes [0399](0399-the-ios-app-on-tauri.md), whose plugin started the host once Tauri's web view was there and
 > loaded the render page beside the app's own, and [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md),
@@ -50,7 +50,7 @@ start.
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
 - The document's text asked for at once: it waits for the file list (its type) and for the host to say which features
-  are on, or 3 s, before it is asked for at all. *Done in [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, but for the wait for the file list.
+  are on, or 3 s, before it is asked for at all. *Done in [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, but for the wait for the file list.
 - The work that starts beside the first screen held back until it is answered: your settings' workspace, the other
   workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s). On the Mac the first
   screen's readings of details, templates, word counts and sets take 1–3 s at every start.
@@ -58,5 +58,5 @@ start.
   details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old
   versions, off the main thread; a compile cache for the host's code.
-- The page before its code has run: its HTML is empty, so it is blank in the system's colours until then. *Done in [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, in the system's colours.
+- The page before its code has run: its HTML is empty, so it is blank in the system's colours until then. *Done in [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, in the system's colours.
 - The text's place kept as the editor takes the preview's place.

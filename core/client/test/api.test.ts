@@ -65,7 +65,7 @@ describe('a reading asked again while on its way', () => {
     expect(asked.filter((x) => x === 'GET http://host.example/api/workspace')).toHaveLength(4);
   });
 
-  it('is shared no further once it has been on its way for long: one never answered holds nothing up (0970)', async () => {
+  it('is shared no further once it has been on its way for long: one never answered holds nothing up (0985)', async () => {
     vi.useFakeTimers();
     try {
       let n = 0;

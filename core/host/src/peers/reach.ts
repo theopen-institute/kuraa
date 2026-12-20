@@ -161,7 +161,7 @@ export class Reaching {
 
   /**
    * Look the workspace up in a moment (`ms`, and up to a half more at random), then on the schedule from its start
-   * (0970): a device that was just here went, or the network changed under this one. The schedule's first wait is for
+   * (0985): a device that was just here went, or the network changed under this one. The schedule's first wait is for
    * a device that may be gone for long; one lost while both are in use is most often back at once, on another network
    * or after a moment's gap. Asked again before it is due, it waits no longer than it did.
    */

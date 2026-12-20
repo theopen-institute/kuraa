@@ -929,7 +929,7 @@ const peerRoutes: Route[] = [
     return workspaceHealth({
       dir: host.dir,
       repo: host.git,
-      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), reread: () => rereadNamed(id) } : null,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), reread: () => rereadNamed(id), apart: () => peers.apart() } : null,
       facts: host.device.pastVersions,
       fetched: host.pastVersions.fetched,
     });

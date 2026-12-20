@@ -9,6 +9,7 @@ import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import type { MemberRecord, RecordKind } from './peers/records.js';
 import type { SettledRecords } from './peers/policyOrder.js';
+import type { ApartDevice } from './peers/peers.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
 import { pastVersionsHealth, type PastVersionsFacts, type PastVersionsHealth } from './peers/letGo.js';
@@ -84,6 +85,11 @@ export interface WorkspaceHealth {
   sealedRefused?: SealedRefused[];
   /** The same records last read differently here (reading.ts), by an update: who is in, what counts; the people by name. */
   reread?: RereadHealth | null;
+  /**
+   * Devices not in step with this one (0846; 0962): each began a history of its own, with no commit in common with the
+   * workspace's, and has not carried its work onto it yet. None where it does not sync.
+   */
+  apart?: ApartDevice[];
 }
 
 /** A reread as Health says it: the people by name (their identities' where no name is known). */
@@ -246,7 +252,7 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and their order, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]>; reread?: () => Promise<RereadHealth | null> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]>; reread?: () => Promise<RereadHealth | null>; apart?: () => Promise<ApartDevice[]> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -255,7 +261,7 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused, reread] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused, reread, apart] = await Promise.all([
     p ? Promise.all([p.records(), p.settled()]).then(([all, settled]) => recordsHealth(all, settled, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
@@ -264,6 +270,7 @@ export async function workspaceHealth(o: {
     p?.fromServers ? p.fromServers(now - FROM_SERVERS_DAYS * DAY_MS).catch(() => []) : [],
     p?.sealedRefused ? p.sealedRefused().catch(() => []) : [],
     p?.reread ? p.reread().catch(() => null) : null,
+    p?.apart ? p.apart().catch(() => []) : [],
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, reread };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, reread, apart };
 }

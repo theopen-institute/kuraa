@@ -4,6 +4,10 @@ area: servers
 ---
 # 0699 · What a server sets for the people whose identities it keeps
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0947](0947-a-servers-settings-saved-as-changed.md).
+<!-- /made -->
+
 > The third step of [0697](0697-a-server-keeps-its-accounts-workspaces.md)'s *Where this leads*. Builds on
 > [0611](0611-server-held-identities.md)'s accounts, [0698](0698-workspaces-a-server-gives.md)'s question kept open, and
 > the components for you ([0417](0417-feature-5-shell-and-surfaces.md) §10, with [0657](0657-a-persons-feature-set-otherwise-on-its-page.md)'s exceptions).

@@ -739,13 +739,10 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-settings { display: contents; }
 .your-server-settings-cards { display: block; min-width: 0; }
 .your-server-settings-form { display: grid; gap: var(--sp-8); }
-/* Save beneath the settings' cards; with changes, kept at the window's foot while any of them is in view. */
-.your-server-save { display: grid; gap: var(--sp-6); margin-top: var(--sp-12); padding: var(--sp-10) var(--sp-18); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); }
 /* Its cards' words spaced by the card's gap alone, not a paragraph's margins too. */
 .your-server-view .pref-group > p, .your-server-view .pref-group > section > p, .your-server-view .pref-group form > p { margin: 0; }
 .your-server-for-people-list > summary { cursor: pointer; font-size: var(--fs-13); }
 .your-server-for-people-list[open] > summary { margin-bottom: var(--sp-6); }
-.your-server-save.floating { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -4px 12px color-mix(in srgb, var(--text) 8%, transparent); }
 .your-server-settings .check { display: flex; gap: var(--sp-6); align-items: center; }
 /* Settings › You › Reports (0936). */
 .reports-setting .check { display: flex; gap: var(--sp-6); align-items: center; }

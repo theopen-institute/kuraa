@@ -398,6 +398,8 @@ words they were on) and its linked footnotes as footnotes ([0116](../decisions/0
 A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
 properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
+Where its dates are written like 05/01/2024 and nothing in the export says whether the day or the month comes first,
+Import asks ([0957](../decisions/0957-notion-dates-day-or-month-first.md)).
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown

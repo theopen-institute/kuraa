@@ -19,6 +19,7 @@
 import { DOCUMENT_ID_FIELD, documentHref, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, notionId, stripId, withoutExportRoot } from './export.js';
+import { answered, dateOrders, dateQuestion } from './dates.js';
 import { cellValue, guessType, linksIn, pageText, readCsv, splitPage } from './md.js';
 import type { Target } from './page.js';
 import { NOTION_URL, byTitle, keyFor, setFile, type Column } from './plan.js';
@@ -63,6 +64,17 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
     if (!csvOf.has(f) || /_all\.csv$/i.test(p)) csvOf.set(f, p);
   }
   const tables = new Map([...csvOf].map(([f, p]) => [f, readCsv(read(p))]));
+  // The order of each column's dates written with slashes (0957): the one its values say, the export's or the person's,
+  // who is asked where none says. Only a column of dates in one order or the other.
+  const dated = new Map<string, string[]>();
+  for (const [folder, t] of tables) {
+    t.names.forEach((name, i) => {
+      const values = t.rows.map((r) => r[i]!);
+      if (i > 0 && (guessType(name, values, 'dmy').type === 'date' || guessType(name, values, 'mdy').type === 'date')) dated.set(`${folder}\n${i}`, values);
+    });
+  }
+  const { orders, unclear } = dateOrders(dated, answered(input.answers));
+  if (unclear) return { ok: false, ask: [dateQuestion(unclear, input.locale)] };
 
   // Every page: its title, its properties (a row's: the lines its database's columns name), its text.
   const byId = new Map<string, string>();
@@ -161,11 +173,12 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
     const title = stripId(csv ? csvFolder(csv) : folder);
     const table = tables.get(folder) ?? { names: [], rows: [] };
     const keys = new Set<string>();
-    const columns: (Column & { at: number })[] = table.names.slice(1).map((name, i) => ({ name, at: i + 1, key: keyFor(name, keys), ...guessType(name, table.rows.map((r) => r[i + 1]!)) }));
+    const orderOf = (at: number) => orders.get(`${folder}\n${at}`);
+    const columns: (Column & { at: number })[] = table.names.slice(1).map((name, i) => ({ name, at: i + 1, key: keyFor(name, keys), ...guessType(name, table.rows.map((r) => r[i + 1]!), orderOf(i + 1)) }));
     const headerOf = (cells: (string | undefined)[]) => {
       const out: Record<string, unknown> = {};
       for (const c of columns) {
-        const v = cellValue(c.type, cells[c.at] ?? '');
+        const v = cellValue(c.type, cells[c.at] ?? '', orderOf(c.at));
         if (v !== null && !(Array.isArray(v) && !v.length)) out[c.key] = v;
       }
       return out;

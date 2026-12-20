@@ -5,6 +5,10 @@ changes: [0194]
 ---
 # 0200 · Notion's Markdown & CSV export imported
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0957](0957-notion-dates-day-or-month-first.md).
+<!-- /made -->
+
 **Status: built.** A Notion export as Markdown & CSV, Notion's default, is now imported as its HTML
 export is ([0194](0194-importing-from-notion.md)): its pages documents, a page with pages in it a
 folder with its own text, its databases document sets, the links between its pages Kuraa's. 0194

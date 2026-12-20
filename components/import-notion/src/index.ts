@@ -15,7 +15,8 @@ import { planMarkdownExport } from './plan-md.js';
 export { planNotion, keyFor, columnType, setFile } from './plan.js';
 export { planMarkdownExport } from './plan-md.js';
 export { splitPage, pageText, readCsv, guessType, cellValue, valueWords } from './md.js';
-export { readPage, pageBody, target, day, withTokens } from './page.js';
+export { readPage, pageBody, target, withTokens } from './page.js';
+export { day, asDays, toldOrder, dateOrders, localeOrder, dateQuestion, DATES_QUESTION, type DateOrder } from './dates.js';
 export { notionId, stripId, idInUrl, exportKind, withoutExportRoot } from './export.js';
 
 export const notionImportFeature = defineHost({

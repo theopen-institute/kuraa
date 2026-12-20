@@ -42,7 +42,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 ## Areas
 
 - [Writing in the editor](#writing-in-the-editor): 68 records, 1 replaced
-- [Formats and files](#formats-and-files): 42 records
+- [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 65 records
 - [The window](#the-window): 189 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
@@ -151,11 +151,11 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
 | [0123](0123-what-a-document-is-its-type-says.md) | What a document is, its type says | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) | An item's PDF in a tab of its own, fetched only when asked for | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
-| [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md) |
+| [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md) |
 | [0197](0197-importing-from-obsidian.md) | Importing from Obsidian | done |
 | [0198](0198-pdfs-a-format-shown-as-it-is.md) | PDFs: a format shown as it is | done; changed by [0330](0330-a-pdfs-pictures-let-go-out-of-view.md), [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
 | [0199](0199-word-comments-imported.md) | A Word document's comments imported | done |
-| [0200](0200-notion-markdown-and-csv.md) | Notion's Markdown & CSV export imported | done |
+| [0200](0200-notion-markdown-and-csv.md) | Notion's Markdown & CSV export imported | done; changed by [0957](0957-notion-dates-day-or-month-first.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0209](0209-images-a-format-shown-as-they-are.md) | Images: a format shown as they are, added to a folder, opened from a document | done; changed by [0297](0297-any-file-dropped-on-the-file-list.md) |
 | [0213](0213-search-finds-text-in-pdfs.md) | Search finds text in PDFs | done |
@@ -183,6 +183,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done |
 | [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done |
+| [0957](0957-notion-dates-day-or-month-first.md) | Notion's dates, day or month first | done |
 
 ## Reading and research
 

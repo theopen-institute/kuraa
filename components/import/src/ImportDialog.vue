@@ -5,12 +5,15 @@
 // A device's notebooks are not here (0569): copied or linked from the Devices view.
 // Any file (0571): what it cannot make documents of (a PDF, a picture), several files at once, and what it could but
 // is asked to keep, added to the folder as it is, as a drop on the file list adds it (`ctx.files.add`).
+// What a source's planner asks first (0957: Notion's dates, day or month first?): asked here, a choice each, the files
+// kept on the host meanwhile, and made into the folder again with the answers.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { droppedItems, droppedTree, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { PickedFile } from '@kuraa-writer/platform-kit';
 import type { RouteReply } from '@kuraa-writer/feature-kit';
 import { fromDropped, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
+import type { ImportQuestion } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { into } from './store.js';
 import { S } from './strings.js';
@@ -42,7 +45,7 @@ const hidden = (path: string) => path.split('/').some((s) => s.startsWith('.'));
 const MAX = 1024 * 1024 * 1024;
 const PART = 8 * 1024 * 1024;
 
-type Result = RouteReply<typeof RUN>;
+type Result = Extract<RouteReply<typeof RUN>, { folder: string }>;
 const chosen = shallowRef<Chosen | null>(null);
 /** What was dropped or chosen, as it is, for one thing that could be made documents of: added so where asked (0571). */
 let given: (() => Promise<Given>) | null = null;
@@ -53,6 +56,9 @@ const split = ref<'chapters' | 'sections' | 'none'>('chapters');
 const stage = ref<'choose' | 'sending' | 'importing' | 'done'>('choose');
 const sent = ref({ done: 0, total: 0 });
 const result = shallowRef<Result | null>(null);
+/** What the source's planner asks first (0957), and the answers chosen: the files sent stay on the host for them. */
+const questions = shallowRef<ImportQuestion[]>([]);
+const answers = ref<Record<string, string>>({});
 const error = ref<string | null>(null);
 const over = ref(false);
 /** Choosing with the system's picker (0369): files on every device, a folder's where the device can. */
@@ -119,7 +125,14 @@ async function chooseFolder() {
   const as = async (): Promise<Given> => ({ files: await Promise.all(fs.map(fileOf)), paths: fs.map((f) => f.path ?? f.name), emptyFolders: [] });
   await take(await fromPickedFolder(fs, sources).catch(() => null), as);
 }
+/** Its files on the host, sent for questions not yet answered, forgotten. */
+function forget() {
+  if (questions.value.length) void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
+  questions.value = [];
+  answers.value = {};
+}
 function another() {
+  forget();
   chosen.value = null;
   given = null;
   error.value = null;
@@ -135,12 +148,14 @@ async function run() {
   }
   error.value = null;
   stopped = false;
-  session = crypto.randomUUID();
+  // Asked something: its files are on the host already.
+  const again = questions.value.length > 0;
+  if (!again) session = crypto.randomUUID();
   props.surface.hold(true);
   try {
-    stage.value = 'sending';
-    sent.value = { done: 0, total: c.files.length };
-    for (const f of c.files) {
+    stage.value = again ? 'importing' : 'sending';
+    sent.value = { done: 0, total: again ? 0 : c.files.length };
+    for (const f of again ? [] : c.files) {
       const bytes = await f.bytes();
       for (let start = 0; start === 0 || start < bytes.length; start += PART) {
         if (stopped) return;
@@ -150,12 +165,22 @@ async function run() {
       sent.value = { ...sent.value, done: sent.value.done + 1 };
     }
     stage.value = 'importing';
-    const r = await ctx.route(RUN, { body: { session, kind: c.kind, ...(c.source ? { source: c.source } : {}), into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots } });
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+    const r = await ctx.route(RUN, { body: { session, kind: c.kind, ...(c.source ? { source: c.source } : {}), into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots, answers: answers.value, locale } });
+    if ('ask' in r) {
+      // Asked first: each answer the one suggested, until chosen.
+      answers.value = Object.fromEntries(r.ask.map((q) => [q.id, answers.value[q.id] ?? q.suggested ?? q.choices[0]?.value ?? '']));
+      questions.value = r.ask;
+      stage.value = 'choose';
+      return;
+    }
+    questions.value = [];
     result.value = r;
     stage.value = 'done';
   } catch (e) {
     if (!stopped) error.value = ctx.explain(e).text;
     stage.value = 'choose';
+    questions.value = [];
     void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
   } finally {
     props.surface.hold(false);
@@ -168,14 +193,17 @@ function cancel() {
     void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
     stage.value = 'choose';
     props.surface.hold(false);
-  } else props.surface.close();
+  } else {
+    forget();
+    props.surface.close();
+  }
 }
 function openIt() {
   if (result.value?.first) ctx.files.open(result.value.first);
   props.surface.close();
 }
 onBeforeUnmount(() => {
-  if (busy.value) {
+  if (busy.value || questions.value.length) {
     stopped = true;
     void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
   }
@@ -232,6 +260,10 @@ onBeforeUnmount(() => {
           <legend>{{ S.how }}</legend>
           <label><input v-model="how" type="radio" value="make" data-testid="import-how-make" /> {{ S.howMake }}</label>
           <label><input v-model="how" type="radio" value="keep" data-testid="import-how-keep" /> {{ S.howKeep }}</label>
+        </fieldset>
+        <fieldset v-for="q in how === 'make' ? questions : []" :key="q.id" class="import-how" :disabled="busy" data-testid="import-question">
+          <legend>{{ q.text }}</legend>
+          <label v-for="o in q.choices" :key="o.value"><input v-model="answers[q.id]" type="radio" :value="o.value" :data-testid="`import-answer-${o.value}`" /> {{ o.label }}</label>
         </fieldset>
         <label v-if="chosen.kind === 'word' && how === 'make'" class="import-field">
           <span>{{ S.split }}</span>

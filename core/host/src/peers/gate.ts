@@ -342,9 +342,13 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     for (const [path, t] of carried) tainted.set(path, t);
   }
   async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<void> {
-    // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone.
+    // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone. A merge's, as
+    // it differs from any of its parents (0972): from its first alone, which its maker chooses, a merge that keeps the
+    // other side's older file would undo its owner's change unjudged.
+    // What it takes is what it changes from its first parent, as before: the rest is a side's, judged there.
     const quick = judging ? null : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
-    if (quick && (!ctx.policy.founded || !quick.some((p) => ownerOf(p)))) {
+    const ownTouched = async () => (parents.length < 2 ? quick! : await changedFromAny(git, c, parents)).some((p) => ownerOf(p));
+    if (quick && (!ctx.policy.founded || !(await ownTouched()))) {
       const changed = quick;
       const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
       if (!unsafe.size) {
@@ -398,6 +402,12 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
   }
   return { keeps, refused, waitFor: [] };
+}
+
+/** The paths where a merge differs from any of its parents, each once. */
+async function changedFromAny(git: Repository, commit: string, parents: string[]): Promise<string[]> {
+  const sets = await Promise.all(parents.map(async (p) => (await git.changes(p, commit)).map((x) => x.path)));
+  return [...new Set(sets.flat())].sort();
 }
 
 /** Whether a file is beside a document that is there: in the commit, or (a document deleted with it) in its first parent. */

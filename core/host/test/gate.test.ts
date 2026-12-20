@@ -1,7 +1,7 @@
 // Who may change what, where work comes in: cutoffs, and merges made again (gate.ts, decision 0066 step 4).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -438,5 +438,29 @@ describe('the gate, step 4', () => {
       expect(run(r.dir, 'rev-parse', `${honest.commit}:field.md`)).toBe(kept);
       for (const ours of [r.base, adas]) expect((await gate(r.git, ours, honest.commit, ctx)).keeps.size).toBe(0);
     }
+  });
+
+  it('judges a merge that differs from a side on someone’s own file, where there are no rules: kept as its owner made it (0972, PA-3)', async () => {
+    const r = repo();
+    const own = `notes.md.annotations/@${bo.id}.jsonld`;
+    const tmp = join(r.dir, '.git', 'tmp');
+    // No write rules: the quick path (judging nothing but own files and what no one brings in).
+    const p = policy();
+    // Bo changes his own file, beside notes.md.
+    run(r.dir, 'checkout', '-q', '-b', 'bos', r.base);
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const bos = await commit(r, own, '{"said":"Bo’s"}\n', bo.key);
+    // Ada, on the base, changes something else; then a merge with her side first that keeps her tree: Bo's file is gone.
+    run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
+    rmSync(join(r.dir, 'notes.md.annotations'), { recursive: true, force: true });
+    const adas = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
+    const merge = run(r.dir, 'commit-tree', `${adas}^{tree}`, '-p', adas, '-p', bos, '-m', 'Merge');
+    // On Bo's device, from Ada's: Bo's change is not hers to undo.
+    const g = await gate(r.git, bos, merge, { ...p, from: ada.id });
+    expect(g.refused.map((x) => [x.path, x.commit])).toEqual([[own, merge]]);
+    expect([...g.keeps]).toEqual([[own, run(r.dir, 'rev-parse', `${bos}:${own}`)]]);
+    // A merge that holds both sides' changes undoes nothing: taken, as before.
+    const both = await mergeCommits(r.git, adas, bos, { typeFor: (q, h) => registry.resolve(q, h), tmpDir: tmp });
+    expect((await gate(r.git, bos, both.commit, { ...p, from: ada.id })).refused).toEqual([]);
   });
 });

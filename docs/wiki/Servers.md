@@ -394,12 +394,12 @@ works for ten minutes and five tries, and after ten wrong passcodes in a day an 
 network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address
 (thirty from one IPv6 /48), and a thousand an hour in all, the last two hundred only to networks that asked none that hour
 ([0969](../decisions/0969-the-servers-limits-against-strangers.md)). A recovery key is never made by the server: a page that makes none cannot make an
-account, and one a server kept for an account made before 0702 is dropped as the server next reads its accounts (it
-says so in its log once): the recovery key is its person's alone. The identity keys the server keeps for its accounts
+account: the recovery key is its person's alone. The identity keys the server keeps for its accounts
 are sealed by their passkeys ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)): each account's
 key is in a vault of its own, opened by a passkey's PRF as it approves something, or by a device of the person's that
-asks for a passkey link, and by **the server's recovery key** where it has one. An account kept from before is sealed
-by the next passkey it is used with; until then its key is sealed in `accounts.json` by a key kept apart from the data
+asks for a passkey link, and by **the server's recovery key** where it has one. An account whose key is in no vault yet
+(moved here with no passkey that gave a PRF, on a server with no recovery key, or kept from before 0709) is sealed by
+the next passkey with a PRF it is used with; until then its key is sealed in `accounts.json` by a key kept apart from the data
 folder (`~/.config/kuraa-server/accounts-….key`, or where `--accounts-key-file` says). Nothing changes for a server
 without `--accounts`.
 

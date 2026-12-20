@@ -110,9 +110,6 @@ export class Hellos {
       ...(paired ? { heads: this.ctx.withholdsBranches(link.key) ? {} : (same?.heads ?? (await this.ctx.heads())) } : {}),
       // That it serves packs of its own (packs.ts, 0227).
       ...(paired ? { packs: 1 } : {}),
-      // That it serves no git protocol (0263; none does since 0804): fetched from by packs alone, by a device of an older
-      // version too, whatever it fetches by otherwise. TRANSITION(0804, until 0.33): said for those alone.
-      ...(paired ? { servesGit: false } : {}),
       // What it offers to do, and for whom (0368): to a device it is paired with, as it stands now.
       ...(paired ? { offers: this.ctx.offers() } : {}),
       // Where it can be woken (0400): a phone's, to a device it is paired with.

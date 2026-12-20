@@ -1631,8 +1631,8 @@ export class LibgitRepository implements Repository {
       writer.commit();
     } catch (e) {
       // Given up: its file let go of now, not once the repository is collected (on Windows, till then its folder could
-      // not be taken away). TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no abort, and leaves it so.
-      (writer as { abort?: () => void }).abort?.();
+      // not be taken away).
+      writer.abort();
       throw e;
     }
   }
@@ -1746,15 +1746,6 @@ export class LibgitRepository implements Repository {
           try {
             builder.insert(id);
           } catch { /* not to be read (a file cut short): left as it is */ }
-        }
-        // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no writeInto: the pack made whole, taken in as a
-        // fetched one is, and found as the one not there before.
-        if (typeof (builder as { writeInto?: unknown }).writeInto !== 'function') {
-          const before = new Set(packsIn(join(folder, '..')).map((p) => p.name));
-          const writer = this.odbOf(repo).packwriter();
-          writer.append(builder.writeBuffer());
-          writer.commit();
-          return packsIn(join(folder, '..')).find((p) => !before.has(p.name))?.name ?? null;
         }
         const name = builder.writeInto(folder);
         return name ? `pack-${name}` : null;

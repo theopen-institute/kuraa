@@ -15,7 +15,6 @@ import backupXwingNamed from '../src/carries/backup-xwing-named.js';
 import checkpointFromBase from '../src/carries/checkpoint-from-base.js';
 import checkpointsSigned from '../src/carries/checkpoints-signed.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import gitHelperGone from '../src/carries/git-helper-gone.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
 import { firstState, type GenesisState } from '../src/peers/policyOps.js';
@@ -257,22 +256,6 @@ describe('each carry in the list', () => {
     // Again: not needed, nothing made.
     expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toEqual([]);
     expect((await id.records()).length).toBe(records);
-  });
-
-  it('git-helper-gone: the helper git fetched from devices with, and its port file, taken away; twice, nothing done', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const state = join(dir, '.git', 'kuraa');
-    mkdirSync(join(state, 'bin'), { recursive: true });
-    writeFileSync(join(state, 'bin', 'git-remote-kuraa'), '#!/bin/sh\n');
-    writeFileSync(join(state, 'peer.json'), '{}');
-    writeFileSync(join(state, 'kept.json'), '{}');
-    const ctx = { id: 'w', dir, log: () => undefined, server: false, host: { git: repositoryAt(dir) } as unknown as Host };
-    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toMatchObject([{ id: 'git-helper-gone', carried: true }]);
-    expect(existsSync(join(state, 'bin'))).toBe(false);
-    expect(existsSync(join(state, 'peer.json'))).toBe(false);
-    expect(existsSync(join(state, 'kept.json'))).toBe(true);
-    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toEqual([]);
   });
 
   it('backup-xwing-named: an identity from before its backup key’s X-Wing half, the recovery key here, named with nothing asked; twice, nothing done; not where the key is not here (0862)', async () => {

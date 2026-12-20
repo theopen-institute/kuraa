@@ -6,7 +6,6 @@ import backupXwingNamed from './backup-xwing-named.js';
 import checkpointFromBase from './checkpoint-from-base.js';
 import checkpointsSigned from './checkpoints-signed.js';
 import genesisFromStart from './genesis-from-start.js';
-import gitHelperGone from './git-helper-gone.js';
 import settingsCheckpointFromBase from './settings-checkpoint-from-base.js';
 import settingsCheckpointsSigned from './settings-checkpoints-signed.js';
 import settingsGenesisFromStart from './settings-genesis-from-start.js';
@@ -22,7 +21,6 @@ export const CARRIES: readonly AnyCarry[] = [
   settingsCheckpointsSigned,
   settingsSealed,
   workspaceSealed,
-  gitHelperGone,
   backupXwingNamed,
   genesisFromStart,
   checkpointFromBase,

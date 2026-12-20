@@ -40,15 +40,17 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
    background syncs as before (0861). On a phone the network's limits are 20 s to connect and 30 s of nothing, where a
    computer keeps 30 s and two minutes. *Built.*
 2. **A host that says nothing is waited for.** Asked for 1.5 s; where it listens but does not answer, the page is told
-   the app is back and the host asked again for up to 15 s. It is started again at once only where nothing listens at
+   the app is back and the host asked again for up to 10 s. It is started again at once only where nothing listens at
    its address (iOS took the socket), or at the end of that wait. A host told to end is waited on for 10 s. *Built.*
 3. **A page loading as the app comes back is looked at once it has loaded**, and loaded anew where it still is after
    8 s. *Built.*
 4. **The app says how long it was away** (`kuraa:back`'s `awayMs`): under ten seconds the page keeps its connections,
-   as it does for its own visibility (0943); an app that does not say is taken to have been long away. The page is
+   as it does for its own visibility (0943); an app that does not say, or was never seen to leave (started by the
+   system for a round), is taken to have been long away. The page is
    told once for each return. *Built.*
-5. **The host listens for the app leaving from before it starts**, and a host that finds the app away once it has
-   started saves and lets its devices go then. *Built.*
+5. **The host listens for the app leaving from before it starts**: it finishes starting, then saves and lets its
+   devices go, and tells the app only then; back before that, it stays as it is. An app that goes away while its host
+   is being started again has the new one told. *Built.*
 
 ## Not decided
 
@@ -57,6 +59,9 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 - Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
 
 ## Later
+
+- A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off;
+  one put off is done on coming back whatever the data budget says.
 
 - Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.

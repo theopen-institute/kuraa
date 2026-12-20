@@ -76,11 +76,13 @@ final class KuraaHost {
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
   /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0969). */
-  private static let backWaitS: TimeInterval = 15
+  private static let backWaitS: TimeInterval = 10
   /** How long a host told to end is waited for before a new one is started (0969). */
   private static let endWaitS: TimeInterval = 10
   /** When the app went to the background, while it is there. */
   private var wentAway: Date?
+  /** What an app that was never seen to leave is taken to have been away for. */
+  private static let longAwayS: TimeInterval = 3600
   /** Each coming back counted: a look at the host begun at one is not gone on with after the next. */
   private var backs = 0
   /** How long a round woken to sync may run (Bare's deadline, after which the worklet idles): under the system's ~30 s. */
@@ -439,7 +441,8 @@ final class KuraaHost {
   func toForeground() {
     inBackground = false
     // How long the app was away (0969), by the clock: the page keeps its connections after a moment away.
-    let away = wentAway.map { max(0, Date().timeIntervalSince($0)) } ?? 0
+    // Never seen to leave (started by the system for a round in the background, its page loaded then): long.
+    let away = wentAway.map { max(0, Date().timeIntervalSince($0)) } ?? Self.longAwayS
     wentAway = nil
     kuraa_onnx_background(0)
     // Kept running for a reading (0811): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
@@ -517,17 +520,28 @@ final class KuraaHost {
     // Waited for, but not for ever (0969): a thread of its own held in a call that does not end (a fetch whose
     // connection died with the app frozen) kept the app with no host at all until it was quit.
     let ended = Ended()
+    let fds = signerFds
     Task {
       await worklet.wait()
       ended.done = true
+      // Its ends of the signer's channel, left to it where it was not waited for: closed sooner, their numbers would
+      // be the new host's, which the old one would close as it ends.
+      if ended.left { for fd in fds { Darwin.close(fd) } }
     }
     if !(await waitFor(seconds: Self.endWaitS, { ended.done })) {
       appLog.warning("the host had not ended after \(Int(Self.endWaitS)) s: a new one started beside it")
+      ended.left = true
+      signerFds = []
     }
     self.worklet = nil
     self.ipc = nil
     closeSigner()
     start()
+    // To the background while it ended (0969): the new one told, as the one before was.
+    if inBackground, self.worklet != nil, !readingHolds {
+      suspended = false
+      suspendHost()
+    }
   }
 
   /** The host's ends of its channel to the signer closed, once it is gone: the thread answering them ends. */
@@ -546,8 +560,9 @@ final class KuraaHost {
     do {
       _ = try await URLSession.shared.data(for: request)
       return .yes
-    } catch let error as URLError where error.code == .cannotConnectToHost || error.code == .networkConnectionLost {
-      // Refused, or dropped as it was made: the socket the host listened on is gone (TN2277).
+    } catch let error as URLError where error.code == .cannotConnectToHost {
+      // Refused: the socket the host listened on is gone (TN2277). A connection lost is not that: one kept open from
+      // the last asking, closed by the host meanwhile, is lost as it is written to, and the next asking makes another.
       return .nobody
     } catch {
       return .silent
@@ -559,6 +574,8 @@ final class KuraaHost {
 @MainActor
 private final class Ended {
   var done = false
+  /** Not waited for any longer: what it held is closed once it has ended. */
+  var left = false
 }
 
 /** The app's memory as iOS counts it (its footprint, what the system ends apps for), and how much more it may take. */

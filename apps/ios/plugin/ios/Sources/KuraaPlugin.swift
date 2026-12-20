@@ -193,7 +193,8 @@ class KuraaPlugin: Plugin {
       } else if ProcessInfo.processInfo.systemUptime - since >= Self.loadingWaitS {
         appLog.warning("the page was still loading \(Int(Self.loadingWaitS)) s after coming back: loading it again")
         view.stopLoading()
-        view.load(URLRequest(url: page))
+        // Where it was, if the host's (another person's page, 0479), else the app's page.
+        view.load(URLRequest(url: view.url.flatMap { $0.host == page.host ? $0 : nil } ?? page))
       } else {
         self.lookOnceLoaded(view, page: page, look: look, since: since)
       }

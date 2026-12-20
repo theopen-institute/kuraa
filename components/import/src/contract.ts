@@ -8,7 +8,9 @@
 //                 .zip's, or one file), it says whether it is one of its own and
 //                 which of its files to send
 //   on the host   PLANS: given the files sent, it plans the folder they make
-//                 (PlannedFolder), which Import names, writes and adds at once
+//                 (PlannedFolder), which Import names, writes and adds at once;
+//                 or it asks what the files do not say (ImportQuestion, 0957),
+//                 and plans again with the answers given in the dialog
 //
 // The two halves are matched by the contributing component's id.
 import { contributionPoint } from '@kuraa-writer/feature-kit';
@@ -125,10 +127,28 @@ export interface PlanInput {
   /** The name it was chosen by, for the folder where it says none of its own. */
   name: string;
   /** A file converted into pandoc's Markdown by the host (0116: Word, OpenDocument, RTF, EPUB, HTML). */
+  /** The answers to what it asked before (ImportQuestion), by each question's id. */
+  answers?: Readonly<Record<string, string>>;
+  /** The locale of the person's system (`en-GB`), for what it suggests. */
+  locale?: string;
   convert(name: string, bytes: Uint8Array): Promise<{ ok: true; markdown: string; media: { name: string; bytes: Uint8Array }[] } | { ok: false; message: string }>;
 }
 
-export type PlanResult = { ok: true; folder: PlannedFolder; left: string[] } | { ok: false; message: string };
+/**
+ * What a planner asks before it plans, where what was sent does not say (0957: Notion's dates written `05/01/2024`, day
+ * or month first?): asked in the dialog, a choice each, and planned again with the answers (`PlanInput.answers`).
+ */
+export interface ImportQuestion {
+  /** What its answer is given back by. */
+  id: string;
+  /** The question, short. */
+  text: string;
+  choices: { value: string; label: string }[];
+  /** The choice chosen at first (from the person's locale, say); the first where unsaid. */
+  suggested?: string;
+}
+
+export type PlanResult = { ok: true; folder: PlannedFolder; left: string[] } | { ok: false; message: string; ask?: undefined } | { ok: false; ask: ImportQuestion[]; message?: undefined };
 
 /** A kind of thing to import, on the host (`contribute(PLANS, …)`): the folder what was sent makes. */
 export interface ImportPlanner {

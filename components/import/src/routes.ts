@@ -39,8 +39,13 @@ export const RUN = defineRoute({
     name: z.string().optional(),
     split: z.enum(['chapters', 'sections', 'none']).optional(),
     snapshots: z.boolean().optional(),
+    /** Answers to what the source's planner asked (0957), by each question's id. */
+    answers: z.record(z.string().max(100), z.string().max(100)).optional(),
+    /** The locale of the person's system, for what a planner suggests. */
+    locale: z.string().max(100).optional(),
   }),
-  reply: z.object({
+  /** What it made; or what the source's planner asks first (0957), the files kept for the answer. */
+  reply: z.union([z.object({
     folder: z.string(),
     first: z.string().nullable(),
     documents: z.number(),
@@ -49,5 +54,7 @@ export const RUN = defineRoute({
     others: z.number(),
     comments: z.number(),
     left: z.array(z.string()),
-  }),
+  }), z.object({
+    ask: z.array(z.object({ id: z.string(), text: z.string(), choices: z.array(z.object({ value: z.string(), label: z.string() })), suggested: z.string().optional() })),
+  })]),
 });

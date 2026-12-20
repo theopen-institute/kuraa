@@ -113,9 +113,11 @@ export const importFeature = defineHost({
           // Another component's kind (0194): its host half's planner, by the component's id.
           const planner = ctx.contributions(PLANS).find((c) => c.from === body.source)?.value;
           if (!planner) throw routeError('conflict', `${body.source ?? 'That component'} is off. Turn it on to import this.`);
-          const plan = await planner.plan({ files: s.files, name, convert: (n, b) => ctx.convert(n, b) });
+          const plan = await planner.plan({ files: s.files, name, answers: body.answers, locale: body.locale, convert: (n, b) => ctx.convert(n, b) });
           // A planner that throws is said to have answered nothing (0146): it is logged with its component.
           if (!plan) throw routeError('unprocessable', `${body.source} could not read what was sent.`);
+          // What it asks first (0957): the files kept, for the answers.
+          if (!plan.ok && plan.ask) return { ask: plan.ask };
           if (!plan.ok) throw routeError('unprocessable', plan.message);
           folder = plan.folder;
           left = [...plan.left];

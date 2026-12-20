@@ -117,6 +117,10 @@ interface PlanInput {
     /** The name it was chosen by, for the folder where it says none of its own. */
     name: string;
     /** A file converted into pandoc's Markdown by the host (0116: Word, OpenDocument, RTF, EPUB, HTML). */
+    /** The answers to what it asked before (ImportQuestion), by each question's id. */
+    answers?: Readonly<Record<string, string>>;
+    /** The locale of the person's system (`en-GB`), for what it suggests. */
+    locale?: string;
     convert(name: string, bytes: Uint8Array): Promise<{
         ok: true;
         markdown: string;
@@ -129,6 +133,22 @@ interface PlanInput {
         message: string;
     }>;
 }
+/**
+ * What a planner asks before it plans, where what was sent does not say (0957: Notion's dates written `05/01/2024`, day
+ * or month first?): asked in the dialog, a choice each, and planned again with the answers (`PlanInput.answers`).
+ */
+interface ImportQuestion {
+    /** What its answer is given back by. */
+    id: string;
+    /** The question, short. */
+    text: string;
+    choices: {
+        value: string;
+        label: string;
+    }[];
+    /** The choice chosen at first (from the person's locale, say); the first where unsaid. */
+    suggested?: string;
+}
 type PlanResult = {
     ok: true;
     folder: PlannedFolder;
@@ -136,6 +156,11 @@ type PlanResult = {
 } | {
     ok: false;
     message: string;
+    ask?: undefined;
+} | {
+    ok: false;
+    ask: ImportQuestion[];
+    message?: undefined;
 };
 /** A kind of thing to import, on the host (`contribute(PLANS, …)`): the folder what was sent makes. */
 interface ImportPlanner {
@@ -147,4 +172,4 @@ declare const SOURCES: _kuraa_writer_feature_kit.ContributionPoint<ImportSource>
 declare const PLANS: _kuraa_writer_feature_kit.ContributionPoint<ImportPlanner>;
 
 export { PLANS, SOURCES };
-export type { Details, ImportPlanner, ImportSource, ImportedComment, Offered, PlanInput, PlanResult, Planned, PlannedDocument, PlannedFile, PlannedFolder, Recognized, SourceEntry };
+export type { Details, ImportPlanner, ImportQuestion, ImportSource, ImportedComment, Offered, PlanInput, PlanResult, Planned, PlannedDocument, PlannedFile, PlannedFolder, Recognized, SourceEntry };

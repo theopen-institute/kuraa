@@ -14,6 +14,7 @@ import { stringify } from 'yaml';
 import { DOCUMENT_ID_FIELD, documentHref, fieldNames, KURAA_FIELD_PREFIX, kuraaField, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
+import { answered, asDays, dateOrders, dateQuestion } from './dates.js';
 import { pageBody, readPage, withTokens, type PageInfo, type Property, type Target, type Value } from './page.js';
 import { S } from './strings.js';
 
@@ -45,6 +46,8 @@ export function keyFor(name: string, used: Set<string>): string {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Notion's kinds of property that are dates. */
+const DATE_KINDS = new Set(['date', 'created_time', 'last_edited_time']);
 /** An address of a page in Notion itself (a link copied there): one of the export's, by its id. */
 export const NOTION_URL = /^https?:\/\/([^/]*\.)?notion\.(so|site|com)\//i;
 
@@ -151,6 +154,21 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
 
   // ── Every page read: what it is, and where its links go.
   const info = new Map<string, PageInfo>(pagePaths.map((p) => [p, readPage(html(p), p)]));
+  // Their dates as days (0957): each property's (a database's: its rows', in one folder) in the order its values say,
+  // the export's or the person's, who is asked where none says.
+  const isDate = (p: Property): p is Property & { value: string } => DATE_KINDS.has(p.type) && typeof p.value === 'string';
+  const dateKey = (page: string, p: Property) => `${dirName(page)}\n${p.name}`;
+  const dated = new Map<string, string[]>();
+  for (const [page, i] of info) {
+    for (const p of i.properties.filter(isDate)) {
+      const k = dateKey(page, p);
+      if (!dated.has(k)) dated.set(k, []);
+      dated.get(k)!.push(p.value);
+    }
+  }
+  const { orders, unclear } = dateOrders(dated, answered(input.answers));
+  if (unclear) return { ok: false, ask: [dateQuestion(unclear, input.locale)] };
+  for (const [page, i] of info) for (const p of i.properties.filter(isDate)) p.value = asDays(p.value, orders.get(dateKey(page, p)));
   const byId = new Map<string, string>();
   for (const p of pagePaths) byId.set(notionId(p)!, p);
   const dirs = new Set<string>();

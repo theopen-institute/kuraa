@@ -10,7 +10,7 @@ changes: [0022, 0158, 0910]
 > [0910](0910-the-first-screen-loads-less.md)'s any-ascii tables, read at the start.
 
 **Status: asked for by the owner (2026-12-19), on asking whether writing other scripts in Latin letters was a
-principled choice; built.**
+principled choice; accents kept too, by the owner (2026-12-20); built.**
 
 ## Why it changes
 
@@ -38,34 +38,43 @@ hardly applies to Kuraa, whose links reach a document by its id (0502).
 
 ## What is decided
 
-1. **A file name keeps the letters of the title's own script**: lowercase, put together as the host compares names
-   (NFC), its letters, their marks and digits, anything else a hyphen between words (*Война и мир* →
-   `война-и-мир.md`, *東京の潮* → `東京の潮.md`, *हिन्दी भाषा* → `हिन्दी-भाषा.md`; half-width kana made whole). Emoji
-   are left out, as before.
-2. **A Latin title is named as before.** Accents come off Latin letters (é → e, ß → ss), and the Latin letters that
-   are no letter with an accent (ə, ħ, ɛ, ʃ: 470 of them) are written as any-ascii wrote them, from a table taken from
-   it once (`kernel/src/latin-ascii.ts`). Checked against the old `slugify` on 200,000 random titles of Latin
-   letters, ASCII and punctuation: the same name every time. A symbol in a title separates words rather than being
-   spelled (€ no longer `eur`), where it was not Latin either.
+1. **A file name keeps the letters of the title's own script, accents and all**: lowercase, put together as the host
+   compares names (NFC), its compatibility forms made plain (ﬁ → fi, half-width kana whole), its letters, their marks
+   and digits, anything else a hyphen between words. *Tidal notes: Café* → `tidal-notes-café.md`, *Straße* →
+   `straße.md`, *Tiếng Việt* → `tiếng-việt.md`, *Война и мир* → `война-и-мир.md`, *東京の潮* → `東京の潮.md`, *हिन्दी
+   भाषा* → `हिन्दी-भाषा.md`. Emoji are left out and `&` is *and*, as before; Turkish *İ* is lowercased without the dot
+   it would leave on its *i* (*İstanbul* → `istanbul`).
+2. **Accents are kept on Latin letters too**, by the owner's choice (2026-12-20): one rule for every script, where
+   0158 had kept Latin apart, and taking them off is wrong in some languages, not plainer: Vietnamese tells words apart
+   by them (*Việt*, *viết* and *viét* are all `viet` without), German writes ü as `ue` where it must (`muller` misspells
+   Müller), and ß → ss, æ → ae, ł → l were guesses at each. 0022's reason for taking them off, a name stored as NFD on
+   one system and NFC on another, is the host's to fold now, as it does for every name. The apps whose files are the
+   writer's keep them; taking them off is web slugs' convention, which Kuraa's links, by a document's id, do not need.
 3. **At most 60 characters and 120 bytes in UTF-8**, cut at a word, so a title in a script of three bytes a letter
    (Chinese, Japanese, Korean, the Indic scripts) keeps inside eCryptfs' 143 bytes with a number and an extension: 40
-   Chinese characters. A Latin name, a byte a letter, is cut where it was.
+   Chinese characters.
 4. **any-ascii leaves the kernel**, and with it the page's first screen and `/workspace`: `slugify` stays synchronous,
    as the published kit says, and needs no tables.
-5. **Citation keys stay in ASCII.** The Library's keys (`makeKey`, on the host) go on writing a family name in Latin
+5. **A file named for its title before this still follows it.** Only new names change, but a Latin title's old name
+   is known without any-ascii: `pathForTitle`, given the document's own path, keeps a name its title made by the old
+   rule (accents off, ß, æ, ł… and the 470 Latin letters that are no letter with an accent, ə, ħ, ɛ, in ASCII from a
+   table taken from any-ascii once: `kernel/src/latin-ascii.ts`), so `ete.md` titled *Été* is named for its title, and
+   takes the new form (`étés.md`) when the title changes. Devices' notebooks and Khaani's codes ask it the same way. A
+   title in another script was named by any-ascii, which only it could say again: such a file keeps its name and no
+   longer follows its title until **Match the title** is chosen, as 0158 had it for `untitled`. Marked
+   `TRANSITION(0946, until 0.38)`.
+6. **Citation keys stay in ASCII.** The Library's keys (`makeKey`, on the host) go on writing a family name in Latin
    letters through any-ascii, its own dependency now: Pandoc reads no combining mark as part of a key, so a Hindi name
    in its own script would not be one.
-6. **A Notion property's header field keeps its script** too (`Срок сдачи` → `срок-сдачи`), as its name does in the
+7. **A Notion property's header field keeps its script** too (`Срок сдачи` → `срок-сдачи`), as its name does in the
    set, where it was cut to the ASCII it had (`srok-sdachi` through any-ascii, and `property` without it).
 
-Only new names change. A file named before in Latin letters keeps its name, and no longer follows its title until
-**Match the title** is chosen, as 0158 had it for `untitled`. Two devices on different versions name a new file
-differently; each keeps the name it was given.
+Two devices on different versions name a new file differently; each keeps the name it was given.
 
 ## Not decided
 
-- Whether a Latin title should keep its accents too (`été.md`), now that the host folds NFC and NFD: it would change
-  the names Latin titles make, and so was left as it was.
+- Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii
+  then only for names with marks, or a key with none (`ref1936`) where it would go.
 
 ## Later
 

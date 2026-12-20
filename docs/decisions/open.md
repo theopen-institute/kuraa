@@ -336,7 +336,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0946-file-names-in-the-titles-own-script.md#not-decided)):
 
-- Whether a Latin title should keep its accents too (`été.md`), now that the host folds NFC and NFD: it would change the names Latin titles make, and so was left as it was.
+- Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii then only for names with marks, or a key with none (`ref1936`) where it would go.
 
 *Later* ([Later](0946-file-names-in-the-titles-own-script.md#later)):
 

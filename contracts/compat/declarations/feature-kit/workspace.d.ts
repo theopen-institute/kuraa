@@ -42,7 +42,7 @@ declare function liveWords(doc: Node, type?: WordsType): number;
 /** A target as a header or a field has it (`target-words`): a whole number above nought, or null. @since feature-kit 5.0 */
 declare function targetOf(v: unknown): number | null;
 
-/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study', 'Война и мир' → 'война-и-мир'. @since feature-kit 5.0 */
+/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study', 'Café' → 'café', 'Война и мир' → 'война-и-мир'. @since feature-kit 5.0 */
 declare function slugify(title: string): string;
 /**
  * A path for a document with this title, in `folder` ('' or 'notes/'): its

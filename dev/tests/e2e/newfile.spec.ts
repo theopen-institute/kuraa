@@ -57,7 +57,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
 
   // Left for another file: its filename is made from its title.
   await page.getByTestId(`file:${other}`).click();
-  const named = `tidal-notes-cafe-${stamp}.md`;
+  const named = `tidal-notes-café-${stamp}.md`;
   await expect(page.getByTestId(`file:${named}`)).toContainText(`Tidal notes: Café ${stamp}`);
   expect(existsSync(join(E2E.dir, untitled))).toBe(false);
   expect(withoutId(readFileSync(join(E2E.dir, named), 'utf8'))).toBe(`---\ntitle: "Tidal notes: Café ${stamp}"\n---\n\nBody.\n`);
@@ -89,9 +89,9 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await expect(type.locator('optgroup')).toHaveCount(2);
   await expect(type.locator('option')).toHaveText(['Pandoc markdown (.md)', 'R Markdown (.Rmd)', 'Text file (.txt)']);
   await type.selectOption('rmarkdown');
-  await expect(filename).toHaveValue(`tidal-notes-cafe-${stamp}.Rmd`);
+  await expect(filename).toHaveValue(`tidal-notes-café-${stamp}.Rmd`);
   await rename.getByRole('button', { name: 'Rename' }).click();
-  const rmd = `tidal-notes-cafe-${stamp}.Rmd`;
+  const rmd = `tidal-notes-café-${stamp}.Rmd`;
   await expect(page.getByTestId(`file:${rmd}`)).toContainText(`Tidal notes: Café ${stamp}`);
 
   // A text file has no title: only its name.
@@ -99,9 +99,9 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await page.getByTestId('context:rename').click();
   await type.selectOption('text');
   await expect(rename.getByLabel('Title')).toHaveCount(0);
-  await expect(filename).toHaveValue(`tidal-notes-cafe-${stamp}.txt`);
+  await expect(filename).toHaveValue(`tidal-notes-café-${stamp}.txt`);
   await rename.getByRole('button', { name: 'Rename' }).click();
-  const txt = `tidal-notes-cafe-${stamp}.txt`;
+  const txt = `tidal-notes-café-${stamp}.txt`;
   await expect(page.getByTestId(`file:${txt}`)).toContainText(txt);
 
   // And back to a document, given a title: the header (kept in the text, as text) gets it, its quoting as it was.

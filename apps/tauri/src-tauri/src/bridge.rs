@@ -384,7 +384,10 @@ pub async fn system_speak(app: AppHandle, webview: Webview, voice: String, text:
 #[tauri::command]
 pub fn speech_read(app: AppHandle, webview: Webview, reading: Value) -> Result<(), String> {
     only(&app, &webview, ANY)?;
-    let start = crate::player::Start::from_json(&reading)?;
+    // The host asked by the player only for this app's hub's page, at that page's own hub (0969): a joined host's page
+    // has its passages asked of it.
+    let hub_page = if page(&app, &webview) == Page::Hub { webview.url().ok() } else { None };
+    let start = crate::player::Start::from_json(&reading)?.asking_only(hub_page.as_ref());
     crate::player::read(start, crate::player::teller(webview))
 }
 

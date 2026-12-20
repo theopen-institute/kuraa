@@ -137,7 +137,8 @@ async fn system_speak(voice: String, text: String) -> Result<Value, String> {
 /// A reading started in the app's own player (0695), which goes on in the background: as a Mac's (bridge.rs).
 #[tauri::command]
 fn speech_read(webview: tauri::Webview, reading: Value) -> Result<(), String> {
-    let start = crate::player::Start::from_json(&reading)?;
+    // The host asked only at the page's own origin, the phone's host that serves it (0969).
+    let start = crate::player::Start::from_json(&reading)?.asking_only(webview.url().ok().as_ref());
     crate::player::read(start, crate::player::teller(webview))
 }
 

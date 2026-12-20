@@ -58,18 +58,27 @@ pub struct HostAsk {
 }
 
 impl HostAsk {
-    /// As the core gives it (`{ url, headers, bodies }`): only a host on this device (loopback), a body for each passage.
+    /// As the core gives it (`{ url, headers, bodies }`): only a host on this device, a body for each passage. The address
+    /// read as the request will read it (0969): http, no name or password before its host (`http://localhost:1@192.168.1.1/`
+    /// is 192.168.1.1's), and a loopback host.
     fn from_json(v: &Value, passages: usize) -> Option<HostAsk> {
-        let url = v["url"].as_str()?;
-        let rest = url.strip_prefix("http://")?;
-        let host = rest.split(['/', '?']).next().unwrap_or_default();
-        let name = host.rsplit_once(':').map(|(n, _)| n).unwrap_or(host);
-        if !matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+        let url = url::Url::parse(v["url"].as_str()?).ok()?;
+        if url.scheme() != "http" || !url.username().is_empty() || url.password().is_some() || !on_this_device(&url) {
             return None;
         }
         let headers = v["headers"].as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
         let bodies: Vec<String> = v["bodies"].as_array()?.iter().filter_map(|b| b.as_str().map(String::from)).collect();
         (bodies.len() == passages).then(|| HostAsk { url: url.to_string(), headers, bodies })
+    }
+}
+
+/// Whether an address's host is this device's own: a loopback address, or `localhost`.
+fn on_this_device(url: &url::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+        None => false,
     }
 }
 
@@ -95,6 +104,17 @@ impl Start {
             host: HostAsk::from_json(&v["host"], passages.len()),
             passages,
         })
+    }
+
+    /// The reading, its host kept only where it is the page's own (0969): the page that started it is this app's hub's
+    /// (`page`, its address; none for a joined host's page or any other), and the route is at that page's origin, the
+    /// hub it is served by. Otherwise the passages are asked of the page.
+    pub fn asking_only(mut self, page: Option<&url::Url>) -> Start {
+        let own = |h: &HostAsk| page.is_some_and(|p| url::Url::parse(&h.url).is_ok_and(|u| u.origin() == p.origin()));
+        if !self.host.as_ref().is_some_and(own) {
+            self.host = None;
+        }
+        self
     }
 }
 
@@ -314,7 +334,10 @@ mod apple {
             return;
         }
         static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-        let client = CLIENT.get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).build().unwrap_or_default()).clone();
+        // Never sent on elsewhere by a redirect: the host's route answers itself (0969).
+        let client = CLIENT
+            .get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).redirect(reqwest::redirect::Policy::none()).build().unwrap_or_default())
+            .clone();
         tauri::async_runtime::spawn(async move {
             let Some(body) = host.bodies.get(passage).cloned() else {
                 return send(Cmd::Unanswered { id, passage });
@@ -1097,7 +1120,21 @@ mod tests {
         assert_eq!(ok.bodies.len(), 2);
         assert!(ok.headers.contains(&("authorization".into(), "Bearer t".into())));
         assert!(HostAsk::from_json(&ask("http://localhost:5173/api/features/read-aloud/say", 1), 1).is_some());
-        for elsewhere in ["https://127.0.0.1/say", "http://example.com/say", "http://127.0.0.1.example.com/say", "http://example.com/?127.0.0.1", "http://user@example.com:1/say", "file:///etc"] {
+        assert!(HostAsk::from_json(&ask("http://[::1]:4321/say", 1), 1).is_some());
+        // 0969 (security audit of 2026-12-20, N-2): a name and password before the host read as the host.
+        for elsewhere in [
+            "https://127.0.0.1/say",
+            "http://example.com/say",
+            "http://127.0.0.1.example.com/say",
+            "http://example.com/?127.0.0.1",
+            "http://user@example.com:1/say",
+            "file:///etc",
+            "http://localhost:1@192.168.1.1/admin",
+            "http://127.0.0.1:x@evil.example/",
+            "http://[::1]:80@evil.example/",
+            "http://user@127.0.0.1:4321/say",
+            "http://0x7f.0.0.1.evil.example/",
+        ] {
             assert!(HostAsk::from_json(&ask(elsewhere, 1), 1).is_none(), "{elsewhere}");
         }
         assert!(HostAsk::from_json(&ask("http://127.0.0.1:1/say", 1), 2).is_none(), "a body for each passage");
@@ -1110,5 +1147,16 @@ mod tests {
         assert_eq!(start.passages.len(), 2);
         assert!(start.voice.is_none() && start.host.is_some());
         assert!(Start::from_json(&json!({ "id": "r", "passages": ["One."] })).unwrap().host.is_none());
+    }
+
+    #[test]
+    fn a_reading_asks_only_the_hub_of_the_page_that_started_it() {
+        let reading = |url: &str| Start::from_json(&json!({ "id": "r", "passages": ["One."], "host": ask(url, 1) })).unwrap();
+        let page = url::Url::parse("http://127.0.0.1:4321/w/abc").unwrap();
+        assert!(reading("http://127.0.0.1:4321/api/features/read-aloud/say").asking_only(Some(&page)).host.is_some());
+        // Another port of this device (another service listening there), another loopback name, or no page of the hub's.
+        assert!(reading("http://127.0.0.1:4322/api/features/read-aloud/say").asking_only(Some(&page)).host.is_none());
+        assert!(reading("http://localhost:4321/api/features/read-aloud/say").asking_only(Some(&page)).host.is_none());
+        assert!(reading("http://127.0.0.1:4321/say").asking_only(None).host.is_none());
     }
 }

@@ -14,7 +14,7 @@
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isThereFollowing } from './base/files.js';
 import { join } from 'node:path';
-import { packIndexIds } from './pack-index.js';
+import { packIndexHas, packIndexIds } from './pack-index.js';
 
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
@@ -31,6 +31,8 @@ export interface Gathering {
   write(ids: string[]): string | null;
   /** A pack's file whose index was lost indexed again, its index written beside it (0832): whether it was. */
   index?(packFile: string): boolean;
+  /** Every pack gathered (but those kept), the largest too: where they hold the same objects again (0955). */
+  all?: boolean;
 }
 
 export interface Gathered {
@@ -108,11 +110,11 @@ export function gather(o: Gathering): Gathered | null {
   const before = packsIn(o.objects);
   const free = before.filter((p) => !p.kept);
   const tooManyLoose = looseLimit > 0 && looseEstimate(o.objects) > looseLimit;
-  const tooManyPacks = packLimit > 0 && free.length > packLimit;
+  const tooManyPacks = (packLimit > 0 && free.length > packLimit) || (!!o.all && free.length > 1);
   if (!tooManyLoose && !tooManyPacks) return null;
   const packDir = join(o.objects, 'pack');
-  // The packs to gather: all but the largest (and those kept), where there are too many.
-  const gathered = tooManyPacks ? free.slice(0, -1) : [];
+  // The packs to gather: all but the largest (and those kept), where there are too many; all of them where asked.
+  const gathered = tooManyPacks ? (o.all ? free : free.slice(0, -1)) : [];
   const fromPacks = new Map<string, string[]>(gathered.map((p) => [p.name, indexIds(join(packDir, `${p.name}.idx`))]));
   const loose = looseIds(o.objects);
   const ids = [...new Set([...loose, ...[...fromPacks.values()].flat()])];
@@ -151,6 +153,183 @@ export function gather(o: Gathering): Gathered | null {
     if (!existsSync(join(packDir, `${name}.pack`))) packsRemoved++;
   }
   return { packed: holds.size, looseRemoved, packsRemoved };
+}
+
+/**
+ * Loose objects a pack holds too, taken away, as git's `prune-packed` (0955): a pack taken in (a fetch, another device's
+ * sealed pack) holds objects this device wrote loose before, which no housekeeping takes away until `gc --auto` comes
+ * to its 6,700, nor libgit2's ever (0248, 0256). Only what an index lists, read whole, is taken away, so nothing is lost,
+ * whether or not past versions were let go of here (0756). How many.
+ */
+export function prunePacked(objects: string): number {
+  const loose = looseIds(objects);
+  if (!loose.length) return 0;
+  const packDir = join(objects, 'pack');
+  const held = new Set<string>();
+  for (const p of packsIn(objects)) {
+    let idx: Buffer;
+    try {
+      idx = readFileSync(join(packDir, `${p.name}.idx`));
+      // eslint-disable-next-line kuraa/read-not-absent -- taken away meanwhile: its objects left loose
+    } catch {
+      continue;
+    }
+    for (const id of packIndexHas(idx, loose.filter((x) => !held.has(x)), p.name)) held.add(id);
+  }
+  return removeLoose(objects, held);
+}
+
+/**
+ * How many of the packs' entries another, larger pack holds too (0955): a pack taken in whole (another device's whole
+ * sealed pack, the history entire) holds again what is here, and neither git's housekeeping nor Kuraa's gathers packs
+ * until there are 50. Each pack's ids looked up in those after it, never all held at once. Of all the entries.
+ */
+export function packedAgain(objects: string): { again: number; entries: number } {
+  const packDir = join(objects, 'pack');
+  const packs = packsIn(objects).filter((p) => !p.kept);
+  let again = 0;
+  let entries = 0;
+  const idx = (name: string) => readFileSync(join(packDir, `${name}.idx`));
+  for (const [i, p] of packs.entries()) {
+    let ids: string[];
+    try {
+      ids = indexIds(join(packDir, `${p.name}.idx`));
+    } catch {
+      continue;
+    }
+    entries += ids.length;
+    let left = ids;
+    for (const later of packs.slice(i + 1)) {
+      if (!left.length) break;
+      let found: Set<string>;
+      try {
+        found = packIndexHas(idx(later.name), left, later.name);
+      } catch {
+        continue;
+      }
+      again += found.size;
+      left = left.filter((id) => !found.has(id));
+    }
+  }
+  return { again, entries };
+}
+
+/** These loose objects' files removed, and the folders they leave empty: how many went. */
+function removeLoose(objects: string, ids: Iterable<string>): number {
+  let n = 0;
+  const emptied = new Set<string>();
+  for (const id of ids) {
+    try {
+      rmSync(join(objects, id.slice(0, 2), id.slice(2)));
+      n++;
+      emptied.add(id.slice(0, 2));
+    } catch { /* gone already, or in use (Windows): taken away by a later round */ }
+  }
+  for (const dir of emptied) {
+    try {
+      rmdirSync(join(objects, dir));
+    } catch { /* not empty */ }
+  }
+  return n;
+}
+
+export interface Keeping {
+  /** The repository's objects folder. */
+  objects: string;
+  /** The objects to keep: every other is taken away (0955: the sealed repository's, by what Kuraa keeps of its chains). */
+  keep: ReadonlySet<string>;
+  /**
+   * A loose object not kept, younger than this, left: a fetch writes each object as it comes, before a ref names it
+   * (as git's prune leaves what is younger than two weeks).
+   */
+  graceMs: number;
+  /** As Gathering's: a pack of these objects written into the pack folder, its name, or null. */
+  write(ids: string[]): string | null;
+  /** As Gathering's: a pack whose index was lost indexed again. */
+  index?(packFile: string): boolean;
+  /** Packs whose objects are all kept, past which all but the largest are gathered with the rest. */
+  packLimit?: number;
+}
+
+export interface KeptOnly {
+  /** Objects taken away, loose or packed. */
+  dropped: number;
+  /** Objects in the new pack (those kept that were loose, or in a pack taken away). */
+  packed: number;
+  /** Packs taken away, each holding what was not kept, or gathered. */
+  packsRemoved: number;
+}
+
+/**
+ * Only `keep` kept (0955), where what git reaches is not what is to be kept: the sealed repository's commits name other
+ * chains' commits as parents (0868, item 3), so git's own collection keeps every whole pack any chain ever named, and its
+ * repack fails once one is taken away. Every pack holding an object not kept is written again without it (with the kept
+ * loose objects, into one new pack), and taken away once the new pack holds every kept object it held; kept loose objects
+ * packed, and taken away once packed; loose objects not kept taken away, once older than the grace. Packs kept (`.keep`)
+ * are left as they are. Nothing kept is taken away unless a pack's index lists it, read whole.
+ */
+export function keepOnly(o: Keeping): KeptOnly {
+  const packDir = join(o.objects, 'pack');
+  leftWithoutIndex(packDir, o.index);
+  const packs = packsIn(o.objects);
+  const idsOf = new Map(packs.map((p) => [p.name, indexIds(join(packDir, `${p.name}.idx`))]));
+  const clean: Pack[] = [];
+  const dirty: string[] = [];
+  for (const p of packs) {
+    if (p.kept || idsOf.get(p.name)!.every((id) => o.keep.has(id))) clean.push(p);
+    else dirty.push(p.name);
+  }
+  // Too many packs that need nothing taken away: all but the largest gathered too (packsIn: by size).
+  const free = clean.filter((p) => !p.kept);
+  if (free.length > (o.packLimit ?? 8)) {
+    for (const p of free.slice(0, -1)) {
+      dirty.push(p.name);
+      clean.splice(clean.indexOf(p), 1);
+    }
+  }
+  const inClean = new Set(clean.flatMap((p) => idsOf.get(p.name)!));
+  const toPack = new Set<string>();
+  const looseKept: string[] = [];
+  const looseGone: string[] = [];
+  const now = Date.now();
+  for (const id of looseIds(o.objects)) {
+    if (o.keep.has(id)) {
+      looseKept.push(id);
+      if (!inClean.has(id)) toPack.add(id);
+      continue;
+    }
+    try {
+      if (now - statSync(join(o.objects, id.slice(0, 2), id.slice(2))).mtimeMs < o.graceMs) continue;
+      // eslint-disable-next-line kuraa/read-not-absent -- gone meanwhile: nothing to take away
+    } catch {
+      continue;
+    }
+    looseGone.push(id);
+  }
+  for (const name of dirty) for (const id of idsOf.get(name)!) if (o.keep.has(id) && !inClean.has(id)) toPack.add(id);
+
+  const made = toPack.size ? written(o.objects, o.write([...toPack])) : null;
+  const holds = new Set(made ? indexIds(join(packDir, `${made.name}.idx`)) : []);
+  if (made) {
+    for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
+    durable(packDir);
+  }
+  const elsewhere = (id: string) => inClean.has(id) || holds.has(id);
+  const dropped = new Set<string>();
+  let packsRemoved = 0;
+  for (const name of dirty) {
+    if (made && name === made.name) continue;
+    const ids = idsOf.get(name)!;
+    // A kept object the new pack does not hold (one not to be read): the pack left as it is.
+    if (!ids.every((id) => !o.keep.has(id) || elsewhere(id))) continue;
+    if (!takePackAway(packDir, name)) continue;
+    packsRemoved++;
+    for (const id of ids) if (!o.keep.has(id)) dropped.add(id);
+  }
+  removeLoose(o.objects, looseKept.filter(elsewhere));
+  removeLoose(o.objects, looseGone);
+  for (const id of looseGone) dropped.add(id);
+  return { dropped: dropped.size, packed: holds.size, packsRemoved };
 }
 
 export interface Dropping {
@@ -245,6 +424,14 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
  * (`leftWithoutIndex`), which takes away no other pack without its index.
  */
 function takePackAway(packDir: string, name: string): boolean {
+  // A multi-pack index (git's maintenance writes one) names the pack: taken away first, as one naming a pack that is
+  // gone fails git's reads of it (0955, App Testing's). git makes it again as it needs; each pack has its own index.
+  for (const f of safeList(packDir)) {
+    if (!f.startsWith('multi-pack-index')) continue;
+    try {
+      rmSync(join(packDir, f), { force: true });
+    } catch { /* in use (Windows): taken away by a later round */ }
+  }
   for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
     try {
       rmSync(join(packDir, `${name}.${ext}`), { force: true });

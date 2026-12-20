@@ -65,8 +65,18 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
       for (const p of files.filter((f) => f.endsWith('.pack'))) {
         const base = p.slice(0, -'.pack'.length);
         const ids = packIndexIds(await readFile(join(pack, `${base}.idx`)), p);
-        if (ids.length < UNPACK_BELOW) await main.unpack(ids, repo);
-        else large.push(base);
+        if (ids.length < UNPACK_BELOW) {
+          await main.unpack(ids, repo);
+          continue;
+        }
+        // Mostly what is here already (another device's whole sealed pack, the history entire, 0868 item 7): only what is
+        // new kept, as its own objects, where that is few (0955). Kept whole, each was the history once again.
+        const fresh = await main.missing(ids);
+        if (fresh.length < UNPACK_BELOW) {
+          if (fresh.length) await main.unpack(fresh, repo);
+          continue;
+        }
+        large.push(base);
       }
       // Its repository closed before its packs are moved: on Windows a pack it still holds open cannot be.
       if (large.length) close();

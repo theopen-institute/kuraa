@@ -17,7 +17,7 @@
 //
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
-import { type Zippable, zipSync } from 'fflate';
+import { type Zippable, zipSync, zlibSync } from 'fflate';
 import { closeSync, existsSync, lstatSync, openSync, readSync, statSync } from 'node:fs';
 import { chmod, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -33,7 +33,7 @@ import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
-import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
+import { dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseIds, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -120,6 +120,26 @@ export function hasGitProgram(repo: Repository): boolean {
  * among files over 16 MiB (photographs, recordings, PDFs, which seldom have any).
  */
 const PACK_BOUNDS = { 'pack.windowMemory': '64m', 'pack.deltaCacheSize': '16m', 'core.bigFileThreshold': '16m' } as const;
+
+/** A pack entry's kind, by libgit2's name for it. */
+const PACK_TYPES: Record<string, number> = { Commit: 1, Tree: 2, Blob: 3, Tag: 4 };
+
+/** A pack entry's head: its kind and its size, seven bits a byte after the first four. */
+function packEntryHead(kind: number, size: number): Buffer {
+  const out = [(kind << 4) | (size & 0x0f)];
+  for (let rest = Math.floor(size / 16); rest > 0; rest = Math.floor(rest / 128)) {
+    out[out.length - 1]! |= 0x80;
+    out.push(rest & 0x7f);
+  }
+  return Buffer.from(out);
+}
+
+/** How often a repository's loose objects a pack holds too are taken away (tidy, 0955), at most. */
+const PRUNE_PACKED_EVERY_MS = 60 * 60_000;
+/** The fewest entries packs hold again before they are gathered into one (tidy, 0955). */
+const GATHER_COPIES_LEAST = 1000;
+/** How old a loose object not kept is before keepOnly takes it away, where not said (0955). */
+const KEEP_GRACE_MS = 60 * 60_000;
 
 /** Calls made of each repository opened (`repo()`), by whoever holds it: one for merging shares its repository's. */
 const callsOf = new WeakMap<EsRepository, number>();
@@ -1632,17 +1652,35 @@ export class LibgitRepository implements Repository {
     }
   }
 
+  /** When loose objects a pack holds too were last taken away here (tidy, 0955). */
+  private prunedAt = 0;
+
   async tidy(): Promise<boolean> {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
     // A pack whose index was lost, indexed again (0832): read from now on.
     if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
+    // Loose objects a pack holds too taken away, now and then (0955): neither git's housekeeping nor Kuraa's does until
+    // there are thousands, and a pack taken in often holds what was written here loose (App Testing's: 1,336 of 1,610).
+    // And packs that hold again what others do (another device's whole sealed pack taken in, the history entire: five
+    // copies of it in App Testing's) gathered into one, where more than half their entries are copies.
+    let gathered = false;
+    if (Date.now() - this.prunedAt > PRUNE_PACKED_EVERY_MS) {
+      this.prunedAt = Date.now();
+      const objects = join(await this.gitDir(), 'objects');
+      prunePacked(objects);
+      const { again, entries } = packedAgain(objects);
+      if (again >= GATHER_COPIES_LEAST && again * 2 > entries) {
+        gathered = !!gather({ objects, looseLimit: 0, all: true, ...(await this.packing()) })?.packsRemoved;
+        if (gathered) this.reopen();
+      }
+    }
     if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
-      return gone;
+      return gone || gathered;
     }
     const limit = async (key: string, otherwise: number) => {
       const n = Number.parseInt((await this.setting(key)) ?? '', 10);
@@ -1656,7 +1694,15 @@ export class LibgitRepository implements Repository {
     });
     // Opened again where packs were taken away: libgit2 keeps the packs it found open.
     if (done?.packsRemoved) this.reopen();
-    return !!done?.packsRemoved;
+    return !!done?.packsRemoved || gathered;
+  }
+
+  async keepOnly(keep: string[], o: { graceMs?: number } = {}): Promise<KeptOnly> {
+    await this.boundPacks();
+    const done = keepOnly({ objects: join(await this.gitDir(), 'objects'), keep: new Set(keep), graceMs: o.graceMs ?? KEEP_GRACE_MS, index: (await this.packing()).index, write: await this.storedPacking() });
+    // Opened again where packs were taken away or written: libgit2 keeps the packs it found open.
+    if (done.packsRemoved || done.packed) this.reopen();
+    return done;
   }
 
   async dropVersions(ids: string[]): Promise<number> {
@@ -1711,6 +1757,44 @@ export class LibgitRepository implements Repository {
         const name = builder.writeInto(folder);
         return name ? `pack-${name}` : null;
       },
+    };
+  }
+
+  /**
+   * A pack of these objects each as it is, whole and stored, not compressed (0955: keepOnly's, for the sealed
+   * repository, whose objects are sealed, so that neither a delta nor deflate finds anything in them, and looking took
+   * 8 s of 9 for App Testing's 91 MB). Taken in through libgit2's indexer, as a fetched pack is, an object at a time.
+   * Its name, or null where none was written (none here, or one as it already is).
+   */
+  private async storedPacking(): Promise<(ids: string[]) => string | null> {
+    const repo = await this.repo();
+    const objects = join(await this.gitDir(), 'objects');
+    return (ids) => {
+      const odb = this.odbOf(repo);
+      const here = ids.filter((id) => odb.exists(id));
+      if (!here.length) return null;
+      const before = new Set(packsIn(objects).map((p) => p.name));
+      const writer = odb.packwriter();
+      const sum = hashing('sha1');
+      const put = (b: Buffer) => {
+        sum.update(b);
+        writer.append(b);
+      };
+      const head = Buffer.alloc(12);
+      head.write('PACK', 0, 'latin1');
+      head.writeUInt32BE(2, 4);
+      head.writeUInt32BE(here.length, 8);
+      put(head);
+      for (const id of here) {
+        const got = odb.find(id);
+        const code = got ? PACK_TYPES[got.type] : undefined;
+        if (!got || !code) throw new Error(`${id} could not be read to be packed`);
+        const data = asBuffer(got.data);
+        put(Buffer.concat([packEntryHead(code, data.length), zlibSync(data, { level: 0 })]));
+      }
+      writer.append(sum.digest());
+      writer.commit();
+      return packsIn(objects).find((p) => !before.has(p.name))?.name ?? null;
     };
   }
 

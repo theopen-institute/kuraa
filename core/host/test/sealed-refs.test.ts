@@ -753,3 +753,160 @@ describe('sealed refs, whole packs standing on their own (0868, step 6)', () => 
     b.refs.close();
   });
 });
+
+describe('sealed refs, collected by what is kept (0955)', () => {
+  const BO = '12'.repeat(32);
+  const CY = 'bc'.repeat(32);
+  const SERVER = '9a'.repeat(32);
+  const NEW = '78'.repeat(32);
+  type W = ReturnType<typeof workspace>;
+  const tipOf = async (w: W, device: string) => (await w.refs.said())[`${SPACE}/${device}`]!;
+  /** Appended until its chain is made whole again: its tip, a whole pack. */
+  const untilWhole = async (w: W, name: string) => {
+    const sealed = await w.refs.sealed();
+    for (let n = 0; ; n++) {
+      // Each larger than the last: soon as much as the history.
+      const tip = (await w.refs.append(SPACE, { main: w.commit(`${name}${n}.md`, `${crypto.randomBytes(400 * 2 ** n).toString('hex')}\n`) }))!;
+      if (!(await sealed.commit(tip))!.parents.length) return tip;
+      expect(n).toBeLessThan(12);
+    }
+  };
+  /** Another's chains fetched and read, its work merged: the next pack names its chain's commit as a parent (item 3). */
+  const mergeFrom = async (w: W, from: W) => {
+    await w.refs.fetchFrom(await linkTo(from));
+    await w.refs.read();
+    git(w.dir, 'merge', '-q', '--no-edit', '--allow-unrelated-histories', git(from.dir, 'rev-parse', 'HEAD'));
+  };
+  /** A chain's own line, by first parents, from its tip to its whole pack. */
+  const lineOf = async (sealed: Repository, tip: string) => {
+    const out: string[] = [];
+    for (let at: string | undefined = tip; at; at = (await sealed.commit(at))?.parents[0]) out.push(at);
+    return out;
+  };
+  /** Whether a sealed commit is here whole: itself, its trees and every part. */
+  const whole = async (sealed: Repository, commit: string) =>
+    (await sealed.has(commit)) && !(await sealed.missing((await sealed.list(commit, { recursive: true })).map((e) => e.oid))).length;
+  const sealedDir = (w: W) => join(w.dir, '.git', 'kuraa', 'sealed.git');
+
+  it('keep each chain from its tip to its whole pack, the previous whole packs, and nothing an idle chain named before; served and read again', async () => {
+    const ada = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const bo = workspace(BO, { wholeLeast: { value: 0 } });
+    const cy = workspace(CY);
+    // A server takes every chain as it grows.
+    const server = workspace(SERVER, { readsNothing: true });
+    const carry = async (from: W) => void (await server.refs.fetchFrom(await linkTo(from)));
+    await ada.refs.append(SPACE, { main: ada.commit('plan.md', 'p\n') });
+    await carry(ada);
+    await mergeFrom(bo, ada);
+    await bo.refs.append(SPACE, { main: bo.commit('notes.md', 'n\n') });
+    // Cy writes twice, naming Ada's chain as it was, and goes quiet: in git's collection, that kept Ada's old packs.
+    await cy.refs.append(SPACE, { main: cy.commit('cy.md', 'c\n') });
+    await mergeFrom(cy, ada);
+    const cyLast = (await cy.refs.append(SPACE, { main: git(cy.dir, 'rev-parse', 'HEAD') }))!;
+    const named = (await (await cy.refs.sealed()).commit(cyLast))!.parents[1]!;
+    expect(named).toBe(await tipOf(ada, DEVICE));
+    await carry(cy);
+    await mergeFrom(ada, cy);
+    // Ada and Bo take in each other's work, each made whole twice, each pack after naming the other's chain.
+    for (let round = 0; round < 2; round++) {
+      await mergeFrom(ada, bo);
+      await ada.refs.append(SPACE, { main: git(ada.dir, 'rev-parse', 'HEAD') });
+      await carry(ada);
+      await untilWhole(ada, `a${round}-`);
+      await mergeFrom(bo, ada);
+      await bo.refs.append(SPACE, { main: git(bo.dir, 'rev-parse', 'HEAD') });
+      await carry(bo);
+      await untilWhole(bo, `b${round}-`);
+      await carry(bo);
+    }
+    await mergeFrom(ada, bo);
+    const adaLast = (await ada.refs.append(SPACE, { main: git(ada.dir, 'rev-parse', 'HEAD') }))!;
+    expect((await (await ada.refs.sealed()).commit(adaLast))!.parents).toHaveLength(2);
+    await mergeFrom(bo, ada);
+    await bo.refs.append(SPACE, { main: git(bo.dir, 'rev-parse', 'HEAD') });
+    await mergeFrom(bo, cy);
+    await carry(bo);
+
+    // Every commit the server holds, and those with no parent: whole packs.
+    const commitsIn = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectname)')
+      .split('\n').filter((l) => l.startsWith('commit ')).map((l) => l.slice(7));
+    const rootsIn = (dir: string) => commitsIn(dir).filter((c) => !/^parent /m.test(git(dir, 'cat-file', 'commit', c)));
+    const sealed = await server.refs.sealed();
+    const [commitsBefore, rootsBefore] = [commitsIn(sealedDir(server)), rootsIn(sealedDir(server))];
+    expect(await sealed.has(named)).toBe(true);
+    const chains = [await tipOf(server, DEVICE), await tipOf(server, BO), await tipOf(server, CY)];
+    expect(chains).toEqual([await tipOf(bo, DEVICE), await tipOf(bo, BO), cyLast]);
+    const lines = new Set((await Promise.all(chains.map((tip) => lineOf(sealed, tip)))).flat());
+    // The previous whole packs are their own devices' alone: never served.
+    expect(await sealed.refs('refs/sealed-before/')).toEqual([]);
+
+    const done = (await server.refs.collect({ graceMs: 0 }))!;
+    // Each chain's line kept whole, nothing else: Cy's chain names a commit of Ada's from before her whole packs, which
+    // went, and so did her older whole packs.
+    expect(done.commits).toBe(lines.size);
+    for (const c of lines) expect(await whole(sealed, c)).toBe(true);
+    expect(new Set(commitsIn(sealedDir(server)))).toEqual(lines);
+    expect(await sealed.has(named)).toBe(false);
+    expect(done.dropped).toBeGreaterThan(0);
+    expect(commitsBefore.length).toBeGreaterThan(lines.size);
+    expect(rootsIn(sealedDir(server)).length).toBeLessThan(rootsBefore.length);
+    // On Ada's own device, her previous whole pack kept beside her chain, and the one before it gone.
+    const sealedA = await ada.refs.sealed();
+    const adaBefore = (await sealedA.resolve(`refs/sealed-before/${SPACE}/${DEVICE}`))!;
+    expect(await sealedA.has(named)).toBe(true);
+    await ada.refs.collect({ graceMs: 0 });
+    expect(await whole(sealedA, adaBefore)).toBe(true);
+    for (const c of await lineOf(sealedA, adaLast)) expect(await whole(sealedA, c)).toBe(true);
+    expect(await sealedA.has(named)).toBe(false);
+    // All of it packed, in one pack: no loose object left.
+    expect(git(sealedDir(server), 'count-objects', '-v')).toMatch(/^count: 0$[\s\S]*^packs: 1$/m);
+    // Collected again, nothing more goes.
+    expect((await server.refs.collect({ graceMs: 0 }))!.dropped).toBe(0);
+
+    // A new device takes every chain from the server, and reads each: the work of all three in its history.
+    const fresh = workspace(NEW);
+    expect(await fresh.refs.fetchFrom(await linkTo(server))).toBe(3);
+    await fresh.refs.read();
+    for (const w of [ada, bo, cy]) expect(git(fresh.dir, 'cat-file', '-t', git(w.dir, 'rev-parse', 'HEAD'))).toBe('commit');
+    expect(fresh.said.filter((m) => /not (taken|read|fetched)/.test(m))).toEqual([]);
+
+    // Ada goes on; the server takes it, collects, and serves it to Bo, who was never collected.
+    const adaNext = (await ada.refs.append(SPACE, { main: ada.commit('later.md', 'l\n') }))!;
+    expect(await server.refs.fetchFrom(await linkTo(ada))).toBe(1);
+    await server.refs.collect({ graceMs: 0 });
+    expect(await bo.refs.fetchFrom(await linkTo(server))).toBe(1);
+    expect(await tipOf(bo, DEVICE)).toBe(adaNext);
+    // And the new device, collected too, takes it as well.
+    await fresh.refs.collect({ graceMs: 0 });
+    expect(await fresh.refs.fetchFrom(await linkTo(server))).toBe(1);
+    await fresh.refs.read();
+    expect(git(fresh.dir, 'cat-file', '-p', `${git(ada.dir, 'rev-parse', 'HEAD')}:later.md`)).toBe('l');
+    for (const w of [ada, bo, cy, server, fresh]) w.refs.close();
+  });
+
+  it('keep the commits of a chain let go of that a chain kept names, with their own line, until its next whole pack', async () => {
+    const ada = workspace();
+    const bo = workspace(BO);
+    const cy = workspace(CY);
+    const fromA = ada.commit('plan.md', 'p\n');
+    await ada.refs.append(SPACE, { main: fromA });
+    await bo.refs.fetchFrom(await linkTo(ada));
+    await bo.refs.read();
+    git(bo.dir, 'reset', '-q', '--hard', fromA);
+    await bo.refs.append(SPACE, { main: bo.commit('notes.md', 'n\n') });
+    const a2 = (await ada.refs.append(SPACE, { main: ada.commit('more.md', `${crypto.randomBytes(2000).toString('hex')}\n`) }))!;
+    await mergeFrom(bo, ada);
+    const b2 = (await bo.refs.append(SPACE, { main: git(bo.dir, 'rev-parse', 'HEAD') }))!;
+    const sealedB = await bo.refs.sealed();
+    expect((await sealedB.commit(b2))!.parents[1]).toBe(a2);
+    // Ada's chain let go of on Bo's device: what Bo's chain names of it is kept, whole, as Bo's pack builds on it.
+    await sealedB.deleteRef(`refs/sealed/${SPACE}/${DEVICE}`);
+    await bo.refs.collect({ graceMs: 0 });
+    for (const c of await lineOf(sealedB, a2)) expect(await whole(sealedB, c)).toBe(true);
+    // A device meeting Bo alone reads Ada's work through his chain.
+    expect(await cy.refs.fetchFrom(await linkTo(bo))).toBe(1);
+    await cy.refs.read();
+    expect(git(cy.dir, 'cat-file', '-t', git(bo.dir, 'rev-parse', 'HEAD'))).toBe('commit');
+    for (const w of [ada, bo, cy]) w.refs.close();
+  });
+});

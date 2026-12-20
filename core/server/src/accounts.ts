@@ -1226,10 +1226,10 @@ export class Accounts {
   private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string; xwing?: DeviceSaid['xwing'] }): { vouched: Vouched; xwing?: XwingStatement } {
     const secret = unlocked.secret;
     // As a device, naming its box key (0702), as it says it or said it before, numbered (0713): its statement, which alone
-    // makes it a device since 0712. A device that never said one is too old to be one.
+    // makes it a device since 0712. A device that never said one is none.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    if (!box) throw new AccountRefused(400, TOO_OLD);
+    if (!box) throw new AccountRefused(400, 'Not a device’s key');
     const n = statementNumber();
     const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
     const xwing = device.xwing?.xwing;

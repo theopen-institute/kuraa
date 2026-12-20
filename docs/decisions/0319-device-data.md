@@ -5,7 +5,7 @@ area: components
 # 0319 · Device data: each device's own, shared, for any component
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0934](0934-device-data-signed-again-after-a-key-change.md).
+> Changed by [0934](0934-device-data-signed-again-after-a-key-change.md) and [0978](0978-whose-device-on-a-shelf.md).
 <!-- /made -->
 
 > Follows [0316](0316-the-link-bubble-the-links-components.md): the second review of the core (3 December 2026, kept

@@ -8,17 +8,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-311 not decided and 446 left for later, in 365 records.
+310 not decided and 448 left for later, in 366 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
-- [Running code](#running-code): 6
+- [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 36
 - [How Kuraa is made](#how-kuraa-is-made): 29
@@ -1293,6 +1293,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Kept states saved to disk, as knitr's cache does, so they outlive a restart.
 - Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
 
+### [0978](0978-whose-device-on-a-shelf.md) Whose device on a shelf: a clearing counts where its person may change, a run shown as by them
+
+*Later* ([Later](0978-whose-device-on-a-shelf.md#later)):
+
+- A run made on a device for another person (asked of another device, or a server's that runs for others) is shown as by the device's person, or by the server's name, no longer by the person who asked.
+- Which clearings count is weighed again as outputs come; a change of permissions alone is seen at the next one.
+
 ## Sync, history and backups
 
 ### [0028](0028-peers.md) Devices of one workspace sync with each other, without a server
@@ -2317,7 +2324,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0973-the-rest-of-the-audit-closed.md#not-decided)):
 
-- components-exec L-2: whose clearing of shared run outputs counts, and who a run is by: A device's `hidden.json` on the code component's shelf makes every device forget its runs of those ids, whoever's device it is…
 - F-5's further step: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on files from other devices, need a native call; the list is what is built.
 
 *Later* ([Later](0973-the-rest-of-the-audit-closed.md#later)):

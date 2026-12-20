@@ -46,7 +46,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Reading and research](#reading-and-research): 66 records
 - [The window](#the-window): 190 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
-- [Running code](#running-code): 17 records
+- [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 148 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 168 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
@@ -497,8 +497,8 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done; changed by [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) |
 | [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done; changed by [0842](0842-a-sessions-state-named-and-kept.md) |
 | [0045](0045-tools.md) | Tools: downloaded on demand, stored once per computer, used only where code runs | done |
-| [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done |
-| [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done |
+| [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
+| [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
 | [0081](0081-what-outputs-were-made-from.md) | What an output was made from | done |
 | [0092](0092-running-code-is-a-component.md) | Running code is a component | done |
 | [0320](0320-behind-the-code-components.md) | Whether a chunk is behind, the code component's | done; changed by [0322](0322-a-chunks-run-controls-the-code-components.md), [0842](0842-a-sessions-state-named-and-kept.md) |
@@ -507,6 +507,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
 | [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
 | [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done |
+| [0978](0978-whose-device-on-a-shelf.md) | Whose device on a shelf: a clearing counts where its person may change, a run shown as by them | done |
 
 ## Sync, history and backups
 
@@ -933,7 +934,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0951](0951-a-newer-server-said-and-taken-from-the-app.md) | A newer server said, and taken, from the app | done |
 | [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done |
-| [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done |
+| [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
 
 ## Components and the core
 
@@ -977,7 +978,7 @@ and [0586](0586-shapes.md).
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0305](0305-a-components-word-to-every-page.md) | A component's word to every page | done |
 | [0311](0311-small-moves-out-of-the-core.md) | Small moves out of the core | done |
-| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md) |
+| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md), [0978](0978-whose-device-on-a-shelf.md) |
 | [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
 | [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |

@@ -38,11 +38,12 @@ export type Published = PublishedData;
 /** A message sent as it happens: its fields as JSON, and bytes beside them. */
 export type LiveFrame = DataMessage;
 
-/** What device data works with: the repository, and the channel the peer layer gives (live and liveTo may be left out, in tests). */
-export interface DeviceDataDeps extends Omit<DataChannel, 'live' | 'liveTo'> {
+/** What device data works with: the repository, and the channel the peer layer gives (live, liveTo and whose may be left out, in tests: no one's known then). */
+export interface DeviceDataDeps extends Omit<DataChannel, 'live' | 'liveTo' | 'whose'> {
   git: Repository;
   live?: DataChannel['live'];
   liveTo?: DataChannel['liveTo'];
+  whose?: DataChannel['whose'];
 }
 
 /** One shelf: a component's data on each device (the feature contract's: WorkspaceContext.deviceData). */
@@ -131,6 +132,7 @@ export class DeviceData implements PeerData {
       },
       read: (oids) => readObjects(this.d.git, oids),
       members: async () => (await this.d.members()).filter((m) => m.key !== this.d.myKey),
+      whose: (device, paths = []) => (this.d.whose ? this.d.whose(device, [...paths]) : Promise.resolve(null)),
       onTaken: (fn) => listen(s.taken_, fn),
       onGone: (fn) => listen(s.gone, fn),
       send: (frame, path) => {
@@ -393,6 +395,7 @@ export class DeviceShelves {
       others: () => (p.real ? p.real.others() : Promise.resolve([])),
       read: (oids) => (p.real ? p.real.read(oids) : Promise.resolve(new Map())),
       members: () => (p.real ? p.real.members() : Promise.resolve([])),
+      whose: (device, paths) => (p.real ? p.real.whose(device, paths) : Promise.resolve(null)),
       send: (message, path) => p.real?.send(message, path) ?? false,
       sendTo: (device, message) => p.real?.sendTo(device, message) ?? false,
       onOpened: (fn) => listen(p.opened, fn),

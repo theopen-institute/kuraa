@@ -5,6 +5,10 @@ changes: [0204, 0291]
 ---
 # 0943 · The page reconnects as it comes back to the front
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0966](0966-back-from-the-background-without-a-wait.md).
+<!-- /made -->
+
 > Changes [0204](0204-a-change-feed-for-every-page.md), whose feed came again only at the end of its wait, and
 > [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), whose app looked at its page on coming back but left its
 > connections to the host to find out for themselves.

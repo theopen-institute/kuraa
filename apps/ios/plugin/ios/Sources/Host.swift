@@ -68,13 +68,21 @@ final class KuraaHost {
    * Back from the background with the host still answering (0717): for the window to look at its page, which iOS may
    * have ended meanwhile (a host started again loads its page anew, by `onSaid`).
    */
-  var onBack: (() -> Void)?
+  var onBack: ((TimeInterval) -> Void)?
   private var background: UIBackgroundTaskIdentifier = .invalid
   /** When this start began, for how long the host took to serve (ProcessInfo's uptime, in seconds). */
   private var startedAt: TimeInterval = 0
 
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
+  /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0966). */
+  private static let backWaitS: TimeInterval = 15
+  /** How long a host told to end is waited for before a new one is started (0966). */
+  private static let endWaitS: TimeInterval = 10
+  /** When the app went to the background, while it is there. */
+  private var wentAway: Date?
+  /** Each coming back counted: a look at the host begun at one is not gone on with after the next. */
+  private var backs = 0
   /** How long a round woken to sync may run (Bare's deadline, after which the worklet idles): under the system's ~30 s. */
   nonisolated static let roundMs: Int32 = 25_000
   /** How soon after it goes to the background, or after a round, the app asks to be woken to sync: the system decides when. */
@@ -270,6 +278,7 @@ final class KuraaHost {
    */
   func toBackground() {
     inBackground = true
+    wentAway = Date()
     // The device's models (0812) kept under iOS's limit for the background's CPU: paced, as reading goes on.
     kuraa_onnx_background(1)
     guard !readingHolds else {
@@ -411,11 +420,14 @@ final class KuraaHost {
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
     inBackground = false
+    // How long the app was away (0966), by the clock: the page keeps its connections after a moment away.
+    let away = wentAway.map { max(0, Date().timeIntervalSince($0)) } ?? 0
+    wentAway = nil
     kuraa_onnx_background(0)
     // Kept running for a reading (0811): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
     if keptForReading, !suspended {
       keptForReading = false
-      onBack?()
+      onBack?(away)
       return
     }
     keptForReading = false
@@ -423,14 +435,47 @@ final class KuraaHost {
     suspended = false
     endBackground()
     worklet.resume()
-    appLog.info("back from the background: \(Memory.said, privacy: .public)")
+    appLog.info("back from the background after \(Int(away)) s: \(Memory.said, privacy: .public)")
     guard let served else { return }
+    let was = backs + 1
+    backs = was
+    let began = ProcessInfo.processInfo.systemUptime
     Task {
-      if await Self.answers(served) {
-        onBack?()
-        return
+      // A host that says nothing is not taken for one that is gone (0966): back from a long time away it reaches its
+      // devices again and does what came due meanwhile, on a thread that may answer nothing for seconds. Started
+      // again only where nothing listens at its address (iOS took the socket), or it has said nothing for backWaitS.
+      var told = false
+      while true {
+        // Away again, or back once more, or started anew meanwhile: not this look's to decide.
+        guard backs == was, !inBackground, self.served == served else { return }
+        let answer = await Self.answers(served, within: told ? 3 : 1.5)
+        guard backs == was, !inBackground, self.served == served else { return }
+        let waited = ProcessInfo.processInfo.systemUptime - began
+        if answer == .yes {
+          // Told already where it was slow: told twice, the page would make its connections anew twice.
+          if told {
+            appLog.info("the host answered \(Int(waited * 1000)) ms after coming back")
+          } else {
+            onBack?(away)
+          }
+          return
+        }
+        if answer == .nobody {
+          appLog.warning("nothing listens at the host's address: starting it again")
+          break
+        }
+        if waited >= Self.backWaitS {
+          appLog.warning("the host has not answered for \(Int(waited)) s since coming back: starting it again")
+          break
+        }
+        // The page looked at meanwhile: it is there to read, and its connections wait at the host's door.
+        if !told {
+          told = true
+          appLog.info("the host is slow to answer on coming back: waiting for it")
+          onBack?(away)
+        }
+        try? await Task.sleep(for: .milliseconds(300))
       }
-      appLog.warning("the host's page no longer answers: starting it again")
       await restart()
     }
   }
@@ -451,7 +496,16 @@ final class KuraaHost {
     served = nil
     ipc?.close()
     worklet.terminate()
-    await worklet.wait()
+    // Waited for, but not for ever (0966): a thread of its own held in a call that does not end (a fetch whose
+    // connection died with the app frozen) kept the app with no host at all until it was quit.
+    let ended = Ended()
+    Task {
+      await worklet.wait()
+      ended.done = true
+    }
+    if !(await waitFor(seconds: Self.endWaitS, { ended.done })) {
+      appLog.warning("the host had not ended after \(Int(Self.endWaitS)) s: a new one started beside it")
+    }
     self.worklet = nil
     self.ipc = nil
     closeSigner()
@@ -464,12 +518,29 @@ final class KuraaHost {
     signerFds = []
   }
 
-  /** Whether anything answers at the host's address, soon. */
-  private static func answers(_ url: URL) async -> Bool {
-    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+  /** What was found at the host's address: an answer; nobody listening there; or someone who said nothing in the time. */
+  private enum Answer { case yes, nobody, silent }
+
+  /** Whether anything answers at the host's address within so long, and where not, whether anything listens there. */
+  private static func answers(_ url: URL, within seconds: TimeInterval) async -> Answer {
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: seconds)
     request.httpMethod = "HEAD"
-    return (try? await URLSession.shared.data(for: request)) != nil
+    do {
+      _ = try await URLSession.shared.data(for: request)
+      return .yes
+    } catch let error as URLError where error.code == .cannotConnectToHost || error.code == .networkConnectionLost {
+      // Refused, or dropped as it was made: the socket the host listened on is gone (TN2277).
+      return .nobody
+    } catch {
+      return .silent
+    }
   }
+}
+
+/** Whether a host's worklet has ended, said from the task that waits for it. */
+@MainActor
+private final class Ended {
+  var done = false
 }
 
 /** The app's memory as iOS counts it (its footprint, what the system ends apps for), and how much more it may take. */

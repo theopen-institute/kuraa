@@ -748,7 +748,8 @@ export class Host implements HostPorts, HostServed {
         if (!b.online || b.data === 'save') return null;
         return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
       };
-      const syncAll = () => backups.syncAll().catch(() => undefined);
+      // Put off while the app is away (0966).
+      const syncAll = () => backups.syncDue().catch(() => undefined);
       const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
       this.onlineClock = clock;
       let was = pace() !== null;

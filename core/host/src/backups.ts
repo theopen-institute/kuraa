@@ -142,6 +142,10 @@ export class Backups {
   private targets: Promise<Map<string, Target>> | null = null;
   private timer: NodeJS.Timeout | undefined;
   private closed = false;
+  /** The app is away (a phone's, in the background: 0966): nothing started by a save or by the clock until it is back. */
+  private held = false;
+  /** What was put off while it was away: a push (a save's), or a whole sync (the clock's); null, nothing. */
+  private owed: 'push' | 'sync' | null = null;
 
   constructor(private readonly o: BackupsOptions) {}
 
@@ -361,13 +365,54 @@ export class Backups {
     if (this.closed) return;
     // A commit not in them yet (pending).
     this.standing();
+    this.soon(false);
+  }
+
+  /** Every backup synced with a while from now (pushed to alone, unless `fetchFirst`); put off while the app is away. */
+  private soon(fetchFirst: boolean): void {
     clearTimeout(this.timer);
+    this.timer = undefined;
+    if (this.held) {
+      this.owed = fetchFirst || this.owed === 'sync' ? 'sync' : 'push';
+      return;
+    }
     this.timer = setTimeout(() => {
+      this.timer = undefined;
       void this.names()
-        .then((names) => Promise.all(names.map((n) => this.sync(n, false))))
+        .then((names) => Promise.all(names.map((n) => this.sync(n, fetchFirst))))
         .catch((e: Error) => this.o.log(`backups: not pushed after the save: ${e.message}`));
     }, this.o.delayMs);
     this.timer.unref?.();
+  }
+
+  /**
+   * The app going away (a phone's, to the background: 0966): no sync is started by a save or by the clock from now. A
+   * fetch or push begun as the app is frozen is found dead as it comes back, and holds its repository's git work until
+   * its time is up. What is under way goes on; a round in the background syncs as it does (syncWithin).
+   */
+  away(): void {
+    if (this.timer !== undefined) this.owed ??= 'push';
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.held = true;
+  }
+
+  /** Back: what was put off is done, a while from now as after a save. */
+  back(): void {
+    if (!this.held) return;
+    this.held = false;
+    const owed = this.owed;
+    this.owed = null;
+    if (owed && !this.closed) this.soon(owed === 'sync');
+  }
+
+  /** The clock's sync with every backup; put off while the app is away. */
+  async syncDue(): Promise<void> {
+    if (this.held) {
+      this.owed = 'sync';
+      return;
+    }
+    await this.syncAll();
   }
 
   /** Push to every backup that lacks commits made here, waiting at most `ms`: what is left over is pushed at the next start. */

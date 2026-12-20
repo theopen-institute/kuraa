@@ -6,7 +6,7 @@ changes: [0653, 0314]
 # 0717 · The phone's bar, its keyboard, and its page on coming back
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md).
+> Changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) and [0966](0966-back-from-the-background-without-a-wait.md).
 <!-- /made -->
 
 > Amends [0653](0653-typed-in-as-it-opens.md) (its bar over the preview, a computer's alone until now) and

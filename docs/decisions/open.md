@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 422 left for later, in 353 records.
+301 not decided and 427 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2535,6 +2535,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
+
+### [0966](0966-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+
+*Not decided* ([Not decided](0966-back-from-the-background-without-a-wait.md#not-decided)):
+
+- What a second host does where the first had not ended in ten seconds: it may find the app's port still held and serve at another, where the page has kept nothing.
+- Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
+
+*Later* ([Later](0966-back-from-the-background-without-a-wait.md#later)):
+
+- Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
+- Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
+- The render page looked at on coming back, as the app's page is.
+- The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
+- `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
 
 ## How Kuraa is made
 

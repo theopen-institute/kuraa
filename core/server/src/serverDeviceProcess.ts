@@ -53,7 +53,7 @@ export interface ServerDeviceStart {
   /** What the server is called (`On <server>`). */
   server: string;
   staticDir?: string;
-  peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
+  peers: Pick<PeerOptions, 'bootstrap' | 'relays' | 'dialThisComputer'>;
   runCode?: RunCode;
   timings?: Record<string, number>;
   /** Its vault key (0709), where its keys are sealed: what opens its sealed store and its copy. None: one from before 0709. */

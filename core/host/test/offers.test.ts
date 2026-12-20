@@ -50,12 +50,12 @@ describe('offers remembered', () => {
   it('are kept between runs, with when, and read back bounded', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-offers-'));
     try {
-      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false });
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false, dialThisComputer: () => false });
       await store.read();
       store.noteOffers(KEY, [runsR]);
       const at = store.data.offers[KEY]!.at;
       await store.flush();
-      const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false });
+      const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false, dialThisComputer: () => false });
       await again.read();
       expect(again.data.offers[KEY]).toEqual({ offers: readOffers([runsR]), at });
       // What the file says is read as a device's word would be: a key that is none, and odd offers, left out.
@@ -76,7 +76,7 @@ describe('a DHT node another device names', () => {
     const server = 'cd'.repeat(32);
     try {
       const added: { host: string; port: number }[] = [];
-      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server });
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => false });
       const hello = (dht: string) => ({ type: 'hello', dht }) as unknown as Parameters<HintsStore['noteHints']>[1];
       store.noteHints(KEY, hello('127.0.0.1:49737'));
       store.noteHints(KEY, hello('8.8.8.8:49737'));
@@ -85,6 +85,25 @@ describe('a DHT node another device names', () => {
       store.noteHints(server, hello('8.8.4.4:49737'));
       await new Promise((r) => setTimeout(r, 50));
       expect(added).toEqual([{ host: '8.8.4.4', port: 49737 }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // 0977: a server's word could have every device start the process's DHT from this computer's own loopback.
+  it('is not started from at this computer’s own address, unless the node may (tests, a server on the same computer)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-hints-'));
+    const server = 'cd'.repeat(32);
+    try {
+      const startFrom = async (dialThisComputer: boolean) => {
+        const added: { host: string; port: number }[] = [];
+        const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => dialThisComputer });
+        store.noteHints(server, ({ type: 'hello', dht: '127.0.0.1:49737' }) as unknown as Parameters<HintsStore['noteHints']>[1]);
+        await new Promise((r) => setTimeout(r, 50));
+        return added;
+      };
+      expect(await startFrom(false)).toEqual([]);
+      expect(await startFrom(true)).toEqual([{ host: '127.0.0.1', port: 49737 }]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -483,6 +483,25 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, r.base, adas, { ...policy(), from: ada.id })).refused).toEqual([]);
   });
 
+  it('takes a member’s merge of two admins’ changes to .kuraa/format.json, which holds both: the merge’s own is nothing (0972, M-1)', async () => {
+    const r = repo();
+    const tmp = join(r.dir, '.git', 'tmp');
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: tmp })).commit}^{tree}`);
+    const ctx: GateContext = { ...policy(), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
+    mkdirSync(join(r.dir, '.kuraa'));
+    // Ada requires one name on one device, another on another; Bo's device, holding both, merges them.
+    const one = await commit(r, '.kuraa/format.json', '{"requires":["kuraa-fields"]}\n', ada.key);
+    run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
+    mkdirSync(join(r.dir, '.kuraa'), { recursive: true });
+    const other = await commit(r, '.kuraa/format.json', '{"requires":["sets:typed-columns"]}\n', ada.key);
+    const merged = await mergeCommits(r.git, one, other, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: tmp });
+    expect(run(r.dir, 'show', `${merged.commit}:.kuraa/format.json`)).toContain('sets:typed-columns');
+    expect(run(r.dir, 'show', `${merged.commit}:.kuraa/format.json`)).toContain('kuraa-fields');
+    const signed = run(r.dir, 'commit-tree', `${merged.commit}^{tree}`, '-p', one, '-p', other, '-m', `Merge\n\nKuraa-Merge: ${MERGE_VERSION}`);
+    // From Bo's device, unsigned as a merge is: nothing of its own, so nothing refused, on a device holding either side.
+    for (const ours of [r.base, one, other]) expect((await gate(r.git, ours, signed, { ...ctx, from: bo.id })).refused, ours).toEqual([]);
+  });
+
   it('counts a commit as its signer’s only in the workspace it was made in (0972, PA-5)', async () => {
     const r = repo();
     const tmp = join(r.dir, '.git', 'tmp');

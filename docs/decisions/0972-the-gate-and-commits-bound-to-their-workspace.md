@@ -111,5 +111,13 @@ change of what commits carry allowed. Built.**
 - **A name taken out of `.kuraa/format.json` comes back** from any copy that still has it, as the file merges as the
   union of its sides' names (0208). Only an admin can put a bad name in now; taking one out for good would need the
   file merged against what both sides started from, a change of merging (its version). Not done here.
-- **A component's name, where someone not an admin turns the component on**: their host no longer writes it into the
-  file, so an older Kuraa there is not told; the next admin's host to open the workspace writes it.
+- **A name its admins' hosts have not written yet.** Where someone not an admin turns a component on, or updates to a
+  Kuraa with a new name of the core's before any admin does, their host no longer writes the name into the file, so an
+  older Kuraa there is not told until the next admin's host opens the workspace and writes it (0208 had every host
+  that may change the workspace write it first). Devices of another protocol do not sync at all, so this is the
+  components' names, and a core name added within a protocol. A member's merge of two admins' changes to the file
+  holds both and is taken (tried).
+- **A history judged whole that holds an older change to the file by someone not an admin** (a copy taken by a link
+  from before links said their tip; a merge of the file made by another version of merging, by a member) is refused
+  as any change no one who may made is, where the tip still has the file so. A link made now names its tip, and what
+  came before it is not judged, so no join by one is touched; said here in case an old link is.

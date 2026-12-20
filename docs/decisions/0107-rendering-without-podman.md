@@ -102,4 +102,5 @@ it for. A format the engine can't make is still made by the built-in pandoc.
 - LaTeX without Podman. It is safe only with its file and shell access shut, which is well known but
   is its own work.
 - Renderers in Settings' **Components**, with a switch of their own.
+  *Done: Pandoc is a component of its own, with its switch in Components ([0426](0426-every-component-sealed.md)).*
 - `.qmd` rendered at all. It still opens as text.

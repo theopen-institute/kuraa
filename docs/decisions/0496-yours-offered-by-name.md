@@ -35,3 +35,4 @@ another device and not this one read **Copy “Funtimes” here from iPhone…**
 ## Not decided
 
 - On Windows the name is not told apart from the workspaces here; its dialog still says it is not on this device.
+  *Dropped: workspaces not on this device left the menu ([0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md)).*

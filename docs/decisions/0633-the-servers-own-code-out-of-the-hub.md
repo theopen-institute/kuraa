@@ -70,7 +70,7 @@ over a file of the command line's.
 The host still falls back to `@kuraa-writer/formats` (and `formats/host`) where whoever starts it gives no types. Taking
 that default away means every start of a host giving its formats (253 places, 0474 said: the host's tests, the browser
 specs, the server's tests, and the four programs), with the formats' manifests given beside their types; a change of
-its own.
+its own. *Done in [0634](0634-the-host-without-kuraas-own-formats.md).*
 
 ## Tests
 

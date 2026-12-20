@@ -87,7 +87,7 @@ this bump only if it is built before 0.34 ships.
 
 - Whether a workspace never started, read now from its old genesis with its owner alone, should rather be begun again by
   its owner as 0712 step 5 had it. None is known to exist: every workspace of the owner's and the testers' was founded
-  or started on 0.29 or later.
+  or started on 0.29 or later. *Dropped: none is known to exist.*
 
 ## Later
 

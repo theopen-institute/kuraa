@@ -114,3 +114,4 @@ window's buttons and to drag it by.
 - The other things that wait for you, in the sign's place.
 - The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
 - The document's ⋯ menu stays the pane's, at its top right; it could be the row's while there is one pane.
+  *Done in [0564](0564-the-row-only-with-tabs.md).*

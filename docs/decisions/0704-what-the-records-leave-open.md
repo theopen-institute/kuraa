@@ -48,4 +48,4 @@ reason), and a dozen dropped. 582 are open: 238 not decided, 344 for later, in 2
   of 0701), are listed as *later* where they gave no reason; whether such a section should be called something else, so
   they leave the list, is for when someone reads them.
 - Compound items partly done (0051, 0140, 0194, 0287, 0460, 0686, 0697 and others) stay open whole: splitting them is
-  for whoever takes them up.
+  for whoever takes them up. *Answered in the item itself.*

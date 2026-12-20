@@ -43,6 +43,7 @@ window's own.
 
 - Opening the browser by itself, with no click, where the engine is too old: left for the person to choose, as the
   browser then holds the access code in its tab and Kuraa runs in two places.
+  *Answered in the item itself: left for the person to choose.*
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
 
 ## Later

@@ -49,4 +49,5 @@ updates (Renovate, Dependabot).
 
 - **The packed kits attached to each GitHub release**, so that an author needs no clone: the same files, made by the
   release. Left for the owner, as it is the first copy of the contracts that leaves the repository.
+  *Done in [0928](0928-the-kits-in-each-release.md).*
 - **Publishing to npm**, as 0196 step 3 has it, when the owner says.

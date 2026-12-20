@@ -267,7 +267,8 @@ splits among commits brought in (its `merge` event) as among its own.
 
 - The order of contributions from components loaded from elsewhere, once they can be (0091): after
   the standard list's, by id, until loading is designed.
+  *Settled by [0841](0841-kuraas-own-components-made-from-their-manifests.md): after Kuraa's own, in folder order.*
 - Whether a point may be offered by more than one component (a second tree offering `files.rows`):
-  not for now, as a point's id is its component's.
+  not for now, as a point's id is its component's. *Answered in the item itself.*
 - Contributions to points of components that are not loaded: passed over, said in Settings, as for
-  a version not offered.
+  a version not offered. *Answered in the item itself.*

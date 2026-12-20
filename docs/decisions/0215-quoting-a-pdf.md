@@ -65,5 +65,6 @@ where its key is known; else Quote says to open one.
 - **Quoting from a PDF of the Library** (a Zotero item's, 0185), whose item is known: its page draws the PDF itself,
   not as a file shown as it is, so it has no bar yet.
 - **Words broken across lines** (`salt-` `marsh`): joined with a space, as written, since a hyphen at a line's end may
-  be the word's own.
+  be the word's own. *Answered in the item itself, and built so (quote.ts).*
 - **Choosing inline or block** each time: decided by length alone.
+  *Answered in the item itself, and built so (quote.ts).*

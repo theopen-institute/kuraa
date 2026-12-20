@@ -72,7 +72,7 @@ workspace, where they are asked; once asked, it offers them as on a computer.
   without its keys opened): the ask waits two minutes for a confirmation this page cannot give, then says *Not
   confirmed with your passkey*. Rare; the page could say so at once if it told the hub it holds no key. *Dropped: present keys and browsers approved without keys are gone since 0702.*
 - **Copying from a backup** (0445) on a seat: only from your computers. A seat that copied from your backup would
-  need its address and credentials, which stay sealed.
+  need its address and credentials, which stay sealed. *Answered in the item itself: only from your computers.*
 - ~~**The list kept across the seat's restarts**: asked again after it stops (a seat stops when unused).~~ Kept, by
   [0649](0649-a-seat-keeps-your-workspaces-listed.md).
 

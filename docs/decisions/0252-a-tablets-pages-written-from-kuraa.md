@@ -260,5 +260,6 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
 - **Selection, moving and resizing** of strokes from Kuraa (the tablet's own selection tool): not asked for.
 - **Which pens.** The tablet's are many (ballpoint, fineliner, marker, pencil, calligraphy, highlighter, each with
   widths and colours): step 3 offers the few most used, and draws all of them.
+  *Settled by its step 3: the most used pens offered, all drawn.*
 - **Phones** ([0221](0221-a-host-on-phones.md)): drawing with a finger or a stylus on a phone's host is
   the same view; whether it is useful there is for when it is tried.

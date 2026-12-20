@@ -154,6 +154,7 @@ renamed asked for again).
   loses more); a spreadsheet's sheets added, renamed and moved from their tabs; a presentation's slides moved, and
   shown as a slideshow.
 - Two devices editing the same file: each its own LibreOffice, and a file changed on both kept as two.
+  *Answered in the item itself, and built so (merging.ts keeps both).*
 - Comments (0082) on an office document, and its text in Search.
 - The engine in the page, and choosing where it runs.
 - An office document's own versions in History.

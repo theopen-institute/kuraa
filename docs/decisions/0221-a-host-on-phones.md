@@ -375,4 +375,5 @@ paths are to be one.
 
 - isomorphic-git or another in-process git (step 0). *Settled by [0227](0227-libgit2-in-the-host.md).*
 - When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
+  *Dropped: servers stay on Node ([0358](0358-where-bares-time-goes.md)).*
 - How App Review treats components' page halves loaded at run time (0196).

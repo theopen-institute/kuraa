@@ -90,10 +90,11 @@ hub): an older page listens to its room alone, and a newer page meeting an older
 - **Where the view is when a PDF is drawn again.** It is drawn afresh, at its first page and its zoom as it
   starts. Keeping the page and zoom would need the view to take the new bytes itself (an optional
   `onChange` in `FormatViewContext`, say).
+  *Done in [0214](0214-reading-pdfs.md): the page and zoom are put back when the PDF is drawn again.*
 - **What else could follow the feed**: a component's page or a folder's view that shows what files hold (the
   Library's item, the corkboard's synopses) is told through the file list's change (`onFilesChange`), which says
   that the list changed, not which file's text did.
 - **A host that does not watch its folder** (a server's, 0099, which serves no pages) hears of edits on its disk
-  only when they are committed.
+  only when they are committed. *Answered: by design, as [0099](0099-servers.md) has it.*
 - **Changes on a branch not checked out**, or another person's work still in their room, are not files here yet,
   and are not told.

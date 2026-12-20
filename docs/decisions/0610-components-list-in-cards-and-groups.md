@@ -42,3 +42,4 @@ Pandoc, TinyTeX) with the system's menus, touch and notifications.
 ## Not decided
 
 - Whether a group could say what it is for in a line under its heading, as each part does.
+  *Decided against: explanations go behind (?) ([0657](0657-a-persons-feature-set-otherwise-on-its-page.md), [0930](0930-fewer-words-everywhere.md)).*

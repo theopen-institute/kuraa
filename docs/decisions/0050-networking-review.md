@@ -137,5 +137,6 @@ reach, over TCP to a server's address, and over one link per pair of computers.*
 - **The trust model** (0038): a link holder is a full member, a removed member who still holds a
   link for anyone can join again with a new device, concurrent removals can split the workspace,
   and a copied folder is the same device. These belong to the trust redesign, not to the network.
+  *Done in [0066](0066-permissions-without-a-centre.md), with removals settled by checkpoints ([0903](0903-the-policy-settled-by-checkpoints.md), [0916](0916-the-removal-carries-the-secret.md)) and links closed on a removal ([0659](0659-links-after-a-removal.md), [0676](0676-every-open-link-closed-on-a-removal.md)).*
 - A relay offered by a member is only as reachable as that member's network; there is no choice by
   measured speed.

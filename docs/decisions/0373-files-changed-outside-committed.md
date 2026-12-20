@@ -78,3 +78,4 @@ leaves alone lists them in `.gitignore`.
   made in the app is given a `.gitkeep`; one made elsewhere is synced once something is in it.
 - **The file list does not hide the system's files** it does not commit (`.DS_Store`): it lists
   what git leaves, as before.
+  *Done in [0895](0895-a-testers-fifth-round-later-reports.md): the system's files are not listed.*

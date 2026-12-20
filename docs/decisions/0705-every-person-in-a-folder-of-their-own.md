@@ -75,6 +75,8 @@ build it.
 
 - Folders on a phone named by the app (the log, the bench, a signed-out person's workspaces out of the Files app's
   sight) stay where they are: they are the app's, not a person's.
+  *Answered in the item itself: they stay where they are.*
 - An older Kuraa, started after the move, finds the people where this one put them (0402's list), and the first
   person listed with an empty folder beside them, which it does not let go of. Not marked a newer format (0644), as
   nothing is lost by it.
+  *Dropped: no Kuraa from before the move is in use (protocol 32, [0942](0942-a-handover-is-final.md)).*

@@ -52,3 +52,4 @@ before).
 ## Not decided
 
 - Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
+  *Done in [0942](0942-a-handover-is-final.md): protocol 32.*

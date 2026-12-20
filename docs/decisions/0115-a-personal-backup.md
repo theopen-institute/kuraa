@@ -80,6 +80,7 @@ in git config and `kuraa-host online`: installed devices and their configuration
   backup cannot yet bring a shared workspace back onto a new computer by itself: that computer
   joins by an invite link, and then adds the backup. Carrying a person's records, and the spaces
   they read, would make it a whole backup, and widen what sits on a git host; a decision of its own.
+  *Done in [0445](0445-a-workspace-copied-from-its-backup.md) (a workspace copied from its backup) and [0757](0757-the-workspaces-own-history-sealed.md) (a backup holds the spaces its person reads).*
 - **One-way only** (pushed to, never fetched from) was weighed and not chosen: it would give up one
   person's computers meeting through it. *Decided against: it would give up one person's computers meeting through it.*
 - **A branch new to this device** is still taken as it comes, from a backup as from a device

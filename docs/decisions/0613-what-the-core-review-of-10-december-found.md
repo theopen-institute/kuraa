@@ -152,7 +152,7 @@ and why, for a later round:
   switched; the rest one a merge, listed there.*
 - **`featureHost.ts`** (754): navigation with the starting of parts (`navFeatures`, `startable`, the activation watch,
   `navigationSurfaces`, `navigation`, `fallback`, `slotOffers`). The options, `coreHost` and the `app` object hold the
-  file together and stay.
+  file together and stay. *Done: navigation moved to featureNavigation.ts.*
 - **`strings.ts`** (74): `common` (used by about 40 files) and `connectionLabel` stay; each section's functions become a
   `message()` (plurals, lists, dates through `Intl`), 0269 step 2, a section at a time. language-en's sources.ts finds
   the core's words by `packages/*/src/strings.ts` and the word `messages(`: were `common` to leave strings.ts, en.json

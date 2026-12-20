@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: research
 changes: [0254, 0271]
 ---
@@ -183,7 +183,7 @@ says a tenth of its runs twice and fails on a few: see *Not decided*.
 ## Not decided
 
 - **Whether to go on after the spike**: the owner's, on its figures above. Left: a 4 GB phone (iPhone 12, 13), and
-  the battery over an hour's reading locked.
+  the battery over an hour's reading locked. *Settled: the owner went on, and B is built (above).*
 - ~~**B or A′**~~: B; A′ tried and given up (above), 15 December 2026.
 - ~~**q8f16 or fp16**~~: q8f16; the owner hears no difference (15 December 2026).
 - **Other languages on an iPhone**: a pronouncer that is not GPL, or the system's voices for them as now.

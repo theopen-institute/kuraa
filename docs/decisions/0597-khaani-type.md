@@ -46,3 +46,4 @@ for one field would be read everywhere the field is (the shapes, the graph, a se
 - Which of Khaani's other fields take the prefix: `from:`, `argument:`, `source:` and `code:` are bare as 0570 named
   them. The owner's new fields will say; a field any document could have (a status, a date) may well stay bare.
 - When the move step goes: once the owner's workspaces have no `khaani:` left.
+  *Done in [0754](0754-transitions-marked-to-go.md): the move step is gone.*

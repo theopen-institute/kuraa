@@ -91,7 +91,7 @@ asking, yet.)
   its chapters' XHTML, which the host would read without a DOM; and a place found would have to be one the view
   brings into view (a CFI, or an offset its view counts). The next step.
 - **Highlights and comments** on a book's passages, as on a PDF's (0202): foliate-js has an overlay for them, and
-  places as EPUB CFIs, which `FilePlaces` would name.
+  places as EPUB CFIs, which `FilePlaces` would name. *Done in [0693](0693-books-and-office-documents-read-aloud.md).*
 - **Search within the open book** (foliate-js has one) and **reading aloud** a book (0254, foliate-js's TTS).
 - **The devices' and library's EPUBs** (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - **Themes for the book itself** (sepia, a font of its own, line width) beyond the app's colour and a size.

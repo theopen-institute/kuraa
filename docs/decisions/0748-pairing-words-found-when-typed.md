@@ -57,7 +57,7 @@ while its card said "Your identity is kept on another device of yours", above a 
 
 - Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your
   settings still name it, so that your other devices stop naming it too. A removed device cannot write your settings,
-  and the holder writes it as it opens *Settings › You*; left as it is.
+  and the holder writes it as it opens *Settings › You*; left as it is. *Answered in the item itself: left as it is.*
 
 ## Later
 

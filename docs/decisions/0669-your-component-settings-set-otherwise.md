@@ -71,3 +71,4 @@ nor the formatting bar's fading off on a phone alone.
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per
   workspace (one for work, one for yourself) is the case for it; not done here.
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
+  *Answered in the item itself.*

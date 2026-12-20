@@ -150,4 +150,5 @@ Additions, so the major stays 2 (2.2 to 2.4 went to other changes merged first):
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 - Bookmarks dragged in from the file tree; a bookmark to a heading.
 - Settings opened scrolled to Document details from the Fields section's *Add fields…*.
+  *Done: Add fields… opens Settings at Document details.*
 - The inspector's width changed by dragging its edge.

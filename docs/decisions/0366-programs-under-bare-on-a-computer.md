@@ -54,3 +54,4 @@ process asked whether it is there. And programs.test.ts: none under Bare on a ph
   Its runner made a bundle Bare runs is left with the voices under Bare (0358's gap 4), as they are tried together. *Done in [0367](0367-kokoro-under-bare.md).*
 - **Podman under Bare** end to end: env-podman's calls are each in the probe, but Podman itself has not run on this Mac
   since it went down; tried when a desktop runs Bare (0358's gap 5).
+  *Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*

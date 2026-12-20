@@ -410,6 +410,7 @@ check fails (§5, §7).
   as a link to the document. A coded passage, as a code's *locations* suggest, has no address of its own yet.
 - **Several shapes disagreeing** on one document (two that each want the body their own way): checked each, both
   findings shown, for now; whether one may say it excludes others is left until a second component ships shapes.
+  *Answered in the item itself, until a second component has shapes.*
 - **Fields in a table's cells** (a grid of questions, a rating scale): a table is a part (§3), its cells not yet;
   left until a shape needs them.
 - **Formats other than Pandoc's.** Text, PDFs and images have no semantics to check; a shape applying to one is

@@ -202,4 +202,4 @@ further: sealing is a choice, and not the usual one, while its ways are tried. B
 ## Later
 
 - **0778's step 4**, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this
-  record's (1) and (3), and the tests that try it.
+  record's (1) and (3), and the tests that try it. *Dropped: unsealed is now the default (above).*

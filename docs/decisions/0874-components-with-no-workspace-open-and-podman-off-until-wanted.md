@@ -55,4 +55,4 @@ alone, and a device that never switched Podman looks the same before and after t
 ## Not decided
 
 - Whether *Run code*, the host's switch on Running code's page, should be off by default too, as it does nothing
-  without an environment. Left on: turning Podman on is then enough.
+  without an environment. Left on: turning Podman on is then enough. *Answered in the item itself: left on.*

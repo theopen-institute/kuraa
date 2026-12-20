@@ -71,4 +71,4 @@ no component's host half (0601 §2, step 2), and Search's is one.
 - Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box
   does.
 - A note named `untitled-…` by an older Kuraa, or made by hand: it is shown by that name, where the notes app shows the
-  same; nothing is renamed.
+  same; nothing is renamed. *Answered in the item itself.*

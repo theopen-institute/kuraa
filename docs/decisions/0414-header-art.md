@@ -68,6 +68,7 @@ the band is shown and nothing is offered.
 ## Not done
 
 - Covers made in the app (colours, gradients, patterns), as Notion's gallery has.
+  *Decided against for now in [0671](0671-no-cover-by-chance-from-the-workspace.md).*
 - Unsplash with Kuraa's own key, for no setup: an app registered with Unsplash, once the owner wants
   one.
 - A server's browser seat: no person part there, so no Unsplash search; uploads and pictures in the

@@ -231,3 +231,4 @@ layer; only a Kuraa with this decision ever has its secret.
 - **A setting a workspace suggests** (0201): none now.
 - **Several people on one login**: each person is one login (0035); a shared login shares a store, as it
   shares an identity.
+  *Done in [0479](0479-several-people-signed-in-at-once.md): several people at one login, each with their own settings and keys.*

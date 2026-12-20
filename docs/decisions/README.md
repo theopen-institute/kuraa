@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 141 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 161 records, 9 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 4 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 58 records
 - [How Kuraa is made](#how-kuraa-is-made): 57 records
@@ -252,7 +252,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done |
 | [0810](0810-the-player-a-phone-holds.md) | The player a phone holds | done |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
-| [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
+| [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress |
 | [0881](0881-kokoros-model-a-choice-for-the-device.md) | Kokoro's model, a choice for the device | done |
@@ -885,7 +885,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0509](0509-the-hubs-workspaces-in-its-own-process.md) | The hub's workspaces answered in its own process | done |
 | [0520](0520-your-servers-said-reached.md) | Your servers said reached, or not | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0528](0528-server-people-shown-at-once.md) | A server's people shown at once | done |
-| [0533](0533-a-server-and-its-browsers-one-row.md) | A server and its browsers, one row among your devices | done; changed by [0550](0550-a-browser-named-in-its-vouch.md) |
+| [0533](0533-a-server-and-its-browsers-one-row.md) | A server and its browsers, one row among your devices | replaced by [0702](0702-one-holder-and-devices.md) |
 | [0536](0536-a-quiet-console.md) | A quiet console: a gone workspace let go, nothing found said as nothing | done |
 | [0539](0539-a-browser-on-a-server-says-what-is-sealed.md) | A browser on a server says what is sealed, and that it is not here | done |
 | [0583](0583-a-browser-opens-your-workspaces-itself.md) | A browser on a server opens your workspaces itself | replaced by [0702](0702-one-holder-and-devices.md) |
@@ -1184,7 +1184,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
-| [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
+| [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |

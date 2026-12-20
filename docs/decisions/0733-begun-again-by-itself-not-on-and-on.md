@@ -35,3 +35,4 @@ again by itself is something a device should do rarely; doing it often is itself
 ## Later
 
 - Telling the owner on their other devices, not only on the one holding back.
+  *Dropped: settling begun again went with Autobase ([0903](0903-the-policy-settled-by-checkpoints.md)).*

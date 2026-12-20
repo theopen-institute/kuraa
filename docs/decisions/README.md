@@ -46,12 +46,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Reading and research](#reading-and-research): 66 records
 - [The window](#the-window): 190 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
-- [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 147 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 148 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 168 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records

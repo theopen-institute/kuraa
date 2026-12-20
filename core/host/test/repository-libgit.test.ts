@@ -182,15 +182,9 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     await expect(n.changes('f'.repeat(40), 'HEAD')).rejects.toThrow();
   });
 
-  it('says what changed between trees by libgit2’s diff as its own reading of them did, and as diff-tree does (0834)', async () => {
+  it('says what changed between trees by libgit2’s diff as diff-tree does (0834)', async () => {
     const dir = history();
     const [p, n] = both(dir);
-    // Read here, tree by tree, as before 0834 (and where libgit2 has no diffTreeEntries).
-    const walked = async (a: string | null, b: string) => {
-      const out: Change[] = [];
-      await (n as unknown as { diff(a: string | null, b: string, prefix: string, out: Change[]): Promise<void> }).diff(a, b, '', out);
-      return out;
-    };
     const tree = (rev: string) => git(dir, 'rev-parse', `${rev}^{tree}`);
     // A file made a link, a script made plain, a folder made a file, a folder gone whole, a name in case alone.
     writeFileSync(join(dir, 'link.md'), 'a file again\n');
@@ -212,13 +206,10 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     ].map(([a, b]) => [a ? tree(a) : null, tree(b!)]);
     pairs.push([tree('HEAD'), git(dir, 'hash-object', '-t', 'tree', '-w', '/dev/null')]);
     for (const [a, b] of pairs) {
-      const changes = await n.changes(a, b);
-      expect(changes, `${a}..${b}`).toEqual(await p.changes(a, b));
-      expect(changes, `${a}..${b}`).toEqual(await walked(a, b));
+      expect(await n.changes(a, b), `${a}..${b}`).toEqual(await p.changes(a, b));
     }
-    // Modes as their trees store them: one git no longer writes (100600) as it is, as Kuraa's own reading had it
-    // (diff-tree says 100644: git's canon_mode); one written with a zero before it as the number it is, as diff-tree
-    // has it (Kuraa's reading kept the zero).
+    // Modes as their trees store them: one git no longer writes (100600) as it is (diff-tree says 100644: git's
+    // canon_mode); one written with a zero before it as the number it is, as diff-tree has it.
     const blob = git(dir, 'rev-parse', 'HEAD:plot');
     const raw = (mode: string) => {
       const file = join(dir, `tree-${mode}`);
@@ -227,10 +218,8 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     };
     const [odd, zero] = [raw('100600'), raw('0100644')];
     expect(await n.changes(null, odd)).toEqual([{ path: 'odd.md', old: null, new: { mode: '100600', oid: blob } }]);
-    expect(await n.changes(null, odd)).toEqual(await walked(null, odd));
     expect(await n.changes(null, zero)).toEqual([{ path: 'odd.md', old: null, new: { mode: '100644', oid: blob } }]);
     expect(await n.changes(null, zero)).toEqual(await p.changes(null, zero));
-    expect(await walked(null, zero)).toEqual([{ path: 'odd.md', old: null, new: { mode: '0100644', oid: blob } }]);
   });
 
   it('walks history as git does: logs, counts, walks, roots, merge bases and ancestry', async () => {

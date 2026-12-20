@@ -101,6 +101,8 @@ interface Asks {
 /** What gossip reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface GossipContext {
   closing(): boolean;
+  /** Leaving the workspace by its person's own word (node.ts, leaving): closed by whoever had it leave, not as it finds itself out (changed). */
+  leaving(): boolean;
   myKey(): string;
   /** The node's workspace's id. */
   workspace(): string;
@@ -323,6 +325,8 @@ export class Gossip {
     // Joining: the records first say what was (a server taken out, someone invited back), before its own join is
     // made; whether it is out is said once it is (welcomed).
     if (removed.has(this.ctx.myKey()) && this.ctx.joining() && !this.ctx.joinedIn()) return;
+    // Out by its person's own leaving: closed once those connected hold what it said (Peers.reachedSince), not now.
+    if (removed.has(this.ctx.myKey()) && this.ctx.leaving()) return;
     if (removed.has(this.ctx.myKey())) {
       this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
       // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
@@ -406,12 +410,16 @@ export class Gossip {
       data: await this.ctx.dataRefs(),
       digest: digestOf(all),
     };
+    // Those made here, which no link brought: sent to `except` too. Made while a pass of what a link brought was under
+    // way, a record went to the others in that pass, not to that link, and in no pass after (toldSigs): a claim's notice
+    // reached the device whose records were being passed on only through a third, if one was connected (0869).
+    const mine = fresh.filter((r) => r.by === this.ctx.myKey());
     for (const l of this.ctx.links().values()) {
       if (!l.accepted) continue;
       // Not sent back the records it brought; but told, by a new hello, which this device holds now: else it would know
       // only the digest of before, and never see that both hold the same (0670: a device held back there would stay
       // held, node.ts confirmHeld). Holding the same, it asks nothing more; lacking some, it asks for them (want).
-      if (l !== except && l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, forDevice(fresh, l.key, removed));
+      if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, forDevice(l === except ? mine : fresh, l.key, removed));
       l.send(await this.ctx.helloFor(l, same));
     }
     // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,

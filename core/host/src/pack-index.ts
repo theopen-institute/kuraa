@@ -37,3 +37,30 @@ export function packIndexOffsets(idx: Buffer, what = 'a pack'): { id: string; of
   }
   return out;
 }
+
+/**
+ * Those of `ids` a pack's index lists, each looked up by its first byte's range and a binary search (0954): never the
+ * whole list made, so a pack of a million objects is asked about a few loose ones without holding its ids.
+ */
+export function packIndexHas(idx: Buffer, ids: Iterable<string>, what = 'a pack'): Set<string> {
+  countOf(idx, what);
+  const start = 8 + 256 * 4;
+  const out = new Set<string>();
+  for (const id of ids) {
+    const want = Buffer.from(id, 'hex');
+    if (want.length !== ID_BYTES) continue;
+    let lo = want[0] ? idx.readUInt32BE(8 + (want[0] - 1) * 4) : 0;
+    let hi = idx.readUInt32BE(8 + want[0]! * 4);
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const c = Buffer.compare(idx.subarray(start + mid * ID_BYTES, start + (mid + 1) * ID_BYTES), want);
+      if (c === 0) {
+        out.add(id);
+        break;
+      }
+      if (c < 0) lo = mid + 1;
+      else hi = mid;
+    }
+  }
+  return out;
+}

@@ -18,7 +18,7 @@ import {
   type PackLeaving, type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from '../src/repository.js';
 import { quarantineOf } from '../src/quarantine.js';
-import { dropObjects } from '../src/housekeeping.js';
+import { dropObjects, keepOnly as keepOnlyObjects, type KeptOnly } from '../src/housekeeping.js';
 import { commitFiles } from '../src/commit-files.js';
 import { existsExactly, nestedRepos } from '../src/worktree-paths.js';
 import { GitProgram } from '../src/gitProgram.js';
@@ -828,6 +828,20 @@ export class ProgramRepository implements Repository {
 
   tidy(): Promise<boolean> {
     return this.program.tidy();
+  }
+
+  async keepOnly(keep: string[], o: { graceMs?: number } = {}): Promise<KeptOnly> {
+    // As Kuraa's own housekeeping does it (0956), with git's pack-objects.
+    const objects = join(await this.gitDir(), 'objects');
+    const dir = this.dir;
+    return keepOnlyObjects({
+      objects,
+      keep: new Set(keep),
+      graceMs: o.graceMs ?? 60 * 60_000,
+      write: (some) => some.length
+        ? `pack-${execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${some.join('\n')}\n`, encoding: 'utf8' }).trim()}`
+        : null,
+    });
   }
 
   async dropVersions(ids: string[]): Promise<number> {

@@ -101,6 +101,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['PATCH', `/hub/api/servers/${KEY}/settings`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/test-mail`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/restart`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/update`, 'owner'],
   ['GET', `/hub/api/servers/${KEY}/about`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/leave/0123456789abcdef`, 'owner'],
   ['GET', `/hub/api/servers/${KEY}/accounts`, 'owner'],

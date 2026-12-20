@@ -427,8 +427,10 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
   kuraa server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
 ```
 
-`--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
-computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
+`--smtp-file <file>` takes the mail server's address from a file only you may read (`-` for standard input), in place
+of `KURAA_SMTP`; `--smtp` takes it on the command line, where other users of the computer see it, password and all, in
+its list of processes (it says so as it starts). Its access code likewise: `KURAA_TOKEN`, `--token-file`, or `--token`,
+seen. `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
 on, with their mail server, from the app: **Accounts**, under Settings in the server's own view in Your servers (above), with
 **Send a test mail** to try it.
 `kuraa server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.

@@ -51,7 +51,7 @@ import { localUrl, sameToken, send } from './http-core.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
-import { GONE, WorkspaceTable } from './hub-workspaces.js';
+import { errorKindOf, GONE, WorkspaceTable } from './hub-workspaces.js';
 import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
@@ -272,7 +272,7 @@ export class Hub implements HubServed, HubParts {
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
-      o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
+      o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => (this.owner ? this.table.errorOf(id) : this.table.errorKind(id)), errorKind: (id) => this.table.errorKind(id),
       entries: () => this.table.entries(), openingWait: (id) => this.openingWait(id), closing: () => this.closing,
       early: (id) => this.table.earlyOf(id), whenEarly: (id) => this.table.whenEarly(id), shown: (id) => this.noteShown(id),
     });
@@ -1039,7 +1039,8 @@ export class Hub implements HubServed, HubParts {
     if (this.owner) return this.inFilesApp(w);
     const { path, ...rest } = w;
     void path;
-    return rest;
+    // Nor in why one could not open: its kind alone (errorKindOf), the text naming the folder kept for the owner.
+    return rest.error === undefined ? rest : { ...rest, error: errorKindOf(rest.error, !!rest.newer) };
   }
 
   /** A workspace's folder said as the device's files app shows it, where it is in the folder that app names (filesShows). */

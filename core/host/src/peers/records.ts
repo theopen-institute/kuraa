@@ -436,6 +436,16 @@ export interface Standing {
    * that took it before (0792, A2).
    */
   once?: Map<string, string>;
+  /**
+   * The people who could own the workspace at all, as the records say (policyOrder.ts, possibleOwners): a checkpoint is
+   * taken only from a device of theirs (P-3 of the audit of 20 December, 0974). None given: from anyone's, as before.
+   */
+  owners?: Set<string>;
+  /**
+   * The devices whose person may make an invite link (an admin of the workspace or of a group): a link is taken only
+   * from one of them (P-4, 0974). None given: from an admin's (`managers`).
+   */
+  linkMakers?: Set<string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
@@ -470,13 +480,17 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no
   // other device in, and by the order alone for the policy (who.ts, ownWrapped).
   if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || s.once?.get(r.by) === r.person || !!s.managers?.has(r.by) ? 'take' : 'wait';
-  // A checkpoint (0903) is a device's word of the owner's: taken from a device that is, or was, someone's (which chain it
-  // counts in, and whether it counts, is the order's to say: checkpoints.ts), from a server's or a stranger's not.
-  if (r.kind === 'checkpoint') return s.persons?.has(r.by) || s.once?.has(r.by) ? 'take' : 'wait';
+  // A checkpoint (0903) is a device's word of the owner's: taken from a device that is, or was, of someone who could
+  // own the workspace (which chain it counts in, and whether it counts, is the order's to say: checkpoints.ts), from a
+  // member's, a server's or a stranger's not (0974: a member wrote thousands, each judged on every device).
+  if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
   if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
+  // An invite link, from a device of someone who may make one (0974): a member's links let no one in (inviting.ts,
+  // refuseGrant), and announced they pushed the others' out of what every device announces. One that may later waits.
+  if (r.kind === 'link' && s.managers && !(s.linkMakers ?? s.managers).has(r.by)) return 'wait';
   return 'take';
 }

@@ -17,8 +17,11 @@
 # apps ask GitHub for the latest release to update from.
 #
 # A try that failed for the host's code or its tests, not the builds: run it again with `builds` set to that run's
-# id, and its builds are tried (and published, if they pass) without building them again, half an hour less. Published
-# only where nothing under core/git-native/build/ changed since that run: what is published is what it pins.
+# id, and its builds are tried (and published, if they pass) without building them again, half an hour less. Taken only
+# from a run of this workflow started by hand in this repository, at a commit of this one's history (never a pull
+# request's run: a fork's runs live in this repository too, and can upload an artifact of that name), and where nothing
+# under core/git-native/build/ changed since that run: what is published is what it pins. Checked before anything of
+# it is downloaded (the job `named`).
 name: "Dependency: libgit2"
 
 on:
@@ -98,9 +101,41 @@ jobs:
           path: core/git-native/build/out/
           retention-days: 7
 
+  # The run `builds` names: one whose builds may be taken (builds-run.mjs), and nothing they are built from changed since.
+  named:
+    if: inputs.builds != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # This commit's history: the run's commit must be in it.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: The builds named are this workflow's, from this checkout's history, and built from what it has
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILDS: ${{ inputs.builds }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ "$BUILDS" =~ ^[0-9]+$ ]] || { echo "builds: a run's id (a number), not \"$BUILDS\""; exit 1; }
+          workflow=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .workflow_id)
+          sha=$(gh api "repos/$REPO/actions/runs/$BUILDS" | node core/git-native/build/builds-run.mjs "$REPO" "$workflow")
+          if ! git merge-base --is-ancestor "$sha" HEAD; then
+            echo "Run $BUILDS was made at ${sha:0:8}, which is not in this commit's history: its builds are not taken. Run this without builds."
+            exit 1
+          fi
+          if ! git diff --quiet "$sha" HEAD -- core/git-native/build; then
+            echo "core/git-native/build/ changed since run $BUILDS (${sha:0:8}): its builds are not this checkout's. Run this without builds."
+            git diff --stat "$sha" HEAD -- core/git-native/build
+            exit 1
+          fi
+
   try:
-    needs: pack
-    if: ${{ !cancelled() && (needs.pack.result == 'success' || (inputs.builds != '' && needs.pack.result == 'skipped')) }}
+    needs: [pack, named]
+    if: ${{ !cancelled() && (needs.pack.result == 'success' || (inputs.builds != '' && needs.pack.result == 'skipped' && needs.named.result == 'success')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -133,8 +168,8 @@ jobs:
           KURAA_TEST_SLOW: '2'
 
   publish:
-    needs: [pack, try]
-    if: ${{ !cancelled() && needs.try.result == 'success' && (needs.pack.result == 'success' || inputs.builds != '') }}
+    needs: [pack, named, try]
+    if: ${{ !cancelled() && needs.try.result == 'success' && (needs.pack.result == 'success' || (inputs.builds != '' && needs.named.result == 'success')) }}
     concurrency: git-native-publish
     runs-on: ubuntu-latest
     permissions:
@@ -144,25 +179,15 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: git-native
           path: packed
           run-id: ${{ inputs.builds || github.run_id }}
           github-token: ${{ github.token }}
-      # Builds of another run: published only if they are this checkout's, nothing they are built from changed since.
-      - if: inputs.builds != ''
-        name: The builds named are this checkout's
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.builds }}" --jq .head_sha)
-          git fetch --quiet --depth=1 origin "$sha"
-          if ! git diff --quiet "$sha" HEAD -- core/git-native/build; then
-            echo "core/git-native/build/ changed since run ${{ inputs.builds }} (${sha:0:8}): its builds are not this checkout's. Run this without builds."
-            git diff --stat "$sha" HEAD -- core/git-native/build
-            exit 1
-          fi
       # Each build said to be this workflow's, from this commit (0804): `gh attestation verify <file> --repo <this>` checks
       # one, as the pin's sha256 (use-pin.mjs) checks it is the one pinned.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

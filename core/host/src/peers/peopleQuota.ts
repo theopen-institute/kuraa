@@ -19,6 +19,10 @@
 // gave it in the order of the log: so what a thief floods under the key they hold never outranks a recovery's word.
 // Revocations (revoke-key) are not counted at all: every one is taken (judge says by whom).
 //
+// Checkpoints (0903) too, each signing key's (a device's, for one from before naming none) apart (CHECKPOINTS_MOST, 0974):
+// only a device of someone who could own the workspace writes one that is taken (records.ts, judge), and far fewer than
+// this, as each places at least one record of the order; past it, those of the chain this device reads kept first.
+//
 // The people in the workspace are as many as its policy lets in (OPERATIONS_KEPT_MOST bounds that); a maker that is not
 // one of them (an identity made by anyone, a signing key no one in vouched for) is one of as many as anyone can make. Those
 // together, past OUTSIDERS_MOST, are kept only as far as they rank first: a flood of made-up makers can hold up someone
@@ -28,8 +32,14 @@ import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
 
-/** The records of who people are a maker's share counts (revoke-key never: 0793). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing']);
+/** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'checkpoint']);
+
+/**
+ * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
+ * records (at most OPERATIONS_KEPT_MOST operations, with key revocations and claims), and a device says each once.
+ */
+export const CHECKPOINTS_MOST = 100_000;
 
 /** How much of each a device keeps (0793): each far more than people make. */
 export interface PeopleMost {
@@ -41,6 +51,8 @@ export interface PeopleMost {
   key: number;
   /** Records of makers not in the workspace, together: those of people coming in, and of people only passing through. */
   outsiders: number;
+  /** Checkpoints of one signing key (CHECKPOINTS_MOST where not said). */
+  checkpoints?: number;
 }
 
 export const PEOPLE_MOST: PeopleMost = { keyEvents: 1_000, person: 2_000, key: 32, outsiders: 50_000 };
@@ -121,8 +133,10 @@ function past(ranked: [string, MemberRecord][], most: number, out: Set<MemberRec
  * The records past their maker's share, of `list` (0793): a function of the records alone. `kept`, those of `list`
  * the shares count, the rest of the records of who people are, with their makers (outsiders needs them).
  */
-export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEOPLE_MOST): { over: Set<MemberRecord>; kept: Map<MemberRecord, string> } {
+export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEOPLE_MOST, chain?: ReadonlySet<string>): { over: Set<MemberRecord>; kept: Map<MemberRecord, string> } {
   const over = new Set<MemberRecord>();
+  // Checkpoints, each signing key's apart (0974): those of `chain` (the IDs of the chain read here) first, then by ID.
+  for (const l of checkpointsByKey(list).values()) past(l.map((r) => [`${chain?.has(r.subject) ? 0 : 1}${r.subject}\0${r.sig}`, r]), most.checkpoints ?? CHECKPOINTS_MOST, over);
   const events = new Map<string, MemberRecord[]>();
   const said = new Map<string, MemberRecord[]>();
   const byKey = new Map<string, MemberRecord[]>();
@@ -164,6 +178,24 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
   for (const l of byKey.values()) past(l.map((r) => [r.kind === 'signs' ? `0${r.by}` : `1${r.kind}\0${r.sig}`, r]), most.key, over);
   for (const r of over) kept.delete(r);
   return { over, kept };
+}
+
+/** The checkpoints among `list`, by the signing key each names (a device's, for one from before naming none). */
+function checkpointsByKey(list: readonly MemberRecord[]): Map<string, MemberRecord[]> {
+  const out = new Map<string, MemberRecord[]>();
+  for (const r of list) {
+    if (r.kind !== 'checkpoint') continue;
+    const key = r.signer ?? `d:${r.by}`;
+    const l = out.get(key);
+    if (l) l.push(r);
+    else out.set(key, [r]);
+  }
+  return out;
+}
+
+/** Whether a signing key's checkpoints among `list` are past its share (0974): then which to keep asks for the chain read. */
+export function checkpointsPast(list: readonly MemberRecord[], most: PeopleMost = PEOPLE_MOST): boolean {
+  return [...checkpointsByKey(list).values()].some((l) => l.length > (most.checkpoints ?? CHECKPOINTS_MOST));
 }
 
 /**

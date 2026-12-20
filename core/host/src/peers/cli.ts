@@ -6,7 +6,9 @@
 //                                                     whoever joins changes things, or only reads (0508)
 //   kuraa invites  [--dir .]                     the invite links this device made, and which still work (links)
 //   kuraa revoke-invite <id> [--dir .]           no device lets anyone in by it any more (revoke-link)
-//   kuraa join <invite link> [--dir path] [--name laptop] [--bootstrap host:port]
+//   kuraa join <invite link | -> [--dir path] [--name laptop] [--bootstrap host:port]
+//                                                     `-`: the link read from standard input (pbpaste | kuraa join -),
+//                                                     out of the list of processes other users of the computer can read
 //   kuraa devices  [--dir .]                     this device and the others in the workspace, and whose they are
 //   kuraa name <name> [--dir .]                  what this device is called
 //   kuraa remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
@@ -43,6 +45,7 @@ import { PersonKeys } from './personKeys.js';
 import { recoverIdentity } from '../recovery.js';
 import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
+import { readSecretFile, seenOnCommandLine } from '../base/secretGiven.js';
 
 /** Commands, and other names they go by. */
 const ALIASES: Record<string, string> = { link: 'invite', links: 'invites', 'revoke-link': 'revoke-invite', backup: 'online' };
@@ -168,8 +171,12 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return say(`Revoked ${arg}. Devices that joined by it stay; other devices learn of it when they next meet this one.`);
     }
     case 'join': {
-      if (!arg) throw new Error('Usage: kuraa join <invite link> --dir <new folder>');
-      const r = await joinWorkspace({ dir: values.dir === '.' ? 'workspace' : values.dir!, invitation: arg, name: values.name, bootstrap: values.bootstrap, relays: values.relay, keys: new PersonKeys(personFile()), log: (m) => say(`[kuraa] ${m}`) });
+      if (!arg) throw new Error('Usage: kuraa join <invite link> --dir <new folder> (or kuraa join - --dir <new folder>, the link on standard input)');
+      // Out of the list of processes (security audit of 2026-12-20, L-3): `-` reads it from standard input; one given
+      // here still taken, and said to be seen.
+      if (arg !== '-') console.error(`[kuraa] ${seenOnCommandLine('The invite link', 'kuraa join - (the link on standard input)')}`);
+      const invitation = arg === '-' ? await readSecretFile('-', 'the invite link') : arg;
+      const r = await joinWorkspace({ dir: values.dir === '.' ? 'workspace' : values.dir!, invitation, name: values.name, bootstrap: values.bootstrap, relays: values.relay, keys: new PersonKeys(personFile()), log: (m) => say(`[kuraa] ${m}`) });
       say(`Now run: kuraa --dir ${r.dir}`);
       return;
     }

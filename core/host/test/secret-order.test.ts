@@ -2,10 +2,12 @@
 // order (0903), never the latest by a clock.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { signRecord, type MemberRecord } from '../src/peers/records.js';
+import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { SealedSecret } from '../src/peers/policyOps.js';
-import { currentSecret } from '../src/peers/workspaceSecret.js';
+import { currentSecret, revocationCarries } from '../src/peers/workspaceSecret.js';
+import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { identitiesOf, whoOf } from '../src/peers/who.js';
 
 const WS = 'ws-secret-order';
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -23,6 +25,8 @@ const revokeKey = (key: typeof ada, at: number, secret?: SealedSecret): MemberRe
   signRecord({ kind: 'revoke-key', workspace: WS, subject: 'ff'.repeat(32), at, ...(secret ? { secret } : {}) }, key);
 const policy = (counted: MemberRecord[]) => ({ counted: new Set(counted.map((r) => r.subject)) }) as unknown as Policy;
 const all = new Set([hex(ada), hex(cy)]);
+/** Every key's revocation may carry a secret (what revocationCarries says is tried below). */
+const any = () => true;
 
 describe('the secret that counts (0916)', () => {
   // Cy's clock runs an hour ahead; Ada's removal comes after in the order, dated earlier.
@@ -30,24 +34,86 @@ describe('the secret that counts (0916)', () => {
   const later = revoke('a2', ada, now, sealed('a2'));
 
   it('is the one the last counted removal in the order carries, however their makers’ clocks dated them', () => {
-    expect(currentSecret([ahead, later], WS, policy([ahead, later]), all)?.sealed.hash).toBe('a2'.repeat(32));
-    expect(currentSecret([later, ahead], WS, policy([ahead, later]), all)?.sealed.hash).toBe('c1'.repeat(32));
+    expect(currentSecret([ahead, later], WS, policy([ahead, later]), all, any)?.sealed.hash).toBe('a2'.repeat(32));
+    expect(currentSecret([later, ahead], WS, policy([ahead, later]), all, any)?.sealed.hash).toBe('c1'.repeat(32));
   });
 
   it('passes over a removal the policy did not count, and a key’s revocation by a device out', () => {
-    expect(currentSecret([ahead, later], WS, policy([ahead]), all)?.sealed.hash).toBe('c1'.repeat(32));
+    expect(currentSecret([ahead, later], WS, policy([ahead]), all, any)?.sealed.hash).toBe('c1'.repeat(32));
     const cut = revokeKey(cy, now + 1, sealed('c3'));
-    expect(currentSecret([later, cut], WS, policy([later]), all)?.sealed.hash).toBe('c3'.repeat(32));
-    expect(currentSecret([later, cut], WS, policy([later]), new Set([hex(ada)]))?.sealed.hash).toBe('a2'.repeat(32));
+    expect(currentSecret([later, cut], WS, policy([later]), all, any)?.sealed.hash).toBe('c3'.repeat(32));
+    expect(currentSecret([later, cut], WS, policy([later]), new Set([hex(ada)]), any)?.sealed.hash).toBe('a2'.repeat(32));
   });
 
   it('is none where no removal carries one (the config’s stays), and a drop’s counts as a revocation’s does', () => {
-    expect(currentSecret([], WS, policy([]), all)).toBeNull();
+    expect(currentSecret([], WS, policy([]), all, any)).toBeNull();
     const bare = revoke('a4', ada, now);
-    expect(currentSecret([bare, revokeKey(cy, now)], WS, policy([bare]), all)).toBeNull();
+    expect(currentSecret([bare, revokeKey(cy, now)], WS, policy([bare]), all, any)).toBeNull();
     const dropped = drop('a5', ada, now, sealed('a5'));
-    expect(currentSecret([later, dropped], WS, policy([later, dropped]), all)?.record.subject).toBe(dropped.subject);
+    expect(currentSecret([later, dropped], WS, policy([later, dropped]), all, any)?.record.subject).toBe(dropped.subject);
     // Another workspace's: not this one's.
-    expect(currentSecret([signRecord({ kind: 'policy', workspace: 'other', subject: 'a6'.repeat(32), at: now, op: { t: 'revoke', group: 'workspace', who: PERSON, secret: sealed('a6') } }, ada)], WS, policy([]), all)).toBeNull();
+    expect(currentSecret([signRecord({ kind: 'policy', workspace: 'other', subject: 'a6'.repeat(32), at: now, op: { t: 'revoke', group: 'workspace', who: PERSON, secret: sealed('a6') } }, ada)], WS, policy([]), all, any)).toBeNull();
+  });
+});
+
+// The audit of 20 December (0974, P-1): a member's device made a key's revocation carrying a secret of noise, or left a
+// group with one, and it was the secret that counts: every join refused, the devices split between secrets.
+describe('a secret counts only from a removal that counts (0974)', () => {
+  type Key = ReturnType<typeof crypto.keyPair>;
+  interface Person { id: string; key: Key; events: KeyEvent[] }
+  interface Device { device: Key; signing: Key }
+  const person = (): Person => {
+    const key = crypto.keyPair();
+    const icp = incept(key, crypto.keyPair());
+    return { id: identityId(icp), key, events: [icp] };
+  };
+  const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
+  const who = (p: Person, d: Device): MemberRecord[] => {
+    const m = vouchMessage(hex(d.signing), p.id, 'X', false, 'cd'.repeat(32));
+    return [
+      ...p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: now }, d.device)),
+      signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: 'cd'.repeat(32), at: now }, d.device),
+      signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: now }, d.device),
+    ];
+  };
+  /** `p`'s identity's revocation of `key`, passed on by `by`, carrying `secret`. */
+  const revocation = (p: Person, key: string, by: Device, secret: SealedSecret) =>
+    signRecord({ kind: 'revoke-key', workspace: WS, subject: key, person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(key), p.key, 'identity'), policyHeads: [], secret, at: now + 1 }, by.device);
+  const owner = person();
+  const mal = person();
+  const [desk, laptop, phone] = [device(), device(), device()];
+  const base = [...who(owner, desk), ...who(mal, laptop), ...who(mal, phone)];
+  const inside = new Set([desk, laptop, phone].map((d) => hex(d.device)));
+  const counted = (rs: MemberRecord[]) => ({ counted: new Set(rs.map((r) => r.subject)), isAdmin: (id: string | null) => id === owner.id }) as unknown as Policy;
+  const real = revoke('a2', ada, now, sealed('a2'));
+  const current = (records: MemberRecord[], order: MemberRecord[]) => {
+    const list = [...base, ...records];
+    const policy = counted([real]);
+    return currentSecret(order, WS, policy, inside, revocationCarries(list, whoOf(list, identitiesOf(list)), policy))?.sealed.hash;
+  };
+
+  it('a member’s revocation of a key that is no one’s, carrying noise, is not the secret', () => {
+    const junk = revocation(mal, hex(crypto.keyPair()), laptop, sealed('d1'));
+    expect(current([junk], [real, junk])).toBe('a2'.repeat(32));
+  });
+
+  it('nor someone’s revocation of another’s key, nor one passed on by the device revoked', () => {
+    // Mal's identity "revokes" the owner's desk's key.
+    const other = revocation(mal, hex(desk.signing), laptop, sealed('d2'));
+    expect(current([other], [real, other])).toBe('a2'.repeat(32));
+    const itself = revocation(mal, hex(phone.signing), phone, sealed('d3'));
+    expect(current([itself], [real, itself])).toBe('a2'.repeat(32));
+  });
+
+  it('a person’s revocation of a device of their own, passed on by another of theirs or by an admin’s, is', () => {
+    const own = revocation(mal, hex(phone.signing), laptop, sealed('c3'));
+    expect(current([own], [real, own])).toBe('c3'.repeat(32));
+    const byAdmin = revocation(mal, hex(phone.signing), desk, sealed('c4'));
+    expect(current([byAdmin], [real, byAdmin])).toBe('c4'.repeat(32));
+  });
+
+  it('a removal from a group other than the workspace (anyone may leave one) carries none', () => {
+    const left = signRecord({ kind: 'policy', workspace: WS, subject: 'a7'.repeat(32), at: now, op: { t: 'revoke', group: 'editors', who: PERSON, secret: sealed('e1') } }, cy);
+    expect(currentSecret([real, left], WS, policy([real, left]), all, any)?.sealed.hash).toBe('a2'.repeat(32));
   });
 });

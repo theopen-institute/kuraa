@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { WorkspaceTable } from '../src/hub-workspaces.js';
+import { errorKindOf, WorkspaceTable } from '../src/hub-workspaces.js';
+import { NEWER_DATA_SAID } from '../src/base/newerData.js';
 import { serialQueue } from '../src/base/serial.js';
 import type { KeptHost } from '../src/host-start.js';
 import type { Host } from '../src/host.js';
@@ -49,6 +50,12 @@ describe('a hub’s table of workspaces', () => {
     t.answersEarly('thesis', {} as Host);
     void t.openingUntil('thesis', new Promise<void>(() => undefined));
     expect(t.rows()[0]).toMatchObject({ error: 'Its folder is gone: /x', gone: true, newer: true, cloud: 'iCloud Drive', workspace: 'ab'.repeat(16), opening: true });
+    // As told to whoever is not the hub's owner: the kind alone, no folder named.
+    expect(t.errorKind('thesis')).toBe(NEWER_DATA_SAID);
+    expect(errorKindOf('Its folder is gone: /Users/ada/Thesis')).toBe('Its folder is gone');
+    expect(errorKindOf('Its history is not on this computer (it was kept in /Volumes/Disk/.kuraa/ada)')).toBe('Its history is not on this computer');
+    expect(errorKindOf('Its folder is a copy of /Users/ada/Thesis, on the same history: open it with Open a folder…')).not.toContain('/Users');
+    expect(errorKindOf("ENOENT: no such file or directory, open '/Users/ada/Thesis/.kuraa/x'")).toBe('It could not be opened');
     let closed = 0;
     t.opened('thesis', host(async () => void closed++));
     await t.drop('thesis');

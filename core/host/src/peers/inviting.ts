@@ -22,6 +22,11 @@ import { signHex, type SigningKey } from '../signer.js';
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
 /**
+ * Of those, at most this many of one person's (the latest), before the cap of all (0974): a member who writes dozens of
+ * links no longer pushes everyone else's out of what every device announces.
+ */
+const LINKS_EACH = 8;
+/**
  * Spent links (used or revoked) still announced, so a device trying one is told why at once (0677: the members are under
  * keys of the week, so it can no longer dial the link's maker by its key and hear it refused): the latest 8, until each
  * expires, or for a week from when it was made where it never does.
@@ -332,14 +337,31 @@ export class Inviting {
     const policy = await this.ctx.policy();
     const { in: inside, out } = await this.ctx.devices();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
+    // When a link was made, never later than this device's clock says: a record may be dated a little ahead (FUTURE_MS).
+    const when = (r: MemberRecord) => Math.min(r.at, now);
     const links = (await this.ctx.records())
       .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !(r.expires && r.expires <= now))
       // Not a device's out of the workspace (0659): it may still know a link's topic, but a link of its own lets no one
       // in (checkLink), and announced here it would only lead whoever has it to the others; so too where there is no policy.
       .filter((r) => r.by === self || (policy.founded ? inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person) : !out.has(r.by)))
-      .sort((a, b) => b.at - a.at);
-    const live = links.filter((r) => !revoked.has(r.subject)).slice(0, MAX_LINK_TOPICS);
-    const spent = links.filter((r) => revoked.has(r.subject) && (r.expires || now - r.at < SPENT_LINK_MS)).slice(0, MAX_SPENT_LINK_TOPICS);
+      .sort((a, b) => when(b) - when(a));
+    // Whose a link is (its device's person; the device's own where none is said), and whether they may make one now
+    // (createLink: an admin of the workspace or of a group; anyone where there is no policy).
+    const makerOf = (r: MemberRecord) => inside.get(r.by)?.person || r.by;
+    const groups = [...policy.groups.keys()];
+    const mayMake = (r: MemberRecord) => r.by === self || !policy.founded || groups.some((g) => policy.isAdmin(makerOf(r), g));
+    // Each maker's latest few (LINKS_EACH), those of people who may make links first, then the latest (0974).
+    const each = (list: MemberRecord[]) => {
+      const counted = new Map<string, number>();
+      const kept = list.filter((r) => {
+        const n = counted.get(makerOf(r)) ?? 0;
+        counted.set(makerOf(r), n + 1);
+        return n < LINKS_EACH;
+      });
+      return kept.sort((a, b) => Number(mayMake(b)) - Number(mayMake(a)) || when(b) - when(a));
+    };
+    const live = each(links.filter((r) => !revoked.has(r.subject))).slice(0, MAX_LINK_TOPICS);
+    const spent = each(links.filter((r) => revoked.has(r.subject) && (r.expires || now - r.at < SPENT_LINK_MS))).slice(0, MAX_SPENT_LINK_TOPICS);
     for (const r of [...live, ...spent]) {
       topics.add(r.topic!);
       const ends = r.expires || (revoked.has(r.subject) ? r.at + SPENT_LINK_MS : 0);

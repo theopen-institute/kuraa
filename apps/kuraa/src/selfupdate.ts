@@ -28,13 +28,11 @@
 // `install --service` writes
 // the service (systemd on Linux, launchd on macOS) that does the starting.
 import { createHash, createPublicKey, verify as verifySignature, randomBytes } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree, isThereFollowing } from '@kuraa-writer/host';
+import { compareVersions, isVersion, PROTOCOL, readIfThereSync, runProgram, syncTree, isThereFollowing } from '@kuraa-writer/host';
 import type { ServerReleases } from '@kuraa-writer/server';
 
 /** What a server build knows of itself (dev/scripts/build-server.mjs). */
@@ -308,7 +306,8 @@ export async function installArchive(root: string, archive: Buffer, version: str
     const file = join(tmp, archiveName(version));
     // eslint-disable-next-line kuraa/write-whole -- the archive, made afresh in a folder of its own and unpacked from there
     await writeFile(file, archive);
-    await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
+    // tar by its whole path (0968), never one in the folder the server was started in.
+    await runProgram('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
     // eslint-disable-next-line kuraa/read-not-absent -- refused
     const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);

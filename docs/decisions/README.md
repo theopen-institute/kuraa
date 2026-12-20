@@ -44,12 +44,15 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 68 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 66 records
-- [The window](#the-window): 189 records, 4 replaced
+- [The window](#the-window): 190 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 147 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 167 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
+- [Sync, history and backups](#sync-history-and-backups): 146 records, 3 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 168 records, 9 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 59 records
 - [How Kuraa is made](#how-kuraa-is-made): 58 records
@@ -178,7 +181,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0571](0571-import-adds-any-file-and-create-in-plus.md) | Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu | done; changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md), [0920](0920-a-testers-sixth-round.md) |
 | [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done; changed by [0841](0841-kuraas-own-components-made-from-their-manifests.md) |
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
-| [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done |
+| [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
 | [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done |
@@ -252,7 +255,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0794](0794-a-shown-files-right-click-menu.md) | A shown file's right-click menu, and no bar over its selection | done |
 | [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done |
 | [0810](0810-the-player-a-phone-holds.md) | The player a phone holds | done |
-| [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
+| [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
@@ -327,7 +330,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0276](0276-the-sidebars-views-as-peers.md) | The sidebar's views as peers | done; changed by [0429](0429-yours-beside-the-workspaces.md) |
 | [0278](0278-a-sets-new-document-under-its-filters.md) | A set's new document under its filters; its columns and defaults | done; changed by [0388](0388-new-documents-at-a-sets-foot.md) |
 | [0297](0297-any-file-dropped-on-the-file-list.md) | Any file dropped on the file list is added as it is | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
-| [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done; changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) |
+| [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done; changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
@@ -455,6 +458,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0953](0953-a-testers-reports-of-20-december.md) | A tester's reports of 20 December: Workspace settings' commands, Error logging, a blocked network, held updates | done |
 | [0954](0954-end-to-end-encrypted-said-not-sealed.md) | End-to-end encrypted, said in place of sealed | done |
 | [0955](0955-recent-files-first-in-go-to-file.md) | Recent files first in Go to file | done |
+| [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) | The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed | done |
 
 ## Rendering, export and publishing
 
@@ -611,7 +615,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done; changed by [0745](0745-what-kuraa-writes-by-itself.md) |
 | [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) | Not begun again where the base counts this device out | done |
 | [0739](0739-libgit2-on-a-few-workers.md) | libgit2 on a few workers, each folder on one | done |
-| [0741](0741-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done; changed by [0917](0917-the-other-workspaces-ready-as-they-open.md) |
+| [0741](0741-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done; changed by [0917](0917-the-other-workspaces-ready-as-they-open.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done; changed by [0771](0771-one-whole-copy-not-warned-of.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0929](0929-the-policy-read-checked.md), [0962](0962-health-says-a-device-not-in-step.md) |
 | [0745](0745-what-kuraa-writes-by-itself.md) | What Kuraa writes by itself, held to one set of rules | done |
 | [0751](0751-a-device-that-settles-writes-once.md) | A device that settles writes once, not each time it opens | done |
@@ -634,7 +638,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0819](0819-a-start-held-whole-by-its-genesis.md) | A fresh start held whole by its genesis | replaced by [0915](0915-the-genesis-carries-its-state.md) |
 | [0821](0821-deletions-made-outside-asked.md) | Deletions made outside the app asked, and a folder taken away paused | done; changed by [0822](0822-deletions-from-other-devices-put-away.md), [0824](0824-put-back-for-everyone.md) |
 | [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done; changed by [0823](0823-what-is-kept-found-again.md), [0824](0824-put-back-for-everyone.md) |
-| [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done |
+| [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0824](0824-put-back-for-everyone.md) | Put back for everyone, and the bars tried in a browser | done |
 | [0825](0825-libgit2-1-9-7.md) | libgit2 1.9.7, its security fixes | done |
 | [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done; changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) |
@@ -666,7 +670,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done |
 | [0966](0966-names-from-other-devices-taken-one-way.md) | Names from other devices taken one way everywhere | done |
-| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done |
+| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done |
 | [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 
@@ -748,7 +752,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0766](0766-fields-and-settings-for-every-file.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) |
 | [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) | A document's permissions in the body of its settings | done; changed by [0691](0691-a-documents-permissions-said-in-its-settings.md) |
-| [0659](0659-links-after-a-removal.md) | Links after a removal | done; changed by [0670](0670-the-removals-gaps.md), [0916](0916-the-removal-carries-the-secret.md) |
+| [0659](0659-links-after-a-removal.md) | Links after a removal | done; changed by [0670](0670-the-removals-gaps.md), [0916](0916-the-removal-carries-the-secret.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0660](0660-the-settings-key-kept.md) | The settings key kept | done |
 | [0665](0665-the-keys-small-fixes.md) | The keys' small fixes | done |
 | [0670](0670-the-removals-gaps.md) | The removals' gaps | done; changed by [0799](0799-a-device-held-back-under-load.md), [0916](0916-the-removal-carries-the-secret.md) |
@@ -765,7 +769,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
 | [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md), [0727](0727-devices-of-before-removed-and-added-again.md), [0736](0736-renewing-without-the-recovery-key.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0912](0912-a-browser-on-a-server-made-from-your-devices.md), [0918](0918-an-operation-names-its-person.md), [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md), [0952](0952-accounts-by-who-and-new-accounts.md), [0969](0969-the-servers-limits-against-strangers.md) |
-| [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
+| [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0801](0801-the-identity-played-on-several-devices.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0918](0918-an-operation-names-its-person.md), [0942](0942-a-handover-is-final.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0805](0805-a-passkey-added-by-mail-waits.md), [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0969](0969-the-servers-limits-against-strangers.md) |
 | [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0883](0883-a-device-in-already-let-in-by-a-link.md) |
@@ -826,12 +830,12 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done; changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
-| [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) |
+| [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md) |
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done; changed by [0948](0948-sign-in-by-situation.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) |
 | [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done |
-| [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done |
+| [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md), [0939](0939-a-keys-first-claim-stands.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0919](0919-the-reactions-in-one-place.md) | The reactions in one place | done |
 | [0923](0923-health-said-plainly.md) | Health said plainly | done; changed by [0924](0924-every-health-line-said-plainly.md), [0937](0937-a-testers-seventh-round.md) |
@@ -844,8 +848,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0939](0939-a-keys-first-claim-stands.md) | A key's first claim stands | done |
 | [0940](0940-a-checkpoint-is-its-signing-keys.md) | A checkpoint is its signing key's | done |
 | [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) | Junk kept out of the heads and of the members' share | done |
-| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md) |
-| [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done |
+| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
+| [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0948](0948-sign-in-by-situation.md) | Signing in by the situation you're in, and no word passkey | done |
 | [0949](0949-a-recovery-key-not-saved-waits-for-you.md) | A recovery key not saved waits for you, in the window | done |
 | [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) | Left behind, and the statement named, as judging reads them | done |
@@ -854,6 +858,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0963](0963-a-server-removed-stops-keeping-your-settings.md) | A server removed stops keeping your settings | done |
 | [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
 | [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done |
+| [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done |
 
 ## Hosts, hubs and servers
 
@@ -884,7 +889,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0173](0173-each-person-their-own-storage-in-a-browser.md) | Each person their own storage in a browser, and shared computers | done |
 | [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) | A server follows its devices to a newer protocol, synced or not | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0284](0284-a-server-takes-every-release.md) | A server that updates itself takes every release | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md) |
-| [0382](0382-a-seat-keeps-its-persons-backup.md) | A seat keeps its person's backup | done; changed by [0385](0385-a-seat-keeps-its-persons-devices.md), [0422](0422-the-personal-backup-a-persons-feature.md), [0950](0950-who-uses-a-server-from-a-browser.md) |
+| [0382](0382-a-seat-keeps-its-persons-backup.md) | A seat keeps its person's backup | done; changed by [0385](0385-a-seat-keeps-its-persons-devices.md), [0422](0422-the-personal-backup-a-persons-feature.md), [0950](0950-who-uses-a-server-from-a-browser.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0384](0384-a-seat-keeps-your-settings.md) | A seat keeps your settings | done; changed by [0673](0673-every-setting-said-by-you.md) |
 | [0385](0385-a-seat-keeps-its-persons-devices.md) | A seat keeps its person's devices | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0950](0950-who-uses-a-server-from-a-browser.md) |
 | [0442](0442-your-servers-take-your-new-workspaces.md) | Your servers: paired once, they take your new workspaces with nothing typed on them | done; changed by [0454](0454-one-place-holds-your-identity.md), [0456](0456-pairing-makes-a-servers-people.md), [0507](0507-add-a-server-one-dialog.md), [0645](0645-a-servers-name-follows-the-server.md), [0647](0647-your-servers-as-people-are-listed.md), [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0718](0718-a-server-added-to-several-workspaces.md) |
@@ -930,6 +935,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0951](0951-a-newer-server-said-and-taken-from-the-app.md) | A newer server said, and taken, from the app | done |
 | [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done |
+| [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done |
 
 ## Components and the core
 
@@ -962,7 +968,7 @@ and [0586](0586-shapes.md).
 | [0105](0105-components-columns-by-role.md) | Components: the columns a kind is switched at, as you switch it | replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0906](0906-callout-kinds-components-add.md) |
 | [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md) | The host's checks, and small parts, from libraries | done |
-| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md) |
+| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0943](0943-the-page-reconnects-as-it-comes-back.md) |
 | [0211](0211-templates.md) | Templates | in progress |
 | [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done |
@@ -975,7 +981,7 @@ and [0586](0586-shapes.md).
 | [0311](0311-small-moves-out-of-the-core.md) | Small moves out of the core | done |
 | [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md) |
 | [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
-| [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done |
+| [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
 | [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
 | [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
@@ -1055,7 +1061,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0365](0365-brotli-under-bare.md) | Brotli under Bare | done |
 | [0366](0366-programs-under-bare-on-a-computer.md) | Programs started under Bare on a computer | done |
 | [0367](0367-kokoro-under-bare.md) | Kokoro's voices under Bare | done |
-| [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done |
+| [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md) |
 | [0370](0370-bare-made-quicker.md) | Bare made quicker where it was slower | done |
 | [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md) |
@@ -1064,7 +1070,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
 | [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) | Memory let go of when it runs short; large files fetched on demand wait for libgit2 | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
-| [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done; changed by [0864](0864-repositories-let-go-of-are-collected.md) |
+| [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done; changed by [0864](0864-repositories-let-go-of-are-collected.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0488](0488-document-menu-always-there.md) | The Document menu always in the menu bar | done; changed by [0734](0734-the-go-menu-always-there.md) |
 | [0492](0492-smaller-downloads.md) | Smaller downloads: a server for each platform, no source map, Mermaid fetched | done |
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
@@ -1109,13 +1115,13 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0226](0226-what-the-audit-found-next.md) | What the audit of the core found next, and what changed | done |
 | [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
-| [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md) |
+| [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done; changed by [0921](0921-a-network-sim.md) |
 | [0243](0243-the-audits-small-findings.md) | The audit's small findings, and what changed | done; changed by [0624](0624-the-device-apps-glue-said-once.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0261](0261-release-notes-written-before-releasing.md) | Release notes written before releasing | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
 | [0265](0265-the-host-under-bare-in-the-tests.md) | The host under Bare, in the tests | done |
-| [0272](0272-every-release-from-its-candidate.md) | Every release from its candidate branch | done; changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) |
+| [0272](0272-every-release-from-its-candidate.md) | Every release from its candidate branch | done; changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0295](0295-ci-for-libgit2-before-its-pin.md) | CI for libgit2, before its pin and on every platform | done; changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) |
 | [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done; changed by [0758](0758-testflight-after-the-release.md) |
 | [0335](0335-the-reviews-small-fixes.md) | The review's small fixes | done |
@@ -1125,7 +1131,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0408](0408-no-release-without-libgit2.md) | No release, and no host built, without libgit2 pinned | done |
 | [0416](0416-a-release-starts-by-pushing-main.md) | A release starts by pushing main | done |
 | [0425](0425-packages-named-kuraa-writer.md) | Kuraa's packages named @kuraa-writer | done |
-| [0452](0452-a-release-made-on-green.md) | A release made by GitHub once its candidate passes | done |
+| [0452](0452-a-release-made-on-green.md) | A release made by GitHub once its candidate passes | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0470](0470-ci-between-releases-and-one-way-to-release.md) | CI between releases on ci/main, made files checked by lint, one way to release | done; changed by [0478](0478-ci-on-main-pushed-by-the-owner.md) |
 | [0472](0472-stale-specs-checked-by-lint.md) | Browser specs checked by lint for names the app no longer has | done |
 | [0476](0476-a-release-ends-on-main.md) | A release ends on main | done; changed by [0725](0725-a-release-on-main-not-tested-again.md) |
@@ -1134,7 +1140,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0575](0575-pnpm-dev-reads-the-keychain.md) | `pnpm dev` reads the Keychain | done |
 | [0580](0580-tests-leave-the-keychain-alone.md) | The tests leave your Keychain alone | done |
 | [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
-| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
+| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
@@ -1143,7 +1149,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress; changed by [0923](0923-health-said-plainly.md) |
 | [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
-| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | done |
+| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | done; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0831](0831-what-the-core-audit-of-15-december-found.md) | What the core audit of 15 December found | done |
 | [0844](0844-packages-by-what-they-are.md) | Packages by what they are | done; changed by [0884](0884-the-fixtures-among-the-tests.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0884](0884-the-fixtures-among-the-tests.md) | The fixtures among the tests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md), [0886](0886-how-kuraa-is-made-under-dev.md) |
@@ -1165,7 +1171,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0906](0906-callout-kinds-components-add.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md) |
-| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md) |
+| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
@@ -1193,13 +1199,13 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress; changed by [0794](0794-a-shown-files-right-click-menu.md) |
 | [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) |
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
-| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
+| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress; changed by [0923](0923-health-said-plainly.md) |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0924](0924-every-health-line-said-plainly.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
-| [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
+| [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
@@ -1210,7 +1216,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | in progress |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
-| [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) |
+| [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |

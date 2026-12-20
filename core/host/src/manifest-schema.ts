@@ -191,13 +191,18 @@ export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =
 /** Whether an offer of a point serves one asked for: the kit's rule (0403). */
 export { serves };
 
-/** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa-writer/…` may take an id of Kuraa's own). */
-export function manifestProblem(m: unknown, packageName: string | null, points: PointsServed = CORE_POINTS): string | null {
+/**
+ * What is wrong with a manifest, in words for its author, or null. `own`: whether it came from where Kuraa's own come
+ * from (built in, a package of Kuraa's named on the command line, Kuraa's signed catalogue), and so may take an id of
+ * Kuraa's own (no dot). Not by what its package calls itself alone, which its author writes (`@kuraa-writer/…`): one
+ * from a folder, git or a zip added to the Components folder may not (security audit of 2026-12-20, components-exec L-1).
+ */
+export function manifestProblem(m: unknown, own: boolean | null, points: PointsServed = CORE_POINTS): string | null {
   const parsed = manifestSchema.safeParse(m);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'its "kuraa" field in package.json is not a manifest';
   const v = parsed.data;
   const publisher = publisherOf(v.id);
-  if (publisher === null && !packageName?.startsWith('@kuraa-writer/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
+  if (publisher === null && !own) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
   const brought = broughtBy(v);
   // From elsewhere: each id its publisher's, as its manifest's is (Kuraa's own are not for it to take).
   if (publisher !== null) {

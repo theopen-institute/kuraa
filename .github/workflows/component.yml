@@ -36,6 +36,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -43,10 +46,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The Pages branch beside the checkout; made, with nothing in it, the first time.
+      # The job's token given to git here and for the push alone, not left in the checkout for pnpm install's and the
+      # build's code (0136).
       - name: The Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           PAGES="$RUNNER_TEMP/pages"
-          if git fetch --depth 1 origin gh-pages; then
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if git -c "http.https://github.com/.extraheader=$auth" fetch --depth 1 origin gh-pages; then
             git worktree add "$PAGES" FETCH_HEAD
             git -C "$PAGES" switch -c gh-pages
           else
@@ -70,9 +78,12 @@ jobs:
           esac
           echo "WHAT=$WHAT" >> "$GITHUB_ENV"
       - name: Published
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd "$PAGES"
           git add -A
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "The catalogue: $WHAT"
-          git push origin gh-pages
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth" push origin gh-pages

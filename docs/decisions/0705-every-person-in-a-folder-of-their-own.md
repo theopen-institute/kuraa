@@ -5,6 +5,10 @@ changes: [0402, 0479, 0700]
 ---
 # 0705 · Every person in a folder of their own, their history with them
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
+<!-- /made -->
+
 > Changes [0402](0402-signing-out-of-a-device.md) and [0479](0479-several-people-signed-in-at-once.md), where the
 > first person's files were the device's folder itself, and [0700](0700-a-workspaces-history-beside-its-folder.md),
 > where every person's git folders were kept together.

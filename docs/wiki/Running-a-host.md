@@ -49,7 +49,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | --- | --- | --- | --- |
 | `--port` | `4321` | — | Command line only: how the server is reached |
 | `--host` | `127.0.0.1` | Use `0.0.0.0` to let collaborators on your network connect (Settings, opening folders and your identity are then off) | Command line only (as `--port`) |
-| `--token` | random | Or set `KURAA_TOKEN` | Command line only (as `--port`) |
+| `--token` | random | Or set `KURAA_TOKEN`, or `--token-file <file>` (a file only you may read; `-` for standard input). Given as `--token`, other users of the computer can read it in its list of processes while it runs | Command line only (as `--port`) |
 | `--static` | none | The built web client to serve | Command line only (as `--port`) |
 | `--allow-origin` | none | A page served elsewhere that may use the server (its origin, e.g. `https://notes.example.org`); repeatable. The server's own page, `pnpm dev` and the desktop app need none | Command line only (as `--port`) |
 | `--dir` | off | Serve this one folder, and nothing else | Command line only; **Open a folder…** adds one to your workspaces |

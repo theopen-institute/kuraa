@@ -51,7 +51,8 @@ export class WorkElsewhere {
       return { key, person, name: (await this.node.identity.personOf(key))?.name ?? key.slice(0, 8) };
     },
     mayRead: (key, path) => this.node.mayReadSpace(key, this.host.spaceOf(path)),
-    run: (asker, run) => this.host.runFor(asker, run),
+    mayWrite: (key, path) => this.node.mayWrite(key, path),
+    run: (asker, run, anyPart) => this.host.runFor(asker, run, anyPart),
     renderFor: () => this.host.runner?.renderFor ?? 'nobody',
     render: (asker, ask, mayRunCode, progress, signal) => this.host.renderFor(asker, ask, mayRunCode, progress, signal),
     stop: (path) => {

@@ -9,16 +9,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 308 not decided and 435 left for later, in 360 records.
+311 not decided and 439 left for later, in 362 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 144
+- [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
+- [Sync, history and backups](#sync-history-and-backups): 103
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
 - [How Kuraa is made](#how-kuraa-is-made): 29
@@ -1225,6 +1229,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
+### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
+
+*Not decided* ([Not decided](0972-the-page-and-the-app-hold-what-they-are-given.md#not-decided)):
+
+- The hub's code on the browser's command line (N-4, low).
+- HEIC, TIFF and AVIF photos taken in with their location (F-5, low).
+
+*Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
+
+- Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
+- A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a later version may bring other ways to load a picture.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -2113,6 +2129,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
 
+### [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
+
+*Not decided* ([Not decided](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
+
+- A handover signed as the identity's own act, by the identity's key, asked for with the person there, as a key's revocation is, and not by a device's key alone.
+- A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
+
+*Later* ([Later](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
+
+- The plain reference proves nothing about the rules yet: `test/policyPlain.ts` calls the same `evaluateInOrder` (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never…
+- A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
+- Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
+- Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
+
 ## Hosts, hubs and servers
 
 ### [0052](0052-the-server-updates-itself.md) The server, released on its own, updates itself
@@ -2286,6 +2316,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
 - Release notes beside update available, as the desktop app's update shows them (0143).
+
+### [0973](0973-the-rest-of-the-audit-closed.md) The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
+
+*Not decided* ([Not decided](0973-the-rest-of-the-audit-closed.md#not-decided)):
+
+- components-exec L-2: whose clearing of shared run outputs counts, and who a run is by: A device's `hidden.json` on the code component's shelf makes every device forget its runs of those ids, whoever's device it is…
+- F-5's further step: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on files from other devices, need a native call; the list is what is built.
+
+*Later* ([Later](0973-the-rest-of-the-audit-closed.md#later)):
+
+- The desktop app's own `--join --token` (`desktop.rs`) takes its access code on the command line too: the same `--token-file` there.
 
 ## Components and the core
 

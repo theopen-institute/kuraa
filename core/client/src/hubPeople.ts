@@ -6,9 +6,12 @@ import { HUB_PEOPLE, type FoundShown, type KeysHere, type OnlyHere, type PeopleH
 import { ApiError, type HubAsk } from './hostApi.js';
 export type { FoundShown, KeysHere, OnlyHere, PeopleHere, PersonHere, PersonPage } from '@kuraa-writer/core-routes';
 
-/** Where a person's page is loaded, at their hub's address with its code (as the app loads the first). */
+/**
+ * Where a person's page is loaded, at their hub's address with its code (as the app loads the first): the code in the
+ * address's fragment, which is never sent to the hub nor kept in a browser's history with the page's address (0972).
+ */
 export function personPageAddress(p: PersonPage): string {
-  return `${p.url.replace(/\/$/, '')}/?token=${encodeURIComponent(p.token)}`;
+  return `${p.url.replace(/\/$/, '')}/#token=${encodeURIComponent(p.token)}`;
 }
 
 /** The people of a hub's device (`hub.peopleHere`). */

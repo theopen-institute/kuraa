@@ -56,7 +56,7 @@ function withMay(text: string, may: string[]): string {
 
 let differ = 0;
 for (const x of packages) {
-  const problem = manifestProblem(x.pkg.kuraa, x.pkg.name);
+  const problem = manifestProblem(x.pkg.kuraa, true);
   if (problem) {
     differ++;
     console.log(`${x.pkg.name}: the host refuses its manifest: ${problem}`);

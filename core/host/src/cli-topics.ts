@@ -37,7 +37,8 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
           flags: [
             ['--port <number>', 'The port it listens on (default 4321; 0: any free port).'],
             ['--host <address>', 'The address it listens on (default 127.0.0.1, this computer alone; 0.0.0.0 lets others on your network in, with Settings, folders and your identity off).'],
-            ['--token <code>', 'The access code (default: a new one each start). Or set KURAA_TOKEN.'],
+            ['--token-file <file>', 'The access code, from a file only you may read (- for standard input). Or set KURAA_TOKEN.'],
+            ['--token <code>', 'The access code (default: a new one each start). Other users of this computer can see it in its list of processes: KURAA_TOKEN or --token-file keep it out of sight.'],
             ['--allow-origin <origin>', 'A page served elsewhere that may use it (https://notes.example.org). Repeatable.'],
           ],
         },
@@ -118,10 +119,11 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       command: 'join',
       group: 'Workspaces and devices',
       summary: 'Copy a workspace to this computer by an invite link, and join it',
-      usage: ['join <invite link> [--dir <new folder>] [--name <device name>] [--bootstrap <host:port>]... [--relay <key>]...'],
+      usage: ['join <invite link | -> [--dir <new folder>] [--name <device name>] [--bootstrap <host:port>]... [--relay <key>]...'],
       about: [
         'Looks for a running device of the workspace, is let in by it, and copies the workspace into a new folder. It says each step as it goes, and how far the copy has come.',
         `Then serve it: ${program} --dir <folder>. Put the link in quotes: it has characters the shell would take.`,
+        'A link given on the command line can be read by other users of this computer (in its list of processes) while it joins, and taken first: - reads it from standard input instead.',
       ],
       options: [{
         flags: [
@@ -131,7 +133,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
           ['--relay <key>', 'A relay to go through. Repeatable.'],
         ],
       }],
-      examples: [[`${program} join 'kuraa-invite:…' --dir ~/thesis --name laptop`, 'Join a workspace into ~/thesis']],
+      examples: [[`${program} join 'kuraa-invite:…' --dir ~/thesis --name laptop`, 'Join a workspace into ~/thesis'], [`pbpaste | ${program} join - --dir ~/thesis`, 'The same, the link copied, out of sight']],
       see: ['invite', 'devices'],
     },
     {

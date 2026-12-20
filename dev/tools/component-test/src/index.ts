@@ -95,7 +95,7 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
     return [`${at} has no package.json that can be read`];
   }
   if (pkg.kuraa === undefined) return ['its package.json has no "kuraa" manifest'];
-  const problem = manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+  const problem = manifestProblem(pkg.kuraa, typeof pkg.name === 'string' && pkg.name.startsWith('@kuraa-writer/'));
   if (problem) return [problem];
   const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; runtimes?: string[]; brings?: { features?: string[] }; requires?: { [p: string]: string }; uses?: { [p: string]: string }; provides?: { [p: string]: string }; label?: string };
   if (m.label === undefined) problems.push('it has no "label": Settings shows its package\'s name instead');

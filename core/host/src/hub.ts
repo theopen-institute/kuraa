@@ -139,6 +139,9 @@ export async function shared(dir: string): Promise<boolean> {
 export const OWNER_OFF = 'Settings, folders and your identity key are not available while this host is open to the network. Start it without --host to use them.';
 
 /** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
+/** How long letting go of the devices is waited for as the app goes away, once everything is saved (Hub.suspend). */
+export const LET_GO_MS = 4000;
+
 /** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
 export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its settings and folders are for whoever runs it.';
@@ -747,10 +750,12 @@ export class Hub implements HubServed, HubParts {
     this.away = true;
     // No sync with a backup begun from now (0969): the save below would start a push a few seconds on, as the app is frozen.
     for (const h of this.hosts.values()) h.host.backups?.away();
+    const began = Date.now();
+    let saved = 0;
+    let done = false;
     const suspending = (async () => {
-      const began = Date.now();
       await this.saveAll();
-      const saved = Date.now();
+      saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
       await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
@@ -762,10 +767,18 @@ export class Hub implements HubServed, HubParts {
         }
         this.tookLong(id, 'letting its devices go', from);
       }));
+      done = true;
       this.log(`going away: everything saved in ${saved - began} ms, the devices let go of in ${Date.now() - saved} ms`);
     })();
     this.suspending = suspending;
-    await suspending;
+    // Everything saved is waited for, however long. The devices let go of, only so long (0969): the DHT is told this
+    // device is leaving, which waits on answers that may not come (10 s and more, read on an iPhone), and a phone's
+    // system stops an app that has not said it is done, in the middle of it. Coming back still waits for all of it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([suspending, new Promise<void>((r) => { timer = setTimeout(r, LET_GO_MS); })]);
+    clearTimeout(timer);
+    if (!saved) await suspending;
+    else if (!done && this.away) this.log(`going away: the devices not let go of after ${Date.now() - saved} ms: said to be done all the same`);
   }
 
   /** Whether the app is away (suspend, and not since back: resume). */

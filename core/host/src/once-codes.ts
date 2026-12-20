@@ -1,4 +1,4 @@
-// Codes good once, for a minute, that a page trades for its hub's access code (0974; @kuraa-writer/kernel/once). The
+// Codes good once, for a minute, that a page trades for its hub's access code (0976; @kuraa-writer/kernel/once). The
 // desktop app's Open in Browser has its hub make one (apps/tauri's `once`) and hands the browser that, not the access
 // code: what starts a browser has its address on its command line, which every account on the computer can read
 // (`ps`, /proc), and on Linux for as long as that browser runs. The page trades it at once (HUB_OPEN's one path that is

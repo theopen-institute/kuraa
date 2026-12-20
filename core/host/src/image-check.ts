@@ -1,4 +1,4 @@
-// The one check of an image the app adds to a workspace (0108, 0974): known by its bytes, not its name, and kept only
+// The one check of an image the app adds to a workspace (0108, 0976): known by its bytes, not its name, and kept only
 // cleaned of its details (where it was taken, the camera, when, who), by the image format's `clean` (0630); one no
 // format here cleans, or whose details could not be found with certainty, is left out. Every way the app adds a file
 // goes through it (file-making.ts: new files, an import of each kind, files added or dropped, a component's; a

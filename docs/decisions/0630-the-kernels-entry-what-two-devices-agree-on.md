@@ -5,7 +5,7 @@ area: components
 # 0630 · The kernel's entry: what two devices must agree on
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
 <!-- /made -->
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.7 ("The kernel's root export only what two

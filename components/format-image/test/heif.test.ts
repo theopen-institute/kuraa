@@ -1,4 +1,4 @@
-// HEIC and AVIF photos cleaned (0974): their Exif, XMP and whatever else describes the picture blanked where it lies,
+// HEIC and AVIF photos cleaned (0976): their Exif, XMP and whatever else describes the picture blanked where it lies,
 // nothing moved, the picture's bytes untouched; a file not read with certainty not cleaned (null), so not kept (0108).
 import { describe, expect, it } from 'vitest';
 import { cleanImage } from '../src/clean.js';

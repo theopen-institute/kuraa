@@ -6,7 +6,7 @@ changes: [0845]
 # 0848 · Open Kuraa in your browser when the system's engine is too old
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-16); built.** Told that on a Mac whose system engine is too old for Kuraa's page

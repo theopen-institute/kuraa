@@ -1,4 +1,4 @@
-// Open in Browser's code good once (0974): the desktop app has its hub make it, and the browser is given that, never the
+// Open in Browser's code good once (0976): the desktop app has its hub make it, and the browser is given that, never the
 // access code; the page trades it at the hub's one open path that is not a file. Good once and for a minute, a few at
 // most, spent by its trade (a try that fails spends none); answered only where the hub answers otherwise (its Host,
 // a page it lets read it), and by no hub the device's app does not ask (a server device's, one listening for others).

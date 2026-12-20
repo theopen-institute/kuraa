@@ -1,4 +1,4 @@
-// HEIC and AVIF photos cleaned (0974): one container, HEIF (ISO/IEC 23008-12, on the ISO base media file format of
+// HEIC and AVIF photos cleaned (0976): one container, HEIF (ISO/IEC 23008-12, on the ISO base media file format of
 // 14496-12), whose details beyond the picture are items of their own: Exif and XMP, and whatever else describes an
 // item (an `iref` of type `cdsc`), found through `meta` › `iinf`/`infe` and `iloc`. Each is blanked where it lies, its
 // bytes written over and nothing moved or resized, so that no offset in the file changes and the picture, whose bytes
@@ -311,7 +311,7 @@ function blankAll(b: Uint8Array, removed: Set<ImageDetail>, read: HeifReaders): 
     if (!META_KNOWN.has(box.type)) unsure(`a box not known in meta: ${box.type}`);
     if (box.type === 'xml ' || box.type === 'bxml' || box.type === 'uuid' || box.type === 'free' || box.type === 'skip') freed(b, box, 'other', removed);
   }
-  // A property that names a detail (its index in `ipma` kept, as free space): 0974.
+  // A property that names a detail (its index in `ipma` kept, as free space): 0976.
   const iprp = one('iprp');
   if (iprp) {
     for (const ipco of boxesIn(b, iprp.body, iprp.end).filter((x) => x.type === 'ipco')) {

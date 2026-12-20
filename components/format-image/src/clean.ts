@@ -12,7 +12,7 @@ import { cleanHeif, heifKind } from './heif.js';
 
 /**
  * The image with its details removed; null if it is not an image of a kind
- * listed in ImageType, nor a HEIC or AVIF photo (0974), or its structure could not be read with certainty (a damaged
+ * listed in ImageType, nor a HEIC or AVIF photo (0976), or its structure could not be read with certainty (a damaged
  * file, one of a shape not known), so what it carries could not be found.
  */
 export function cleanImage(bytes: Uint8Array): CleanedImage | null {
@@ -25,7 +25,7 @@ export function cleanImage(bytes: Uint8Array): CleanedImage | null {
       : type === 'png' ? cleanPng(bytes, removed)
       : type === 'webp' ? cleanWebp(bytes, removed)
       : type === 'gif' ? cleanGif(bytes, removed)
-      // HEIC and AVIF (0974): their details blanked where they lie (heif.ts).
+      // HEIC and AVIF (0976): their details blanked where they lie (heif.ts).
       : type === 'heic' || type === 'avif' ? cleanHeif(bytes, removed, { exif: (t, r) => void readExif(t, r), xmp: readXmp })
       : cleanSvg(bytes, removed);
   } catch {

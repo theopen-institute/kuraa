@@ -50,7 +50,7 @@ export class FileMaking {
         if (unportablePath(copiedFrom) || copiedFrom === path || !(await exists(this.host.resolvePath(copiedFrom)))) throw new HttpError(400, `${f.copiedFrom}, which ${path} is said to copy, is not a file of the workspace`);
       }
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      // An image, known by its bytes (0974), kept only cleaned (0108: image-check.ts); moved from another workspace
+      // An image, known by its bytes (0976), kept only cleaned (0108: image-check.ts); moved from another workspace
       // (0393), byte for byte, as it was kept there.
       if (f.bytes && !o.asIs) {
         const kept = imageAsKept(this.host.shown, path, f.bytes);
@@ -247,7 +247,7 @@ export class FileMaking {
     for (const f of files) {
       const path = `${folder}/${f.name}`;
       const abs = this.host.resolvePath(path);
-      // An image among them kept only cleaned, as every file the app adds (0108, 0974: image-check.ts); one that cannot
+      // An image among them kept only cleaned, as every file the app adds (0108, 0976: image-check.ts); one that cannot
       // be is left out.
       const kept = imageAsKept(this.host.shown, path, f.data);
       if ('skip' in kept) {

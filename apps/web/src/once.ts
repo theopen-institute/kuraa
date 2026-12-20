@@ -1,4 +1,4 @@
-// A code good once that the page trades for its hub's access code (0974): the desktop app's Open in Browser hands the
+// A code good once that the page trades for its hub's access code (0976): the desktop app's Open in Browser hands the
 // browser `#once=<code>`, never the access code (the address is on the command line that starts the browser, which
 // other accounts on the computer can read). The page's own hub alone: the code is traded at the page's own origin, the
 // hub that made it, and gives the connection to that hub.

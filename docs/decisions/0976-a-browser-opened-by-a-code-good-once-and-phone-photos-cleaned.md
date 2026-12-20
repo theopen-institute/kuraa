@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0108, 0630, 0792, 0848, 0972]
 ---
-# 0974 · A browser opened by a code good once, and phones' photos kept without where they were taken
+# 0976 · A browser opened by a code good once, and phones' photos kept without where they were taken
 
 > Settles the two items [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) left for the owner. Changes how
 > Open in Browser hands the browser its way in ([0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md)),

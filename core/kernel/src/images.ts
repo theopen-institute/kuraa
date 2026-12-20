@@ -33,7 +33,7 @@ export const IMAGE_DETAILS: readonly ImageDetail[] = ['location', 'camera', 'dat
 
 /**
  * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
- * photos of phones and cameras, HEIC and AVIF (0974), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
  */
 export type CleanedType = ImageType | 'heic' | 'avif';
 

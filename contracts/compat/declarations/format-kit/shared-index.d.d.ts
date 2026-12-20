@@ -138,7 +138,7 @@ type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | '
 declare const IMAGE_DETAILS: readonly ImageDetail[];
 /**
  * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
- * photos of phones and cameras, HEIC and AVIF (0974), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
  */
 type CleanedType = ImageType | 'heic' | 'avif';
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */

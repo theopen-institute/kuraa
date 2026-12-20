@@ -329,7 +329,7 @@ pub fn before_restart(app: &AppHandle) {
 }
 
 /// The browser's address for your workspaces: the hub's, with a code good once and for a minute in the link's fragment
-/// (`#once=…`, 0974), which the page trades for the hub's access code at once and takes out of the address bar
+/// (`#once=…`, 0976), which the page trades for the hub's access code at once and takes out of the address bar
 /// (apps/web/src/shell.ts). Never the access code itself: what starts a browser has the address on its command line
 /// (`open` on a Mac, `xdg-open` and then the browser on Linux, for as long as it runs; the browser on Windows), which
 /// every account on the computer can read; in the fragment it is never sent with the request (0613 L23).
@@ -342,7 +342,7 @@ fn browser_link(url: &str, code: &str) -> Result<Url, String> {
 
 /// Your workspaces in a browser: the default one (`with` None), or the browser at that path (the page's Open in Your
 /// Browser, where the window's engine is too old for it: 0848, browsers.rs). The hub is started first, then asked for a
-/// code good once (0974: the host's `once`).
+/// code good once (0976: the host's `once`).
 pub async fn open_in_browser(app: &AppHandle, with: Option<String>) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     shell.start_hub(app).await?;
@@ -441,7 +441,7 @@ mod tests {
     #[test]
     fn the_browser_gets_the_hubs_page_with_a_code_good_once_never_the_access_code() {
         let link = browser_link("http://127.0.0.1:4321", "a+b/c=").unwrap();
-        // In the fragment, under a name of its own (0974): the page trades it; `#token=` is the access code's alone.
+        // In the fragment, under a name of its own (0976): the page trades it; `#token=` is the access code's alone.
         assert_eq!(link.as_str(), "http://127.0.0.1:4321/#once=a%2Bb%2Fc%3D");
         assert!(!link.as_str().contains("token"));
         assert_eq!(browser_link("http://127.0.0.1:4321/", "t").unwrap().as_str(), "http://127.0.0.1:4321/#once=t");

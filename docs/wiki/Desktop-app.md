@@ -77,7 +77,7 @@ system tray ([0244](../decisions/0244-kept-in-the-menu-bar.md)): closing the win
 your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
 workspaces in your browser (**Open in Browser**: the address, with a code good once and for a minute after its `#`, which the
 page trades for the hub's access code as it opens, so that what starts the browser, which other accounts on the computer can
-see, holds nothing that lasts ([0974](../decisions/0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md));
+see, holds nothing that lasts ([0976](../decisions/0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md));
 the browser then keeps the access code, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
 (`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
 where the desktop shows no tray, opening Kuraa again shows its window.

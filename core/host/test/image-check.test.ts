@@ -1,4 +1,4 @@
-// The one check of an image the app adds (0108, 0974): known by its bytes, not its name; cleaned where a format here
+// The one check of an image the app adds (0108, 0976): known by its bytes, not its name; cleaned where a format here
 // cleans its kind (HEIC and AVIF now too); left out where none does (TIFF) or its details could not be found; kept as
 // it came where it is no image, or one that carries no details (BMP). Every way the app adds files goes through it.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

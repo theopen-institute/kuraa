@@ -8,7 +8,7 @@
 //                 ?host=… if it is another server's, asked about first where this browser
 //                 does not know it; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work; or #once=… (the desktop app's Open in
-//                 Browser, 0974), a code good once that the page trades for the hub's
+//                 Browser, 0976), a code good once that the page trades for the hub's
 import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ONCE_PARAM } from '@kuraa-writer/kernel/once';
@@ -114,7 +114,7 @@ export async function resolveShell(): Promise<ResolvedShell> {
   // Host and token from the link override stored settings; name and email only
   // fill gaps. They leave the address bar so the token does not linger in history.
   // In the query, or in the fragment (`#token=…`: a person's page, the iPhone's, the command's address; 0613 L23, 0972),
-  // which the browser never sends to the server. The desktop app's Open in Browser gives `#once=…` instead (0974): a code
+  // which the browser never sends to the server. The desktop app's Open in Browser gives `#once=…` instead (0976): a code
   // good once and for a minute, traded below for this page's hub's access code, as the browser's command line, which
   // other accounts can read, has it.
   const url = new URL(location.href);

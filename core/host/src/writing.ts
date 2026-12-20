@@ -268,7 +268,7 @@ const TOO_LARGE_FILE = 'The file is larger than 50 MB, the limit.';
 
 /**
  * Whether a file added to a folder is an image a document may show (0108), cleaned and held to the images' limit here:
- * by its bytes, not its name (0974: image-check.ts). Every other image (HEIC, AVIF, TIFF…) is cleaned, or left out,
+ * by its bytes, not its name (0976: image-check.ts). Every other image (HEIC, AVIF, TIFF…) is cleaned, or left out,
  * by `createFiles`, as every file the app adds is.
  */
 const documentImage = (name: string, bytes: Uint8Array): boolean => {

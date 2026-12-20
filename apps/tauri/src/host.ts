@@ -10,7 +10,7 @@
 // the Electron app does: decision 0053).
 //
 //   start      this app's hub, started if it is not running: { url, token, root }
-//   once       a code good once and for a minute that a page at the hub's address trades for its access code (0974):
+//   once       a code good once and for a minute that a page at the hub's address trades for its access code (0976):
 //              Open in Browser's, so the browser's command line carries no lasting code: { url, code }
 //   stop       the hub stopped (it writes and commits pending edits): joining another host, or leaving
 //   inspect    a folder, before it is added: { dir, repoRoot, entries }

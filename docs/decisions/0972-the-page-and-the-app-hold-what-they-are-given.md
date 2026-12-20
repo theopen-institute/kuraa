@@ -6,7 +6,7 @@ changes: [0196, 0446, 0613, 0683, 0792, 0811]
 # 0972 · The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
 <!-- /made -->
 
 > Changes how an EPUB's chapters are scrubbed ([0792](0792-what-the-architecture-review-of-15-december-found.md) A6),
@@ -93,7 +93,7 @@ served). Not run: the iPhone app (its page's address changed with the page that 
   page trades for the real one, needs the hub to answer one request without its code (an exchange, where 0792 A5 lets
   only files be had so), or a message from the app to its host to mint one. Recommended: the hub mints the one-time code
   at the app's ask over its protocol, and answers its exchange as the only open path that is not a file, saying so in
-  HUB_OPEN. The owner's to decide. *Settled by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)*
+  HUB_OPEN. The owner's to decide. *Settled by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)*
 - **HEIC, TIFF and AVIF photos taken in with their location** (F-5, low). Import and adding files clean only `.png`,
   `.jpg`, `.gif`, `.webp` and `.svg` by name; any other image, or one named otherwise, is kept as it came, location and
   camera and all, though [0108](0108-images-in-git.md) says HEIC and AVIF cannot be added. AVIF is now a kind the app
@@ -102,7 +102,7 @@ served). Not run: the iPhone app (its page's address changed with the page that 
   (b) clean them too: AVIF and HEIC are one container (their `Exif` and XMP items taken out), TIFF's directories
   rewritten without its EXIF, GPS and XMP; a BMP carries none. Either way, an image found by its bytes, not its name.
   Recommended: (b) for AVIF and HEIC, the commonest (a phone's photos), and (a) for TIFF until it is cleaned. The
-  owner's to decide. *Settled by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)*
+  owner's to decide. *Settled by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)*
 
 ## Later
 

@@ -1,4 +1,4 @@
-// Open in Browser's code good once (0974): traded at the page's own hub for its access code; refused, nothing.
+// Open in Browser's code good once (0976): traded at the page's own hub for its access code; refused, nothing.
 import { describe, expect, it } from 'vitest';
 import { ONCE_PATH } from '@kuraa-writer/kernel/once';
 import { tradeOnce } from '../src/once.js';

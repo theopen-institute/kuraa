@@ -211,7 +211,7 @@ export class Hub implements HubServed, HubParts {
   /** Where its renders' programs run, where they run in the app's render page (0300). */
   readonly renderPage: RenderPage | null;
   /**
-   * Codes good once that a page trades for the access code (0974, once-codes.ts): Open in Browser's, made at the device's
+   * Codes good once that a page trades for the access code (0976, once-codes.ts): Open in Browser's, made at the device's
    * app's ask. Only its owner's hub, on this computer alone, has them; never a server's or a server device's.
    */
   readonly once: OnceCodes | null;
@@ -395,7 +395,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * A code good once and for a minute, that a page at this hub's address trades for its access code (0974): the device's
+   * A code good once and for a minute, that a page at this hub's address trades for its access code (0976): the device's
    * app's Open in Browser hands the browser that, never the access code. None where the app cannot ask (a server's hub).
    */
   onceCode(): string {

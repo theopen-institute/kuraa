@@ -1,4 +1,4 @@
-// A code good once, for a minute, that a page trades for its hub's access code (0974): what the desktop app's Open in
+// A code good once, for a minute, that a page trades for its hub's access code (0976): what the desktop app's Open in
 // Browser gives the browser, in the address's fragment (`#once=…`), so that no lasting code is on the browser's command
 // line, which other accounts on the computer can read. The hub makes it at the app's ask and answers the trade
 // (core/host's once-codes.ts); the web page reads it and trades it (apps/web's once.ts). Its name is its own: a link's

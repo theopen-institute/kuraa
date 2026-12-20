@@ -32,7 +32,7 @@ describe("a document's own files, as a component names them", () => {
   it('writes none of them where one would reach another file of the workspace', async () => {
     const dir = temp();
     writeFileSync(join(dir, 'other.md'), 'mine');
-    // A drawing is an image, kept only cleaned (0974): the image format is there to clean it.
+    // A drawing is an image, kept only cleaned (0976): the image format is there to clean it.
     const making = new FileMaking({
       resolvePath: (p: string) => join(dir, p),
       filesOfDocument: async () => [],

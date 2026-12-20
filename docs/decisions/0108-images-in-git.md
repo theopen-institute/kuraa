@@ -5,7 +5,7 @@ area: formats
 # 0108 · Images and other binary files: in git, cleaned on the way in, shown before they are kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0109](0109-a-documents-own-files.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) and [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+> Changed by [0109](0109-a-documents-own-files.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) and [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
 <!-- /made -->
 
 *Since [0109](0109-a-documents-own-files.md): images are kept in the document's own folder,
@@ -138,6 +138,6 @@ built; what is built keeps the way open:
 - **Data files** (CSV, `.rds`, Parquet, PDFs) arrive through the file system, not this dialog, and are
   kept as they are. They are committed as any file, with no size limit but the peers' fetch's (2 GiB). *Done in [0297](0297-any-file-dropped-on-the-file-list.md).*
 - **Images already in a workspace** are not cleaned: only those added from now on.
-- **HEIC and AVIF** cannot be added (not every browser shows them), as before. *Settled by [0974](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md): added as files of their own, cleaned; still not into a document*
+- **HEIC and AVIF** cannot be added (not every browser shows them), as before. *Settled by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md): added as files of their own, cleaned; still not into a document*
 - **Adding an image checks no permission** of the folder it goes to, as before this: the write gate on
   the other devices keeps a change by someone who may not make it out.

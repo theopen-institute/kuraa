@@ -16,7 +16,7 @@ import { pausedBecause, type GitState } from './git-state.js';
 import type { Turn } from './base/serial.js';
 import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
-import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
+import { AUTOSAVE_TRAILER, VERSION_OF_TRAILER, describeEdit, oneLine } from './messages.js';
 import { nothingWritten } from './nothing-written.js';
 import type { RoomCache, Unsaved } from './room-cache.js';
 import { leads, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
@@ -229,7 +229,8 @@ export class Saving {
     // Companions written from the room's state go into the same commit (0082).
     const companions = [...rec.companions];
     const people = [...rec.contributors.values()];
-    const extra = message === undefined ? [AUTOSAVE_TRAILER] : [];
+    // A named version names its document, so History finds it where its commit is empty (0922).
+    const extra = message === undefined ? [AUTOSAVE_TRAILER] : [`${VERSION_OF_TRAILER}: ${oneLine(rec.path)}`];
     // A named version is a commit of its own, even where the autosave took every edit before it (0922): History shows
     // it by its name, at the state it names, and nothing already made is rewritten (0026).
     const always = message !== undefined;

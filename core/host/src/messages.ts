@@ -8,6 +8,12 @@ import { matches } from '@kuraa-writer/kernel/merge';
 /** The trailer that marks a commit the host made on its own (not a named version). */
 export const AUTOSAVE_TRAILER = 'Kuraa-Kind: autosave';
 
+/**
+ * The trailer naming the document a named version is of (0922): where the autosave took every edit before it, its
+ * commit is empty, and a file's history (git's, by what changed there) would not have it; History finds it by this.
+ */
+export const VERSION_OF_TRAILER = 'Kuraa-Version-Of';
+
 const MAX_PARTS = 3;
 
 /**

@@ -33,3 +33,9 @@ Built: `always` from a named version (`saving.ts`, commitNow) through `commitPat
 and the spaces' `commit` to `commitFiles`, which already made a commit with an unchanged tree where asked (a merge's);
 the page's `saveVersion` refuses a reply with no commit. host.test's named version, after an autosave, is a commit of
 its own at the same tree.
+
+Mended (2026-12-20): the empty commit was made, but History still did not show it, as a file's history (git's, and
+`fileLog`'s like it) leaves out a commit that changed nothing there; app.spec's named-version test failed on WebKit
+whenever the autosave came first. A named version now says its document in a trailer of the host's,
+`Kuraa-Version-Of: <path>`, and the history route (`http.ts`) adds those of the document's names that the file's log
+left out, each above the commit it was made on. host.test reads it there, first, above the save it names.

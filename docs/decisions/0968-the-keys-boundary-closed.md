@@ -44,7 +44,10 @@ person confirmed. The audit found the boundary open in four places, and the sett
 1. **`unlock` gives the recovery key alone** (`recovery/<public key>`, its one use left: saving it as words, and a
    recovery), in the app's own words, *use your recovery key*, whatever the host says (the words the host gave are the
    same today). Any other name is refused before anything is asked. The identity's key is read only into the signer,
-   for an act. *Built* in the desktop app (`keystore.rs`) and the iPhone's (`Platform.swift`).
+   for an act. *Built* in the desktop app (`keystore.rs`) and the iPhone's (`Platform.swift`). So a host that
+   signs itself has no use of the app's key store, and the iPhone's host no longer starts without the app's signer
+   (it went on before, signing itself, where the two pipes could not be made; the desktop app's never did). *Built*
+   (`Host.swift`), not compiled here.
 2. **`unlockHold` needs an act**, one that parses: none, or not one, is refused before the person is asked. The
    TRANSITION for hosts from before step 5 is gone. *Built* in both.
 3. **What `set` and `remove` take.** What the host legitimately keeps in the store: credentials (`features.…/…`,

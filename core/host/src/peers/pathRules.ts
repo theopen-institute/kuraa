@@ -33,6 +33,12 @@ export interface FileAccess {
   /** This person's changes to it that were not kept (0072: they could not change it), newest first: to tell them, once. */
   notKept: { commit: string; date: string }[];
   /**
+   * Not this person's to read (0958): a file of a space whose audience leaves them out, held here (the owner's, 0687)
+   * or not, under a folder fewer read; absent where it is theirs, or nothing says it is not (a private file of
+   * someone else's leaves nothing of it here, not even its name).
+   */
+  notYours?: true;
+  /**
    * Where this person only reads the workspace (0508: not among those chosen to change it): the admins' names, to
    * ask, the owner first; absent otherwise.
    */
@@ -173,7 +179,18 @@ export class PathRules {
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
       readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
+      ...((await this.notYours(policy, me, path, space)) ? { notYours: true as const } : {}),
     };
+  }
+
+  /** Whether a path is not this person's to read (FileAccess.notYours, 0958). */
+  private async notYours(policy: Policy, me: string | null, path: string, space: string | null): Promise<boolean> {
+    if (!policy.founded || !me) return false;
+    // Held here, as the owner holds every space (0110), but not theirs by its audience: kept from their list (notListed).
+    if (space) return policy.spaces.has(space) && !policy.spaceHolds(space, me);
+    // Not here: under a folder whose readers leave them out, its name matched by its hash, and not the workspace's own.
+    const folder = policy.readFor(path);
+    return !!folder?.space && !policy.spaceHolds(folder.space, me) && !(await this.host.git.has(`HEAD:${path}`));
   }
 
   /**

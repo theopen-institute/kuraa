@@ -99,6 +99,8 @@ export interface FeatureHostOptions {
   onFilesChange?(fn: (file?: NavigationFile) => void): () => void;
   /** The files opened lately in this workspace on this device (0955), most recent first, but the one shown now. */
   recentFiles?(): string[];
+  /** Whether a file a link names is not this person's to read (0958: notYours.ts). */
+  notYours?(path: string): boolean;
   /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
   elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;
@@ -216,6 +218,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
     recentFiles: () => o.recentFiles?.() ?? [],
+    notYours: (p) => o.notYours?.(p) ?? false,
     elsewhere: () => o.elsewhere?.() ?? null,
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,

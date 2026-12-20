@@ -97,8 +97,10 @@ export class Committer {
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
    * `always`: made even where nothing changed since the last commit (a named version, 0922), so it is in the history.
+   * `onBase`: what the workspace's own commit says instead, message and trailers, where `message` and `extra` name what
+   * some of its readers may not read (a move of a file in a space, 0958); the spaces' commits say `message`.
    */
-  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean } = {}): Promise<string | null> {
+  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
@@ -106,6 +108,7 @@ export class Committer {
     const spaced = await this.commitSpaces(paths, full, o);
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
+    const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.policyTrailer())]) : full;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
     // Each looked at without stopping the host: resolved first, in order (as a refused one is said), then looked at together.
@@ -130,12 +133,12 @@ export class Committer {
     const head = await this.host.git.head();
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
     const made = await this.host.git.commitFiles({
-      base: head, changes: paths.map((path) => ({ path })), message: `${full.trimEnd()}\n`, ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
+      base: head, changes: paths.map((path) => ({ path })), message: `${said.trimEnd()}\n`, ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
       ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}), ...(o.always ? { always: true } : {}),
     });
     if (!made) return spaced.commit;
     // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
-    this.committed(made.commit, paths, message, { checkedOut: true, told: o.told });
+    this.committed(made.commit, paths, o.onBase?.message ?? message, { checkedOut: true, told: o.told });
     return made.commit;
   }
 
@@ -257,6 +260,12 @@ export function creditFor<P extends { name: string; email: string }>(by: P | nul
 }
 
 /** A commit message with its trailers: co-authors (those with a name or an email; `<>` where there is none), then any others, each once. */
+/** What the workspace's own commit says in place of a commit's message and trailers (committer.commitPaths, `onBase`). */
+export interface OnBase {
+  message: string;
+  extra: string[];
+}
+
 export function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
   // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
   // words (a named version's, a file's name) reads as one.

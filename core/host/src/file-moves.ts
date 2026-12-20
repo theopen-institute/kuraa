@@ -12,6 +12,7 @@ import { exists, isThere, renameOver, unportablePath } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import type { Turn } from './base/serial.js';
 import { movedTrailer } from './merging.js';
+import type { OnBase } from './committer.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
 
 /** What renaming and deleting need of the host (0792 R1: its port). */
@@ -27,6 +28,29 @@ export function lexists(abs: string): boolean {
 export function checkPortable(path: string): void {
   const why = unportablePath(path);
   if (why) throw new HttpError(400, why);
+}
+
+/**
+ * What a move's commit says on the workspace's own branch where some of what moved is in a space (0958): a file there,
+ * or a folder only its files are in. Its readers may not read it, so the commit there names none of its paths: no
+ * message saying it, no `Kuraa-Moved` trailer, which a merge of the workspace's own branch never needs for a file it
+ * does not hold (0222; the space's own commit says it). The moves of what the branch holds are said as ever. Undefined
+ * where nothing that moved is in a space: the commit says the same everywhere. `what`: what moved, as the message says
+ * it. Asked before the moves are carried.
+ */
+export async function movesOnBase(host: Pick<MovesHost, 'git' | 'spaces'>, pairs: readonly (readonly [string, string])[], what: string): Promise<OnBase | undefined> {
+  const entries = host.spaces?.ids().length ? host.spaces.entries() : [];
+  if (!entries.length) return undefined;
+  const inSpace = (p: string) => entries.some(([f]) => f === p || f.startsWith(`${p}/`));
+  const asked = pairs.filter(([from]) => inSpace(from)).map(([from]) => from);
+  if (!asked.length) return undefined;
+  // What the branch holds at a path, or under it (a folder some of whose files are the workspace's own), is its to say.
+  const held = (await host.git.list('HEAD', { recursive: true, paths: asked, mayFail: true })).map((e) => e.path);
+  const onBase = (p: string) => held.some((h) => h === p || h.startsWith(`${p}/`));
+  const unsaid = pairs.filter(([from]) => asked.includes(from) && !onBase(from));
+  if (!unsaid.length) return undefined;
+  const said = pairs.filter((p) => !unsaid.includes(p));
+  return { message: `Links follow ${what}`, extra: said.map(([a, b]) => movedTrailer(a, b)) };
 }
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */
@@ -102,6 +126,8 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
   const commit = await host.serial(async (turn) => {
     await host.requireWritable();
+    // Asked before the spaces' files are carried to where they go.
+    const onBase = await movesOnBase(host, [[from, to], ...companions], isFolder ? 'a moved folder' : 'a moved file');
     if (isFolder) await host.dropRoomsUnder(turn, from, to);
     else await host.dropRoom(turn, from, to);
     for (const [c] of companions) await host.dropRoomsUnder(turn, c);
@@ -131,7 +157,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
     const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
     const message = o.message ?? (moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
-    return host.commitPaths(turn, [from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves);
+    return host.commitPaths(turn, [from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves, onBase ? { onBase } : {});
   });
   if (host.peers) await host.peers.moved(from, to, isFolder);
   // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).

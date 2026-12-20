@@ -23,6 +23,9 @@ export const S = {
   /** A link's tip, and what the bubble beside it says of where it goes (0250: Open there says how else to open it). */
   opens: (title: string) => q(title),
   missing: (id: string) => `Document not found (${id}). It may be deleted, or you can’t read it.`,
+  /** A link to a file shared with fewer people, not you (0958): its tip, and what it shows in a doc link's place. */
+  notYours: 'Not available to you',
+  notYoursShort: 'Not available',
   loading: 'Looking for the document…',
   noHeading: (anchor: string, title: string) => `No heading #${anchor} in ${q(title)}.`,
   /** A link to a heading of the document it is in (`#the-harbour`) that names none there now (0250). */

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-298 not decided and 420 left for later, in 349 records.
+299 not decided and 419 left for later, in 350 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -2004,7 +2004,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0938-private-files-sealed-in-an-unsealed-workspace.md#later)):
 
 - A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
-- Commit messages on the workspace's own branch naming a path in a space: a rename's references rewritten in base documents (Rename … to …), a narrowing (Move … to a narrower audience).
 
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
 
@@ -2030,6 +2029,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A phone, where the window draws no such sign at its width (nor an update's): what waits for you there, in a place of its own, for both.
 - A system notification after some days for someone who does not open Kuraa's window often (0577's other suggestion), should the sign prove not to be enough.
+
+### [0958](0958-links-to-private-files.md) Links to private files: kept, shown as not available, and the base's commits naming none
+
+*Not decided* ([Not decided](0958-links-to-private-files.md#not-decided)):
+
+- Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
 ## Hosts, hubs and servers
 

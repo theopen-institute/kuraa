@@ -128,9 +128,11 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
   if (built) problems.push(...(await classProblems(at, m)));
   // The versions its sources use, against those its manifest says.
   if (o.sources !== false) problems.push(...checkSources(at, m));
-  // Loaded as a host loads it: what it gives, its ids, its versions.
+  // Loaded as a host loads it: what it gives, its ids, its versions. One of Kuraa's own as a host loads those, named on
+  // its command line (`flag`): from the Components folder none may take an id of Kuraa's own (components-exec L-1).
   if (built) {
-    const loaded = await loadComponents([at], { tolerant: true, from: 'folder' });
+    const own = typeof pkg.name === 'string' && pkg.name.startsWith('@kuraa-writer/');
+    const loaded = await loadComponents([at], { tolerant: true, from: own ? 'flag' : 'folder' });
     const why = loaded.components[0]?.problem;
     if (why) problems.push(why);
   }

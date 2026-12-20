@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-349 not decided and 467 left for later, in 378 records.
+350 not decided and 467 left for later, in 379 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
-- [Formats and files](#formats-and-files): 68
+- [Formats and files](#formats-and-files): 70
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 159
+- [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
@@ -331,6 +331,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0888-a-notes-workspaces-txt-notes-read-as-markdown.md#later)):
 
 - Settings › Workspace to set it, with 0878's others (0878 step 2).
+
+### [0946](0946-file-names-in-the-titles-own-script.md) File names in the title's own script
+
+*Not decided* ([Not decided](0946-file-names-in-the-titles-own-script.md#not-decided)):
+
+- Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii then only for names with marks, or a key with none (`ref1936`) where it would go.
+
+*Later* ([Later](0946-file-names-in-the-titles-own-script.md#later)):
+
+- `core.quotepath=false` in the repositories Kuraa makes, so that `git status` in a terminal shows such names as they are, not as octal escapes.
 
 ## Reading and research
 
@@ -1230,7 +1240,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's code blocks, built as the document is, and format-pandoc's and annotations' contracts.
 - YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
-- any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call.
 - The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ### [0930](0930-fewer-words-everywhere.md) Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error

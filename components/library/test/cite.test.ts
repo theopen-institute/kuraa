@@ -26,6 +26,9 @@ describe('an entry in the bibliography', () => {
     expect(makeKey(article('Hall', 2017, 'X'), new Set(['hall2017', 'hall2017a']))).toBe('hall2017b');
     expect(makeKey(article('Müller', 2020, 'X'), new Set())).toBe('muller2020');
     expect(makeKey(article('王', 2021, 'X'), new Set())).toMatch(/^[a-z]+2021$/);
+    // In ASCII, though file names keep their script (0946): Pandoc reads no mark in a key.
+    expect(makeKey(article('Толстой', 1869, 'X'), new Set())).toBe('tolstoy1869');
+    expect(makeKey(article('प्रेमचंद', 1936, 'X'), new Set())).toMatch(/^[a-z]+1936$/);
     expect(makeKey({ type: 'book', title: 'Anonymous Works' }, new Set())).toBe('anonymous');
   });
 

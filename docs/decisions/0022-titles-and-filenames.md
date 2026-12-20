@@ -4,6 +4,10 @@ area: editor
 ---
 # 0022 · Documents are known by their title; filenames are made from it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0946](0946-file-names-in-the-titles-own-script.md).
+<!-- /made -->
+
 Every document (Pandoc markdown, R Markdown) has a title: the `title` field of its header. The
 sidebar, the window and the menu show it; text and source files are shown by filename. A document
 is created with a title, and its filename is made from the title. (New file now makes an untitled document at

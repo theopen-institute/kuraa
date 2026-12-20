@@ -903,7 +903,8 @@ by its chapter and its words ([decision 0693](../decisions/0693-books-and-office
 then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
-(`Tidal notes: Café` → `tidal-notes-cafe.md`). Left with nothing written in it (no title, no text, or both typed and
+(`Tidal notes: Café` → `tidal-notes-café.md`), in the title's own script (`Война и мир` → `война-и-мир.md`,
+[decision 0946](../decisions/0946-file-names-in-the-titles-own-script.md)). Left with nothing written in it (no title, no text, or both typed and
 taken away again), it leaves nothing behind ([decision 0682](../decisions/0682-a-new-document-left-empty-leaves-nothing.md)). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the

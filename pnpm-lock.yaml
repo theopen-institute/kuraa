@@ -1347,6 +1347,9 @@ importers:
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
+      any-ascii:
+        specifier: 0.3.3
+        version: 0.3.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2839,9 +2842,6 @@ importers:
 
   core/kernel:
     dependencies:
-      any-ascii:
-        specifier: 0.3.3
-        version: 0.3.3
       approx-string-match:
         specifier: 2.0.3
         version: 2.0.3

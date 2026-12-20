@@ -19,8 +19,8 @@ const kit: Options = {
 export default defineConfig([
   // Its workspace.js left in place: the build below writes it.
   { ...kit, entry: { index: 'src/index.ts', storage: 'src/storage.ts' }, clean: ['!workspace.js'] },
-  // The workspace's conventions (0426, H2), built on their own: the kernel's code they carry (any-ascii's tables, for
-  // slugify, among it) is theirs alone. Built with the others, it went into the chunk host.js and client.js share, as
-  // they reach the same kernel modules for a constant or two (host-kit's and page-kit's since 0434).
+  // The workspace's conventions (0426, H2), built on their own: the kernel's code they carry is theirs alone (any-ascii's
+  // tables were among it, for slugify, until 0946). Built with the others, it went into the chunk host.js and client.js
+  // share, as they reach the same kernel modules for a constant or two (host-kit's and page-kit's since 0434).
   { ...kit, entry: { workspace: 'src/workspace.ts' }, clean: false },
 ]);

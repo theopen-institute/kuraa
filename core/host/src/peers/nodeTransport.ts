@@ -94,7 +94,13 @@ export class NodeTransport {
   private readonly swarmTransport: Transport = {
     name: 'the DHT',
     suspend: async () => {
-      await this.swarm?.suspend();
+      // Each stage of it that took long said, as resume says its own: which of them a slow leave waits on.
+      const started = Date.now();
+      let last = started;
+      await this.swarm?.suspend({ log: (m: string) => {
+        if (Date.now() - last >= 300) this.ctx.log(`peers: going away, ${Date.now() - started} ms: ${m}`);
+        last = Date.now();
+      } });
     },
     resume: async () => {
       const started = Date.now();

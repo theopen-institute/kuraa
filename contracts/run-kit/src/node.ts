@@ -1,7 +1,7 @@
 // What a provider of running code does on Node (0326, 0427): finding a program, mapping paths between the host and
 // inside, the workspace's files read and written without following links (0037), scratch folders. Apart from the contract's main
 // entry, which imports no Node module, so that what reads the contract's types need not have Node's.
-import { basename, delimiter, join, posix, win32 } from 'node:path';
+import { basename, delimiter, isAbsolute, join, posix, win32 } from 'node:path';
 import which from 'which';
 import type { Mount, PathView } from './code.js';
 
@@ -12,10 +12,11 @@ export { emptiedDir, emptyDir } from './scratch.js';
  * A program on PATH or in one of `dirs` (apps started from the macOS Dock get a short PATH), found as `which`
  * finds one: a file that may be run (on Windows, with one of PATHEXT's extensions); a path is taken if it is one.
  * Only in the folders listed: on Windows `which` looks in the current folder first, as cmd.exe does, which is
- * not where a program was asked for.
+ * not where a program was asked for. Nor in a folder PATH names relatively (`.`, `bin`): that is the current folder
+ * too (Kuraa 0967).
  */
 export function findExecutable(name: string, dirs: string[] = []): string | null {
-  const listed = [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].filter(Boolean);
+  const listed = [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].filter((d) => d && isAbsolute(d));
   const found = which.sync(name, { path: listed.join(delimiter), all: true, nothrow: true }) ?? [];
   return found.find((f) => /[\\/]/.test(name) || listed.some((d) => join(d, basename(f)) === f)) ?? null;
 }

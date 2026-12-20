@@ -1,7 +1,10 @@
 // Programs the host starts, through one module (0321): run, waited for, started, and where none starts (under Bare, a
 // phone's host) refused as a program that is not there.
 import { afterEach, describe, expect, it } from 'vitest';
-import { endChildGroups, notOnThisDevice, programsHere, runProgram, runProgramSync, startProgram } from '../src/programs.js';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { endChildGroups, notOnThisDevice, programPath, programsHere, runProgram, runProgramSync, startProgram } from '../src/programs.js';
 
 const node = process.execPath;
 const asBare = () => Object.assign(globalThis, { Bare: {} });
@@ -71,5 +74,65 @@ describe('programs the host starts (0321)', () => {
       Object.assign(globalThis, { Bare: { platform } });
       expect(programsHere()).toBe(true);
     }
+  });
+
+  // Security audit 2026-12-20, W-1: a program named alone was started with a workspace folder as its folder, which
+  // Windows looks in first (and any OS where PATH names a folder relatively): a member's `git.exe` there ran.
+  describe('a program named alone, found in PATH’s whole folders alone (0967)', () => {
+    it.skipIf(process.platform === 'win32')('never runs one in the folder it is started in', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'kuraa-planted-'));
+      try {
+        writeFileSync(join(dir, 'node'), '#!/bin/sh\necho planted\n');
+        chmodSync(join(dir, 'node'), 0o755);
+        const env = { ...process.env, PATH: ['.', '', dirname(node)].join(delimiter) };
+        const real = ['-e', 'process.stdout.write("real")'];
+        expect(runProgramSync('node', real, { cwd: dir, env })).toBe('real');
+        expect((await runProgram('node', real, { cwd: dir, env })).stdout).toBe('real');
+        const child = startProgram('node', real, { cwd: dir, env });
+        const out: Buffer[] = [];
+        child.stdout.on('data', (d: Buffer) => out.push(d));
+        await new Promise((done) => child.on('close', done));
+        expect(Buffer.concat(out).toString()).toBe('real');
+        // Not in PATH's whole folders: not there, as Node says it (and never the one in the folder).
+        await expect(runProgram('node', real, { cwd: dir, env: { ...process.env, PATH: '.' } })).rejects.toMatchObject({ code: 'ENOENT' });
+        const missing = startProgram('node', real, { cwd: dir, env: { ...process.env, PATH: '.' } });
+        await expect(new Promise((_, fail) => missing.on('error', fail))).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('on Windows: PATH’s folders alone, whole ones, quoted or not; .com then .exe', () => {
+      const asked: string[] = [];
+      const at = (...there: string[]) => (f: string) => {
+        asked.push(f);
+        return there.includes(f);
+      };
+      const env = { Path: ['.', '', 'tools\\bin', '"C:\\Program Files\\Git\\cmd"', 'C:\\Windows\\System32'].join(';') };
+      const win = (name: string, runs: (f: string) => boolean) => programPath(name, { platform: 'win32', env, runs });
+      // A git.exe in the folder it starts in, or in a folder PATH names relatively, is never looked at.
+      expect(win('git', at('git.exe', '.\\git.exe', 'tools\\bin\\git.exe', 'C:\\Program Files\\Git\\cmd\\git.exe'))).toBe('C:\\Program Files\\Git\\cmd\\git.exe');
+      expect(asked.every((f) => /^[A-Z]:\\/.test(f))).toBe(true);
+      expect(win('git', at('git.exe', 'tools\\bin\\git.exe'))).toBeNull();
+      expect(win('git', at('C:\\Windows\\System32\\git.com', 'C:\\Windows\\System32\\git.exe'))).toBe('C:\\Windows\\System32\\git.com');
+      expect(win('rundll32.exe', at('C:\\Windows\\System32\\rundll32.exe'))).toBe('C:\\Windows\\System32\\rundll32.exe');
+      // A path: as it is where it is whole; never a relative one.
+      expect(win('C:\\Git\\git.exe', at())).toBe('C:\\Git\\git.exe');
+      expect(win('.\\git.exe', at('.\\git.exe'))).toBeNull();
+      expect(win('bin/git', at('bin/git'))).toBeNull();
+    });
+
+    it('elsewhere: PATH’s whole folders alone', () => {
+      const env = { PATH: ['.', '', 'bin', '/usr/local/bin', '/usr/bin'].join(':') };
+      const asked: string[] = [];
+      const runs = (f: string) => {
+        asked.push(f);
+        return f === '/usr/bin/git' || f === 'git' || f === 'bin/git';
+      };
+      expect(programPath('git', { platform: 'linux', env, runs })).toBe('/usr/bin/git');
+      expect(asked).toEqual(['/usr/local/bin/git', '/usr/bin/git']);
+      expect(programPath('./git', { platform: 'linux', env, runs })).toBeNull();
+      expect(programPath('/opt/git/bin/git', { platform: 'linux', env, runs })).toBe('/opt/git/bin/git');
+    });
   });
 });

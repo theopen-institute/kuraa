@@ -1,8 +1,7 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
 import { hashing } from './base/crypto.js';
-import { runProgramSync, startProgram, type Program } from './programs.js';
+import { programPath, runProgramSync, startProgram, type Program } from './programs.js';
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
 
 export interface GitResult { stdout: string; stderr: string; code: number; /** stdout as bytes (a blob may not be text). */ bytes: Buffer }
 
@@ -103,9 +102,7 @@ export function gitVersion(): string {
  */
 function macStub(command: string): boolean {
   if (process.platform !== 'darwin' || command !== 'git') return false;
-  // eslint-disable-next-line kuraa/read-not-absent -- a program looked for: libgit2 does the work
-  const found = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'git')).find((p) => existsSync(p));
-  if (found !== '/usr/bin/git') return false;
+  if (programPath('git') !== '/usr/bin/git') return false;
   try {
     runProgramSync('/usr/bin/xcode-select', ['-p'], { quiet: true, timeout: 5000 });
     return false;

@@ -52,9 +52,24 @@ export class SettingsKept {
     return [...this.kept].map(([id, k]) => ({ id, name: k.name }));
   }
 
+  /** Whether a workspace (its own id) is someone's settings' store carried here. */
+  holds(workspace: string): boolean {
+    return [...this.kept.values()].some((k) => k.workspace === workspace);
+  }
+
   /** A person's settings' store carried from now on (the one handed over last: a store founded again takes its place). */
   keep(person: { id: string; name: string }, workspace: string): Promise<void> {
     this.kept.set(person.id, { workspace, name: person.name.slice(0, 200) });
+    return this.write();
+  }
+
+  /** A store its person took this server out of (0963), its copy let go of: carried no longer, nor waited for. */
+  forget(workspace: string): Promise<void> {
+    for (const [person, k] of this.kept) if (k.workspace === workspace) this.kept.delete(person);
+    return this.write();
+  }
+
+  private write(): Promise<void> {
     const text = `${JSON.stringify(Object.fromEntries(this.kept), null, 1)}\n`;
     const written = this.writing.then(() => writePrivate(this.file, text));
     this.writing = written.catch((e: Error) => this.o.log?.(`settings carried: could not write ${this.file}: ${e.message}`));

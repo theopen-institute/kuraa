@@ -13,6 +13,8 @@
 // - So is its name (0645): each answer says it as it is now (a server's new --name, domain or address, once it starts
 //   with it), and the entry takes it where it differs, on every computer of yours; one from a server that says none
 //   stays as its pairing words gave it.
+// - Each carries your settings' store, sealed (0830), and is taken out of it as it is removed (0963); one removed before,
+//   still carrying it, is listed apart, to take out.
 // - The server keeping your identity (0611), where it keeps its accounts' workspaces too (0697): kept here as yours with
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
@@ -201,8 +203,12 @@ export interface YourServersOptions {
 /** Your settings' store as it is handed to your servers (0830; YourServersOptions.settingsFor). */
 export interface SettingsForServers {
   holds(serverKey: string): Promise<boolean>;
+  /** The servers carrying it now, by key, as its devices name them. */
+  carriers(): Promise<{ key: string; name: string }[]>;
   link(): Promise<string>;
   revoke(link: string): Promise<void>;
+  /** A server taken out of it (0963), as a workspace's owner takes a server out: it lets go of its copy. */
+  takeOut(serverKey: string): Promise<void>;
 }
 
 const NOT_KEPT = 'This host does not have your settings, so it has no servers of yours';
@@ -613,7 +619,7 @@ export class YourServers {
 
   /**
    * Removed: you leave its people where it is reached (0456: its owner too, leaving it with none, run from its shell and
-   * its admins), said whether; and off every computer of yours.
+   * its admins), said whether; off every computer of yours; and taken out of your settings' store, which it carried (0963).
    */
   async remove(serverKey: string): Promise<{ left: boolean }> {
     const { store, s, person } = await this.one(serverKey);
@@ -631,7 +637,41 @@ export class YourServers {
       }
     }
     await store.changeServers({ [s.key]: null });
+    // Your settings no longer carried by it (0963): off your list, it would carry them, sealed, for good.
+    await this.stopCarrying(s.key).catch((e: Error) => this.o.log(`your settings: ${s.name} still carries them: ${e.message}`));
     return { left };
+  }
+
+  /**
+   * The servers carrying your settings, sealed (0830), that are not on your list (0963): removed before 0963 took them
+   * out of your settings with it, or on a computer where your settings were not open. Empty where none, or where your
+   * settings are not open here.
+   */
+  async carrying(): Promise<{ key: string; name: string }[]> {
+    const at = this.o.settingsFor?.();
+    const o = at ? await this.open() : null;
+    if (!at || !o) return [];
+    const listed = new Set(o.servers.filter((s) => !deviceOnly(s)).map((s) => s.key));
+    return (await at.carriers()).filter((c) => !listed.has(c.key));
+  }
+
+  /**
+   * A server taken out of your settings' store (0963), so it lets go of its copy: as it is removed from your list, or,
+   * not on it, as you ask. One still on your list would be handed them again within the hour: refused (409).
+   */
+  async stopCarrying(serverKey: string, { asked = false }: { asked?: boolean } = {}): Promise<void> {
+    const at = this.o.settingsFor?.();
+    if (!at) {
+      if (asked) throw new HttpError(404, NOT_KEPT);
+      return;
+    }
+    if (asked && (await this.open())?.servers.some((s) => s.key === serverKey && !deviceOnly(s))) throw new HttpError(409, 'It is one of your servers: remove it from your servers instead.');
+    if (!(await at.holds(serverKey))) {
+      if (asked) throw new HttpError(404, 'It does not keep your settings.');
+      return;
+    }
+    await at.takeOut(serverKey);
+    this.o.log('your settings: a server taken out of them, to let go of its copy');
   }
 
   /** A server of yours, by key, as a page is shown it (null where it is not one). */

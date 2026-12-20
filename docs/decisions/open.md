@@ -9,16 +9,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 305 not decided and 432 left for later, in 359 records.
+307 not decided and 434 left for later, in 360 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 144
+- [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 103
 - [Identity, keys and permissions](#identity-keys-and-permissions): 88
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
 - [How Kuraa is made](#how-kuraa-is-made): 29
@@ -1225,6 +1228,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
+### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
+
+*Not decided* ([Not decided](0972-the-page-and-the-app-hold-what-they-are-given.md#not-decided)):
+
+- The hub's code on the browser's command line (N-4, low).
+- HEIC, TIFF and AVIF photos taken in with their location (F-5, low).
+
+*Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
+
+- Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
+- A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a later version may bring other ways to load a picture.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -2087,6 +2102,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
 - A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
+
+### [0971](0971-the-keys-boundary-closed.md) The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
+
+*Not decided* ([Not decided](0971-the-keys-boundary-closed.md#not-decided)):
+
+- Removing an identity's or a device's key from the store with the person's word: `remove` still takes any name: a host that is not what it should be can delete the identity's key from this computer (the person then…
+- The server-device act vouches for any key (apps-native U-4, crypto-keys' unconfirmed note): make <server> one of your devices names the server in the host's words and vouches for whatever key comes, for the act's 15…
+
+*Later* ([Later](0971-the-keys-boundary-closed.md#later)):
+
+- `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
 
 ## Hosts, hubs and servers
 

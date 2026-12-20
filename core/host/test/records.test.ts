@@ -25,7 +25,7 @@ import { vouchedDevice } from './vouchedDevice.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/base/keys.js';
 import { makeOp } from '../src/peers/policyOps.js';
-import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
+import { commitSigned, commitSigner, splitSignature, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
@@ -1057,6 +1057,56 @@ describe('signed commits', () => {
     const v = await new Git(dir).run(['verify-commit', signed], { allowFail: true });
     expect(v.code).toBe(0);
     expect(v.stderr).toContain('Good "git" signature for ada-laptop');
+  });
+
+  // The security audit of 2026-12-20, CK-4: the signature covers the commit without its armor, so an armor read
+  // leniently made a commit of another id that verified all the same (a twin of a device's sealed tip).
+  it('name no one for a twin of a signed commit, its signature armored another way (0971)', async () => {
+    const { dir, git } = repo();
+    execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
+    execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });
+    writeFileSync(join(dir, 'notes.md'), 'notes\n');
+    const signed = await commitSigned(git, ['notes.md'], 'First', ada, join(dir, '.git', 'kuraa', 'tmp'));
+    expect(await commitSigner(git, signed)).toBe(hex(ada));
+    const { payload, armored } = splitSignature((await git.rawCommit(signed))!)!;
+    const lines = armored.split('\n');
+    const blob = Buffer.from(lines.slice(1, -1).join(''), 'base64');
+    const armor = (b: Buffer) => [lines[0], ...(b.toString('base64').match(/.{1,70}/g) ?? []), lines[lines.length - 1]].join('\n');
+    // The blob's fields as sshSign writes them: its magic and version, then five strings.
+    const fields: Buffer[] = [];
+    for (let at = 10; at < blob.length; ) {
+      const n = blob.readUInt32BE(at);
+      fields.push(blob.subarray(at + 4, at + 4 + n));
+      at += 4 + n;
+    }
+    const str = (b: Buffer | string) => {
+      const bytes = Buffer.from(b);
+      const n = Buffer.alloc(4);
+      n.writeUInt32BE(bytes.length);
+      return Buffer.concat([n, bytes]);
+    };
+    const withReserved = Buffer.concat([blob.subarray(0, 10), str(fields[0]!), str(fields[1]!), str('x'), str(fields[3]!), str(fields[4]!)]);
+    const twins = [
+      // A character base64 skips, in a line.
+      [lines[0], `${lines[1]!.slice(0, 10)}*${lines[1]!.slice(10)}`, ...lines.slice(2)].join('\n'),
+      // Bytes after the signature, armored as sshSign armors.
+      armor(Buffer.concat([blob, Buffer.alloc(3)])),
+      // The reserved field, which the signature does not cover, filled.
+      armor(withReserved),
+      // In one line, unwrapped.
+      [lines[0], blob.toString('base64'), lines[lines.length - 1]].join('\n'),
+      // A space after it.
+      `${armored} `,
+    ];
+    const end = payload.indexOf('\n\n');
+    for (const twin of twins) {
+      const raw = Buffer.concat([payload.subarray(0, end + 1), Buffer.from(`gpgsig ${twin.split('\n').join('\n ')}\n`), payload.subarray(end + 1)]);
+      const id = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], { cwd: dir, input: raw, encoding: 'utf8' }).trim();
+      expect(id).not.toBe(signed);
+      expect(await commitSigner(git, id)).toBeNull();
+    }
+    // Armored again as it was: the commit itself, signed.
+    expect(armor(blob)).toBe(armored);
   });
 
   it('commit a file moved into a folder, though the index has already let go of where it was', async () => {

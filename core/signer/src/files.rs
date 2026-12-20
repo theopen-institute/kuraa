@@ -30,14 +30,8 @@ pub fn hold_file(signer: &mut Signer, path: &Path, kind: Kind, public: &str) -> 
     let Ok(v) = serde_json::from_str::<Value>(&text) else { return Ok(Held::Other) };
     let Some(secret) = v.get("secretKey").and_then(Value::as_str) else { return Ok(Held::None) };
     let secret = Zeroizing::new(secret.to_string());
-    Ok(match signer.hold_kept(kind, &secret) {
-        Ok(key) if key == public => Held::Held,
-        Ok(key) => {
-            signer.forget(kind, &key);
-            Held::Other
-        }
-        Err(_) => Held::Other,
-    })
+    // Held, but never counted this device's own (signer.rs, `own`): a file the host could have written.
+    Ok(if signer.hold_matching(kind, &secret, public) { Held::Held } else { Held::Other })
 }
 
 /// A new key made and held, written to `path` (`format`: the host's key files' form): its public half; None where

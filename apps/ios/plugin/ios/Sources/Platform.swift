@@ -111,21 +111,23 @@ enum PlatformServices {
     case ("keyStore", let method):
       let name = args.first as? String ?? ""
       let secret = args.dropFirst().first as? String
+      // What a name is, told in lower case, as the desktop app's keystore.rs tells it (0971).
+      let lower = name.lowercased()
       DispatchQueue.global(qos: .userInitiated).async {
         let done: (Any?, String?) -> Void = { v, e in DispatchQueue.main.async { reply(v, e) } }
         do {
           switch method {
-          case "get" where KeyStore.isIdentity(name):
-            done(nil, "Your identity’s key is given only once you confirm it is you (keyStore.unlock).")
-          case "get" where KeyStore.isRecovery(name):
+          case "get" where KeyStore.isIdentity(lower):
+            done(nil, "Your identity’s key is read only into the app’s signer, for an act you confirm (keyStore.unlockHold).")
+          case "get" where KeyStore.isRecovery(lower):
             done(nil, "Your recovery key is given only once you confirm it is you (keyStore.unlock).")
-          case "get" where KeyStore.heldKind(name) != nil:
+          case "get" where KeyStore.heldKind(lower) != nil:
             done(nil, "This device’s keys are read only into the app’s signer (keyStore.hold).")
           case "get": done(try KeyStore.get(name) ?? NSNull(), nil)
           case "hold":
             // This device's signing or box key (0743, step 4): read into the app's signer, whether it is the public
             // half's said (held then), or null where none is kept.
-            let kind = KeyStore.heldKind(name)
+            let kind = KeyStore.heldKind(lower)
             guard let kind, (kind == 0 && secret == "sign") || (kind == 1 && secret == "box") else {
               return done(nil, "Only this device’s signing and box keys are held so.")
             }
@@ -137,33 +139,30 @@ enum PlatformServices {
             done(try KeyStore.make(name, kind), nil)
           case "unlockHold":
             // The identity's key read into the app's signer for an act you start, once you say it is you (0578).
-            guard KeyStore.isIdentity(name) else { return done(nil, "Only your identity’s key is held so.") }
+            guard KeyStore.isIdentity(lower) else { return done(nil, "Only your identity’s key is held so.") }
             let publicKey = args.dropFirst(2).first as? String ?? ""
-            // TRANSITION(0743, until 0.31): a host from before step 5 declares no act: the dialog says its words
-            // The act it is read for (0743, step 5): the dialog worded by the signer from it, and the key held for it
-            // alone. A host from before declares none: its words, as before.
-            let act = args.dropFirst(3).first as? String
-            var words = secret ?? ""
-            if let act {
-              guard let said = KeyStore.actWords(act) else { return done(nil, "Not held: the act is not one.") }
-              words = said
-            }
+            // The act it is read for (0743, step 5), declared always (0971): the dialog worded by the signer from it,
+            // never from the host's words, and the key held for it alone. None, or not one: refused, nothing asked.
+            guard let act = args.dropFirst(3).first as? String else { return done(nil, "Your identity’s key is read only for an act you start, declared.") }
+            guard let words = KeyStore.actWords(act) else { return done(nil, "Not held: the act is not one.") }
             Presence.ask(words) { said in
               DispatchQueue.global(qos: .userInitiated).async {
                 do {
                   switch said {
                   case .declined: done(["declined": true], nil)
-                  case .confirmed, .unavailable:
-                    if let act { done(try KeyStore.holdForAct(name, publicKey, act) ?? NSNull(), nil) } else { done(try KeyStore.hold(name, 0, publicKey) ?? NSNull(), nil) }
+                  case .confirmed, .unavailable: done(try KeyStore.holdForAct(name, publicKey, act) ?? NSNull(), nil)
                   }
                 } catch {
                   done(nil, error.localizedDescription)
                 }
               }
             }
+          case "unlock" where !KeyStore.isRecovery(lower):
+            done(nil, "Only your recovery key is given so; your identity’s key is read only into the app’s signer (keyStore.unlockHold).")
           case "unlock":
-            // 0578: asked that it is them first; declined, nothing read. Where the phone has no passcode, as before.
-            Presence.ask(secret ?? "") { said in
+            // The recovery key alone (0577), once they say it is them, in the app's words, never the host's (0971).
+            // Declined, nothing read. Where the phone has no passcode, as before.
+            Presence.ask(KeyStore.recoveryWords) { said in
               DispatchQueue.global(qos: .userInitiated).async {
                 do {
                   switch said {
@@ -175,7 +174,16 @@ enum PlatformServices {
                 }
               }
             }
-          case "set" where secret != nil: try KeyStore.set(name, secret!); done(nil, nil)
+          case "set" where KeyStore.heldKind(lower) != nil:
+            done(nil, "This device’s keys are put in the Keychain only by the app’s signer (keyStore.make).")
+          case "set" where secret != nil:
+            // An identity's or a recovery key kept is never written over (0971): the same secret again is nothing to do.
+            if KeyStore.isIdentity(lower) || KeyStore.isRecovery(lower), let kept = try KeyStore.get(name) {
+              done(nil, KeyStore.same(kept, secret!) ? nil : "A key kept under this name is never written over.")
+            } else {
+              try KeyStore.set(name, secret!)
+              done(nil, nil)
+            }
           case "remove": try KeyStore.remove(name); done(nil, nil)
           default: done(nil, "The app gives its host no keyStore.\(method).")
           }
@@ -438,6 +446,16 @@ enum SystemSearch {
  */
 enum KeyStore {
   static let service = "Kuraa"
+
+  /** What the dialog says as the recovery key is given (0577): the app's words, as keystore.rs says them. */
+  static let recoveryWords = "use your recovery key"
+
+  /** Whether two secrets are the same, in a time that does not say where they differ. */
+  static func same(_ a: String, _ b: String) -> Bool {
+    let (x, y) = (Array(a.utf8), Array(b.utf8))
+    guard x.count == y.count else { return false }
+    return zip(x, y).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+  }
 
   struct Failed: LocalizedError {
     let status: OSStatus

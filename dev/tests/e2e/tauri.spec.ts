@@ -383,7 +383,8 @@ test('saves two downloads asked for at once, each where the person says, and non
   // On Windows too: WebView2, as Chromium, holds a page's second download begun with no click since the first behind a
   // question of its own (multiple automatic downloads), which the app answers (desktop.rs, on_permission_request).
   const dir = makeRepo();
-  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS });
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS, data });
   try {
     await openNotes(app);
     // Each taken in, then asked where in turn, neither lost. (Asked by a dialog while the webview waited, a second
@@ -414,7 +415,8 @@ test('saves two downloads asked for at once, each where the person says, and non
     await download(names.map((n) => [n, 'third'] as [string, string]));
     await expect.poll(() => existsSync(join(both, 'three.txt')), { timeout: 30_000 }).toBe(true);
     expect(readFileSync(join(both, 'three.txt'), 'utf8')).toBe('third');
-    const takenIn = join(tmpdir(), 'kuraa-downloads');
+    // Taken in where only this person reads them (0972): with the app's data given, in that folder.
+    const takenIn = join(data, 'downloads');
     const left = () => {
       try {
         return readdirSync(takenIn, { recursive: true }).map((p) => basename(String(p)));

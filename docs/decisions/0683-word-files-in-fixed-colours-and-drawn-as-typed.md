@@ -4,6 +4,10 @@ area: formats
 ---
 # 0683 · Word files in fixed colours, drawn as typed, their layout tables read
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md).
+<!-- /made -->
+
 > Adds to [0219](0219-office-documents.md) (office documents drawn and edited by LibreOffice), [0297](0297-any-file-dropped-on-the-file-list.md)
 > (any file added as it is), [0116](0116-importing.md) (importing a Word document) and the Word export. kuraa.format 4.7.
 

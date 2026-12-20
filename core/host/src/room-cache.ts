@@ -36,6 +36,8 @@ export interface Unsaved {
   companions?: Record<string, string | null>;
   /** A new document's, with no file yet (0097): kept as the file it was to become, where it is not opened again (0823). */
   draft?: boolean;
+  /** The space whose readers the room was opened for (null: the workspace's own; missing: not said, by an older host). */
+  space?: string | null;
 }
 
 /** An entry of the room cache: whose edits are kept, as its journal or its kept edits say (0823). */
@@ -45,7 +47,15 @@ export interface KeptEntry {
   branch: string;
   typeId: string;
   draft: boolean;
+  /** The space whose readers its room was opened for (null: the workspace's own; undefined: not said, by an older host). */
+  space?: string | null;
 }
+
+/** A space as kept in the room cache: a string, or null for the workspace's own; undefined where it is not said. */
+const spaceKept = (v: unknown): string | null | undefined => (typeof v === 'string' && v ? v : v === null ? null : undefined);
+
+/** A space kept, as a field: none where it is not said. */
+const withSpace = (space: string | null | undefined): { space?: string | null } => (space === undefined ? {} : { space });
 
 /** Whether a string is a blob id, as blobId makes. */
 const isBlobId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
@@ -128,7 +138,7 @@ export class RoomCache {
     const pending: string | null = typeof raw.pending === 'string' ? raw.pending : null;
     if (pending === null || (pending === raw.text && !companions)) return none();
     const lastHash = isBlobId(raw.lastHash) ? raw.lastHash : blobId(raw.text);
-    return { key, path: String(raw.path), branch: String(raw.branch), typeId: type.id, typeVersion: type.version, lastHash, text: raw.text, pending, baseCommit: typeof raw.baseCommit === 'string' ? raw.baseCommit : null, ...(companions ? { companions } : {}), ...(raw.draft === true ? { draft: true } : {}) };
+    return { key, path: String(raw.path), branch: String(raw.branch), typeId: type.id, typeVersion: type.version, lastHash, text: raw.text, pending, baseCommit: typeof raw.baseCommit === 'string' ? raw.baseCommit : null, ...(companions ? { companions } : {}), ...(raw.draft === true ? { draft: true } : {}), ...withSpace(spaceKept(raw.space)) };
   }
 
   /**
@@ -162,7 +172,7 @@ export class RoomCache {
     }
     if (pending === head.text) return null;
     this.unsaved.add(key);
-    return { key, path: head.path, branch: head.branch, typeId: type.id, typeVersion: type.version, lastHash: head.lastHash, text: head.text, pending, baseCommit: head.baseCommit, ...(head.draft ? { draft: true } : {}) };
+    return { key, path: head.path, branch: head.branch, typeId: type.id, typeVersion: type.version, lastHash: head.lastHash, text: head.text, pending, baseCommit: head.baseCommit, ...(head.draft ? { draft: true } : {}), ...withSpace(spaceKept(head.space)) };
   }
 
   /** Keep a room's edits not yet written (Host.saveUnsaved), for the next time the host starts. */
@@ -185,7 +195,7 @@ export class RoomCache {
     const out = new Map<string, KeptEntry>();
     const take = (v: Record<string, unknown>) => {
       if (typeof v.key !== 'string' || typeof v.path !== 'string' || typeof v.branch !== 'string' || typeof v.typeId !== 'string' || out.has(v.key)) return;
-      out.set(v.key, { key: v.key, path: v.path, branch: v.branch, typeId: v.typeId, draft: v.draft === true });
+      out.set(v.key, { key: v.key, path: v.path, branch: v.branch, typeId: v.typeId, draft: v.draft === true, ...withSpace(spaceKept(v.space)) });
     };
     for (const f of await this.journal.files()) {
       // eslint-disable-next-line kuraa/read-not-absent -- entries passed over, not discarded

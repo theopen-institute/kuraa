@@ -19,7 +19,7 @@ import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
-import type { WorkspaceTable } from './hub-workspaces.js';
+import { DUPLICATE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 
@@ -112,9 +112,9 @@ export class HubFolders {
       await followMove(e.dir);
       this.p.log(`[${e.id}] its folder was moved, from ${state.from}: its history follows`);
     } else if (state.kind === 'duplicate') {
-      throw new Error(`Its folder is a copy of ${state.of}, on the same history: open it with Open a folder… to make it a workspace of its own`);
+      throw new Error(`${DUPLICATE} ${state.of}, on the same history: open it with Open a folder… to make it a workspace of its own`);
     } else if (state.kind === 'nowhere') {
-      throw new Error(`Its history is not on this computer${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
+      throw new Error(`${NOWHERE}${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
     }
   }
 

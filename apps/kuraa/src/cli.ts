@@ -10,7 +10,8 @@
 //   [--dht-port 5872] [--no-serve-dht] its DHT node on this UDP port, for members to start from; never the public DHT
 //                                      (open TCP and UDP 5872 in the firewall; 0 for either: any free port)
 //   [--bootstrap host:port]... [--relay <key>]...   a private network's DHT nodes; relays
-//   [--port 4322] [--host 127.0.0.1] [--token T]   its own API, for join and list
+//   [--port 4322] [--host 127.0.0.1] [--token-file F]   its own API, for join and list (its access code also from
+//                                      KURAA_TOKEN; --token T still works, but other users of the computer see it)
 //   [--web-domain docs.example.org]    its web side (0170): people in its workspaces sign in from a browser,
 //                                      each to a server device of their own; without it, headless
 //     [--tls-cert <file> --tls-key <file>]   certificates of its own (read again when they change); with
@@ -27,10 +28,10 @@
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
-//     [--accounts --smtp <smtp://…> --mail-from <address> [--account-domains example.org,…]]
+//     [--accounts --smtp-file <file> --mail-from <address> [--account-domains example.org,…]]
 //                                      accounts (0611): identities kept here, in the server's control, signed in
 //                                      to by an email address and a password; passcodes mailed by SMTP (KURAA_SMTP
-//                                      in place of --smtp)
+//                                      in place of --smtp-file; --smtp <smtp://…> still works, seen by other users)
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
@@ -65,7 +66,7 @@ import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
+import { EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
 import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
@@ -131,11 +132,26 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   function usage(m: string): never {
     return fail(`${m}\n${name} help ${command} says more.`, 2);
   }
+  /**
+   * A secret given by its flag (--token, --smtp) or its file's (--token-file, --smtp-file: out of the list of processes,
+   * security audit of 2026-12-20, L-3): the flag still taken, and said to be seen; undefined where neither is given.
+   */
+  async function secretFlag(flag: 'token' | 'smtp', instead: string): Promise<string | undefined> {
+    const given = values[flag];
+    const file = values[`${flag}-file`];
+    if (given !== undefined && file !== undefined) fail(`--${flag} or --${flag}-file, not both`, 2);
+    if (given !== undefined) {
+      console.error(`[kuraa-server] ${seenOnCommandLine(`--${flag}`, instead)}`);
+      return given;
+    }
+    return file === undefined ? undefined : readSecretFile(file, `--${flag}-file`).catch((e: Error) => fail(e.message, 2));
+  }
 
   try {
     if (command === 'join') {
       // `-`: the link from standard input, so it is not on the command line, where others on this computer see it.
       const link = rest[0] === '-' ? (await readStdin()).trim() : rest[0];
+      if (link && rest[0] !== '-') say(seenOnCommandLine('The invite link', `${name} join - (the link on standard input)`));
       if (!link) usage(`${name} join <invite link>: the workspace’s owner makes one (Workspace settings › People › Add a server…)`);
       if (!/^kuraa-invite:|^https?:\/\//.test(link!)) say(`that does not look like an invite link (they begin kuraa-invite:): trying it all the same`);
       say('joining…');
@@ -330,15 +346,16 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'smtp-file', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
   // Accounts (0611): mail proves an address, so they take an SMTP server; its address, password and all, from KURAA_SMTP
-  // where it is not given (a flag's is seen by anyone listing this computer's processes).
-  const smtp = values.smtp ?? process.env.KURAA_SMTP;
-  if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
-  const forAccounts = (['account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
+  // or a file only its user may read (--smtp-file) where it is not given (a flag's is seen by anyone listing this
+  // computer's processes: still taken, and said).
+  const smtp = (await secretFlag('smtp', 'KURAA_SMTP, or --smtp-file <file>,')) ?? process.env.KURAA_SMTP;
+  if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp-file (or KURAA_SMTP) and --mail-from', 2);
+  const forAccounts = (['account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'smtp-file', 'mail-from'] as const).find((f) => values[f] !== undefined);
   if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
   // What its owner set from the app (0638), kept in its folder: a flag given here wins, and the app shows that setting
   // as fixed. Accounts given here (--accounts) bring their mail with them, so all four are the command line's.
@@ -385,7 +402,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
-  const token = values.token ?? process.env.KURAA_TOKEN;
+  const token = (await secretFlag('token', 'KURAA_TOKEN, or --token-file <file>,')) ?? process.env.KURAA_TOKEN;
   if (token !== undefined && !token.trim()) fail(EMPTY_TOKEN, 2);
   const web = values['web-domain']
     ? {
@@ -504,6 +521,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       port: { type: 'string' },
       host: { type: 'string' },
       token: { type: 'string' },
+      'token-file': { type: 'string' },
       'auto-update': { type: 'boolean' },
       // The same, since 0284: a service written before it still starts.
       'auto-update-all': { type: 'boolean' },
@@ -539,6 +557,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       accounts: { type: 'boolean' },
       'account-domains': { type: 'string', multiple: true },
       smtp: { type: 'string' },
+      'smtp-file': { type: 'string' },
       'mail-from': { type: 'string' },
       engine: { type: 'string', multiple: true },
       env: { type: 'string' },

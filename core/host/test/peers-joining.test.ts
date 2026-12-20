@@ -133,8 +133,16 @@ describe('joining, and staying connected', () => {
     // His device carries its work onto the workspace's once it may (its next sync, as Ada's work comes): in step again, and nothing said.
     delete sync.apart;
     await api(a2, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# Ada\n' }) });
-    await until(() => existsSync(join(dirA, 'visit.md')), 30_000, 'Bo’s work, carried, on Ada’s device');
-    expect(git(dirA, 'merge-base', '--is-ancestor', own, 'HEAD')).toBe('');
+    // Waited for in Ada's history, not as a file there: the files are written before the branch moves to the commit.
+    const held = () => {
+      try {
+        return git(dirA, 'merge-base', '--is-ancestor', own, 'HEAD') === '';
+      } catch {
+        return false;
+      }
+    };
+    await until(held, 30_000, 'Bo’s work, carried, in Ada’s history');
+    expect(existsSync(join(dirA, 'visit.md'))).toBe(true);
     expect(await apart(a2)).toEqual([]);
   });
 

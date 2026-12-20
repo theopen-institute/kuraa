@@ -292,6 +292,11 @@ if (onGreen) {
     console.log(`release: origin has no ${branch}: nothing to release on green`);
     process.exit(0);
   }
+  // A candidate starts at a commit of main (0272), fixes on it after (0237): one that starts elsewhere (a branch of
+  // its own history, or of a branch main never took) is not released by GitHub with the owner's token. Its first
+  // parents followed back to a commit origin's main has, within as many as a candidate's notes are looked for in.
+  const base = git('rev-list', '--first-parent', '-n', '100', pushedCandidate).split('\n').filter(Boolean).find((c) => ok('merge-base', '--is-ancestor', c, 'refs/remotes/origin/main'));
+  if (!base) fail(`origin's ${branch} (${short(pushedCandidate)}) does not start from a commit of origin's main: not released on green. Release it from the main checkout (pnpm release ${version}), or make the candidate again from main (pnpm release --candidate ${version})`);
   intent = intentFor(pushedCandidate);
   if (!intent) {
     console.log(`release: ${tag} was not asked to be released on green (pnpm release ${version} --when-green): nothing to do`);

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DOMParser as LinkedomParser } from 'linkedom';
 import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
 import { epubFile, epubIcon } from '../src/index.js';
-import { CHAPTER_CSP, scrubbed, scrubbedCss } from '../src/view/book.js';
+import { AS_TEXT, CHAPTER_CSP, guarded, handedOn, scrubbed, scrubbedCss } from '../src/view/book.js';
 import { bookStyles, contentsLines, isLocked, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from '../src/view/where.js';
 
 describe('the EPUB format', () => {
@@ -171,5 +171,46 @@ describe('nothing in a book runs', () => {
     const out = scrubbed('<html xmlns="http://www.w3.org/1999/xhtml"><body><p>p</p></body></html>', 'application/xhtml+xml');
     expect(out).not.toContain('<head');
     expect(out).toContain('<p>p</p>');
+  });
+
+  // 0972 (security audit of 2026-12-20, CP-1): a chapter whose type was written otherwise went to its frame unscrubbed.
+  it('scrubs a chapter and a stylesheet by their type however it is written, and hands on any other kind as text', async () => {
+    const page = chapter('', '<script>alert(1)</script><p onclick="alert(2)">p</p>');
+    for (const type of ['APPLICATION/XHTML+XML', 'application/xhtml+xml; charset=utf-8', ' Text/HTML ']) {
+      const handed = handedOn(type, page);
+      expect(handed.type).toBe(type.split(';')[0]!.trim().toLowerCase());
+      const out = (await handed.data) as string;
+      expect(out).not.toMatch(/<script|onclick|alert/);
+      expect(out).toContain(CHAPTER_CSP);
+    }
+    const css = handedOn('TEXT/CSS', 'p { background: url(https://example.org/p.png) }');
+    expect(css.type).toBe('text/css');
+    expect(await css.data).not.toContain('example.org');
+    // Markup given as bytes, never parsed nor scrubbed, is not handed on.
+    expect(await handedOn('image/SVG+xml', new Blob(['<svg onload="alert(1)"/>'])).data).toBe('');
+    // A picture, a font, a sound: as they are, by their essence.
+    const picture = new Blob(['x']);
+    expect(handedOn('IMAGE/PNG', picture)).toEqual({ type: 'image/png', data: picture });
+    expect(handedOn('application/vnd.ms-opentype', picture).type).toBe('application/vnd.ms-opentype');
+    expect(handedOn('font/woff2', picture).type).toBe('font/woff2');
+    // Anything else, as text: a type not foreseen fails closed.
+    for (const type of ['application/xml', 'application/xslt+xml', 'text/xml', 'application/x-unknown', 'TEXT/JAVASCRIPT', '']) {
+      expect(handedOn(type, picture).type).toBe(AS_TEXT);
+    }
+  });
+
+  it('has foliate-js read a book’s types as a browser does, and refuses its scripts however their type is written', async () => {
+    // A book as foliate-js opened it: its manifest's types as the package wrote them.
+    const transformTarget = new EventTarget();
+    const book = guarded({ sections: [{}], resources: { manifest: [{ mediaType: 'APPLICATION/XHTML+XML' }, { mediaType: 'Text/CSS; charset=utf-8' }, { mediaType: 'image/png' }] }, transformTarget });
+    // So that foliate-js parses and rewrites them, and they reach the scrubber as markup and CSS.
+    expect(book.resources?.manifest?.map((i) => i.mediaType)).toEqual(['application/xhtml+xml', 'text/css', 'image/png']);
+    const load = { type: 'TEXT/JAVASCRIPT', isScript: false, allow: true as boolean };
+    transformTarget.dispatchEvent(new CustomEvent('load', { detail: load }));
+    expect(load.allow).toBe(false);
+    const data = { type: 'APPLICATION/XHTML+XML', data: Promise.resolve(new Blob(['<p onclick="alert(1)">p</p>'])) as unknown };
+    transformTarget.dispatchEvent(new CustomEvent('data', { detail: data }));
+    expect(data.type).toBe('application/xhtml+xml');
+    expect(await data.data).toBe('');
   });
 });

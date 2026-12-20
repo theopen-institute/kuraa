@@ -68,7 +68,8 @@ folder…** (or `--open`) adds a folder and opens it. If the folder is not a git
 before initialising one. The folder stays usable by other programs while it is open; their
 changes appear in the editor. Quitting writes and commits any pending edits.
 
-Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
+Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces. A `--token` given
+on the command line can be read by other users of the computer in its list of processes while the app runs.
 
 **Keep Kuraa in the Menu Bar** (in the Kuraa menu on a Mac; *Keep Kuraa in the System Tray* in File
 elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the

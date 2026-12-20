@@ -29,6 +29,11 @@ export interface JournalHead {
   baseCommit: string | null;
   /** A new document's, with no file yet (0097): kept as the file it was to become, where it is not opened again (0823). */
   draft?: boolean;
+  /**
+   * The space whose readers the room was opened for (null: the workspace's own): what it kept goes there, never for more
+   * readers, where its file is gone (keepOrphaned). Missing in what an older host kept.
+   */
+  space?: string | null;
 }
 
 /** A journal as read: its head, and the room's state then with every update since, in order. */

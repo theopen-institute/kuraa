@@ -108,7 +108,8 @@ export function serverDeviceAddressRefused(target: string): string | null {
     return why;
   }
   if (url.protocol !== 'https:' || !url.hostname) return why;
-  const host = url.hostname.toLowerCase();
+  // A name's one trailing dot (`localhost.`, the root's) names the same computer: taken off before it is weighed.
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (OWN_NETWORK.some((re) => re.test(host))) return why;
   return null;
 }

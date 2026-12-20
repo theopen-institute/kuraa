@@ -5,7 +5,7 @@ area: interface
 # 0301 · Folders dropped, large files asked about, other kinds opened in their own apps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md).
+> Changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) and [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 **Status: built.** Settles what [0297](0297-any-file-dropped-on-the-file-list.md) left open. The feature contract is

@@ -7,7 +7,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, s
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { unzipSync } from 'fflate';
+import { officeParts } from './zip.js';
 
 /** A font file and the family it was found under. */
 export interface FontFile {
@@ -38,9 +38,9 @@ const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: str
 export function familiesNamed(bytes: Uint8Array): string[] {
   let parts: Record<string, Uint8Array>;
   try {
-    parts = unzipSync(bytes, { filter: (f) => NAMING.test(f.name) && f.originalSize < 32 * 1024 * 1024 });
+    parts = officeParts(bytes, (name, size) => NAMING.test(name) && size < 32 * 1024 * 1024);
   } catch {
-    return []; // not a zip (an old binary .doc, .xls, .ppt): its fonts are not read
+    return []; // not a zip (an old binary .doc, .xls, .ppt), or one past the bounds (0972): its fonts are not read
   }
   const found = new Set<string>();
   for (const [name, data] of Object.entries(parts)) {

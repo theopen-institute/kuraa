@@ -160,12 +160,13 @@ owner's), and **Pair a server…** for one not paired yet.
 *[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings**, in a server's own view under Your servers, shows,
 to its owner and its admins, each in a card of its own:
 
-- **Its settings**, which its owner changes, in four cards (**Settings**, **Server devices**, **Accounts**, **Mail**),
+- **Its settings**, which its owner changes, in four cards (**Settings**, **Accounts**, **User Login**, **Mail**),
   each saved as it is changed ([0947](../decisions/0947-a-servers-settings-saved-as-changed.md)): a box as it is
   ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
-  **updates itself**, what **server devices** may keep (people's personal backups, their credentials) and how much memory
-  each may take (`--device-memory`, below), and **accounts** with
+  **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
+  browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
+  accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
@@ -188,8 +189,7 @@ copying, and the service starts it again; the panel says it is restarting until 
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
-**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-device-backups`,
-`--no-device-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -456,12 +456,14 @@ person is handed one bound to their own computer, so it is no use to anyone else
 links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
 out invitations.
 
-**For people with accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md)): below Workspaces given,
-the server's owner sets each component for the people whose identity it keeps: **As they choose**, **On at first** or
+**For people using it** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md), [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)): below Workspaces given,
+the server's owner sets each component for everyone who uses it from a browser, and for the people whose identity it
+keeps on their own computers too, such as **Personal backup** or the **reMarkable** **Always off** where the server
+should not push to git sites or keep tablets' pairings for them: **As they choose**, **On at first** or
 **Off at first** (their own switch still changes it), or **Always on** or **Always off** (their Kuraa offers no switch
 for it while the server keeps their identity, and says so in Settings › Components). Their Kuraa follows a change within
-seconds where it is open. This is kept by their Kuraa, not enforced: it is what their app does, not a guarantee. Two
-limits are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
+seconds where it is open. On their own computers this is kept by their Kuraa, not enforced; on the server it is the
+server's own word. Two limits, shown where accounts are on, are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
 workspaces each person hands it as theirs (Keep the workspaces of people with accounts, above); past either, it takes no
 more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.
 

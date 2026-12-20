@@ -175,8 +175,8 @@ only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-fo
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
 ([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
 folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
-your server device there, the pairing kept on the server, which can read it (a server's operator can turn this
-off: `--no-device-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
+your server device there, the pairing kept on the server, which can read it (a server's owner can turn this
+off, setting the reMarkable **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)); [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 
 A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
 Admin API key of a custom integration given on *Ghost*'s page in Settings › Components (both stay on your computers),

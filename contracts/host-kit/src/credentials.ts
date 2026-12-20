@@ -123,7 +123,7 @@ export interface FeatureCredential<A extends CredentialAccount = CredentialAccou
   name: string;
   /**
    * Kept in a server device too (0385, 0427 §5: a tablet's pairing): where a server lets its server devices keep their people's
-   * credentials (unless it runs with `--no-device-credentials`), a person using Kuraa in a browser there enters it in
+   * credentials (unless its owner sets the component always off for the people using it, 0950), a person using Kuraa in a browser there enters it in
    * their server device, which keeps it in the server device's own folder on the server and gives it to the feature's parts there; its
    * row says that whoever runs the server can read it. Absent: never kept in a server device, only on the person's own computers.
    */

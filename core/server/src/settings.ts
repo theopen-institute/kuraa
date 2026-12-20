@@ -32,9 +32,11 @@ export interface ServerSettings {
   mailFrom?: string;
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */
   smtp?: string;
-  /** What server devices may keep (0382, 0385): their people's personal backups, their credentials. */
-  deviceBackups?: boolean;
-  deviceCredentials?: boolean;
+  /**
+   * Who may make it one of their devices and use it from a browser (0950): its owner and admins alone, or no one; absent,
+   * anyone in a workspace it holds as well. People with accounts here are the Accounts setting's.
+   */
+  devicesFor?: DevicesFor;
   /** The memory each server device's process may take for its JavaScript, in MiB (0795): one person's never all the server's. */
   deviceMemory?: number;
   /** How long a workspace's copy is kept once its owner takes the server out (0112). */
@@ -46,8 +48,10 @@ export interface ServerSettings {
 }
 
 export type SettingKey = ServerSettingKey;
+/** Who may use it as one of their devices (0950), besides people with accounts: `members` the default, never kept. */
+export type DevicesFor = 'members' | 'admins' | 'none';
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
 export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp'];
 
@@ -95,8 +99,7 @@ export const settingsChange = z.object({
     password: z.string().max(1000).optional(),
     secure: z.boolean().optional(),
   }).nullable().optional(),
-  deviceBackups: z.boolean().optional(),
-  deviceCredentials: z.boolean().optional(),
+  devicesFor: z.enum(['members', 'admins', 'none']).optional(),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).nullable().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
   autoUpdate: z.boolean().optional(),
@@ -137,26 +140,13 @@ const keptShape = z.object({
   accountsEmailPasskeys: z.boolean().optional().catch(undefined),
   mailFrom: z.string().optional().catch(undefined),
   smtp: z.string().optional().catch(undefined),
-  deviceBackups: z.boolean().optional().catch(undefined),
-  deviceCredentials: z.boolean().optional().catch(undefined),
+  devicesFor: z.enum(['admins', 'none']).optional().catch(undefined),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');
-
-// TRANSITION(0713, until 0.31): server settings read under their names from before 0713
-/** Settings named before 0713, when a server device was a seat: read under their names now, and so written at the next change. */
-const RENAMED: Record<string, SettingKey> = { seatBackups: 'deviceBackups', seatCredentials: 'deviceCredentials' };
-function renamed(settings: object): object {
-  const out: Record<string, unknown> = { ...settings };
-  for (const [old, now] of Object.entries(RENAMED)) {
-    if (old in out && !(now in out)) out[now] = out[old];
-    delete out[old];
-  }
-  return out;
-}
 
 /**
  * What is kept in a server's folder: its settings, and the changes made to them. Nothing where there is no file. A file
@@ -171,9 +161,9 @@ export function readServerSettings(data: string): Kept {
   try {
     const v = JSON.parse(text) as Partial<Kept>;
     if (!v || typeof v !== 'object') throw new Error('not an object');
-    const settings = Object.fromEntries(Object.entries(keptShape.parse(renamed(v.settings ?? {}))).filter(([, x]) => x !== undefined)) as ServerSettings;
+    const settings = Object.fromEntries(Object.entries(keptShape.parse(v.settings ?? {})).filter(([, x]) => x !== undefined)) as ServerSettings;
     const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c): c is SettingsChanged => !!c && typeof c.at === 'number' && !!c.by && typeof c.by.id === 'string' && typeof c.by.name === 'string' && Array.isArray(c.what))
-      .map((c) => ({ ...c, what: c.what.map((k) => RENAMED[k as string] ?? k) as SettingKey[] })).slice(0, CHANGES_KEPT);
+      .map((c) => ({ ...c, what: c.what.filter((k) => (SETTING_KEYS as readonly string[]).includes(k)) })).filter((c) => c.what.length).slice(0, CHANGES_KEPT);
     return { v: 1, settings, changes };
   } catch (e) {
     const why = e instanceof z.ZodError ? (e.issues[0] ? `${e.issues[0].path.join('.') || 'settings'}: ${e.issues[0].message}` : 'not settings') : (e as Error).message;
@@ -260,8 +250,7 @@ export class ServerSettingsFile {
       accountsRecovery: !!this.o.accountsRecovery,
       mailFrom: s.mailFrom ?? null,
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
-      deviceBackups: s.deviceBackups !== false,
-      deviceCredentials: s.deviceCredentials !== false,
+      devicesFor: s.devicesFor ?? 'members',
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
@@ -308,8 +297,8 @@ export class ServerSettingsFile {
       const password = c.smtp.password ?? (same ? before.passwordText : '');
       next.smtp = smtpAddress({ ...c.smtp, host: c.smtp.host.toLowerCase(), password });
     }
-    set('deviceBackups', c.deviceBackups);
-    set('deviceCredentials', c.deviceCredentials);
+    // Anyone in its workspaces, the default, kept as none.
+    if (c.devicesFor !== undefined) set('devicesFor', c.devicesFor === 'members' ? null : c.devicesFor);
     set('deviceMemory', c.deviceMemory);
     set('keepRemovedDays', c.keepRemovedDays);
     set('autoUpdate', c.autoUpdate);

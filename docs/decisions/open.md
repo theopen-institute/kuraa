@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-350 not decided and 468 left for later, in 379 records.
+351 not decided and 468 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 45
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -2368,6 +2368,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same way.
 - A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
+
+### [0950](0950-who-uses-a-server-from-a-browser.md) Who uses a server from a browser, and its components set for them all
+
+*Not decided* ([Not decided](0950-who-uses-a-server-from-a-browser.md#not-decided)):
+
+- A flag for who can use it (`--devices-for`), as its other settings have: for later, if an operator asks.
 
 ## Components and the core
 

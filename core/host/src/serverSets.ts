@@ -50,3 +50,13 @@ export function withServerSets(settings: YouSettings, sets: SetForYou | null | u
   }
   return { ...settings, personFeatures, ...(settings.personFeaturesIn ? { personFeaturesIn } : {}) };
 }
+
+/**
+ * On a server device (0950): what the server it is on sets for the people using it, laid over what the server keeping
+ * their identity sets (`account`): its word for a component over the other's; where reports go, the account's first.
+ */
+export function setsOnServerDevice(account: { server: string; sets: SetForYou } | null, here: { name: string; sets?: SetForYou } | null): { server: string; sets: SetForYou } | null {
+  if (!here?.sets || !Object.keys(here.sets.components).length) return account;
+  const reportsTo = account?.sets.reportsTo ?? here.sets.reportsTo;
+  return { server: here.name, sets: { components: { ...account?.sets.components, ...here.sets.components }, ...(reportsTo ? { reportsTo } : {}) } };
+}

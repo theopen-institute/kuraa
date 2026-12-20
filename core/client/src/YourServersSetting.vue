@@ -329,22 +329,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         </fieldset>
       </section>
 
-      <section class="settings-part">
-        <fieldset class="pref-group">
-          <legend>{{ S.yourServers.workspacesHeading }}</legend>
-          <label class="check your-server-new">
-            <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
-            <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
-          </label>
-          <!-- This device's workspaces, ticked to add it to several at once (0718). -->
-          <ServerWorkspaces v-if="shown.role" :key="shown.key" :hub="hub" :server="shown" />
-          <template v-if="saidIn === 'workspaces'">
-            <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
-            <ErrorBanner v-if="error" :error="error" inline />
-          </template>
-        </fieldset>
-      </section>
-
       <template v-if="shown.role">
         <!-- Its owner and admins (0451), asked of it as the view opened. -->
         <section class="settings-part">
@@ -376,7 +360,25 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             </template>
           </fieldset>
         </section>
+      </template>
 
+      <section class="settings-part">
+        <fieldset class="pref-group">
+          <legend>{{ S.yourServers.workspacesHeading }}</legend>
+          <label class="check your-server-new">
+            <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
+            <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
+          </label>
+          <!-- This device's workspaces, ticked to add it to several at once (0718). -->
+          <ServerWorkspaces v-if="shown.role" :key="shown.key" :hub="hub" :server="shown" />
+          <template v-if="saidIn === 'workspaces'">
+            <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
+            <ErrorBanner v-if="error" :error="error" inline />
+          </template>
+        </fieldset>
+      </section>
+
+      <template v-if="shown.role">
         <!-- Its settings and how it stands (0638), in cards of their own. -->
         <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @unreached="(why) => markUnreached(shown!.key, why)" />
       </template>

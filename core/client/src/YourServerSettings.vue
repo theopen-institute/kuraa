@@ -125,14 +125,15 @@ type SettingsPart = 'settings' | 'devices' | 'accounts' | 'mail';
 const saidIn = ref<Part>('settings');
 const owner = computed(() => props.server.role === 'owner');
 
+/** Who may use it as one of their devices (0950), besides people with accounts. */
+type DevicesFor = NonNullable<YourServerSettings['devicesFor']>;
 /** The form, as typed: set from what the server says. */
 const form = ref({
   name: '',
   keepRemovedDays: 7,
   autoUpdate: false,
   reports: false,
-  deviceBackups: true,
-  deviceCredentials: true,
+  devicesFor: 'members' as DevicesFor,
   deviceMemory: 2048,
   accounts: false,
   accountDomains: '',
@@ -161,8 +162,7 @@ function formOf(s: YourServerSettings): Form {
     keepRemovedDays: s.keepRemovedDays,
     autoUpdate: s.autoUpdate,
     reports: s.reports === true,
-    deviceBackups: s.deviceBackups,
-    deviceCredentials: s.deviceCredentials,
+    devicesFor: s.devicesFor ?? 'members',
     deviceMemory: s.deviceMemory,
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
@@ -196,7 +196,8 @@ onMounted(async () => {
     accounts.value = s.web ? await props.hub.servers.yourServerAccounts(props.server.key) : null;
     given.value = accounts.value?.on ? await props.hub.servers.yourServerGiven(props.server.key) : null;
     // What it sets for them (0699), with the components for you this app has.
-    const f = accounts.value?.on ? await props.hub.servers.yourServerForPeople(props.server.key) : null;
+    // For every server device here since 0950, not its accounts' people alone: refused by a server before, with accounts off.
+    const f = s.web ? await props.hub.servers.yourServerForPeople(props.server.key).catch(() => null) : null;
     if (f) {
       personComponents.value = ((await props.hub.thisDevice.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
       fillForPeople(f);
@@ -230,8 +231,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
   // Reports (0936): none from a server before, which offers no switch.
   if (s.reports !== undefined && f.reports !== s.reports) c.reports = f.reports;
-  if (!fixed('deviceBackups') && f.deviceBackups !== s.deviceBackups) c.deviceBackups = f.deviceBackups;
-  if (!fixed('deviceCredentials') && f.deviceCredentials !== s.deviceCredentials) c.deviceCredentials = f.deviceCredentials;
+  // Who may use it as a device (0950): none from a server before, which offers no choice.
+  if (s.devicesFor !== undefined && !fixed('devicesFor') && f.devicesFor !== s.devicesFor) c.devicesFor = f.devicesFor;
   if (!fixed('deviceMemory') && f.deviceMemory !== s.deviceMemory && Number.isInteger(f.deviceMemory)) c.deviceMemory = f.deviceMemory;
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
@@ -255,7 +256,7 @@ const change = computed<YourServerSettingsChange>(() => {
 /** The card each setting is in. */
 const PART_OF: Record<keyof YourServerSettingsChange, SettingsPart> = {
   name: 'settings', keepRemovedDays: 'settings', autoUpdate: 'settings', reports: 'settings',
-  deviceBackups: 'devices', deviceCredentials: 'devices', deviceMemory: 'devices',
+  devicesFor: 'devices', deviceMemory: 'devices',
   accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts', accountsKeepWorkspaces: 'accounts', accountsEmailPasskeys: 'accounts',
   mailFrom: 'mail', smtp: 'mail',
 };
@@ -477,7 +478,7 @@ function whyFixed(k: ServerSettingKey): string | null {
 
 const keyName = (k: ServerSettingKey) => T.keys[k];
 /** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
-const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['deviceBackups', 'deviceCredentials', 'deviceMemory'] : [])] as ServerSettingKey[]).filter(fixed));
+const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['devicesFor', 'deviceMemory'] : [])] as ServerSettingKey[]).filter(fixed));
 </script>
 
 <template>
@@ -547,31 +548,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       <template v-if="settings">
         <section class="settings-part">
           <fieldset class="pref-group">
-            <legend>{{ T.serverDevices }}</legend>
-            <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
-            <template v-else>
-              <label class="check" :title="whyFixed('deviceBackups') ?? T.deviceBackupsAbout">
-                <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups" @change="commit('devices')">
-                {{ T.deviceBackups }}
-              </label>
-              <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
-                <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials" @change="commit('devices')">
-                {{ T.deviceCredentials }}
-              </label>
-              <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
-                <span>{{ T.deviceMemory }}</span>
-                <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory" @change="commit('devices')">
-              </label>
-            </template>
-            <template v-if="saidIn === 'devices'">
-              <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
-              <ErrorBanner v-if="error" :error="error" inline />
-            </template>
-          </fieldset>
-        </section>
-
-        <section class="settings-part">
-          <fieldset class="pref-group">
             <legend>{{ T.accounts }}</legend>
             <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
             <template v-else>
@@ -600,6 +576,32 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               </label>
             </template>
             <template v-if="saidIn === 'accounts'">
+              <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
+            </template>
+          </fieldset>
+        </section>
+
+        <section class="settings-part">
+          <fieldset class="pref-group">
+            <legend>{{ T.serverDevices }}</legend>
+            <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
+            <template v-else>
+              <!-- Who may use it as one of their devices (0950); people with accounts are Accounts'. -->
+              <label v-if="settings.devicesFor !== undefined" class="field" :title="whyFixed('devicesFor') ?? undefined">
+                <span>{{ T.devicesFor }}</span>
+                <select v-model="form.devicesFor" :disabled="locked('devicesFor')" data-testid="your-server-setting-devices-for" @change="commit('devices')">
+                  <option value="members">{{ T.devicesForChoices.members }}</option>
+                  <option value="admins">{{ T.devicesForChoices.admins }}</option>
+                  <option value="none">{{ T.devicesForChoices.none }}</option>
+                </select>
+              </label>
+              <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
+                <span>{{ T.deviceMemory }}</span>
+                <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory" @change="commit('devices')">
+              </label>
+            </template>
+            <template v-if="saidIn === 'devices'">
               <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
               <ErrorBanner v-if="error" :error="error" inline />
             </template>
@@ -755,8 +757,8 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       </fieldset>
     </section>
 
-    <!-- What it sets for its people (0699). -->
-    <section v-if="accounts?.on && forPeople" class="settings-part">
+    <!-- What it sets for the people using it (0699): on every server device here (0950), and in its accounts' people's apps. -->
+    <section v-if="forPeople" class="settings-part">
       <fieldset class="pref-group">
         <legend>{{ T.forPeople }}</legend>
         <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
@@ -781,6 +783,8 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               </tbody>
             </table>
           </details>
+          <!-- Limits on what it keeps of people with accounts (0697). -->
+          <template v-if="accounts?.on">
           <label class="field">
             <span>{{ T.limitWorkspaces }}</span>
             <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-workspaces" @change="saveForPeople">
@@ -790,6 +794,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-room" @change="saveForPeople">
           </label>
           <p class="muted components-note">{{ T.limitsAbout }}</p>
+          </template>
           <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
           <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
             <input v-model="peopleReports" type="checkbox" :disabled="!owner" data-testid="your-server-for-people-reports" @change="saveForPeople">

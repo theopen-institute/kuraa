@@ -59,7 +59,7 @@ command line; there the panel says so and offers no address. You can add one:
   ([decision 0382](../decisions/0382-a-seat-keeps-its-persons-backup.md)): an https address on the
   internet with a token, which is kept on the server, in your server device's folder. None of the server's own
   git sign-in or settings is used. The server device syncs while you use it; your other computers sync
-  when they run. A server's operator can turn this off (`--no-device-backups`). The server itself
+  when they run. A server's owner can turn this off, by setting Personal backup **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)). The server itself
   keeps no backup.
 
 Each save is pushed to it. Every few minutes it is fetched from and its work merged in, so your own

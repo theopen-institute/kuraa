@@ -13,6 +13,7 @@ import type { Device } from './device.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './run-environment.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
+import type { SetForYou } from './serverSets.js';
 import type { SecretPair } from './base/keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
@@ -263,6 +264,11 @@ export interface DeviceServer {
   key: string;
   /** What it counts the server device's person as (0451): none where it counts them neither its owner nor an admin. */
   role: 'owner' | 'admin' | null;
+  /**
+   * What it sets for the people using it (0699, 0950): laid over its person's settings on their server device there, as
+   * the server keeping an account's identity sets them on their own computers.
+   */
+  sets?: SetForYou;
 }
 
 /**

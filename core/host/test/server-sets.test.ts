@@ -2,7 +2,7 @@
 // a component set always so, so everywhere (your switches and exceptions for it set aside); one set at first, so where
 // you never switched it. And what a server says is read as that alone.
 import { describe, expect, it } from 'vitest';
-import { setsOf, withServerSets } from '../src/serverSets.js';
+import { setsOf, setsOnServerDevice, withServerSets } from '../src/serverSets.js';
 
 describe('what the server keeping your identity sets for you (0699)', () => {
   it('laid over your settings: always so over your switches; at first, under them', () => {
@@ -32,5 +32,16 @@ describe('what the server keeping your identity sets for you (0699)', () => {
     expect(withServerSets({ name: 'Ada', reportsTo: 'https://mine.example.org' }, sets).reportsTo).toBe('https://mine.example.org');
     expect(setsOf({ components: {}, reportsTo: 'https://kuraa.example.org/' })?.reportsTo).toBe('https://kuraa.example.org');
     expect(setsOf({ components: {}, reportsTo: 'javascript:alert(1)' })).not.toHaveProperty('reportsTo');
+  });
+
+  it('on a server device (0950): the server it is on over the one keeping your identity, component by component', () => {
+    const account = { server: 'Home', sets: { components: { a: { on: true, fixed: false }, b: { on: true, fixed: true } }, reportsTo: 'https://home.example.org' } };
+    const here = { name: 'Lab', sets: { components: { b: { on: false, fixed: true }, 'sync-git': { on: false, fixed: true } }, reportsTo: 'https://lab.example.org' } };
+    expect(setsOnServerDevice(account, here)).toEqual({ server: 'Lab', sets: { components: { a: { on: true, fixed: false }, b: { on: false, fixed: true }, 'sync-git': { on: false, fixed: true } }, reportsTo: 'https://home.example.org' } });
+    // It sets nothing, or is not asked: the account's alone; neither: none.
+    expect(setsOnServerDevice(account, { name: 'Lab', sets: { components: {} } })).toBe(account);
+    expect(setsOnServerDevice(account, null)).toBe(account);
+    expect(setsOnServerDevice(null, here)).toEqual({ server: 'Lab', sets: here.sets });
+    expect(setsOnServerDevice(null, null)).toBeNull();
   });
 });

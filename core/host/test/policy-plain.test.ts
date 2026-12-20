@@ -3,8 +3,8 @@
 // as real ones do (moved to another key, recovered by a rotation), whose devices are stated by any key their identity
 // has had (the one it began with, or one it came to later: 0.34.0's bug), numbered or not (0713), and revoked by their
 // person with or without what they had seen of the policy (0708); with operations signed by any of those devices, in
-// any order the records may reach a device. The identity-properties test asks that devices agree; this one asks that
-// what they agree on is what the rules say.
+// any order the records may reach a device, and as the one order arranges them. The identity-properties test asks that
+// devices agree; this one asks that what they agree on is what the rules say.
 //
 // The seeds are fixed (KURAA_FUZZ_SEED changes them), printed on failure by fast-check with the shrunk history.
 import { describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import { revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } f
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, firstState, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { policyInOrder } from '../src/peers/who.js';
+import { movingOrder } from '../src/peers/policyOrder.js';
 import { policyPlain } from './policyPlain.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -142,6 +143,12 @@ function shuffle<T>(list: T[], seed: number): T[] {
   return out;
 }
 
+/**
+ * The orders a history is read in: as made, shuffled, and as the order every device reads arranges them (policyOrder.ts,
+ * movingOrder: an identity's changes leaving keys behind for good after what their revocations had seen, else last).
+ */
+const orders = (records: MemberRecord[], seed: number) => [records, shuffle(records, seed), movingOrder(shuffle(records, seed), WS)];
+
 const said = (p: ReturnType<typeof policyInOrder>) => ({
   groups: [...p.groups].map(([g, m]) => [g, [...m].sort()]).sort(),
   owner: p.owner,
@@ -154,7 +161,7 @@ async function sayCase(steps: Step[], seed: number) {
   const { records, pin } = await made(steps);
   const out: string[] = [];
   const short = (r: MemberRecord) => r.kind === 'key-event' ? `${r.event!.t}(${r.subject.slice(0, 4)})` : r.kind === 'policy' ? `${r.op!.t}:${r.subject.slice(0, 4)}/${r.signer!.slice(0, 4)}` : r.kind === 'vouch' ? `vouch(${r.subject.slice(0, 4)} by ${r.personKey!.slice(0, 4)})` : r.kind === 'revoke-key' ? `revoke(${r.subject.slice(0, 4)} by ${r.personKey!.slice(0, 4)}${r.policyHeads ? ' seen ' + r.policyHeads.map((h) => h.slice(0, 4)).join(',') : ''})` : r.kind;
-  for (const [i, order] of [records, shuffle(records, seed)].entries()) {
+  for (const [i, order] of orders(records, seed).entries()) {
     out.push(`order ${i}: ${order.map(short).join(' ')}`);
     out.push(`  fast  ${[...policyInOrder(order, WS, pin).counted].map((x) => x.slice(0, 4)).sort().join(' ')}`);
     out.push(`  plain ${[...policyPlain(order, WS, pin).counted].map((x) => x.slice(0, 4)).sort().join(' ')}`);
@@ -172,7 +179,7 @@ describe('the policy in one pass, as its rules read plainly (0918)', () => {
     await fc.assert(
       fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 24 }), fc.nat(), async (steps, seed) => {
         const { records, pin } = await made(steps);
-        for (const order of [records, shuffle(records, seed)]) expect(said(policyInOrder(order, WS, pin))).toEqual(said(policyPlain(order, WS, pin)));
+        for (const order of orders(records, seed)) expect(said(policyInOrder(order, WS, pin))).toEqual(said(policyPlain(order, WS, pin)));
       }),
       { seed: SEED, numRuns: Number(process.env.KURAA_FUZZ_RUNS ?? 300) },
     );

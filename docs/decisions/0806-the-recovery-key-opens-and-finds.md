@@ -6,7 +6,7 @@ changes: [0616, 0702, 0708, 0753, 0755, 0761]
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0871](0871-nothing-sealed-to-a-box-key.md) and [0900](0900-a-testers-fifth-round-second-quick-batch.md).
+> Changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) and [0957](0957-left-behind-and-the-statement-named-as-judging-reads-them.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); all six steps built (0, 4, 1, 5, 2, 3: step 4 before step 1, by the owner's word:

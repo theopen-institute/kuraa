@@ -9,7 +9,8 @@ import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
 import { firstState, spaceIdFor, makeOp, type GenesisState, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
-import type { Who } from './who.js';
+import { statementsOn, type Who } from './who.js';
+import type { IdentityState } from './kel.js';
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace, so nothing it does counts here';
@@ -35,6 +36,8 @@ export interface PolicyMakingContext {
   records(): Promise<MemberRecord[]>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Promise<Who>;
+  /** Each identity's log, as the records show it (who.ts, identitiesOf). */
+  identities(list: MemberRecord[]): Map<string, IdentityState>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<MemberRecord>;
   /** Whether an operation would count, judged with the rest, without keeping it (0937: Identity.tryPolicy). */
   tryPolicy(subject: string, extra: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<{ counts: boolean; refused?: Refusal }>;
@@ -79,7 +82,9 @@ export class PolicyMaking {
     const list = await this.ctx.records();
     const person = (await this.ctx.who(list)).personOf.get(key)?.key;
     if (!person) return undefined;
-    const n = Math.max(0, ...list.filter((r) => r.kind === 'vouch' && r.subject === key && r.person === person && r.box !== undefined && r.n !== undefined).map((r) => r.n!));
+    // Of those by a key ever the person's identity's, as judging reads them (who.ts, statementsOn): one by any other key
+    // (0939, a second claim) is a statement judging never reads, so an operation naming it would count for nothing.
+    const n = statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 0;
     return n > 0 ? { person, n } : undefined;
   }
 

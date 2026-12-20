@@ -208,6 +208,7 @@ export class Identity {
       records: () => this.records(),
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
+      identities: (list) => this.identities(list),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       tryPolicy: (subject, extra) => this.tryPolicy(subject, extra),
       sealedSecret: (outgoing) => this.secret.sealed(outgoing),

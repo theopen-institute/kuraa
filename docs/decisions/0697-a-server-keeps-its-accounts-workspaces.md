@@ -6,7 +6,7 @@ changes: [0451, 0456, 0611]
 # 0697 · A server keeps the workspaces of the people whose identities it keeps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0920](0920-a-testers-sixth-round.md).
+> Changed by [0920](0920-a-testers-sixth-round.md) and [0951](0951-accounts-by-who-and-new-accounts.md).
 <!-- /made -->
 
 > Builds on [0611](0611-server-held-identities.md)'s accounts (server control), [0642](0642-people-added-by-a-servers-owner.md)'s

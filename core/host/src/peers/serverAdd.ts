@@ -107,7 +107,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -133,8 +133,6 @@ export interface ServerSettingsShown {
   accountsByInvitation: boolean;
   /** The workspaces of the people with accounts here kept here too (0697). */
   accountsKeepWorkspaces: boolean;
-  /** Passkeys added by a link mailed (0702). */
-  accountsEmailPasskeys: boolean;
   /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. */
   accountsRecovery: boolean;
   mailFrom: string | null;
@@ -170,7 +168,6 @@ export interface ServerSettingsChange {
   accountDomains?: string[];
   accountsByInvitation?: boolean;
   accountsKeepWorkspaces?: boolean;
-  accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   devicesFor?: 'members' | 'admins' | 'none';

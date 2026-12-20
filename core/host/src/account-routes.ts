@@ -167,12 +167,6 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const keys = await personKeys(host);
     return accountPasskeys(host.keys.file, await keys.signingKey());
   }),
-  gated(ACCOUNT.emailPasskeys, async ({ host, req, body: read }) => {
-    const { on } = await read(body({ on: z.boolean() }));
-    await accountAct(req.headers, host.keys.file, { kind: 'email-passkeys', on });
-    const keys = await personKeys(host);
-    return accountPasskeys(host.keys.file, await keys.signingKey());
-  }),
   // server's page; this device goes on as one vouched for. Your recovery key stays yours.
   gated(ACCOUNT.moveIn, async ({ host, body: read }) => {
     const { server, grant } = await read(body({ server: given('server'), grant: Grant }));

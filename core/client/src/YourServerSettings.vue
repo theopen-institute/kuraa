@@ -25,6 +25,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
+import HelpTip from './HelpTip.vue';
 import { ApiError } from './hostApi.js';
 import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { ComponentSet, HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
@@ -121,7 +122,7 @@ const busy = ref(false);
 const said = ref('');
 /** The settings' cards are the first four. */
 type Part = 'settings' | 'devices' | 'accounts' | 'mail' | 'people' | 'given' | 'forPeople' | 'standing';
-type SettingsPart = 'settings' | 'devices' | 'accounts' | 'mail';
+type SettingsPart = 'settings' | 'devices' | 'accounts' | 'mail' | 'forPeople';
 const saidIn = ref<Part>('settings');
 const owner = computed(() => props.server.role === 'owner');
 
@@ -139,7 +140,6 @@ const form = ref({
   accountDomains: '',
   accountsByInvitation: false,
   accountsKeepWorkspaces: false,
-  accountsEmailPasskeys: false,
   mailFrom: '',
   smtpHost: '',
   smtpPort: 587,
@@ -168,7 +168,6 @@ function formOf(s: YourServerSettings): Form {
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
     accountsKeepWorkspaces: s.accountsKeepWorkspaces,
-    accountsEmailPasskeys: s.accountsEmailPasskeys,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -238,7 +237,6 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
   if (!fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
-  if (!fixed('accountsEmailPasskeys') && f.accountsEmailPasskeys !== s.accountsEmailPasskeys) c.accountsEmailPasskeys = f.accountsEmailPasskeys;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -257,7 +255,9 @@ const change = computed<YourServerSettingsChange>(() => {
 const PART_OF: Record<keyof YourServerSettingsChange, SettingsPart> = {
   name: 'settings', keepRemovedDays: 'settings', autoUpdate: 'settings', reports: 'settings',
   devicesFor: 'devices', deviceMemory: 'devices',
-  accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts', accountsKeepWorkspaces: 'accounts', accountsEmailPasskeys: 'accounts',
+  accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts',
+  // What each account starts with (0951): in New accounts.
+  accountsKeepWorkspaces: 'forPeople',
   mailFrom: 'mail', smtp: 'mail',
 };
 /** What a card changes. */
@@ -265,6 +265,15 @@ const changeIn = (part: SettingsPart) =>
   Object.fromEntries(Object.entries(change.value).filter(([k]) => PART_OF[k as keyof YourServerSettingsChange] === part)) as YourServerSettingsChange;
 /** Accounts cannot be turned on until Mail is set up, as the server would refuse them. */
 const accountsNeedMail = computed(() => !!settings.value && !settings.value.accounts && !(settings.value.smtp && settings.value.mailFrom));
+/** Who can make an account (0951): no one (accounts off), those its owner invites, or anyone at an allowed address. */
+type AccountsWho = 'none' | 'invited' | 'addresses';
+const accountsWho = computed<AccountsWho>({
+  get: () => (!form.value.accounts ? 'none' : form.value.accountsByInvitation ? 'invited' : 'addresses'),
+  set: (v) => {
+    form.value.accounts = v !== 'none';
+    if (v !== 'none') form.value.accountsByInvitation = v === 'invited';
+  },
+});
 
 /** Saves one after another, each asking what is left to save as its turn comes. */
 let queued: Promise<void> = Promise.resolve();
@@ -303,7 +312,7 @@ function commit(part: SettingsPart): Promise<boolean> {
 
 /** Every card's, and what it sets for people: as Enter is pressed, and as the view closes. */
 function commitAll() {
-  for (const p of ['settings', 'devices', 'accounts', 'mail'] as const) void commit(p);
+  for (const p of ['settings', 'devices', 'accounts', 'mail', 'forPeople'] as const) void commit(p);
   if (forPeople.value) saveForPeople();
 }
 onBeforeUnmount(commitAll);
@@ -477,6 +486,8 @@ function whyFixed(k: ServerSettingKey): string | null {
 }
 
 const keyName = (k: ServerSettingKey) => T.keys[k];
+/** Settings by their names, each once: two are said as one (who can make an account: on, by invitation). */
+const keyNames = (ks: readonly ServerSettingKey[]) => [...new Set(ks.map(keyName))];
 /** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
 const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['devicesFor', 'deviceMemory'] : [])] as ServerSettingKey[]).filter(fixed));
 </script>
@@ -495,7 +506,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         </template>
         <template v-else>
           <span data-testid="your-server-settings-pending">
-            {{ T.pending(settings.pending.map(keyName)) }}<template v-if="owner && !settings.canRestart"> {{ T.restartByHand }}</template>
+            {{ T.pending(keyNames(settings.pending)) }}<template v-if="owner && !settings.canRestart"> {{ T.restartByHand }}</template>
           </span>
           <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
         </template>
@@ -534,7 +545,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <details v-if="settings.changes.length" class="your-server-changes">
               <summary>{{ T.changes }}</summary>
               <ul>
-                <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), c.what.map(keyName)) }}</li>
+                <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), keyNames(c.what)) }}</li>
               </ul>
             </details>
           </template>
@@ -552,28 +563,21 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
             <template v-else>
               <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
-              <label class="check" :title="T.accountsAbout">
-                <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts') || accountsNeedMail" data-testid="your-server-setting-accounts" @change="commit('accounts')">
-                {{ T.accountsOn }}
+              <!-- Who can make an account (0951), as User Login says who can use it from a browser. -->
+              <label class="field">
+                <span>{{ T.accountsWho }}</span>
+                <select v-model="accountsWho" :disabled="locked('accounts')" data-testid="your-server-setting-accounts" @change="commit('accounts')">
+                  <option value="none">{{ T.accountsWhoChoices.none }}</option>
+                  <option value="invited" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.invited }}</option>
+                  <option value="addresses" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.addresses }}</option>
+                </select>
               </label>
               <p v-if="owner && accountsNeedMail && !fixed('accounts')" class="muted components-note" data-testid="your-server-accounts-need-mail">{{ T.accountsNeedMail }}</p>
-              <label class="check" :title="T.byInvitationAbout">
-                <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation" @change="commit('accounts')">
-                {{ T.byInvitation }}
-              </label>
-              <label class="check" :title="T.keepWorkspacesAbout">
-                <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces" @change="commit('accounts')">
-                {{ T.keepWorkspaces }}
-              </label>
-              <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
-              <label class="check" :title="T.emailPasskeysAbout">
-                <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys" @change="commit('accounts')">
-                {{ T.emailPasskeys }}
-              </label>
-              <label class="field">
+              <label v-if="form.accounts" class="field">
                 <span>{{ T.accountDomains }}</span>
                 <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="commit('accounts')">
               </label>
+              <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}<HelpTip :text="T.noRecoveryKeyAbout" :about="T.noRecoveryKey" /></p>
             </template>
             <template v-if="saidIn === 'accounts'">
               <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
@@ -709,6 +713,67 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       </fieldset>
     </section>
 
+    <!-- New accounts (0951): what each starts with; what it sets for the people using it (0699), on every server device here
+         too (0950), and in its accounts' people's apps. Where accounts are off, its components alone. -->
+    <section v-if="forPeople" class="settings-part">
+      <fieldset class="pref-group">
+        <legend>{{ accounts?.on ? T.newAccounts : T.forPeople }}</legend>
+        <p v-if="!owner" class="muted components-note">{{ T.aboutAdmin }}</p>
+        <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
+          <!-- Their workspaces kept here too (0697): a setting of the server's, saved as it is ticked, in effect once it restarts. -->
+          <label v-if="accounts?.on && settings" class="check" :title="T.keepWorkspacesAbout">
+            <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces" @change="commit('forPeople')">
+            {{ T.keepWorkspaces }}
+          </label>
+          <!-- A row for each component is many windows high: folded, its line saying how many are set (0722). -->
+          <details class="your-server-for-people-list">
+            <summary data-testid="your-server-for-people-summary">{{ T.componentsSet(personComponents.filter((c) => setModes[c.id]).length, personComponents.length) }}</summary>
+            <table class="your-server-for-people">
+              <tbody>
+                <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
+                  <th scope="row">{{ c.label }}</th>
+                  <td>
+                    <select v-model="setModes[c.id]" :disabled="!owner" @change="saveForPeople" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
+                      <option value="">{{ T.setModes.chosen(c.onByDefault === true) }}</option>
+                      <option value="on">{{ T.setModes.on }}</option>
+                      <option value="off">{{ T.setModes.off }}</option>
+                      <option value="always-on">{{ T.setModes.alwaysOn }}</option>
+                      <option value="always-off">{{ T.setModes.alwaysOff }}</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
+          <p v-if="accounts?.on" class="muted components-note">{{ T.componentsAlsoBrowser }}</p>
+          <!-- Limits on what it keeps of people with accounts (0697). -->
+          <template v-if="accounts?.on">
+          <label class="field">
+            <span>{{ T.limitWorkspaces }}</span>
+            <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-workspaces" @change="saveForPeople">
+          </label>
+          <label class="field">
+            <span>{{ T.limitRoom }}</span>
+            <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-room" @change="saveForPeople">
+          </label>
+          <p class="muted components-note">{{ T.limitsAbout }}</p>
+          </template>
+          <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
+          <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
+            <input v-model="peopleReports" type="checkbox" :disabled="!owner" data-testid="your-server-for-people-reports" @change="saveForPeople">
+            {{ T.forPeopleReports }}
+          </label>
+          <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
+          <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
+        </form>
+        <template v-if="saidIn === 'forPeople'">
+          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+          <ErrorBanner v-if="error" :error="error" inline />
+        </template>
+      </fieldset>
+    </section>
+
+
     <!-- The workspaces it gives its accounts' people (0698). -->
     <section v-if="accounts?.on && given" class="settings-part">
       <fieldset class="pref-group">
@@ -751,59 +816,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
         </div>
         <template v-if="saidIn === 'given'">
-          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
-          <ErrorBanner v-if="error" :error="error" inline />
-        </template>
-      </fieldset>
-    </section>
-
-    <!-- What it sets for the people using it (0699): on every server device here (0950), and in its accounts' people's apps. -->
-    <section v-if="forPeople" class="settings-part">
-      <fieldset class="pref-group">
-        <legend>{{ T.forPeople }}</legend>
-        <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
-        <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
-          <!-- A row for each component is many windows high: folded, its line saying how many are set (0722). -->
-          <details class="your-server-for-people-list">
-            <summary data-testid="your-server-for-people-summary">{{ T.componentsSet(personComponents.filter((c) => setModes[c.id]).length, personComponents.length) }}</summary>
-            <table class="your-server-for-people">
-              <tbody>
-                <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
-                  <th scope="row">{{ c.label }}</th>
-                  <td>
-                    <select v-model="setModes[c.id]" :disabled="!owner" @change="saveForPeople" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
-                      <option value="">{{ T.setModes.chosen(c.onByDefault === true) }}</option>
-                      <option value="on">{{ T.setModes.on }}</option>
-                      <option value="off">{{ T.setModes.off }}</option>
-                      <option value="always-on">{{ T.setModes.alwaysOn }}</option>
-                      <option value="always-off">{{ T.setModes.alwaysOff }}</option>
-                    </select>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </details>
-          <!-- Limits on what it keeps of people with accounts (0697). -->
-          <template v-if="accounts?.on">
-          <label class="field">
-            <span>{{ T.limitWorkspaces }}</span>
-            <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-workspaces" @change="saveForPeople">
-          </label>
-          <label class="field">
-            <span>{{ T.limitRoom }}</span>
-            <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-room" @change="saveForPeople">
-          </label>
-          <p class="muted components-note">{{ T.limitsAbout }}</p>
-          </template>
-          <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
-          <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
-            <input v-model="peopleReports" type="checkbox" :disabled="!owner" data-testid="your-server-for-people-reports" @change="saveForPeople">
-            {{ T.forPeopleReports }}
-          </label>
-          <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
-          <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
-        </form>
-        <template v-if="saidIn === 'forPeople'">
           <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
           <ErrorBanner v-if="error" :error="error" inline />
         </template>

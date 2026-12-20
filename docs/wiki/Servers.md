@@ -167,7 +167,8 @@ to its owner and its admins, each in a card of its own:
   **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
   browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
   accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
-  their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
+  their mail: **who can make an account** (**No one**, **People the owner invites** or **Anyone at an allowed address**;
+  [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
@@ -189,7 +190,7 @@ copying, and the service starts it again; the panel says it is restarting until 
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
-**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -370,10 +371,9 @@ The app and the page say *passkey* nowhere but the browser's own dialog: a passk
 server keeping your identity), the same ones the server's page lists for your browsers there, where one is forgotten
 (never the last), and another added by **Remember another computer…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
-passcode to the address adds one only where its person chose that there (*A code mailed to … can sign in a new computer*: on
-at first where the server keeps a recovery key, below, off at first where it does not), or
-the server's admins chose it for every account (*A code mailed to an account's address signs in a new computer* in Accounts,
-or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
+passcode to the address always adds one too (**This computer doesn't know me yet › Email me a code**; [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)): the
+account is its address's, and whoever reads that mail can sign in as them, held back by the wait below where they have
+another computer that remembers them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). An app's ask approved on the page says when and from what network address it came, and warns where that is not the
 network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address,
@@ -421,8 +421,8 @@ on, with their mail server, from the app: **Accounts**, under Settings in the se
 
 **Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): under **People with accounts**, in
 the server's own view, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
-with a link that works for fourteen days (**Send again** for a new one, **Cancel it** to take it back). With **Only
-people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
+with a link that works for fourteen days (**Send again** for a new one, **Cancel it** to take it back). With **Who can make an account** set to **People the
+owner invites** in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
 address not invited is mailed that accounts are by invitation.
 
 **The invitation's link** opens the server's page, where the person gives their name and makes their account with a
@@ -456,15 +456,17 @@ person is handed one bound to their own computer, so it is no use to anyone else
 links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
 out invitations.
 
-**For people using it** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md), [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)): below Workspaces given,
-the server's owner sets each component for everyone who uses it from a browser, and for the people whose identity it
+**New accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md), [0950](../decisions/0950-who-uses-a-server-from-a-browser.md), [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)): below People with accounts,
+what each account starts with: whether **their workspaces are kept on this server** too (in effect once it restarts),
+and its components and limits. Where accounts are off, the card is **For people using it from a browser**, its
+components alone. The server's owner sets each component for everyone who uses it from a browser, and for the people whose identity it
 keeps on their own computers too, such as **Personal backup** or the **reMarkable** **Always off** where the server
 should not push to git sites or keep tablets' pairings for them: **As they choose**, **On at first** or
 **Off at first** (their own switch still changes it), or **Always on** or **Always off** (their Kuraa offers no switch
 for it while the server keeps their identity, and says so in Settings › Components). Their Kuraa follows a change within
 seconds where it is open. On their own computers this is kept by their Kuraa, not enforced; on the server it is the
 server's own word. Two limits, shown where accounts are on, are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
-workspaces each person hands it as theirs (Keep the workspaces of people with accounts, above); past either, it takes no
+workspaces each person hands it as theirs (Keep their workspaces on this server, above); past either, it takes no
 more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.
 
 **Whoever runs the server can act as the people whose identities it keeps**, while they use it, and with a recovery key

@@ -78,7 +78,6 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
             ['--accounts-by-invitation', 'Accounts only for those its owner invites, from the app (Your servers › the server › Add a person…).'],
             ['--accounts-key-file <file>', 'Where the key the accounts’ identity keys are sealed with is kept, apart from the data folder (default: ~/.config/kuraa-server/, made with the first account). Without it, the accounts open nowhere: back it up apart from the data.'],
             ['--accounts-recovery-key-file <file>', 'The server’s recovery key for its accounts (or KURAA_ACCOUNTS_RECOVERY_KEY, hex), outside the data folder and what backs it up; made by `accounts new-recovery-key <file>`. With it, a passcode mailed to an account’s address restores everything, and a passkey needs no PRF: the server, whoever runs it and whoever reads that mail can open an account’s key then, a copy of the disk or a backup alone cannot. Without it, a passkey added by mail only signs in.'],
-            ['--accounts-email-passkeys', 'A passcode mailed to an account’s address adds it a passkey, for every account here: whoever reads that mail can act as its person. Off: as each person chooses (on at first where the server keeps a recovery key).'],
             ['--accounts-keep-workspaces', 'Each person with an account here has the workspaces they own kept here too, as its owner’s and admins’ are: their app hands it each one.'],
           ],
         },

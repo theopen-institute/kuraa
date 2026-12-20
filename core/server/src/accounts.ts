@@ -138,11 +138,6 @@ export interface Account {
    * recovery key, where such a passkey only signs in.
    */
   serverCopy?: string;
-  /**
-   * Whether a passcode mailed to its address may add a passkey (0702: their choice; unset, on where the server keeps a
-   * recovery key, 0709, else off unless the server's admins chose it): whoever reads that mail can act as them then.
-   */
-  emailPasskeys?: boolean;
   devices: AccountDevice[];
   /** The person's settings' workspace, as a device of theirs handed it here, for those that sign in after. */
   you?: unknown;
@@ -306,11 +301,6 @@ export interface AccountsOptions {
   keepsAt?: string;
   /** The DHT key the server listens on for what its people's apps ask of it as theirs (0698), said to the app (`offered.at`). */
   at?: string;
-  /**
-   * Whether a passcode mailed to an account's address adds a passkey for every account here (0702: `--accounts-email-passkeys`,
-   * the admins' choice, for the convenience or their control); else only where its person chose it.
-   */
-  emailPasskeys?: boolean;
   /**
    * The key the accounts' identity and recovery keys are sealed with in `file` (0702, M2: accountsKey.ts), kept apart
    * from the data folder; and where it is, to say so where it is missing. None: kept as they are (tests).
@@ -745,9 +735,6 @@ export class Accounts {
     this.notLockedOut(email);
     const account = await this.taken(email);
     const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
-    // A passkey added by mail only where its person, or the server's admins, chose that (0702).
-    const kept = purpose === 'sign-in' ? (await this.load())[email] : undefined;
-    const notByMail = !!kept && !this.byMail(kept);
     // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
     const uninvited = purpose === 'make' && !!this.o.byInvitation && !(await this.invitationFor(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was just sent. Check your mail, or wait a minute');
@@ -757,10 +744,6 @@ export class Accounts {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `Accounts on ${this.o.name} are by invitation`,
         `Accounts on ${this.o.name} are by invitation. Ask whoever runs ${this.o.name} to invite you.\n\nIf you didn’t ask for an account, ignore this.`);
-    } else if (notByMail) {
-      keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
-      await this.send(email, `Your account on ${this.o.name}`,
-        `Someone asked for a passcode to add a passkey to your account on ${this.o.name}. None was sent. Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey….\n\nLost every device and passkey? Use your recovery key.\n\nIf it wasn’t you, ignore this.`);
     } else if (purpose === 'address' && account) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `You have an account on ${this.o.name}`,
@@ -1019,7 +1002,7 @@ export class Accounts {
     const email = this.useProof(proof, byDevice ? 'passkey' : 'sign-in');
     const account = (await this.load())[email];
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
-    if (!byDevice && !this.byMail(account)) throw new AccountRefused(403, 'Your account adds passkeys only from a device of yours. In Kuraa: Settings › You › Add a passkey…');
+    // By mail always (0951): an account kept here is its address's; what keeps it safe is the wait below, and the mail.
     // By the address alone, where it would open the identity (by the server's copy, or an identity in no vault yet) and the
     // account has another passkey to be told of it by (0805): it waits, opening nothing until then. With none, at once: the
     // mail is all there is.
@@ -1048,22 +1031,6 @@ export class Accounts {
     return locked ? { ...account, locked: true } : waits ? { ...account, waits } : account;
   }
 
-  /**
-   * Whether a passcode mailed to an account's address may add it a passkey (0702): where its person chose that, or the
-   * server's admins did for every account; and for an account with no passkey at all, which nothing else reaches.
-   */
-  private byMail(account: Account): boolean {
-    return !!this.o.emailPasskeys || this.mineByMail(account) || !account.passkeys?.length;
-  }
-
-  /**
-   * Its person's own choice of passkeys added by mail: on unless they turned it off, where the server keeps a recovery
-   * key (0709: there mail alone restores an account, as accounts are for); else off unless they turned it on.
-   */
-  private mineByMail(account: Account): boolean {
-    return account.emailPasskeys ?? this.recovers;
-  }
-
   /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
   async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean; waits?: number }[]; emailPasskeys: { mine: boolean; server: boolean }; vault?: string }> {
     const account = await this.deviceAsking(body, 'passkeys');
@@ -1076,7 +1043,8 @@ export class Accounts {
         id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true,
         ...(this.stillWaits(p) ? { unlocks: false, waits: p.waits } : { unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) }),
       })),
-      emailPasskeys: { mine: this.mineByMail(account), server: !!this.o.emailPasskeys },
+      // TRANSITION(0951, until 0.38): said to apps before 0951, which read it: a code mailed always adds one now
+      emailPasskeys: { mine: true, server: true },
       ...(sealed ? { vault: sealed } : {}),
     };
   }
@@ -1462,7 +1430,7 @@ export class Accounts {
       await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but the sessions it signed in not ended: ${e.message}`));
       out = {};
     } else {
-      account.emailPasskeys = act.on;
+      // TRANSITION(0951, until 0.38): an app before 0951 turning passkeys by mail on or off: taken, changing nothing
       out = {};
     }
     account.changed = this.now();

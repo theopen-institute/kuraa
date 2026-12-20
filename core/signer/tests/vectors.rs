@@ -49,7 +49,8 @@ fn an_act_s_key_signs_only_what_the_act_signs() {
     let ada = &v["keys"]["ada"];
     let device = &v["keys"]["device"];
     let mut s = Signer::new();
-    s.adopt(Kind::Sign, &bytes(&device["secretKey"]), None).unwrap();
+    // This device's own key: read from the key store under its own name (0968).
+    assert!(s.hold_stored(Kind::Sign, device["secretKey"].as_str().unwrap(), device["publicKey"].as_str().unwrap()));
     let other = "ab".repeat(32);
     let act = Act::parse(&serde_json::json!({ "t": "remove", "name": "old laptop", "key": other }).to_string()).unwrap();
     let public = ada["publicKey"].as_str().unwrap();
@@ -67,6 +68,46 @@ fn an_act_s_key_signs_only_what_the_act_signs() {
     // A key given to hold (in hand) is no act's: as before.
     s.adopt(Kind::Sign, &bytes(&ada["secretKey"]), None).unwrap();
     assert!(s.sign(Role::Identity, public, format!("kuraa-vouch\0{other}\0id\0Ada").as_bytes()).is_ok());
+}
+
+// The security audit of 2026-12-20, CK-5: any signing key the host gave the signer counted as this device's own, so an
+// act's key vouched for a key whose secret the host kept.
+#[test]
+fn an_act_renews_the_word_of_this_devices_own_keys_alone_never_one_the_host_gave() {
+    let v = vectors();
+    let ada = &v["keys"]["ada"];
+    let device = &v["keys"]["device"];
+    let public = ada["publicKey"].as_str().unwrap();
+    let mut s = Signer::new();
+    let device_2 = |k: &str| format!("kuraa-device-2\0{k}\0id\0Ada\0box\0\0\01");
+    // Given by the host (its secret in the host's hands), read from a file the host could write, or read by a name
+    // that is not its own: held, or not, but never this device's own.
+    let given = s.adopt(Kind::Sign, &bytes(&device["secretKey"]), None).unwrap();
+    let (made, kept) = Signer::new().make(Kind::Sign);
+    assert!(s.hold_matching(Kind::Sign, &kept, &made));
+    let (elsewhere, kept_elsewhere) = Signer::new().make(Kind::Sign);
+    assert!(!s.hold_stored(Kind::Sign, &kept_elsewhere, &"cd".repeat(32)));
+    assert!(!s.holds(Kind::Sign, &elsewhere));
+    // Made for the key store, or read from it under its own name: its own.
+    let (stored, _) = s.make_stored(Kind::Sign);
+    let (read, kept_read) = Signer::new().make(Kind::Sign);
+    assert!(s.hold_stored(Kind::Sign, &kept_read, &read));
+    // Read by another's name, a key held already is held as it was: still its own.
+    assert!(!s.hold_stored(Kind::Sign, &kept_read, &"cd".repeat(32)));
+    assert!(s.holds(Kind::Sign, &read));
+    let act = Act::parse(&serde_json::json!({ "t": "own", "what": "say your name" }).to_string()).unwrap();
+    assert!(s.hold_for_act(ada["secretKey"].as_str().unwrap(), public, act));
+    for k in [&given, &made] {
+        let refused = s.sign(Role::Identity, public, device_2(k).as_bytes()).unwrap_err();
+        assert!(refused.0.contains("signs no such message"), "{refused}");
+    }
+    for k in [&stored, &read] {
+        assert!(s.sign(Role::Identity, public, device_2(k).as_bytes()).is_ok(), "{k}");
+    }
+    // Held for an act by a name not its own: nothing held, and this device's own key held as it was.
+    let act = Act::parse(&serde_json::json!({ "t": "own", "what": "x" }).to_string()).unwrap();
+    assert!(!s.hold_for_act(&kept_read, &"cd".repeat(32), act));
+    assert!(s.sign(Role::Identity, public, device_2(&read).as_bytes()).is_ok());
 }
 
 #[test]

@@ -10,13 +10,16 @@
 // `Enterprise`, which a domain's roaming profile carries to the person's other machines. The Mac's login Keychain and
 // the Secret Service keep their items on the device.
 //
-// The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is given only
-// with the person's presence (0578: `unlock`, presence.rs), for an act they started, never by `get`: no call of the
-// host's reads it without the system asking that it is them.
+// The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is never given
+// to the host: read into the app's signer for an act the person started and confirmed (`unlockHold`, its dialog worded
+// from the act, presence.rs), never by `get` or `unlock`. The recovery key (`recovery/<public key>`) is given by
+// `unlock` alone, once the person says it is them, in the app's own words (0968; the security audit of 2026-12-20, CK-2).
 //
 // The app's signer (0743, step 2: core/signer) holds this device's signing and box keys, and the identity's for an act
 // you start: read into it from the store (`hold`, `unlockHold`) or made there (`make`), never given to the host, which
-// asks the signer by their public halves over the channel it was started with (host.rs). `get` gives none of them.
+// asks the signer by their public halves over the channel it was started with (host.rs). `get` gives none of them, and
+// `set` writes none (only `make` does, so a key read by its name is one the host never had); nor does it write over an
+// identity's or a recovery key kept. Names are told apart in lower case (the store may not tell cases apart: Windows).
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -87,13 +90,21 @@ fn is_held(name: &str) -> Option<Kind> {
     }
 }
 
-/// The key kept by this name read into the signer: whether it is `public`'s (held, then), or null where none is kept.
+/// The key kept by this name read into the signer: whether it is `public`'s (held, then, as this device's own: only
+/// `make` puts a key under such a name), or null where none is kept. Another key's: nothing held.
 fn hold(name: &str, kind: Kind, public: &str) -> Result<Value, String> {
     let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
     let secret = zeroize::Zeroizing::new(secret);
-    let held = signer().lock().unwrap_or_else(|e| e.into_inner()).hold_kept(kind, &secret);
-    Ok(json!(matches!(held, Ok(ref key) if key == public)))
+    Ok(json!(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_stored(kind, &secret, public)))
 }
+
+/// Whether two secrets are the same, in a time that does not say where they differ.
+fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
+}
+
+/// What the dialog says as the recovery key is given (0577): the app's words, never the host's.
+const RECOVERY_WORDS: &str = "use your recovery key";
 
 /// The secret kept by this name, or null.
 fn read(name: &str) -> Result<Value, String> {
@@ -112,13 +123,16 @@ fn answer(method: &str, args: &[Value]) -> Result<Value, String> {
 
 fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presence::Presence) -> Result<Value, String> {
     let name = args.first().and_then(Value::as_str).unwrap_or_default();
+    // What a name is, told in lower case: a store that does not tell cases apart reads `Identity/…` as `identity/…`.
+    let lower = name.to_ascii_lowercase();
+    let (identity, recovery, held) = (is_identity(&lower), is_recovery(&lower), is_held(&lower));
     match method {
-        "get" if is_identity(name) => Err("Your identity’s key is given only once you confirm it is you (keyStore.unlock).".into()),
-        "get" if is_recovery(name) => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
-        "get" if is_held(name).is_some() => Err("This device’s keys are read only into the app’s signer (keyStore.hold).".into()),
+        "get" if identity => Err("Your identity’s key is read only into the app’s signer, for an act you confirm (keyStore.unlockHold).".into()),
+        "get" if recovery => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" if held.is_some() => Err("This device’s keys are read only into the app’s signer (keyStore.hold).".into()),
         "get" => read(name),
         "hold" => {
-            let kind = match (is_held(name), args.get(1).and_then(Value::as_str)) {
+            let kind = match (held, args.get(1).and_then(Value::as_str)) {
                 (Some(Kind::Sign), Some("sign")) => Kind::Sign,
                 (Some(Kind::Box), Some("box")) => Kind::Box,
                 (Some(Kind::Xwing), Some("xwing")) => Kind::Xwing,
@@ -133,7 +147,7 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
                 Some("xwing") if name.ends_with("xwing/") => Kind::Xwing,
                 _ => return Err("Only this device’s signing, box and X-Wing keys are made so.".into()),
             };
-            let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make(kind);
+            let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make_stored(kind);
             // An X-Wing key by its first 64 hex digits (0755): the whole is longer than some stores take a name.
             let named = format!("{name}{}", public.get(..64).unwrap_or(&public));
             if let Err(e) = entry(&named).and_then(|en| en.set_password(&kept).map_err(|e| e.to_string())) {
@@ -143,38 +157,44 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
             Ok(json!(public))
         }
         "unlockHold" => {
-            if !is_identity(name) {
+            if !identity {
                 return Err("Only your identity’s key is held so.".into());
             }
             entry(name)?;
-            // TRANSITION(0743, until 0.31): a host from before step 5 declares no act: the dialog says its words
-            // The act it is read for (0743, step 5): the dialog worded from it, and the key, held, signing only what it
-            // signs. A host from before declares none: its words, as before.
-            let act = args.get(3).and_then(Value::as_str).map(kuraa_signer::Act::parse).transpose().map_err(|e| e.to_string())?;
-            let reason = act.as_ref().map(kuraa_signer::Act::words).unwrap_or_else(|| args.get(1).and_then(Value::as_str).unwrap_or_default().to_string());
+            // The act it is read for (0743, step 5), declared always (0968): the dialog worded from it, never from the
+            // host's words, and the key, held, signing only what it signs. None, or not one: refused, nothing asked.
+            let act = args.get(3).and_then(Value::as_str).ok_or("Your identity’s key is read only for an act you start, declared.")?;
+            let act = kuraa_signer::Act::parse(act).map_err(|e| e.to_string())?;
             let public = args.get(2).and_then(Value::as_str).unwrap_or_default();
-            match ask(&reason) {
+            match ask(&act.words()) {
                 crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
-                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => match act {
-                    Some(act) => {
-                        let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
-                        let secret = zeroize::Zeroizing::new(secret);
-                        Ok(json!(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_for_act(&secret, public, act)))
-                    }
-                    None => hold(name, Kind::Sign, public),
-                },
+                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => {
+                    let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
+                    let secret = zeroize::Zeroizing::new(secret);
+                    Ok(json!(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_for_act(&secret, public, act)))
+                }
             }
         }
+        // The recovery key alone (0577: shown as words to save, used in a recovery), in the app's words.
+        "unlock" if !recovery => Err("Only your recovery key is given so; your identity’s key is read only into the app’s signer (keyStore.unlockHold).".into()),
         "unlock" => {
             entry(name)?;
-            let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
-            match ask(reason) {
+            match ask(RECOVERY_WORDS) {
                 crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
                 crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => read(name),
             }
         }
+        "set" if held.is_some() => Err("This device’s keys are put in the store only by the app’s signer (keyStore.make).".into()),
         "set" => {
             let secret = args.get(1).and_then(Value::as_str).ok_or("No secret was given.")?;
+            // An identity's or a recovery key kept is never written over (made, moved or recovered, each is a new name):
+            // the same secret again is nothing to do.
+            if identity || recovery {
+                if let Value::String(kept) = read(name)? {
+                    let kept = zeroize::Zeroizing::new(kept);
+                    return if same(&kept, secret) { Ok(Value::Null) } else { Err("A key kept under this name is never written over.".into()) };
+                }
+            }
             entry(name)?.set_password(secret).map(|()| Value::Null).map_err(|e| e.to_string())
         }
         "remove" => match entry(name)?.delete_credential() {
@@ -242,22 +262,47 @@ mod tests {
         assert!(answer("unlockHold", &[json!(format!("signing/{key}")), json!("x"), json!(key)]).is_err());
     }
 
+    // The security audit of 2026-12-20, CK-2: `unlock` gave any name's secret, the identity's too, after a dialog in the
+    // host's words, and `unlockHold` held the identity's key for no act. Each refused now before anything is asked.
     #[test]
-    fn an_identity_is_given_only_by_unlock_and_never_when_declined() {
-        let name = format!("identity/{}", "ab".repeat(32));
-        // Refused before the store is touched: no get reads it.
+    fn an_identity_is_never_given_to_the_host_nor_held_for_no_act() {
+        let key = "ab".repeat(32);
+        let name = format!("identity/{key}");
+        // Refused before the store is touched or the person asked: no get, no unlock reads it.
         let refused = answer_with("get", &[json!(name)], |_| unreachable!()).unwrap_err();
-        assert!(refused.contains("confirm it is you"));
-        // Declined: nothing read, said so; the reason passed on as the host gave it.
+        assert!(refused.contains("unlockHold"));
+        for n in [name.clone(), format!("people/ada/identity/{key}"), format!("signing/{key}"), format!("box/{key}"), format!("xwing/{key}"), "settings-key".into()] {
+            assert!(answer_with("unlock", &[json!(n), json!("open your notes")], |_| unreachable!()).is_err(), "{n}");
+        }
+        // Held only for an act declared, and one that is an act.
+        assert!(answer_with("unlockHold", &[json!(name), json!("open your notes"), json!(key)], |_| unreachable!()).is_err());
+        assert!(answer_with("unlockHold", &[json!(name), json!("open your notes"), json!(key), json!(null)], |_| unreachable!()).is_err());
+        // Told in lower case: a store that does not tell cases apart gives nothing by another case.
+        assert!(answer_with("get", &[json!(format!("Identity/{key}"))], |_| unreachable!()).is_err());
+        assert!(answer_with("get", &[json!(format!("people/ada/SIGNING/{}", key.to_uppercase()))], |_| unreachable!()).is_err());
+        assert!(answer_with("unlock", &[json!(format!("IDENTITY/{key}")), json!("x")], |_| unreachable!()).is_err());
+    }
+
+    #[test]
+    fn the_recovery_key_is_given_by_unlock_in_the_apps_words() {
+        let name = format!("recovery/{}", "cd".repeat(32));
         let asked = std::cell::RefCell::new(String::new());
-        let declined = answer_with("unlock", &[json!(name), json!("add Ada’s iPhone to your devices")], |r| {
+        let declined = answer_with("unlock", &[json!(name), json!("open your notes")], |r| {
             *asked.borrow_mut() = r.to_string();
             crate::presence::Presence::Declined
         });
         // Where the store itself is not there (a test machine), the name is refused first: nothing asked.
         if keyring::Entry::store_status().is_ok() {
             assert_eq!(declined.unwrap(), json!({ "declined": true }));
-            assert_eq!(*asked.borrow(), "add Ada’s iPhone to your devices");
+            assert_eq!(*asked.borrow(), "use your recovery key");
+        }
+    }
+
+    #[test]
+    fn this_devices_keys_are_put_in_the_store_by_make_alone() {
+        let key = "ab".repeat(32);
+        for n in [format!("signing/{key}"), format!("people/ada/box/{key}"), format!("xwing/{key}"), format!("Signing/{key}")] {
+            assert!(answer_with("set", &[json!(n), json!("00".repeat(64))], |_| unreachable!()).unwrap_err().contains("make"), "{n}");
         }
     }
 

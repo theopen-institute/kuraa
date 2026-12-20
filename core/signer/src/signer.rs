@@ -1,7 +1,7 @@
 // The keys, held, and each ask answered (0743): as the signer inside the host answers them (signerCore.ts,
 // InHostSigner), byte for byte where the answer is not random (a signature, what opens), libsodium's constructions made
 // by the RustCrypto crates.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chacha20poly1305::aead::{Aead, AeadInPlace, KeyInit, Payload};
 use chacha20poly1305::{Tag, XChaCha20Poly1305, XNonce};
@@ -185,6 +185,11 @@ pub struct Signer {
     /// The identity's keys read for acts the person started, with those acts and when each was confirmed (step 5): such
     /// a key signs only what one of its acts signs, and for at most ACT_LASTS.
     acts: HashMap<String, Vec<(Act, std::time::Instant)>>,
+    /// This device's own signing keys, which any act may renew the word of (step 5): those made here for the key store
+    /// (`make_stored`), or read from it under their own name (`hold_stored`), and so never in the host's hands. Not a key
+    /// the host gave (`adopt`), read from a file the host could write, or that did not match the name it was read by
+    /// (0968; the security audit of 2026-12-20, CK-5): the identity vouches for no key of the host's choosing.
+    own: HashSet<String>,
 }
 
 /// How long an act the person confirmed may sign: the host lets the key go as the act ends, and one that does not
@@ -262,6 +267,53 @@ impl Signer {
         }
     }
 
+    /// A new key made for the key store and held, counted this device's own (a signing key): as `make`. Its secret goes
+    /// to the store alone, never to the host.
+    pub fn make_stored(&mut self, kind: Kind) -> (String, Zeroizing<String>) {
+        let (public, kept) = self.make(kind);
+        if kind == Kind::Sign {
+            self.own.insert(public.clone());
+        }
+        (public, kept)
+    }
+
+    /// The key kept as `secret` (hold_kept's form) under the name of `public`, held where it is that key: whether it is.
+    /// Where it is another, or none, nothing is held, and a key held before is held as it was.
+    pub fn hold_matching(&mut self, kind: Kind, secret: &str, public: &str) -> bool {
+        let mut read = Signer::new();
+        if read.hold_kept(kind, secret).ok().as_deref() != Some(public) {
+            return false;
+        }
+        match kind {
+            Kind::Sign => {
+                if let Some(key) = read.signing.remove(public) {
+                    self.hold_signing(key);
+                }
+            }
+            Kind::Box => {
+                if let Some(key) = read.boxes.remove(public) {
+                    self.hold_box(key);
+                }
+            }
+            Kind::Xwing => {
+                if let Some(key) = read.xwings.remove(public) {
+                    self.hold_xwing(key);
+                }
+            }
+        }
+        true
+    }
+
+    /// The key the key store keeps under the name of `public` (`signing/<public>`: only `make_stored` puts one there),
+    /// held where it is that key, and counted this device's own (a signing key): whether it is.
+    pub fn hold_stored(&mut self, kind: Kind, secret: &str, public: &str) -> bool {
+        let held = self.hold_matching(kind, secret, public);
+        if held && kind == Kind::Sign {
+            self.own.insert(public.to_string());
+        }
+        held
+    }
+
     /// A signing key held (read or made here): its public half, hex.
     pub fn hold_signing(&mut self, key: SigningKey) -> String {
         let name = hex(key.verifying_key().as_bytes());
@@ -296,6 +348,7 @@ impl Signer {
         match kind {
             Kind::Sign => {
                 self.acts.remove(key);
+                self.own.remove(key);
                 self.signing.remove(key);
             }
             Kind::Box => {
@@ -327,7 +380,7 @@ impl Signer {
     /// Why an act's key may not sign `message`: none of the acts it was read for signs it (none where it was read for none).
     fn act_refusal(&self, key: &str, message: &[u8]) -> Option<String> {
         let acts = self.acts.get(key)?;
-        let own = |k: &str| self.signing.contains_key(k) && !self.acts.contains_key(k);
+        let own = |k: &str| self.own.contains(k) && self.signing.contains_key(k) && !self.acts.contains_key(k);
         let live: Vec<&Act> = acts.iter().filter(|(_, at)| at.elapsed() <= ACT_LASTS).map(|(a, _)| a).collect();
         if live.iter().any(|a| a.permits(message, &own)) {
             return None;
@@ -339,19 +392,13 @@ impl Signer {
     /// The identity's key, kept as the key store keeps it (hex), held for an act the person has just confirmed: whether
     /// it is `public`'s (held then, for that act alone, beside any other it is held for).
     pub fn hold_for_act(&mut self, secret: &str, public: &str, act: Act) -> bool {
-        match self.hold_kept(Kind::Sign, secret) {
-            Ok(key) if key == public => {
-                self.acts.entry(key).or_default().push((act, std::time::Instant::now()));
-                true
-            }
-            Ok(key) => {
-                if !self.acts.contains_key(&key) {
-                    self.forget(Kind::Sign, &key);
-                }
-                false
-            }
-            Err(_) => false,
+        // Another key, or none: nothing held, and a key held before (this device's own, say) held as it was.
+        if !self.hold_matching(Kind::Sign, secret, public) {
+            return false;
         }
+        self.own.remove(public);
+        self.acts.entry(public.to_string()).or_default().push((act, std::time::Instant::now()));
+        true
     }
 
     /// What it was asked to sign since it started (signed.rs).

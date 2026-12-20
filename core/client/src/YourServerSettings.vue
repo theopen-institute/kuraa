@@ -3,12 +3,15 @@
 // Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
-// - Saved, a change is in effect once the server starts again: said beside Save, with Restart… where a service starts
+// - Each setting saved as it is changed (0947): a box as it is ticked, a field as it is left (or Enter), the Mail card's
+//   as a whole as the card is left (its server, port, user and password go together), or as a test mail is sent. Said in
+//   its card; refused, said there, a box put back.
+// - Saved, a change is in effect once the server starts again: said at the top, with Restart… where a service starts
 //   it again. Restarting, it is said there with a running bar until the server says it started since (or two minutes
 //   pass), and its settings are then asked again. A new name shows on its row once it is back (0645): restarted from here,
 //   its row asks it again until it says it.
 // - Its SMTP password is never said back, only whether one is kept: left empty, it is kept as it is.
-// - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
+// - Send a test mail saves the Mail card first, then tries it, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
 //   last changes made to its settings, by whom.
 // - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
@@ -91,13 +94,23 @@ const forPeopleDirty = computed(() => {
   const f = forPeople.value;
   return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits, ...(f.reports !== undefined ? { reports: f.reports } : {}) });
 });
+/** Saved as it is changed (0947), after any save before it; nothing where it changes nothing or cannot be kept. */
 function saveForPeople() {
-  const c = forPeopleChange.value;
-  if (typeof c === 'string') return;
-  void act(async () => {
-    fillForPeople(await props.hub.servers.setYourServerForPeople(props.server.key, c));
-    return T.forPeopleSaved;
-  }, 'forPeople');
+  if (!owner.value) return;
+  queued = queued.then(async () => {
+    const c = forPeopleChange.value;
+    if (typeof c === 'string' || !forPeopleDirty.value) return;
+    const sent = JSON.stringify(c);
+    try {
+      const f = await props.hub.servers.setYourServerForPeople(props.server.key, c);
+      // What was changed meanwhile kept, to be saved next.
+      if (JSON.stringify(forPeopleChange.value) === sent) fillForPeople(f);
+      else forPeople.value = f;
+      tell('forPeople', T.savedNow);
+    } catch (e) {
+      tell('forPeople', '', e);
+    }
+  });
 }
 const error = shallowRef<unknown>(null);
 /** Not reached as its settings were asked: shown once it is (the view asks again). */
@@ -105,7 +118,9 @@ const unreached = ref(false);
 const busy = ref(false);
 /** What was just done, said in the card it was done in (0722). */
 const said = ref('');
-type Part = 'settings' | 'people' | 'given' | 'forPeople' | 'standing';
+/** The settings' cards are the first four. */
+type Part = 'settings' | 'devices' | 'accounts' | 'mail' | 'people' | 'given' | 'forPeople' | 'standing';
+type SettingsPart = 'settings' | 'devices' | 'accounts' | 'mail';
 const saidIn = ref<Part>('settings');
 const owner = computed(() => props.server.role === 'owner');
 
@@ -131,10 +146,16 @@ const form = ref({
   smtpSecure: false,
 });
 const testTo = ref('');
+type Form = typeof form.value;
 
 function fill(s: YourServerSettings) {
   settings.value = s;
-  form.value = {
+  form.value = formOf(s);
+}
+
+/** The form as the server says it. */
+function formOf(s: YourServerSettings): Form {
+  return {
     name: s.name ?? '',
     keepRemovedDays: s.keepRemovedDays,
     autoUpdate: s.autoUpdate,
@@ -154,6 +175,14 @@ function fill(s: YourServerSettings) {
     smtpPassword: '',
     smtpSecure: s.smtp?.secure ?? false,
   };
+}
+
+/** Saved: what the server says, but where a field was changed since it was sent, the change, to be saved next. */
+function merge(s: YourServerSettings, sent: Form) {
+  const fresh = formOf(s);
+  const now = form.value;
+  form.value = Object.fromEntries((Object.keys(fresh) as (keyof Form)[]).map((k) => [k, now[k] === sent[k] ? fresh[k] : now[k]])) as Form;
+  settings.value = s;
 }
 
 onMounted(async () => {
@@ -184,7 +213,7 @@ onMounted(async () => {
 
 const fixed = (k: ServerSettingKey) => !!settings.value?.fixed.includes(k);
 /** Changed only by its owner, and not where its command line set it. */
-const locked = (k: ServerSettingKey) => busy.value || !owner.value || fixed(k);
+const locked = (k: ServerSettingKey) => restarting.value || !owner.value || fixed(k);
 
 const domains = (text: string) => text.split(/[\s,]+/).map((d) => d.trim().toLowerCase()).filter(Boolean);
 
@@ -196,7 +225,7 @@ const change = computed<YourServerSettingsChange>(() => {
   const c: YourServerSettingsChange = {};
   const name = f.name.trim();
   if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
-  if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays) c.keepRemovedDays = f.keepRemovedDays;
+  if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays && Number.isInteger(f.keepRemovedDays)) c.keepRemovedDays = f.keepRemovedDays;
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
   // Reports (0936): none from a server before, which offers no switch.
   if (s.reports !== undefined && f.reports !== s.reports) c.reports = f.reports;
@@ -214,13 +243,77 @@ const change = computed<YourServerSettingsChange>(() => {
     const host = f.smtpHost.trim();
     if (!host) {
       if (s.smtp) c.smtp = null;
+    } else if (!Number.isInteger(f.smtpPort)) {
+      // A port being typed: not saved till it is one.
     } else if (host !== s.smtp?.host || f.smtpPort !== s.smtp.port || f.smtpUser !== s.smtp.user || f.smtpSecure !== s.smtp.secure || f.smtpPassword) {
       c.smtp = { host, port: f.smtpPort, user: f.smtpUser, secure: f.smtpSecure, ...(f.smtpPassword ? { password: f.smtpPassword } : {}) };
     }
   }
   return c;
 });
-const dirty = computed(() => Object.keys(change.value).length > 0);
+/** The card each setting is in. */
+const PART_OF: Record<keyof YourServerSettingsChange, SettingsPart> = {
+  name: 'settings', keepRemovedDays: 'settings', autoUpdate: 'settings', reports: 'settings',
+  deviceBackups: 'devices', deviceCredentials: 'devices', deviceMemory: 'devices',
+  accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts', accountsKeepWorkspaces: 'accounts', accountsEmailPasskeys: 'accounts',
+  mailFrom: 'mail', smtp: 'mail',
+};
+/** What a card changes. */
+const changeIn = (part: SettingsPart) =>
+  Object.fromEntries(Object.entries(change.value).filter(([k]) => PART_OF[k as keyof YourServerSettingsChange] === part)) as YourServerSettingsChange;
+/** Accounts cannot be turned on until Mail is set up, as the server would refuse them. */
+const accountsNeedMail = computed(() => !!settings.value && !settings.value.accounts && !(settings.value.smtp && settings.value.mailFrom));
+
+/** Saves one after another, each asking what is left to save as its turn comes. */
+let queued: Promise<void> = Promise.resolve();
+
+/** Said in the card it was done in (0722). */
+function tell(part: Part, what: string, e: unknown = null) {
+  saidIn.value = part;
+  said.value = what;
+  error.value = e;
+}
+
+/** A card's changes saved (0947), after any save before it; what it resolves to, whether the card has none left. */
+function commit(part: SettingsPart): Promise<boolean> {
+  const done = queued.then(async () => {
+    if (!owner.value || !settings.value) return true;
+    const c = changeIn(part);
+    if (!Object.keys(c).length) return true;
+    const sent = { ...form.value };
+    try {
+      const s = await props.hub.servers.setYourServerSettings(props.server.key, c);
+      merge(s, sent);
+      tell(part, Object.keys(c).some((k) => s.pending.includes(k as ServerSettingKey)) ? T.saved : T.savedNow);
+      return true;
+    } catch (e) {
+      // Refused: a box put back, as it is not so; what was typed left, to be put right.
+      const back = formOf(settings.value!) as Record<string, unknown>;
+      const now = form.value as Record<string, unknown>;
+      for (const k of Object.keys(c)) if (typeof back[k] === 'boolean') now[k] = back[k];
+      tell(part, '', e);
+      return false;
+    }
+  });
+  queued = done.then(() => undefined);
+  return done;
+}
+
+/** Every card's, and what it sets for people: as Enter is pressed, and as the view closes. */
+function commitAll() {
+  for (const p of ['settings', 'devices', 'accounts', 'mail'] as const) void commit(p);
+  if (forPeople.value) saveForPeople();
+}
+onBeforeUnmount(commitAll);
+
+/** The Mail card is saved as a whole once focus leaves it (its server's parts go together). */
+const mailCard = ref<HTMLElement | null>(null);
+function leftMail() {
+  // Asked once focus has moved: in WebKit a box clicked takes none, and the card's own box saves it then.
+  setTimeout(() => {
+    if (!mailCard.value?.contains(document.activeElement)) void commit('mail');
+  });
+}
 
 async function act(fn: () => Promise<string | void>, part: Part = 'settings') {
   error.value = null;
@@ -236,27 +329,17 @@ async function act(fn: () => Promise<string | void>, part: Part = 'settings') {
   }
 }
 
-function save() {
-  if (!dirty.value) return;
-  void act(async () => {
-    fill(await props.hub.servers.setYourServerSettings(props.server.key, change.value));
-    return T.saved;
-  });
-}
-
-function revert() {
-  if (settings.value) fill(settings.value);
-  error.value = null;
-  said.value = '';
-}
-
+/** Mail saved, then tried. */
 function testMail() {
   const to = testTo.value.trim();
   if (!to) return;
-  void act(async () => {
-    await props.hub.servers.yourServerTestMail(props.server.key, to);
-    return T.testSent(to);
-  });
+  void (async () => {
+    if (!(await commit('mail'))) return;
+    await act(async () => {
+      await props.hub.servers.yourServerTestMail(props.server.key, to);
+      return T.testSent(to);
+    }, 'mail');
+  })();
 }
 
 /**
@@ -277,6 +360,8 @@ const ASK_EVERY_MS = 3_000;
 
 async function restart() {
   if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
+  // What is being saved, saved first, to be in effect as it starts.
+  await queued;
   const name = !!settings.value?.pending.includes('name');
   const startedBefore = about.value?.started;
   error.value = null;
@@ -397,12 +482,28 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
 <template>
   <!-- Its settings, its people and how it stands (0638, 0642, 0698, 0699), each part a card under a heading (0722). -->
   <div class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
-    <!-- One form over the settings' cards, saved together: its Save beneath them, kept in view while there are changes. -->
-    <form class="your-server-settings-cards" @submit.prevent="save">
+    <!-- The settings' cards, each setting saved as it is changed (0947); Enter saves them all. -->
+    <form class="your-server-settings-cards" @submit.prevent="commitAll">
       <section class="settings-part">
         <fieldset class="pref-group">
           <legend>{{ S.yourServers.settingsHeading }}</legend>
           <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
+          <!-- Saved and waiting for a restart (0947): said here, at the top, with Restart… where a service runs it. -->
+          <div v-if="owner && settings && (restarting || settings.pending.length || restartSaid)" class="menu-actions your-server-actions">
+            <template v-if="restarting">
+              <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
+              <span class="signing-out-bar" aria-hidden="true" />
+              <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
+            </template>
+            <template v-else-if="settings.pending.length">
+              <span class="muted" data-testid="your-server-settings-pending">
+                {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
+              </span>
+              <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+            </template>
+            <span v-else class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
+          </div>
+          <p v-else-if="settings?.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
           <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
           <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
           <ErrorBanner v-else-if="!settings && error" :error="error" inline />
@@ -410,20 +511,20 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
             <label class="field" :title="whyFixed('name') ?? T.nameAbout">
               <span>{{ T.name }}</span>
-              <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name">
+              <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name" @change="commit('settings')">
             </label>
             <label class="field" :title="whyFixed('keepRemovedDays') ?? undefined">
               <span>{{ T.keepRemovedDays }}</span>
-              <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep">
+              <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep" @change="commit('settings')">
             </label>
             <label class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
-              <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update">
+              <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update" @change="commit('settings')">
               {{ T.autoUpdate }}
             </label>
             <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
             <!-- Reports (0936): taken at its web side, in effect at once. -->
             <label v-if="settings.web && settings.reports !== undefined" class="check" :title="T.reportsAbout">
-              <input v-model="form.reports" type="checkbox" :disabled="!owner" data-testid="your-server-setting-reports">
+              <input v-model="form.reports" type="checkbox" :disabled="!owner" data-testid="your-server-setting-reports" @change="commit('settings')">
               {{ T.reports }}
             </label>
             <details v-if="settings.changes.length" class="your-server-changes">
@@ -432,6 +533,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                 <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), c.what.map(keyName)) }}</li>
               </ul>
             </details>
+          </template>
+          <template v-if="saidIn === 'settings' && settings">
+            <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+            <ErrorBanner v-if="error" :error="error" inline />
           </template>
         </fieldset>
       </section>
@@ -443,17 +548,21 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
             <template v-else>
               <label class="check" :title="whyFixed('deviceBackups') ?? T.deviceBackupsAbout">
-                <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups">
+                <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups" @change="commit('devices')">
                 {{ T.deviceBackups }}
               </label>
               <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
-                <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials">
+                <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials" @change="commit('devices')">
                 {{ T.deviceCredentials }}
               </label>
               <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
                 <span>{{ T.deviceMemory }}</span>
-                <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory">
+                <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory" @change="commit('devices')">
               </label>
+            </template>
+            <template v-if="saidIn === 'devices'">
+              <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
             </template>
           </fieldset>
         </section>
@@ -465,33 +574,38 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <template v-else>
               <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
               <label class="check" :title="T.accountsAbout">
-                <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts')" data-testid="your-server-setting-accounts">
+                <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts') || accountsNeedMail" data-testid="your-server-setting-accounts" @change="commit('accounts')">
                 {{ T.accountsOn }}
               </label>
+              <p v-if="owner && accountsNeedMail && !fixed('accounts')" class="muted components-note" data-testid="your-server-accounts-need-mail">{{ T.accountsNeedMail }}</p>
               <label class="check" :title="T.byInvitationAbout">
-                <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
+                <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation" @change="commit('accounts')">
                 {{ T.byInvitation }}
               </label>
               <label class="check" :title="T.keepWorkspacesAbout">
-                <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
+                <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces" @change="commit('accounts')">
                 {{ T.keepWorkspaces }}
               </label>
               <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
               <label class="check" :title="T.emailPasskeysAbout">
-                <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
+                <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys" @change="commit('accounts')">
                 {{ T.emailPasskeys }}
               </label>
               <label class="field">
                 <span>{{ T.accountDomains }}</span>
-                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
+                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="commit('accounts')">
               </label>
+            </template>
+            <template v-if="saidIn === 'accounts'">
+              <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
             </template>
           </fieldset>
         </section>
 
-        <!-- The mail accounts are sent by: only where people sign in from a browser. -->
+        <!-- The mail accounts are sent by: only where people sign in from a browser. Saved as a whole as focus leaves it. -->
         <section v-if="settings.web" class="settings-part">
-          <fieldset class="pref-group">
+          <fieldset ref="mailCard" class="pref-group" @focusout="leftMail">
             <legend>{{ T.mail }}</legend>
             <label class="field">
               <span>{{ T.mailFrom }}</span>
@@ -516,43 +630,23 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               </label>
             </div>
             <label class="check" :title="T.smtpSecureAbout">
-              <input v-model="form.smtpSecure" type="checkbox" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-secure">
+              <input v-model="form.smtpSecure" type="checkbox" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-secure" @change="leftMail">
               {{ T.smtpSecure }}
             </label>
-            <div v-if="owner && settings.smtp && settings.mailFrom" class="your-server-test-mail">
+            <div v-if="owner && form.smtpHost.trim() && form.mailFrom.trim()" class="your-server-test-mail">
               <label class="field">
                 <span>{{ T.testTo }}</span>
                 <input v-model="testTo" type="email" :placeholder="T.testToPlaceholder" :disabled="busy" data-testid="your-server-test-to">
               </label>
-              <button type="button" :disabled="busy || dirty || !testTo.trim()" :title="dirty ? T.saveFirst : undefined" data-testid="your-server-test-mail" @click="testMail">{{ T.testMail }}</button>
+              <button type="button" :disabled="busy || !testTo.trim()" data-testid="your-server-test-mail" @click="testMail">{{ T.testMail }}</button>
             </div>
+            <template v-if="saidIn === 'mail'">
+              <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
+            </template>
           </fieldset>
         </section>
 
-        <!-- Save beneath the settings' cards; with changes, kept at the window's foot while they are in view. -->
-        <div v-if="owner || settings.pending.length || (saidIn === 'settings' && (said || error))" :class="['your-server-save', { floating: dirty || restarting }]">
-          <div v-if="owner" class="menu-actions your-server-actions">
-            <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
-            <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
-            <template v-if="restarting">
-              <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
-              <span class="signing-out-bar" aria-hidden="true" />
-              <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
-            </template>
-            <template v-else-if="settings.pending.length">
-              <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
-              <span class="muted" data-testid="your-server-settings-pending">
-                {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
-              </span>
-            </template>
-            <span v-else-if="restartSaid" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
-          </div>
-          <p v-else-if="settings.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
-          <template v-if="saidIn === 'settings'">
-            <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
-            <ErrorBanner v-if="error" :error="error" inline />
-          </template>
-        </div>
       </template>
     </form>
 
@@ -672,7 +766,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                 <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
                   <th scope="row">{{ c.label }}</th>
                   <td>
-                    <select v-model="setModes[c.id]" :disabled="busy || !owner" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
+                    <select v-model="setModes[c.id]" :disabled="!owner" @change="saveForPeople" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
                       <option value="">{{ T.setModes.chosen(c.onByDefault === true) }}</option>
                       <option value="on">{{ T.setModes.on }}</option>
                       <option value="off">{{ T.setModes.off }}</option>
@@ -686,23 +780,20 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           </details>
           <label class="field">
             <span>{{ T.limitWorkspaces }}</span>
-            <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-workspaces">
+            <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-workspaces" @change="saveForPeople">
           </label>
           <label class="field">
             <span>{{ T.limitRoom }}</span>
-            <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
+            <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-room" @change="saveForPeople">
           </label>
           <p class="muted components-note">{{ T.limitsAbout }}</p>
           <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
           <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
-            <input v-model="peopleReports" type="checkbox" :disabled="busy || !owner" data-testid="your-server-for-people-reports">
+            <input v-model="peopleReports" type="checkbox" :disabled="!owner" data-testid="your-server-for-people-reports" @change="saveForPeople">
             {{ T.forPeopleReports }}
           </label>
           <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
           <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
-          <div v-if="owner" class="menu-actions">
-            <button type="submit" class="primary" :disabled="busy || !forPeopleDirty" data-testid="your-server-for-people-save">{{ S.common.save }}</button>
-          </div>
         </form>
         <template v-if="saidIn === 'forPeople'">
           <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>

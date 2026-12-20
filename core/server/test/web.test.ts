@@ -579,13 +579,17 @@ describe('a server keeping accounts (0611, 0643)', () => {
     expect(moved.status).toBe(200);
     expect(((await moved.json()) as { person: { identity: { keyHere: string | null } } }).person.identity.keyHere).toBeNull();
 
-    // The browser signs in with that passkey, no code (0702): the identity the server keeps vouches for her place here,
-    // as for any device of hers, the passkey signing in to it from then on.
-    const use = async () => {
-      const asked = await browser.call<{ challenge: string; options: never }>('/auth/api/account/passkey/use', {});
-      return browser.call<{ state: string; name: string; credential: string; error?: string }>('/auth/api/account/passkey/used', { challenge: asked.body.challenge, response: browser.passkeys.get(asked.body.options, s.origin), browser: true });
+    // The browser signs in with that passkey, no code (0702), under the page's one Sign in (0947): the identity the server
+    // keeps vouches for her place here, as for any device of hers, the passkey signing in to it from then on. Used with no
+    // PIN or fingerprint, it is asked for again with them, as it lends the identity's key.
+    const signIn = async (o: { unverified?: boolean } = {}) => {
+      const asked = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
+      return browser.call<{ state: string; name: string; credential: string; error?: string; account?: boolean }>('/auth/api/signin/finish', { ask: asked.body.ask, response: browser.passkeys.get(asked.body.options, s.origin, 0, o) });
     };
-    const signedIn = await use();
+    const unverified = await signIn({ unverified: true });
+    expect(unverified.status).toBe(409);
+    expect(unverified.body.account).toBe(true);
+    const signedIn = await signIn();
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).toMatchObject({ state: 'account', name: 'Cy', credential: browser.passkeys.credentials[0]!.id.toString('base64url') });
     expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');

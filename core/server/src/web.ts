@@ -447,6 +447,33 @@ export class Web {
     return { challenge, options };
   }
 
+  /**
+   * An account's passkey used under the first screen's Sign in (0947), where no server device's passkey signs in by it:
+   * the browser signed in by the account, as `/account/passkey/used` with `browser` does, and true; false where it is no
+   * account's. Only with its person's fingerprint, face or PIN, as it lends the identity's key: used without, answered
+   * `account`, for the page to ask for it again with them (`/account/passkey/use`).
+   */
+  private async signedInAsAccount(req: IncomingMessage, res: ServerResponse, challenge: string, r: AuthenticationResponseJSON, prf: unknown, shared: boolean): Promise<boolean> {
+    const accounts = this.o.accounts;
+    const found = accounts ? await accounts.byCredential(r.id) : null;
+    if (!accounts || !found) return false;
+    const v = await verifyAuthenticationResponse({
+      response: r, expectedChallenge: challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
+      credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
+    }).catch(() => ({ verified: false as const, authenticationInfo: null }));
+    if (!v.verified || !v.authenticationInfo) {
+      send(res, 403, { error: 'The passkey was not accepted' });
+      return true;
+    }
+    if (!v.authenticationInfo.userVerified) {
+      send(res, 409, { error: 'Confirm it’s you with your fingerprint, face or PIN', account: true });
+      return true;
+    }
+    await accounts.usedPasskey(found.account, found.passkey.id, v.authenticationInfo.newCounter);
+    await this.withAccount(req, res, accounts, found.account, found.passkey, prfOf(prf), { browser: true, shared });
+    return true;
+  }
+
   /** An account's passkey used on the page, checked against the question asked: the account, and the passkey as kept. */
   private async accountPasskey(accounts: Accounts, challenge: unknown, response: unknown): Promise<{ account: Account; passkey: Passkey }> {
     const asked = typeof challenge === 'string' ? this.asked.get(challenge) : undefined;
@@ -454,7 +481,7 @@ export class Web {
     const r = response as AuthenticationResponseJSON | undefined;
     if (!asked?.account || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') throw new Refused(400, 'This took too long: start again');
     const found = await accounts.byCredential(r.id);
-    if (!found) throw new Refused(403, 'This passkey doesn’t sign in to an account here. Use your email address');
+    if (!found) throw new Refused(403, 'This computer doesn’t know you here yet. Use your email address');
     const v = await verifyAuthenticationResponse({
       response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
       credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
@@ -870,10 +897,10 @@ export class Web {
       // Only this question, asked for it, within its time (as every other is): not one asked for another step.
       if (!asked?.signin || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
       const found = await this.o.serverDevices.findPasskey(r.id);
-      // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
-      // identity's word for that device's key needs the passkey with user verification.
-      if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey. Sign in under “I have an account here”', account: true });
-      if (!found) return send(res, 403, { error: 'This passkey doesn’t sign in to this server' });
+      // An account's passkey (0643) with no server device here yet: the account signs this browser in, which makes it
+      // (0947: one Sign in for both).
+      if (!found && (await this.signedInAsAccount(req, res, asked.challenge, r, given, shared === true))) return;
+      if (!found) return send(res, 403, { error: 'This computer doesn’t know you here yet' });
       const v = await verifyAuthenticationResponse({
         response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
         credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
@@ -888,8 +915,8 @@ export class Web {
       } catch (e) {
         if (!(e instanceof ServerDeviceLocked)) throw e;
         // An account's passkey that does not open the server device itself (one with no PRF, 0709, or one that has not signed a
-        // browser in since the server device was made, 0713): by “I have an account here”, where the account's key opens it.
-        if (await this.o.accounts?.byCredential(r.id)) return send(res, 409, { error: 'Sign in with this passkey under “I have an account here”', account: true });
+        // browser in since the server device was made, 0713): by the account, whose key opens it (0947).
+        if (await this.signedInAsAccount(req, res, asked.challenge, r, given, shared === true)) return;
         return send(res, 403, { error: e.message, locked: true });
       }
       await this.o.serverDevices.usedPasskey(found.serverDevice.id, found.passkey.id, v.authenticationInfo.newCounter);
@@ -1025,7 +1052,7 @@ export class Web {
    */
   private mayChange(session: Session): void {
     if (session.shared) throw new Refused(403, 'Not on a shared computer. Do this from a device of your own');
-    if (!fresh(session)) throw new Refused(403, 'Confirm it is you with your passkey first', { confirm: true });
+    if (!fresh(session)) throw new Refused(403, 'Confirm it’s you first', { confirm: true });
   }
 
   /**

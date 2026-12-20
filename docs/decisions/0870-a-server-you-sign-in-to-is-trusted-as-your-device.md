@@ -6,7 +6,7 @@ changes: [0137, 0174, 0709, 0802]
 # 0870 · A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0871](0871-nothing-sealed-to-a-box-key.md) and [0924](0924-every-health-line-said-plainly.md).
+> Changed by [0871](0871-nothing-sealed-to-a-box-key.md), [0924](0924-every-health-line-said-plainly.md) and [0947](0947-sign-in-by-situation.md).
 <!-- /made -->
 
 > Settles [0137](0137-before-a-public-release.md)'s last item, *a server run against its people while they are signed

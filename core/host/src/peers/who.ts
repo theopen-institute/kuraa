@@ -7,7 +7,7 @@ import { claimOf, policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
-import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { keyNow, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { together, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
@@ -474,6 +474,10 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
     workspace,
     pin,
     ...(final.length ? { final: new Set(final) } : {}),
+    identityKeyNow: (person, key) => {
+      const state = ids.get(person);
+      return !!state && keyNow(state, key);
+    },
     personOf: (key, e) => {
       if (e?.person === undefined) return personOfKey(w, key);
       return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;

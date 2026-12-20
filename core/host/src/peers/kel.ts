@@ -294,6 +294,12 @@ export function vouchCounts(state: IdentityState, signer: string, subject: strin
 }
 
 /**
+ * Whether `key` is the identity's key now, with no dispute: what signs a handover of a workspace by its owner's own act
+ * (0979). An earlier key does not: whoever holds a key the identity moved or recovered from is not the person now.
+ */
+export const keyNow = (state: IdentityState, key: string): boolean => !state.disputed && state.current === key;
+
+/**
  * Whether a revocation of `subject` signed by `signer` counts: by the identity's
  * key now, always; by an earlier key, only for a key that it or a key before it
  * vouched for (`vouchedBy`: the identity's keys that vouched for the subject), and

@@ -256,7 +256,7 @@ export class AccountActNeeded extends HttpError {
  * The act signed by the server keeping your identity, where it does and this device does not hold it: by the grant the
  * request carries (ACCOUNT_GRANT_HEADER), or asked for (AccountActNeeded). Null where no server keeps it.
  */
-export async function accountAct(headers: Record<string, string | string[] | undefined>, personFile: string, act: AccountAct): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: unknown } | null> {
+export async function accountAct(headers: Record<string, string | string[] | undefined>, personFile: string, act: AccountAct): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: unknown; handed?: { personKey: string; given: string } } | null> {
   const account = await readAccount(personFile);
   if (!account) return null;
   const given = headers[ACCOUNT_GRANT_HEADER];

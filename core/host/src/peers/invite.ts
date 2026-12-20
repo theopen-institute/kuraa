@@ -40,6 +40,12 @@ export interface IssuedLink {
    * the claim kept for them and the owner's role as their join counts. Kept on this device alone, as `place` is.
    */
   owner?: string;
+  /**
+   * With `owner` (0979): the claim's owner's identity's word, given as they made the link, handing the workspace to
+   * whoever joins by it (handoverText, to `l:` and its ID), which handover it is, and the signing key it is to be made
+   * with: the owner's role is handed on by it as the join counts, with no one there to ask.
+   */
+  handover?: { n: number; signer: string; personKey: string; given: string };
 }
 
 /**

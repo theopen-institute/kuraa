@@ -12,6 +12,8 @@ import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
 import { NotCounted } from './policyMaking.js';
+import { handoverGiver } from './handover.js';
+import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
 import { foundedMessage, joinedMessage, sign } from './records.js';
 import type { KeyPair } from '../base/keys.js';
@@ -175,7 +177,7 @@ export class Members {
       foundedByMe: () => this.foundedByMe(),
       adminOp: (op) => this.adminOp(op),
       recognise: (lost, next) => this.recognise(lost, next),
-      handBack: (next) => this.handBack(next),
+      handBack: (next, link) => this.handBack(next, link),
       continuity: () => this.continuityWork(),
       signingKeyNow: () => this.node.signingKeyNow(),
       unlinkStale: (key, now) => id().unlinkStale(key, now),
@@ -202,7 +204,7 @@ export class Members {
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */
-  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }): Promise<string> {
+  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }, headers: Record<string, string | string[] | undefined> = {}): Promise<string> {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
@@ -222,7 +224,9 @@ export class Members {
       owner = here!.owner!;
     }
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
-    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}), ...(owner ? { owner } : {}) } : undefined;
+    // Handed back by the claim's owner's identity's word (0979), given as they make the link: the dialog names the owner.
+    const give = owner ? handoverGiver(this.opts.keys, (await this.node.identity.people()).find((p) => p.key === owner)?.name || 'the owner', headers, this.opts.person) : undefined;
+    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}), ...(owner ? { owner, give } : {}) } : undefined;
     // A link for a server (0099), or to invite someone back in a place (0738), lets one in.
     const made = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place || !!owner, await this.node.linkHints(), grant);
     // Its holder reads the workspace's own history at once, whoever is online (0757): in a sealed workspace, for a person.
@@ -478,9 +482,27 @@ export class Members {
   }
 
 
-  /** Give the owner's role to someone in the workspace (the owner's to do, 0070): they stay an admin. */
-  async makeOwner(person: string): Promise<void> {
-    await this.adminOp({ t: 'owner', who: person });
+  /**
+   * Give the owner's role to someone in the workspace (the owner's to do, 0070), by the owner's identity's own act
+   * (0979: handover.ts), asked with them there as a key's revocation is, or approved on the page of the server keeping
+   * it (`headers`, the request's): you stay an admin.
+   */
+  async makeOwner(person: string, headers: Record<string, string | string[] | undefined> = {}): Promise<void> {
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
+    const name = (await this.node.identity.people()).find((p) => p.key === person)?.name || 'someone';
+    await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
+  }
+
+  /** The owner's role handed to `person` by a giver's word, or a link's given as it was made (0979). */
+  private async handOver(person: string, give: Parameters<PeerNode['identity']['handOver']>[2]): Promise<void> {
+    try {
+      await this.node.identity.handOver(person, await this.node.signingKeyNow(), give);
+    } catch (e) {
+      // The person's presence declined, or the identity on another device or a server's page: said as it is.
+      if ((e as { status?: unknown }).status !== undefined) throw e;
+      throw await this.notAllowed(e);
+    }
+    await this.node.membersChanged();
   }
 
   /** Make a person of the workspace an admin, or a member (an admin's to do). */
@@ -602,14 +624,21 @@ export class Members {
    * A claim made in the place of its owner handed back to their new identity, `next`, in it now (0862, continuity.ts's
    * handBack): the places the claim kept for the owner, then the owner's role.
    */
-  async handBack(next: string): Promise<Recognised> {
+  async handBack(next: string, link?: IssuedLink): Promise<Recognised> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     const here = (await this.founded()).here;
     try {
       const { policy, me } = await this.node.policy();
       const why = mayHandBack(policy, me, here);
       if (why) throw new NotAllowed(why);
-      const r = await handBack(this.continuityWork(), (who) => this.makeOwner(who), here!, next);
+      // By the link's word, given as it was made (0979), with no one there to ask: a link from before 0979 has none, and
+      // hands the places back alone (its maker makes a new one for the owner's role).
+      const word = link?.handover;
+      const owner = async (who: string) => {
+        if (!word) throw new Error('The link was made before a handover was its giver’s identity’s own act: make a new one');
+        await this.handOver(who, { link: link!.id, word });
+      };
+      const r = await handBack(this.continuityWork(), owner, here!, next);
       await this.node.membersChanged();
       return r;
     } catch (e) {
@@ -658,7 +687,7 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.adminOp(op, await this.node.signingKeyNow());

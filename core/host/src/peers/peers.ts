@@ -758,8 +758,8 @@ export class Peers {
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
-  inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }): Promise<string> {
-    return this.members.inviteLink(o);
+  inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }, headers?: Record<string, string | string[] | undefined>): Promise<string> {
+    return this.members.inviteLink(o, headers);
   }
 
   setChangers(to: 'everyone' | 'chosen'): Promise<void> {
@@ -794,8 +794,8 @@ export class Peers {
     return this.members.people();
   }
 
-  makeOwner(person: string): Promise<void> {
-    return this.members.makeOwner(person);
+  makeOwner(person: string, headers?: Record<string, string | string[] | undefined>): Promise<void> {
+    return this.members.makeOwner(person, headers);
   }
 
   setRole(person: string, role: Role): Promise<void> {

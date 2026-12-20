@@ -43,7 +43,7 @@ import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
-import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor } from './policyMaking.js';
+import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGiver, type HandoverWord } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 
@@ -1134,8 +1134,13 @@ export class Identity {
   }
 
   /** A change to the policy that only an admin may make: refused here first if this person may not, and checked after (policyMaking.ts). */
-  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>, key: KeyPair): Promise<void> {
+  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
     return this.making.adminOp(op, key);
+  }
+
+  /** The owner's role handed on, by the owner's identity's own act (0979: policyMaking.ts, handOver). */
+  handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
+    return this.making.handOver(who, key, give);
   }
 
   /** Make again, on purpose, an operation that lost a clash (0078: policyMaking.ts). */
@@ -1401,7 +1406,7 @@ export class Identity {
   }
 
   /** Make an invite link (inviting.ts, createLink): whoever has it can join the workspace as a device. */
-  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
+  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string; give?: HandoverGiver }): Promise<string> {
     return this.inviting.createLink(hours, once, hints, grant);
   }
 

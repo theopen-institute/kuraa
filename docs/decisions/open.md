@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-312 not decided and 444 left for later, in 364 records.
+312 not decided and 444 left for later, in 365 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
@@ -2123,7 +2123,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
 
-- A handover signed as the identity's own act, by the identity's key, asked for with the person there, as a key's revocation is, and not by a device's key alone.
 - A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
 
 *Later* ([Later](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
@@ -2132,6 +2131,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
 - Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
 - Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
+
+### [0979](0979-a-handover-the-identitys-own-act.md) A handover the identity's own act
+
+*Not decided* ([Not decided](0979-a-handover-the-identitys-own-act.md#not-decided)):
+
+- When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
 ## Hosts, hubs and servers
 

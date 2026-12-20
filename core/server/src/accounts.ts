@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -246,6 +246,11 @@ export function actOf(v: unknown): AccountAct | null {
   if (o.kind === 'name' && key && name) return { kind: 'name', name, key, ...box };
   if (o.kind === 'passkey-remove' && typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(o.id)) return { kind: 'passkey-remove', id: o.id, label: typeof o.label === 'string' ? o.label.slice(0, 200) : 'A passkey' };
   if (o.kind === 'email-passkeys' && typeof o.on === 'boolean') return { kind: 'email-passkeys', on: o.on };
+  // A workspace handed on (0979): the fields the identity signs, each of its form, and whom to by name.
+  const hex = (v: unknown): v is string => typeof v === 'string' && HEX64.test(v);
+  if (o.kind === 'owner' && name && hex(o.workspace) && hex(o.genesis) && hex(o.signer) && typeof o.to === 'string' && /^(?:[0-9a-f]{64}|l:[0-9a-f]{16})$/.test(o.to) && Number.isInteger(o.n) && (o.n as number) > 0) {
+    return { kind: 'owner', workspace: o.workspace, genesis: o.genesis, to: o.to, n: o.n as number, signer: o.signer, name };
+  }
   return null;
 }
 
@@ -1444,7 +1449,7 @@ export class Accounts {
    * forgotten here. Adding one: its vouch, kept among the account's. A new name: kept, and the device asking's vouch
    * under it.
    */
-  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched }> {
+  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched; handed?: { personKey: string; given: string } }> {
     const g = this.grant(body.grant, 'act');
     const asked = actOf(body.act);
     if (!g.act || !asked || !sameAct(g.act, asked)) throw new AccountRefused(403, 'Not the act approved on the page');
@@ -1465,6 +1470,9 @@ export class Accounts {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
       out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }).vouched };
+    } else if (act.kind === 'owner') {
+      // A workspace handed on (0979), by the identity's own word, as the page showed it.
+      out = { handed: { personKey: by, given: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, Buffer.from(handoverText(act.workspace, act.genesis, act.to, act.n, act.signer))) } };
     } else if (act.kind === 'passkey-remove') {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');

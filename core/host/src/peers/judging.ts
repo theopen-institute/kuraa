@@ -7,7 +7,8 @@ import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
-import { boundGrantMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
+import { boundGrantMessage, byIdentity, handoverMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
+import { verifyHex } from './keyKinds.js';
 
 export interface PolicyContext {
   workspace: string;
@@ -32,6 +33,11 @@ export interface PolicyContext {
    * it was judged by. One not in the order's own chain is not among them.
    */
   final?: ReadonlySet<string>;
+  /**
+   * Whether `key` is the identity's key of `person` now, as the records say its log (kel.ts, keyNow): what a handover
+   * by their own act (0979) is signed with. None: no handover by an identity's act counts (a test's context).
+   */
+  identityKeyNow?(person: string, key: string): boolean;
 }
 
 /**
@@ -186,7 +192,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
-    publications: s.publications, unpublished: s.unpublished,
+    publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
   });
 }
 
@@ -262,6 +268,8 @@ interface State {
   admitters: Map<string, Set<string>>;
   /** Servers' signing keys (0099); and every key that has been one. */
   servers: Set<string>;
+  /** How many handovers have counted (0979): the number the next one's identity signs. */
+  handed: number;
   wasServer: Set<string>;
   /** Pages published (0268), and the IDs unpublished, gone for good. */
   publications: Map<string, Publication>;
@@ -290,7 +298,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
-    opens: new Map(), spaceCuts: new Map(),
+    opens: new Map(), spaceCuts: new Map(), handed: 0,
   };
 }
 
@@ -456,7 +464,18 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // The owner gives the role to someone in the workspace.
       if (by !== s.owner) return 'ownersOnly';
       if (op.who === by) return 'other';
-      return ws.has(op.who) ? null : 'notMember';
+      if (!ws.has(op.who)) return 'notMember';
+      // By the owner's identity's own act (0979): signed by its key now, for this workspace and genesis, the next
+      // handover, made with this operation's signing key; by a link for one person, only to whom it let in.
+      if (byIdentity(op)) {
+        if (op.n !== s.handed + 1 || !env.ctx.identityKeyNow?.(by, op.personKey) || !env.ctx.pin) return 'other';
+        if (op.link && s.usedLinks.get(op.link)?.by !== op.who) return 'other';
+        return verifyHex(op.personKey, handoverMessage(env.ctx.workspace, env.ctx.pin, op, op.n, e.signer), op.given) ? null : 'other';
+      }
+      // TRANSITION(0979, until 0.37): a handover by a device's key alone, as made before 0979, judged as it was. No
+      // device makes one since; the records cannot tell one made before from one a modified app makes with the owner's
+      // device's key, so both are read until then.
+      return null;
     case 'drop': {
       // A server blocking its own key (0112: given a new one, kuraa server new-key), in every workspace at once.
       if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;
@@ -578,6 +597,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
     case 'owner':
       s.owner = op.who;
       ws.set(op.who, 'admin');
+      s.handed++;
       return true;
     case 'rule':
     case 'perm': {

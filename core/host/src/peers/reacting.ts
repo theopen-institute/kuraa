@@ -17,7 +17,7 @@ import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 
 /** An admin's operation (members.ts, adminOp). */
-export type AdminOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>;
+export type AdminOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>;
 /** A revocation of a key as lost or stolen (0454), as its record says. */
 export type LostRevocation = Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string };
 
@@ -40,7 +40,7 @@ export interface ReactingWork {
   foundedByMe(): Promise<boolean>;
   adminOp(op: AdminOp): Promise<void>;
   recognise(lost: string, next: string): Promise<unknown>;
-  handBack(next: string): Promise<unknown>;
+  handBack(next: string, link?: IssuedLink): Promise<unknown>;
   continuity(): ContinuityWork;
   signingKeyNow(): Promise<KeyPair>;
   /** Links that let no one in any more unlinked (inviting.ts, unlinkStale), by an admin's device. */
@@ -212,7 +212,7 @@ export class Reacting {
       }
       const next = policy.usedBy.get(l.id);
       if (!next) continue;
-      await this.work.handBack(next).catch((e: Error) => this.work.log(`peers: could not hand the claim back by its link: ${e.message}`));
+      await this.work.handBack(next, l).catch((e: Error) => this.work.log(`peers: could not hand the claim back by its link: ${e.message}`));
       await this.work.placeDone(l.id);
     }
   }

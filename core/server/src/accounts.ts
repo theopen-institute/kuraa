@@ -416,15 +416,11 @@ export function emailOf(v: unknown): string | null {
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
-// TRANSITION(0702, until 0.31): the words for a device from before statements; the refusal itself stays
-/** Said to a device that names no box key (0702): from before statements, which alone make a device since 0712. */
-const TOO_OLD = 'Kuraa on this device is too old. Update it';
-
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
-  // A device of before statements (0702), saying no box key, is made one by nothing since 0712: told to update.
-  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, TOO_OLD);
+  // A device names its box key (0702): nothing makes one without it since 0712.
+  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, 'Not a device’s key');
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
@@ -489,16 +485,7 @@ export class Accounts {
       try {
         const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
         const accounts = v.accounts ?? {};
-        for (const a of Object.values(accounts)) {
-          a.key = this.opened(a.key, `${a.person}\0key`);
-          // TRANSITION(0702, until 0.31): recovery keys a server kept for its accounts before 0702, dropped
-          // A recovery key a server made and kept for an account before 0702: dropped, unread (the owner, 2026-12-13:
-          // the recovery key is its person's alone, outside Kuraa), written so with the next save, made at once.
-          if ('recovery' in a) {
-            if ((a as { recovery?: unknown }).recovery) this.dropped++;
-            delete (a as { recovery?: unknown }).recovery;
-          }
-        }
+        for (const a of Object.values(accounts)) a.key = this.opened(a.key, `${a.person}\0key`);
         return { accounts, invitations: v.invitations ?? {} };
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
@@ -509,18 +496,8 @@ export class Accounts {
   }
 
   private async load(): Promise<Record<string, Account>> {
-    const { accounts } = await this.both();
-    if (this.dropped) {
-      const n = this.dropped;
-      this.dropped = 0;
-      await this.save();
-      this.o.log?.(`accounts: ${n} recovery key${n === 1 ? '' : 's'} kept here from before 0702 dropped: a recovery key is its person's alone`);
-    }
-    return accounts;
+    return (await this.both()).accounts;
   }
-
-  /** Recovery keys found kept from before 0702 as the accounts were read, dropped there, to be written so. */
-  private dropped = 0;
 
   private async save(): Promise<void> {
     const { accounts: open, invitations } = await this.both();

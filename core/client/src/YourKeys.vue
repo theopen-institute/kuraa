@@ -614,10 +614,6 @@ async function claimedEarlier() {
 const earlierSays = (w: SucceedsInfo['workspaces'][number]) =>
   w.place === 'owner' ? S.account.earlierOwner : w.place === 'in' ? (w.admins?.length ? S.account.earlierInAsk(w.admins) : S.account.earlierIn) : w.place === 'yours' ? S.account.earlierYours : w.place === 'out' ? S.account.earlierOut : S.account.earlierGone;
 
-async function renewDeclined() {
-  if (!person.value) return;
-  await done(await person.value.renewDeclined(), S.account.renewDeclined);
-}
 /** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. Its field
  *  shown only once asked for (0900), folded back by Cancel or Escape. */
 const backupXwingLine = ref('');
@@ -637,27 +633,19 @@ async function nameBackupXwing() {
     namingBackup.value = false;
   }
 }
-async function renewStart() {
-  openRecovery(person.value ? await person.value.recoveryLine() : null);
-}
-/** The recovery key filled into the panel, where it is on this device still (renewing, 0702 3d). */
-const recoveryPrefill = ref<string | null>(null);
 /** Recovered here: the credentials the lost device had, listed (0454). */
 const recoveredNow = ref(false);
 async function recovered() {
   trouble.value = null;
-  recoveryPrefill.value = null;
   recoveredNow.value = true;
   await done(null, S.person.recovered);
 }
-/** The recovery panel opened (0753): from Renew, and from the removed banner's I have my recovery key. */
-function openRecovery(line: string | null) {
-  recoveryPrefill.value = line;
+/** The recovery panel opened (0753): from the removed banner's I have my recovery key. */
+function openRecovery() {
   trouble.value = 'recover';
 }
 function closeTrouble() {
   trouble.value = null;
-  recoveryPrefill.value = null;
 }
 /** A key among those to keep, by the device it is, where known. */
 const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[0] ?? null;
@@ -814,7 +802,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p role="alert">{{ S.account.removedHere }}</p>
           <div class="menu-actions">
             <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
-            <button type="button" data-testid="again-recovery-key" @click="openRecovery(null)">{{ S.account.againWithKey }}</button>
+            <button type="button" data-testid="again-recovery-key" @click="openRecovery()">{{ S.account.againWithKey }}</button>
           </div>
           <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
@@ -894,17 +882,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
             </div>
-            <!-- TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key -->
-            <!-- From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. -->
-            <div v-if="me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="renew-identity">
-              <p class="menu-facts">{{ S.account.renew }}</p>
-              <div class="menu-actions">
-                <button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button>
-                <button type="button" data-testid="renew-no-key" @click="renewDeclined">{{ S.account.renewNoKey }}</button>
-              </div>
-            </div>
             <!-- Its backup key's X-Wing half not yet named (0806, step 4): the recovery key used once, pasted or the one here. -->
-            <div v-if="me.identity.backupXwing === 'asked' && !me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="backup-xwing">
+            <div v-if="me.identity.backupXwing === 'asked' && !me.identity.movedWithout" class="account-warning" data-testid="backup-xwing">
               <p class="menu-facts">{{ S.account.backupXwing }}</p>
               <div v-if="me.identity.recovery === 'here'" class="menu-actions">
                 <button type="button" :disabled="namingBackup" data-testid="backup-xwing-here" @click="nameBackupXwing">{{ S.account.backupXwingHere }}</button>
@@ -970,7 +949,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       :recover="(line, keep, undo) => person!.recover(line, keep, undo)"
       :key-name="keyName"
       :identity="me.identity?.id ?? null"
-      :line="recoveryPrefill"
       :name="me.identity?.name ?? ''"
       :works-here="worksHere"
       :may-make-new="!!(people && hub && me.identity)"

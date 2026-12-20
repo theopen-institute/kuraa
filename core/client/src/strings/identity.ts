@@ -72,13 +72,6 @@ export const identityStrings = {
     nameToSay: (name: string) => `Confirm it is you, and your workspaces show ${quote(name)}.`,
     sayName: 'Confirm…',
     nameSaid: 'Your new name shows as your workspaces sync.',
-    // TRANSITION(0702, until 0.31): the renew prompt's words
-    // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
-    renew: 'Renew your identity key once, with your recovery key. You get a new recovery key to save.',
-    renewStart: 'Renew…',
-    // 0736: no recovery key to renew with; asked no more.
-    renewNoKey: 'I don’t have it',
-    renewDeclined: 'Kuraa won’t ask again. Without your recovery key, your identity key can’t be recovered if this device is lost.',
     // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
     backupXwing: 'Use your recovery key once more, so a new device can open your encrypted spaces if all yours are lost.',
     backupXwingHere: 'Confirm…',

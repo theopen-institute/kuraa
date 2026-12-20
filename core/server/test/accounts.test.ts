@@ -193,7 +193,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('takes a proof once, for what it was asked for, and a name', async () => {
     // A passcode adds a passkey here, as the server's admins chose (0702).
-    const x = accounts({ emailPasskeys: true });
+    const x = accounts();
     const { proof } = await prove(x, 'ada@example.org');
     await expect(x.a.create({ proof, name: ' ', recovery: recoveryHalf() }, ...withPrf(passkey()))).rejects.toEqual(refusal(400));
     await x.a.create({ proof, name: 'Ada', recovery: recoveryHalf() }, ...withPrf(passkey()));
@@ -235,7 +235,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r2.xwing).toBeUndefined();
   });
 
-  it('adds a passkey from a device of its person’s, or by mail only where they chose it; lists them for a device, and removes one by an act (0702, M2)', async () => {
+  it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {
     const x = accounts();
     const laptop = await made(x);
     const { account } = laptop;
@@ -244,12 +244,11 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const at = x.clock.now;
       return { email: account.email, key: key.publicKey.toString('hex'), at, sig: signHex('device', key, accountAskMessage(SERVER, account.email, what, at)) };
     };
-    // A passcode to the address adds none: mailed so, with no passcode in it.
+    // A passcode to the address is mailed, always (0952): one that is wrong proves nothing.
     x.clock.now += 61_000;
     const { id } = await x.a.passcode(account.email);
-    expect(codeIn(x.mails.at(-1)!)).toBeUndefined();
-    expect(x.mails.at(-1)!.text).toMatch(/only from a device of yours/);
-    await expect(x.a.confirm(id, '123456')).rejects.toEqual(refusal(400));
+    expect(codeIn(x.mails.at(-1)!)).toEqual(expect.any(String));
+    await expect(x.a.confirm(id, codeIn(x.mails.at(-1)!) === '123456' ? '654321' : '123456')).rejects.toEqual(refusal(400));
     // A device of theirs asks for a link: good for that alone, and once.
     await expect(x.a.passkeyLink({ ...asking('passkeys') })).rejects.toEqual(refusal(403));
     const stranger = crypto.keyPair();
@@ -263,10 +262,10 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(x.mails.at(-1)!.text).toMatch(/from a device of yours/);
     // Listed for a device, signed for that; with the account's vault key sealed to its box key (0709), for a passkey it adds.
     const listed = await x.a.passkeysFor(asking('passkeys'));
-    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: false, server: false }, vault: expect.any(String) });
+    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: true, server: true }, vault: expect.any(String) });
     expect(listed.passkeys).toHaveLength(2);
-    // By mail, once they chose it, by an act approved on the page: marked so.
-    const on = { kind: 'email-passkeys' as const, on: true };
+    // By mail, always (0952): marked so. The act an app before 0952 signed to choose that is taken, changing nothing.
+    const on = { kind: 'email-passkeys' as const, on: false };
     await x.a.act({ grant: await granted(x, account, 'act', account.person, on), act: on });
     const byMail = await prove(x, account.email);
     const third = passkey();
@@ -285,7 +284,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('answers each address alike, saying only to whoever reads its mail whether it has an account', async () => {
     // A passcode adds a passkey here, as the server's admins chose (0702): else an account's address gets none.
-    const x = accounts({ emailPasskeys: true });
+    const x = accounts();
     await madeAccount(x);
     // A new address that has an account already is mailed so, with no passcode.
     x.clock.now += 61_000;
@@ -300,7 +299,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('restores an account by mail where the server keeps a recovery key, and signs in only where it does not (0709)', async () => {
     // Without one: a passkey added by mail signs in, and opens nothing; one with no PRF seals nothing, so is refused.
-    const x = accounts({ emailPasskeys: true });
+    const x = accounts();
     const { account } = await made(x);
     const byMail = passkey();
     const added = await x.a.addPasskey((await prove(x, account.email)).proof, ...withPrf(byMail));
@@ -334,13 +333,12 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect((await copy.unlock(there, lost.id, prfOfKey(lost))).secret).toEqual(opened.secret);
     expect(readFileSync(y.file, 'utf8')).not.toContain(recoveryKey.toString('hex'));
 
-    // Its person turned that off (Settings › You): mail adds no passkey then, recovery key or not.
+    // Its person turned that off before 0952 (kept so): mail adds one all the same now (0952).
     const kept = JSON.parse(readFileSync(y.file, 'utf8')) as { accounts: Record<string, { emailPasskeys?: boolean }> };
     kept.accounts[ada.account.email]!.emailPasskeys = false;
     writeFileSync(y.file, JSON.stringify(kept));
     const off = { ...y, a: y.make() };
-    await expect(prove(off, ada.account.email)).rejects.toEqual(refusal(400));
-    expect(off.mails.at(-1)!.text).toContain('Your account adds passkeys only from a device of yours');
+    expect((await prove(off, ada.account.email)).proof).toEqual(expect.any(String));
   });
 
   it('mails an address at most once a minute, and only at the domains offered', async () => {
@@ -353,7 +351,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('takes ten wrong passcodes a day for an address, whichever passcodes they were for, the same with an account or none (0694)', async () => {
     // A passcode adds a passkey here, as the server's admins chose (0702): else an account's address gets none.
-    const x = accounts({ emailPasskeys: true });
+    const x = accounts();
     await madeAccount(x);
     const wrong = async (email: string) => {
       x.clock.now += 61_000;

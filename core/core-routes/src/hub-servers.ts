@@ -73,7 +73,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -83,8 +83,6 @@ export interface YourServerSettings {
   accountsByInvitation: boolean;
   /** The workspaces of the people with accounts here kept here too (0697). */
   accountsKeepWorkspaces: boolean;
-  /** Passkeys added by a link mailed (0702). */
-  accountsEmailPasskeys: boolean;
   /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. */
   accountsRecovery: boolean;
   mailFrom: string | null;
@@ -121,7 +119,6 @@ export type YourServerSettingsChange = {
   accountDomains?: string[];
   accountsByInvitation?: boolean;
   accountsKeepWorkspaces?: boolean;
-  accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   devicesFor?: 'members' | 'admins' | 'none';

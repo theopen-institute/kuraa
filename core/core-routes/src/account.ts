@@ -33,7 +33,6 @@ export interface AccountPasskeys {
   /** `waits`: one added by mail that opens nothing until then (0805), for you to remove before if it was not you. */
   passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; waits?: number }[];
   /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
-  emailPasskeys: { mine: boolean; server: boolean };
 }
 
 /** You on this computer, as you stand after. */
@@ -66,7 +65,6 @@ export const ACCOUNT = {
   /** A passkey removed, approved on the server's page. */
   removePasskey: coreRoute({ method: 'POST', path: '/api/person/account/passkeys/remove', body: wire<{ id: string; label: string }>(), reply: PASSKEYS }),
   /** Whether a passcode mailed to you adds a passkey, approved on the server's page. */
-  emailPasskeys: coreRoute({ method: 'POST', path: '/api/person/account/email-passkeys', body: wire<{ on: boolean }>(), reply: PASSKEYS }),
   /** Your identity moved from this device, which keeps it, to an account on the server, by a grant. */
   moveIn: coreRoute({ method: 'POST', path: '/api/person/account/move-in', body: wire<{ server: string; grant: AccountGrant }>(), reply: AFTER }),
   /** Your identity taken back from the server to this device: whether a new recovery key was made, and whether the server kept the account all the same. */

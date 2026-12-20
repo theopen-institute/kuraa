@@ -119,7 +119,7 @@ describe('a passkey added by an address alone (0805)', { timeout: 120_000 }, () 
     const second = await byMail(y);
     expect(second.added.waits).toBeUndefined();
     // A server with no recovery key: one added by mail opens nothing at all (0709), so it has nothing to wait for.
-    const z = accounts({ recoveryKey: null, emailPasskeys: true });
+    const z = accounts({ recoveryKey: null });
     await madeAccount(z);
     const locked = await byMail(z);
     expect(locked.added).toMatchObject({ locked: true });

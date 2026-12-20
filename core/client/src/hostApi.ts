@@ -471,7 +471,6 @@ export class HostApi {
   accountPasskeys() { return this.call(ACCOUNT.passkeys); }
   accountPasskeyLink() { return this.call(ACCOUNT.passkeyLink, { body: {} }); }
   accountRemovePasskey(id: string, label: string) { return this.call(ACCOUNT.removePasskey, { body: { id, label } }); }
-  accountEmailPasskeys(on: boolean) { return this.call(ACCOUNT.emailPasskeys, { body: { on } }); }
   accountMoveOut(grant: AccountGrant) { return this.call(ACCOUNT.moveOut, { body: { grant } }); }
   /** Your new name said by your identity (0578), asking that it is you. */
   sayName() { return this.call(PERSON.sayName); }

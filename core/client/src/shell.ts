@@ -157,7 +157,6 @@ export interface AccountShell {
   /** A passkey removed, approved on the server's page: the passkeys after. */
   removePasskey(id: string, label: string): Promise<AccountPasskeys | string>;
   /** Whether a passcode mailed to you adds a passkey, approved on the server's page: the passkeys after. */
-  emailPasskeys(on: boolean): Promise<AccountPasskeys | string>;
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */

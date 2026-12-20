@@ -62,8 +62,6 @@ async function add() {
     busy.value = false;
   }
 }
-
-const byMail = (on: boolean) => run(() => props.account.emailPasskeys(on));
 </script>
 
 <template>
@@ -77,11 +75,6 @@ const byMail = (on: boolean) => run(() => props.account.emailPasskeys(on));
         </li>
       </ul>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="account-passkey-add" @click="add">{{ T.passkeyAdd }}</button></div>
-      <p v-if="kept.emailPasskeys.server" class="menu-facts" data-testid="account-passkeys-email-server">{{ T.passkeysByMailServer(email) }}</p>
-      <label v-else class="check" :title="T.passkeysByMailAbout">
-        <input type="checkbox" :checked="kept.emailPasskeys.mine" :disabled="busy" data-testid="account-passkeys-email" @change="byMail(($event.target as HTMLInputElement).checked)">
-        {{ T.passkeysByMail(email) }}
-      </label>
     </template>
     <p v-if="said" class="menu-facts" role="status" data-testid="account-passkeys-said">{{ said }}</p>
   </details>

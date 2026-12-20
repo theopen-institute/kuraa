@@ -11,7 +11,7 @@ import type { PersonHere } from '../src/person-scope.js';
 /** Asked of any host: whether there is a person here to show (none: null). */
 const UNGATED = new Set(['GET /api/person']);
 /** Your account's passkeys, behind the gate as the rest of your account (0831): a link that adds one asked of no other host. */
-const PASSKEYS = ['GET /api/person/account/passkeys', 'POST /api/person/account/passkeys/link', 'POST /api/person/account/passkeys/remove', 'POST /api/person/account/email-passkeys'];
+const PASSKEYS = ['GET /api/person/account/passkeys', 'POST /api/person/account/passkeys/link', 'POST /api/person/account/passkeys/remove'];
 
 let server: Server | null = null;
 afterEach(() => server?.close());

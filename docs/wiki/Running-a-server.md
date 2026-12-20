@@ -76,7 +76,7 @@ but a copy of the folder elsewhere would not know.
   Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
   reports <id>` writes one out (what its person said, the app's errors, the device's logs), `off` takes no more. Its
   owner can turn it on and off in the app too (the server's settings, **Collect error logs and crash reports from users**, at once), and send its account
-  people's reports to it (*For people using it*, *Send their reports here*): their *Send to* is then this server unless they
+  people's reports to it (*New accounts*, *Send their error logs and crash reports here*): their *Send to* is then this server unless they
   chose another. Its owner and admins see it among the choices of *Send to*.
 
 ### Reading reports

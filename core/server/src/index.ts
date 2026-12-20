@@ -176,7 +176,7 @@ export interface WebSideOptions {
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** A passcode adds a passkey, for every account (0702). */ emailPasskeys?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a server device stops unused, and its hosts' timings. */
@@ -501,7 +501,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           accountGone: async (person, passkeys) => serverDevicesHere?.accountGone(person, passkeys),
           // An identity moved here whose person has a server device here: its passkeys the account's (0713).
           accountMade: async (person) => void (await serverDevicesHere?.joinPasskeys(person)),
-          file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(a.emailPasskeys ? { emailPasskeys: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
+          file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
         });
         const kept = accounts;
         // TRANSITION(0713, until 0.31): a server device's passkeys from before 0713 joined to its account's; joining as an identity moves here stays

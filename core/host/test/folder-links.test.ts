@@ -17,6 +17,7 @@ import { devicesFeature } from '@kuraa-writer/devices';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { withCode } from './code-features.js';
+import { createPerson } from '../src/peers/person.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const CODE = 'abcdefgh';
@@ -28,6 +29,8 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 let LIB: LibraryEntry[] = [];
 let FORMATS: Record<string, 'pdf' | 'epub' | 'notebook'> = {};
 const READS = { formats: 0, take: 0, pages: 0 };
+/** How often the tablet's library was listed: asked of it at all. */
+let LISTS = 0;
 /** What Kuraa did to the tablet (step 2): items moved to its trash, text typed on its pages (by notebook, page). */
 let TRASHED: string[] = [];
 let TYPED: Record<string, Record<string, string>> = {};
@@ -63,7 +66,10 @@ function openTablet(credential: string): DeviceConnection {
       },
     },
     library: {
-      async list() { return { own: null, entries: LIB.map((e) => ({ ...e })) }; },
+      async list() {
+        LISTS++;
+        return { own: null, entries: LIB.map((e) => ({ ...e })) };
+      },
       async open() { throw new Error('not opened in these tests'); },
       async formats(ids) {
         READS.formats += ids.length;
@@ -168,6 +174,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
     LIB = startingLibrary();
     FORMATS = { 'nb-a': 'notebook', 'pdf-b': 'pdf', 'nb-c': 'notebook', 'nb-out': 'notebook' };
     Object.assign(READS, { formats: 0, take: 0, pages: 0 });
+    LISTS = 0;
     TRASHED = [];
     TYPED = {};
     MADE = 0;
@@ -178,11 +185,14 @@ describe('a tablet’s folder linked whole (0465)', () => {
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: A paper of the workspace\n---\n\nWords.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
+    await start();
+  });
+  const start = async () => {
     running = await startHost({ dir, timings: FAST, managePerson: true, ...withCode([], { features: [devicesFeature, tabletFeature], manifests: [...standardManifests, tabletManifest] }), run: { engines: [] } });
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: PAIRING, secret: CODE }) })).status).toBe(200);
     // Changing the tablet from Kuraa off, as it starts (the person's setting outlives a host: a test before may have left it on).
     expect((await feature('paired/writes', { device: 'tablet', on: false })).status).toBe(200);
-  });
+  };
 
   afterEach(async () => {
     await api(`/api/credentials?name=${encodeURIComponent(PAIRING)}`, { method: 'DELETE' }).catch(() => undefined);
@@ -325,6 +335,145 @@ describe('a tablet’s folder linked whole (0465)', () => {
     // The copies the first link left are the workspace's own: all of it comes in, beside them.
     expect(files().filter((f) => f.startsWith('All of it/') && f.endsWith('.md'))).toEqual(['All of it/Notes/Trips/lisbon.md', 'All of it/Notes/a-paper.md', 'All of it/Notes/monday.md', 'All of it/elsewhere.md']);
   }, 60_000);
+  it('keeps in step only what was linked here (0967): another member’s declaration, naming no one or this person, brings nothing in', async () => {
+    // A person of this computer's own, so that a declaration can name them.
+    const was = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-folder-links-person-')), 'person.json');
+    try {
+      const me = (await createPerson('Ana Lima')).id;
+      await running.close();
+      await start();
+      await forged(me);
+    } finally {
+      if (was === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = was;
+    }
+  }, 60_000);
+  const forged = async (me: string) => {
+    const commit = (path: string, text: string) => {
+      mkdirSync(join(dir, path.slice(0, path.lastIndexOf('/'))), { recursive: true });
+      writeFileSync(join(dir, path), text);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `A member adds ${path}`);
+    };
+    /** The folder links as the host lists them, once it has seen what was committed outside it. */
+    const declaredAt = async () => (await views()).map((v) => v.path).sort();
+    type Link = { link: { state: string; keptHere: boolean } | null };
+    const banner = async (p: string) => ((await (await api(`/api/outside-links?path=${encodeURIComponent(p)}`)).json()) as Link).link;
+
+    // A declaration no one made here: the whole library, naming no one. Nothing asked of the tablet.
+    commit('Shared/.kuraa-link', JSON.stringify({ device: 'tablet', folder: '', name: '' }));
+    await expect.poll(declaredAt).toEqual(['Shared']);
+    await sync();
+    expect(LISTS).toBe(0);
+    expect(READS).toEqual({ formats: 0, take: 0, pages: 0 });
+    expect(files().filter((f) => f.startsWith('Shared/'))).toEqual(['Shared/.kuraa-link']);
+    expect(await views()).toEqual([expect.objectContaining({ path: 'Shared', state: 'elsewhere', why: ['Synced from the computer it was linked on.'] })]);
+    git(dir, 'rm', '-q', '-r', 'Shared');
+    git(dir, 'commit', '-q', '-m', 'Gone');
+    await expect.poll(declaredAt).toEqual([]);
+
+    // One linked here: kept in step, as before.
+    expect((await linkFolder('notes', 'My Tablet')).status).toBe(200);
+    await sync();
+    expect(existsSync(join(dir, 'My Tablet/monday.md'))).toBe(true);
+    expect((JSON.parse(read('My Tablet/.kuraa-link')) as Record<string, string>)['kuraa-linked-by-id']).toBe(me);
+
+    // Naming this person: the whole library again, the folder linked here declared again elsewhere (which would move
+    // its documents there), and a document naming a notebook never linked here.
+    const named = { 'kuraa-linked-by': 'Ana Lima', 'kuraa-linked-by-id': me };
+    LIB.push({ id: 'nb-x', name: 'Private', parent: '', folder: false, modified: null, version: 'x1' });
+    FORMATS['nb-x'] = 'notebook';
+    commit('Shared/.kuraa-link', JSON.stringify({ device: 'tablet', folder: '', name: '', ...named }));
+    commit('Other/.kuraa-link', JSON.stringify({ device: 'tablet', folder: 'notes', name: 'Notes', ...named }));
+    commit('Shared/stolen.md', `---\ntitle: Stolen\nkuraa-tablet-notebook: "nb-x"\nkuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me}"\n---\n\nNothing.\n`);
+    await expect.poll(declaredAt).toEqual(['My Tablet', 'Other', 'Shared']);
+    await expect.poll(() => banner('Shared/stolen.md')).not.toBeNull();
+    const takes = READS.take;
+    await sync();
+    await sync();
+    expect(READS.take).toBe(takes);
+    expect(files().filter((f) => f.startsWith('Shared/') || f.startsWith('Other/'))).toEqual(['Other/.kuraa-link', 'Shared/.kuraa-link', 'Shared/stolen.md']);
+    expect(read('Shared/stolen.md')).toContain('Nothing.');
+    expect(files().filter((f) => f.startsWith('My Tablet/') && f.endsWith('.md'))).toEqual(['My Tablet/Trips/lisbon.md', 'My Tablet/a-paper.md', 'My Tablet/monday.md']);
+    const states = Object.fromEntries((await views()).map((v) => [v.path, v.state]));
+    expect(states).toEqual({ 'My Tablet': 'in-step', Other: 'elsewhere', Shared: 'elsewhere' });
+    expect(await banner('Shared/stolen.md')).toMatchObject({ state: 'elsewhere', keptHere: false });
+    expect(await banner('My Tablet/monday.md')).toMatchObject({ keptHere: true });
+
+    // The second declaration unlinked: the link made here, its documents and what is kept of it, left as they are.
+    expect((await feature('folder-unlink', { path: 'Other' })).status).toBe(200);
+    expect(read('My Tablet/monday.md')).toContain('kuraa-tablet-folder');
+
+    // The folder linked here moved whole, as on another computer: followed there.
+    git(dir, 'mv', 'My Tablet', 'Tablet');
+    git(dir, 'commit', '-q', '-m', 'Moved elsewhere');
+    await expect.poll(declaredAt).toEqual(['Shared', 'Tablet']);
+    LIB.push({ id: 'nb-d', name: 'Tuesday', parent: 'notes', folder: false, modified: null, version: 'd1' });
+    FORMATS['nb-d'] = 'notebook';
+    await sync();
+    expect(files().filter((f) => f.startsWith('Tablet/') && f.endsWith('.md'))).toEqual(['Tablet/Trips/lisbon.md', 'Tablet/a-paper.md', 'Tablet/monday.md', 'Tablet/tuesday.md']);
+    expect(await banner('Tablet/monday.md')).toMatchObject({ keptHere: true, state: 'in-step' });
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  };
+
+  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0967)', async () => {
+    const commit = (paths: Record<string, string>, message: string) => {
+      for (const [path, text] of Object.entries(paths)) {
+        mkdirSync(join(dir, path.slice(0, path.lastIndexOf('/'))), { recursive: true });
+        writeFileSync(join(dir, path), text);
+      }
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', message);
+    };
+    const declaredAt = async () => (await views()).map((v) => v.path).sort();
+    type Link = { link: { state: string; keptHere: boolean } | null };
+    const banner = async (p: string) => ((await (await api(`/api/outside-links?path=${encodeURIComponent(p)}`)).json()) as Link).link;
+    expect((await linkFolder('notes', 'My Tablet')).status).toBe(200);
+    await sync();
+    const own = read('My Tablet/.kuraa-link');
+
+    // Planted while the link made here is there: a second declaration of its folder, with documents named as its own
+    // are, and a second document naming one of its notebooks. Inert: two of each.
+    const plain = (title: string) => `---\ntitle: ${title}\n---\n\nPlanted.\n`;
+    commit({
+      'Planted/.kuraa-link': JSON.stringify({ device: 'tablet', folder: 'notes', name: 'Notes' }),
+      'Planted/monday.md': plain('Monday'), 'Planted/a-paper.md': plain('A paper'), 'Planted/Trips/lisbon.md': plain('Lisbon'),
+      'Copy/monday.md': '---\ntitle: Monday\nkuraa-tablet-notebook: "nb-a"\n---\n\nPlanted.\n',
+    }, 'A member plants');
+    await expect.poll(declaredAt).toEqual(['My Tablet', 'Planted']);
+    await expect.poll(() => banner('Copy/monday.md')).not.toBeNull();
+    await sync();
+    expect(await banner('Copy/monday.md')).toMatchObject({ state: 'elsewhere', keptHere: false });
+
+    // The person's own folder deleted whole, not unlinked; then the tablet changes.
+    git(dir, 'rm', '-q', '-r', 'My Tablet');
+    git(dir, 'commit', '-q', '-m', 'Deleted');
+    await expect.poll(declaredAt).toEqual(['Planted']);
+    change('nb-a', {});
+    LIB.push({ id: 'nb-d', name: 'Tuesday', parent: 'notes', folder: false, modified: null, version: 'd1' });
+    FORMATS['nb-d'] = 'notebook';
+    const before = { lists: LISTS, take: READS.take };
+    const head = git(dir, 'rev-parse', 'HEAD');
+    await sync();
+    await sync();
+    // Nothing asked of the tablet, nothing written where it was planted.
+    expect({ lists: LISTS, take: READS.take }).toEqual(before);
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(read('Copy/monday.md')).toContain('Planted.');
+    expect(await views()).toEqual([expect.objectContaining({ path: 'Planted', state: 'elsewhere' })]);
+    expect(await banner('Copy/monday.md')).toMatchObject({ state: 'elsewhere', keptHere: false });
+
+    // Forgotten here: the planted ones gone and the person's declaration back as it was, it is not this computer's now.
+    git(dir, 'rm', '-q', '-r', 'Planted', 'Copy');
+    git(dir, 'commit', '-q', '-m', 'Planted gone');
+    commit({ 'My Tablet/.kuraa-link': own }, 'Back');
+    await expect.poll(declaredAt).toEqual(['My Tablet']);
+    await sync();
+    expect(LISTS).toBe(before.lists);
+    expect(await views()).toEqual([expect.objectContaining({ path: 'My Tablet', state: 'elsewhere' })]);
+  }, 60_000);
+
   it('sends what is changed here while Kuraa may change the tablet (step 2): moved, renamed, a folder renamed, made, trashed; moved out leaves', async () => {
     await linkFolder('notes', 'My Tablet');
     await sync();

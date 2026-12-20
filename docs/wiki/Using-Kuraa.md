@@ -181,7 +181,8 @@ tablet: a document or folder renamed or moved is renamed or moved there, one del
 document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
 no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
-only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). PDFs and EPUBs dragged from your
+only the computer you linked it on keeps it in step, and the same for a notebook linked alone; your others, and anyone
+else's, leave it to that one ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md), [0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)). PDFs and EPUBs dragged from your
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
 ([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
 folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
@@ -197,7 +198,8 @@ authors and date, with its images kept beside it (Unsplash photos chosen in Ghos
 among them; and the site's details, settings, tags, staff (without their addresses), newsletters, tiers and offers in
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
 when you press **Sync now**, and what you change in those folders is put back; the place's other folders are
-left alone, so a workspace linked whole holds other writing too. Only your Kuraa keeps it in step; **Unlink** leaves the
+left alone, so a workspace linked whole holds other writing too. Only the computer you linked it on keeps it in step
+([0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)); **Unlink** leaves the
 documents as the workspace's own ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
 
 Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,

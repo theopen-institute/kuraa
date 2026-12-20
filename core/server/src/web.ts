@@ -26,7 +26,7 @@ import { createProxyServer } from 'http-proxy-3';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
-import type { ReportInbox } from './reports.js';
+import { ReportRefused, type ReportInbox } from './reports.js';
 import { AccountRefused, MAIL_ALL_AN_HOUR, passkeyWaits, type Account, type Accounts } from './accounts.js';
 import { HeldByNetwork, Paced, networksOf } from './networks.js';
 import type { GivenWorkspaces } from './given.js';
@@ -116,6 +116,12 @@ const MAIL_ASKED = { per: HOUR_MS, each: 10, site: 30 };
 const MAIL_SHARED_AN_HOUR = MAIL_ALL_AN_HOUR * 0.8;
 /** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0968, S-3). */
 const REPORTS_SENT = { per: HOUR_MS, each: 20, site: 60 };
+/**
+ * Reports being received at once (0968, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
+ * refused at once. A device sends its reports one at a time; each is written to the disk as it comes, so these bound open
+ * files and connections, not memory.
+ */
+const REPORTS_COMING = { each: 2, all: 8 };
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
 function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
@@ -223,6 +229,8 @@ export class Web {
   private mailAskedAll: number[] = [];
   /** Reports sent (0936), this last hour, from each network (REPORTS_SENT). */
   private readonly reportsSent = new Paced(REPORTS_SENT);
+  /** Reports being received now (REPORTS_COMING), by network. */
+  private readonly reportsComing = new Map<string, number>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -657,17 +665,31 @@ export class Web {
         const key = await this.o.reports?.key();
         if (!key) return send(res, 404, { error: 'This server takes no reports' });
         if (url.pathname === '/reports/key') return send(res, 200, { key });
-        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
-        let sealed: Buffer;
-        try {
-          sealed = await readBytes(req, REPORT_MOST);
-        } catch (e) {
-          return send(res, e instanceof HttpError ? e.status : 400, { error: (e as Error).message });
+        // Refused before anything is counted or read where too many come at once (0968, S-2), or it says it is too large.
+        const site = networksOf(this.clientOf(req)).site;
+        const coming = [...this.reportsComing.values()].reduce((n, c) => n + c, 0);
+        if (coming >= REPORTS_COMING.all || (this.reportsComing.get(site) ?? 0) >= REPORTS_COMING.each) {
+          res.setHeader('retry-after', '60');
+          return send(res, 503, { error: 'Too many reports coming at once: try again later' });
         }
-        if (sealed.length < 1200) return send(res, 400, { error: 'Not a report' });
-        const id = await this.o.reports!.keep(sealed);
-        this.o.log?.(`reports: one kept (${id}, ${Math.ceil(sealed.length / 1024)} KiB)`);
-        return send(res, 201, { id });
+        if (Number(req.headers['content-length'] ?? 0) > REPORT_MOST) return send(res, 413, { error: 'Too large' });
+        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
+        this.reportsComing.set(site, (this.reportsComing.get(site) ?? 0) + 1);
+        try {
+          // Written to the inbox's folder as it comes, never held whole here.
+          const id = await this.o.reports!.keepFrom(req, REPORT_MOST);
+          this.o.log?.(`reports: one kept (${id})`);
+          return send(res, 201, { id });
+        } catch (e) {
+          if (e instanceof ReportRefused) return send(res, e.status, { error: e.message });
+          // The body ended before it was whole (its sender gone): nothing to answer.
+          if (req.destroyed || !req.complete) return void res.destroy();
+          throw e;
+        } finally {
+          const left = (this.reportsComing.get(site) ?? 1) - 1;
+          if (left > 0) this.reportsComing.set(site, left);
+          else this.reportsComing.delete(site);
+        }
       },
     },
     {
@@ -1288,19 +1310,6 @@ async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promis
   } finally {
     clearInterval(beat);
   }
-}
-
-/** A body's bytes, of at most `max`: refused (413) before any is read where it says it is more, else as it comes. */
-async function readBytes(req: IncomingMessage, max: number): Promise<Buffer> {
-  if (Number(req.headers['content-length'] ?? 0) > max) throw new HttpError(413, 'Too large');
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const c of req) {
-    size += (c as Buffer).length;
-    if (size > max) throw new HttpError(413, 'Too large');
-    chunks.push(c as Buffer);
-  }
-  return Buffer.concat(chunks);
 }
 
 /** A JSON body (the host's readJson, 0831 R4), of at most 256 KiB: `{}` for none, refused as this page refuses. */

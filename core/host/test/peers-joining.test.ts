@@ -8,7 +8,8 @@ import type { PeerNode } from '../src/peers/node.js';
 import { PeerLink } from '../src/peers/link.js';
 import { digestOf } from '../src/peers/gossip.js';
 import type { JoinProgress } from '../src/peers/join.js';
-import { ADA, BO, NOTES, SLOW, api, connect, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, repo, start, testnet, until } from './peers-setup.js';
+import { ADA, BO, NOTES, SLOW, api, connect, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, personFor, repo, start, testnet, until } from './peers-setup.js';
+import { decodeLink } from '../src/peers/invite.js';
 
 describe('joining, and staying connected', () => {
   it('go on with the connection the join made: the device that let it in sees it once, and it is online at once', async () => {
@@ -348,6 +349,140 @@ describe('a shared room and a third device', () => {
     await until(() => want(file(dirA)) && file(dirA) === file(dirB) && file(dirB) === file(dirC) && head(dirA) === head(dirB) && head(dirB) === head(dirC), 25_000, 'all three the same');
     expect(file(dirA).match(/many/g)).toHaveLength(1);
   });
+});
+
+// 0966 (PA-2): a device's first history was taken from a member's device as it came. A join judged a server's copy
+// only, and a copy waiting for its history (0846) took any member's unjudged: a person who may change little could so
+// hand it files they may not change. Each judged now from the tip of the link it joined by.
+describe('a first history from a member, judged from the link’s tip (0966)', () => {
+  /**
+   * Ada's device and Bo's: Bo an admin, who may let people in, but not change the notes (only Ada may); Ada's then
+   * closed. Unsealed (0914): the history comes only as Bo's device has it plain, not from Ada's sealed log too, which
+   * Bo's device carries.
+   */
+  const UNSEALED = { net: { unsealed: true } };
+  async function boAlone(sealed = false): Promise<{ b: RunningHost; dirB: string }> {
+    const { a, b, dirA, dirB } = sealed ? await pair() : await pair(UNSEALED, UNSEALED);
+    await a.host.peers!.setRole((await personFor(dirB)).id, 'admin');
+    await a.host.peers!.setRule('notes.md', [(await personFor(dirA)).id]);
+    const ready = async () => (await b.host.peers!.people()).admin && ((await (await api(b, '/api/access?path=notes.md')).json()) as { canWrite: boolean }).canWrite === false;
+    await until(ready, 20_000, 'Bo an admin who may not change the notes');
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    return { b, dirB };
+  }
+  /** A commit on Bo's branch by plain git: unsigned, so his device's, so his. Its id. */
+  const commitOnBo = (dirB: string, path: string, text: string, message: string) => {
+    writeFileSync(join(dirB, path), text);
+    git(dirB, 'add', '-A');
+    git(dirB, 'commit', '-q', '-m', message);
+    return head(dirB);
+  };
+  /** Joined by the link, into a new folder, with Bo's device the only one online. */
+  async function joinBy(link: string): Promise<string> {
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-cee-'));
+    dirs.push(parent);
+    const dir = join(parent, 'notes');
+    await joinWorkspace({ dir, invitation: link, name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 30_000 * SLOW });
+    git(dir, 'config', 'user.name', 'Cy');
+    git(dir, 'config', 'user.email', 'cy@example.org');
+    return dir;
+  }
+  const hasHead = (dir: string) => {
+    try {
+      git(dir, 'rev-parse', '--verify', '-q', 'HEAD');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const holds = (dir: string, c: string) => {
+    try {
+      git(dir, 'merge-base', '--is-ancestor', c, 'HEAD');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Its host going on, synced with Bo's device until it has fetched what Bo's has (what it then brings in, or not). */
+  async function goOn(dir: string, sealed = false): Promise<RunningHost> {
+    const c = await start(dir, sealed ? {} : UNSEALED);
+    await until(async () => {
+      await c.host.syncNow();
+      return git(dir, 'for-each-ref', 'refs/remotes/') !== '';
+    }, 30_000 * SLOW, 'Bo’s branches fetched');
+    await c.host.syncNow();
+    return c;
+  }
+
+  it('a member’s copy after the tip holding a change its maker may not make is not taken at the join, nor brought in after', async () => {
+    const { b, dirB } = await boAlone();
+    const link = await b.host.peers!.inviteLink({ hours: 1, once: true });
+    expect(decodeLink(link).tip).toBe(head(dirB));
+    commitOnBo(dirB, 'notes.md', `${NOTES}\nBo’s, not his to write.\n`, 'Bo changes the notes');
+    const dirC = await joinBy(link);
+    // Not taken: nothing of it kept, and the copy waits for its history (0846).
+    expect(git(dirC, 'for-each-ref', 'refs/remotes/')).toBe('');
+    expect(hasHead(dirC)).toBe(false);
+    // Its host goes on: what Bo's device offers, judged from the link's tip, is not brought in either.
+    await goOn(dirC);
+    expect(hasHead(dirC)).toBe(false);
+    expect(existsSync(join(dirC, 'notes.md'))).toBe(false);
+  }, 240_000 * SLOW);
+
+  it('in a sealed workspace, the same copy is not taken at the join, and the history comes without Bo’s change', async () => {
+    const { b, dirB } = await boAlone(true);
+    const link = await b.host.peers!.inviteLink({ hours: 1, once: true });
+    const tip = head(dirB);
+    expect(decodeLink(link).tip).toBe(tip);
+    commitOnBo(dirB, 'notes.md', `${NOTES}\nBo’s, not his to write.\n`, 'Bo changes the notes');
+    const dirC = await joinBy(link);
+    expect(git(dirC, 'for-each-ref', 'refs/remotes/')).toBe('');
+    expect(hasHead(dirC)).toBe(false);
+    // Its history comes, from Ada's sealed log that Bo's device carries, and Bo's: the notes as Ada's are.
+    const c = await start(dirC);
+    await until(async () => {
+      await c.host.syncNow();
+      return hasHead(dirC) && holds(dirC, tip) && git(dirC, 'for-each-ref', 'refs/remotes/') !== '';
+    }, 30_000 * SLOW, 'the workspace’s history come');
+    await c.host.syncNow();
+    expect(file(dirC)).toBe(NOTES);
+  }, 240_000 * SLOW);
+
+  it('a member’s clean copy after the tip is taken at the join', async () => {
+    const { b, dirB } = await boAlone();
+    const link = await b.host.peers!.inviteLink({ hours: 1, once: true });
+    const after = commitOnBo(dirB, 'bo.md', '# Bo\n', 'Bo adds his own');
+    const dirC = await joinBy(link);
+    expect(holds(dirC, after)).toBe(true);
+    expect(readFileSync(join(dirC, 'bo.md'), 'utf8')).toBe('# Bo\n');
+    expect(file(dirC)).toBe(NOTES);
+  }, 240_000 * SLOW);
+
+  it('a member’s history that does not hold the tip is not taken at the join, nor brought in after, until it holds it; then it comes in', async () => {
+    const { b, dirB } = await boAlone();
+    const before = head(dirB);
+    const tip = commitOnBo(dirB, 'bo.md', '# Bo\n', 'Bo adds his own');
+    const link = await b.host.peers!.inviteLink({ hours: 1, once: true });
+    expect(decodeLink(link).tip).toBe(tip);
+    // Bo's device back before it: its history no longer holds what the link's maker had.
+    git(dirB, 'reset', '-q', '--hard', before);
+    const dirC = await joinBy(link);
+    expect(git(dirC, 'for-each-ref', 'refs/remotes/')).toBe('');
+    expect(hasHead(dirC)).toBe(false);
+    // Its host goes on: Bo's history, without the tip, not brought in.
+    const c = await goOn(dirC);
+    expect(hasHead(dirC)).toBe(false);
+    // Bo's device at the tip again: its history holds it, and comes in.
+    git(dirB, 'reset', '-q', '--hard', tip);
+    await until(async () => {
+      await b.host.syncNow();
+      await c.host.syncNow();
+      return hasHead(dirC) && holds(dirC, tip);
+    }, 30_000 * SLOW, 'the history holding the tip brought in');
+    expect(readFileSync(join(dirC, 'bo.md'), 'utf8')).toBe('# Bo\n');
+    expect(file(dirC)).toBe(NOTES);
+  }, 240_000 * SLOW);
 });
 
 // A room kept warm on one device while the other goes on (0075): sessions.test.ts (0077).

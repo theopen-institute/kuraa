@@ -6,6 +6,7 @@
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
 import type { AccountAct } from '@kuraa-writer/kernel/account';
+import { KURAA_LATEST_RELEASE, KURAA_SOURCE } from '@kuraa-writer/kernel/source';
 import { prfOf, prfOfMade, withPrf } from './prf.js';
 import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
@@ -33,6 +34,9 @@ const show = (...children: Child[]) => {
   root.querySelector<HTMLElement>('input, textarea, button.primary')?.focus();
 };
 const errorLine = () => el('p', { className: 'error', role: 'alert' });
+
+// Beneath every screen of this page (0707, 0963): where the source of the Kuraa this server runs is.
+document.body.append(el('footer', {}, el('a', { href: KURAA_SOURCE, textContent: 'Kuraa’s source code', target: '_blank', rel: 'noopener', dataset: { testid: 'kuraa-source' } })));
 
 /**
  * A JSON request to this server's sign-in API: the answer, or why not (its words; `confirm`, where the server asks
@@ -578,7 +582,7 @@ function makeAccount(): void {
  */
 function invited(name: string, byLink = true): void {
   const open = el('a', { href: `kuraa://settings?section=you&open=sign-in&server=${encodeURIComponent(location.origin)}`, className: 'button primary', textContent: 'Open Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });
-  const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', className: 'button', textContent: 'Get Kuraa', target: '_blank', rel: 'noopener', dataset: { testid: 'auth-get-kuraa' } });
+  const get = el('a', { href: KURAA_LATEST_RELEASE, className: 'button', textContent: 'Get Kuraa', target: '_blank', rel: 'noopener', dataset: { testid: 'auth-get-kuraa' } });
   show(
     el('h1', { textContent: name ? `Welcome, ${name}` : 'Your account is made' }),
     el('ol', {},

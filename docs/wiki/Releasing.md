@@ -141,7 +141,7 @@ the same). The workflow *Component* builds it there, puts its zip on GitHub Page
 (`https://theopen-institute.github.io/kuraa/components/`) and the next catalogue beside it, signed. Each week it signs
 the catalogue again, so that it does not lapse; a version is withdrawn with
 `gh workflow run component.yml -f withdraw="<id> <version>"`. The app's next release carries the new version anyway.
-A desktop app reads the catalogue once a day, downloads the newer version in the background, and runs it from its next
+A desktop app reads the catalogue once a day (unless **Look for updates automatically** is off there, 0963), downloads the newer version in the background, and runs it from its next
 start (Your components' *Restart* starts it at once); a version that cannot be loaded there, or whose host stops within
 its first minute, goes back to the one before on that computer, and its page in Settings › Components says so.
 `pnpm component-release <id> --dry` builds its zip here, and says its entry, without releasing it.

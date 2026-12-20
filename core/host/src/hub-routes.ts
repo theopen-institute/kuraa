@@ -104,7 +104,7 @@ export interface HubServed {
  */
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
-  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
   /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
@@ -388,6 +388,9 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.pastVersions, 'owner', async ({ parts }) => parts.device.pastVersions()),
   served(HUB_DEVICE.setPastVersions, 'owner', async ({ parts, body: read }) => parts.device.setPastVersions(await read(z.unknown()))),
   served(HUB_DEVICE.letGoOpened, 'owner', async ({ parts, body: read }) => parts.device.letGoOpened(await read(z.unknown()))),
+  // Whether it looks for updates on its own (0963): the owner's, as the app and its components are.
+  served(HUB_DEVICE.updateLooks, 'owner', async ({ parts }) => parts.device.updateLooks()),
+  served(HUB_DEVICE.setUpdateLooks, 'owner', async ({ parts, body: read }) => parts.device.setUpdateLooks(await read(z.unknown()))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
   served(HUB_DEVICE.features, 'token', async ({ parts }) => ({ features: parts.device.scopedFeatures() })),
   served(HUB_DEVICE.deviceFeatures, 'token', async ({ parts, res }) => {

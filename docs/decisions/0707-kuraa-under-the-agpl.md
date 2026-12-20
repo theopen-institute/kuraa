@@ -47,6 +47,6 @@ contributing clause, also the app store distribution allowance"*. The copyright 
 
 - **Source offered from the app.** Section 13 asks it of a *changed* Kuraa run for others; Kuraa's own servers need
   not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would say it
-  plainly to anyone using one.
+  plainly to anyone using one. *Done in [0963](0963-looking-for-updates-turned-off-and-the-source-linked.md).*
 - **Windows signing** by SignPath Foundation's free programme for open-source projects, which this licence makes
   Kuraa eligible for (0140's open item).

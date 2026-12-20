@@ -103,6 +103,13 @@ export interface Settings {
    * changed at once, nothing opened again.
    */
   pastVersions?: 'kept' | 'fetched';
+  /**
+   * Whether this device looks for updates on its own (0963): the app for a newer release of itself (the desktop app's
+   * updater, 0051), the hub for Kuraa's catalogue of components (0944) and the repositories of components added from
+   * one (0925). Unset, it does. Off, each is looked for only when its person asks. Kept as `saveBattery` is (PUT
+   * /hub/api/update-looks): changed at once, nothing opened again.
+   */
+  lookForUpdates?: boolean;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -223,6 +230,7 @@ function settingsSchema(strict: boolean) {
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
     pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
+    lookForUpdates: field(z.boolean().optional(), undefined),
   }));
 }
 const STRICT = settingsSchema(true);

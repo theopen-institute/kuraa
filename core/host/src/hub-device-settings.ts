@@ -1,5 +1,6 @@
-// A device's own settings as its hub keeps them (hub.ts): its name (0332), what it saves (0389), and its features and
-// slots switched here (0417 §7, §10), with whether a feature's contributions to what runs code are read here (0427 §6).
+// A device's own settings as its hub keeps them (hub.ts): its name (0332), what it saves (0389), whether it looks for
+// updates on its own (0963), and its features and slots switched here (0417 §7, §10), with whether a feature's
+// contributions to what runs code are read here (0427 §6).
 // Each kept at once in the hub's settings, in the list's turn; none where the hub keeps no settings of its own.
 import { z } from 'zod';
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
@@ -26,9 +27,17 @@ export interface PastVersions {
   workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
 
+/** Looking for updates on this device (0963), as Settings › Host shows it. */
+export interface UpdateLooks {
+  /** It looks on its own; off, only when its person asks. */
+  on: boolean;
+  /** This hub reads Kuraa's catalogue of components (0944): there is something here to look for, besides an app's own release. */
+  components: boolean;
+}
+
 /** What a device's settings are given of the hub that keeps them. */
 export interface DeviceSettingsPort {
-  readonly o: Pick<HubOptions, 'hosts' | 'settings'>;
+  readonly o: Pick<HubOptions, 'hosts' | 'settings' | 'componentsDir' | 'withoutComponents'>;
   /** The hub's turn: adding, removing and saving its settings, one at a time. */
   readonly serial: SerialQueue;
   /** The workspaces' hosts open now, by id: each told the device's new name. */
@@ -140,6 +149,27 @@ export class DeviceSettings {
     await this.p.serial(() => store.save({ ...store.saved, ...parsed.data }));
     this.p.budget.setChoices(this.saveChoices(), this);
     return this.saveChoices();
+  }
+
+  /** Whether this device looks for updates on its own (0963): it does, unless its person turned that off. */
+  looksForUpdates(): boolean {
+    return this.p.o.settings?.current.lookForUpdates !== false;
+  }
+
+  /** Looking for updates as Settings shows it (0963): on or off, and whether this hub has components to look for. */
+  updateLooks(): UpdateLooks {
+    if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    return { on: this.looksForUpdates(), components: !!this.p.o.componentsDir && !this.p.o.withoutComponents };
+  }
+
+  /** Looking for updates turned on or off (0963): kept at once, nothing opened again. */
+  async setUpdateLooks(given: unknown): Promise<UpdateLooks> {
+    if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    const parsed = z.object({ on: z.boolean() }, { error: 'Whether this device looks for updates (on)' }).safeParse(given);
+    if (!parsed.success) throw new HttpError(400, 'Looking for updates is on or off (on: true or false).');
+    const store = this.p.o.settings;
+    await this.p.serial(() => store.save({ ...store.saved, lookForUpdates: parsed.data.on }));
+    return this.updateLooks();
   }
 
   /**

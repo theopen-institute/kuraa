@@ -21,6 +21,10 @@
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
+//   looks      whether the app looks for updates on its own (0963): { on }, off where anyone signed in here turned it
+//              off in Settings (each person's hub keeps their own choice; the app is everyone's, so one is enough)
+//   lookNow    the person asked for updates (Check for Updates…): each hub reads Kuraa's catalogue of components now
+//              (0944), whether or not it looks on its own (unanswered)
 //   memory     memory short on the device (0401: a Mac's memory-pressure source), { level: 'low' | 'critical' }:
 //              what can be made again let go of (unanswered)
 //   notice     the person told something while Kuraa is not in front (0391: an update ready), where they want it
@@ -378,6 +382,20 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     return null;
   },
   budget: async () => budget.budget(),
+  // Whether the app looks for updates on its own (0963): not where anyone signed in here turned that off; no hub
+  // running, as the app's own preferences say.
+  looks: async () => {
+    await device.whenRunning();
+    const hubs = [device.current, ...device.alongside.values()].flatMap((h) => (h ? [h.hub] : []));
+    return { on: hubs.length ? hubs.every((h) => h.device.looksForUpdates()) : settings.current.lookForUpdates !== false };
+  },
+  // Check for Updates…: the components' catalogue read now too (0944), asked for, so even where looking is off.
+  lookNow: async () => {
+    for (const h of [device.current, ...device.alongside.values()]) {
+      void h?.hub.components.readCatalogue(true).catch((e: Error) => console.log(`[desktop] the catalogue, asked for: ${e.message}`));
+    }
+    return null;
+  },
   memory: async (r) => {
     memory.short(r.level);
     return null;

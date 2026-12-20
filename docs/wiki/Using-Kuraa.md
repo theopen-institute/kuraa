@@ -42,6 +42,10 @@ with them, committing pending edits first, at the same address and access code, 
 A flag given at start wins over its setting, and the window says so. The desktop app keeps them in
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
+**Look for updates automatically**, on unless turned off, where something on the device looks (the desktop app for a
+newer release of itself, a host with a Components folder for newer components): off, Kuraa asks GitHub for neither
+until you ask ([0963](../decisions/0963-looking-for-updates-turned-off-and-the-source-linked.md);
+[The desktop app](Desktop-app.md#updates)). Kept as it is changed, nothing reopened.
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
 many files), its history (with how many versions, and the encrypted copy of it kept for the other devices) and Kuraa's
 records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
@@ -66,6 +70,10 @@ alone says which devices keep the whole history, and warns when none is known to
 when one answered wrongly for what it holds, and what could not be fetched back
 ([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md),
 [0771](../decisions/0771-one-whole-copy-not-warned-of.md), [0773](../decisions/0773-no-whole-copy-warned-of-only-where-relied-on.md)).
+
+**Acknowledgments**, last in the list, names the open-source projects Kuraa is built on
+([0267](../decisions/0267-acknowledgments-in-settings.md)) and, above them, Kuraa's own licence with a link to its
+**Source code** ([0963](../decisions/0963-looking-for-updates-turned-off-and-the-source-linked.md)).
 
 ## Writing
 

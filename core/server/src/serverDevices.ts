@@ -31,7 +31,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type HubQueries, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
-import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
+import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
 import { defaultDeviceMemory } from './settings.js';
@@ -122,22 +122,16 @@ export interface ServerDevicesOptions {
   /** The web client, served by each server device's hub. */
   staticDir?: string;
   /** This server as a server device's person's Your servers shows it (0539): its name and key, and what it counts them as. */
-  here?: (person: string) => DeviceServer | null;
+  here?: (person: string) => DeviceServer | null | Promise<DeviceServer | null>;
+  /**
+   * Whether this person may use their server device (0950): its owner's word on who may use it as a device, and anyone
+   * with an account here. None: anyone may.
+   */
+  mayUse?: (person: string) => Promise<boolean>;
   /** What the server is called, in server devices' device names (`On <name>`). */
   name: string;
   /** How server devices reach the network: as the server does (its DHT nodes, relays), on no local network. */
   peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
-  /**
-   * Whether each server device keeps its person's backups (0382; the server's `--no-device-backups` turns it off): as a computer of
-   * theirs does, with tokens they give it, kept in the server device's folder, to https addresses on the internet alone.
-   */
-  backups?: boolean;
-  /**
-   * Whether each server device keeps its person's credentials (0385, 0427 §5; the server's `--no-device-credentials` turns it
-   * off): a reMarkable paired in the server device as on a computer of theirs, and each feature's credential that says `serverDevice:
-   * true`, kept in the server device's folder, which the server can read. Off, a server device has no devices at all.
-   */
-  credentials?: boolean;
   /** Where a person's passkeys are kept, where not in their server device's folder (0713: an account's), or null. */
   passkeysOf?: (person: string) => Promise<PasskeyStore | null>;
   /**
@@ -941,6 +935,11 @@ export class ServerDevices {
 
   // The server device's hub -----------------------------------------------------------
 
+  /** Whether this person may use their server device here (0950); said wrong, not. */
+  async mayUse(person: string): Promise<boolean> {
+    return this.o.mayUse ? this.o.mayUse(person).catch(() => false) : true;
+  }
+
   /**
    * A server device's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. `vault`:
    * what opens its keys (0709: a session's cookie, `sessionVault`), asked for only where it is to start.
@@ -1022,6 +1021,7 @@ export class ServerDevices {
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
     const e = this.get(id);
     if (!e) throw new Error('No such server device');
+    if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
     const dir = this.dir(id);
     const sealed = await readServerDeviceVault(dir);
     if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Sign in again with a passkey to open your keys here');
@@ -1029,8 +1029,6 @@ export class ServerDevices {
       id, dir, person: e.person, name: e.name, server: this.o.name,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       peers: this.o.peers,
-      backups: !!this.o.backups,
-      credentials: !!this.o.credentials,
       ...(this.o.runCode ? { runCode: this.o.runCode } : {}),
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       vault: sealed ? vault : null,

@@ -650,7 +650,7 @@ export function autoUpdate(o: {
 // Said in the app, and taken from it -------------------------------------------------
 
 /**
- * A server's releases as its owner and admins see them in the app (0950), whether or not it updates itself: the latest
+ * A server's releases as its owner and admins see them in the app (0951), whether or not it updates itself: the latest
  * looked for a minute after starting and every six hours, said where it is newer than the one it runs and one it would
  * take (not one that did not start here, nor one already put in place); and the latest put in place when its owner asks,
  * for the app to restart it to. Null where it is not installed, or built without a place to look.

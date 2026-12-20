@@ -35,7 +35,7 @@ export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from
 export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 /** How long one exchange may take once asked. */
 const EXCHANGE_MS = 20_000;
-/** How long an update is given to download and be put in place before its answer (0950): the connection held so long. */
+/** How long an update is given to download and be put in place before its answer (0951): the connection held so long. */
 export const UPDATE_HELD_MS = 5 * 60_000;
 /** The longest a server holds an answer to `given` for a change (0698): its connection kept that much longer. */
 export const GIVEN_HELD_MOST_MS = 20 * 60_000;
@@ -109,7 +109,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -141,8 +141,11 @@ export interface ServerSettingsShown {
   accountsRecovery: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
-  deviceBackups: boolean;
-  deviceCredentials: boolean;
+  /**
+   * Who may use it as one of their devices, from a browser (0950), besides people with accounts: anyone in a workspace it
+   * holds, its owner and admins alone, or no one. None from a server before 0950.
+   */
+  devicesFor?: 'members' | 'admins' | 'none';
   /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
@@ -172,8 +175,7 @@ export interface ServerSettingsChange {
   accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
-  deviceBackups?: boolean;
-  deviceCredentials?: boolean;
+  devicesFor?: 'members' | 'admins' | 'none';
   deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
@@ -221,11 +223,11 @@ export interface ServerAbout {
   /** Its disk: free and in all, in bytes; null where the system does not say. */
   disk: { free: number; total: number } | null;
   workspaces: ServerWorkspaceShown[];
-  /** The latest release, where it is newer than the one it runs and could be taken (0950); none from a server before. */
+  /** The latest release, where it is newer than the one it runs and could be taken (0951); none from a server before. */
   newer?: string | null;
-  /** A release put in place and not yet run (0950): it runs once the server restarts. */
+  /** A release put in place and not yet run (0951): it runs once the server restarts. */
   placed?: string | null;
-  /** Its owner may update it from the app (0950): installed as a release, with the release key to check one by. */
+  /** Its owner may update it from the app (0951): installed as a release, with the release key to check one by. */
   canUpdate?: boolean;
 }
 
@@ -279,7 +281,7 @@ export type AddRequest =
   | { t: 'set-settings'; change: ServerSettingsChange; as?: AsIdentity }
   | { t: 'test-mail'; to: string; as?: AsIdentity }
   | { t: 'restart'; as?: AsIdentity }
-  // The latest release put in place, and restarted to where a service starts it again (0950): its owner's.
+  // The latest release put in place, and restarted to where a service starts it again (0951): its owner's.
   | { t: 'update'; as?: AsIdentity }
   | { t: 'about'; as?: AsIdentity }
   | { t: 'leave'; workspace: string; as?: AsIdentity }
@@ -325,11 +327,11 @@ export interface Named {
 type Answered =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
-  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** A newer release it could take (0950). */ newer?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
+  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** A newer release it could take (0951). */ newer?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
   | { t: 'words'; code: string; expires: number }
   | { t: 'settings'; settings: ServerSettingsShown }
   | { t: 'about'; about: ServerAbout }
-  /** Updated (0950): the release put in place (null: it runs the latest), and whether it restarts to it now. */
+  /** Updated (0951): the release put in place (null: it runs the latest), and whether it restarts to it now. */
   | { t: 'updated'; version: string | null; restarting: boolean }
   | { t: 'accounts'; accounts: ServerAccountsShown }
   | { t: 'invited'; invitation: ServerInvitationShown }
@@ -515,7 +517,7 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
       let a: AddAnswer;
       const r = requestOf(m);
       // An answer held for a change (0698): the connection kept as long as it may be held.
-      // And one for an update (0950), as long as its download may take.
+      // And one for an update (0951), as long as its download may take.
       if ((r?.t === 'given' && r.wait) || r?.t === 'update') {
         clearTimeout(giveUp);
         giveUp = setTimeout(() => socket.destroy(), (r.t === 'given' ? r.wait! : UPDATE_HELD_MS) + EXCHANGE_MS);

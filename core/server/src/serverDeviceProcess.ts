@@ -18,7 +18,8 @@
 //                                     its copy sealed; then it exits: { devices }
 //   device → server   started         { url, token }: where its hub listens, and its access code
 //                     failed          why it did not start
-//                     here            this server as its person's Your servers shows it (0539), asked as shown
+//                     here            this server as its person's Your servers shows it (0539), asked as shown, with
+//                                     what its owner sets for the people using it (0699, 0950)
 //                     log             a line for the server's log
 import { fork, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -53,8 +54,6 @@ export interface ServerDeviceStart {
   server: string;
   staticDir?: string;
   peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
-  backups: boolean;
-  credentials: boolean;
   runCode?: RunCode;
   timings?: Record<string, number>;
   /** Its vault key (0709), where its keys are sealed: what opens its sealed store and its copy. None: one from before 0709. */
@@ -121,7 +120,7 @@ export interface ServerDeviceProcessOptions {
   /** Its JavaScript's memory, in MiB (`--max-old-space-size`). */
   memoryMb: number;
   /** This server as its person's Your servers shows it (0539). */
-  here: () => DeviceServer | null;
+  here: () => DeviceServer | null | Promise<DeviceServer | null>;
   /** Its hub's log, and what the server's own log says of it. */
   log: (m: string) => void;
   said: (m: string) => void;
@@ -215,13 +214,15 @@ export class ServerDeviceProcess {
       return;
     }
     if (m.t === 'call' && m.op === 'here') {
-      let value: DeviceServer | null;
-      try {
-        value = this.o.here();
-      } catch {
-        value = null;
-      }
-      this.send({ t: 'answer', id: m.id, value });
+      void (async () => {
+        let value: DeviceServer | null;
+        try {
+          value = await this.o.here();
+        } catch {
+          value = null;
+        }
+        this.send({ t: 'answer', id: m.id, value });
+      })();
     }
   }
 
@@ -502,10 +503,11 @@ class DeviceSide {
       port: 0,
       owner: false,
       create: false,
-      // Its person's backups (0382): their tokens in the server device's own folder, beside its keys.
-      ...(s.backups ? { deviceBackups: { credentials: join(dir, 'credentials') } } : {}),
-      // Its person's devices (0385): their pairings, and what the Devices feature keeps for them, in the same folder.
-      ...(s.credentials ? { deviceCredentials: { folder: join(dir, 'credentials') } } : {}),
+      // Its person's backups (0382): their tokens in the server device's own folder, beside its keys. Its person's devices
+      // (0385): their pairings, and what the Devices feature keeps for them, in the same folder. Each component on or off
+      // as its person and the server's owner set it (0699, 0950), no longer by a switch of the server's.
+      deviceBackups: { credentials: join(dir, 'credentials') },
+      deviceCredentials: { folder: join(dir, 'credentials') },
       deviceName: `On ${s.server}`,
       ...(s.staticDir ? { staticDir: s.staticDir } : {}),
       deviceKeyFor: (workspace) => {
@@ -514,14 +516,14 @@ class DeviceSide {
       },
       // Formats and features to read with, and what renders (0427 §6: the features that run code, their engines on
       // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
-      // credentials (0385: a tablet's pairing, 0427 §4). The personal backup where server devices keep one (0382) is the core's
-      // since 0422, on with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
+      // credentials (0385: a tablet's pairing, 0427 §4), each on as its person and the server's owner set it (0950). The
+      // personal backup (0382) is the core's since 0422, with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
       hosts: {
         // Kuraa's formats (0634: the host has none of its own), their services and manifests.
         types: standardTypes,
         formatServices: standardFormatServices,
-        features: [...standardFeatures, ...codeFeatures, ...(s.credentials ? deviceKinds : [])],
-        manifests: [...standardManifests, ...codeManifests, ...(s.credentials ? deviceKindManifests : []), ...standardFormatManifests],
+        features: [...standardFeatures, ...codeFeatures, ...deviceKinds],
+        manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests, ...standardFormatManifests],
         languages: standardLanguages,
         ...(s.timings ? { timings: s.timings } : {}),
         // Its person's code, where the server runs code (0073, step 4b): with its engines, sandboxed as it is, for their

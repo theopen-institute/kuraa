@@ -1,4 +1,4 @@
-// A newer release of a server of yours (0950), said on its row and in its view; its owner updates it from there, and
+// A newer release of a server of yours (0951), said on its row and in its view; its owner updates it from there, and
 // restarts it at any time. The hub's servers answered here: the server's own side is core/server's test.
 import { expect, test, type Route } from '@playwright/test';
 import { E2E } from './env.js';
@@ -7,7 +7,7 @@ import { openYourSettings } from './sidebar.js';
 const KEY = 'c'.repeat(64);
 const ME = { id: 'a'.repeat(64), name: 'Ada Lovelace' };
 
-test('a newer server release said on its row and in its view; updated by its owner, it runs it once back (0950)', async ({ page }) => {
+test('a newer server release said on its row and in its view; updated by its owner, it runs it once back (0951)', async ({ page }) => {
   let updated = false;
   let release: () => void = () => undefined;
   const asked = new Promise<void>((r) => (release = r));

@@ -24,7 +24,7 @@ import { checkLine, checkName, readServerLine, type ServerLine } from './peers/s
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
-import { setsOf, type SetForYou } from './serverSets.js';
+import { setsOf, setsOnServerDevice, type SetForYou } from './serverSets.js';
 import { reportsOrigin } from './reports.js';
 import type { SigningKey } from './signer.js';
 
@@ -116,14 +116,14 @@ export interface ServerStatusShown {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say, or never said it to you). */
   release?: string;
-  /** A newer release it could take, as it last said (0950). */
+  /** A newer release it could take, as it last said (0951). */
   newer?: string;
   /** Where it takes reports (0936), as it last said: its web side; none where it takes none. */
   reports?: string;
 }
 
 /**
- * How long a server is given to download and put a release in place (0950), answering an update: as long as it holds the
+ * How long a server is given to download and put a release in place (0951), answering an update: as long as it holds the
  * connection for it (serverAdd.ts's UPDATE_HELD_MS), and a moment to answer.
  */
 const UPDATE_MS = 5 * 60_000 + 20_000;
@@ -190,6 +190,11 @@ export interface YourServersOptions {
   by?: () => Promise<string>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;
+  /**
+   * On a server device (0950): the server it is on, with what its owner sets for the people using it, laid over theirs
+   * there before what the server keeping their identity sets.
+   */
+  deviceServer?: () => Promise<{ name: string; sets?: SetForYou } | null>;
   log: (m: string) => void;
 }
 
@@ -233,7 +238,7 @@ export class YourServers {
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
   /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
   private readonly releases = new Map<string, string>();
-  /** A newer release each could take (0950), as it last said with its people: none where it said none. */
+  /** A newer release each could take (0951), as it last said with its people: none where it said none. */
   private readonly newer = new Map<string, string>();
   /** Where each server takes reports (0936), as it last said, by where it is reached. */
   private readonly reportsAt = new Map<string, string>();
@@ -547,7 +552,9 @@ export class YourServers {
   /** What the server keeping your identity sets for you (0699), with its name; null where none does, or it sets nothing. */
   async setForYou(): Promise<{ server: string; sets: SetForYou } | null> {
     const s = await this.accountServer().catch(() => null);
-    return s?.sets ? { server: s.name, sets: s.sets } : null;
+    const account = s?.sets ? { server: s.name, sets: s.sets } : null;
+    // On a server device, the server it is on sets for every one using it (0950): its word for a component over the other's.
+    return setsOnServerDevice(account, (await this.o.deviceServer?.().catch(() => null)) ?? null);
   }
 
   /** What a server sets for its people (0699), for its owner and admins. */
@@ -854,7 +861,7 @@ export class YourServers {
   }
 
   /**
-   * A server updated (0950): the latest release put in place, and restarted to where its service starts it again. Its
+   * A server updated (0951): the latest release put in place, and restarted to where its service starts it again. Its
    * owner's. Given as long as a download takes; the release put in place (null: it runs the latest), and whether it
    * restarts to it now.
    */

@@ -36,8 +36,11 @@ import { ForPeopleRefused, type ForPeople } from './forPeople.js';
  * link to make a passkey here, so their browsers sign in to it.
  */
 export interface ServerDeviceMaking {
-  /** Whether this person may make it their device without a role here: in a workspace it holds (as a server device was). */
-  may(person: string): Promise<boolean>;
+  /**
+   * Whether this person may make it their device (0950): as its owner lets them, by their role here (`role`), or being in
+   * a workspace it holds.
+   */
+  may(person: string, role: ServerPeopleRole | null): Promise<boolean>;
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
   keyFor(person: string): Promise<{ key: string; box: string; xwing?: string; xwingProof?: string }>;
   /** Made, by their identity's word for its key; `xwing`, its X-Wing key as their identity named it in the same act (0779). */
@@ -75,7 +78,7 @@ export interface PairedOptions {
   release?: string | null;
   /** Its settings (0638): shown to its owner and admins, changed, tried and restarted by its owner. */
   settings?: ServerSettingsFile;
-  /** Its releases (0950), where it runs one: a newer one said to its owner and admins, taken by its owner. */
+  /** Its releases (0951), where it runs one: a newer one said to its owner and admins, taken by its owner. */
   releases?: ServerReleases;
   /** How it stands (0638): its release, since when it runs, its disk, and each workspace it holds. */
   about?: () => Promise<ServerAbout>;
@@ -96,7 +99,7 @@ export interface PairedOptions {
   log?: (m: string) => void;
 }
 
-/** A server's releases as the app sees them (0950): where it runs an installed release that knows where to look. */
+/** A server's releases as the app sees them (0951): where it runs an installed release that knows where to look. */
 export interface ServerReleases {
   /** The latest release, where newer than the one it runs and one it would take; null: none, or not looked yet. */
   newer(): string | null;
@@ -357,7 +360,7 @@ export class Paired {
   private async device(r: Extract<AddRequest, { t: 'device-key' | 'device' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
     const d = this.o.devices?.();
     if (!d) return { t: 'refused', message: 'this server has no web pages, so it can’t be one of your devices' };
-    if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in no workspace it holds' };
+    if (!(await d.may(me.id, role))) return { t: 'refused', message: role ? 'its owner has turned off using it as a device' : 'you are not among those it lets use it as a device' };
     try {
       if (r.t === 'device-key') return { t: 'device-key', ...(await d.keyFor(me.id)) };
       const made = await d.make(me, r.vouched, r.you, r.xwing);
@@ -491,7 +494,7 @@ export class Paired {
       await settings.testMail(r.to);
       return { t: 'done' };
     }
-    // Updated (0950): the latest release put in place, then restarted to as below, where a service starts it again; by
+    // Updated (0951): the latest release put in place, then restarted to as below, where a service starts it again; by
     // hand, said to be restarted where it runs.
     if (r.t === 'update') {
       const releases = this.o.releases;

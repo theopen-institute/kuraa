@@ -5,6 +5,10 @@ changes: [0702]
 ---
 # 0912 · A browser on a server, made from Your devices alone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0950](0950-who-uses-a-server-from-a-browser.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18); built.** Of the *From a browser* card in a server's own view under
 Settings › You › Your servers: *"Everything else here is server configuration. I feel like this part, using the server as
 a device, should go elsewhere."* Then, on the proposal: *"yes, build it that way"*.

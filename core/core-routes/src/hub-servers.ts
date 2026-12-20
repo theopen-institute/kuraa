@@ -66,14 +66,14 @@ export interface YourServerStatus {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say). */
   release?: string;
-  /** A newer release it could take (0950), as it last said; none from one that does not say. */
+  /** A newer release it could take (0951), as it last said; none from one that does not say. */
   newer?: string;
   /** Where it takes reports (0936), as it last said; none where it takes none. */
   reports?: string;
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -89,8 +89,11 @@ export interface YourServerSettings {
   accountsRecovery: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
-  deviceBackups: boolean;
-  deviceCredentials: boolean;
+  /**
+   * Who may use it as one of their devices, from a browser (0950), besides people with accounts: anyone in a workspace it
+   * holds, its owner and admins alone, or no one. None from a server before 0950.
+   */
+  devicesFor?: 'members' | 'admins' | 'none';
   /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
@@ -121,8 +124,7 @@ export type YourServerSettingsChange = {
   accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
-  deviceBackups?: boolean;
-  deviceCredentials?: boolean;
+  devicesFor?: 'members' | 'admins' | 'none';
   deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
@@ -187,11 +189,11 @@ export interface YourServerAbout {
   service: boolean;
   disk: { free: number; total: number } | null;
   workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
-  /** The latest release, where newer than the one it runs and one it could take (0950); none from a server before. */
+  /** The latest release, where newer than the one it runs and one it could take (0951); none from a server before. */
   newer?: string | null;
-  /** A release put in place and not yet run (0950): it runs once the server restarts. */
+  /** A release put in place and not yet run (0951): it runs once the server restarts. */
   placed?: string | null;
-  /** Its owner may update it from the app (0950). */
+  /** Its owner may update it from the app (0951). */
   canUpdate?: boolean;
 }
 
@@ -239,7 +241,7 @@ export const HUB_SERVERS = {
   testMail: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/test-mail', params: SERVER, body: wire<{ to: string }>(), reply: OK }),
   /** It restarted, where its service starts it again (0638): its owner's. */
   restart: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/restart', params: SERVER, reply: OK }),
-  /** Updated to the latest release (0950), and restarted to it where its service starts it again: its owner's. */
+  /** Updated to the latest release (0951), and restarted to it where its service starts it again: its owner's. */
   update: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/update', params: SERVER, reply: wire<{ version: string | null; restarting: boolean }>() }),
   /** How it stands (0638): for its owner and admins. */
   about: coreRoute({ method: 'GET', path: '/hub/api/servers/:key/about', params: SERVER, reply: wire<{ about: YourServerAbout }>() }),

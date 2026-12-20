@@ -8,7 +8,7 @@
 // each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
 // `credential(name)` (featureCredential); what checks one reaches the network only as the feature's parts may. One
 // that says `serverDevice: true` (0427 §5: a tablet's pairing) is kept in a server device too, in the server device's own folder, where the
-// server lets its server devices keep credentials (`--no-device-credentials`, 0385).
+// server lets its server devices keep credentials (0385; a component its owner sets always off for them is off there, 0950).
 import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';

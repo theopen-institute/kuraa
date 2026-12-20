@@ -473,7 +473,7 @@ export const identityStrings = {
     newWorkspacesAccount: 'It is added to each workspace you own',
     accountRemoveAbout: 'It stays on your list while it has your identity key.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
-    /** Beside its release, where a newer one is out (0950). */
+    /** Beside its release, where a newer one is out (0951). */
     newer: 'update available',
     newerTitle: (version: string) => `Kuraa ${version} is available`,
     /** Beside a server another of yours shares its name with (0645): the start of its key, which tells them apart. */
@@ -547,8 +547,7 @@ export const identityStrings = {
       accountsEmailPasskeys: 'new computers by email',
       mailFrom: 'mail sender',
       smtp: 'mail server',
-      deviceBackups: 'server device backups',
-      deviceCredentials: 'server device credentials',
+      devicesFor: 'who can use it from a browser',
       deviceMemory: 'server device memory',
       keepRemovedDays: 'days kept',
       autoUpdate: 'updates',
@@ -562,7 +561,7 @@ export const identityStrings = {
     restarted: (name: string) => `${name} is back.`,
     restartLate: (name: string) => `${name} is not back after two minutes. It may need starting where it runs.`,
     restartByHand: 'Restart it where it runs.',
-    /** A newer release (0950), under How it stands: for its owner, Update… beside it. */
+    /** A newer release (0951), under How it stands: for its owner, Update… beside it. */
     newer: (version: string) => `Kuraa ${version} is available.`,
     update: 'Update…',
     updateAsk: (name: string, version: string, restarts: boolean) => restarts
@@ -573,28 +572,27 @@ export const identityStrings = {
     updating: (version: string) => `Downloading Kuraa ${version}…`,
     updated: (name: string, version: string) => `${name} runs Kuraa ${version}.`,
     updateLatest: 'It already runs the latest.',
-    /** Put in place and not yet run (0950): by hand, or where nothing restarts it. */
+    /** Put in place and not yet run (0951): by hand, or where nothing restarts it. */
     placed: (version: string) => `Kuraa ${version} is ready. It takes effect when the server restarts.`,
     updateByHand: 'Update it where it runs: kuraa update.',
     name: 'Name',
     namePlaceholder: 'Its domain or computer name',
     nameAbout: 'Its name in Your servers, and in its pairing words',
     keepRemovedDays: 'Days to keep a workspace it was taken out of',
-    autoUpdate: 'Update itself',
+    autoUpdate: 'Update automatically',
     autoUpdateAbout: 'Install each new release as it comes out',
-    reports: 'Take reports',
+    reports: 'Collect error logs and crash reports from users',
     reportsAbout: 'People’s devices can send it reports of what went wrong. Read them with kuraa server reports.',
     forPeopleReports: 'Send their reports here',
     autoUpdateNotOffered: 'Install its service again with --auto-update to offer this.',
     fromRepository: 'It runs from the repository. Update it with git pull.',
     fixed: 'Set on the server’s command line',
     fixedList: (which: string[]) => `Set on the server’s command line: ${which.join(', ')}.`,
-    serverDevices: 'Server devices',
-    deviceBackups: 'Keep people’s personal backups',
-    deviceBackupsAbout: 'People signed in from a browser can keep a personal backup here',
-    deviceCredentials: 'Keep people’s credentials',
-    deviceCredentialsAbout: 'People signed in from a browser can keep their pairings and components’ keys here',
-    deviceMemory: 'Memory for each person’s server device (MB)',
+    serverDevices: 'User Login',
+    /** Who may use it as one of their devices (0950), from a browser; people with accounts are Accounts'. */
+    devicesFor: 'Who can use it from a browser',
+    devicesForChoices: { members: 'Anyone in its workspaces', admins: 'Its owner and admins', none: 'No one' },
+    deviceMemory: 'Memory for each person (MB)',
     deviceMemoryAbout: 'The most memory each signed-in person’s work can take',
     noWeb: 'This server has no web side (--web-domain), so no one signs in from a browser.',
     accounts: 'Accounts',
@@ -683,8 +681,8 @@ export const identityStrings = {
     ungiveAsk: (workspace: string, server: string) => `Have ${server} stop giving ${workspace}? People already in it stay.`,
     ungivenSaid: (workspace: string) => `${workspace} is no longer given.`,
     /** What it sets for its people (0699). */
-    forPeople: 'For people with accounts',
-    forPeopleAbout: 'Components and limits for people whose identity key this server has.',
+    forPeople: 'For people using it',
+    forPeopleAbout: 'Components for everyone who uses it from a browser, and in the app for people with accounts.',
     /** The line the components' list is folded under (0722). */
     componentsSet: (set: number, all: number) => `Components: ${set === 0 ? 'none set' : `${set} set`}, ${all - set} as they choose`,
     setModeFor: (component: string) => `${component}, for people with accounts`,

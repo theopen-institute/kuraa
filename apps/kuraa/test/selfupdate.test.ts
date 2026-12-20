@@ -235,7 +235,7 @@ describe('a released server', () => {
     expect(restarted).toBe(1);
   });
 
-  it('says a newer release to the app, whether or not it updates itself, and puts it in place when its owner asks (0950)', async () => {
+  it('says a newer release to the app, whether or not it updates itself, and puts it in place when its owner asks (0951)', async () => {
     const root = installed();
     const next = published('0.2.0');
     const here = join(root, 'versions', '0.1.0');
@@ -259,7 +259,7 @@ describe('a released server', () => {
     expect(said).toEqual([]);
   });
 
-  it('says no newer release where the latest is the one it runs, or one that did not start here (0950)', async () => {
+  it('says no newer release where the latest is the one it runs, or one that did not start here (0951)', async () => {
     const root = installed();
     const here = join(root, 'versions', '0.1.0');
     let latest: Release | null = published('0.1.0').release;

@@ -477,7 +477,7 @@ A broker and its providers are features, and what they share is the person's, so
   value: read aloud's `say` gives `{ failed, status }`, made by `saying(fn)` from what `fn` throws.
 - **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
   never seen by the broker; its manifest names `kuraa.host.credentials`. `serverDevice: true` on it lets a server device keep it too, said to be readable by whoever runs
-  the server (a tablet's pairing); a server's operator turns that off with `--no-device-credentials`.
+  the server (a tablet's pairing); a server's owner turns that off by setting the component **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)).
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
   downloadBytes, present, fetch, remove }]` on `defineHost`: listed on its feature's page in Settings › Components,
   fetched
@@ -639,7 +639,7 @@ out. Where what it reaches lives wherever its owner put it (a blog), its `user` 
 kept by the host (`account.address`, never the component's say), and its host is one the feature's `fetch` may reach
 while the credential is kept, as if `hosts` named it. With `serverDevice:
 true`, a person using Kuraa in a browser signed in to a server enters it in their server device there, which keeps it on the
-server (`--no-device-credentials` turns that off). `revoke` (1.1) says, as a sentence, what to do where the credential was
+server (its owner turns that off by setting the component **Always off** for the people using it). `revoke` (1.1) says, as a sentence, what to do where the credential was
 made should it be in someone else's hands (*On example.org, delete the key Kuraa uses, and enter a new one.*): after a
 lost device is blocked, Kuraa lists each credential the device had with its component's sentence, else one of its own.
 

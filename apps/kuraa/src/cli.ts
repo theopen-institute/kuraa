@@ -22,11 +22,6 @@
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)
 //     [--static <folder>]              the web client (default: the one it came with)
-//     [--no-device-backups]            server devices keep no personal backups (0382: by default each person's server
-//                                      device may, to https addresses, with tokens they give it)
-//     [--no-device-credentials]        server devices keep none of their people's credentials (0385, 0427: by default
-//                                      each person may pair their reMarkable in their server device, and enter what a
-//                                      feature lets a server device keep, kept in its folder)
 //     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0795: each
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
@@ -352,8 +347,6 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const fixed: SettingKey[] = [
     ...(values.name ? ['name' as const] : []),
     ...(values.accounts ? ACCOUNT_KEYS : []),
-    ...(values['no-device-backups'] ? ['deviceBackups' as const] : []),
-    ...(values['no-device-credentials'] ? ['deviceCredentials' as const] : []),
     ...(values['device-memory'] !== undefined ? ['deviceMemory' as const] : []),
     ...(values['keep-removed-days'] !== undefined ? ['keepRemovedDays' as const] : []),
     // Updating itself is the other way about: its service gives --auto-update to every start, and the app may turn it
@@ -369,8 +362,10 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (accounts && values['accounts-key-file']) Object.assign(accounts, { keyFile: values['accounts-key-file'] });
   // And the server's recovery key for them (0709), outside the data folder: a start's choice too.
   if (accounts && values['accounts-recovery-key-file']) Object.assign(accounts, { recoveryKeyFile: values['accounts-recovery-key-file'] });
-  const deviceBackups = values['no-device-backups'] ? false : kept.deviceBackups;
-  const deviceCredentials = values['no-device-credentials'] ? false : kept.deviceCredentials;
+  // TRANSITION(0950, until 0.38): --no-device-backups and --no-device-credentials, carried as their components set always off for its people
+  // Gone (0950): each is its components set always off for the people using it, carried as it starts (deviceSwitchesCarried.ts).
+  const switchedOff = { backups: !!values['no-device-backups'], credentials: !!values['no-device-credentials'] };
+  for (const f of ['no-device-backups', 'no-device-credentials'] as const) if (values[f]) say(`--${f} is gone: its components are set always off for the people using this server instead (Your servers › For people using it). Take it out of the service's command line`);
   const deviceMemory = values['device-memory'] !== undefined ? whole('device-memory', values['device-memory'], DEVICE_MEMORY_LEAST) : kept.deviceMemory;
   if (deviceMemory !== undefined && deviceMemory > DEVICE_MEMORY_MOST) fail(`--device-memory takes at most ${DEVICE_MEMORY_MOST} (MiB), not ${deviceMemory}`, 2);
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
@@ -379,8 +374,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const applied: ServerSettings = {
     ...(called ? { name: called } : {}),
     ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}), ...(accounts.byInvitation ? { accountsByInvitation: true } : {}), ...(accounts.keepWorkspaces ? { accountsKeepWorkspaces: true } : {}), ...(accounts.emailPasskeys ? { accountsEmailPasskeys: true } : {}) } : {}),
-    ...(deviceBackups === false ? { deviceBackups } : {}),
-    ...(deviceCredentials === false ? { deviceCredentials } : {}),
+    ...(kept.devicesFor ? { devicesFor: kept.devicesFor } : {}),
     ...(deviceMemory !== undefined ? { deviceMemory } : {}),
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
     autoUpdate: updates,
@@ -406,8 +400,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['acme-email'] ? { email: values['acme-email'] } : {}),
         ...(values['acme-staging'] ? { staging: true } : {}),
         ...(called ? { name: called } : {}),
-        ...(deviceBackups === false ? { deviceBackups: false } : {}),
-        ...(deviceCredentials === false ? { deviceCredentials: false } : {}),
+        ...(kept.devicesFor ? { devicesFor: kept.devicesFor } : {}),
+        ...(switchedOff.backups || switchedOff.credentials ? { switchedOff } : {}),
         ...(deviceMemory !== undefined ? { deviceMemory } : {}),
         ...(accounts ? { accounts } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
@@ -431,7 +425,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(called ? { name: called } : {}),
     version: o.released?.build.version ?? null,
     updates: updates ? 'on' : 'off',
-    // A newer release said to its owner and admins in the app, and taken from there by its owner (0950).
+    // A newer release said to its owner and admins in the app, and taken from there by its owner (0951).
     ...(releases ? { releases } : {}),
     // Its settings, as the app shows and changes them (0638); where a service starts it again, how it restarts.
     settings: { fixed, applied, released: !!o.released, ...(runsAsService() ? { restart: () => restart() } : {}) },

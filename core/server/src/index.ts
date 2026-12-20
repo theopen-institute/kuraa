@@ -32,6 +32,7 @@ import { ServerMeeting } from './meeting.js';
 import { SettingsKept } from './settingsKept.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
+import { carryDeviceSwitches } from './deviceSwitchesCarried.js';
 import { addressOf, HUB_WORKSPACES, SERVER_OWN, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type HeldWorkspace, type HeldWorkspaceStatus, type JoinStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
@@ -45,14 +46,14 @@ import { ReportInbox } from './reports.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
-import { SETTING_KEYS, ServerSettingsFile, type ServerSettings, type SettingKey } from './settings.js';
+import { SETTING_KEYS, ServerSettingsFile, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
 export type { Mail, Mailer } from './mail.js';
 // What the program (apps/kuraa, 0838) asks of the role beside the above: the settings its command line reads and
 // names, a recovery key for the accounts made, and a server device's process, which the released program runs.
-export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
+export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 
@@ -115,7 +116,7 @@ export interface ServerOptions {
   settings?: { fixed: SettingKey[]; applied: ServerSettings; released: boolean; restart?: () => void };
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
-  /** Its releases (0950), where it runs an installed one: a newer one said to its owner and admins, taken by its owner. */
+  /** Its releases (0951), where it runs an installed one: a newer one said to its owner and admins, taken by its owner. */
   releases?: ServerReleases;
   updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
@@ -158,13 +159,14 @@ export interface WebSideOptions {
   staging?: boolean;
   /** What the server is called to people (default: the domain). */
   name?: string;
-  /** false: server devices keep no personal backups (`--no-device-backups`; 0382: by default each person's server device may). */
-  deviceBackups?: boolean;
   /**
-   * false: server devices keep none of their people's credentials (`--no-device-credentials`; 0385, 0427 §5: by default each
-   * person's server device may keep their devices' pairings, and each feature's credential that says `serverDevice: true`).
+   * Who may use it as one of their devices (0950), besides people with accounts: anyone in a workspace it holds (the
+   * default), its owner and admins alone, or no one. From its settings.
    */
-  deviceCredentials?: boolean;
+  devicesFor?: DevicesFor;
+  // TRANSITION(0950, until 0.38): the flags --no-device-backups and --no-device-credentials, carried as components set always off
+  /** Those of the switches gone in 0950 given off on its command line: carried as it starts (deviceSwitchesCarried.ts). */
+  switchedOff?: { backups?: boolean; credentials?: boolean };
   /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
   deviceMemory?: number;
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
@@ -334,6 +336,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
+  // The switches its server devices had before 0950, carried into what it sets for the people using it, once.
+  await carryDeviceSwitches(data, o.web?.switchedOff, o.log).catch((e: Error) => o.log?.(`settings: its server devices' switches not carried (tried again at the next start): ${e.message}`));
   // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
   const settings = new ServerSettingsFile({
     data,
@@ -405,7 +409,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     keyRevoked: (key) => hub.hub.nodes.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
-      may: async (person) => (await hub.hub.nodes.workspacesOf(person)).length > 0,
+      // Who may (0950): its owner and admins, and anyone in a workspace it holds, as its owner lets them.
+      may: async (person, role) => (o.web?.devicesFor === 'none' ? false : role ? true : o.web?.devicesFor === 'admins' ? false : (await hub.hub.nodes.workspacesOf(person)).length > 0),
       keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
       make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),
@@ -437,9 +442,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      serverDevices = new ServerDevices({ data, server: hub.hub.nodes, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
+      // What it sets for the people using it (0699): for every server device here (0950), and its accounts' people's apps.
+      forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => given?.changed(), reportsAt });
+      serverDevices = new ServerDevices({ data, server: hub.hub.nodes, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
-        here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
+        // With what its owner sets for the people using it (0699, 0950), laid over their settings there.
+        here: async (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person), ...(forPeople ? { sets: await forPeople.forYou() } : {}) }),
+        // Who may use theirs (0950): as its owner says, and anyone with an account here.
+        mayUse: async (person) => w.devicesFor !== 'none' && w.devicesFor !== 'admins' ? true : (!!accounts && (await accounts.holds(person))) || (w.devicesFor === 'admins' && !!paired.people.roleOf(person)),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
         // Accounts that cannot be read (their key missing: Accounts says why) stop no one else signing in.
         // Accounts on and not to be read: thrown, never taken for none (0832), which read a server device as one nothing
@@ -503,8 +513,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.nodes.workspacesOf(person)).some((w) => w.workspace === g.workspace))
             .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
         });
-        const told = given;
-        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed(), reportsAt });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
       // Its reports inbox (0936): those kept let go of after their days, looked for each hour.

@@ -11,6 +11,7 @@ import crypto from 'hypercore-crypto';
 import { personKeys, serverAdds, type AddRequest, type IdentitySigner } from '@kuraa-writer/host';
 import { Paired } from '../src/paired.js';
 import { ServerSettingsFile, defaultDeviceMemory, readServerSettings, smtpAddress, smtpParts, startingSettings } from '../src/settings.js';
+import { carryDeviceSwitches, switchedComponents } from '../src/deviceSwitchesCarried.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -46,7 +47,7 @@ describe('server settings (0638)', () => {
     const data = tmp('change');
     const logged: string[] = [];
     const s = new ServerSettingsFile({ data, fixed: ['keepRemovedDays'], applied: { keepRemovedDays: 30 }, web: true, released: true, log: (m) => logged.push(m) });
-    expect(s.shown()).toMatchObject({ name: null, accounts: false, keepRemovedDays: 30, deviceBackups: true, autoUpdate: false, fixed: ['keepRemovedDays'], pending: [], canRestart: false, changes: [] });
+    expect(s.shown()).toMatchObject({ name: null, accounts: false, keepRemovedDays: 30, devicesFor: 'members', autoUpdate: false, fixed: ['keepRemovedDays'], pending: [], canRestart: false, changes: [] });
 
     // A setting its command line gave, and anything unknown: refused, nothing kept.
     await expect(s.change({ keepRemovedDays: 3 }, ada)).rejects.toThrow(/command line/);
@@ -105,15 +106,35 @@ describe('server settings (0638)', () => {
     expect(readFileSync(join(data, 'settings.json'), 'utf8')).toContain('seven');
   });
 
-  it('read under their names of now where kept under those before 0713 (seatBackups, seatCredentials), and so written next', async () => {
-    const data = tmp('renamed');
-    writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { seatBackups: false, seatCredentials: false }, changes: [{ at: 1, by: ada, what: ['seatBackups'] }] }));
-    expect(readServerSettings(data)).toEqual({ v: 1, settings: { deviceBackups: false, deviceCredentials: false }, changes: [{ at: 1, by: ada, what: ['deviceBackups'] }] });
-    const s = new ServerSettingsFile({ data, fixed: [], applied: readServerSettings(data).settings, web: true, released: true });
-    expect(s.shown()).toMatchObject({ deviceBackups: false, deviceCredentials: false });
-    await s.change({ deviceCredentials: true }, ada);
-    const kept = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as { settings: Record<string, unknown> };
-    expect(kept.settings).toEqual({ deviceBackups: false, deviceCredentials: true });
+  it('who may use it as a device (0950): anyone in its workspaces till set, kept only where narrower, refused if not one of the three', async () => {
+    const data = tmp('devices-for');
+    const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
+    expect(s.shown().devicesFor).toBe('members');
+    expect((await s.change({ devicesFor: 'admins' }, ada)).devicesFor).toBe('admins');
+    expect(readServerSettings(data).settings.devicesFor).toBe('admins');
+    await expect(s.change({ devicesFor: 'everyone' }, ada)).rejects.toThrow(/Not a change/);
+    expect((await s.change({ devicesFor: 'members' }, ada)).devicesFor).toBe('members');
+    expect(readServerSettings(data).settings).toEqual({});
+  });
+
+  it('the server devices’ switches before 0950, kept off or given off: their components set always off for its people, the switches gone; once', async () => {
+    const data = tmp('switches');
+    writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { name: 'Lab', deviceBackups: false, seatCredentials: true }, changes: [{ at: 1, by: ada, what: ['deviceBackups'] }, { at: 2, by: ada, what: ['name'] }] }));
+    const said: string[] = [];
+    expect(await carryDeviceSwitches(data, {}, (m) => said.push(m))).toEqual(['sync-git']);
+    expect(JSON.parse(readFileSync(join(data, 'for-people.json'), 'utf8')).components).toEqual({ 'sync-git': { on: false, fixed: true } });
+    expect(JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')).settings).toEqual({ name: 'Lab' });
+    // The changes named only switches gone: left out as read.
+    expect(readServerSettings(data).changes).toEqual([{ at: 2, by: ada, what: ['name'] }]);
+    expect(said).toEqual([expect.stringMatching(/sync-git set always off/)]);
+    // Again: nothing more.
+    await carryDeviceSwitches(data, {}, (m) => said.push(m));
+    expect(said).toHaveLength(1);
+    // Given off on the command line: the kinds of device too, where its owner set them no other way.
+    const kinds = switchedComponents().credentials;
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(await carryDeviceSwitches(data, { credentials: true })).toEqual(kinds);
+    expect(Object.keys(JSON.parse(readFileSync(join(data, 'for-people.json'), 'utf8')).components).sort()).toEqual(['sync-git', ...kinds].sort());
   });
 
   it('the memory of each server device’s process (0795): shown as in use, its default till set; refused out of bounds; put back by null', async () => {
@@ -211,7 +232,7 @@ describe('server settings (0638)', () => {
     await expect.poll(() => restarted, { timeout: 5000 }).toBe(1);
   });
 
-  it('a newer release said to its owner and admins; taken by its owner, and restarted to where a service runs it (0950)', async () => {
+  it('a newer release said to its owner and admins; taken by its owner, and restarted to where a service runs it (0951)', async () => {
     const { checkIdentity, identityProof, newClaim } = await serverAdds();
     const keys = await personKeys();
     const owner = await keys.createPerson('Ada', join(tmp('ada'), 'person.json'));

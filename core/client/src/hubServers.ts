@@ -95,7 +95,7 @@ export class HubServers {
   }
 
   /**
-   * The server updated to the latest release (0950), and restarted to it where its service starts it again: its owner's.
+   * The server updated to the latest release (0951), and restarted to it where its service starts it again: its owner's.
    * Answered once it is downloaded and in place: the release (null: it runs the latest), and whether it restarts now.
    */
   updateYourServer(key: string): Promise<{ version: string | null; restarting: boolean }> {

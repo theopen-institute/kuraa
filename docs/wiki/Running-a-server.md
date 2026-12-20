@@ -75,8 +75,8 @@ but a copy of the folder elsewhere would not know.
   kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
   Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
   reports <id>` writes one out (what its person said, the app's errors, the device's logs), `off` takes no more. Its
-  owner can turn it on and off in the app too (the server's settings, **Take reports**, at once), and send its account
-  people's reports to it (*For people*, *Send their reports here*): their *Send to* is then this server unless they
+  owner can turn it on and off in the app too (the server's settings, **Collect error logs and crash reports from users**, at once), and send its account
+  people's reports to it (*For people using it*, *Send their reports here*): their *Send to* is then this server unless they
   chose another. Its owner and admins see it among the choices of *Send to*.
 
 ### Reading reports

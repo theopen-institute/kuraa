@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0052, 0638, 0947]
 ---
-# 0950 · A newer server said, and taken, from the app
+# 0951 · A newer server said, and taken, from the app
 
 > Builds [0052](0052-the-server-updates-itself.md)'s item left for later (*saying in the app that a newer server is
 > available, for servers not run with `--auto-update`*), and adds to [0638](0638-a-servers-settings-from-the-app.md)'s

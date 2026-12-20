@@ -45,6 +45,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     },
     commitIntoSpace: async () => null,
     spaceOf: () => null,
+    spaceForNewFile: async () => null,
     canWrite: async () => true,
     list: async () => [],
     typeFor: () => undefined,

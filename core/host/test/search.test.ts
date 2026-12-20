@@ -365,7 +365,7 @@ describe('search', () => {
     expect(existsSync(join(dir, '.kuraa-searches.yml'))).toBe(false);
     // A file that is not saved searches: said, left as it is.
     writeFileSync(join(dir, '.kuraa-searches.yml'), 'searches: [unclosed\n');
-    expect((await saved()).problem).toMatch(/not saved searches as it stands/);
+    expect((await saved()).problem).toMatch(/can’t be read\. Mend or delete it/);
     expect((await post({ save: { name: 'A', query: 'a' } })).status).toBe(409);
     expect(file()).toBe('searches: [unclosed\n');
   });

@@ -35,7 +35,7 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 describe('an address, as pasted (0788)', () => {
   it('takes https, ssh, git’s own and file addresses; refuses anything else, saying what one looks like', () => {
     for (const a of ['https://github.com/ada/notes', ' https://gitlab.com/ada/notes.git ', 'git@github.com:ada/notes.git', 'ssh://git@example.org/ada/notes', 'file:///tmp/notes']) expect(repositoryAddress(a)).toBe(a.trim());
-    for (const a of ['', 'notes', 'github.com/ada/notes', 'https://github.com', 'ftp://example.org/notes']) expect(() => repositoryAddress(a)).toThrow(/address of a git repository/);
+    for (const a of ['', 'notes', 'github.com/ada/notes', 'https://github.com', 'ftp://example.org/notes']) expect(() => repositoryAddress(a)).toThrow(/address of a git repository|not a git repository’s address/);
   });
 
   it('names the copy after the repository, and takes main, else master, else the only branch', () => {
@@ -96,7 +96,7 @@ describe('a workspace from a repository (0788)', () => {
     const before = folders();
     const bad = await add('my notes');
     expect(bad.status).toBe(400);
-    expect(((await bad.json()) as { error: string }).error).toMatch(/not the address of a git repository/);
+    expect(((await bad.json()) as { error: string }).error).toMatch(/is not a git repository’s address/);
     const empty = join(temp('empty'), 'nothing');
     execFileSync('git', ['init', '-q', empty]);
     const none = await add(`file://${empty}`);

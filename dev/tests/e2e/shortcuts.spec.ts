@@ -106,7 +106,7 @@ test('shortcuts are changed on the sheet, the editor’s among them, taken from 
     const nav = sheet.getByTestId('help-line:Hide or show navigation');
     await nav.getByTestId('help-slot').click();
     await page.keyboard.press(NEW_BOLD);
-    await expect(sheet.getByTestId('help-said')).toContainText('already for “Bold”');
+    await expect(sheet.getByTestId('help-said')).toContainText('is “Bold”. Use it for “Hide or show navigation” instead?');
     await sheet.getByTestId('help-take').click();
     await expect(nav.getByTestId('help-slot')).toHaveText(NEW_BOLD_LABEL);
     await expect(sheet.getByTestId('help-line:Bold').getByTestId('help-slot')).toHaveText('None');

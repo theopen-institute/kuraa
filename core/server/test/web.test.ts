@@ -262,7 +262,7 @@ describe('a server’s web side (0170)', () => {
     process.env.KURAA_PERSON = phoneFile;
     const fromPhone = await api(c, '/api/person/server/device', { address: s.origin });
     expect(fromPhone.status).toBe(409);
-    expect(((await fromPhone.json()) as { error: string }).error).toContain('kept on another device');
+    expect(((await fromPhone.json()) as { error: string }).error).toContain('identity key is on another device');
     // Nor is a code approved any more: the page's code and the app's approval are gone (0702).
     expect((await browser.call('/auth/api/pair', {})).status).toBe(404);
     expect((await fetch(`${s.origin}/auth/api/approve/maple-guitar-sunset-ocean`)).status).not.toBe(200);
@@ -306,7 +306,7 @@ describe('a server’s web side (0170)', () => {
     const sealedCopy = readFileSync(join(serverDeviceDir, 'copy.sealed'));
     expect(sealedCopy.includes('Friday')).toBe(false);
     expect(sealedCopy.includes('only in her copy')).toBe(false);
-    await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
+    await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/Sign in again with a passkey to open your keys/);
     // Opened by a computer of hers, no browser (0073, step 4b): its key, sealed for her computer's box key as it stopped
     // (to the X-Wing key her identity named for it: 0755), asked for as that computer, opened there, and given back for
     // it to start with.
@@ -323,7 +323,7 @@ describe('a server’s web side (0170)', () => {
     const opened = openSealedTo(await xwingKeys(cyFile), vault, 'kuraa-server-device-vault');
     expect(opened).toBeTruthy();
     // Another key opens nothing; hers starts it, her copy opened.
-    await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/does not open/);
+    await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/That key doesn’t open your keys here/);
     expect(await ask({ t: 'device-open', vault: opened!.toString('hex') })).toMatchObject({ t: 'device-open' });
     expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
     // Opened, it runs her code with the server's engines (0073, step 4b), for her devices: her computer, which runs none,

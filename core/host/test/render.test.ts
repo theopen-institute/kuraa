@@ -201,7 +201,7 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     expect(info).toMatchObject({ formats: ['html', 'docx', 'pdf', 'epub'], unavailable: null });
     const html = await render('pictures.md');
     expect(html).toMatchObject({ status: 202, state: { state: 'done' } });
-    expect(html.state.message).toMatch(/^Rendered to HTML\. 2 images could not be found/);
+    expect(html.state.message).toMatch(/^Rendered to HTML\. 2 images were not found/);
     const page = await (await api('/api/renders/file?path=pictures.md&format=html')).text();
     expect(page).toContain('data:image/png;base64');
     expect(page).not.toContain('[core]');

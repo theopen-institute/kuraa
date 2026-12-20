@@ -448,7 +448,7 @@ describe('run outputs between devices (0058)', () => {
     // Code the document does not have: not run there, saying why.
     const refused = await ask('rm -rf ~');
     expect(refused.status).toBe(403);
-    expect(await refused.text()).toMatch(/does not have that code/);
+    expect(await refused.text()).toMatch(/has not synced that code to this device/);
     // Its chunk: asked, run on Ada's, and shown on Bo's as Ada's device's run, by Bo.
     const res = await ask('crabs');
     expect(res.status).toBe(202);

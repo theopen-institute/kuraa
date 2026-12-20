@@ -203,7 +203,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await library.getByTestId(`library-item:${ITEM}`).getByRole('button', { name: /Spike/ }).click();
   const itemPage = page.getByTestId('item-page');
   await itemPage.getByTestId('item-send:tablet').click();
-  await expect(page.getByTestId('notice').getByText(/is off: switch it on in Settings/)).toBeVisible();
+  await expect(page.getByTestId('notice').getByText(/is off\. Turn it on in /)).toBeVisible();
   expect(DOCS.size).toBe(0);
   // In References' panel (0427): what the person chose, whole, with marks written to My Library.
   await call('/api/features/references/choices', { libraries: { refs: { 'lib/1': { marks: true } } } });
@@ -244,7 +244,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await expect(page.locator('.devices-ink-bar').getByTestId('device-pdf-link')).toBeVisible();
   const icon = bar.getByTestId('bar-menu-button');
   await expect(bar).toHaveAttribute('data-state', 'linked');
-  await expect(icon).toHaveAttribute('aria-label', /In step with Refs|Linked to Refs/);
+  await expect(icon).toHaveAttribute('aria-label', /Synced with Refs|Linked to Refs/);
   // Nothing of it in words on the bar itself.
   await expect(page.locator('.devices-ink-bar')).not.toContainText('Refs');
   // A popover of the window's (0417), over the page.

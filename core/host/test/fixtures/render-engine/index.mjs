@@ -43,7 +43,7 @@ export default {
         if (text.includes('FAIL')) return { ok: false, message: 'The document could not be rendered: it says FAIL.', log: `paper: line 3: FAIL\n${said}` };
         if (text.includes('SLOW')) {
           await sleep(ctx.timeLimitMs, ctx.signal);
-          return { ok: false, message: `The render took longer than ${ctx.timeLimitMs} ms, the most this host allows, and was stopped.`, log: said };
+          return { ok: false, message: `The render took longer than ${ctx.timeLimitMs} ms and was stopped.`, log: said };
         }
         await mkdir(join(ctx.scratch, 'out'), { recursive: true });
         const out = join(ctx.scratch, 'out', `document.${req.format}`);
